@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
+import { backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
 
 /** Influence: the troupe's log, Gossip, and attacks. */
 
@@ -79,7 +79,7 @@ test("storytellers log influence for PCs, NPCs and names only, and a player read
   await expect(l.getByText("0 of 1 submitted")).toBeVisible();
 
   // Beside a submission on the cycle page, the tool opens with the character and cycle filled in.
-  await l.getByRole("link", { name: "Participants" }).click();
+  await pagePart(l, "Participants", "Cycle");
   await l.getByRole("button", { name: "More for Corvin" }).click();
   await l.getByRole("button", { name: "Log influence for Corvin" }).click();
   let form = l.getByRole("dialog").getByRole("form", { name: "Log influence" });

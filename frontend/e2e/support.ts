@@ -276,6 +276,25 @@ export async function expectPartOpen(page: Page, name: string, nav = "House rule
   await expect(picker.getByRole("button")).toHaveAccessibleName(new RegExp(`(^|\\W)${escaped}$`));
 }
 
+/**
+ * The names of the part picker `nav`'s parts, in order (#1219): from its list on a wide
+ * screen; below `lg`, from its sheet, which it shuts again.
+ */
+export async function partNames(page: Page, nav: string): Promise<string[]> {
+  const picker = page.locator("main").getByRole("navigation", { name: nav, exact: true });
+  if (!isNarrow(page)) {
+    await expect(picker.getByRole("link").first()).toBeVisible();
+    return picker.getByRole("link").allTextContents();
+  }
+  await picker.getByRole("button").click();
+  const sheet = page.getByRole("dialog", { name: nav });
+  await expect(sheet.getByRole("link").first()).toBeVisible();
+  const names = await sheet.getByRole("link").allTextContents();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  return names;
+}
+
 /** The parts of Settings (#908), by their address under `settings/`; the Features list has none. */
 const SETTINGS_PARTS = {
   features: "Features",
