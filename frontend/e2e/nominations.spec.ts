@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, switchFeature } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, switchFeature, expectPartOpen, partNames } from "./support";
 
 /** Player Nominations (#470): written in a downtime, reviewed and published by staff, read by the troupe. */
 
@@ -62,8 +62,10 @@ test("players write Player Nominations in their downtime, staff review, star and
   await expect(w.getByRole("heading", { name: "Player Nominations" })).toHaveCount(0);
   const l = lead.page;
   await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}`);
-  await expect(l.getByRole("link", { name: "Responses" })).toBeVisible();
-  await expect(l.getByRole("link", { name: "Nominations" })).toHaveCount(0);
+  await expectPartOpen(l, "Overview", "Cycle");
+  const parts = await partNames(l, "Cycle");
+  expect(parts).toContain("Responses");
+  expect(parts).not.toContain("Nominations");
 
   // The lead switches them on in the Features list, under Setting up › Settings.
   await switchFeature(l, troupe.id, "Player Nominations", true);
@@ -86,6 +88,7 @@ test("players write Player Nominations in their downtime, staff review, star and
 
   // The lead reviews them on the cycle's Nominations tab, with who wrote each.
   await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/nominations`);
+  await expectPartOpen(l, "Nominations", "Cycle");
   const table = l.getByRole("table", { name: "Player Nominations" });
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(l.getByText("2 written · 0 removed · 0 starred")).toBeVisible();
