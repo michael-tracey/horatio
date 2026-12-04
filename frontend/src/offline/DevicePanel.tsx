@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { SettingRow } from "../components/SettingRow";
+import { Segmented } from "../components/Segmented";
 import { Button, Card, ErrorText } from "../components/ui";
 import { useDates, type Dates } from "../dates";
 import { useMe } from "../hooks";
@@ -98,21 +99,13 @@ export function DevicePanel() {
             : "Nothing is kept here. For a borrowed or shared phone."
         }
       >
-        <span role="radiogroup" aria-label="Keep my characters on this device" className="inline-flex overflow-hidden rounded-md border border-ash">
-          {options.map(([value, text]) => (
-            <button
-              key={text}
-              type="button"
-              role="radio"
-              aria-checked={on === value}
-              disabled={busy}
-              onClick={() => on !== value && void act(() => set(id, value ? "on" : "off"))}
-              className={`min-h-9 px-3 text-sm ${on === value ? "bg-gold/20 text-gold" : "text-mist hover:text-parchment"} [&+&]:border-l [&+&]:border-ash`}
-            >
-              {text}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          label="Keep my characters on this device"
+          value={on}
+          options={options.map(([value, text]) => ({ value, label: text }))}
+          disabled={busy}
+          onChange={(value) => void act(() => set(id, value ? "on" : "off"))}
+        />
       </SettingRow>
       {on && (
         <div className="flex flex-col gap-3 pt-3">

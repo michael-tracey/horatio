@@ -6,6 +6,7 @@ import type { CatalogueOut, CharacterOut, EmbraceOut, EmbracePlanOut, EmbraceSte
 import { useClanName } from "../../components/ClanNames";
 import { DateInput } from "../../components/DateInput";
 import { Dialog } from "../../components/Dialog";
+import { RadioList } from "../../components/RadioList";
 import { Button, Card, Empty, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -216,17 +217,16 @@ function EmbraceForm({ character, catalogue, onClose }: { character: CharacterOu
       {name === "What happens" && (
         <>
           <p className="text-sm text-mist">When a ghoul is Embraced in play, its player chooses whether it dies in the attempt or becomes a vampire (p. 297).</p>
-          <fieldset className="flex flex-col gap-1 text-sm">
-            <legend className="sr-only">What happens</legend>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="embrace-outcome" checked={outcome === "vampire"} onChange={() => setOutcome("vampire")} />
-              {character.name} becomes a vampire
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="embrace-outcome" checked={outcome === "died"} onChange={() => setOutcome("died")} />
-              {character.name} dies in the Embrace
-            </label>
-          </fieldset>
+          <RadioList
+            label="What happens"
+            hideLabel
+            value={outcome}
+            options={[
+              { value: "vampire", label: `${character.name} becomes a vampire` },
+              { value: "died", label: `${character.name} dies in the Embrace` },
+            ]}
+            onChange={setOutcome}
+          />
           <div className="flex flex-wrap gap-3">
             <Field label="Date" hint="The night it happened.">
               <DateInput required value={when} onChange={(e) => setWhen(e.target.value)} className="w-44" />
@@ -443,17 +443,15 @@ function SirePage({
   const named = sire.kind === "named" ? sire : { kind: "named" as const, name: "", clan: "", generation: null };
   return (
     <>
-      <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <legend className="mb-1 text-mist">Where is the sire?</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="sire-kind" checked={sire.kind === "linked"} onChange={() => set({ sire: { kind: "linked", choice: null }, clanMerits: null })} />
-          A vampire in Horatio
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="sire-kind" checked={sire.kind === "named"} onChange={() => set({ sire: named, clanMerits: null })} />
-          Not in Horatio
-        </label>
-      </fieldset>
+      <RadioList
+        label="Where is the sire?"
+        value={sire.kind}
+        options={[
+          { value: "linked", label: "A vampire in Horatio" },
+          { value: "named", label: "Not in Horatio" },
+        ]}
+        onChange={(kind) => set({ sire: kind === "linked" ? { kind: "linked", choice: null } : named, clanMerits: null })}
+      />
       {sire.kind === "linked" ? (
         <>
           <Field label="Find a vampire" hint="PCs and NPCs whose sheets you see, with a clan.">
@@ -461,19 +459,17 @@ function SirePage({
           </Field>
           {found.data && found.data.length === 0 && <Empty>No vampire found.</Empty>}
           {found.data && found.data.length > 0 && (
-            <ul aria-label="Vampires found" className="flex flex-col gap-1">
-              {found.data.map((c) => (
-                <li key={c.character_id}>
-                  <label className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm ${sire.choice?.character_id === c.character_id ? "bg-ash/60" : "hover:bg-ash/40"}`}>
-                    <input type="radio" name="sire-choice" checked={sire.choice?.character_id === c.character_id} onChange={() => set({ sire: { kind: "linked", choice: c }, clanMerits: null })} />
-                    <span className="text-parchment">{c.name}</span>
-                    <span className="text-mist">
-                      {shown(c.clan)} · {c.generation ? `${ordinal(c.generation)} generation` : "no Generation"} · {c.kind === "npc" ? "NPC" : "PC"}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <RadioList
+              label="Vampires found"
+              hideLabel
+              value={sire.choice?.character_id}
+              options={found.data.map((c) => ({
+                value: c.character_id,
+                label: c.name,
+                hint: `${shown(c.clan)} · ${c.generation ? `${ordinal(c.generation)} generation` : "no Generation"} · ${c.kind === "npc" ? "NPC" : "PC"}`,
+              }))}
+              onChange={(id) => set({ sire: { kind: "linked", choice: found.data?.find((c) => c.character_id === id) ?? null }, clanMerits: null })}
+            />
           )}
           <ErrorText error={found.error} />
         </>

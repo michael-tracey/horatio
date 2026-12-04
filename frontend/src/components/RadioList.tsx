@@ -31,6 +31,7 @@ export function RadioList<T extends ChoiceValue>({
   label,
   hideLabel = false,
   labelClassName = "mb-1 text-sm text-mist",
+  hint,
   value,
   options,
   onChange,
@@ -44,6 +45,8 @@ export function RadioList<T extends ChoiceValue>({
   hideLabel?: boolean;
   /** The question's look, where it should match the headings around it. */
   labelClassName?: string;
+  /** A line under the question, before the options, read as the group's description. */
+  hint?: ReactNode;
   value: T | null | undefined;
   options: RadioOption<T>[];
   onChange: (value: T) => void;
@@ -54,9 +57,15 @@ export function RadioList<T extends ChoiceValue>({
   children?: ReactNode;
 }) {
   const name = useId();
+  const hintId = `${name}-hint`;
   return (
-    <fieldset role="radiogroup" disabled={disabled} className={cx("flex min-w-0 flex-col", className)}>
+    <fieldset role="radiogroup" aria-describedby={hint ? hintId : undefined} disabled={disabled} className={cx("flex min-w-0 flex-col", className)}>
       <legend className={hideLabel ? "sr-only" : labelClassName}>{label}</legend>
+      {hint && (
+        <p id={hintId} className="mb-1 text-xs text-mist">
+          {hint}
+        </p>
+      )}
       {options.map((o) => (
         <ChoiceRow
           key={String(o.value)}

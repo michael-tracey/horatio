@@ -2,11 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
+import { Segmented } from "../../components/Segmented";
 import { useSplats } from "../character/splats";
-
-function cx(...classes: (string | false | null | undefined)[]): string {
-  return classes.filter(Boolean).join(" ");
-}
 
 /**
  * Which splat's house rules are shown: a troupe keeps its prices, starting
@@ -35,19 +32,9 @@ export function useHouseSplat(troupeId: string): { splat: string; picker: ReactN
     );
   const picker =
     offered.length > 1 ? (
-      <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="House rules for">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-mist">House rules for</span>
-        {offered.map((s) => (
-          <button
-            key={s.splat}
-            type="button"
-            aria-pressed={s.splat === splat}
-            onClick={() => choose(s.splat)}
-            className={cx("min-h-10 rounded-full border px-4", s.splat === splat ? "border-gold bg-gold/10 text-gold" : "border-ash text-mist hover:text-parchment")}
-          >
-            {s.label}
-          </button>
-        ))}
+        <Segmented label="House rules for" value={splat} options={offered.map((s) => ({ value: s.splat, label: s.label }))} onChange={choose} />
       </div>
     ) : null;
   return { splat, picker };

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { OfferOut, SheetOut, SheetTraitOut } from "../../api/types";
 import { HouseMark, HouseSummary } from "../../components/HouseMark";
+import { RadioList } from "../../components/RadioList";
 import { Button, Card, ErrorText, Field, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
 
@@ -100,23 +101,25 @@ function ApplyForm({ characterId, offer, onDone }: { characterId: string; offer:
       }}
     >
       {offer.description && <p className="text-xs text-mist">{offer.description}</p>}
-      <fieldset className="flex flex-col gap-1 text-sm">
-        <legend className="sr-only">Cost</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`cost-${offer.id}`} checked={free} onChange={() => setFree(true)} />
-          Free{flaw ? ", giving no XP" : ", costing no XP"}
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`cost-${offer.id}`} checked={!free} onChange={() => setFree(false)} />
-          {flaw ? `Charged: gives ${offer.points} XP back` : `Charged: ${offer.points} XP`}
-        </label>
-        {free && !flaw && (
-          <label className="ml-6 flex items-center gap-2">
-            <input type="checkbox" checked={counts} onChange={(e) => setCounts(e.target.checked)} />
-            Counts toward the 7-point merit limit
-          </label>
-        )}
-      </fieldset>
+      <RadioList
+        label="Cost"
+        hideLabel
+        value={free}
+        options={[
+          {
+            value: true,
+            label: `Free${flaw ? ", giving no XP" : ", costing no XP"}`,
+            children: free && !flaw && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={counts} onChange={(e) => setCounts(e.target.checked)} />
+                Counts toward the 7-point merit limit
+              </label>
+            ),
+          },
+          { value: false, label: flaw ? `Charged: gives ${offer.points} XP back` : `Charged: ${offer.points} XP` },
+        ]}
+        onChange={setFree}
+      />
       <Field label="Reason" hint="It goes in the character's log and the troupe's.">
         <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
       </Field>

@@ -383,7 +383,7 @@ test("an Angelis Ater chooses its third in-clan discipline on Disciplines, place
   // Two in-clan disciplines for three picks: the step says what the third waits on, and offers it.
   await expect(p.getByText("Baali: Angelis Ater: choose one more in-clan discipline, Potence, Presence or Obfuscate (p. 72).")).toBeVisible();
   await expect(p.getByText("In-clan now: Daimoinon and Dominate.")).toBeVisible();
-  const choice = p.getByRole("group", { name: /In-clan choice/ });
+  const choice = p.getByRole("radiogroup", { name: /In-clan choice/ });
   await expect(choice.getByRole("radio")).toHaveCount(3);
   await choice.getByRole("radio", { name: "Presence" }).check();
   await expect(p.getByText("In-clan now: Daimoinon, Dominate and Presence.")).toBeVisible();
@@ -395,7 +395,7 @@ test("an Angelis Ater chooses its third in-clan discipline on Disciplines, place
 
   // Concept shows the choice made.
   await goToStep(p, /Concept/);
-  await expect(p.getByRole("group", { name: /In-clan choice/ }).getByRole("radio", { name: "Presence" })).toBeChecked();
+  await expect(p.getByRole("radiogroup", { name: /In-clan choice/ }).getByRole("radio", { name: "Presence" })).toBeChecked();
 
   await goToStep(p, /Review/);
   await expect(p.getByRole("heading", { name: "Review", exact: true })).toBeVisible();

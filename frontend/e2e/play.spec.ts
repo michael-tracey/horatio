@@ -354,10 +354,10 @@ test("at a game, the Play View tracks blood and uses, offline too, and the story
   const intimidation = others.getByRole("listitem").filter({ hasText: /^Intimidation/ });
   await expect(intimidation).toContainText("Social 4 + Intimidation 3 + Fame 2");
   await expect(intimidation.getByText("9", { exact: true })).toBeVisible();
-  await others.getByRole("button", { name: "Mental", exact: true }).click();
+  await others.getByRole("radio", { name: "Mental", exact: true }).click();
   await expect(intimidation).toContainText("Mental 3 + Intimidation 3");
   await expect(intimidation.getByText("6", { exact: true })).toBeVisible();
-  await others.getByRole("button", { name: "As listed" }).click();
+  await others.getByRole("radio", { name: "As listed" }).click();
   await expect(intimidation.getByText("9", { exact: true })).toBeVisible();
   // Dodge is in Combat, not again here.
   await expect(others.getByRole("listitem").filter({ hasText: /^Dodge/ })).toHaveCount(0);
@@ -1800,7 +1800,7 @@ test("throwing a pool from the Pools tab: the overbid, a tie on pools, a Willpow
   await expect(p.getByRole("tab", { name: "Throws" })).toHaveAttribute("aria-selected", "true");
   const challenge = p.getByRole("region", { name: "Challenge" });
   await expect(challenge).toContainText("Throwing Dodge");
-  await expect(challenge.getByRole("button", { name: "You defend" })).toHaveAttribute("aria-pressed", "true");
+  await expect(challenge.getByRole("radio", { name: "You defend" })).toHaveAttribute("aria-checked", "true");
   await challenge.getByLabel("Their pool").fill(String(pool * 2));
   await expect(challenge).toContainText("They can overbid: their pool is at least double yours");
   await expect(challenge).toContainText(`A tie goes to them: their ${pool * 2} is greater than your ${pool}.`);

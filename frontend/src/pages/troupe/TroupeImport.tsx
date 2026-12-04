@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { TroupeEntryOut, TroupeImportOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Card, ErrorText, Input, Loading, Notice } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { asForm, ReviewParts } from "../character/Backup";
@@ -197,23 +198,18 @@ function EntryCard({ entry, canGive, decision, onDecide }: { entry: TroupeEntryO
         </label>
       )}
       {entry.duplicate && (
-        <fieldset className="mt-2 flex flex-col gap-1">
-          <legend className="text-xs text-mist">
-            Already here: {entry.duplicate.name}, {entry.duplicate.whose}
-          </legend>
-          {(
-            [
-              ["skip", "Skip it"],
-              ...(entry.can_replace ? [["replace", "Replace it"] as const] : []),
-              ["copy", "Add a copy"],
-            ] as const
-          ).map(([choice, label]) => (
-            <label key={choice} className="flex items-center gap-2 text-sm">
-              <input type="radio" name={`choice-${entry.key}`} checked={(decision.choice ?? entry.choice) === choice} onChange={() => onDecide({ choice })} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label={`Already here: ${entry.duplicate.name}, ${entry.duplicate.whose}`}
+          labelClassName="text-xs text-mist"
+          value={decision.choice ?? entry.choice}
+          options={[
+            { value: "skip", label: "Skip it" },
+            ...(entry.can_replace ? [{ value: "replace" as const, label: "Replace it" }] : []),
+            { value: "copy", label: "Add a copy" },
+          ]}
+          onChange={(choice) => onDecide({ choice })}
+          className="mt-2"
+        />
       )}
       {entry.review && (
         <details className="mt-2">

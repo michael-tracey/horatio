@@ -799,7 +799,7 @@ test("where the troupe chooses the night's status at check-in, an elder Senescha
   // At the door: Wenna must say which status she carries tonight.
   await p.goto(`/check-in/${checkin.code}`);
   await expect(p.getByRole("heading", { name: "Check in" })).toBeVisible();
-  const which = p.getByRole("group", { name: "Which status do you carry tonight?" });
+  const which = p.getByRole("radiogroup", { name: "Which status do you carry tonight?" });
   await expect(which.getByRole("radio")).toHaveCount(2);
   await expect(p.getByRole("button", { name: "Check in Wenna" })).toBeDisabled();
   await which.getByRole("radio", { name: /^Elder/ }).check();

@@ -9,6 +9,7 @@ import { useToast } from "../../components/Toast";
 import { withClanNames } from "../../clanNames";
 import { useClanName } from "../../components/ClanNames";
 import { PartPicker } from "../../components/PartPicker";
+import { Segmented } from "../../components/Segmented";
 import { Badge, Button, ErrorText, Input, Loading, Select } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { AllowancesSection } from "./AllowancesSection";
@@ -230,27 +231,17 @@ function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boole
             }}
             className="min-w-48 flex-1"
           />
-          <div role="group" aria-label="Which checks" className="inline-flex gap-0.5 rounded-md border border-ash bg-night p-0.5">
-            {(
-              [
-                ["house", `House rules (${changed})`],
-                ["all", `All checks (${checks.data.length})`],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={!q && view === value}
-                disabled={!!q}
-                onClick={() => choose(value)}
-                className={`min-h-8 rounded px-2.5 py-1 text-xs whitespace-nowrap disabled:opacity-60 ${
-                  !q && view === value ? "bg-ash text-gold" : "text-mist hover:text-parchment"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Which checks"
+            value={q ? null : view}
+            options={[
+              { value: "house", label: `House rules (${changed})` },
+              { value: "all", label: `All checks (${checks.data.length})` },
+            ]}
+            disabled={!!q}
+            onChange={choose}
+            className="whitespace-nowrap"
+          />
         </div>
         {q && <p className="text-xs text-mist">Searching all {checks.data.length} checks.</p>}
       </div>
