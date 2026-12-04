@@ -256,6 +256,8 @@ In the quick build, a trait the NPC holds can carry a detail, as a player's can:
 - **More than one:** where a trait can be held more than once, such as Crafts in a second field or another Retainer, use **Add another field** or **Add another Retainer**.
 - **A merit that gives another:** Piece That Remains, Auspicious, Old Habits and Shadows of the Past show what they give under the merit, in the quick build and on the NPC's **Sheet** tab. **Choose** (or **Edit**) picks it from what the merit can give. The merit given is free, its own grants apply (Ventrue Royalty's 4, 3 and 2 are fitted onto the NPC's backgrounds), and the NPC's worth follows. Ventrue Royalty's own dots aren't chosen this way: they're placed on the **Creation picks** card.
 
+A sheeted NPC's tabs are **Build** (the quick build), **Sheet**, **Status & Titles**, **Equipment**, **Influence**, **IC chat**, **Backstory** and **Log**, with **Create** first until step-by-step creation is finished. On a wide screen they sit in one row. On a phone, as on a player character's page, one button at the top says which tab is open; tap it for them all.
+
 ### Stock NPCs
 
 A Stock NPC's page shows its **Stat block** worked out from its kind and rating, and a rules card for its kind. Change its name, kind or rating, add up to as many **Specialisations** as its rating, and keep **Notes**; each change saves as you make it. **Make this a full sheet…** turns it into a sheeted NPC. That cannot be undone.
@@ -1190,7 +1192,7 @@ A player can leave the home troupe for none, from the character's Home troupe ca
 
 ![A downtime cycle's Overview: where it stands, its dates, completion XP and progress.](images/running-a-troupe/cycle.png)
 
-A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects** and **Delivery**) under the troupe's. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
+A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects** and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
 
 ### Creating a cycle
 

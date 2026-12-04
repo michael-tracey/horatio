@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
+import { backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
 
 /** Downtime: a troupe's whole month, and feeding in a downtime. */
 
@@ -478,7 +478,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
 
   // The lead hands the action to the narrator, who writes it. Staff see the influence action by name.
-  await lead.page.getByRole("link", { name: "Responses" }).click();
+  await pagePart(lead.page, "Responses", "Cycle");
   await expect(lead.page.getByText("2: Gossip and Insider Trading (Police)")).toBeVisible();
   // The lead logs it in the troupe's influence log, its purpose trimmed from the answer.
   await lead.page.getByRole("button", { name: "Log it" }).click();
@@ -511,11 +511,11 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await narrator.page.screenshot(shots("narrator"));
 
   // Storytellers have My work among the cycle's own tabs too, here with nothing of theirs.
-  await lead.page.getByRole("navigation", { name: "Cycle" }).getByRole("link", { name: "My work" }).click();
+  await pagePart(lead.page, "My work", "Cycle");
   await expect(lead.page.getByText("Nothing assigned to you.")).toBeVisible();
 
   // The lead closes, told first what closing means while it isn't yet due.
-  await lead.page.getByRole("link", { name: "Overview" }).click();
+  await pagePart(lead.page, "Overview", "Cycle");
   await lead.page.getByRole("button", { name: "Close submissions" }).click();
   const closing = lead.page.getByRole("region", { name: "Close submissions?" });
   await expect(closing.getByText(/^It isn't due until /)).toBeVisible();
@@ -547,16 +547,16 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await p.screenshot(shots("results"));
 
   // The rest is answered after delivery: the downtime shows as changed, and goes again as an update.
-  await lead.page.getByRole("link", { name: "Responses", exact: true }).click();
+  await pagePart(lead.page, "Responses", "Cycle");
   await lead.page.getByRole("button", { name: /^unassigned \(1\)/i }).click();
   await lead.page.getByLabel("Response to Agnes").fill("The desk sergeant owes you a favour.");
   await lead.page.getByRole("button", { name: "Save response" }).click();
   await expect(lead.page.getByRole("button", { name: /^written \(2\)/i })).toBeVisible();
-  await lead.page.getByRole("link", { name: "Feeding", exact: true }).click();
+  await pagePart(lead.page, "Feeding", "Cycle");
   await expect(lead.page.getByText("Already delivered: a change goes out as an update with the next delivery.")).toBeVisible();
   await lead.page.getByRole("button", { name: "Answer", exact: true }).click();
   await expect(lead.page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-  await lead.page.getByRole("link", { name: "Delivery", exact: true }).click();
+  await pagePart(lead.page, "Delivery", "Cycle");
   await expect(lead.page.getByRole("row", { name: /Agnes/ }).getByText("Changed since delivery")).toBeVisible();
   await expect(deliverCard.getByText("Agnes (update)")).toBeVisible();
   await lead.page.screenshot(shots("cycle-delivery"));
@@ -571,7 +571,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await expect(p.getByText("New", { exact: true })).toBeVisible();
 
   // Marking the cycle complete says first that nothing is left.
-  await lead.page.getByRole("link", { name: "Overview" }).click();
+  await pagePart(lead.page, "Overview", "Cycle");
   await lead.page.getByRole("button", { name: "Mark complete" }).click();
   const completing = lead.page.getByRole("region", { name: "Mark complete?" });
   await expect(completing.getByText("Every response is written.")).toBeVisible();
@@ -1710,6 +1710,7 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await expectTabOpen(l, "Between games", "Downtimes");
   await expect(l.getByRole("heading", { level: 2, name: "Chase month" })).toBeVisible();
   await expect(l).toHaveTitle(`Overview · Chase month · Downtimes · ${troupeName} · Horatio`);
+  await expectPartOpen(l, "Overview", "Cycle");
   await expect(l.getByText("1 of 1 submitted")).toBeVisible();
   await expect(l.getByRole("progressbar", { name: "Submitted" })).toBeVisible();
   await expect(l.getByText(/^7 days left · accepted until [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?, \d{1,2}:\d{2} [ap]m$/)).toBeVisible();
@@ -1717,7 +1718,7 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await l.screenshot(shots("cycle-overview-open"));
 
   // Staff add Tobias from Participants.
-  await l.getByRole("link", { name: "Participants" }).click();
+  await pagePart(l, "Participants", "Cycle");
   await expect(l.getByText("1 submitted", { exact: true })).toBeVisible();
   await expect(l).toHaveTitle(`Participants · Chase month · Downtimes · ${troupeName} · Horatio`);
   await l.getByRole("button", { name: "Add a character" }).click();
@@ -1733,7 +1734,7 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await expect(l).toHaveURL(/participants\?show=not-submitted$/);
   await expect(l.getByRole("row", { name: /Tobias Wren/ })).toBeVisible();
   await expect(l.getByRole("row", { name: /Ivy Thorne/ })).toHaveCount(0);
-  await l.getByRole("link", { name: "Overview" }).click();
+  await pagePart(l, "Overview", "Cycle");
   await l.getByRole("link", { name: "See who hasn't submitted" }).click();
   await expect(l.getByRole("radio", { name: "Not submitted (1)" })).toHaveAttribute("aria-checked", "true");
 
@@ -1761,6 +1762,74 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await w.getByRole("button", { name: "Notifications, 1 waiting" }).click();
   await w.getByRole("button", { name: /Tobias Wren's downtime for Chase month isn't submitted yet/ }).click();
   await expect(w).toHaveURL(new RegExp(`/characters/${tobias}/downtime$`));
+});
+
+test("a cycle's parts are one list down the side on a wide screen, behind one button on a phone (#1219)", async ({ browser }) => {
+  const custodian = await person(browser, "cyclepart-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "cyclepart-lead", { viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false });
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: data ?? {} });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const troupeName = `Cycle Parts ${run}`;
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Picking month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  const l = lead.page;
+  // Player Nominations on, for every part a cycle can have.
+  await switchFeature(l, troupe.id, "Player Nominations", true);
+  const base = `/troupes/${troupe.id}/downtimes/${cycle.id}`;
+  const parts = ["Overview", "Form", "Participants", "Feeding", "Responses", "My work", "Aimed at", "Projects", "Delivery", "Nominations"];
+
+  // On a desktop: the parts in one column down the left, one line each, the open part beside them.
+  await l.goto(base);
+  const list = l.locator("main").getByRole("navigation", { name: "Cycle", exact: true });
+  await expect(list.getByRole("button")).toBeHidden();
+  await expect(list.getByRole("link")).toHaveText(parts);
+  await expect(list.getByRole("link", { name: "Overview", exact: true })).toHaveAttribute("aria-current", "page");
+  const boxes = await Promise.all((await list.getByRole("link").all()).map(async (link) => (await link.boundingBox())!));
+  for (const [i, box] of boxes.entries()) {
+    expect(box.x).toBe(boxes[0]!.x);
+    expect(box.height).toBeLessThan(40);
+    if (i > 0) expect(box.y).toBeGreaterThan(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
+  }
+  const card = (await l.getByRole("heading", { name: "Where it stands" }).boundingBox())!;
+  expect(card.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width);
+  expect(await l.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await l.screenshot(shots("cycle-parts-desktop"));
+  // Each part keeps its address.
+  await pagePart(l, "Responses", "Cycle");
+  await expect(l).toHaveURL(new RegExp(`${base}/responses$`));
+  await expectPartOpen(l, "Responses", "Cycle");
+  await expect(l).toHaveTitle(`Responses · Picking month · Downtimes · ${troupeName} · Horatio`);
+
+  // On a phone: no row of parts, one button naming the open one, and every part in its sheet.
+  const phone = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true })).newPage();
+  await phone.goto(`${base}/participants`);
+  const picker = phone.locator("main").getByRole("navigation", { name: "Cycle", exact: true });
+  const button = picker.getByRole("button");
+  await expect(button).toHaveAccessibleName("Participants");
+  await expect(picker.getByRole("link")).toHaveCount(0);
+  expect((await button.boundingBox())!.height).toBeLessThan(50);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await button.click();
+  const sheet = phone.getByRole("dialog", { name: "Cycle" });
+  await expect(sheet.getByRole("link")).toHaveText(parts);
+  await expect(sheet.getByRole("link", { name: "Participants", exact: true })).toHaveAttribute("aria-current", "page");
+  await phone.screenshot(shots("cycle-parts-sheet"));
+  await sheet.getByRole("link", { name: "Delivery", exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await expect(phone).toHaveURL(new RegExp(`${base}/delivery$`));
+  await expectPartOpen(phone, "Delivery", "Cycle");
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await phone.screenshot(shots("cycle-parts-phone"));
 });
 
 /**
@@ -2333,8 +2402,10 @@ test("a troupe that doesn't track feeding sees none of it, and switching it back
 
   // No Feeding tab on the cycle, and no Feeding section on Bram's form.
   await l.goto(`/troupes/${troupe}/downtimes/${cycle}`);
-  await expect(l.getByRole("link", { name: "Participants", exact: true })).toBeVisible();
-  await expect(l.getByRole("link", { name: "Feeding", exact: true })).toHaveCount(0);
+  await expectPartOpen(l, "Overview", "Cycle");
+  const parts = await partNames(l, "Cycle");
+  expect(parts).toContain("Participants");
+  expect(parts).not.toContain("Feeding");
   await b.goto(`/characters/${bram}/downtime`);
   await expect(b.getByText("Submitted", { exact: true })).toBeVisible();
   await expect(b.getByRole("heading", { name: "Feeding" })).toHaveCount(0);
@@ -2353,7 +2424,7 @@ test("a troupe that doesn't track feeding sees none of it, and switching it back
   // Switched back on, the Feeding tab has his answer as it was, and it goes out as an update.
   await switchFeature(l, troupe, "Feeding", true);
   await l.goto(`/troupes/${troupe}/downtimes/${cycle}`);
-  await l.getByRole("link", { name: "Feeding", exact: true }).click();
+  await pagePart(l, "Feeding", "Cycle");
   const card2 = l.locator("section").filter({ has: l.getByRole("heading", { name: "Bram" }) });
   await expect(card2.getByText("1 feeding action (The night market)")).toBeVisible();
   await expect(card2.getByRole("radio", { name: "Half Blood next game" })).toBeChecked();

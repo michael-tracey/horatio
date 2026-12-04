@@ -116,8 +116,8 @@ async function pickSection(page: Page, nav: string, name: string) {
 }
 
 /**
- * Opens a tab of a PC's page: in its one row on a wide screen; on a phone,
- * through the section picker.
+ * Opens a tab of a character's page, a PC's or an NPC's (#1220): in its one
+ * row on a wide screen; on a phone, through the section picker.
  */
 export async function characterTab(page: Page, name: string) {
   if (isPhone(page)) return pickSection(page, "Character tabs", name);
@@ -274,6 +274,25 @@ export async function expectPartOpen(page: Page, name: string, nav = "House rule
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // After its group's name, if it has one: "Backgrounds, Influence: Elite".
   await expect(picker.getByRole("button")).toHaveAccessibleName(new RegExp(`(^|\\W)${escaped}$`));
+}
+
+/**
+ * The names of the part picker `nav`'s parts, in order (#1219): from its list on a wide
+ * screen; below `lg`, from its sheet, which it shuts again.
+ */
+export async function partNames(page: Page, nav: string): Promise<string[]> {
+  const picker = page.locator("main").getByRole("navigation", { name: nav, exact: true });
+  if (!isNarrow(page)) {
+    await expect(picker.getByRole("link").first()).toBeVisible();
+    return picker.getByRole("link").allTextContents();
+  }
+  await picker.getByRole("button").click();
+  const sheet = page.getByRole("dialog", { name: nav });
+  await expect(sheet.getByRole("link").first()).toBeVisible();
+  const names = await sheet.getByRole("link").allTextContents();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  return names;
 }
 
 /** The parts of Settings (#908), by their address under `settings/`; the Features list has none. */

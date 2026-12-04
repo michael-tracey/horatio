@@ -6,8 +6,9 @@ import type { ClanName } from "../../clanNames";
 import { ClanNames } from "../../components/ClanNames";
 import type { CycleOut, QuestionIn } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, PageTabs, Select, Textarea } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
+import { PartPicker } from "../../components/PartPicker";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
@@ -53,9 +54,9 @@ function RunCycle({ troupeId, clanName }: { troupeId: string; clanName?: ClanNam
           </h2>
           <Badge tone={c.status === "open" ? "gold" : "mist"}>{cycleStatus(c.status)}</Badge>
         </div>
-        <PageTabs
+        <PartPicker
           label="Cycle"
-          tabs={[
+          parts={[
             { to: base, label: "Overview", end: true },
             { to: `${base}/form`, label: "Form" },
             { to: `${base}/participants`, label: "Participants" },
@@ -70,19 +71,20 @@ function RunCycle({ troupeId, clanName }: { troupeId: string; clanName?: ClanNam
             // A troupe that uses Player Nominations or Remembrances reviews and publishes them here.
             ...(c.player_nominations || c.remembrances ? [{ to: `${base}/nominations`, label: c.player_nominations ? "Nominations" : "Remembrances" }] : []),
           ]}
-        />
-        <Routes>
-          <Route index element={<Overview cycle={c} />} />
-          <Route path="form" element={<FormEditor cycle={c} />} />
-          <Route path="participants" element={<ParticipantsTab cycle={c} />} />
-          <Route path="feeding" element={<FeedingTab cycle={c} />} />
-          <Route path="responses" element={<ResponsesTab cycle={c} />} />
-          <Route path="work" element={<MyWork troupeId={troupeId} canLog />} />
-          <Route path="aimed" element={<AimedTab cycle={c} />} />
-          <Route path="projects" element={<CycleProjectsTab cycle={c} />} />
-          <Route path="delivery" element={<DeliveryTab cycle={c} />} />
-          {(c.player_nominations || c.remembrances) && <Route path="nominations" element={<NominationsReview cycle={c} />} />}
-        </Routes>
+        >
+          <Routes>
+            <Route index element={<Overview cycle={c} />} />
+            <Route path="form" element={<FormEditor cycle={c} />} />
+            <Route path="participants" element={<ParticipantsTab cycle={c} />} />
+            <Route path="feeding" element={<FeedingTab cycle={c} />} />
+            <Route path="responses" element={<ResponsesTab cycle={c} />} />
+            <Route path="work" element={<MyWork troupeId={troupeId} canLog />} />
+            <Route path="aimed" element={<AimedTab cycle={c} />} />
+            <Route path="projects" element={<CycleProjectsTab cycle={c} />} />
+            <Route path="delivery" element={<DeliveryTab cycle={c} />} />
+            {(c.player_nominations || c.remembrances) && <Route path="nominations" element={<NominationsReview cycle={c} />} />}
+          </Routes>
+        </PartPicker>
       </div>
     </ClanNames>
   );
