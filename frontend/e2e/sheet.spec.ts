@@ -157,7 +157,7 @@ test("merits and flaws on the sheet: Tainted Embrace caps fleeting status at 4 a
   await p.screenshot(shots("status-cap-flaw"));
 
   // The Sheet tab: Ardent Companion's ghouled animal, at the merit's 7, waiting for a name.
-  await p.getByRole("link", { name: "Sheet", exact: true }).click();
+  await characterTab(p, "Sheet");
   const companion = p.locator('[data-trait="Ardent Companion"]');
   await expect(companion.getByRole("list", { name: "Retainers" })).toContainText("Ghouled animal, not yet named · 7");
 

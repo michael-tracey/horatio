@@ -116,8 +116,8 @@ async function pickSection(page: Page, nav: string, name: string) {
 }
 
 /**
- * Opens a tab of a PC's page: in its one row on a wide screen; on a phone,
- * through the section picker.
+ * Opens a tab of a character's page, a PC's or an NPC's (#1220): in its one
+ * row on a wide screen; on a phone, through the section picker.
  */
 export async function characterTab(page: Page, name: string) {
   if (isPhone(page)) return pickSection(page, "Character tabs", name);

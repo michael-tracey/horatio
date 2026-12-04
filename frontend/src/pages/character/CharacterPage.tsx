@@ -172,17 +172,23 @@ export function CharacterPage() {
         {c.status === "retired" && <LeavingCard character={c} canChange />}
         {pronouns}
         {sire}
-        <Tabs
-          tabs={[
-            ...(!c.creation_complete ? [{ to: `${base}/create`, label: "Create" }] : []),
-            { to: base, label: "Build", end: true },
-            { to: `${base}/sheet`, label: "Sheet" },
-            { to: `${base}/status`, label: "Status & Titles" },
-            { to: `${base}/equipment`, label: "Equipment" },
-            { to: `${base}/influence`, label: "Influence" },
-            { to: `${base}/ic-chat`, label: "IC chat" },
-            ...(backstory.data?.read ? [{ to: `${base}/backstory`, label: "Backstory" }] : []),
-            { to: `${base}/log`, label: "Log" },
+        {/* One group, so on a phone its sheet is the tabs alone, as for a PC (#1220). */}
+        <CharacterTabs
+          groups={[
+            {
+              label: "NPC",
+              tabs: [
+                ...(!c.creation_complete ? [{ to: `${base}/create`, label: "Create" }] : []),
+                { to: base, label: "Build", end: true },
+                { to: `${base}/sheet`, label: "Sheet" },
+                { to: `${base}/status`, label: "Status & Titles" },
+                { to: `${base}/equipment`, label: "Equipment" },
+                { to: `${base}/influence`, label: "Influence" },
+                { to: `${base}/ic-chat`, label: "IC chat" },
+                ...(backstory.data?.read ? [{ to: `${base}/backstory`, label: "Backstory" }] : []),
+                { to: `${base}/log`, label: "Log" },
+              ],
+            },
           ]}
         />
         <Routes>
@@ -369,8 +375,8 @@ function Header({ character, children }: { character: CharacterOut; children: Re
 }
 
 /**
- * A PC's tabs: on a phone one picker of them all, in their groups (#904); on a
- * wider screen all in one row, as they fit.
+ * A character's tabs: on a phone one picker of them all, in their groups (#904),
+ * an NPC's too (#1220); on a wider screen all in one row, as they fit.
  */
 function CharacterTabs({ groups }: { groups: TabGroup[] }) {
   return (

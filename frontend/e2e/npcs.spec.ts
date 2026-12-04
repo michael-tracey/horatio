@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -317,7 +317,7 @@ test("staff choose what a quick NPC's Piece That Remains gives on its sheet, and
   await expect(p.getByText("21 XP", { exact: true })).toBeVisible();
 
   // On the Sheet tab, staff choose the clan merit it gives.
-  await p.locator("main").getByRole("link", { name: "Sheet", exact: true }).click();
+  await characterTab(p, "Sheet");
   const piece = p.locator('[data-free-choices="Piece That Remains"]');
   await expect(piece).toContainText("not chosen yet");
   await piece.getByRole("button", { name: "Choose the free traits for Piece That Remains" }).click();
@@ -330,7 +330,7 @@ test("staff choose what a quick NPC's Piece That Remains gives on its sheet, and
   await expect(p.locator('[data-free-choices="Ventrue Royalty"]')).toContainText("placed with the NPC's creation picks");
 
   // Back in the builder, Royalty's 4, 3 and 2 are fitted onto the backgrounds: 21 XP falls to 12.
-  await p.locator("main").getByRole("link", { name: "Build", exact: true }).click();
+  await characterTab(p, "Build");
   await expect(p.getByText("12 XP", { exact: true })).toBeVisible();
   const royalty = p.getByRole("region", { name: "Ventrue Royalty places" });
   await p.getByRole("button", { name: "Ventrue Royalty", exact: true }).click();
@@ -463,7 +463,7 @@ test("a storyteller makes an NPC of a retired character, and its player keeps th
   expect(notes.items.map((n: { summary: string }) => n.summary).join("\n")).not.toContain("[NPC]");
 });
 
-test("a storyteller opens Post in IC chat as NPC, told where to choose the channel, and sees the NPC's IC chat (#884)", async ({ browser }) => {
+test("a storyteller opens Post in IC chat as NPC, told where to choose the channel, and sees the NPC's IC chat, through the section picker on a phone (#884, #1220)", async ({ browser }) => {
   const custodian = await person(browser, "echo-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "echo-lead");
@@ -483,10 +483,24 @@ test("a storyteller opens Post in IC chat as NPC, told where to choose the chann
   await expect(dialog).toBeHidden();
 
   // Its IC chat tab lists what it has said, for staff: nothing yet.
-  await p.getByRole("link", { name: "IC chat", exact: true }).click();
+  await characterTab(p, "IC chat");
   await expect(p).toHaveURL(new RegExp(`/characters/${npcId}/ic-chat$`));
   await expect(p.getByText("Bastien Moreau hasn't posted in IC chat yet.")).toBeVisible();
   await expect(p.getByRole("link", { name: "Connectors › Discord" })).toBeVisible();
+  // On a phone its tabs are one picker, as a PC's are (#1220), with every tab in its sheet
+  // and no row to scroll sideways; on a wide screen they are still one row.
+  const tabs = ["Build", "Sheet", "Status & Titles", "Equipment", "Influence", "IC chat", "Backstory", "Log"];
+  if (isPhone(p)) {
+    await expect(p.locator("main").getByRole("navigation", { name: "Character tabs" }).getByRole("button")).toHaveAccessibleName(/^IC chat\b/);
+    const sheet = await openSections(p, "Character tabs");
+    await expect(sheet.getByRole("link")).toHaveText(tabs);
+    await expect(sheet.getByRole("link", { name: "IC chat" })).toHaveAttribute("aria-current", "page");
+    await p.screenshot(shots("npc-tabs-phone"));
+    await shutSections(p, "Character tabs");
+  } else {
+    await expect(p.locator("main nav").filter({ has: p.getByRole("link", { name: "Build", exact: true }) }).getByRole("link")).toHaveText(tabs);
+    await expect(p.locator("main").getByRole("link", { name: "IC chat", exact: true })).toHaveAttribute("aria-current", "page");
+  }
 
   // A retired NPC can't post, so the item goes.
   const retired = await p.request.post(`/api/characters/${npcId}/retire`, { headers: { "X-Horatio": "1" } });
@@ -834,7 +848,7 @@ test("a storyteller makes a Stock werewolf a full sheet, which plays with Rage a
   await p.getByRole("button", { name: "Rules card" }).click();
   await expect(p.getByRole("dialog", { name: "Rules card" }).getByRole("heading", { name: "Werewolf rules card" })).toBeVisible();
   await p.keyboard.press("Escape");
-  await p.locator("main").getByRole("link", { name: "Sheet", exact: true }).click();
+  await characterTab(p, "Sheet");
   await expect(p.getByText("Brawl", { exact: true }).first()).toBeVisible();
   const sheet = await (await p.request.get(`/api/characters/${npc}/sheet`)).json();
   const rating = (name: string) => sheet.traits.find((t: { name: string }) => t.name === name)?.rating;
