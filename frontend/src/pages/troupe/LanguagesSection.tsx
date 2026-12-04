@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LanguagesOut } from "../../api/types";
 import { useToast } from "../../components/Toast";
+import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
 import { Button, Card, ErrorText, Input, Loading } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
@@ -81,18 +82,13 @@ export function LanguagesForm({
               onSave({ mode, custom: mode === "custom" ? read.table : null, natural_doubles: doubles });
             }}
           >
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm text-mist">How many languages does each rating of Linguistics give?</legend>
-              {LANGUAGE_MODES.map((m) => (
-                <label key={m.value} className="flex items-start gap-2 text-sm">
-                  <input type="radio" name="languages-mode" className="mt-1" checked={mode === m.value} onChange={() => setMode(m.value)} />
-                  <span>
-                    {m.label}
-                    <span className="block text-xs text-mist">{m.meaning}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <RadioList
+              label="How many languages does each rating of Linguistics give?"
+              labelClassName="mb-2 text-sm text-mist"
+              value={mode}
+              options={LANGUAGE_MODES.map((m) => ({ value: m.value, label: m.label, hint: m.meaning }))}
+              onChange={setMode}
+            />
             {mode === "custom" && (
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-2 text-sm text-mist">

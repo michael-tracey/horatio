@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { CycleOut, ParticipantOut } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { EmptyState } from "../../components/EmptyState";
+import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -84,18 +85,13 @@ export function ParticipantsTab({ cycle }: { cycle: CycleOut }) {
       {panel === "add" && open && <AddPanel cycle={cycle} onDone={() => setPanel(null)} />}
 
       {all.length > 0 && (
-        <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">
-          {SHOWS.map((s) => (
-            <Button
-              key={s}
-              variant={s === show ? "secondary" : "ghost"}
-              aria-pressed={s === show}
-              onClick={() => setParams(s === "all" ? {} : { show: s }, { replace: true })}
-            >
-              {SHOW_NAMES[s]} ({lists[s].length})
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label="Show"
+          value={show}
+          options={SHOWS.map((s) => ({ value: s, label: `${SHOW_NAMES[s]} (${lists[s].length})` }))}
+          onChange={(s) => setParams(s === "all" ? {} : { show: s }, { replace: true })}
+          className="mt-4"
+        />
       )}
 
       {all.length === 0 ? (

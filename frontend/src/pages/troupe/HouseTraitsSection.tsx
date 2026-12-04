@@ -9,6 +9,7 @@ import { Explainer } from "../../components/Explainer";
 import { HouseMark, HouseSummary } from "../../components/HouseMark";
 import { useToast } from "../../components/Toast";
 import { useClanName } from "../../components/ClanNames";
+import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useAction, useRulesAction } from "../../hooks";
@@ -339,18 +340,18 @@ function HouseTraitEditor({
             <Input value={draft.requirement} maxLength={200} onChange={(e) => set("requirement", e.target.value)} />
           </Field>
         </div>
-        <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="mb-1 text-sm text-mist">Who can take it</legend>
-          {(Object.keys(AVAILABILITY) as Draft["availability"][]).map((a) => (
-            <label key={a} className="flex items-center gap-2">
-              <input type="radio" name="availability" checked={draft.availability === a} onChange={() => set("availability", a)} />
-              {AVAILABILITY[a]}
-            </label>
-          ))}
-          {draft.availability === "building" && (
-            <Checkbox label="Only during character creation" checked={draft.creation_only} onChange={(on) => set("creation_only", on)} className="ml-6" />
-          )}
-        </fieldset>
+        <RadioList
+          label="Who can take it"
+          value={draft.availability}
+          options={(Object.keys(AVAILABILITY) as Draft["availability"][]).map((a) => ({
+            value: a,
+            label: AVAILABILITY[a],
+            children: a === "building" && draft.availability === "building" && (
+              <Checkbox label="Only during character creation" checked={draft.creation_only} onChange={(on) => set("creation_only", on)} />
+            ),
+          }))}
+          onChange={(a) => set("availability", a)}
+        />
         <Field label="Description" hint={`What the ${noun} does: players see it wherever it shows.`}>
           <Textarea rows={4} value={draft.description} maxLength={4000} onChange={(e) => set("description", e.target.value)} />
         </Field>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Segmented } from "../../components/Segmented";
 import { Button, Input, Select } from "../../components/ui";
 import {
   automatic,
@@ -65,19 +66,6 @@ function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
 }
 
-function Pill({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cx("min-h-10 rounded-full border px-3 text-sm pointer-coarse:min-h-11", pressed ? "border-gold/60 bg-gold/10 text-gold" : "border-line text-mist hover:text-parchment")}
-    >
-      {children}
-    </button>
-  );
-}
-
 const OUTCOME_WORDS = { win: "you win", tie: "a tie", lose: "they win" } as const;
 
 /**
@@ -124,24 +112,29 @@ export function ChallengeSetup({ c, update }: { c: Challenge; update: Challengin
         </Button>
         <span className="text-xs text-mist">for a wild card</span>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Kind of challenge">
-        <Pill pressed={c.kind === "opposed"} onClick={() => !started && change({ kind: "opposed", theirs: c.kind === "opposed" ? c.theirs : null })}>
-          Against someone
-        </Pill>
-        <Pill pressed={c.kind === "static"} onClick={() => !started && change({ kind: "static", theirs: c.kind === "static" ? c.theirs : 8 })}>
-          Static
-        </Pill>
-      </div>
+      <Segmented
+        label="Kind of challenge"
+        value={c.kind}
+        options={[
+          { value: "opposed", label: "Against someone" },
+          { value: "static", label: "Static" },
+        ]}
+        disabled={started}
+        onChange={(kind) => change(kind === "opposed" ? { kind, theirs: null } : { kind, theirs: 8 })}
+        className="mt-2"
+      />
       {c.kind === "opposed" ? (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Who acts">
-            <Pill pressed={c.role === "attacker"} onClick={() => !started && change({ role: "attacker" })}>
-              You act
-            </Pill>
-            <Pill pressed={c.role === "defender"} onClick={() => !started && change({ role: "defender" })}>
-              You defend
-            </Pill>
-          </div>
+          <Segmented
+            label="Who acts"
+            value={c.role}
+            options={[
+              { value: "attacker", label: "You act" },
+              { value: "defender", label: "You defend" },
+            ]}
+            disabled={started}
+            onChange={(role) => change({ role })}
+          />
           <label className="flex items-center gap-2">
             <span className="text-mist">Their pool</span>
             <Input

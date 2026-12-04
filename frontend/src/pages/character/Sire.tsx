@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, CharacterSireOut } from "../../api/types";
+import { RadioList } from "../../components/RadioList";
 import { Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 
@@ -47,21 +48,17 @@ export function CharacterSire({ character, sire, onDone }: { character: Characte
           save.mutate(undefined);
         }}
       >
-        <fieldset className="flex flex-col gap-1 text-sm">
-          <legend className="sr-only">Who the sire is</legend>
-          {(
-            [
-              ["linked", "A vampire in the troupe"],
-              ["named", "Someone known by name"],
-              ["none", "Not known"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2">
-              <input type="radio" name="sire-kind" checked={kind === key} onChange={() => setKind(key)} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label="Who the sire is"
+          hideLabel
+          value={kind}
+          options={[
+            { value: "linked", label: "A vampire in the troupe" },
+            { value: "named", label: "Someone known by name" },
+            { value: "none", label: "Not known" },
+          ]}
+          onChange={setKind}
+        />
         {kind === "linked" &&
           (choices.isPending ? (
             <Loading compact />

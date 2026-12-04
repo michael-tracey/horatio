@@ -309,7 +309,7 @@ test("two storytellers share a troupe's named scenes: each pins, taps and sees t
   const s = second.page;
   await s.goto(`/play/troupes/${troupeId}/scenes`);
   await expect(s.getByText("You have no scenes in this troupe yet.")).toBeVisible();
-  await s.getByRole("button", { name: "All" }).click();
+  await s.getByRole("radiogroup", { name: "Whose scenes" }).getByRole("radio", { name: "All" }).click();
   await expect(s.getByRole("main").getByRole("listitem")).toHaveCount(3);
   const ambush = s.getByRole("listitem", { name: "Warehouse ambush" });
   await expect(ambush).toContainText("By named-lead · 1 character");
@@ -363,7 +363,7 @@ test("two storytellers share a troupe's named scenes: each pins, taps and sees t
 
   // The second storyteller's list follows; removing the scene left Kasimir as he was.
   await s.goto(`/play/troupes/${troupeId}/scenes`);
-  await s.getByRole("button", { name: "All" }).click();
+  await s.getByRole("radiogroup", { name: "Whose scenes" }).getByRole("radio", { name: "All" }).click();
   await expect(s.getByRole("listitem", { name: "Elysium, gallery" })).toBeVisible();
   await expect(s.getByRole("listitem", { name: "Warehouse ambush" })).toHaveCount(0);
   expect((await (await s.request.get(`/api/characters/${npcs.Kasimir}/play`)).json()).blood.value).toBe(9);

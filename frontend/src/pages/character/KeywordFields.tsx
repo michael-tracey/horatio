@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import type { KeywordChoiceOut, LearningOut, TerritoryOut } from "../../api/types";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Field, Input, Select } from "../../components/ui";
 import { manualLink } from "../../manualLink";
 import { dropped, keywordOf, textOf, withKeyword, withText } from "./keywords";
@@ -13,14 +14,11 @@ type Fields = Record<string, unknown> | undefined;
  * Changing it keeps the description, and warns first of the fields it drops.
  */
 export function KeywordChooser({
-  name,
   offered,
   keywords,
   fields,
   onChange,
 }: {
-  /** Unique to the answer, for its radio buttons. */
-  name: string;
   offered: KeywordChoiceOut[];
   /** Every keyword the form knows, for one chosen before that is retired since. */
   keywords: KeywordChoiceOut[];
@@ -56,28 +54,33 @@ export function KeywordChooser({
     );
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-sm text-parchment">
-        What kind of action is it?{" "}
-        <Link to={manualLink("players", "keywords-what-kind-of-action")} className="text-xs text-mist underline hover:text-parchment">
-          About keywords
-        </Link>
-      </legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {offered.map((k) => (
-          <label
-            key={k.key}
-            className="flex cursor-pointer flex-col gap-1 rounded-md border border-ash p-3 hover:border-mist has-[:checked]:border-gold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-gold"
-          >
-            <span className="flex items-center gap-2">
-              <input type="radio" name={name} value={k.key} checked={k.key === key} onChange={() => choose(k)} className="pointer-coarse:size-5" />
+    <div className="flex flex-col gap-2">
+      <RadioList
+        label={
+          <>
+            What kind of action is it?{" "}
+            <Link to={manualLink("players", "keywords-what-kind-of-action")} className="text-xs text-mist underline hover:text-parchment">
+              About keywords
+            </Link>
+          </>
+        }
+        labelClassName="mb-1 text-sm text-parchment"
+        value={key}
+        options={offered.map((k) => ({
+          value: k.key,
+          label: (
+            <>
               <strong className="text-parchment">{k.name}</strong>
-              {k.cost !== 1 && <span className="text-xs text-mist">{k.cost === 0 ? "costs no action" : `costs ${k.cost} actions`}</span>}
-            </span>
-            {k.explanation && <span className="text-xs text-mist">{k.explanation}</span>}
-          </label>
-        ))}
-      </div>
+              {k.cost !== 1 && <span className="ml-2 text-xs text-mist">{k.cost === 0 ? "costs no action" : `costs ${k.cost} actions`}</span>}
+            </>
+          ),
+          hint: k.explanation || undefined,
+        }))}
+        onChange={(chosen) => {
+          const k = offered.find((o) => o.key === chosen);
+          if (k) choose(k);
+        }}
+      />
       {pending && current && (
         <div role="alert" className="flex flex-col gap-2 rounded-md border border-gold/60 p-3 text-sm">
           <p>
@@ -104,7 +107,7 @@ export function KeywordChooser({
           Keep {current.name}
         </Button>
       )}
-    </fieldset>
+    </div>
   );
 }
 

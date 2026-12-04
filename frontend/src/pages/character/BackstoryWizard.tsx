@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { AnsweredQuestionOut, AnsweredSetOut } from "../../api/types";
 import { Badge, Button, Card, ErrorText, Input, Textarea } from "../../components/ui";
+import { RadioList } from "../../components/RadioList";
 import { useAction } from "../../hooks";
 
 /** A point on a scale between two poles, in words, as the server writes it into the backstory. */
@@ -152,25 +153,21 @@ function Question({ question: q, value, onChange, onLeave }: { question: Answere
       onLeave(v);
     };
     return (
-      <fieldset className="flex flex-col gap-2 text-sm">
-        <legend className="mb-1">{label}</legend>
-        {hint}
-        <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${q.kind === "scale" ? "max-sm:flex-col max-sm:items-start" : ""}`}>
-          {q.kind === "scale" && <span className="text-mist max-sm:hidden">{q.options[0]}</span>}
-          {options.map(([v, words]) => (
-            <label key={v} className="flex min-h-10 items-center gap-2">
-              <input type="radio" name={q.id} value={v} checked={value === v} onChange={() => pick(v!)} aria-label={q.kind === "scale" ? words : undefined} />
-              <span className={q.kind === "scale" ? "sm:sr-only" : ""}>{words}</span>
-            </label>
-          ))}
-          {q.kind === "scale" && <span className="text-mist max-sm:hidden">{q.options[1]}</span>}
-        </div>
+      <div className="flex flex-col gap-2 text-sm">
+        <RadioList
+          label={label}
+          labelClassName="mb-1"
+          hint={q.hint}
+          value={value}
+          options={options.map(([v, words]) => ({ value: v!, label: words }))}
+          onChange={pick}
+        />
         {value && q.optional && (
           <button type="button" className="self-start text-xs text-mist underline" onClick={() => pick("")}>
             Clear
           </button>
         )}
-      </fieldset>
+      </div>
     );
   }
   return (

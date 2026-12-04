@@ -43,6 +43,7 @@ import {
   type ChartTable,
   type Slot,
 } from "../../charts";
+import { Segmented } from "../../components/Segmented";
 import { Card, ErrorText, Loading } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useDates } from "../../dates";
@@ -67,25 +68,6 @@ function columnPath(x: number, y: number, w: number, h: number, rounded: boolean
   if (h <= 0) return "";
   const r = rounded ? Math.min(4, h, w / 2) : 0;
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-}
-
-function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-ash text-sm">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-8 px-2 first:rounded-l-md last:rounded-r-md ${value === o.value ? "bg-ash text-parchment" : "text-mist hover:text-parchment"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // --- trends --------------------------------------------------------------------------------
@@ -795,16 +777,10 @@ export function BoonStatisticsPage({ troupeId, harpy = false }: { troupeId: stri
           {harpy ? "the standings" : <Link to={`/troupes/${troupeId}/boons/standings`}>Standings</Link>}; every chart can be read as a table.
           {harpy && " Who has left is shown as the court knows it."}
         </p>
-        <fieldset className="flex flex-wrap items-center gap-2 text-sm">
-          <legend className="sr-only">Who is counted</legend>
-          {SCOPES.map((o) => (
-            <label key={o.value} className="flex items-center gap-1">
-              <input type="radio" name="boon-statistics-scope" checked={scope === o.value} onChange={() => setScope(o.value)} />
-              {o.label}
-            </label>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Segmented label="Who is counted" value={scope} options={SCOPES} onChange={setScope} />
           <span className="text-xs text-mist">{SCOPES.find((o) => o.value === scope)?.meaning}</span>
-        </fieldset>
+        </div>
       </Card>
       <section aria-label="Over time" className="flex flex-col gap-2">
         <h2 className="text-lg text-gold">Over time</h2>

@@ -92,7 +92,7 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/house-rules/checks$`));
   await expect(l.getByText("No house rules yet.")).toBeVisible();
   // All of them come in groups, folded, each with its count.
-  await l.getByRole("button", { name: /^All checks/ }).click();
+  await l.getByRole("radio", { name: /^All checks/ }).click();
   const clanMerits = l.locator("details").filter({ hasText: "Clan merits, only for their clan or bloodline" });
   await expect(clanMerits).toContainText(/\d{3} checks/);
   await expect(clanMerits).toHaveJSProperty("open", false);
@@ -107,7 +107,7 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 29 checks");
   await l.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Off" });
   await expect(l.getByText("Saved: Calm Heart is now Off")).toBeVisible();
-  await expect(l.getByRole("button", { name: "House rules (1)" })).toBeVisible();
+  await expect(l.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
   await l.screenshot(shots("customise-checks"));
 
   // Getting ready counts it.

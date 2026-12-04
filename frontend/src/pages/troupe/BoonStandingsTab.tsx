@@ -7,6 +7,7 @@ import { BOON_PAGE, KINDS, kindName } from "../../boons";
 import { DEFAULT_WEIGHTS, months, net, netWords, SCOPES, share, weight, weightsLine, type Scope } from "../../boonStandings";
 import { DataTable, type Column } from "../../components/DataTable";
 import { OneLine } from "../../components/OneLine";
+import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
@@ -69,16 +70,10 @@ export function BoonStandingsTab({ troupeId, harpy = false }: { troupeId: string
             </>
           )}
         </p>
-        <fieldset className="flex flex-wrap items-center gap-2 text-sm">
-          <legend className="sr-only">Who is counted</legend>
-          {SCOPES.map((o) => (
-            <label key={o.value} className="flex items-center gap-1">
-              <input type="radio" name="boon-standings-scope" checked={scope === o.value} onChange={() => setScope(o.value)} />
-              {o.label}
-            </label>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Segmented label="Who is counted" value={scope} options={SCOPES} onChange={setScope} />
           <span className="text-xs text-mist">{SCOPES.find((o) => o.value === scope)?.meaning}</span>
-        </fieldset>
+        </div>
         <Totals totals={s.totals} />
         {harpy ? (
           <p className="mt-3 text-sm">

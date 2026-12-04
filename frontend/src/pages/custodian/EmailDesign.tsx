@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { CardHeading } from "../../components/Headings";
+import { Segmented } from "../../components/Segmented";
 import { Button, Card, ErrorText, Field, Input, Loaded, Textarea } from "../../components/ui";
 import { useToast } from "../../components/Toast";
 import { useAction } from "../../hooks";
@@ -309,21 +310,10 @@ function Preview() {
 
 function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
-      <span className="mr-1 text-mist">{label}</span>
-      {options.map(([key, words]) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          onClick={() => onChange(key)}
-          className={`rounded-md border px-2 py-1 ${value === key ? "border-gold bg-gold/10 text-gold" : "border-ash text-parchment"}`}
-        >
-          {words}
-        </button>
-      ))}
-    </div>
+    <span className="flex items-center gap-2">
+      <span className="text-mist">{label}</span>
+      <Segmented label={label} value={value} options={options.map(([key, words]) => ({ value: key, label: words }))} onChange={onChange} />
+    </span>
   );
 }
 

@@ -7,6 +7,7 @@ import { api, unwrap } from "../../api/client";
 import type { ChartCycleOut, ChartEntryOut } from "../../api/types";
 import { AxisBottom, AxisLeft, ChartFrame, formatValue, Legend, plotArea, sequential, series, useMarks, useZoom, ZoomControls, type ChartTable } from "../../charts";
 import { CardHeading } from "../../components/Headings";
+import { Segmented } from "../../components/Segmented";
 import { ErrorText } from "../../components/ui";
 import { useDates } from "../../dates";
 import { TYPE_NAMES } from "../../influence";
@@ -43,24 +44,6 @@ function yearAgo(): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString();
 }
 
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-ash text-sm">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-9 px-3 ${value === o.value ? "bg-ash text-parchment" : "text-mist hover:text-parchment"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function InfluenceCharts({ troupeId }: { troupeId: string }) {
   const [type, setType] = useState<TypeChoice>("both");
   const [range, setRange] = useState<Range>("year");
@@ -79,7 +62,7 @@ export function InfluenceCharts({ troupeId }: { troupeId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Choice
+        <Segmented
           label="Influence"
           value={type}
           onChange={setType}
@@ -89,7 +72,7 @@ export function InfluenceCharts({ troupeId }: { troupeId: string }) {
             { value: "underworld", label: "Underworld" },
           ]}
         />
-        <Choice
+        <Segmented
           label="Period"
           value={range}
           onChange={setRange}
@@ -165,7 +148,7 @@ function Heat({ entries, type, loading, refreshing }: { entries: ChartEntryOut[]
         empty="No influence actions logged in this period."
         refreshing={refreshing}
         controls={
-          <Choice
+          <Segmented
             label="Count"
             value={measure}
             onChange={setMeasure}

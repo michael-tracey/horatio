@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CatalogueOut, CharacterOut, DomitorOut, SheetOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
+import { RadioList } from "../../components/RadioList";
 import { Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { listed } from "./creation/notices";
@@ -134,17 +135,15 @@ export function DomitorForm({ character, sheet, catalogue, onDone }: { character
         save.mutate(undefined, { onSuccess: () => onDone?.() });
       }}
     >
-      <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <legend className="mb-1 text-mist">Where is the domitor?</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="domitor-kind" checked={draft.kind === "linked"} onChange={() => setDraft({ kind: "linked", choice: null })} />
-          A vampire in Horatio
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="domitor-kind" checked={draft.kind === "named"} onChange={() => setDraft(named)} />
-          Not in Horatio
-        </label>
-      </fieldset>
+      <RadioList
+        label="Where is the domitor?"
+        value={draft.kind}
+        options={[
+          { value: "linked", label: "A vampire in Horatio" },
+          { value: "named", label: "Not in Horatio" },
+        ]}
+        onChange={(kind) => setDraft(kind === "linked" ? { kind: "linked", choice: null } : named)}
+      />
       {draft.kind === "linked" ? (
         <>
           <Field label="Find a vampire" hint="Your own vampires, and those in troupes whose sheets you see. Only those with a clan.">
@@ -152,19 +151,13 @@ export function DomitorForm({ character, sheet, catalogue, onDone }: { character
           </Field>
           {found.data && found.data.length === 0 && <Empty>No vampire found.</Empty>}
           {found.data && found.data.length > 0 && (
-            <ul aria-label="Vampires found" className="flex flex-col gap-1">
-              {found.data.map((c) => (
-                <li key={c.character_id}>
-                  <label className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm ${draft.choice?.character_id === c.character_id ? "bg-ash/60" : "hover:bg-ash/40"}`}>
-                    <input type="radio" name="domitor-choice" checked={draft.choice?.character_id === c.character_id} onChange={() => setDraft({ kind: "linked", choice: c })} />
-                    <span className="text-parchment">{c.name}</span>
-                    <span className="text-mist">
-                      {shown(c.clan)} · {c.kind === "npc" ? "NPC" : "PC"}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <RadioList
+              label="Vampires found"
+              hideLabel
+              value={draft.choice?.character_id}
+              options={found.data.map((c) => ({ value: c.character_id, label: c.name, hint: `${shown(c.clan)} · ${c.kind === "npc" ? "NPC" : "PC"}` }))}
+              onChange={(id) => setDraft({ kind: "linked", choice: found.data?.find((c) => c.character_id === id) ?? null })}
+            />
           )}
           <ErrorText error={found.error} />
         </>
@@ -198,34 +191,33 @@ export function DomitorForm({ character, sheet, catalogue, onDone }: { character
       )}
       {inClan.length > 0 && <p className="text-sm text-mist">{character.name}'s in-clan disciplines would be the domitor's: {listed(inClan)}.</p>}
       {total > 0 && (
-        <fieldset className="flex flex-col gap-2 text-sm">
-          <legend className="mb-1 text-mist">
-            {character.name}'s {total} discipline {total === 1 ? "dot" : "dots"} ({listed(held.map((t) => `${t.name} ${t.rating}`))})
-          </legend>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="domitor-dots" checked={disciplines === "keep"} onChange={() => setDisciplines("keep")} />
-            Keep them where they are
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="domitor-dots" checked={disciplines === "move"} onChange={() => setDisciplines("move")} />
-            Move them all to the new domitor's in-clan disciplines
-          </label>
-          {disciplines === "move" && (
-            <div className="grid gap-2 pl-6 sm:grid-cols-3">
-              {inClan.map((name) => (
-                <Field key={name} label={name}>
-                  <Select value={moved[name] ?? 0} onChange={(e) => setMoved({ ...moved, [name]: Number(e.target.value) })}>
-                    {Array.from({ length: 6 }, (_, n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ))}
-            </div>
-          )}
-        </fieldset>
+        <RadioList
+          label={`${character.name}'s ${total} discipline ${total === 1 ? "dot" : "dots"} (${listed(held.map((t) => `${t.name} ${t.rating}`))})`}
+          value={disciplines}
+          options={[
+            { value: "keep", label: "Keep them where they are" },
+            {
+              value: "move",
+              label: "Move them all to the new domitor's in-clan disciplines",
+              children: disciplines === "move" && (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {inClan.map((name) => (
+                    <Field key={name} label={name}>
+                      <Select value={moved[name] ?? 0} onChange={(e) => setMoved({ ...moved, [name]: Number(e.target.value) })}>
+                        {Array.from({ length: 6 }, (_, n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ))}
+                </div>
+              ),
+            },
+          ]}
+          onChange={setDisciplines}
+        />
       )}
       {missing && <p className="text-xs text-mist">{missing}</p>}
       <ErrorText error={save.error} />

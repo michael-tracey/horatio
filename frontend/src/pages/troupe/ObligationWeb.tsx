@@ -9,6 +9,7 @@ import { kindName, shortName } from "../../boons";
 import { readableMinimum } from "../../boonStatistics";
 import { ChartFrame, clanKey, clanSlots, diverging, formatValue, Legend, sequential, series, slotOf, useMarks, useZoom, ZoomControls, type ChartTable, type LegendItem } from "../../charts";
 import { OneLine } from "../../components/OneLine";
+import { Segmented } from "../../components/Segmented";
 import { ErrorText, Select } from "../../components/ui";
 import { linkStatusText, standingText } from "./bondWeb";
 import { DEFAULT_FILTERS, LAYERS, net, obligationWeb, summary, webClans, type Filters, type Layer, type ObligationWeb as Web, type Person, type Sources, type Tie } from "./obligation";
@@ -37,24 +38,6 @@ function widthOf(t: Tie, heaviest: number): number {
   if (t.layer === "boons") return scaleSqrt([0, Math.max(heaviest, 1)], [1.25, 5])(t.weight ?? 0);
   if (t.layer === "bonds") return [1.5, 3, 4.5][Math.min(Math.max(t.level ?? 1, 1), 3) - 1]!;
   return 2;
-}
-
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-ash text-sm">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-9 px-3 ${value === o.value ? "bg-ash text-parchment" : "text-mist hover:text-parchment"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function Tick({ checked, onChange, disabled, children }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; children: ReactNode }) {
@@ -138,7 +121,7 @@ export function ObligationWeb({ troupeId, boonsOn, bondsOn }: { troupeId: string
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Choice
+        <Segmented
           label="Who"
           value={filters.who}
           onChange={(who) => set({ who })}

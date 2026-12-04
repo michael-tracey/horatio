@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { CharacterFeedingOut, CycleOut, CycleFeedingOut, HumorOut } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { useClanName } from "../../components/ClanNames";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { staffTallyText } from "../../feeding";
 import { useAction } from "../../hooks";
@@ -224,14 +225,13 @@ function CharacterFeeding({ cycle, character: c, humors, rack }: { cycle: CycleO
             answer.mutate(result);
           }}
         >
-          <div className="flex flex-wrap gap-4 text-sm" role="radiogroup" aria-label={`${c.character_name}'s feeding answer`}>
-            {RESULTS.map(([value, label]) => (
-              <label key={value} className="flex items-center gap-2">
-                <input type="radio" name={`feeding-${c.participant_id}`} checked={result === value} onChange={() => setResult(value)} />
-                {label}
-              </label>
-            ))}
-          </div>
+          <RadioList
+            label={`${c.character_name}'s feeding answer`}
+            hideLabel
+            value={result}
+            options={RESULTS.map(([value, label]) => ({ value, label }))}
+            onChange={setResult}
+          />
           <PoachingControls character={c} caught={caught} onChange={setCaught} />
           {humors.length > 0 && (
             <div className="grid gap-2 sm:grid-cols-2">

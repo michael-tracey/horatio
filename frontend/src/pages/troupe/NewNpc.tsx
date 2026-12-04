@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
+import { Segmented } from "../../components/Segmented";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { FORM_NAMES, type NpcForm, type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
@@ -78,20 +79,13 @@ export function NewNpc({ troupeId }: { troupeId: string }) {
       {kind?.custom && <CustomKindFields custom={custom} onChange={setCustom} />}
       <div className="flex flex-col gap-1 text-sm">
         <span className="text-mist">Form</span>
-        <span role="radiogroup" aria-label="Form" className="inline-flex self-start overflow-hidden rounded-md border border-ash">
-          {(["sheeted", "stock"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              role="radio"
-              aria-checked={form === f}
-              onClick={() => setForm(f)}
-              className={`min-h-9 px-3 text-sm ${form === f ? "bg-gold/20 text-gold" : "text-mist hover:text-parchment"} [&+&]:border-l [&+&]:border-ash`}
-            >
-              {FORM_NAMES[f]}
-            </button>
-          ))}
-        </span>
+        <Segmented
+          label="Form"
+          value={form}
+          options={(["sheeted", "stock"] as const).map((f) => ({ value: f, label: FORM_NAMES[f] }))}
+          onChange={setForm}
+          className="self-start"
+        />
       </div>
       {form === "stock" && (
         <div className="grid grid-cols-2 gap-3">

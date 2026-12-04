@@ -11,6 +11,7 @@ import { Dialog } from "../../components/Dialog";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { AtHandle } from "../../components/PersonPicker";
 import { Pronouns } from "../../components/PronounsInput";
+import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useEquipmentRules } from "./EquipmentEditor";
@@ -359,22 +360,7 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
 
 /** Player characters, NPCs or everyone, side by side: the list's first choice. */
 function ShowChoice({ show, onChange }: { show: Show; onChange: (show: Show) => void }) {
-  return (
-    <span role="radiogroup" aria-label="Show" className="inline-flex overflow-hidden rounded-md border border-ash">
-      {(["pcs", "npcs", "everyone"] as const).map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="radio"
-          aria-checked={show === s}
-          onClick={() => onChange(s)}
-          className={`min-h-10 px-2.5 text-sm sm:px-3 ${show === s ? "bg-gold/20 text-gold" : "text-mist hover:text-parchment"} [&+&]:border-l [&+&]:border-ash`}
-        >
-          {SHOW_NAMES[s][0]}
-        </button>
-      ))}
-    </span>
-  );
+  return <Segmented label="Show" value={show} options={(["pcs", "npcs", "everyone"] as const).map((s) => ({ value: s, label: SHOW_NAMES[s][0] }))} onChange={onChange} />;
 }
 
 function titleList(titles: TitlesOut | undefined): string[] {
