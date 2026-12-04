@@ -196,9 +196,9 @@ test("a player writes a backstory in the formatted editor: it saves as a draft, 
   await expect(p.getByText(/^Saved \d/)).toBeVisible();
 
   // The Markdown view shows the same writing, for those who prefer it.
-  await p.getByRole("button", { name: "Markdown", exact: true }).click();
+  await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await expect(p.getByLabel("Your backstory, in Markdown")).toHaveValue(`${markdown} in the docks`);
-  await p.getByRole("button", { name: "Formatted", exact: true }).click();
+  await p.getByRole("radio", { name: "Formatted", exact: true }).click();
 
   // Autosaves made no version: Submit makes exactly one, and the draft goes.
   await p.getByRole("button", { name: "Submit the backstory", exact: true }).click();
@@ -299,7 +299,7 @@ test("asking a troupe that needs a backstory with none written sends the player 
 
   // Once written, the request goes with it, for the troupe to read and approve.
   await p.getByRole("button", { name: "Write the backstory", exact: true }).click();
-  await p.getByRole("button", { name: "Markdown", exact: true }).click();
+  await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await p.getByLabel("Your backstory, in Markdown").fill("Embraced on the Grand Canal, 1797.");
   await p.getByRole("button", { name: "Submit the backstory", exact: true }).click();
   await expect(p.getByText(/^Last changed /)).toBeVisible();
@@ -328,9 +328,9 @@ test("staff read a joining character's backstory, send it back on one section, a
   await p.goto(`/characters/${id}`);
   await characterTab(p, "Backstory");
   await p.getByRole("button", { name: "Write the backstory" }).click();
-  await p.getByRole("button", { name: "Markdown", exact: true }).click();
+  await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await p.getByLabel("Your backstory, in Markdown").fill("## My sire\n\nHe was **cruel**.\n\n## Since\n\n- I fled\n- I hid");
-  await p.getByRole("button", { name: "Formatted", exact: true }).click();
+  await p.getByRole("radio", { name: "Formatted", exact: true }).click();
   await expect(richEditor(p).getByRole("heading", { name: "My sire" })).toBeVisible();
   await expect(richEditor(p).locator("strong", { hasText: "cruel" })).toBeVisible();
   await p.getByRole("button", { name: "Submit the backstory", exact: true }).click();
@@ -365,7 +365,7 @@ test("staff read a joining character's backstory, send it back on one section, a
   await expect(thread).toContainText("on “My sire”");
   await expect(thread).toContainText("More about the sire, please");
   await p.getByRole("button", { name: "Edit the backstory" }).click();
-  await p.getByRole("button", { name: "Markdown", exact: true }).click();
+  await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await p.getByLabel("Your backstory, in Markdown").fill("## My sire\n\nHe was **cruel**, and taught me to hunt the docks.\n\n## Since\n\n- I fled\n- I hid");
   await p.getByRole("button", { name: "Submit the backstory", exact: true }).click();
   await expect(p.getByLabel("Your backstory, in Markdown")).toHaveCount(0);

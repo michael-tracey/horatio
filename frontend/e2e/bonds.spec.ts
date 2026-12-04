@@ -298,9 +298,9 @@ test("staff see the troupe's bonds as a web: a full bond is a heavy link, and a 
   await expect(l.getByRole("region", { name: "Most thralls" })).toContainText("Tavish Morrow2 (1 full)");
   await expect(l.getByRole("region", { name: "Chains of bonds" })).toContainText("Ida Coyle, Wren Ashdown → Tavish Morrow → The Margrave");
   // Full bonds only leaves the one.
-  await l.getByRole("group", { name: "Bonds" }).getByRole("button", { name: "Full bonds" }).click();
+  await l.getByRole("radiogroup", { name: "Bonds" }).getByRole("radio", { name: "Full bonds" }).click();
   await expect(chart.locator("[data-bond]")).toHaveCount(1);
-  await l.getByRole("group", { name: "Bonds" }).getByRole("button", { name: "Every level" }).click();
+  await l.getByRole("radiogroup", { name: "Bonds" }).getByRole("radio", { name: "Every level" }).click();
   await expect(chart.locator("[data-bond]")).toHaveCount(3);
 
   // Selecting Tavish opens his bonds on the list.

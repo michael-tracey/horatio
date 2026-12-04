@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ApiError, api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
 
@@ -159,30 +160,17 @@ export function EmojiChoice({
       )}
       {emoji.on && (
         <>
-          <fieldset
+          <RadioList
+            label="Style"
+            labelClassName="mb-1 font-sans text-xs tracking-wide text-mist uppercase"
+            value={emoji.style}
+            options={[
+              { value: "png_wb" as Style, label: "White-bordered, as on the cards" },
+              { value: "png" as Style, label: "Plain" },
+            ]}
             disabled={!canEdit}
-            className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
-          >
-            <legend className="mb-1 font-sans text-xs tracking-wide text-mist uppercase">
-              Style
-            </legend>
-            {(
-              [
-                ["png_wb", "White-bordered, as on the cards"],
-                ["png", "Plain"],
-              ] as [Style, string][]
-            ).map(([style, words]) => (
-              <label key={style} className="flex items-center gap-1.5">
-                <input
-                  type="radio"
-                  name="emoji-style"
-                  checked={emoji.style === style}
-                  onChange={() => change.mutate({ ...settings, style })}
-                />
-                {words}
-              </label>
-            ))}
-          </fieldset>
+            onChange={(style) => change.mutate({ ...settings, style })}
+          />
           {emoji.room ? (
             <p className="text-xs text-mist" role="status">
               The server has {free} of {emoji.room.room} emoji slots free

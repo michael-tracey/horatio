@@ -148,7 +148,7 @@ test("screenshots for the Players part of the manual", async ({ browser }) => {
   // The backstory editor, with a draft saved.
   await p.goto(`/characters/${lucian}/backstory`);
   await p.getByRole("button", { name: "Write the backstory" }).click();
-  await p.getByRole("button", { name: "Markdown", exact: true }).click();
+  await p.getByRole("radio", { name: "Markdown", exact: true }).click();
   await p
     .getByLabel("Your backstory, in Markdown")
     .fill(

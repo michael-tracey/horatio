@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { Explainer } from "../../components/Explainer";
 import { RowEditor, useRowEditor } from "../../components/RowEditor";
 import { useToast } from "../../components/Toast";
+import { RadioList } from "../../components/RadioList";
 import { Checkbox } from "../../components/Checkbox";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { HouseWording } from "../../components/TroupeChange";
@@ -328,20 +329,16 @@ function TraitPanel({
         <Field label="House wording" hint="In Markdown. Write the troupe's own words: never copy the book's text. Leave it empty for none.">
           <Textarea rows={4} maxLength={4000} value={draft.wording} disabled={!canEdit} onChange={(e) => set({ wording: e.target.value })} />
         </Field>
-        <fieldset className="flex flex-col gap-1 text-sm" disabled={!canEdit}>
-          <legend className="mb-1 text-mist">How it reads</legend>
-          {(
-            [
-              ["added", "Added to the book's summary"],
-              ["replaces", "In place of the book's summary"],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="flex min-h-8 items-center gap-2">
-              <input type="radio" name={`wording-mode-${trait.name}`} checked={draft.wording_mode === value} onChange={() => set({ wording_mode: value })} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label="How it reads"
+          value={draft.wording_mode}
+          options={[
+            { value: "added", label: "Added to the book's summary" },
+            { value: "replaces", label: "In place of the book's summary" },
+          ]}
+          disabled={!canEdit}
+          onChange={(wording_mode) => set({ wording_mode })}
+        />
         {draft.wording.trim() && (
           <div className="rounded-md border border-ash bg-night/40 p-3 text-sm" aria-label="How players see it">
             <p className="mb-1 text-xs text-mist">How players see it</p>

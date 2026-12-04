@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import type { BondReportOut, ReportTroupeOut } from "../../api/types";
 import { partyIn, PLAYER_SOURCES, reportedText, reportLine, reportState } from "../../bonds";
 import { DateInput } from "../../components/DateInput";
+import { RadioList } from "../../components/RadioList";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -76,17 +77,16 @@ export function ReportDrinkForm({
           </Select>
         </Field>
       )}
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-xs text-mist">Who drank</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`side-${characterId}`} checked={side === "thrall"} onChange={() => setSide("thrall")} />
-          {name} drank someone&apos;s blood
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name={`side-${characterId}`} checked={side === "regnant"} onChange={() => setSide("regnant")} />
-          Someone drank {name}&apos;s blood
-        </label>
-      </fieldset>
+      <RadioList
+        label="Who drank"
+        labelClassName="mb-1 text-xs text-mist"
+        value={side}
+        options={[
+          { value: "thrall", label: `${name} drank someone's blood` },
+          { value: "regnant", label: `Someone drank ${name}'s blood` },
+        ]}
+        onChange={setSide}
+      />
       <Field label={side === "thrall" ? "Whose blood" : "Who drank it"} hint="A character in the troupe, or type a name.">
         <WhoPicker characters={troupe.characters} who={other.who} name={other.name} onChange={(who, n) => setOther({ who, name: n })} />
       </Field>

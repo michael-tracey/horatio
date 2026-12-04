@@ -7,6 +7,7 @@ import { api, unwrap } from "../../api/client";
 import { levelName } from "../../bonds";
 import { ChartFrame, clanKey, clanSlots, formatValue, Legend, series, slotOf, useMarks, useZoom, ZoomControls, type ChartTable, type LegendItem } from "../../charts";
 import { CardHeading } from "../../components/Headings";
+import { Segmented } from "../../components/Segmented";
 import { ErrorText, Select } from "../../components/ui";
 import { bondWeb, chains, DEFAULT_FILTERS, linkStatusText, mostThralls, standingText, webClans, type WebFilters, type WebLink, type WebNode } from "./bondWeb";
 
@@ -25,24 +26,6 @@ const LINE: Record<number, { width: number; colour: string; opacity: number }> =
   3: { width: 5, colour: "var(--chart-ink)", opacity: 1 },
 };
 const lineOf = (level: number) => LINE[Math.min(Math.max(level, 1), 3)]!;
-
-function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div role="group" aria-label={label} className="inline-flex overflow-hidden rounded-md border border-ash text-sm">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`min-h-9 px-3 ${value === o.value ? "bg-ash text-parchment" : "text-mist hover:text-parchment"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Tick({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
   return (
@@ -70,7 +53,7 @@ export function BondWeb({ troupeId }: { troupeId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Choice
+        <Segmented
           label="Who"
           value={filters.who}
           onChange={(who) => set({ who })}
@@ -79,7 +62,7 @@ export function BondWeb({ troupeId }: { troupeId: string }) {
             { value: "everyone", label: "Everyone" },
           ]}
         />
-        <Choice
+        <Segmented
           label="Bonds"
           value={filters.full ? "full" : "all"}
           onChange={(v) => set({ full: v === "full" })}

@@ -25,6 +25,7 @@ import {
 } from "../../bonds";
 import { DateInput } from "../../components/DateInput";
 import { CardHeading } from "../../components/Headings";
+import { Segmented } from "../../components/Segmented";
 import { useToast } from "../../components/Toast";
 import {
   Button,
@@ -147,18 +148,12 @@ export function BondsTab({ troupeId }: { troupeId: string }) {
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="List bonds" className="flex gap-1">
-          {(["thrall", "regnant"] as const).map((b) => (
-            <Button
-              key={b}
-              variant={by === b ? "secondary" : "ghost"}
-              aria-pressed={by === b}
-              onClick={() => setBy(b)}
-            >
-              By {b}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label="List bonds"
+          value={by}
+          options={(["thrall", "regnant"] as const).map((b) => ({ value: b, label: `By ${b}` }))}
+          onChange={setBy}
+        />
         {closed > 0 && (
           <label className="flex items-center gap-2 text-sm text-mist">
             <input

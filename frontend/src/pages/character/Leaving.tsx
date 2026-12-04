@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
+import { RadioList } from "../../components/RadioList";
 import { Button, Card, ErrorText, Field, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { abilities } from "../troupe/roles";
@@ -89,18 +90,7 @@ function LeavingForm({
         if (reason) onSubmit({ reason, note, listed: shown });
       }}
     >
-      <fieldset className="flex flex-col gap-2 text-sm">
-        <legend className="mb-1 text-mist">Why {character.name} left</legend>
-        {REASONS.map((r) => (
-          <label key={r.key} className="flex items-start gap-2">
-            <input type="radio" name="leaving-reason" className="mt-1" checked={reason === r.key} onChange={() => setReason(r.key)} />
-            <span>
-              {r.name}
-              <span className="block text-xs text-mist">{r.about}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <RadioList label={`Why ${character.name} left`} value={reason} options={REASONS.map((r) => ({ value: r.key, label: r.name, hint: r.about }))} onChange={setReason} />
       <Field label="Note (optional)" hint="Goes in the character's log, which its player and staff see.">
         <Textarea rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>

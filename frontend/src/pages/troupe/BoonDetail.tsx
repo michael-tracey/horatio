@@ -24,6 +24,7 @@ import {
 import { ActionMenu, MenuGroup, MenuItem } from "../../components/ActionMenu";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -519,15 +520,15 @@ function MoveForm({
       }}
     >
       {pass ? (
-        <fieldset className="flex flex-wrap gap-4 text-sm">
-          <legend className="mb-1 text-mist">Whose side passes on</legend>
-          {(["debtor", "creditor"] as const).map((s) => (
-            <label key={s} className="flex items-center gap-2">
-              <input type="radio" name={`side-${boon.id}`} checked={side === s} onChange={() => setSide(s)} />
-              {s === "debtor" ? `${shortName(boon.debtor.name)}'s, the debtor's` : `${shortName(boon.creditor.name)}'s, the creditor's`}
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label="Whose side passes on"
+          value={side}
+          options={(["debtor", "creditor"] as const).map((s) => ({
+            value: s,
+            label: s === "debtor" ? `${shortName(boon.debtor.name)}'s, the debtor's` : `${shortName(boon.creditor.name)}'s, the creditor's`,
+          }))}
+          onChange={setSide}
+        />
       ) : (
         <p className="text-sm text-mist">
           {shortName(boon.creditor.name)} trades it: the new creditor holds it, and its log keeps the trade.
@@ -567,18 +568,7 @@ function SettleForm({ troupeId, boon, onDone }: { troupeId: string; boon: BoonOu
         save.mutate(undefined);
       }}
     >
-      <fieldset className="flex flex-col gap-2 text-sm">
-        <legend className="mb-1 text-mist">How it was settled</legend>
-        {SETTLED.map((s) => (
-          <label key={s.value} className="flex items-start gap-2">
-            <input type="radio" className="mt-1" name={`how-${boon.id}`} checked={how === s.value} onChange={() => setHow(s.value)} />
-            <span>
-              {s.label}
-              <span className="block text-xs text-mist">{s.meaning}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <RadioList label="How it was settled" value={how} options={SETTLED.map((s) => ({ value: s.value, label: s.label, hint: s.meaning }))} onChange={setHow} />
       <Field label="Note (optional)" hint="What it was called in for, say.">
         <Input maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>

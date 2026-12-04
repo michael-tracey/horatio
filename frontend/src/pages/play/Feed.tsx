@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useClanName } from "../../components/ClanNames";
+import { RadioList } from "../../components/RadioList";
 import { Button } from "../../components/ui";
 import { clockText, fedBlood, feedChoices, feedName, feedNote, compareText, defaultPlan, giveText, loadFeeding, loadSound, planText, resultText, saveFeeding, saveSound, type Feeding, type Plan } from "./feeding";
 import { tapId, type makeTap, type Shown } from "./tracker";
@@ -147,27 +148,19 @@ function StartSheet({
             <p className="text-sm text-mist">{giveText(chosen, blood.value, blood.most)}.</p>
           </>
         ) : (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="font-display text-gold">Feed</legend>
-            {choices.map((plan) => (
-              <label key={plan.herd} className="flex min-h-12 items-start gap-3 rounded-md border border-parchment/20 p-2">
-                <input
-                  type="radio"
-                  name="feed-choice"
-                  className="mt-1 h-5 w-5 accent-[var(--color-gold)]"
-                  checked={chosen.herd === plan.herd}
-                  onChange={() => setChosen(plan)}
-                />
-                <span className="flex flex-col">
-                  <span>
-                    {plan.herd ? "Feed from your Herd" : "Hunt"}: {planText(plan)}
-                  </span>
-                  <span className="text-sm text-mist">{giveText(plan, blood.value, blood.most)}</span>
-                </span>
-              </label>
-            ))}
+          <RadioList
+            label="Feed"
+            labelClassName="font-display text-gold"
+            value={chosen.herd}
+            options={choices.map((plan) => ({
+              value: plan.herd,
+              label: `${plan.herd ? "Feed from your Herd" : "Hunt"}: ${planText(plan)}`,
+              hint: giveText(plan, blood.value, blood.most),
+            }))}
+            onChange={(herd) => setChosen(choices.find((plan) => plan.herd === herd) ?? chosen)}
+          >
             <p className="text-sm text-mist">{compareText(herd)}</p>
-          </fieldset>
+          </RadioList>
         )}
         {notes.map((n) => (
           <p key={n} className="text-sm text-parchment">

@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { SceneOut, SceneSummary } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { DateInput } from "../../components/DateInput";
+import { Segmented } from "../../components/Segmented";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { abilities } from "../troupe/roles";
@@ -93,18 +94,16 @@ export function ScenesPage() {
           pending={changes.create.isPending}
           online={online}
         />
-        <div className="flex gap-1" role="group" aria-label="Whose scenes">
-          {(
-            [
-              [true, "Mine"],
-              [false, "All"],
-            ] as const
-          ).map(([value, label]) => (
-            <Button key={label} variant={mine === value ? "secondary" : "ghost"} aria-pressed={mine === value} onClick={() => setMine(value)}>
-              {label}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label="Whose scenes"
+          value={mine}
+          options={[
+            { value: true, label: "Mine" },
+            { value: false, label: "All" },
+          ]}
+          onChange={setMine}
+          className="self-start"
+        />
         {scenes.isPending ? (
           <Loading />
         ) : scenes.error ? (

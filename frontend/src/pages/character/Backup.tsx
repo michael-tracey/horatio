@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BackupXpOut, BundleEntryOut, CharacterOut, CharacterReviewOut } from "../../api/types";
 import { CardHeading } from "../../components/Headings";
+import { RadioList } from "../../components/RadioList";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, ErrorText, Loading, Notice, PageTitle } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
@@ -104,15 +105,7 @@ export function TroupeExport({ troupeId, selected, canEmail }: { troupeId: strin
       <p className="text-sm text-mist">
         A .zip of the troupe's own characters (not visitors), each as a file Horatio can import, with its picture and printable sheet. Staff notes are never in it.
       </p>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1 text-sm text-mist">Export</legend>
-        {options.map((o) => (
-          <label key={o.key} className="flex items-center gap-2 text-sm">
-            <input type="radio" name="export-which" checked={which === o.key} onChange={() => setWhich(o.key)} />
-            {o.label}
-          </label>
-        ))}
-      </fieldset>
+      <RadioList label="Export" value={which} options={options.map((o) => ({ value: o.key, label: o.label }))} onChange={setWhich} />
       <SectionTicks chosen={chosen} onChange={setChosen} />
       {canEmail && (
         <label className="flex items-start gap-2 text-sm">

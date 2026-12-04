@@ -136,7 +136,7 @@ describe("PostForm", () => {
 
   it("previews it as players and Discord will show it", () => {
     form({ post: post({}) });
-    fireEvent.click(button("Preview"));
+    fireEvent.click(screen.getByRole("radio", { name: "Preview" }));
     expect(screen.getByRole("heading", { name: "Fire at the docks" })).toBeTruthy();
     expect(screen.getByLabelText("On Discord").textContent).toContain("Read in Horatio");
   });

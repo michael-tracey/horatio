@@ -3,6 +3,7 @@ import type { DisciplinePowers, PlayItem, PlayReference, PowerSwitch, TestPool }
 import { changedText } from "../../backgroundChanges";
 import { useClanName } from "../../components/ClanNames";
 import { HouseMark } from "../../components/HouseMark";
+import { Segmented } from "../../components/Segmented";
 import { PageRef, pageLabel, TraitInfo } from "../../components/TraitInfo";
 import { Button, Rating } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -331,19 +332,13 @@ function OtherTests({
   return (
     <Panel title={OTHER_TESTS}>
       <p className="text-xs text-mist">Attribute + skill. Your storyteller names the attribute; each skill starts with the one it's listed under.</p>
-      <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Attribute for other tests">
-        {[null, ...ATTRIBUTES].map((a) => (
-          <button
-            key={a ?? "listed"}
-            type="button"
-            aria-pressed={attribute === a}
-            onClick={() => setAttribute(a)}
-            className={`min-h-9 rounded-full border px-3 text-xs pointer-coarse:min-h-11 ${attribute === a ? "border-gold/60 bg-gold/10 text-gold" : "border-line text-mist hover:text-parchment"}`}
-          >
-            {a ?? "As listed"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Attribute for other tests"
+        value={attribute ?? ""}
+        options={[{ value: "", label: "As listed" }, ...ATTRIBUTES.map((a) => ({ value: a, label: a }))]}
+        onChange={(a) => setAttribute(a || null)}
+        className="mt-2"
+      />
       <ul>
         {shown.map((p) => (
           <PoolRow key={p.key} pool={p} willpower={willpower} modifiers={modifiers} on={on} onThrow={onThrow} />

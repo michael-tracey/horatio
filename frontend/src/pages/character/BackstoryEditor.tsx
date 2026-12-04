@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useId, useReducer, useRef, useState } from "
 import { api, unwrap } from "../../api/client";
 import type { BackstoryOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
+import { Segmented } from "../../components/Segmented";
 import { Badge, Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useLeaveWarning } from "../../hooks";
@@ -178,14 +179,15 @@ export function BackstoryEditor({ characterId, backstory, onDone }: { characterI
     <Card
       title="Backstory"
       actions={
-        <div className="flex gap-1" role="group" aria-label="Editor view">
-          <Button variant={view === "formatted" ? "secondary" : "ghost"} aria-pressed={view === "formatted"} className="min-h-8 px-3" onClick={() => pick("formatted")}>
-            Formatted
-          </Button>
-          <Button variant={view === "markdown" ? "secondary" : "ghost"} aria-pressed={view === "markdown"} className="min-h-8 px-3" onClick={() => pick("markdown")}>
-            Markdown
-          </Button>
-        </div>
+        <Segmented
+          label="Editor view"
+          value={view}
+          options={[
+            { value: "formatted", label: "Formatted" },
+            { value: "markdown", label: "Markdown" },
+          ]}
+          onChange={pick}
+        />
       }
     >
       {late && (

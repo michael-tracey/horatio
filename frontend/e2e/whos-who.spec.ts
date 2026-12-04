@@ -332,7 +332,7 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   // Staff see the line: Mother Aldegonde, with both childer under her.
   const l = lead.page;
   await l.goto(`/troupes/${troupeId}/whos-who`);
-  await l.getByRole("button", { name: "Sire lines" }).click();
+  await l.getByRole("radio", { name: "Sire lines" }).click();
   const chart = l.getByRole("figure", { name: "Sire lines" });
   await expect(chart.getByRole("img", { name: /^Aurelie: .*sire Mother Aldegonde/ })).toBeAttached();
   await expect(chart.getByRole("img", { name: /^Bertrand: .*sire Mother Aldegonde/ })).toBeAttached();
@@ -346,7 +346,7 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   // Players don't, until the troupe shows them.
   await p.goto(`/troupes/${troupeId}/whos-who`);
   await expect(p.getByText("The troupe’s characters, for its players and staff. It is never public.")).toBeVisible();
-  await expect(p.getByRole("button", { name: "Sire lines" })).toHaveCount(0);
+  await expect(p.getByRole("radio", { name: "Sire lines" })).toHaveCount(0);
   // The Who's Who's own settings, behind its tab's Settings button (#784, #909).
   await l.goto(`/troupes/${troupeId}/whos-who#settings`);
   const settings = await tabSettings(l, "Who's Who");
@@ -354,7 +354,7 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   await settings.getByRole("switch", { name: /Show the sire lines to players/ }).click();
   await expect(settings.getByRole("switch", { name: /Show the sire lines to players/ })).toBeChecked();
   await p.reload();
-  await p.getByRole("button", { name: "Sire lines" }).click();
+  await p.getByRole("radio", { name: "Sire lines" }).click();
   await expect(p.getByRole("figure", { name: "Sire lines" }).getByRole("img", { name: /^Aurelie: .*sire Mother Aldegonde/ })).toBeAttached();
 });
 
