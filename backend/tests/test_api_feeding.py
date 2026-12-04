@@ -886,6 +886,53 @@ def test_the_rack_from_laying_it_out_to_the_results(troupe: Troupe) -> None:
     assert f"▸ How it was worked out: took Feeding Card {number}" in message
 
 
+def test_the_rack_flags_ventrue_feeding_numbers(troupe: Troupe) -> None:
+    """A Ventrue's prey is the card numbers staff give it, about a fifth of the deck,
+    and different for each Ventrue (Vol. 2, p. 301; #1218)."""
+    other = sign_up(troupe.client_for, "other")
+    vampire(troupe, troupe.player, "Agnes", "Toreador")
+    vampire(troupe, other, "Bram", "Ventrue")
+    vampire(troupe, other, "Cyra", "Ventrue: Crusader")
+    vampire(troupe, troupe.player, "Dorian", "Ventrue")
+    set_feeding(troupe, feeding="book", resonance=True, rack=True)
+    cycle = open_cycle(troupe, new_cycle(troupe))
+
+    def flags() -> dict[str, list[str]]:
+        found = staff_view(troupe, cycle["id"]).json()["characters"]
+        return {c["character_name"]: c["restriction_flags"] for c in found}
+
+    def numbers(name: str, mode: str, *endings: int) -> None:
+        participant = character_view(troupe, cycle["id"], name)["participant_id"]
+        url = f"/cycles/{cycle['id']}/participants/{participant}/feeding-numbers"
+        rule = {"mode": mode, "endings": list(endings)}
+        assert troupe.storyteller.client.put(url, json={"rule": rule}).status_code == 200
+
+    none_yet = "Ventrue weakness: {} has no feeding numbers yet."
+    found = flags()
+    assert found["Agnes"] == []
+    for name in ("Bram", "Cyra", "Dorian"):
+        assert found[name][0].startswith(none_yet.format(name)), found[name]
+    numbers("Bram", "only", 5, 9)
+    numbers("Cyra", "only", 1, 9)
+    # Cards it may never take don't say what it feeds on.
+    numbers("Dorian", "never", 3)
+    found = flags()
+    assert found["Bram"] == [
+        "Ventrue weakness: Bram shares cards ending in 9 with Cyra. Give each numbers of"
+        " their own (Vol. 2, p. 301)."
+    ]
+    assert [f.split(". ")[0] for f in found["Cyra"]] == [
+        "Ventrue weakness: Cyra shares cards ending in 9 with Bram"
+    ]
+    assert found["Dorian"][0].startswith(none_yet.format("Dorian"))
+    numbers("Cyra", "only", 1, 7)
+    numbers("Dorian", "only", 2, 4)
+    assert set(map(tuple, flags().values())) == {()}
+    # Without the Rack there are no feeding numbers to flag.
+    set_feeding(troupe, feeding="book", resonance=True)
+    assert set(map(tuple, flags().values())) == {()}
+
+
 def test_the_book_number_of_cards() -> None:
     assert [rack.suggested(n) for n in (10, 20, 30, 40)] == [14, 28, 42, 56]
     assert rack.suggested(20, masquerade="severe") == 20

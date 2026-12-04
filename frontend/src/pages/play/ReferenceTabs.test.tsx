@@ -161,6 +161,15 @@ describe("Weaknesses (#1197)", () => {
     expect(document.body.textContent).toContain("No Empathy.");
   });
 
+  it("says what the player named with the clan for it, or that it isn't named yet (#1218)", () => {
+    const asked = (answer: string) => ({ kind: "prey" as const, label: "Prey", hint: "", answer, fixed: false });
+    render(<Weaknesses reference={{ ...reference, weaknesses: [line({ name: "Ventrue weakness", clan: "Ventrue", asked: asked("distance runners") })] }} />);
+    expect(document.body.textContent).toContain("Your prey: distance runners");
+    cleanup();
+    render(<Weaknesses reference={{ ...reference, weaknesses: [line({ name: "Ventrue weakness", clan: "Ventrue", asked: asked("") })] }} />);
+    expect(document.body.textContent).toContain("Your prey: not named yet. Name it on your sheet.");
+  });
+
   it("tells a Golconda Seeker they're free of it, and says nothing for a clan with none", () => {
     render(<Weaknesses reference={{ ...reference, weaknesses: [], weakness_freed_by: "Golconda Seeker" }} />);
     expect(document.body.textContent).toContain("Golconda Seeker frees you of your clan weakness while your Humanity is 5 or more (MET: VTM pp. 249-250).");

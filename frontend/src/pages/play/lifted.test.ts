@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayReference } from "../../api/types";
-import { asShown, derangementsLeast, switchesShown } from "./lifted";
+import { asShown, derangementsLeast, switchesShown, weaknessDerangements } from "./lifted";
 
 /** A switch as the tests need it: its key, whether it is on, and what it is. */
 const power = (key: string, on: boolean, more: { weakness?: boolean; lifts_weakness?: boolean } = {}) => ({ key, on, weakness: false, lifts_weakness: false, ...more });
@@ -47,5 +47,14 @@ describe("a night with no clan weakness (#1218)", () => {
     const derangements = { least: 1 };
     expect(derangementsLeast({ derangements, powers: [] })).toBe(1);
     expect(derangementsLeast({ derangements, powers: [power("Atra Sacramentum", true, { lifts_weakness: true })] })).toBe(0);
+  });
+
+  it("leaves out the derangement named with the clan, and brings it back after", () => {
+    const derangements = { weakness: [{ name: "Phobia: water", source: "Malkavian weakness" }] };
+    expect(weaknessDerangements({ derangements, powers: [] })).toEqual(derangements.weakness);
+    expect(weaknessDerangements({ derangements, powers: [power("Atra Sacramentum", true, { lifts_weakness: true })] })).toEqual([]);
+    expect(weaknessDerangements({ derangements, powers: [power("Atra Sacramentum", false, { lifts_weakness: true })] })).toEqual(derangements.weakness);
+    // A view kept on the phone from before has none.
+    expect(weaknessDerangements({ derangements: {}, powers: [] })).toEqual([]);
   });
 });

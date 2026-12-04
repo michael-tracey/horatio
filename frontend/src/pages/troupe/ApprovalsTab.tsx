@@ -18,6 +18,7 @@ import { ApprovalBackstory } from "./ApprovalBackstory";
 import { askedLine, teachingText } from "./approvals";
 import { generationText } from "../../generation";
 import { BeingBuiltTab } from "./BeingBuiltTab";
+import { ClanDerangements } from "./ClanDerangements";
 
 type State = "pending" | "approved" | "declined" | "withdrawn";
 const STATE_NAMES: Record<State, string> = { pending: "Pending", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
@@ -71,6 +72,7 @@ export function ApprovalsTab({ troupeId }: { troupeId: string }) {
 
   return (
     <>
+      <ClanDerangements troupeId={troupeId} />
       <div className="mb-4 flex flex-wrap gap-2">
         {(["pending", "approved", "declined"] as State[]).map((s) => (
           <Button key={s} variant={s === state ? "secondary" : "ghost"} onClick={() => setState(s)}>

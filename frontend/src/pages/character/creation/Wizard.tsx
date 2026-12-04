@@ -5,6 +5,7 @@ import { api, unwrap } from "../../../api/client";
 import type { CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
 import { ClanWeakness } from "../../../components/ClanWeakness";
+import { toName, WeaknessDetailField } from "../WeaknessDetail";
 import { Dialog } from "../../../components/Dialog";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from "../../../components/ui";
 import { useAction, useRatingRefusals, useRefusals, useUnavailable, useRulesAction } from "../../../hooks";
@@ -824,6 +825,8 @@ function ConceptStep({
   const clanChoice = ghoul ? undefined : identity.find((c) => c.key === "clan");
   const others = identity.filter((c) => c.key !== "clan");
   const clan = clanOf(sheet);
+  // What its weakness asks the player to name: a Malkavian's derangement, a Ventrue's prey (#1218).
+  const weaknessDetail = toName(sheet);
   const field = (c: (typeof identity)[number]) => (
     <IdentitySelect
       key={c.key}
@@ -855,6 +858,7 @@ function ConceptStep({
       {clanChoice && field(clanChoice)}
       {clan && !ghoul && <ClanCard clan={clan} creation={creation} catalogue={catalogue} />}
       {clan && !ghoul && <ClanChoice character={character} creation={creation} catalogue={catalogue} />}
+      {clan && !ghoul && weaknessDetail && <WeaknessDetailField character={character} detail={weaknessDetail} />}
       {clan && !ghoul && <InClanPicker character={character} sheet={sheet} catalogue={catalogue} />}
       <div className="grid gap-3 sm:grid-cols-2">{others.map(field)}</div>
       {(makingOwn || sheet.traits.some((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE)) && (

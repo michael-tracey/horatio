@@ -52,7 +52,9 @@ So do the clan weaknesses the character carries (issue #1197), from their
 their `pools`, `active` and `use` are read as an [[others]] entry's, labelled with
 the weakness ("Brujah weakness"). A frenzy entry's `difficulty` makes resisting
 harder, and its `note` is said in the Frenzy panel. `weaknesses` lists each with
-its line, page, notes and uses, and `feeding_notes` what they say about feeding.
+its line, page, notes and uses, and what the player names with the clan for it
+(the Malkavian's derangement, the Ventrue's prey), and `feeding_notes` what they
+say about feeding.
 A Sabbat vampire also has the Atra Sacramentum's switch, which lifts every weakness
 for the night (core pp. 438-439; issue #1218): `without_weakness` is the Pools tab
 and Frenzy as they stand with none, for the Play View to show while it is on.
@@ -69,7 +71,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from horatio.clan_weaknesses import ATRA_SACRAMENTUM, Carried, carried, lifted, lifting
+from horatio.clan_weaknesses import ATRA_SACRAMENTUM, Asked, Carried, carried, lifted, lifting
 from horatio.rules.model import RuleSetData, SheetTrait
 from horatio.sheets import SheetRow
 
@@ -618,6 +620,31 @@ class Frenzy(BaseModel):
     notes: list[str] = []
 
 
+class AskedOut(BaseModel):
+    """What the player names with the clan for a weakness (issue #1218): the
+    Malkavian's derangement, the Ventrue's prey (horatio.clan_weaknesses.Asked)."""
+
+    kind: Literal["derangement", "prey"]
+    # What it is called: "Derangement", "Compulsion", "Prey".
+    label: str
+    # How to name it.
+    hint: str = ""
+    # As named; "" until it is.
+    answer: str = ""
+    # The book names it (the Vizier's Obsession), so there is nothing to name.
+    fixed: bool = False
+
+
+def asked_out(found: Asked) -> AskedOut:
+    return AskedOut(
+        kind=found.kind,
+        label=found.label,
+        hint=found.hint,
+        answer=found.answer,
+        fixed=found.fixed,
+    )
+
+
 class WeaknessLine(BaseModel):
     """A clan weakness the character carries (horatio.clan_weaknesses), for its line
     on the Pools tab: what it is, its page, and what the Play View can't work out."""
@@ -635,6 +662,8 @@ class WeaknessLine(BaseModel):
     notes: list[str] = []
     # Its uses, each a button (the Toreador's 1 Willpower to look away, p. 61).
     uses: list[PowerUse] = []
+    # What the player names with the clan for it: the Malkavian's derangement.
+    asked: AskedOut | None = None
 
 
 class PoolsShown(BaseModel):
@@ -2215,7 +2244,8 @@ def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
 
 def weakness_lines(sheet: Sheet) -> list[WeaknessLine]:
     """The clan weaknesses the character carries, each with its line and page, its
-    book where the books differ, the trait it comes by, its notes and its uses."""
+    book where the books differ, the trait it comes by, its notes, its uses, and
+    what the player names with the clan for it."""
     return [
         WeaknessLine(
             name=w.name,
@@ -2226,6 +2256,7 @@ def weakness_lines(sheet: Sheet) -> list[WeaknessLine]:
             via=w.via,
             notes=list(w.effects.get("notes", [])),
             uses=uses(w.effects, sheet),
+            asked=asked_out(w.asked) if w.asked else None,
         )
         for w in sheet.weaknesses
     ]

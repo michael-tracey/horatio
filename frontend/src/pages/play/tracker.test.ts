@@ -35,7 +35,7 @@ function view(overrides: Partial<PlayView> = {}): PlayView {
     },
     morality: { name: "Humanity", value: 5, rating: 5 },
     beast: { value: 0, most: 5, start: 0 },
-    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], temporary: [] },
+    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], weakness: [], temporary: [] },
     expendables: [{ key: "trait:backgrounds/Herd/", name: "Herd", detail: "", group: "Backgrounds", uses: 2, left: 2, counter_id: null, owed: 0 }],
     equipment: [],
     stock_items: [],
@@ -165,12 +165,12 @@ describe("withPending", () => {
     expect(shown.derangements.value).toBe(3);
     expect(shown.log.map((e) => e.text)).toEqual(["Derangement traits 2 → 3", "Derangement traits 0 → 2"]);
 
-    const malkavian = view({ derangements: { value: 3, most: 3, start: 3, least: 1, flaws: [], temporary: [] } });
+    const malkavian = view({ derangements: { value: 3, most: 3, start: 3, least: 1, flaws: [], weakness: [], temporary: [] } });
     expect(withPending(malkavian, [change("derangements", -3, 1)]).derangements.value).toBe(1);
   });
 
   it("lets a Malkavian go to none while her weakness is lifted, and brings her 1 back after (#1218)", () => {
-    const malkavian = view({ derangements: { value: 1, most: 3, start: 1, least: 1, flaws: [], temporary: [] }, powers: [ATRA] });
+    const malkavian = view({ derangements: { value: 1, most: 3, start: 1, least: 1, flaws: [], weakness: [], temporary: [] }, powers: [ATRA] });
     const lifted = [change("power:Atra Sacramentum", 1, 1), change("derangements", -1, 2)];
     expect(withPending(malkavian, lifted).derangements.value).toBe(0);
     expect(withPending(malkavian, [...lifted, change("power:Atra Sacramentum", -1, 3)]).derangements.value).toBe(1);
@@ -182,7 +182,7 @@ describe("withPending", () => {
     expect(added.derangements.temporary).toEqual([{ key: "derangement:d1", name: "Phobia: fire", source: "Voice of Madness", held: true }]);
     expect(added.log[0]!.text).toBe("Temporary derangement added: Phobia: fire, from Voice of Madness");
 
-    const saved = view({ derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], temporary: [{ key: "derangement:d2", name: "Paranoia", source: "", held: true }] } });
+    const saved = view({ derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], weakness: [], temporary: [{ key: "derangement:d2", name: "Paranoia", source: "", held: true }] } });
     const removed = withPending(saved, [change("derangement:d2", -1, 2)]);
     expect(removed.derangements.temporary[0]!.held).toBe(false);
     expect(removed.log[0]!.text).toBe("Temporary derangement removed: Paranoia");

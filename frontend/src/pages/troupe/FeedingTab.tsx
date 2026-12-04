@@ -6,7 +6,7 @@ import type { CharacterFeedingOut, CycleOut, CycleFeedingOut, HumorOut } from ".
 import { EmptyState } from "../../components/EmptyState";
 import { useClanName } from "../../components/ClanNames";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
 import { staffTallyText } from "../../feeding";
 import { useAction } from "../../hooks";
 import { cardLine, PoachingControls, RackCard, RestrictionEditor, TerritoriesThisCycle } from "./FeedingRules";
@@ -134,6 +134,7 @@ function WeaknessNotes({ notes = [] }: { notes?: string[] }) {
 }
 
 function CharacterFeeding({ cycle, character: c, humors, rack }: { cycle: CycleOut; character: CharacterFeedingOut; humors: HumorOut[]; rack: boolean }) {
+  const named = useClanName();
   const path = { params: { path: { cycle_id: cycle.id, participant_id: c.participant_id } } };
   // With the Rack, taking a vessel is feeding: full Blood, as the book has it.
   const fed = rack ? !!c.vessel && !c.need.always_half : c.tally.enough;
@@ -304,6 +305,14 @@ function CharacterFeeding({ cycle, character: c, humors, rack }: { cycle: CycleO
           {a.delta} feeding: {a.reason}
         </p>
       ))}
+      {/* A Ventrue's prey as card numbers: one with none yet, or sharing them (Vol. 2, p. 301; #1218). */}
+      {rack && !!c.restriction_flags?.length && (
+        <div className="mt-3 flex flex-col gap-1" aria-label={`${c.character_name}'s feeding numbers to look at`}>
+          {c.restriction_flags.map((f) => (
+            <Notice key={f}>{named(f)}</Notice>
+          ))}
+        </div>
+      )}
       {rack && cycle.status !== "complete" && <RestrictionEditor cycleId={cycle.id} character={c} />}
       {cycle.status === "open" && !rack && (
         <details className="mt-3 text-sm">

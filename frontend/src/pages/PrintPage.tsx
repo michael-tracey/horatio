@@ -394,6 +394,8 @@ function Sheet({ sheet }: { sheet: PrintedSheet }) {
           <dt className="font-bold">Clan</dt>
           <dd className="border-b border-black">
             {named(one(t, "clan"))}
+            {/* Its detail: the in-clan choice (Angelis Ater), or what its weakness names, a derangement or prey (#1218). */}
+            {!!t.find((x) => x.category === "clan")?.detail && <span className="text-[10px]"> ({t.find((x) => x.category === "clan")!.detail})</span>}
             {sheet.domitor && <span className="text-[10px]"> (domitor {sheet.domitor})</span>}
           </dd>
           <dt className="font-bold">Archetype</dt>

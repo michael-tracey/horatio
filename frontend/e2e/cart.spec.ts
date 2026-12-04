@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, makeChanges, tapMid, tabSettings, aboutChoice, addList } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, makeChanges, tapMid, tabSettings, aboutChoice, addList, weaknessDetail } from "./support";
 
 /** The XP cart: changes on the sheet wait in it until Spend XP makes them. */
 
@@ -100,7 +100,7 @@ test("a Ventrue takes Royalty from the sheet, places 4, 3 and 2 free dots, chang
     return response.json();
   };
   const { id } = await send("POST", "/api/characters", { splat: "vampire", name: "Cordelia" });
-  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Ventrue", rating: null });
+  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Ventrue", detail: weaknessDetail("Ventrue"), rating: null });
   const build: Record<string, [string, number][]> = {
     ...ATTRIBUTES_AND_FOCUSES,
     backgrounds: [["Fame", 3], ["Contacts", 2], ["Generation", 1]],
