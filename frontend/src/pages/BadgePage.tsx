@@ -400,7 +400,7 @@ function CharacterBadge({
 }
 
 /** A storyteller's badge: name and role, no status or visible traits. Initials
- * rather than Horatio's logo, whose dark shield would take a lot of ink. */
+ * rather than Horatio's logo, which would take a lot of ink. */
 function StaffBadge({ staff, troupe, look, size }: { staff: StaffBadgeOut; troupe: string | null; look: Look; size: BadgeSize }) {
   const l = LOOKS[look];
   const [card, step] = useSqueeze();

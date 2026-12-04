@@ -3,7 +3,7 @@
    loading screen is styled before anything else arrives, and they stay there for
    the app. Plain CSS, with the palette's colours written out (index.css). */
 
-/* The loading screen: the logo, the chosen animation under it, and "Loading…". */
+/* The loading screen: the logo, the name, the chosen animation under them, and "Loading…". */
 .splash {
   min-height: 100vh;
   min-height: 100dvh;
@@ -32,6 +32,16 @@ html[data-theme="ultragoth"] .splash {
 .splash p {
   margin: 0;
   letter-spacing: 0.04em;
+}
+/* The name, as the header has it: the logo has no lettering. */
+.splash .splash-name {
+  margin-top: -0.5rem;
+  color: #ede4d3;
+  font: 500 clamp(1.75rem, 8vw, 2.5rem) / 1 "Cinzel", Georgia, serif;
+  letter-spacing: 0.12em;
+}
+html[data-theme="ultragoth"] .splash .splash-name {
+  color: #efe6dc;
 }
 @keyframes splash-breathe {
   0%,
@@ -90,11 +100,6 @@ html[data-theme="ultragoth"] .splash {
 .loader-heartbeat.loader-compact {
   --loader-height: 15px;
 }
-/* The drop hangs from the point of the logo's shield. */
-.splash > .loader-drip {
-  margin-top: calc(-1rem - min(26px, 6.4vw));
-}
-
 /* An in-page loader fades in once it shows (after a moment: ui.tsx's Loading). */
 .loader-appear {
   animation: loader-appear 0.3s ease-out both;

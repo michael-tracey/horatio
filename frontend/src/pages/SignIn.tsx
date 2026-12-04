@@ -17,7 +17,9 @@ export function Shell({ title, children }: { title: string; children: React.Reac
   useTitle(title);
   return (
     <div className="mx-auto mt-2 max-w-sm sm:mt-8">
-      <img src="/logo.webp" alt="Horatio: MET legacy LARP tools" width={224} height={224} className="mx-auto mb-2 h-auto w-28 sm:w-56" />
+      {/* The logo has no lettering: the name is under it, so the picture says nothing more. */}
+      <img src="/logo.webp" alt="" width={224} height={224} className="mx-auto h-auto w-24 sm:w-48" />
+      <h1 className="mb-2 text-center text-3xl tracking-widest text-parchment sm:text-4xl">Horatio</h1>
       <p className="mb-4 text-center text-sm text-parchment sm:mb-2">Character sheets and downtimes for Mind's Eye Theatre troupes.</p>
       {/* A phone keeps its first screen for the form. */}
       <p className="mb-6 hidden text-center text-sm text-mist italic sm:block">"Alas, poor Yorick! I knew him, Horatio."</p>
