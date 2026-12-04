@@ -216,13 +216,14 @@ Custodian › Tools, or imports it into `dark-pack/`; see `dark-pack/README.md`.
 
 ## Logo and icons
 
-`branding/logo.png` is Horatio's logo with a transparent background, at full
-size. `branding/make_graphics.py` makes it, and everything in `frontend/public`
-(the loading screen and sign-in logo, favicons, app icons and the link preview
-image), from the original 1024px logo on white:
+`branding/logo.png` is Horatio's logo, a skull in flames, 1024px with a
+transparent background. `branding/make_graphics.py` makes everything in
+`frontend/public` from it (the loading screen and sign-in logo, the header's
+mark, favicons, app icons and the link preview image, which carries the name in
+Cinzel). `branding/logo-shield.png` is the old logo, kept for reference.
 
 ```bash
-python3 branding/make_graphics.py path/to/logo.jpeg   # needs Pillow and NumPy
+python3 branding/make_graphics.py path/to/Cinzel-Bold.ttf   # needs Pillow and NumPy
 ```
 
 ## License

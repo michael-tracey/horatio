@@ -593,7 +593,7 @@ properties = { in_clan = ["Celerity", "Obfuscate", "Quietus"], weakness = "Vampi
 category = "clan"
 name = "Assamite: Sorcerer"
 page_reference = "44"
-properties = { in_clan = ["Obfuscate", "Quietus", "Thaumaturgy: Lure of Flames"], weakness = "Instead of the Assamite weakness, their magic shows through Obfuscate: Auspex gets a +1 wild card against it.", weakness_page = "45" }
+properties = { in_clan = ["Obfuscate", "Quietus", "Thaumaturgy: Lure of Flames"], weakness = "Instead of the Assamite weakness, their magic shows through Obfuscate: Auspex gets a +1 wild card against it.", weakness_page = "45", weakness_effects = { pools = [{ pool = "discipline:Obfuscate", note = "Auspex gets a +1 wild card against your Obfuscate" }] } }
 
 [[traits]]
 category = "clan"
@@ -866,7 +866,7 @@ properties = { in_clan = ["Animalism", "Auspex", "Thaumaturgy: Path of Elemental
 category = "clan"
 name = "Ventrue"
 page_reference = "68"
-properties = { in_clan = ["Dominate", "Fortitude", "Presence"], weakness = "Feed on one narrow kind of mortal, agreed with the Storyteller; other mortal or animal blood gives nothing.", weakness_page = "68", weakness_effects = { feeding_note = "you feed only on your chosen kind of mortal; other blood gives you nothing." } }
+properties = { in_clan = ["Dominate", "Fortitude", "Presence"], weakness = "Feed on one narrow kind of mortal, agreed with the Storyteller; other mortal or animal blood gives nothing.", weakness_page = "68", weakness_effects = { feeding_note = "you feed only on your chosen kind of mortal; other mortal or animal blood gives you nothing, but vampire and other supernatural blood still feeds you." } }
 
 [[traits]]
 category = "clan"

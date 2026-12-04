@@ -81,7 +81,7 @@ test("Help opens the user manual from the top menu, signed out or in, with links
   await expect(top).toHaveCount(0);
 });
 
-test("signed out, the header offers Sign in and Create account, and an address that leads nowhere says so with ways on (#907)", async ({ browser }) => {
+test("signed out, the header offers Sign in and Create account, and an address that leads nowhere says so, with the drawing and ways on (#907, #926)", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/about");
   const banner = page.getByRole("banner");
@@ -93,8 +93,15 @@ test("signed out, the header offers Sign in and Create account, and an address t
 
   await page.goto("/nonsense");
   await expect(page.getByRole("heading", { name: "Nothing here", level: 1 })).toBeVisible();
+  // The drawing and its line (#926): the drawing in the page's own ink, light on the
+  // dark page, and the ways on still in sight without scrolling, on a phone too.
+  const drawing = page.getByRole("img", { name: "A stick figure with one foot on a box, declaiming to a skull held up in one hand" });
+  await expect(drawing).toBeVisible();
+  await expect(drawing).toHaveCSS("background-color", "rgb(237, 228, 211)");
+  await expect(page.getByRole("figure", { name: "Alas, poor page! I knew it, Horatio." })).toBeVisible();
   const waysOn = page.getByRole("navigation", { name: "Ways on" });
   await expect(waysOn.getByRole("link")).toHaveText(["Sign in", "Help"]);
+  await expect(waysOn).toBeInViewport();
   await page.screenshot(shots("not-found-signed-out"));
   await banner.getByRole("link", { name: "Create account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
@@ -103,6 +110,7 @@ test("signed out, the header offers Sign in and Create account, and an address t
   const { page: p } = await person(browser, "notfound-player");
   await p.goto("/nonsense");
   await expect(p.getByRole("heading", { name: "Nothing here", level: 1 })).toBeVisible();
+  await expect(p.getByRole("figure", { name: "Alas, poor page! I knew it, Horatio." }).getByRole("img")).toBeVisible();
   await expect(p.getByRole("navigation", { name: "Ways on" }).getByRole("link")).toHaveText(["Characters", "Troupes", "Help"]);
   await p.getByRole("navigation", { name: "Ways on" }).getByRole("link", { name: "Troupes" }).click();
   await expect(p).toHaveURL(/\/troupes$/);

@@ -2503,3 +2503,53 @@ test("clan weaknesses on the Play View: a Toreador's Willpower to look away, and
   await expect(frenzyPanel).toContainText("Mental 3 + Willpower 4, against 10 + Beast traits 0 + Brujah weakness 2");
   await expect(frenzyPanel).toContainText("Brujah weakness: 2 more Beast traits for frenzy only, so you test sooner as well as harder; never for losing Morality.");
 });
+
+test("clan weaknesses a flaw adds on the Play View: a Vizier's Dual Caste, and a Tzimisce's revenant family (#1218)", async ({ browser }) => {
+  const custodian = await person(browser, "caste-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "caste-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Two Castes ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const p = lead.page;
+  const npc = async (name: string, clan: string, flaw: string, points: number, detail: string) => {
+    const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name, wizard: false } });
+    expect(made.status(), await made.text()).toBe(201);
+    const id: string = (await made.json()).id;
+    for (const [category, trait, rating, more] of [
+      ["clan", clan, null, ""],
+      ["attributes", "Mental", 3, ""],
+      ["willpower_sources", "Willpower", 4, ""],
+      ["flaws", flaw, points, detail],
+    ] as const) {
+      const rated = await p.request.put(`/api/characters/${id}/npc/ratings`, { headers, data: { category, name: trait, rating, detail: more } });
+      expect(rated.status(), await rated.text()).toBe(200);
+    }
+    return id;
+  };
+  const weaknesses = p.locator("section").filter({ has: p.getByRole("heading", { name: "Clan weaknesses", exact: true }) });
+
+  // A Vizier with Dual Caste carries the Warrior's weakness as well as her own (Vol. 2, p. 269).
+  const vizier = await npc("Samira", "Assamite: Vizier", "Assamite: Dual Caste", 1, "");
+  await p.goto(`/play/characters/${vizier}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(weaknesses).toContainText("Vizier weakness");
+  await expect(weaknesses).toContainText("Banu Haqim weakness from Banu Haqim: Dual Caste");
+  await expect(weaknesses).toContainText("Vampire blood is addictive");
+
+  // A Tzimisce from the Bratovitch family counts a Beast trait more for frenzy (Vol. 2, p. 278).
+  const bratovitch = await npc("Vasilica", "Tzimisce", "Tzimisce: Revenant Family Weakness", 2, "Bratovitch");
+  await p.goto(`/play/characters/${bratovitch}`);
+  const frenzyPanel = p.locator("section").filter({ has: p.getByRole("button", { name: /^Frenzy/ }) });
+  await expect(frenzyPanel).toContainText("Mental 3 + Willpower 4, against 10 + Beast traits 0 + Bratovitch weakness 1");
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(weaknesses).toContainText("Bratovitch weakness from Tzimisce: Revenant Family Weakness");
+
+  // An Obertus's is a reminder on the card.
+  const obertus = await npc("Teodor", "Tzimisce", "Tzimisce: Revenant Family Weakness", 2, "Obertus");
+  await p.goto(`/play/characters/${obertus}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(weaknesses).toContainText("Obertus weakness from Tzimisce: Revenant Family Weakness");
+  await expect(weaknesses).toContainText("Impatient while kept from your search: spend 1 Willpower to wait");
+});

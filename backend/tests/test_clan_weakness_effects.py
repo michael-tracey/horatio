@@ -83,6 +83,117 @@ def test_coldly_logical_adds_the_true_brujah_weakness() -> None:
     ]
 
 
+DUAL_CASTE = ("flaws", "Assamite: Dual Caste", 1)
+REVENANT = "Tzimisce: Revenant Family Weakness"
+
+
+def test_dual_caste_adds_the_other_castes_weakness() -> None:
+    # A Warrior the Sorcerer's, a Sorcerer the Vizier's, a Vizier the Warrior's (Vol. 2,
+    # p. 269): the flaw needs no detail.
+    assert carried("Assamite", DUAL_CASTE) == [
+        ("Assamite", None),
+        ("Assamite: Sorcerer", "Assamite: Dual Caste"),
+    ]
+    assert carried("Assamite: Sorcerer", DUAL_CASTE) == [
+        ("Assamite: Sorcerer", None),
+        ("Assamite: Vizier", "Assamite: Dual Caste"),
+    ]
+    assert carried("Assamite: Vizier", DUAL_CASTE) == [
+        ("Assamite: Vizier", None),
+        ("Assamite", "Assamite: Dual Caste"),
+    ]
+
+
+def test_an_added_caste_weakness_does_what_it_does() -> None:
+    # A Vizier with the Warrior's gets its switch.
+    vizier, done = worked(sheet("Assamite: Vizier", DUAL_CASTE))
+    assert any(s.key == "Tasted vampire blood" for s in done.switches)
+    # A Warrior with the Sorcerer's: a line under Obfuscate (core p. 45).
+    traits = sheet(
+        "Assamite",
+        DUAL_CASTE,
+        ("attributes", "Mental", 3),
+        ("skills", "Stealth", 2),
+        ("disciplines", "Obfuscate", 1),
+    )
+    warrior, done = worked(traits)
+    obfuscate = pool_of(pools(warrior, done.effects), "discipline:Obfuscate")
+    assert "Auspex gets a +1 wild card against your Obfuscate (Sorcerer weakness)" in (
+        obfuscate.notes
+    )
+    # The card gives both, the added one without "Instead of the Assamite weakness".
+    lines = weakness_lines(warrior)
+    assert [(w.name, w.via) for w in lines] == [
+        ("Assamite weakness", None),
+        ("Sorcerer weakness", "Assamite: Dual Caste"),
+    ]
+    assert lines[1].text.startswith("Their magic shows through Obfuscate")
+    assert lines[1].page == "45"
+    # A Sorcerer's own keeps its words.
+    sorcerer, _ = worked(sheet("Assamite: Sorcerer"))
+    assert weakness_lines(sorcerer)[0].text.startswith("Instead of the Assamite weakness")
+
+
+def test_revenant_family_weakness_adds_the_familys() -> None:
+    assert vampire().trait_properties("flaws", REVENANT)["choices"] == [
+        "Bratovitch",
+        "Grimaldi",
+        "Obertus",
+        "Zantosa",
+    ]
+    # The Bratovitch family's is the bloodline's (Vol. 2, p. 37): a Beast trait more.
+    assert carried("Tzimisce", ("flaws", REVENANT, 2, "Bratovitch")) == [
+        ("Tzimisce", None),
+        ("Tzimisce: Bratovitch", REVENANT),
+    ]
+    bratovitch, done = worked(sheet("Tzimisce", ("flaws", REVENANT, 2, "Bratovitch")))
+    resist = frenzy(bratovitch, done.effects)
+    assert [(p.label, p.value) for p in resist.beast] == [("Bratovitch weakness", 1)]
+    # The others' are the flaw's own, with reminders only (Vol. 2, p. 278).
+    for family, said in (
+        ("Grimaldi", "Vinculum 5"),
+        ("Obertus", "Obsessed with knowledge"),
+        ("Zantosa", "1 maximum Willpower"),
+    ):
+        found, _ = worked(sheet("Tzimisce", ("flaws", REVENANT, 2, family)))
+        tzimisce, line = weakness_lines(found)
+        assert tzimisce.name == "Tzimisce weakness"
+        assert (line.name, line.via, line.page) == (
+            f"{family} weakness",
+            REVENANT,
+            "Vol. 2, p. 278",
+        )
+        assert said in line.text
+    obertus, _ = worked(sheet("Tzimisce", ("flaws", REVENANT, 2, "Obertus")))
+    assert [n.split(" ", 1)[0] for n in weakness_lines(obertus)[1].notes] == [
+        "Impatient",
+        "Intolerant",
+    ]
+
+
+def test_an_unnamed_revenant_family_is_asked_for() -> None:
+    found, _ = worked(sheet("Tzimisce", ("flaws", REVENANT, 2)))
+    (_, line) = weakness_lines(found)
+    assert (line.name, line.via) == ("Revenant family weakness", REVENANT)
+    assert line.text.startswith("Which family?")
+    # It's no weakness that checks or prices ask about.
+    assert clan_weaknesses.carries(vampire(), sheet("Tzimisce", ("flaws", REVENANT, 2))) == {
+        "Tzimisce"
+    }
+
+
+def test_an_infernal_acolyte_carries_the_baali_weakness_alone() -> None:
+    # Reborn a Baali in every way, with none of the old clan's weakness (Vol. 2 Issue 1,
+    # p. 46): the sheet's clan is Baali.
+    acolyte = ("merits", "Infernal Acolyte", 1)
+    assert carried("Baali", acolyte) == [("Baali", None)]
+    assert "Infernal Acolyte is only for Baali. (Vol. 2 Issue 1, p. 46)" in broken(
+        "Toreador", acolyte
+    )
+    assert not any("Infernal Acolyte" in m for m in broken("Baali", acolyte))
+    assert {"category": "merits", "name": "Infernal Acolyte"} in vampire().creation_only
+
+
 def test_a_golconda_seeker_who_took_freedom_carries_none_while_humane() -> None:
     assert carried("Salubri", FREE) == []
     assert clan_weaknesses.lifted(vampire(), sheet("Salubri", FREE))
@@ -281,8 +392,8 @@ def test_herd_counts_for_nothing_where_the_weakness_says() -> None:
 
 def test_feeding_notes_go_with_the_need() -> None:
     assert need("Ventrue: Crusader").notes == (
-        "Ventrue weakness: you feed only on your chosen kind of mortal; other blood gives you"
-        " nothing.",
+        "Ventrue weakness: you feed only on your chosen kind of mortal; other mortal or animal"
+        " blood gives you nothing, but vampire and other supernatural blood still feeds you.",
     )
     assert need("Gangrel").notes == ()
 

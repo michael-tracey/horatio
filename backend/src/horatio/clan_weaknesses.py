@@ -17,10 +17,17 @@ it varies by troupe and gives each, with its page.
 bloodline's own weakness, or with none of its own its clan's; one marked
 `weakness_adds` ("additional") as well as its clan's, and `weakness_also` another
 clan's too (Angelis Ater, p. 72); a flaw that adds a weakness (`adds_weakness`:
-Coldly Logical gives the True Brujah's, Vol. 2, p. 270); none for a Golconda Seeker
-who took freedom from it as the merit's benefit, while their Humanity is 5 or more
-(pp. 249-250); and none for a ghoul, who plays its domitor's for roleplay only
-(p. 297).
+Coldly Logical gives the True Brujah's, Vol. 2, p. 270), or adds one by the
+character's clan (Dual Caste: a Warrior the Sorcerer's, a Sorcerer the Vizier's and a
+Vizier the Warrior's, Vol. 2, p. 269), or by its own detail (`detail_weaknesses`:
+Revenant Family Weakness, the family's, Vol. 2, p. 278), which is a clan's or
+bloodline's or one of its own, and until the detail names one, a line asking for it;
+none for a Golconda Seeker who took freedom from it as the merit's benefit, while
+their Humanity is 5 or more (pp. 249-250); and none for a ghoul, who plays its
+domitor's for roleplay only (p. 297). An Infernal Acolyte's sheet has the Baali clan,
+so carries the Baali weakness and none of the old clan's (Vol. 2 Issue 1, p. 46).
+A bloodline's weakness a flaw adds is carried as well as the clan's, so its line
+leaves out "Instead of the Assamite weakness".
 
 **What a weakness does** is data on the clan too, `weakness_effects` (and
 `core_weakness_effects` for the core book's version): the `pools`, `active` and `use`
@@ -38,9 +45,10 @@ The Malkavian's lasting derangement keeps its Derangement trait at 1 or more on 
 Play View (horatio.play).
 """
 
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Literal
+from dataclasses import dataclass, replace
+from typing import Any, Literal, cast
 
 from sqlalchemy.orm import Session
 
@@ -86,6 +94,9 @@ class Carried:
     via: str | None = None
     # The books differ on it, and this is the one the troupe these rules are for chose.
     chosen: bool = False
+    # A line asking for a detail that would name it (a flaw's revenant family), not a
+    # weakness yet.
+    asking: bool = False
 
     @property
     def name(self) -> str:
@@ -107,6 +118,11 @@ def default(rule_set: RuleSetData, clan: str) -> Book:
     return "core" if holding(rule_set, clan).get("weakness_default") == "core" else "vol2"
 
 
+def only(text: str, page: str | None) -> Weakness:
+    """A weakness the books don't differ on: the core book's, or a later book's."""
+    return Weakness(text, page, "core" if page and page[0].isdigit() else "vol2")
+
+
 def versions(rule_set: RuleSetData, clan: str) -> list[Weakness]:
     """Each weakness a troupe may play for the clan or bloodline: none, one, or for
     one the books differ on, its default first and then the other."""
@@ -117,7 +133,7 @@ def versions(rule_set: RuleSetData, clan: str) -> list[Weakness]:
     if "core_weakness" not in found:
         # One weakness only, nothing to choose: the core book's, or a Volume 2
         # bloodline's.
-        return [Weakness(found["weakness"], page, "core" if page and page[0].isdigit() else "vol2")]
+        return [only(found["weakness"], page)]
     both = [
         Weakness(found["weakness"], page, "vol2"),
         Weakness(found["core_weakness"], found.get("core_weakness_page"), "core"),
@@ -200,6 +216,31 @@ def freed(sheet: Sequence[SheetTrait]) -> bool:
     return seeker and humanity >= GOLCONDA_HUMANITY
 
 
+def adds(
+    properties: Mapping[str, Any], clan: str | None, detail: str
+) -> str | Mapping[str, Any] | None:
+    """The weakness a trait with these properties adds to a character of the clan: a
+    clan's or bloodline's name, one of its own (`weakness`, `weakness_page` and
+    `weakness_effects`, named for the detail unless it has a `name`; `asking` marks
+    the line asking for the detail), or none."""
+    added = properties.get("adds_weakness")
+    if isinstance(added, Mapping):
+        # By the character's clan: Dual Caste's other caste (Vol. 2, p. 269).
+        return cast(Mapping[str, str], added).get(clan or "")
+    if added:
+        return cast(str, added)
+    by_detail: Mapping[str, Any] = properties.get("detail_weaknesses", {})
+    # Until the detail names one, the line asking for it ("").
+    return by_detail.get(detail, by_detail.get("")) if by_detail else None
+
+
+def instead(text: str) -> str:
+    """An alternate weakness's line as one carried as well as the clan's: without its
+    "Instead of the Assamite weakness, ", which a flaw that adds it doesn't mean."""
+    found = re.match(r"Instead of the [^,]+ weakness, (.)", text)
+    return found[1].upper() + text[found.end() :] if found else text
+
+
 def carried(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[Carried]:
     """Every clan weakness the character carries, with the version its troupe plays
     and what it does (see above). The one place this is decided."""
@@ -207,22 +248,35 @@ def carried(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[Carried]
         return []
     clan = next((t.name for t in sheet if t.category == "clan"), None)
     whose: dict[str, str | None] = dict.fromkeys(own(rule_set, clan) if clan else [])
+    theirs: list[Carried] = []
     for t in sheet:
-        added = rule_set.trait_properties(t.category, t.name).get("adds_weakness")
-        if added and t.rating != 0:
+        if t.rating == 0:
+            continue
+        added = adds(rule_set.trait_properties(t.category, t.name), clan, t.detail)
+        if isinstance(added, str):
             for name in own(rule_set, added):
                 whose.setdefault(name, t.name)
+        elif added is not None:
+            # A weakness of the trait's own: a revenant family's (Vol. 2, p. 278).
+            weakness = only(added["weakness"], added.get("weakness_page"))
+            effects = added.get("weakness_effects", {})
+            name = added.get("name", t.detail)
+            theirs.append(
+                Carried(name, weakness, effects, t.name, asking=added.get("asking", False))
+            )
     found: list[Carried] = []
     for name, via in whose.items():
         properties = rule_set.trait_properties("clan", name)
         book = book_of(rule_set, name)
         each = versions(rule_set, name)
         weakness = next((w for w in each if w.book == book), each[0])
+        if via is not None:
+            weakness = replace(weakness, text=instead(weakness.text))
         core = book == "core" and "core_weakness" in properties
         effects = properties.get("core_weakness_effects" if core else "weakness_effects", {})
         picked = len(each) > 1 and clan_family(name) in rule_set.weakness_books
         found.append(Carried(name, weakness, effects, via, picked))
-    return found
+    return found + theirs
 
 
 def lifted(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> bool:
@@ -236,7 +290,7 @@ def carries(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> frozenset[str
     the `weakness` check condition and price fact ask about. Worked out once a sheet."""
     return rule_set.remembered(
         ("clan weaknesses", tuple(sheet)),
-        lambda: frozenset(c.clan for c in carried(rule_set, sheet)),
+        lambda: frozenset(c.clan for c in carried(rule_set, sheet) if not c.asking),
     )
 
 
