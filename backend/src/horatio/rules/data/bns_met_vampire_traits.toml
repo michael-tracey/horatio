@@ -25,8 +25,13 @@
 #
 # `adds_weakness` on a flaw names a clan or bloodline whose weakness it gives the
 # character as well as their own (Coldly Logical, the True Brujah's: Vol. 2, p. 270;
-# horatio.clan_weaknesses). `choices` lists the details a merit or flaw is taken
-# with, one of which the player chooses (Golconda Seeker's benefit, pp. 249-250).
+# horatio.clan_weaknesses), or is a table naming one for each clan it's taken by
+# (Dual Caste, another caste's: Vol. 2, p. 269). `detail_weaknesses` gives one by
+# the flaw's detail instead: a clan or bloodline, or a weakness of its own with its
+# page and effects as a clan's has them, and "" the line asking for the detail
+# (Revenant Family Weakness, the family's: Vol. 2, p. 278). `choices` lists the
+# details a merit or flaw is taken with, one of which the player chooses (Golconda
+# Seeker's benefit, pp. 249-250).
 
 # Titles a troupe can give its characters; each troupe can add its own.
 titles = [
@@ -1560,7 +1565,7 @@ category = "flaws"
 name = "Assamite: Dual Caste"
 description = "You also bear another caste's clan weakness: a Warrior the Sorcerer's, a Sorcerer the Vizier's, a Vizier the Warrior's."
 page_reference = "Vol. 2, p. 269"
-properties = { rating = 1, type = "Clan", requirement = "Assamite" }
+properties = { rating = 1, type = "Clan", requirement = "Assamite", adds_weakness = { "Assamite" = "Assamite: Sorcerer", "Assamite: Sorcerer" = "Assamite: Vizier", "Assamite: Vizier" = "Assamite" } }
 
 [[traits]]
 category = "flaws"
@@ -2455,9 +2460,23 @@ properties = { rating = 1, type = "Clan", requirement = "Tzimisce" }
 [[traits]]
 category = "flaws"
 name = "Tzimisce: Revenant Family Weakness"
-description = "You also bear the weakness of the revenant family you came from. Not for Tzimisce bloodlines descended from a revenant family, such as the Bratovitch."
+description = "You also bear the weakness of the revenant family you came from, kept as the flaw's detail. Not for Tzimisce bloodlines descended from a revenant family, such as the Bratovitch."
 page_reference = "Vol. 2, p. 278"
-properties = { rating = 2, type = "Clan", requirement = "Tzimisce" }
+
+[traits.properties]
+rating = 2
+type = "Clan"
+requirement = "Tzimisce"
+choices = ["Bratovitch", "Grimaldi", "Obertus", "Zantosa"]
+
+# Each family's weakness, by the flaw's detail (horatio.clan_weaknesses).
+[traits.properties.detail_weaknesses]
+Bratovitch = "Tzimisce: Bratovitch"
+Grimaldi = { weakness = "Fixed on one packmate as if at Vinculum 5; with no pack, on a vampire nearby as if fully blood bound. It moves on if they die or you part for long.", weakness_page = "Vol. 2, p. 278", weakness_effects = { notes = ["Horatio keeps no Vinculum or blood bond for it: remember whom you're fixed on.", "Outside a pack, it moves to another vampire after 2 months apart."] } }
+Obertus = { weakness = "Obsessed with knowledge you lack: kept from it you are impatient, and intolerant of whoever distracts you.", weakness_page = "Vol. 2, p. 278", weakness_effects = { notes = ["Impatient while kept from your search: spend 1 Willpower to wait, or lash out at what delays you (p. 263).", "Intolerant of whoever distracts you: -2 to every pool but defence while you're made to work with them (p. 263)."] } }
+Zantosa = { weakness = "Hooked on pleasure: each time you fail to indulge, or ignore a vice or addiction, you lose 1 maximum Willpower for the rest of the night.", weakness_page = "Vol. 2, p. 278" }
+# Until the family is named.
+"" = { asking = true, name = "Revenant family", weakness = "Which family? The flaw doesn't name one yet: Bratovitch, Grimaldi, Obertus or Zantosa.", weakness_page = "Vol. 2, p. 278" }
 
 [[traits]]
 category = "flaws"
@@ -3263,9 +3282,9 @@ properties = { rating = 3, type = "Clan", requirement = "Assamite" }
 [[traits]]
 category = "merits"
 name = "Infernal Acolyte"
-description = "You were Embraced into another common clan and reborn a Baali. One of your old clan's disciplines becomes Daimoinon; the three left are your in-clan disciplines. Creation only."
+description = "You were Embraced into another common clan and reborn a Baali. One of your old clan's disciplines becomes Daimoinon; the three left are your in-clan disciplines. You carry the Baali weakness, not your old clan's. Creation only."
 page_reference = "Vol. 2 Issue 1, p. 46"
-properties = { rating = 1 }
+properties = { rating = 1, type = "Clan", requirement = "Baali" }
 tags = ["vampire_only"]
 
 [[traits]]

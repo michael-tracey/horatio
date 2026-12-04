@@ -253,6 +253,23 @@ def test_black_sheep_is_taken_at_creation_only(troupe: Troupe) -> None:
     assert "Black Sheep can only be chosen during character creation." in refused.json()["detail"]
 
 
+def test_infernal_acolyte_is_taken_at_creation_only(troupe: Troupe) -> None:
+    # Vol. 2 Issue 1, p. 46: bought only at creation, and only by a Baali.
+    building = new_character(troupe, troupe.player, "Ines", finished=False, clan="Baali")
+    assert step(troupe.player, building, "merits", [("Infernal Acolyte", 1)]).status_code == 200
+
+    character_id = new_character(troupe, troupe.player, "Ira", clan="Baali")
+    make_home(troupe, character_id)
+
+    refused = take(troupe.player, character_id, "merits", "Infernal Acolyte", 1)
+
+    assert refused.status_code == 409
+    assert (
+        "Infernal Acolyte can only be chosen during character creation."
+        in (refused.json()["detail"])
+    )
+
+
 def test_an_anarch_elder_needs_elder_of_the_revolution() -> None:
     message = (
         "An Anarch needs the Elder of the Revolution merit to buy the 4th or 5th dot of"
