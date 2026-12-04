@@ -2553,3 +2553,68 @@ test("clan weaknesses a flaw adds on the Play View: a Vizier's Dual Caste, and a
   await expect(weaknesses).toContainText("Obertus weakness from Tzimisce: Revenant Family Weakness");
   await expect(weaknesses).toContainText("Impatient while kept from your search: spend 1 Willpower to wait");
 });
+
+test("a Setite in bright light, and a Sabbat vampire's night with no clan weakness after the Atra Sacramentum (#1218)", async ({ browser }) => {
+  const custodian = await person(browser, "serpent-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "serpent-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Temple of the Serpent ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const p = lead.page;
+  // A Serpent of the Light: a Follower of Set in the Sabbat.
+  const npc = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Hetepheres", wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const id: string = (await npc.json()).id;
+  for (const [category, trait, rating] of [
+    ["clan", "Followers of Set", null],
+    ["sect", "Sabbat", null],
+    ["attributes", "Physical", 3],
+    ["attributes", "Mental", 3],
+    ["skills", "Brawl", 2],
+    ["willpower_sources", "Willpower", 4],
+  ] as const) {
+    const rated = await p.request.put(`/api/characters/${id}/npc/ratings`, { headers, data: { category, name: trait, rating, detail: "" } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  const unarmed = p.getByRole("listitem").filter({ hasText: /^Unarmed attack/ });
+  const dodge = p.getByRole("listitem").filter({ hasText: /^Dodge/ });
+  await expect(unarmed.getByText("5", { exact: true })).toBeVisible();
+  const weakness = p.locator("section").filter({ has: p.getByRole("heading", { name: "Clan weakness", exact: true }) });
+  await expect(weakness).toContainText("Sunlight does 1 more damage to you.");
+
+  // In bright light, -2 to every pool but the defences (core p. 48): not Dodge.
+  const switches = p.getByRole("button", { name: "Forms, powers and modifiers" });
+  await switches.click();
+  await p.getByLabel("Followers of Set weakness: in bright light on").check();
+  await expect(unarmed.getByText("3", { exact: true })).toBeVisible();
+  await expect(unarmed).toContainText("Followers of Set weakness");
+  await expect(dodge).not.toContainText("Followers of Set weakness");
+  await p.keyboard.press("Escape");
+
+  // The Atra Sacramentum lifts it until sunset (core pp. 438-439): the pools are back,
+  // and the weakness's switch is gone from the drawer meanwhile.
+  await expect(weakness).toContainText("Took part in the Atra Sacramentum? No clan weakness until sunset (pp. 438-439).");
+  await weakness.getByRole("button", { name: "Atra Sacramentum" }).click();
+  await expect(weakness).toContainText("No clan weakness until sunset (Atra Sacramentum, pp. 438-439)");
+  await expect(weakness).toContainText("It cost you 2 aggravated damage that nothing prevents: mark it on your Health tracker.");
+  await expect(weakness).not.toContainText("Sunlight");
+  await expect(unarmed.getByText("5", { exact: true })).toBeVisible();
+  await expect(unarmed).not.toContainText("Followers of Set weakness");
+  await expect(p.getByRole("region", { name: "Switched on now" })).toContainText("Atra Sacramentum");
+  await switches.click();
+  await expect(p.getByLabel("Atra Sacramentum on")).toBeChecked();
+  await expect(p.getByLabel("Followers of Set weakness: in bright light on")).toHaveCount(0);
+  await p.keyboard.press("Escape");
+  // Nothing marked on the Health tracker: that's left to the player.
+  const health = async () => ((await (await p.request.get(`/api/characters/${id}/play`)).json()) as { health: { marks: string[] } }).health.marks;
+  expect(await health()).toEqual([]);
+
+  // Healed, it ends, and the bright light counts again.
+  await weakness.getByRole("button", { name: "End it" }).click();
+  await expect(unarmed.getByText("3", { exact: true })).toBeVisible();
+  await expect(weakness).toContainText("Sunlight does 1 more damage to you.");
+});

@@ -32,6 +32,12 @@
 # (Revenant Family Weakness, the family's: Vol. 2, p. 278). `choices` lists the
 # details a merit or flaw is taken with, one of which the player chooses (Golconda
 # Seeker's benefit, pp. 249-250).
+#
+# `lifts_weakness` on the Atra Sacramentum is the Play View switch that leaves out
+# every clan weakness while it is on (core pp. 438-439), shaped as the powers file's
+# `active`. Every Sabbat vampire who carries a weakness has it, whether or not they
+# know the ritus, since everyone who takes part gets its benefit
+# (horatio.clan_weaknesses.lifting).
 
 # Titles a troupe can give its characters; each troupe can add its own.
 titles = [
@@ -6688,7 +6694,7 @@ category = "sabbat_rituals"
 name = "Atra Sacramentum"
 description = "Orthodox faction ritus, offering a piece of your own flesh (2 unpreventable aggravated damage): until next sunset, or until healed, you suffer no clan weakness. Once a lunar month."
 page_reference = "438-439"
-properties = { type = "Faction", sect = "Sabbat" }
+properties = { type = "Faction", sect = "Sabbat", lifts_weakness = { key = "Atra Sacramentum", page = "438-439", notes = ["It cost you 2 aggravated damage that nothing prevents: mark it on your Health tracker.", "Healing that damage ends it.", "Once a lunar month.", "A weakness of the body lifts too (a Nosferatu looks human), but merits that rest on the changed body don't work meanwhile."] } }
 
 [[traits]]
 category = "sabbat_rituals"

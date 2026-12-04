@@ -1246,6 +1246,9 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
     if settle:
         db.commit()
     found.pools = bond_effects.with_penalties(found.pools, felt)
+    if found.without_weakness is not None:
+        lifted = found.without_weakness
+        lifted.pools = bond_effects.with_penalties(lifted.pools, felt)
     return PlayReference(
         **found.model_dump(),
         bonds=bond_effects.lines(felt),

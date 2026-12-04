@@ -17,6 +17,7 @@ import { equipmentModifiers } from "./equipped";
 import { ModifiersPanel } from "./Modifiers";
 import { attackGlance, bloodNote, defenceGlance, fightFirst, grouped, showing, topAttacks, total, trackersOf, type Modifier } from "./pools";
 import { PowersList } from "./Powers";
+import { asShown, switchesShown } from "./lifted";
 import { formsOn, healthMost, onKeys } from "./powers";
 import { PoolRow } from "./ReferenceTabs";
 import { byInitiative, findPins, loadOpen, loadSorted, saveOpen, saveSorted, toggleOpen, unpin, type Rank, type Section } from "./scene";
@@ -564,7 +565,9 @@ function rankOf(reference: PlayReference, shown: Shown, own: Modifier[]): Rank |
  */
 function SceneCard({ characterId, back, onRemove, onRank }: { characterId: string; back: string; onRemove?: () => void; onRank: (id: string, rank: Rank | undefined) => void }) {
   const { view, shown, tap, sync, accept } = usePlay(characterId);
-  const { reference } = useReference(characterId);
+  const loaded = useReference(characterId).reference;
+  // With no clan weakness while a switch lifts it for the night (#1218).
+  const reference = loaded && shown ? asShown(loaded, shown.powers) : loaded;
   const modifiers = useModifiers(characterId);
   const named = useClanName();
   const rank = shown && reference ? rankOf(reference, shown, modifiers.modifiers) : undefined;
@@ -684,7 +687,7 @@ function SceneCard({ characterId, back, onRemove, onRank }: { characterId: strin
         ))}
       {open.includes("powers") && (
         <div className="flex max-h-96 flex-col gap-3 overflow-y-auto">
-          <PowersList powers={shown.powers} forms={shown.forms} tap={tap} />
+          <PowersList powers={switchesShown(shown.powers)} forms={shown.forms} tap={tap} />
           <EquipmentSwitches items={shown.equipment} equipped={shown.equipped} pools={reference?.pools ?? []} tap={tap} />
           <ModifiersPanel pools={reference?.pools ?? []} modifiers={modifiers} />
         </div>

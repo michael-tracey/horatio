@@ -1,6 +1,7 @@
 import type { InfluenceDetailsIn, ItemTapIn, OnOtherIn, PlayLogEntry, PlayView, TapIn, TemporaryDerangementIn } from "../../api/types";
 import { TYPE_NAMES } from "../../influence";
 import { applyEquip, describeEquip, EQUIP } from "./equipped";
+import { derangementsLeast } from "./lifted";
 import { applyPick, applySwitch, bloodOver, describePick, describeSwitch, healthMost, PICK, pickedFor, SWITCH } from "./powers";
 
 /**
@@ -341,8 +342,8 @@ export function applyChange(view: PlayView, tracker: string, amount: number, dam
     const before = t.value;
     // Kept past the pool while the power lasts (#854); a tap made over the pool takes nothing more than it brings.
     const ceiling = tracker === "blood" && bloodOver(view) ? Math.max(top, before + Math.max(amount, 0)) : top;
-    // A Malkavian never has fewer than 1 Derangement trait.
-    t.value = clamp(before + amount, ceiling, tracker === "derangements" ? view.derangements.least : 0);
+    // A Malkavian never has fewer than 1 Derangement trait, but while her weakness is lifted (#1218).
+    t.value = clamp(before + amount, ceiling, tracker === "derangements" ? derangementsLeast(view) : 0);
     return [before, t.value];
   }
   if (tracker.startsWith(TEMPORARY)) {

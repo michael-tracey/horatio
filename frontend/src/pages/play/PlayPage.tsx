@@ -21,6 +21,7 @@ import { Frenzy } from "./Frenzy";
 import { frenzyNumbers } from "./frenzy";
 import { trackersOf } from "./pools";
 import { KindBadge } from "../character/NpcKindBadge";
+import { asShown, switchesShown } from "./lifted";
 import { bloodPerTurn, boxes, countedOptions, healthMost, onKeys } from "./powers";
 import { OnOthers } from "./OnOthers";
 import { PowersBanner } from "./Powers";
@@ -96,7 +97,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
   const tap = useToldTap(play);
   // A power's Use: its cost and its switch, with one Undo.
   const taps = useToldTaps(play);
-  const { reference, error: referenceError } = useReference(characterId);
+  const { reference: loaded, error: referenceError } = useReference(characterId);
   // Another's power on this one changes its pools (#823): the reference comes again.
   useForeignReference(
     characterId,
@@ -160,13 +161,15 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
     else if (quickNotes && change.amount < 0 && !UNNOTED.has(change.tracker)) setAsking(change);
     else tap({ kind: "change", tracker: change.tracker, amount: change.amount, damage: change.damage ?? null });
   };
+  // With no clan weakness while a switch lifts it for the night (#1218).
+  const reference = loaded && asShown(loaded, shown.powers);
   const lookup = (show: (r: NonNullable<typeof reference>) => ReactNode) =>
     reference ? show(reference) : referenceError ? <ErrorText error={referenceError} /> : <Loader />;
 
   return (
     <PlayShell characterId={characterId} scene={back} sync={sync} awake={awake} undo={undoButton} name={shown.character_name} tabs={tabs}>
       <Identity view={shown} />
-      <PowersBanner powers={shown.powers} forms={shown.forms} tap={tap} />
+      <PowersBanner powers={switchesShown(shown.powers)} forms={shown.forms} tap={tap} />
       <OnOthers view={shown} online={sync.online} onChange={accept} />
       {!tab && <p className="py-8 text-center text-mist">{shown.character_name}'s troupe has switched off every tab it has here.</p>}
       {tab === "sheet" && lookup((r) => <SheetTab reference={r} />)}
