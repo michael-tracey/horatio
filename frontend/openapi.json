@@ -1515,8 +1515,7 @@
                 "drip",
                 "rising",
                 "candle",
-                "heartbeat",
-                "skull"
+                "heartbeat"
               ],
               "type": "string"
             },
@@ -31108,8 +31107,7 @@
                 "drip",
                 "rising",
                 "candle",
-                "heartbeat",
-                "skull"
+                "heartbeat"
               ],
               "type": "string"
             },

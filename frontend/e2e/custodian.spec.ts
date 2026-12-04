@@ -967,13 +967,13 @@ test("the custodian chooses the loading animation, which shows as Horatio next o
     await expect(c.getByRole("heading", { name: "What is running" })).toBeVisible();
   }
 
-  // Each of the five, moving as it would, with the blood drip until another is chosen.
+  // Each of the four, moving as it would, with the blood drip until another is chosen.
   const choices = c.getByRole("radiogroup", { name: "Loading animation" });
-  await expect(choices.getByRole("radio")).toHaveText([/^Blood drip/, /^Rising blood/, /^Candle/, /^Heartbeat/, /^Flying skull/]);
-  await expect(choices.locator(".loader-block")).toHaveCount(5);
+  await expect(choices.getByRole("radio")).toHaveText([/^Blood drip/, /^Rising blood/, /^Candle/, /^Heartbeat/]);
+  await expect(choices.locator(".loader-block")).toHaveCount(4);
   // The other projects' run of this test may have chosen another already: only this run's choice is checked.
-  const motif = test.info().project.name === "phone" ? "Flying skull" : "Candle";
-  const key = motif === "Candle" ? "candle" : "skull";
+  const motif = test.info().project.name === "phone" ? "Heartbeat" : "Candle";
+  const key = motif === "Candle" ? "candle" : "heartbeat";
 
   // Full screen, as Horatio opens.
   await c.getByRole("button", { name: `Preview ${motif.toLowerCase()} full screen` }).click();
@@ -1312,7 +1312,7 @@ test("the custodian chooses after how many days Invite players leaves a troupe's
   expect(reset.status(), await reset.text()).toBe(200);
 });
 
-test("Clan logos and Site fit a phone: nothing sideways, the loading animations two to a row (#911), and Site under 2,800 px (#944)", async ({ browser }) => {
+test("Clan logos and Site fit a phone: nothing sideways, the loading animations two to a row (#911), and Site under 2,500 px (#944)", async ({ browser }) => {
   const custodian = await person(browser, "fitphone-cust");
   makeCustodian(custodian.email);
   const c = custodian.page;
@@ -1326,14 +1326,13 @@ test("Clan logos and Site fit a phone: nothing sideways, the loading animations 
 
   await c.getByRole("link", { name: "Site", exact: true }).click();
   const radios = c.getByRole("radiogroup", { name: "Loading animation" }).getByRole("radio");
-  await expect(radios).toHaveCount(5);
+  await expect(radios).toHaveCount(4);
   expect(await sideways()).toBe(0);
-  // Two to a row on a phone, four on a desktop: the five in three rows, or two.
+  // Two to a row on a phone, four on a desktop.
   const tops = await radios.evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(test.info().project.name === "phone" ? 3 : 2);
+  expect(new Set(tops).size).toBe(test.info().project.name === "phone" ? 2 : 1);
 
-  // At 375 px the whole of Site is under 2,800 px tall (#944; 2,500 until the fifth loading
-  // animation, #1231, took a third row of them): what is rarely looked at is folded,
+  // At 375 px the whole of Site is under 2,500 px tall (#944): what is rarely looked at is folded,
   // and each card's status is still in sight without opening anything.
   if (test.info().project.name !== "phone") return;
   await c.setViewportSize({ width: 375, height: 800 });
@@ -1349,7 +1348,7 @@ test("Clan logos and Site fit a phone: nothing sideways, the loading animations 
   expect(await sideways()).toBe(0);
   // Site itself: not the custodian access banner over every page (#1213).
   const banner = (await c.getByRole("status", { name: "Custodian access" }).boundingBox())?.height ?? 0;
-  expect((await c.evaluate(() => document.documentElement.scrollHeight)) - banner).toBeLessThan(2800);
+  expect((await c.evaluate(() => document.documentElement.scrollHeight)) - banner).toBeLessThan(2500);
 });
 
 test("the custodian fetches the Dark Pack resources and the VTES symbols onto the server, then removes them", async ({ browser }) => {

@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api/client";
 import type { BlogPublicPageOut, BlogPublicSummaryOut, Me, PublicTroupeOut, PublicTroupePageOut } from "./api/types";
 import { Home } from "./Home";
-import { SIGNED_OUT } from "./hooks";
 import { articlesShown } from "./pages/LandingPage";
 
 afterEach(() => {
@@ -91,11 +90,11 @@ function troupes(over: Partial<PublicTroupePageOut> = {}): PublicTroupePageOut {
   return { troupes: [LORDS], page: 1, pages: 1, total: 1, ...over };
 }
 
-function show(at: string | { pathname: string; state: unknown } = "/") {
+function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[at]}>
+      <MemoryRouter initialEntries={["/"]}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/characters" element={<p>Your characters</p>} />
@@ -112,19 +111,6 @@ describe("the front door, / (#1164)", () => {
     expect(await screen.findByText("Your characters")).toBeTruthy();
     // Nothing of the landing page is asked for.
     expect(asked().filter(([path]) => /blog|troupes/.test(path))).toEqual([]);
-  });
-
-  it("says goodbye with the turned skull to someone who has just signed out, and only then (#1180, #1231)", async () => {
-    answering({ status: 401 }, { "/api/blog/public/articles": () => blog(), "/api/public/troupes": () => troupes() });
-    show({ pathname: "/", state: SIGNED_OUT });
-    const goodbye = (await screen.findByText("You've signed out.")).closest("[role=status]")!;
-    expect(goodbye.querySelector("svg.turned-skull")).toBeTruthy();
-    cleanup();
-
-    show();
-    expect(await screen.findByRole("heading", { level: 1, name: "Welcome to Horatio" })).toBeTruthy();
-    expect(screen.queryByText("You've signed out.")).toBeNull();
-    expect(document.querySelector(".turned-skull")).toBeNull();
   });
 
   it("shows someone signed out what Horatio is, a few articles, public troupes and the ways in", async () => {

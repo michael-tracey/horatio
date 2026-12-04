@@ -31,24 +31,27 @@ def skull_of(im: Image.Image) -> np.ndarray:
     return (a > 127) & (r - g < 40) & (g > 120)
 
 
-def readable(im: Image.Image) -> Image.Image:
-    """The logo with the skull's eyes, nose and mouth filled with night, and a
-    night outline round it, so the pale skull reads on a light background too
-    (a feed reader's page). On the dark themes the night is the page's own."""
+def skull_area(im: Image.Image) -> tuple[np.ndarray, np.ndarray]:
+    """The skull filled in (its eyes, nose and mouth too: the transparent pixels
+    the bone encloses, which a flood from the edge doesn't reach), and a rounded
+    band about 1% of the logo's side round it, for its outline."""
     skull = skull_of(im)
     h, w = skull.shape
-    # Holes: the transparent pixels the bone encloses, which a flood from the
-    # edge doesn't reach.
     padded = Image.new("L", (w + 2, h + 2), 0)
     padded.paste(Image.fromarray((skull * 255).astype(np.uint8)), (1, 1))
     ImageDraw.floodfill(padded, (0, 0), 128)
     filled = np.asarray(padded)[1:-1, 1:-1] != 128
-    # The outline, about 1% of the logo's side, rounded.
     blur = Image.fromarray((filled * 255).astype(np.uint8)).filter(
         ImageFilter.GaussianBlur(w / 160)
     )
-    around = np.asarray(blur) > 10
+    return filled, np.asarray(blur) > 10
 
+
+def readable(im: Image.Image) -> Image.Image:
+    """The logo with the skull's eyes, nose and mouth filled with night, and a
+    night outline round it, so the pale skull reads on a light background too
+    (a feed reader's page). On the dark themes the night is the page's own."""
+    filled, around = skull_area(im)
     rgba = np.asarray(im).copy()
     empty = rgba[..., 3] < 128
     night = (around | filled) & empty
@@ -59,18 +62,21 @@ def readable(im: Image.Image) -> Image.Image:
 def layers(im: Image.Image) -> tuple[Image.Image, Image.Image]:
     """The readable logo in two: the skull alone (with its night eyes and
     outline) and the flames alone, each the logo's size, so one lies on the
-    other. The header's mark moves them apart (#1232)."""
+    other. The header's mark and the sign-in page's logo move the flames (#1232)."""
+    filled, around = skull_area(im)
     rgba = np.asarray(im)
-    flame = (rgba[..., 3] > 0) & ~skull_of(im) & (rgba[..., 0].astype(np.int16) - rgba[..., 1] > 60)
+    red = rgba[..., 0].astype(np.int16) - rgba[..., 1] > 60
     skull, flames = rgba.copy(), rgba.copy()
-    skull[flame] = 0
-    flames[~flame] = 0
+    skull[~(filled | around) | red] = 0
+    flames[(filled | around) & ~red] = 0
     return Image.fromarray(skull, "RGBA"), Image.fromarray(flames, "RGBA")
 
 
-def squared(im: Image.Image, margin: float = 0.04) -> Image.Image:
-    """Trimmed to what shows, centred on a transparent square."""
-    im = im.crop(im.getchannel("A").getbbox())
+def squared(
+    im: Image.Image, margin: float = 0.04, box: tuple[int, int, int, int] | None = None
+) -> Image.Image:
+    """Trimmed to what shows (or to `box`), centred on a transparent square."""
+    im = im.crop(box or im.getchannel("A").getbbox())
     side = int(max(im.size) * (1 + margin))
     square = Image.new("RGBA", (side, side))
     square.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
@@ -138,13 +144,19 @@ def main(font: Path) -> None:
 
     # A notification's badge.
     logo.resize((64, 64), Image.LANCZOS).save(PUBLIC / "mark-64.png", optimize=True)
-    # The header's mark (#1232), 32px wide: the skull at rest, the flames rising
-    # round it when pointed at. Twice the size, for sharp screens; the same frame.
+    # The header's mark (#1232): the skull alone at rest, about 20px tall, and the
+    # flames that catch round it when pointed at, in the same frame. Three times
+    # the size, for sharp screens.
     box = source.getchannel("A").getbbox()
     for name, layer in zip(("skull", "flames"), layers(source)):
         part = layer.crop(box)
-        part.resize((64, round(64 * part.height / part.width)), Image.LANCZOS).save(
+        part.resize((96, round(96 * part.height / part.width)), Image.LANCZOS).save(
             PUBLIC / f"mark-{name}.png", optimize=True
+        )
+        # The sign-in page's logo, up to 192px, its flames flickering round the still
+        # skull: in logo.webp's frame, twice the size.
+        squared(layer, box=box).resize((384, 384), Image.LANCZOS).save(
+            PUBLIC / f"logo-{name}.webp", quality=88, method=6
         )
 
     # A browser's tab shows the favicon at 16px: the skull, close up, each size

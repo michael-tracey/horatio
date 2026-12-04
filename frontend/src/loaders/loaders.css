@@ -63,8 +63,7 @@ html[data-theme="ultragoth"] .splash .splash-name {
 .splash[data-motif="drip"] > .loader-drip,
 .splash[data-motif="rising"] > .loader-rising,
 .splash[data-motif="candle"] > .loader-candle,
-.splash[data-motif="heartbeat"] > .loader-heartbeat,
-.splash[data-motif="skull"] > .loader-skull {
+.splash[data-motif="heartbeat"] > .loader-heartbeat {
   display: flex;
 }
 
@@ -484,51 +483,6 @@ html[data-theme="ultragoth"] .splash .splash-name {
   }
 }
 
-/* E. Flying skull ------------------------------------------------------------ */
-/* It flies right to left, the way it faces, bobbing, and fades in and out at the
-   ends of its box; its flames stream back, longer and shorter. */
-.loader-skull .skull-fly {
-  animation: skull-fly 2.6s linear infinite;
-}
-.loader-skull .skull-flames {
-  transform-box: fill-box;
-  transform-origin: 0% 100%;
-  animation: skull-flames 0.5s ease-in-out infinite alternate;
-}
-@keyframes skull-fly {
-  0% {
-    transform: translate(0, 1px) rotate(0deg);
-    opacity: 0;
-  }
-  12% {
-    opacity: 1;
-  }
-  25% {
-    transform: translate(-20px, -1.5px) rotate(-3deg);
-  }
-  50% {
-    transform: translate(-39px, 1.5px) rotate(1deg);
-  }
-  75% {
-    transform: translate(-59px, -1.5px) rotate(-3deg);
-  }
-  88% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(-78px, 1px) rotate(0deg);
-    opacity: 0;
-  }
-}
-@keyframes skull-flames {
-  from {
-    transform: scale(0.96, 1);
-  }
-  to {
-    transform: scale(1.06, 0.97) skewX(-4deg);
-  }
-}
-
 /* Reduce motion ------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .splash img,
@@ -542,16 +496,8 @@ html[data-theme="ultragoth"] .splash .splash-name {
   .loader-drip .drip-fall,
   .loader-rising .rising-level,
   .loader-candle .candle-glow,
-  .loader-heartbeat .heart-trace,
-  .loader-skull .skull-fly {
+  .loader-heartbeat .heart-trace {
     animation: loader-still 1.6s ease-in-out infinite alternate;
-  }
-  /* The skull stays still in the middle of its box. */
-  .loader-skull .skull-fly {
-    transform: translateX(-39px);
-  }
-  .loader-skull .skull-flames {
-    animation: none;
   }
   .loader-drip .drip-fall {
     transform: none;

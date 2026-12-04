@@ -20,7 +20,7 @@ from horatio.rules.splats import SPLATS
 router = APIRouter(prefix="/appearance", tags=["appearance"])
 
 # The loading animations there are; the app draws each (frontend/src/loaders).
-Motif = Literal["drip", "rising", "candle", "heartbeat", "skull"]
+Motif = Literal["drip", "rising", "candle", "heartbeat"]
 LOADING_ANIMATION = "loading_animation"
 DEFAULT_LOADING: dict[str, Motif] = {"default": "drip"}
 # Each as the audit log names it.
@@ -29,7 +29,6 @@ NAMES: dict[str, str] = {
     "rising": "rising blood",
     "candle": "candle",
     "heartbeat": "heartbeat",
-    "skull": "flying skull",
 }
 
 

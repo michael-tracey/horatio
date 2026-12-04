@@ -229,36 +229,47 @@ test("the top bar is one line, on a phone too: the bell and a menu that holds th
   await page.screenshot(shots("top-bar"));
 });
 
-test("the header's mark: the bare skull, in its flames when pointed at, and turned when clicked, still going home (#1232)", async ({ browser }) => {
-  const { page } = await person(browser, "mark-turner");
+test("the header's mark: the bare skull, its flames lit when pointed at, still going home when clicked (#1232)", async ({ browser }) => {
+  const { page } = await person(browser, "mark-lighter");
   await page.goto("/troupes");
-  const home = page.getByRole("banner").getByRole("link", { name: "Horatio", exact: true });
+  const banner = page.getByRole("banner");
+  const home = banner.getByRole("link", { name: "Horatio", exact: true });
   const mark = home.locator(".header-mark");
+  const fire = mark.locator(".mark-fire");
   await expect(mark).toHaveAttribute("data-mark", "rest");
-  await expect(mark.locator(".mark-flames")).toHaveCSS("opacity", "0");
+  await expect(fire).toHaveCSS("opacity", "0");
+  // Where the name and the bar are at rest: lighting the flames moves neither.
+  const at = async () => ({ name: (await home.boundingBox())!, bar: (await banner.boundingBox())! });
+  const before = await at();
   const phone = (page.viewportSize()?.width ?? 1280) < 1024;
   if (!phone) {
-    // A mouse over it: the flames rise round it, and sink away as it leaves.
+    // A mouse over it: the flames catch, and die down as it leaves.
     await home.hover();
-    await expect(mark).toHaveAttribute("data-mark", "flames");
-    await expect(mark.locator(".mark-flames")).toHaveCSS("opacity", "1");
+    await expect(mark).toHaveAttribute("data-mark", "lit");
+    await expect(fire).toHaveCSS("opacity", "1");
+    expect(await at()).toEqual(before);
     await page.mouse.move(600, 400);
     await expect(mark).toHaveAttribute("data-mark", "rest");
+    await home.click();
+  } else {
+    // A tap lights them for a moment as it goes home.
+    await home.tap();
+    await expect(mark).toHaveAttribute("data-mark", "lit");
+    await expect(mark).toHaveAttribute("data-mark", "rest");
   }
-  // Clicked, or tapped on a phone: the turned skull, and home as ever, then back.
-  if (phone) await home.tap();
-  else await home.click();
-  await expect(mark).toHaveAttribute("data-mark", "turned");
-  await expect(mark.locator(".mark-turned")).toBeVisible();
   await expect(page).toHaveURL(/\/characters$/);
-  await expect(mark).toHaveAttribute("data-mark", /^(rest|flames)$/, { timeout: 5000 });
 
-  // Reduce motion: nothing turns; the skulls swap for a moment.
+  // Reduce motion: the flames are there at once, standing still.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await home.click();
-  await expect(mark).toHaveAttribute("data-mark", "turned");
-  await expect(mark.locator(".mark-turned")).toHaveCSS("animation-name", "none");
-  await expect(mark.locator(".mark-front")).toHaveCSS("visibility", "hidden");
+  // Reached with the keyboard: on to the next control and back.
+  await home.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(home).toBeFocused();
+  await expect(mark).toHaveAttribute("data-mark", "lit");
+  await expect(fire).toHaveCSS("animation-name", "none");
+  await expect(fire).toHaveCSS("opacity", "1");
+  await expect(mark.locator(".mark-flames")).toHaveCSS("animation-name", "none");
 });
 
 test("a bell line naming a player wraps, its name opens their profile and the rest the task (#1131)", async ({ browser }) => {
@@ -475,8 +486,6 @@ test("a page whose file is gone after a deploy reloads once, then says Horatio w
   await (await topBar(page)).getByRole("link", { name: /^Your account/ }).click();
   await expect(page.getByText("Horatio has been updated. Reload to continue.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reload" })).toBeVisible();
-  // The turned skull over it (#1231).
-  await expect(page.getByRole("alert").locator("svg.turned-skull")).toBeVisible();
   // One reload was tried, and no more: two asks for the file, not a loop.
   expect(asked).toBeGreaterThan(0);
   expect(asked).toBeLessThanOrEqual(3);

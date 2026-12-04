@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from "react-route
 import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication, WebAuthnAbortService } from "@simplewebauthn/browser";
 import { api, ApiError, unwrap } from "../api/client";
 import type { components } from "../api/schema";
+import { FlickeringLogo } from "../components/Logo";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice } from "../components/ui";
 import { useAction, useMe } from "../hooks";
 import { manualLink } from "../manualLink";
@@ -17,8 +18,7 @@ export function Shell({ title, children }: { title: string; children: React.Reac
   useTitle(title);
   return (
     <div className="mx-auto mt-2 max-w-sm sm:mt-8">
-      {/* The logo has no lettering: the name is under it, so the picture says nothing more. */}
-      <img src="/logo.webp" alt="" width={224} height={224} className="mx-auto h-auto w-24 sm:w-48" />
+      <FlickeringLogo className="mx-auto w-24 sm:w-48" />
       <h1 className="mb-2 text-center text-3xl tracking-widest text-parchment sm:text-4xl">Horatio</h1>
       <p className="mb-4 text-center text-sm text-parchment sm:mb-2">Character sheets and downtimes for Mind's Eye Theatre troupes.</p>
       {/* A phone keeps its first screen for the form. */}

@@ -409,102 +409,129 @@ html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
   }
 }
 
-/* The header's mark (#1232, components/HeaderMark.tsx), in a 32px box: the logo's
-   skull at rest, a little larger than the whole logo was; its flames rising round
-   it (out of the box, within the header) when pointed at or focused; and on a click
-   the skull turns sideways into the turned skull (#1231), holds, and turns back.
-   The turned skull is sized so its skull matches the logo's. */
+/* The header's mark (#1232, components/Logo.tsx): the logo's skull alone, sized
+   and placed as a letter of the name, 1.1em tall, its middle on the middle of
+   Cinzel's capitals (0.7em tall, their middle 0.05em above the line's), with a
+   letter's space after it. The flames lie behind it, out of its box, so lighting
+   them moves nothing. Their frame, in skull heights (branding/make_graphics.py):
+   1.559 wide, the skull 0.395 in from its left and 0.840 down from its top. */
 .header-mark {
   position: relative;
-  width: 2rem;
-  height: 2rem;
+  top: -0.05em;
+  width: 0.93em;
+  height: 1.1em;
+  margin-right: 0.35em;
   flex-shrink: 0;
-  perspective: 100px;
 }
-.header-mark > *,
 .header-mark img {
   position: absolute;
-  pointer-events: none;
-}
-.header-mark .mark-front {
-  inset: 0;
-}
-.header-mark img {
-  left: 0;
-  top: -9px;
-  width: 2rem;
+  left: -0.435em;
+  top: -0.924em;
+  width: 1.715em;
   max-width: none;
   height: auto;
+  pointer-events: none;
 }
-.header-mark .mark-flames {
+/* The flames catch from the skull's base: they grow up out of it, flare, and
+   settle a little smaller than the logo's, to stay inside the header. While the
+   mark is pointed at they flicker; when it isn't, they die down into the base. */
+.header-mark .mark-fire {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
   opacity: 0;
-  transform: translateY(6px) scale(0.7, 0.35);
-  transform-origin: 52% 66%;
+  transform: scale(0.35, 0.05);
   transition:
-    opacity 0.25s ease-out,
-    transform 0.35s ease-out;
+    opacity 0.35s ease-in,
+    transform 0.4s ease-in;
 }
-.header-mark:is([data-mark="flames"], [data-mark="turned"]) .mark-flames {
+.header-mark[data-mark="lit"] .mark-fire {
   opacity: 1;
-  transform: none;
+  transform: scale(0.8);
+  animation: mark-ignite 0.55s ease-out;
 }
-.header-mark .mark-turned {
-  left: 6px;
-  top: 0;
-  height: 29px;
-  width: auto;
-  visibility: hidden;
+.header-mark[data-mark="lit"] .mark-flames {
+  transform-origin: 50% 92%;
+  animation: mark-flicker 2.2s ease-in-out 0.55s infinite;
 }
-.header-mark[data-mark="turned"] .mark-front {
-  animation: mark-front 2.1s both;
-}
-.header-mark[data-mark="turned"] .mark-turned {
-  visibility: visible;
-  animation: mark-turned 2.1s both;
-}
-/* Edge on, at 90°, each is out of sight: the front turns away as the turned skull
-   turns in, about 600ms in all; it holds; then they turn back. */
-@keyframes mark-front {
+@keyframes mark-ignite {
   0% {
-    transform: none;
-    animation-timing-function: ease-in;
+    opacity: 0;
+    transform: scale(0.3, 0.05);
   }
-  14%,
-  86% {
-    transform: rotateY(90deg);
-    animation-timing-function: ease-out;
+  20% {
+    opacity: 1;
+    transform: scale(0.45, 0.5);
+  }
+  55% {
+    transform: scale(0.9, 0.86);
   }
   100% {
-    transform: none;
+    transform: scale(0.8);
   }
 }
-@keyframes mark-turned {
+@keyframes mark-flicker {
   0%,
-  14% {
-    transform: rotateY(-90deg);
-    animation-timing-function: ease-out;
-  }
-  28%,
-  72% {
-    transform: none;
-    animation-timing-function: ease-in;
-  }
-  86%,
   100% {
-    transform: rotateY(-90deg);
+    transform: none;
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.03, 0.97) skewX(1.5deg);
+    opacity: 0.9;
+  }
+  60% {
+    transform: scale(0.98, 1.04) skewX(-1.5deg);
+  }
+  80% {
+    transform: scale(1.01, 0.99);
+    opacity: 0.95;
   }
 }
-/* Reduce motion: the flames are there at once, and a click swaps the skulls for a
-   moment with no turn. */
+
+/* The sign-in page's logo: the still skull over its flames, which flicker gently
+   from their base, slowly, so as not to draw the eye from the form. */
+.flickering-logo {
+  position: relative;
+  aspect-ratio: 1;
+}
+.flickering-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.flickering-logo .logo-flames {
+  transform-origin: 50% 90%;
+  animation: logo-flicker 3.6s ease-in-out infinite;
+}
+@keyframes logo-flicker {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  25% {
+    transform: scale(1.012, 1.025) skewX(0.6deg);
+    opacity: 0.94;
+  }
+  50% {
+    transform: scale(0.992, 0.985);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(1.008, 1.03) skewX(-0.6deg);
+    opacity: 0.95;
+  }
+}
+
+/* Reduce motion: the mark's flames are there at once, and stand still, as do the
+   sign-in page's. */
 @media (prefers-reduced-motion: reduce) {
-  .header-mark .mark-flames {
+  .header-mark .mark-fire,
+  .header-mark[data-mark="lit"] :is(.mark-fire, .mark-flames),
+  .flickering-logo .logo-flames {
     transition: none;
-  }
-  .header-mark[data-mark="turned"] .mark-front {
-    animation: none;
-    visibility: hidden;
-  }
-  .header-mark[data-mark="turned"] .mark-turned {
     animation: none;
   }
 }

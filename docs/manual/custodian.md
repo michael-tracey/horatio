@@ -380,13 +380,12 @@ Each card shows its status, and its test where it has one, in sight. What you lo
 
 ### The loading animation
 
-While Horatio waits, it shows a loading animation: full screen under the logo as the app opens, signed in or not, and small in a page while it waits for an answer. Choose one of five:
+While Horatio waits, it shows a loading animation: full screen under the logo as the app opens, signed in or not, and small in a page while it waits for an answer. Choose one of four:
 
 - **Blood drip**, the one until you choose: a drop gathers, falls and ripples in a small pool.
 - **Rising blood**: a chalice fills with blood, then drains.
 - **Candle**: a flame flickers as red wax runs down the candle.
 - **Heartbeat**: two beats and a pause. Full screen, the logo pulses with them.
-- **Flying skull**: a flaming skull flies across, its flames streaming behind it.
 
 Each is shown moving, with the small one that sits beside a line of text, such as a search's count. **Full screen** shows it as the app opens: choose **Close**, or anywhere, to leave. Choosing one changes it for everyone at once, and goes in the audit log. On a device set to reduce motion, each stands still and fades gently instead.
 
