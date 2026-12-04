@@ -29,6 +29,17 @@ describe("resisting frenzy with the player's numbers", () => {
   });
 });
 
+describe("what a switch adds to resisting (#1218)", () => {
+  it("counts the Followers of Set's -2 only while in bright light", () => {
+    const light = { switch: "In bright light", label: "Followers of Set weakness", value: -2 };
+    const resist = { parts: [mental(3)], beast: [], switched_beast: [], switched: [light] };
+    expect(frenzyNumbers(resist, 5, 2, null).pool).toBe(8);
+    const lit = frenzyNumbers(resist, 5, 2, null, ["In bright light"]);
+    expect(lit.pool).toBe(6);
+    expect(lit.poolParts).toBe("Mental 3 − Followers of Set weakness 2 + Willpower 5");
+  });
+});
+
 describe("Beast traits that count while a power is on (#822)", () => {
   const heart = { switch: "Heart removed", label: "Heart of Darkness", value: -1 };
 

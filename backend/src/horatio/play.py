@@ -597,8 +597,16 @@ class Limits:
             return counter.most if counter else None
         return next((e.uses for e in self.expendables if e.key == tracker), None)
 
-    def least(self, tracker: str) -> int:
-        return self.derangements_least if tracker == "derangements" else 0
+    def lifted(self, on: Collection[str]) -> bool:
+        """A switch on lifts the character's clan weakness: the Atra Sacramentum's
+        (core pp. 438-439; issue #1218)."""
+        return any(s.lifts_weakness and s.key in on for s in self.switches)
+
+    def least(self, tracker: str, on: Collection[str] = ()) -> int:
+        if tracker != "derangements":
+            return 0
+        # A Malkavian's lasting one is their weakness, which goes while it is lifted.
+        return 0 if self.lifted(on) else self.derangements_least
 
     def starting_willpower(self) -> int:
         """Full after a day's rest (MET: VtM core, p. 288), else where the last game
@@ -788,20 +796,35 @@ def uses_per_game(spec: Any, rating: int | None, ratings: Mapping[tuple[str, str
 
 
 def carried(
-    db: Session, character: Character, game: PlayGame | None, least: int
+    db: Session,
+    character: Character,
+    game: PlayGame | None,
+    least: int,
+    lifting: Collection[str] = (),
 ) -> tuple[int, dict[str, int]]:
     """Derangement traits, and the temporary derangements held, as `game` starts
     (or the next game, for None): where the game before it left them, which is
     every earlier game's taps on them, in order, as nothing clears them between
-    games."""
+    games. While a switch in `lifting` was on (the Atra Sacramentum), a Malkavian
+    could go below their lasting one; each game starts with it off."""
     value = least
     held: dict[str, int] = {}
-    for tracker, amount in earlier_taps(db, character, game, ("derangements",), TEMPORARY):
-        if tracker == "derangements":
-            value = max(least, min(value + amount, DERANGEMENT_TRAITS))
+    lifted, playing = False, None
+    switches = [f"{SWITCH}{k}" for k in lifting]
+    found = earlier_taps(db, character, game, ("derangements", *switches), TEMPORARY)
+    for tracker, amount, number in found:
+        if number != playing:
+            playing, lifted = number, False
+            value = max(least, value)
+        if tracker in switches:
+            lifted = amount > 0
+            if not lifted:
+                value = max(least, value)
+        elif tracker == "derangements":
+            value = max(0 if lifted else least, min(value + amount, DERANGEMENT_TRAITS))
         else:
             held[tracker] = max(0, min(held.get(tracker, 0) + amount, 1))
-    return value, held
+    return max(least, value), held
 
 
 def earlier_taps(
@@ -810,16 +833,16 @@ def earlier_taps(
     game: PlayGame | None,
     trackers: Sequence[str],
     prefix: str | None = None,
-) -> list[tuple[str, int]]:
+) -> list[tuple[str, int, int]]:
     """Every change tap not undone on `trackers` (or on those starting `prefix`) in
     the character's games before `game` (or before the next game, for None), in
-    the order they happened."""
+    the order they happened, each with its game's number."""
     undo = aliased(PlayEvent)
     which = PlayEvent.tracker.in_(trackers)
     if prefix is not None:
         which = which | PlayEvent.tracker.startswith(prefix)
     query = (
-        select(PlayEvent.tracker, PlayEvent.amount)
+        select(PlayEvent.tracker, PlayEvent.amount, PlayGame.number)
         .join(PlayGame, PlayEvent.game_id == PlayGame.id)
         .where(
             PlayGame.character_id == character.id,
@@ -831,14 +854,14 @@ def earlier_taps(
     )
     if game is not None:
         query = query.where(PlayGame.number < game.number)
-    return [(tracker, amount) for tracker, amount in db.execute(query)]
+    return [(tracker, amount, number) for tracker, amount, number in db.execute(query)]
 
 
 def carried_vitae(db: Session, character: Character, game: PlayGame | None, vitae: Vitae) -> int:
     """A ghoul's vitae as `game` starts: full before its first game, then where the
     games before left it, as only drinking refills it."""
     value = vitae.most
-    for _, amount in earlier_taps(db, character, game, ("blood", DRANK)):
+    for _, amount, _ in earlier_taps(db, character, game, ("blood", DRANK)):
         value = max(0, min(value + amount, vitae.most))
     return value
 
@@ -1145,8 +1168,9 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     # A Malkavian's Derangement trait is its clan weakness, which a ghoul plays
     # for roleplay only.
     least = 1 if malkavian(rows, rule_set) else 0
-    traits, held = carried(db, character, game, least)
     switches = tuple(reference.switches(rows, rule_set))
+    lifting = [s.key for s in switches if s.lifts_weakness]
+    traits, held = carried(db, character, game, least, lifting)
     kept = play_effects.held(db, character, game)
     sheet = reference.Sheet.read(rows, rule_set)
     # An effect another character's power left on this one counts as its switch does,
@@ -1442,7 +1466,11 @@ def apply(
     if most is None:
         return None
     if event.tracker.startswith(SWITCH):
-        return switch(state, limits, event.tracker.removeprefix(SWITCH), event.amount, said)
+        found = switch(state, limits, event.tracker.removeprefix(SWITCH), event.amount, said)
+        # A weakness back, so is a Malkavian's lasting Derangement trait.
+        least = limits.least("derangements", state["on"])
+        state["derangements"] = max(least, state["derangements"])
+        return found
     if event.tracker.startswith(PICK):
         return pick(state, limits, event.tracker, event.amount, said)
     if event.tracker.startswith(EQUIP):
@@ -1482,7 +1510,8 @@ def apply(
             # Kept past the pool while the power lasts (#854); a tap made while the
             # Blood stands over the pool takes nothing more than it brings.
             most = max(most, before + max(event.amount, 0))
-        state[event.tracker] = max(limits.least(event.tracker), min(before + event.amount, most))
+        least = limits.least(event.tracker, state.get("on", []))
+        state[event.tracker] = max(least, min(before + event.amount, most))
         return before, state[event.tracker]
     before = state["uses"].get(event.tracker, most)
     state["uses"][event.tracker] = max(0, min(before + event.amount, most))

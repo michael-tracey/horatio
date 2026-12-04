@@ -1,4 +1,5 @@
 import type { PlayView, PowerSwitch } from "../../api/types";
+import { derangementsLeast } from "./lifted";
 
 /**
  * Forms and powers in use (issue #200), as the server works them out
@@ -227,6 +228,8 @@ export function applySwitch(view: PlayView, key: string, amount: number, said: s
   } else if (amount < 0 && power.on) {
     switchOff(view, power, said);
   }
+  // A clan weakness back (#1218), so is a Malkavian's lasting Derangement trait.
+  view.derangements.value = Math.max(derangementsLeast(view), view.derangements.value);
   return [before, power.on ? 1 : 0];
 }
 

@@ -660,7 +660,7 @@ properties = { in_clan = ["Fortitude", "Melpominee", "Presence"], weakness = "Mu
 category = "clan"
 name = "Followers of Set"
 page_reference = "48"
-properties = { in_clan = ["Obfuscate", "Presence", "Serpentis"], weakness = "Bright light: 1 more damage from sunlight, and -2 to tests other than defence in any bright light.", weakness_page = "48" }
+properties = { in_clan = ["Obfuscate", "Presence", "Serpentis"], weakness = "Bright light: 1 more damage from sunlight, and -2 to tests other than defence in any bright light.", weakness_page = "48", weakness_effects = { active = { key = "In bright light", name = "Followers of Set weakness: in bright light", page = 48 }, pools = [{ pool = "all_but_defense", amount = -2, when = "In bright light" }], notes = ["Sunlight does 1 more damage to you."] } }
 
 [[traits]]
 category = "clan"

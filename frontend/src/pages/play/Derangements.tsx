@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Input } from "../../components/ui";
+import { derangementsLeast, liftedBy } from "./lifted";
 import { TEMPORARY, tapId, type makeTap, type Shown } from "./tracker";
 import { ShownWarning } from "./TrackerWarning";
 import { derangementWarning } from "./warnings";
@@ -16,14 +17,15 @@ function cx(...classes: (string | false | null | undefined)[]): string {
 /** Shown for a character with the Derangement flaw or a temporary derangement, and while any traits are marked. */
 export function showsDerangements(view: Shown): boolean {
   const d = view.derangements;
-  return d.flaws.length > 0 || d.temporary.some((t) => t.held) || d.value > d.least;
+  return d.flaws.length > 0 || d.temporary.some((t) => t.held) || d.value > derangementsLeast(view);
 }
 
 /**
  * Derangement traits (MET: VtM core, pp. 266-267): one marked each time the
  * character resists a derangement's trigger, up to 3, when the next trigger
  * brings a psychotic break. A severe response clears them all; a Malkavian
- * always keeps 1 (p. 57). Nothing clears them between games, so Reset for the
+ * always keeps 1 (p. 57), but on a night her clan weakness is lifted (the Atra
+ * Sacramentum, pp. 438–439; #1218). Nothing clears them between games, so Reset for the
  * next game leaves them as they are. Taps are ordinary taps, logged with Undo.
  *
  * With them, the character's derangements: the Derangement flaws on the sheet,
@@ -52,7 +54,10 @@ export function Derangements({ view, record, tap }: { view: Shown; record: Recor
       </>
     );
 
-  const { value, most, least, flaws, temporary } = view.derangements;
+  const { value, most, flaws, temporary } = view.derangements;
+  const least = derangementsLeast(view);
+  // A Malkavian's lasting one, gone for the night.
+  const lifted = view.derangements.least > least;
   const held = temporary.filter((t) => t.held);
   const down = () => record({ tracker: "derangements", amount: -1, label: TITLE });
   const up = () => record({ tracker: "derangements", amount: 1, label: TITLE });
@@ -83,7 +88,10 @@ export function Derangements({ view, record, tap }: { view: Shown; record: Recor
       {warning ? (
         <ShownWarning warning={warning} />
       ) : (
-        <p className="mt-2 text-xs text-mist">Mark one for each trigger resisted.{least ? " Malkavians always have 1." : ""} Kept through Reset.</p>
+        <p className="mt-2 text-xs text-mist">
+          Mark one for each trigger resisted.{least ? " Malkavians always have 1." : ""}
+          {lifted ? ` No lasting one until sunset (${liftedBy(view.powers)?.name ?? "clan weakness lifted"}).` : ""} Kept through Reset.
+        </p>
       )}
       <div className="mt-3 flex items-center justify-between gap-2">
         <Button variant="secondary" className="min-h-12 rounded-full px-4" disabled={value <= least} onClick={severe}>

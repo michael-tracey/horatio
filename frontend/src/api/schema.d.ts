@@ -24915,6 +24915,11 @@ export interface components {
             /** Parts */
             parts: components["schemas"]["PoolPart"][];
             /**
+             * Switched
+             * @default []
+             */
+            switched: components["schemas"]["SwitchedPart"][];
+            /**
              * Switched Beast
              * @default []
              */
@@ -31381,6 +31386,7 @@ export interface components {
              * @default []
              */
             weaknesses: components["schemas"]["WeaknessLine"][];
+            without_weakness?: components["schemas"]["PoolsShown"] | null;
         };
         /**
          * PlayReportOut
@@ -32105,6 +32111,19 @@ export interface components {
             /** When */
             when: string;
         };
+        /**
+         * PoolsShown
+         * @description The pools, Frenzy and the notes under Also, as the Pools tab shows them: as
+         *     always, or while the character's clan weaknesses are lifted for the night (the
+         *     Atra Sacramentum, core pp. 438-439), less everything the weaknesses do.
+         */
+        PoolsShown: {
+            frenzy: components["schemas"]["Frenzy"];
+            /** Notes */
+            notes: string[];
+            /** Pools */
+            pools: components["schemas"]["TestPool"][];
+        };
         /** PostIn */
         PostIn: {
             /** Agency Id */
@@ -32343,6 +32362,11 @@ export interface components {
             kept: boolean;
             /** Key */
             key: string;
+            /**
+             * Lifts Weakness
+             * @default false
+             */
+            lifts_weakness: boolean;
             /** Name */
             name: string;
             /**
@@ -32407,6 +32431,11 @@ export interface components {
              * @default []
              */
             waives: string[];
+            /**
+             * Weakness
+             * @default false
+             */
+            weakness: boolean;
         };
         /**
          * PowerUse
