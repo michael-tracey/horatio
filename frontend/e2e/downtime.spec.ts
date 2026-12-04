@@ -1752,7 +1752,7 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await reminding.getByRole("button", { name: "Yes, remind 1 player" }).click();
   await expect(l.getByText("Reminded 1 player.")).toBeVisible();
   await expect(l.getByText(/^Last reminded .* by dtchase-lead, 1 player\.$/)).toBeVisible();
-  await l.getByRole("button", { name: "All (2)" }).click();
+  await l.getByRole("radio", { name: "All (2)" }).click();
   await l.screenshot(shots("cycle-participants"));
 
   // Tobias's player has it in the bell, and it leads to his downtime.
