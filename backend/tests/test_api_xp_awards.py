@@ -1,4 +1,5 @@
-"""Awarding a game's XP to the troupe at once (issue #55)."""
+"""Awarding a game's XP to the troupe at once (issue #55), capped at the troupe's XP
+ceiling (issue #1236)."""
 
 from collections.abc import Callable
 from typing import Any
@@ -24,15 +25,24 @@ def listed(troupe: Troupe) -> dict[str, Any]:
     return response.json()
 
 
-def award(troupe: Troupe, awards: list[tuple[str, int]], reason: str = "Game, 18 October") -> Any:
+def award(
+    troupe: Troupe,
+    awards: list[tuple[str, int]],
+    reason: str = "Game, 18 October",
+    game_xp: int | None = None,
+) -> Any:
     return troupe.assistant.client.post(
         f"/troupes/{troupe.id}/xp-awards",
-        json={"reason": reason, "awards": [{"character_id": c, "amount": n} for c, n in awards]},
+        json={
+            "reason": reason,
+            "awards": [{"character_id": c, "amount": n} for c, n in awards],
+            "game_xp": game_xp,
+        },
     )
 
 
 def awards_for(troupe: Troupe, character_id: str) -> list[tuple[str, int]]:
-    history = troupe.player.client.get(f"/characters/{character_id}/xp").json()
+    history = troupe.assistant.client.get(f"/characters/{character_id}/xp").json()
     return [(e["reason"], e["amount"]) for e in history if e["reason"].startswith("Game")]
 
 
@@ -64,7 +74,13 @@ def test_award_everyone_at_once(
 
     response = award(troupe, [(agnes, 8), (bram, 10), (cora, 0)])
     assert response.status_code == 201, response.text
-    assert response.json() == {"characters": 2, "total": 18}
+    assert response.json() == {
+        "characters": 2,
+        "total": 18,
+        "ceiling": None,
+        "held_back": 0,
+        "held": [],
+    }
     assert awards_for(troupe, agnes) == [("Game, 18 October", 8)]
     assert (
         session.scalar(
@@ -79,6 +95,90 @@ def test_award_everyone_at_once(
         )
         == 2
     )
+
+
+def given(troupe: Troupe) -> dict[str, int]:
+    return {c["character_name"]: c["given"] for c in listed(troupe)["characters"]}
+
+
+def set_ceiling(troupe: Troupe, ceiling: int) -> None:
+    response = troupe.storyteller.client.put(
+        f"/troupes/{troupe.id}/xp-range", json={"ceiling": ceiling, "reason": "Began in 2019"}
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_no_ceiling_set_caps_nothing(client_for: Callable[[], TestClient], troupe: Troupe) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    shown = listed(troupe)
+    # Nothing has added to the troupe's floor and ceiling or set them.
+    assert shown["ceiling"] is None
+    start = shown["characters"][0]["given"]
+    response = award(troupe, [(agnes, 500)])
+    assert response.json()["held_back"] == 0
+    assert awards_for(troupe, agnes) == [("Game, 18 October", 500)]
+    assert given(troupe) == {"Agnes": start + 500}
+
+
+def test_capped_at_the_ceiling(client_for: Callable[[], TestClient], troupe: Troupe) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(client_for, "other"), "Bram")
+    cora = member_character(troupe, sign_up(client_for, "third"), "Cora")
+    # Before any ceiling: Bram is given 20 more, Cora 5.
+    assert award(troupe, [(bram, 20), (cora, 5)], reason="Earlier").status_code == 201
+    start = given(troupe)["Agnes"]
+    assert given(troupe) == {"Agnes": start, "Bram": start + 20, "Cora": start + 5}
+    set_ceiling(troupe, start + 10)
+    assert listed(troupe)["ceiling"] == start + 10
+
+    response = award(troupe, [(agnes, 8), (bram, 8), (cora, 8)])
+    assert response.status_code == 201, response.text
+    assert response.json() == {
+        "characters": 2,
+        "total": 13,
+        "ceiling": start + 10,
+        "held_back": 11,
+        "held": [
+            {"character_id": bram, "character_name": "Bram", "asked": 8, "held_back": 8},
+            {"character_id": cora, "character_name": "Cora", "asked": 8, "held_back": 3},
+        ],
+    }
+    # Agnes, under the ceiling, gets it all; Cora only what takes her to it, and her
+    # entry says what was held back; Bram, above it already, gets nothing.
+    assert awards_for(troupe, agnes) == [("Game, 18 October", 8)]
+    assert awards_for(troupe, cora) == [
+        (f"Game, 18 October: 3 held back by the XP ceiling of {start + 10}", 5)
+    ]
+    assert awards_for(troupe, bram) == []
+    assert given(troupe) == {"Agnes": start + 8, "Bram": start + 20, "Cora": start + 10}
+
+    # With nobody under the ceiling and no game XP to raise it, there's nothing to award.
+    refused = award(troupe, [(bram, 8), (cora, 8)])
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == (
+        f"Everyone is at the XP ceiling of {start + 10}, so nobody would get any XP."
+    )
+
+
+def test_game_xp_raises_the_ceiling_first(
+    client_for: Callable[[], TestClient], troupe: Troupe
+) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(client_for, "other"), "Bram")
+    assert award(troupe, [(bram, 20)], reason="Earlier").status_code == 201
+    start = given(troupe)["Agnes"]
+    # Bram is at the ceiling: the game's 8 raises it, so he gets them; Agnes's 30 would
+    # take her past the new ceiling.
+    set_ceiling(troupe, start + 20)
+    response = award(troupe, [(agnes, 30), (bram, 8)], game_xp=8)
+    assert response.status_code == 201, response.text
+    assert response.json()["ceiling"] == start + 28
+    assert response.json()["held"] == [
+        {"character_id": agnes, "character_name": "Agnes", "asked": 30, "held_back": 2}
+    ]
+    assert awards_for(troupe, bram) == [("Game, 18 October", 8)]
+    assert given(troupe) == {"Agnes": start + 28, "Bram": start + 28}
+    assert listed(troupe)["ceiling"] == start + 28
 
 
 def test_all_or_nothing(client_for: Callable[[], TestClient], troupe: Troupe) -> None:

@@ -1783,6 +1783,27 @@ test("a troupe's XP floor and ceiling: new characters start at the floor, and st
   await characterTab(p, "Experience");
   await expect(p.getByText(`XP above ${troupeName}'s ceiling of 120`)).toBeVisible();
   await expect(p.getByText("above a ceiling", { exact: true })).toBeVisible();
+
+  // Mara is at the ceiling: Award XP holds her award to it (#1236). The game's 8 raises
+  // it first, so she gets all 8; without them she'd get none.
+  await troupeTab(l, "Award XP");
+  await expect(l.getByText("No character's award takes it past the troupe's XP ceiling of 128 (120 now, and the 8 this award adds).")).toBeVisible();
+  await expect(l.getByText(/at the ceiling$/)).toHaveCount(0);
+  const toRange = l.getByRole("checkbox", { name: /Also add to floor and ceiling/ });
+  await toRange.uncheck();
+  await expect(l.getByText("0 of 8: at the ceiling")).toBeVisible();
+  await toRange.check();
+  await l.getByRole("button", { name: "More XP for Mara" }).click();
+  await l.getByRole("button", { name: "More XP for Mara" }).click();
+  await expect(l.getByText("8 of 10: at the ceiling")).toBeVisible();
+  await expect(l.getByText("8 XP to 1 of 1 character · 2 held back by the ceiling")).toBeVisible();
+  await l.getByLabel("Note everyone gets").fill("Game, 1 November");
+  await l.getByRole("button", { name: "Award…" }).click();
+  await expect(l.getByText("The ceiling holds back 2 XP, and those entries say so.", { exact: false })).toBeVisible();
+  await l.getByRole("button", { name: "Yes, award 8 XP" }).click();
+  await expect(l.getByText("Awarded 8 XP to 1 character for “Game, 1 November”. The XP ceiling of 128 held back 2 XP: Mara 2.", { exact: false })).toBeVisible();
+  await p.reload();
+  await expect(p.getByText("Game, 1 November: 2 held back by the XP ceiling of 128")).toBeVisible();
 });
 
 test("storytellers filter the troupe's characters and print what they find", async ({ browser }) => {
