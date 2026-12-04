@@ -1,5 +1,7 @@
 import { useId } from "react";
 import type { ComponentType } from "react";
+import { TurnedSkullShapes } from "../art/TurnedSkull";
+import { TURNED_SKULL } from "../art/turnedSkull";
 import type { Motif } from "./motifs";
 
 /*
@@ -137,6 +139,21 @@ function Heartbeat() {
   );
 }
 
+/** E: the turned flaming skull (#1231) flies across, its flames streaming behind it. */
+function FlyingSkull() {
+  // The skull 44 high, starting at the right; loaders.css carries it to the left.
+  const scale = 44 / TURNED_SKULL.height;
+  return (
+    <svg viewBox="0 0 120 48" className="loader-art" aria-hidden="true" focusable="false">
+      <g className="skull-fly">
+        <g transform={`translate(${(120 - TURNED_SKULL.width * scale).toFixed(1)} 2) scale(${scale.toFixed(4)})`}>
+          <TurnedSkullShapes flamesClassName="skull-flames" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 export type Loader = {
   /** Its name, as the custodian picks it. */
   label: string;
@@ -151,6 +168,7 @@ export const loaders: Record<Motif, Loader> = {
   rising: { label: "Rising blood", about: "A chalice fills with blood, then drains.", Art: Rising },
   candle: { label: "Candle", about: "A flame flickers as red wax runs down the candle.", Art: Candle },
   heartbeat: { label: "Heartbeat", about: "Two beats and a pause; full screen, the logo pulses with them.", Art: Heartbeat },
+  skull: { label: "Flying skull", about: "A flaming skull flies across, its flames streaming behind it.", Art: FlyingSkull },
 };
 
 export type LoaderSize = "full" | "block" | "compact";

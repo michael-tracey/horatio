@@ -56,6 +56,18 @@ def readable(im: Image.Image) -> Image.Image:
     return Image.fromarray(rgba, "RGBA")
 
 
+def layers(im: Image.Image) -> tuple[Image.Image, Image.Image]:
+    """The readable logo in two: the skull alone (with its night eyes and
+    outline) and the flames alone, each the logo's size, so one lies on the
+    other. The header's mark moves them apart (#1232)."""
+    rgba = np.asarray(im)
+    flame = (rgba[..., 3] > 0) & ~skull_of(im) & (rgba[..., 0].astype(np.int16) - rgba[..., 1] > 60)
+    skull, flames = rgba.copy(), rgba.copy()
+    skull[flame] = 0
+    flames[~flame] = 0
+    return Image.fromarray(skull, "RGBA"), Image.fromarray(flames, "RGBA")
+
+
 def squared(im: Image.Image, margin: float = 0.04) -> Image.Image:
     """Trimmed to what shows, centred on a transparent square."""
     im = im.crop(im.getchannel("A").getbbox())
@@ -124,8 +136,16 @@ def main(font: Path) -> None:
     small.save(PUBLIC / "logo.webp", quality=88, method=6)
     small.save(PUBLIC / "logo.png", optimize=True)
 
-    # The header shows it at 32px, beside the name, on its own background.
+    # A notification's badge.
     logo.resize((64, 64), Image.LANCZOS).save(PUBLIC / "mark-64.png", optimize=True)
+    # The header's mark (#1232), 32px wide: the skull at rest, the flames rising
+    # round it when pointed at. Twice the size, for sharp screens; the same frame.
+    box = source.getchannel("A").getbbox()
+    for name, layer in zip(("skull", "flames"), layers(source)):
+        part = layer.crop(box)
+        part.resize((64, round(64 * part.height / part.width)), Image.LANCZOS).save(
+            PUBLIC / f"mark-{name}.png", optimize=True
+        )
 
     # A browser's tab shows the favicon at 16px: the skull, close up, each size
     # made from the full-size logo, not shrunk from the next one up.

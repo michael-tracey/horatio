@@ -211,7 +211,7 @@ test("screenshots for the manual's Custodian part", async ({ browser }) => {
   // The Site tab: the loading animation, each caught mid-way rather than at its start, and what is running.
   await main.getByRole("link", { name: "Site", exact: true }).click();
   const loading = main.locator("section", { has: c.getByRole("heading", { name: "Loading animation" }) });
-  await expect(loading.locator(".loader-block")).toHaveCount(4);
+  await expect(loading.locator(".loader-block")).toHaveCount(5);
   await c.waitForTimeout(400);
   await c.evaluate(() =>
     document.getAnimations().forEach((a) => {

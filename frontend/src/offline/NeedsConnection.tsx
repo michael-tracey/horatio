@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import type { CharacterListOut } from "../api/types";
+import { TurnedSkull } from "../art/TurnedSkull";
 import { characterOf, screenName } from "./screens";
 
 /**
@@ -16,6 +17,8 @@ export function NeedsConnection({ pathname }: { pathname?: string }) {
   const link = "text-gold underline hover:text-parchment";
   return (
     <div role="status" className="py-8 text-center">
+      {/* The turned skull (#1231): with no signal, there's no reaching it. */}
+      <TurnedSkull className="mx-auto mb-4 h-20 w-auto" />
       <p className="text-parchment">{screenName(here)} needs a connection.</p>
       <p className="mt-2 text-sm text-mist">
         {own && !own.play_view ? (

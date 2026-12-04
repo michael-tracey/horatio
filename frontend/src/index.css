@@ -408,3 +408,103 @@ html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
     transform: rotate(1.5deg);
   }
 }
+
+/* The header's mark (#1232, components/HeaderMark.tsx), in a 32px box: the logo's
+   skull at rest, a little larger than the whole logo was; its flames rising round
+   it (out of the box, within the header) when pointed at or focused; and on a click
+   the skull turns sideways into the turned skull (#1231), holds, and turns back.
+   The turned skull is sized so its skull matches the logo's. */
+.header-mark {
+  position: relative;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  perspective: 100px;
+}
+.header-mark > *,
+.header-mark img {
+  position: absolute;
+  pointer-events: none;
+}
+.header-mark .mark-front {
+  inset: 0;
+}
+.header-mark img {
+  left: 0;
+  top: -9px;
+  width: 2rem;
+  max-width: none;
+  height: auto;
+}
+.header-mark .mark-flames {
+  opacity: 0;
+  transform: translateY(6px) scale(0.7, 0.35);
+  transform-origin: 52% 66%;
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.35s ease-out;
+}
+.header-mark:is([data-mark="flames"], [data-mark="turned"]) .mark-flames {
+  opacity: 1;
+  transform: none;
+}
+.header-mark .mark-turned {
+  left: 6px;
+  top: 0;
+  height: 29px;
+  width: auto;
+  visibility: hidden;
+}
+.header-mark[data-mark="turned"] .mark-front {
+  animation: mark-front 2.1s both;
+}
+.header-mark[data-mark="turned"] .mark-turned {
+  visibility: visible;
+  animation: mark-turned 2.1s both;
+}
+/* Edge on, at 90°, each is out of sight: the front turns away as the turned skull
+   turns in, about 600ms in all; it holds; then they turn back. */
+@keyframes mark-front {
+  0% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  14%,
+  86% {
+    transform: rotateY(90deg);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes mark-turned {
+  0%,
+  14% {
+    transform: rotateY(-90deg);
+    animation-timing-function: ease-out;
+  }
+  28%,
+  72% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  86%,
+  100% {
+    transform: rotateY(-90deg);
+  }
+}
+/* Reduce motion: the flames are there at once, and a click swaps the skulls for a
+   moment with no turn. */
+@media (prefers-reduced-motion: reduce) {
+  .header-mark .mark-flames {
+    transition: none;
+  }
+  .header-mark[data-mark="turned"] .mark-front {
+    animation: none;
+    visibility: hidden;
+  }
+  .header-mark[data-mark="turned"] .mark-turned {
+    animation: none;
+  }
+}

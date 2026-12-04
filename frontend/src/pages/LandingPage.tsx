@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../api/client";
 import type { BlogPublicSummaryOut } from "../api/types";
+import { TurnedSkull } from "../art/TurnedSkull";
 import { LinkButton } from "../components/LinkButton";
 import { Pager } from "../components/Pager";
 import { PublicTroupeRow } from "../components/PublicTroupeRow";
 import { Card, Empty, Loaded, PageTitle } from "../components/ui";
+import { SIGNED_OUT } from "../hooks";
 import { manualLink } from "../manualLink";
 import { ArticleCard } from "./blog/BlogPage";
 import { DIRECTORY, TROUPES_PAGE_SIZE } from "./directory";
@@ -136,6 +138,18 @@ function FindATroupe() {
   );
 }
 
+/** Just signed out (#1180): the turned skull (#1231) says goodbye above the welcome. */
+function SignedOut() {
+  const { state } = useLocation();
+  if ((state as Partial<typeof SIGNED_OUT> | null)?.signedOut !== true) return null;
+  return (
+    <div role="status" className="flex items-center justify-center gap-4">
+      <TurnedSkull className="h-16 w-auto shrink-0" />
+      <p className="font-display text-lg text-parchment">You've signed out.</p>
+    </div>
+  );
+}
+
 /**
  * The landing page (#1164), at / for people signed out: what Horatio is, a few of the
  * blog's articles, the troupes anyone may find, and Create an account and Sign in.
@@ -144,6 +158,7 @@ function FindATroupe() {
 export function LandingPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
+      <SignedOut />
       <PageTitle title="Welcome" subtitle="Character sheets, downtimes and game nights for Mind's Eye Theatre LARP troupes.">
         Welcome to Horatio
       </PageTitle>

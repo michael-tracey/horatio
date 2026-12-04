@@ -1,5 +1,6 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
 import { useLocation } from "react-router";
+import { TurnedSkull } from "./art/TurnedSkull";
 import { Button, Loader } from "./components/ui";
 
 // After a deploy, a tab opened before it asks for page files that no longer
@@ -35,9 +36,11 @@ export function reloadOnPreloadError(): void {
   });
 }
 
+/** The error screen: Horatio was updated under the page, or the page broke. The turned skull over it (#1231). */
 export function UpdatedMessage({ failedToLoad = true }: { failedToLoad?: boolean }) {
   return (
     <div role="alert" className="py-8 text-center">
+      <TurnedSkull className="mx-auto mb-4 h-24 w-auto" />
       <p className="mb-4">{failedToLoad ? "Horatio has been updated. Reload to continue." : "Something went wrong on this page."}</p>
       <Button onClick={() => window.location.reload()}>Reload</Button>
     </div>

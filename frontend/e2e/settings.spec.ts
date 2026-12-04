@@ -138,6 +138,9 @@ test("Show ratings as is kept through signing out and in, a reload and another d
   await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
   await expect(p).toHaveURL((url) => url.pathname === "/" && url.search === "");
   await expect(p.getByRole("heading", { name: "Welcome to Horatio", level: 1 })).toBeVisible();
+  // The turned skull says goodbye (#1231).
+  const goodbye = p.getByRole("status").filter({ hasText: "You've signed out." });
+  await expect(goodbye.locator("svg.turned-skull")).toBeVisible();
   await p.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).click();
   await p.getByLabel("Email or handle").fill(lead.email);
   await p.getByLabel("Password").fill(PASSWORD);

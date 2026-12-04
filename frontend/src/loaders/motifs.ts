@@ -8,7 +8,7 @@ export type MotifsBySplat = components["schemas"]["AppearanceOut"]["loading_anim
 export const DEFAULT_MOTIF: Motif = "drip";
 
 /** Every motif, in the order the custodian is offered them. */
-export const MOTIFS: readonly Motif[] = ["drip", "rising", "candle", "heartbeat"];
+export const MOTIFS: readonly Motif[] = ["drip", "rising", "candle", "heartbeat", "skull"];
 
 /**
  * Where the last motif seen is kept on this device, for the loading screen in

@@ -16166,7 +16166,7 @@ export interface components {
         AppearanceOut: {
             /** Loading Animation */
             loading_animation: {
-                [key: string]: "drip" | "rising" | "candle" | "heartbeat";
+                [key: string]: "drip" | "rising" | "candle" | "heartbeat" | "skull";
             };
         };
         /** ApplyIn */
@@ -27501,7 +27501,7 @@ export interface components {
         LoadingAnimationIn: {
             /** Loading Animation */
             loading_animation: {
-                [key: string]: "drip" | "rising" | "candle" | "heartbeat";
+                [key: string]: "drip" | "rising" | "candle" | "heartbeat" | "skull";
             };
         };
         /** LocationCatalogueOut */

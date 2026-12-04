@@ -6,6 +6,7 @@ import { useAppearance } from "../loaders/useMotif";
 import { useNext, withNext } from "../next";
 import { NeedsConnection } from "../offline/NeedsConnection";
 import { OfflineStrip, useSendWaiting, useSignOut } from "../offline/Offline";
+import { HomeLink } from "./HeaderMark";
 import { NotificationBell } from "./NotificationBell";
 import { PasskeyOffer } from "./PasskeyOffer";
 import { SiteSearch } from "./SiteSearch";
@@ -40,10 +41,7 @@ export function Layout() {
     <div className="min-h-screen">
       <header className="relative z-20 border-b border-ash bg-dusk/80 backdrop-blur">
         <div className={`mx-auto flex ${page.width} items-center justify-between gap-3 px-4 py-3`}>
-          <Link to="/" className="flex items-center gap-2 font-display text-xl tracking-wider text-parchment lg:shrink-0">
-            <img src="/mark-64.png" alt="" width={32} height={32} className="h-8 w-8" />
-            Horatio
-          </Link>
+          <HomeLink className="flex items-center gap-2 font-display text-xl tracking-wider text-parchment lg:shrink-0" />
           {/* Signed out: the manual, which is for anyone, and the ways in (#907). */}
           {!me.data && <SignedOutLinks link={link} />}
           {/* Until they set up two-step sign-in, only a way out (#1057), and their bell, which
