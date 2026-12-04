@@ -115,6 +115,7 @@ def test_no_ceiling_set_caps_nothing(client_for: Callable[[], TestClient], troup
     assert shown["ceiling"] is None
     start = shown["characters"][0]["given"]
     response = award(troupe, [(agnes, 500)])
+    assert response.status_code == 201, response.text
     assert response.json()["held_back"] == 0
     assert awards_for(troupe, agnes) == [("Game, 18 October", 500)]
     assert given(troupe) == {"Agnes": start + 500}
@@ -188,7 +189,9 @@ def test_all_or_nothing(client_for: Callable[[], TestClient], troupe: Troupe) ->
     assert refused.status_code == 422
     assert awards_for(troupe, agnes) == []
     assert award(troupe, [(agnes, 8), (agnes, 2)]).status_code == 422
-    assert award(troupe, [(agnes, 0)]).json()["detail"] == "Nobody would get any XP."
+    nobody = award(troupe, [(agnes, 0)])
+    assert nobody.status_code == 422
+    assert nobody.json()["detail"] == "Nobody would get any XP."
     assert award(troupe, [(agnes, 8)], reason="  ").status_code == 422
     assert award(troupe, [(agnes, -1)]).status_code == 422
 
