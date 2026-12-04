@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../api/client";
 import type { CheckInOffer } from "../api/types";
 import { EmptyState } from "../components/EmptyState";
+import { RadioList } from "../components/RadioList";
 import { useToast } from "../components/Toast";
 import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../components/ui";
 import { useDates } from "../dates";
@@ -132,10 +133,20 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
       }}
     >
       {heading}
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm text-parchment">Who are you playing tonight?</legend>
-        {offer.characters.map((c) =>
-          c.checked_in ? (
+      <RadioList
+        label="Who are you playing tonight?"
+        labelClassName="mb-1 text-sm text-parchment"
+        value={chosen}
+        options={offer.characters.filter((c) => !c.checked_in).map((c) => ({ value: c.id, label: c.name }))}
+        onChange={(id) => {
+          setChosen(id);
+          setSource("");
+        }}
+        className="gap-2"
+      >
+        {offer.characters
+          .filter((c) => c.checked_in)
+          .map((c) => (
             <p key={c.id} className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-ash px-3 text-sm">
               <span>
                 {c.name} <span className="text-mist">· checked in</span>
@@ -146,26 +157,8 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
                 </Link>
               )}
             </p>
-          ) : (
-            <label
-              key={c.id}
-              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 text-sm ${chosen === c.id ? "border-gold bg-gold/10" : "border-line"}`}
-            >
-              <input
-                type="radio"
-                name="character"
-                value={c.id}
-                checked={chosen === c.id}
-                onChange={() => {
-                  setChosen(c.id);
-                  setSource("");
-                }}
-              />
-              {c.name}
-            </label>
-          ),
-        )}
-      </fieldset>
+          ))}
+      </RadioList>
       {question.kind === "carries" && (
         <p className="text-sm">
           Abiding status tonight from <span className="text-gold">{question.source}</span>
@@ -173,24 +166,18 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
         </p>
       )}
       {question.kind === "choose" && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-sm text-parchment">Which status do you carry tonight?</legend>
-          <p className="text-xs text-mist">
-            Your one source of abiding status (MET: VTM p. 311). It's fixed for the game: only the storytellers can change it. Innate status always applies.
-          </p>
-          {question.sources.map((s) => (
-            <label
-              key={s.name}
-              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-sm ${source === s.name ? "border-gold bg-gold/10" : "border-line"}`}
-            >
-              <input type="radio" name="source" value={s.name} checked={source === s.name} onChange={() => setSource(s.name)} />
-              <span>
-                {s.name}
-                {s.status.length > 0 && <span className="block text-xs text-mist">{s.status.map((g) => (g.condition ? `${g.name} (${g.condition})` : g.name)).join(", ")}</span>}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label="Which status do you carry tonight?"
+          labelClassName="mb-1 text-sm text-parchment"
+          hint="Your one source of abiding status (MET: VTM p. 311). It's fixed for the game: only the storytellers can change it. Innate status always applies."
+          value={source}
+          options={question.sources.map((s) => ({
+            value: s.name,
+            label: s.name,
+            hint: s.status.length > 0 ? s.status.map((g) => (g.condition ? `${g.name} (${g.condition})` : g.name)).join(", ") : undefined,
+          }))}
+          onChange={setSource}
+        />
       )}
       {waiting.length > 0 && (
         <>

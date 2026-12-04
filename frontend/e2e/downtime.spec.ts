@@ -386,7 +386,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await pagePart(lead.page, "Checks");
   await lead.page.getByLabel("Search checks").fill("Calm Heart");
   await lead.page.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Allow, for our review" });
-  await expect(lead.page.getByRole("button", { name: "House rules (1)" })).toBeVisible();
+  await expect(lead.page.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
   await lead.page.screenshot(shots("rules"));
   // …and set its own price: Generation 1 skills at a flat 1 XP a dot, which Agnes pays.
   await pagePart(lead.page, "Costs");
@@ -1729,19 +1729,19 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await expect(l.getByRole("row", { name: new RegExp(`Tobias Wren.*@${wren.handle}.*Not started`) })).toBeVisible();
 
   // Filtered to those not submitted, only Tobias is left; the overview links straight here.
-  await l.getByRole("button", { name: "Not submitted (1)" }).click();
+  await l.getByRole("radio", { name: "Not submitted (1)" }).click();
   await expect(l).toHaveURL(/participants\?show=not-submitted$/);
   await expect(l.getByRole("row", { name: /Tobias Wren/ })).toBeVisible();
   await expect(l.getByRole("row", { name: /Ivy Thorne/ })).toHaveCount(0);
   await l.getByRole("link", { name: "Overview" }).click();
   await l.getByRole("link", { name: "See who hasn't submitted" }).click();
-  await expect(l.getByRole("button", { name: "Not submitted (1)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(l.getByRole("radio", { name: "Not submitted (1)" })).toHaveAttribute("aria-checked", "true");
 
   // An old link from before the cycle moved inside its troupe, in a bookmark or an
   // old notice, lands on the same tab of it (#776).
   await l.goto(`/cycles/${cycle.id}/participants?show=not-submitted`);
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/downtimes/${cycle.id}/participants\\?show=not-submitted$`));
-  await expect(l.getByRole("button", { name: "Not submitted (1)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(l.getByRole("radio", { name: "Not submitted (1)" })).toHaveAttribute("aria-checked", "true");
 
   // Reminding says first who it reaches.
   await l.getByRole("button", { name: "Remind those not submitted" }).click();

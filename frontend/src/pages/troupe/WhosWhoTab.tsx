@@ -7,6 +7,7 @@ import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
 import { useClanName } from "../../components/ClanNames";
 import { LinesVeilsNote } from "../../components/LinesVeils";
+import { Segmented } from "../../components/Segmented";
 import { Badge, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { RemembrancesPanel } from "../nominations/Remembrances";
@@ -50,19 +51,7 @@ export function WhosWhoTab({ troupeId }: { troupeId: string }) {
         <p className="text-sm text-mist">The troupe’s characters, for its players and staff. It is never public.</p>
         <div className="flex flex-wrap items-center gap-2">
           {data.sire_lines && (
-            <div role="group" aria-label="View" className="inline-flex overflow-hidden rounded-md border border-ash text-sm">
-              {VIEWS.map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={view === key}
-                  onClick={() => setView(key)}
-                  className={`min-h-9 px-3 ${view === key ? "bg-ash text-parchment" : "text-mist hover:text-parchment"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented label="View" value={view} options={VIEWS.map(([key, label]) => ({ value: key, label }))} onChange={setView} />
           )}
           <LinkButton variant="secondary" href={`/print/troupes/${troupeId}/whos-who`} target="_blank" rel="noopener">
             Print

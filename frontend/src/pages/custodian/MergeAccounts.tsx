@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { PlayerSummary } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
+import { RadioList } from "../../components/RadioList";
 import { AtHandle, PersonPicker } from "../../components/PersonPicker";
 import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
@@ -53,19 +54,22 @@ export function MergeAccounts({ person, onDone }: { person: PlayerSummary; onDon
       <Field label="The same person's other account">
         <PersonPicker required value={other} onChange={setOther} />
       </Field>
-      <fieldset className="flex flex-col gap-1 text-sm">
-        <legend className="mb-1 text-mist">Which account stays?</legend>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="merge-keep" checked={keepThis} onChange={() => setKeepThis(true)} />
-          <span>
-            {person.display_name} <AtHandle handle={person.handle} />
-          </span>
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="radio" name="merge-keep" checked={!keepThis} onChange={() => setKeepThis(false)} />
-          <span>{otherHandle ? <AtHandle handle={otherHandle} /> : "The other account"}</span>
-        </label>
-      </fieldset>
+      <RadioList
+        label="Which account stays?"
+        value={keepThis}
+        options={[
+          {
+            value: true,
+            label: (
+              <>
+                {person.display_name} <AtHandle handle={person.handle} />
+              </>
+            ),
+          },
+          { value: false, label: otherHandle ? <AtHandle handle={otherHandle} /> : "The other account" },
+        ]}
+        onChange={setKeepThis}
+      />
       <Field label="Reason" hint="Kept in the audit log and the log of each troupe it touches, and told to the person and those troupes' lead storytellers.">
         <Textarea required rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

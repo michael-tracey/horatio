@@ -107,7 +107,7 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 29 checks");
   await l.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Off" });
   await expect(l.getByText("Saved: Calm Heart is now Off")).toBeVisible();
-  await expect(l.getByRole("button", { name: "House rules (1)" })).toBeVisible();
+  await expect(l.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
   await l.screenshot(shots("customise-checks"));
 
   // Getting ready counts it.

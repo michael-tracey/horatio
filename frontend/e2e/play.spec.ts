@@ -1800,7 +1800,7 @@ test("throwing a pool from the Pools tab: the overbid, a tie on pools, a Willpow
   await expect(p.getByRole("tab", { name: "Throws" })).toHaveAttribute("aria-selected", "true");
   const challenge = p.getByRole("region", { name: "Challenge" });
   await expect(challenge).toContainText("Throwing Dodge");
-  await expect(challenge.getByRole("button", { name: "You defend" })).toHaveAttribute("aria-pressed", "true");
+  await expect(challenge.getByRole("radio", { name: "You defend" })).toHaveAttribute("aria-checked", "true");
   await challenge.getByLabel("Their pool").fill(String(pool * 2));
   await expect(challenge).toContainText("They can overbid: their pool is at least double yours");
   await expect(challenge).toContainText(`A tie goes to them: their ${pool * 2} is greater than your ${pool}.`);

@@ -88,6 +88,12 @@ describe("RadioList", () => {
     expect((screen.getByRole("radio", { name: "Players keep their own" }) as HTMLInputElement).checked).toBe(false);
   });
 
+  it("reads a line under the question as the group's description", () => {
+    render(<RadioList label="Which status" hint="Fixed for the game." value="a" options={[{ value: "a", label: "Elder" }]} onChange={() => {}} />);
+    const group = screen.getByRole("radiogroup", { name: "Which status" });
+    expect(document.getElementById(group.getAttribute("aria-describedby")!)?.textContent).toBe("Fixed for the game.");
+  });
+
   it("does nothing while disabled", () => {
     render(<Status disabled />);
     fireEvent.click(screen.getByText("Staff only"));

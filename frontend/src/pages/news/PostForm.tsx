@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useRef, useState } from "react";
 import type { AgencyOut, PostOut } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
+import { Segmented } from "../../components/Segmented";
 import { Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { KINDS, scheduleProblem, suggestedTime, type Kind } from "./posts";
@@ -92,14 +93,16 @@ export function PostForm({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex gap-1" role="group" aria-label="Writing or preview">
-        <Button variant={view === "write" ? "secondary" : "ghost"} aria-pressed={view === "write"} className="min-h-8 px-3" onClick={() => setView("write")}>
-          Write
-        </Button>
-        <Button variant={view === "preview" ? "secondary" : "ghost"} aria-pressed={view === "preview"} className="min-h-8 px-3" onClick={() => setView("preview")}>
-          Preview
-        </Button>
-      </div>
+      <Segmented
+        label="Writing or preview"
+        value={view}
+        options={[
+          { value: "write", label: "Write" },
+          { value: "preview", label: "Preview" },
+        ]}
+        onChange={setView}
+        className="self-start"
+      />
 
       {view === "preview" ? (
         <div className="flex flex-col gap-4">

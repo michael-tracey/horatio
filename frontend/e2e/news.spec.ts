@@ -58,10 +58,10 @@ test("news: a storyteller makes an agency and schedules a story, it goes out, an
   const editor = l.getByRole("textbox", { name: "The story", exact: true });
   await editor.click();
   await l.keyboard.type("Smoke rose over the harbour until dawn. Nobody saw who lit it.");
-  await l.getByRole("button", { name: "Preview" }).click();
+  await l.getByRole("radio", { name: "Preview" }).click();
   await expect(l.getByRole("heading", { name: "Fire at the harbour warehouses" })).toBeVisible();
   await expect(l.getByLabel("On Discord")).toContainText("Read in Horatio");
-  await l.getByRole("button", { name: "Write", exact: true }).click();
+  await l.getByRole("radio", { name: "Write", exact: true }).click();
   await l.getByRole("button", { name: "Schedule…" }).click();
   // The next minute at least 20 seconds away, on the browser's own clock.
   const when = await l.evaluate(() => {

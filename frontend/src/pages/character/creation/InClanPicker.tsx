@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, unwrap } from "../../../api/client";
 import type { CatalogueOut, CharacterOut, CreationOut, SheetOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
+import { RadioList } from "../../../components/RadioList";
 import { Button, ErrorText } from "../../../components/ui";
 import { useAction, useUnavailable } from "../../../hooks";
 import { EXTRA_IN_CLAN, either, inClanChoice, inClanOptions, sheetKey, whenTapped } from "./inClan";
@@ -174,33 +175,27 @@ export function ClanChoice({ character, creation, catalogue }: { character: Char
   const own = catalogue.traits.find((t) => t.category === "clan" && t.name === choice.clan)?.in_clan ?? [];
   const page = choice.page ? ` (p. ${choice.page})` : "";
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border border-ash p-3">
-      <legend className="px-1 text-sm text-parchment">In-clan choice{chosen ? "" : " (0 of 1)"}</legend>
-      <p className="text-xs text-mist">
-        {named(choice.clan)}: {own.length
- ? `${own.join(", ")}, and one of ` : "one of "}
-        {either(choice.choices)}
-        {page}.
-      </p>
-      <div className="grid grid-cols-2 gap-1 sm:grid-cols-4">
-        {choice.choices.map((name) => (
-          <label key={name} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name={`clan-choice-${character.id}`}
-              checked={chosen === name}
-              disabled={choose.isPending}
-              onChange={() => {
-                setTapped(name);
-                choose.mutate(name, { onSettled: () => setTapped(null) });
-              }}
-            />
-            <span>{name}</span>
-          </label>
-        ))}
-      </div>
+    <RadioList
+      label={`In-clan choice${chosen ? "" : " (0 of 1)"}`}
+      labelClassName="px-1 text-sm text-parchment"
+      hint={
+        <>
+          {named(choice.clan)}: {own.length ? `${own.join(", ")}, and one of ` : "one of "}
+          {either(choice.choices)}
+          {page}.
+        </>
+      }
+      value={chosen}
+      options={choice.choices.map((name) => ({ value: name, label: name }))}
+      disabled={choose.isPending}
+      onChange={(name) => {
+        setTapped(name);
+        choose.mutate(name, { onSettled: () => setTapped(null) });
+      }}
+      className="rounded-md border border-ash p-3"
+    >
       <ErrorText error={choose.error} />
-    </fieldset>
+    </RadioList>
   );
 }
 

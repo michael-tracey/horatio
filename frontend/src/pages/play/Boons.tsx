@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { HarpyLedgerOut, PlayBoonIn, PlayBoonOut, PlayBoonsOut, PlayReportOut } from "../../api/types";
@@ -8,6 +8,7 @@ import { BOON_PAGE, BREAKER_PAGE, gallantText, KINDS, kindName, shortName, type 
 import { DateInput } from "../../components/DateInput";
 import { OneLine } from "../../components/OneLine";
 import { useToast } from "../../components/Toast";
+import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Card, ErrorText, Field, Input, Loaded, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
@@ -156,7 +157,6 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
   const [open, setOpen] = useState(formOnly);
   const [draft, setDraft] = useState<Draft>(() => fresh(today));
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
-  const directionName = useId();
   const report = useAction(
     async (body: PlayBoonIn) => {
       const after = await unwrap(api.POST("/api/characters/{character_id}/play-boons", { params: { path: { character_id: characterId } }, body }));
@@ -210,15 +210,12 @@ function Report({ characterId, name, boons, online }: { characterId: string; nam
         <p className="text-xs text-mist">
           It goes in {boons.troupe_name}&apos;s boon ledger, which its staff keep ({BOON_PAGE}). A boon made off the record isn&apos;t enforced.
         </p>
-        <fieldset className="flex flex-col gap-1 text-sm">
-          <legend className="mb-1 text-mist">Which way</legend>
-          {(["owes", "owed"] as const).map((d) => (
-            <label key={d} className="flex min-h-10 items-center gap-2">
-              <input type="radio" name={directionName} checked={draft.direction === d} onChange={() => set({ direction: d })} />
-              {d === "owes" ? `${name} owes them` : `They owe ${name}`}
-            </label>
-          ))}
-        </fieldset>
+        <RadioList
+          label="Which way"
+          value={draft.direction}
+          options={(["owes", "owed"] as const).map((d) => ({ value: d, label: d === "owes" ? `${name} owes them` : `They owe ${name}` }))}
+          onChange={(direction) => set({ direction })}
+        />
         <Field label="Who">
           <Select value={draft.who} onChange={(e) => set({ who: e.target.value })} required>
             <option value="">Choose…</option>
@@ -404,7 +401,6 @@ function Gallant({ boon, offer, characterId, online }: { boon: PlayBoonOut; offe
 function Settle({ boon, characterId, online, done }: { boon: PlayBoonOut; characterId: string; online: boolean; done: () => void }) {
   const [how, setHow] = useState<PlayerSettles>("called_in");
   const [note, setNote] = useState("");
-  const name = useId();
   const settle = useAction(
     () =>
       unwrap(
@@ -424,18 +420,12 @@ function Settle({ boon, characterId, online, done }: { boon: PlayBoonOut; charac
         settle.mutate(undefined, { onSuccess: done });
       }}
     >
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 text-mist">How it was settled</legend>
-        {playerSettles.map((s) => (
-          <label key={s.value} className="flex min-h-10 items-center gap-2">
-            <input type="radio" name={name} checked={how === s.value} onChange={() => setHow(s.value)} />
-            <span>
-              {s.label}
-              <span className="block text-xs text-mist">{s.meaning}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <RadioList
+        label="How it was settled"
+        value={how}
+        options={playerSettles.map((s) => ({ value: s.value, label: s.label, hint: s.meaning }))}
+        onChange={setHow}
+      />
       <Field label="Note (optional)">
         <Input value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="Called in for…" />
       </Field>

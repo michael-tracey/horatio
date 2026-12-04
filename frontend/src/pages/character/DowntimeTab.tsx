@@ -499,7 +499,6 @@ function QuestionCard({
               {question.kind === "quest" && <QuestChoice quests={quests} fields={a.structured} onChange={(structured) => set(i, { ...a, structured })} />}
               {offered && (offered.length > 1 || (keyword && !offered.includes(keyword))) && (
                 <KeywordChooser
-                  name={`keyword-${question.id}-${i}`}
                   offered={offered}
                   keywords={keywords}
                   fields={a.structured}
