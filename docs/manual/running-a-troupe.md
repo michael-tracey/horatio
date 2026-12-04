@@ -256,6 +256,8 @@ In the quick build, a trait the NPC holds can carry a detail, as a player's can:
 - **More than one:** where a trait can be held more than once, such as Crafts in a second field or another Retainer, use **Add another field** or **Add another Retainer**.
 - **A merit that gives another:** Piece That Remains, Auspicious, Old Habits and Shadows of the Past show what they give under the merit, in the quick build and on the NPC's **Sheet** tab. **Choose** (or **Edit**) picks it from what the merit can give. The merit given is free, its own grants apply (Ventrue Royalty's 4, 3 and 2 are fitted onto the NPC's backgrounds), and the NPC's worth follows. Ventrue Royalty's own dots aren't chosen this way: they're placed on the **Creation picks** card.
 
+A sheeted NPC's tabs are **Build** (the quick build), **Sheet**, **Status & Titles**, **Equipment**, **Influence**, **IC chat**, **Backstory** and **Log**, with **Create** first until step-by-step creation is finished. On a wide screen they sit in one row. On a phone, as on a player character's page, one button at the top says which tab is open; tap it for them all.
+
 ### Stock NPCs
 
 A Stock NPC's page shows its **Stat block** worked out from its kind and rating, and a rules card for its kind. Change its name, kind or rating, add up to as many **Specialisations** as its rating, and keep **Notes**; each change saves as you make it. **Make this a full sheet…** turns it into a sheeted NPC. That cannot be undone.
