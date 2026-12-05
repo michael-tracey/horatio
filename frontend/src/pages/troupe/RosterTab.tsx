@@ -20,6 +20,7 @@ import { FilterBuilder } from "./FilterBuilder";
 import { asksEquipment, columnLabel, columnOf, columns, decode, DEFAULT_FILTER, encode, filterLabel, ready, sentence, type Group, type Names } from "./filters";
 import { TroupeExport } from "../character/Backup";
 import { NewNpc } from "./NewNpc";
+import { QuickNpcs } from "./QuickNpcs";
 import { FORM_NAMES, filterNpcs, kindsIn, type NpcFilter, type NpcForm } from "./npcKinds";
 import { ageRank, clanText, nextSort, showOf, shows, sortRows, type Show, type Sort } from "./roster";
 import { StaffActions, TitlePill, useStaffing } from "./StaffActions";
@@ -354,6 +355,7 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
       )}
       <TitleKey entries={rows} />
       {show === "npcs" && npcsInShow.length > 0 && <p className="mt-3 text-xs text-mist">NPCs with a title here are on the Who’s Who. List one without from its ⋯.</p>}
+      {show === "npcs" && <QuickNpcs troupeId={troupeId} />}
     </Card>
   );
 }

@@ -241,7 +241,7 @@ def test_a_stock_npc_is_pinned_with_its_rating(troupe: Troupe) -> None:
 
     assert scene["characters"] == [lucien, guard]
     assert scene["stock"] == [
-        {"character_id": guard, "name": "Ghoul guard", "rating": 2, "count": 1}
+        {"character_id": guard, "name": "Ghoul guard", "rating": 2, "count": 1, "quick": False}
     ]
 
 
