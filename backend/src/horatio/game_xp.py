@@ -29,11 +29,17 @@ Staff can set any one character's figure by hand, with a reason. Each award is i
 own XP entry, its reason naming the attendance kind and band, and a GameXpAward
 keeps the working: the figure, the adjustments ticked, what the cap held back.
 
+The award, after the monthly cap or as set by hand, is then held to the troupe's XP
+ceiling (horatio.xp_range, #1258), as the award to the whole troupe is: never past it,
+and nothing for a character already at or above it. The ceiling is raised first by
+what the game adds to the floor and ceiling, when it adds to them. A troupe that has
+never had a floor and ceiling caps nothing.
+
 Where the troupe gives catch-up XP (horatio.catch_up_xp, #1235), a character well below
 the XP ceiling gets it on top, its own entry, worked out last: from what the character
-gets after the chart, the adjustments, the monthly cap or a figure set by hand. The
-monthly cap doesn't hold it back (it isn't XP earned in play); the gap below the ceiling
-does, the ceiling raised first by what the game adds to it.
+gets after the chart, the adjustments, the monthly cap or a figure set by hand, and the
+ceiling. The monthly cap doesn't hold it back (it isn't XP earned in play); the gap below
+the ceiling does, the ceiling raised first by what the game adds to it.
 
 The troupe's XP floor and ceiling (horatio.xp_range) rise by the game's XP for a
 character at the floor: the chart's attended figure for the band of the floor's
@@ -355,11 +361,13 @@ class Given:
     line: Line
     figure: int
     ticked: list[Adjustment]
+    # What the monthly cap held back, and then the XP ceiling.
     capped: int
     override: int | None
     override_reason: str
     amount: int
     reason: str
+    ceiling_held: int = 0
     # The note staff gave, which a catch-up entry's reason follows.
     note: str = ""
     # Catch-up XP on top of `amount`, its own entry (`with_catch_up`).
@@ -374,9 +382,11 @@ def work_out(
     flat: int,
     flat_absentee: int | None,
     reason: str,
+    ceiling: int | None = None,
 ) -> Given:
     """One character's XP for the game: its band and kind's figure (or the flat
-    amount), with the adjustments ticked, and the cap; or the figure staff set."""
+    amount), with the adjustments ticked, and the monthly cap; or the figure staff set.
+    Then either is held to the XP ceiling (`xp_range.award_ceiling`, None for none)."""
     name = line.character.name
     if line.figure is not None:
         figure = line.figure
@@ -413,6 +423,8 @@ def work_out(
         if found.cap == "cap":
             amount = min(worked, max(0, monthly_limit(found) - line.month))
             capped = worked - amount
+    held = xp_range.cap_award(line.given, amount, ceiling)
+    amount = held.amount
 
     details: list[str] = []
     if line.band is not None:
@@ -422,11 +434,20 @@ def work_out(
     details.extend(f"{a.name} {signed(a.amount)}" for a in ticked)
     if capped:
         details.append(f"{capped} held back by the monthly cap of {monthly_limit(found)}")
+    ceiling_text = (
+        xp_range.held_text(held.held_back, ceiling)
+        if held.held_back and ceiling is not None
+        else ""
+    )
+    if ceiling_text and override is None:
+        details.append(ceiling_text)
     text = reason
     if details:
         text += ": " + ", ".join(details)
     if override is not None:
         text += f"; set by hand to {override}: {override_reason}"
+        if ceiling_text:
+            text += f"; {ceiling_text}"
     return Given(
         line=line,
         figure=figure,
@@ -436,6 +457,7 @@ def work_out(
         override_reason=override_reason,
         amount=amount,
         reason=text[:500],
+        ceiling_held=held.held_back,
         note=reason,
     )
 
@@ -470,6 +492,7 @@ def give(db: Session, staff: User, game: ScheduledGame, given: Sequence[Given]) 
                 figure=g.figure,
                 adjustments=[{"key": a.key, "name": a.name, "amount": a.amount} for a in g.ticked],
                 capped=g.capped,
+                ceiling_held=g.ceiling_held,
                 catch_up=g.catch_up,
                 override=g.override,
                 override_reason=g.override_reason,

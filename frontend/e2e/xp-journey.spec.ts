@@ -20,7 +20,8 @@ import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, makeCusto
  *    character could have earned, 47.
  * 7. Dora moves her home here from another troupe, 36 below the floor, and is topped up.
  * 8. Catch-up XP on, 3 more for a character more than 5 below the ceiling: Nell gets it
- *    with a bulk award, a game's award and a downtime; Ada doesn't.
+ *    with a bulk award, a game's award and a downtime; Ada doesn't. Then Dora's game
+ *    award, set by hand, is held back by the XP ceiling (#1258).
  * 9. Staff see everyone's XP side by side on the roster.
  *
  * After each step every character's XP is checked as its player sees it (the sheet's
@@ -442,6 +443,33 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     await expectRange(dora.page, troupeId, "70 XP (40 starting + 30 from 4 games)", "80 XP (40 starting + 30 from 4 games + 10 from 2 downtimes)");
   });
 
+  const fourth = await game(0.25);
+  await test.step("8d. A fourth game this month: Dora's XP set by hand to 12 is held to 10 by the XP ceiling of 80 (#1258)", async () => {
+    await night(fourth);
+    await checkIn("Dora", "xpj-dora");
+    await expect(lineOf("Dora")).toContainText("Attended, 0–20 band (4 earned): 8 XP");
+    // The floor's month is full, so the game adds nothing to the ceiling.
+    await expect(l.getByText("No character's award takes it past the troupe's XP ceiling of 80.")).toBeVisible();
+    await expect(l.getByLabel("Dora gets 8 XP")).not.toContainText("at the ceiling");
+    await l.getByRole("button", { name: "Set Dora's XP by hand" }).click();
+    await l.getByLabel("XP for Dora, set by hand").fill("12");
+    await l.getByLabel("Why Dora's XP is set by hand").fill("Ran the masquerade");
+    await expect(l.getByText("The monthly cap doesn't hold back a figure set by hand, but the XP ceiling of 80 still does.")).toBeVisible();
+    await expect(l.getByLabel("Dora gets 10 XP")).toContainText("(10 of 12: at the ceiling)");
+    await expect(l.getByLabel("Dora gets 10 XP")).toContainText("(set by hand)");
+    // At the ceiling after it, she gets no catch-up.
+    await expect(l.getByText("Nobody here is more than 5 XP below the ceiling after the game, so nobody gets catch-up XP.")).toBeVisible();
+    await l.getByLabel("Note everyone gets").fill("Game, fourth night");
+    await l.getByRole("button", { name: "Award…" }).click();
+    await expect(l.getByText("The ceiling holds back 2 XP, and those entries say so.", { exact: false })).toBeVisible();
+    await l.getByRole("button", { name: "Yes, award 10 XP to 1 character" }).click();
+    await expect(l.getByText("Awarded 10 XP in all to 1 character. The XP ceiling of 80 held back 2 XP: Dora 2.")).toBeVisible();
+    await expect(gotOf("Dora")).toContainText("attended, 0–20 band, 2 held back by the ceiling, set by hand: Ran the masquerade");
+
+    await expectRange(l, troupeId, "70 XP (40 starting + 30 from 4 games)", "80 XP (40 starting + 30 from 4 games + 10 from 2 downtimes)");
+    await expectXp(dora.page, ids.dora!, 55, 80, [["Game, fourth night: attended, 0–20 band; set by hand to 12: Ran the masquerade; 2 held back by the XP ceiling of 80", 10], ["Midwinter feast", 4], [`Top-up to ${troupe}'s XP floor of 66`, 36], lost("Dora", 25, elsewhere), [`Starting experience: ${elsewhere}'s XP floor`, 30]]);
+  });
+
   await test.step("9. Staff see every character's XP side by side, filtering the roster by XP earned", async () => {
     await l.goto(`/troupes/${troupeId}/roster`);
     await l.getByRole("button", { name: "Filter" }).click();
@@ -451,7 +479,7 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     const list = l.getByRole("table", { name: "Characters" });
     await expect(list.getByRole("columnheader", { name: "XP earned" })).toBeVisible();
     const earnedOf = (name: string) => list.locator("tbody tr").filter({ hasText: name }).getByText(/^(XP earned )?\d+$/).filter({ visible: true });
-    for (const [name, earned] of [["Ada", 80], ["Bram", 74], ["Cora", 69], ["Dora", 70], ["Nell", 73]] as const) await expect(earnedOf(name)).toHaveText(new RegExp(`${earned}$`));
+    for (const [name, earned] of [["Ada", 80], ["Bram", 74], ["Cora", 69], ["Dora", 80], ["Nell", 73]] as const) await expect(earnedOf(name)).toHaveText(new RegExp(`${earned}$`));
   });
 });
 

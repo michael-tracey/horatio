@@ -310,7 +310,7 @@ The least XP a character in a troupe should have been given by now: the troupe's
 _Avoid_: Minimum XP, baseline
 
 **XP Ceiling**:
-The most XP a character in a troupe could have been given by now: the floor and every downtime's XP for completing it. A character joining above it is shown to staff, who keep or take away what is above. Award XP for the whole troupe holds each award to it.
+The most XP a character in a troupe could have been given by now: the floor and every downtime's XP for completing it. A character joining above it is shown to staff, who keep or take away what is above. Award XP for the whole troupe and a game's XP at check-in hold each award to it.
 _Avoid_: Maximum XP, XP cap
 
 **Catch-up XP**:

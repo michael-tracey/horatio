@@ -353,6 +353,9 @@ def test_the_games_xp_goes_to_everyone_there_whose_home_it_is(
         "total": 4,
         "past_monthly": [],
         "capped": [],
+        "ceiling": None,
+        "held_back": 0,
+        "held": [],
         "caught_up": [],
     }
     assert awarded(troupe.player, agnes) == [("Game, 1 November", 4)]
@@ -404,6 +407,9 @@ def test_an_award_past_the_monthly_guidance_is_warned_of_not_refused(troupe: Tro
         "total": 10,
         "past_monthly": ["Agnes"],
         "capped": [],
+        "ceiling": None,
+        "held_back": 0,
+        "held": [],
         "caught_up": [],
     }
 

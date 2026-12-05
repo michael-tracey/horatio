@@ -307,7 +307,12 @@ def capped_reason(reason: str, capped: Capped, ceiling: int | None) -> str:
     the monthly cap's does (horatio.game_xp)."""
     if not capped.held_back or ceiling is None:
         return reason
-    return f"{reason}: {capped.held_back} held back by the XP ceiling of {ceiling}"
+    return f"{reason}: {held_text(capped.held_back, ceiling)}"
+
+
+def held_text(held_back: int, ceiling: int) -> str:
+    """What the ceiling held back, in words: "3 held back by the XP ceiling of 120"."""
+    return f"{held_back} held back by the XP ceiling of {ceiling}"
 
 
 def add_self_entered(

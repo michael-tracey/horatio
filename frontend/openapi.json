@@ -25503,8 +25503,32 @@
             "title": "Caught Up",
             "type": "array"
           },
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "characters": {
             "title": "Characters",
+            "type": "integer"
+          },
+          "held": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeldBack"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "held_back": {
+            "default": 0,
+            "title": "Held Back",
             "type": "integer"
           },
           "past_monthly": {
@@ -25559,6 +25583,11 @@
           "catch_up": {
             "default": 0,
             "title": "Catch Up",
+            "type": "integer"
+          },
+          "ceiling_held": {
+            "default": 0,
+            "title": "Ceiling Held",
             "type": "integer"
           },
           "character_id": {
@@ -102247,7 +102276,7 @@
     },
     "/api/troupes/{troupe_id}/games/{game_id}/xp": {
       "post": {
-        "description": "The game's XP to every character checked in whose home is this troupe, all at\nonce, and once a game. Visitors are awarded by their own home troupes.",
+        "description": "The game's XP to every character checked in whose home is this troupe, all at\nonce, and once a game. Visitors are awarded by their own home troupes. In order:\nthe chart (or flat amount), adjustments, the monthly cap or a figure set by hand,\nthe XP ceiling, then catch-up XP (horatio.game_xp).",
         "operationId": "award_game_xp_api_troupes__troupe_id__games__game_id__xp_post",
         "parameters": [
           {

@@ -12256,7 +12256,9 @@ export interface paths {
         /**
          * Award Game Xp
          * @description The game's XP to every character checked in whose home is this troupe, all at
-         *     once, and once a game. Visitors are awarded by their own home troupes.
+         *     once, and once a game. Visitors are awarded by their own home troupes. In order:
+         *     the chart (or flat amount), adjustments, the monthly cap or a figure set by hand,
+         *     the XP ceiling, then catch-up XP (horatio.game_xp).
          */
         post: operations["award_game_xp_api_troupes__troupe_id__games__game_id__xp_post"];
         delete?: never;
@@ -25309,8 +25311,20 @@ export interface components {
              * @default []
              */
             caught_up: components["schemas"]["CaughtUp"][];
+            /** Ceiling */
+            ceiling?: number | null;
             /** Characters */
             characters: number;
+            /**
+             * Held
+             * @default []
+             */
+            held: components["schemas"]["HeldBack"][];
+            /**
+             * Held Back
+             * @default 0
+             */
+            held_back: number;
             /** Past Monthly */
             past_monthly: string[];
             /** Total */
@@ -25334,6 +25348,11 @@ export interface components {
              * @default 0
              */
             catch_up: number;
+            /**
+             * Ceiling Held
+             * @default 0
+             */
+            ceiling_held: number;
             /**
              * Character Id
              * Format: uuid
