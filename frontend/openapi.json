@@ -78770,7 +78770,7 @@
     },
     "/api/characters/{character_id}/play/others": {
       "get": {
-        "description": "The others at the character's game: its troupe's PCs and titled NPCs.",
+        "description": "The others at the character's game: its troupe's PCs and titled NPCs. None for\nthe staff of a troupe it visits (#1289).",
         "operationId": "list_others_api_characters__character_id__play_others_get",
         "parameters": [
           {
@@ -79323,7 +79323,7 @@
     },
     "/api/characters/{character_id}/play/targets": {
       "get": {
-        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs.",
+        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs. Only for its player and its\nhome troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_targets_api_characters__character_id__play_targets_get",
         "parameters": [
           {
@@ -81182,7 +81182,7 @@
     },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
-        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect.",
+        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_patrons_api_characters__character_id__status_patrons_get",
         "parameters": [
           {

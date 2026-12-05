@@ -4370,7 +4370,8 @@ export interface paths {
         };
         /**
          * List Others
-         * @description The others at the character's game: its troupe's PCs and titled NPCs.
+         * @description The others at the character's game: its troupe's PCs and titled NPCs. None for
+         *     the staff of a troupe it visits (#1289).
          */
         get: operations["list_others_api_characters__character_id__play_others_get"];
         put?: never;
@@ -4576,7 +4577,8 @@ export interface paths {
         /**
          * Read Targets
          * @description The characters this one can use a power on (issue #823): its home troupe's
-         *     player characters at home there and its titled NPCs.
+         *     player characters at home there and its titled NPCs. Only for its player and its
+         *     home troupe's staff: none for a troupe it visits (#1289).
          */
         get: operations["read_targets_api_characters__character_id__play_targets_get"];
         put?: never;
@@ -5185,7 +5187,8 @@ export interface paths {
         /**
          * Read Patrons
          * @description Who can be picked as the patron of status given to the character: its home
-         *     troupe's PCs, and its NPCs holding a title there of the character's sect.
+         *     troupe's PCs, and its NPCs holding a title there of the character's sect. Only for
+         *     its player and its home troupe's staff: none for a troupe it visits (#1289).
          */
         get: operations["read_patrons_api_characters__character_id__status_patrons_get"];
         put?: never;
