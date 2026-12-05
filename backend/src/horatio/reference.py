@@ -10,7 +10,9 @@ the higher of Physical and Mental (p. 276).
 Every other skill the character has is an "Other tests" pool (issue #371): a static
 challenge is attribute + skill (p. 272), the attribute being the storyteller's call,
 so each starts with the one the catalogue lists the skill under and carries what a
-switch does to any attribute, for the Play View to change it. Resisting frenzy is
+switch does to any attribute, for the Play View to change it; a switch can change
+an attribute in these alone (Divine Image's +2 Social for mundane challenges, core
+p. 222; issue #1273). Resisting frenzy is
 Mental + Willpower against 10 + Beast traits (p. 302): `frenzy` is its Mental side,
 with what merits and flaws add or count as Beast traits.
 
@@ -122,6 +124,8 @@ POOL_WORDS = {
     "dodge": "Dodge",
     "attack": "attacks",
     "defense": "defences",
+    # A switch's attribute change limited to the Other tests (issue #1273).
+    "skill": "other tests",
     "all": "every pool",
     ALL_BUT_DEFENCE: "every pool but Dodge, initiative and the defences",
 }
@@ -447,7 +451,8 @@ class AttributeChange(BaseModel):
     amount: int = 0
     # The most it counts as: Shape of the Beast's flight form reduces Physical to 3.
     most: int | None = None
-    # attack, defense or one pool's key; None for every pool made on it.
+    # attack, defense, skill (every Other test: Divine Image's +2 Social, issue #1273)
+    # or one pool's key; None for every pool made on it.
     pools: str | None = None
 
 
@@ -1410,10 +1415,10 @@ def _when_label(when: str) -> str:
 
 def _covers(which: str | None, key: str) -> bool:
     """Whether a switch's attribute change covers a pool: every pool made on the
-    attribute, its attacks or its defences, or one pool."""
+    attribute, its attacks, its defences, the Other tests, or one pool."""
     if which is None:
         return True
-    if which in ("attack", "defense"):
+    if which in ("attack", "defense", "skill"):
         return key.startswith(f"{which}:")
     return key == which
 
@@ -1551,7 +1556,8 @@ def pools(
         for variant in pool.variants:
             variant.when = _when_label(variant.when)
         # Another test's attribute is the storyteller's call, so it carries what a
-        # switch does to any of them, and the Play View counts the one in use.
+        # switch does to any of them, and the Play View counts the one in use: in
+        # every pool, or the Other tests only (Divine Image's Social, issue #1273).
         other = pool.group == "Other tests"
         # The attribute it is made on, and one a swap may use in its place (#1249).
         made_on = {_stands_for(pool.parts[0].label)} if pool.parts else set[str]()
@@ -1560,9 +1566,7 @@ def pools(
                 made_on |= {_stands_for(swap.usual.label), _stands_for(swap.other.label)}
         for switch in switched:
             for change in switch.attributes:
-                if (other and change.pools is None) or (
-                    change.attribute in made_on and _covers(change.pools, pool.key)
-                ):
+                if (other or change.attribute in made_on) and _covers(change.pools, pool.key):
                     pool.switched.append(
                         SwitchedPart(
                             switch=switch.key,
