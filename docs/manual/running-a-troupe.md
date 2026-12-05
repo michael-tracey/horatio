@@ -1395,7 +1395,7 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 
 #### Quick NPCs
 
-For a few stock characters in a scene, a bouncer or three thugs, you don't need to make them on the troupe's NPCs first. Type a name in **Add to the scene** that no one has, and pick **Make a Stock NPC called "…"** (or press Enter when nothing else matches). A small form asks for its kind (a mortal unless you choose another; a custom kind is made on the NPCs list), its rating and how many, with **How many** above 1 making a group on one card. **Add to the scene** makes the Stock NPC and puts its card in the scene at once. Only storytellers and assistant storytellers can make one, and it needs a connection.
+For a few stock characters in a scene, a bouncer or three thugs, you don't need to make them on the troupe's NPCs first. Type a name in **Add to the scene** that matches no one, and pick **Make a Stock NPC called "…"**, or press Enter. A small form asks for its kind (a mortal unless you choose another; a custom kind is made on the NPCs list), its rating and how many, with **How many** above 1 making a group on one card. **Add to the scene** makes the Stock NPC and puts its card in the scene at once. Only storytellers and assistant storytellers can make one, and it needs a connection.
 
 A Quick NPC is a Stock NPC like any other: its own page, its Play View and its card all work as usual. But it is kept out of the way:
 

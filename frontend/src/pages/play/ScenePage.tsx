@@ -264,7 +264,7 @@ type Findable = { character_id: string; character_name: string; label: string; n
 /**
  * A search over the troupe's characters, NPCs first, that pins the one picked; the
  * arrow keys move through the list and Enter picks. Staff who manage NPCs (`onMake`)
- * find the troupe's Quick NPCs too, and a name no one has offers to make one (#1299).
+ * find the troupe's Quick NPCs too, and a name that matches no one offers to make one (#1299).
  * `roster` is undefined until it arrives.
  */
 function AddToScene({
@@ -297,7 +297,8 @@ function AddToScene({
   )
     .sort((a, b) => Number(b.npc) - Number(a.npc))
     .slice(0, 12);
-  const offer = onMake && roster ? quickName(text, everyone) : null;
+  // Only for a name that matches no one, so the search reads as before while it finds someone.
+  const offer = onMake && roster && found.length === 0 ? quickName(text, everyone) : null;
   const choices = found.length + (offer ? 1 : 0);
   const at = Math.min(active, Math.max(choices - 1, 0));
   const pick = (id: string) => {

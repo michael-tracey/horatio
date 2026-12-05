@@ -7,7 +7,7 @@ import { groupedKinds } from "../troupe/npcKinds";
 import { GROUP_MAX } from "../troupe/stockNpcs";
 
 /**
- * The small form a scene's search opens for a name no one has (#1299): a Quick NPC's
+ * The small form a scene's search opens for a name that matches no one (#1299): a Quick NPC's
  * kind, rating and how many, a mortal of rating 1 unless changed. Add makes it and pins
  * it in the scene in one go. Only the book's kinds: a custom kind is set up on the
  * troupe's NPCs.
