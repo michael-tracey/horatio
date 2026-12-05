@@ -374,24 +374,37 @@ function PlayShell({
   return (
     <div className="min-h-screen bg-night pb-16 text-parchment">
       <header className="play-header">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2">
-          {scene ? (
-            <Link to={scene} className="inline-flex min-h-10 items-center rounded-md border border-gold/60 px-3 text-sm text-gold hover:bg-gold/10">
-              ← Back to the scene
-            </Link>
-          ) : (
-            <BackLink label={name ?? "The character"} to={`/characters/${characterId}`} />
-          )}
-          {/* On a narrow phone with taps waiting, the pill drops below the buttons rather than off the screen. */}
-          <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-            <AwakeSwitch awake={awake} />
-            {undo}
-            <SyncStatus sync={sync} asOf />
-          </span>
-        </div>
+        <PlayBar scene={scene} label={name ?? "The character"} to={`/characters/${characterId}`}>
+          <AwakeSwitch awake={awake} />
+          {undo}
+          <SyncStatus sync={sync} asOf />
+        </PlayBar>
         {tabs}
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-3">{children}</main>
+    </div>
+  );
+}
+
+/**
+ * The top line of the Play View and a Stock NPC's: the way back (to the scene it was
+ * opened from, or to the character), then the controls. On a phone, a way back that
+ * doesn't fit whole beside the controls has the line to itself, with the controls
+ * under it, rather than being cut down to "← Ott…" (#1256). From `sm` up they share
+ * one line, the name cut short if it must be.
+ */
+export function PlayBar({ scene, label, to, children }: { scene: string | null; label: string; to: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-3xl items-center justify-between gap-x-3 gap-y-1 px-4 py-2 max-sm:flex-wrap">
+      {scene ? (
+        <Link to={scene} className="inline-flex min-h-10 items-center rounded-md border border-gold/60 px-3 text-sm text-gold hover:bg-gold/10">
+          ← Back to the scene
+        </Link>
+      ) : (
+        <BackLink label={label} to={to} />
+      )}
+      {/* A little tighter on a phone, so they keep to one line at 360px with taps waiting; on a narrower one the pill drops below the buttons rather than off the screen. */}
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">{children}</span>
     </div>
   );
 }
@@ -430,7 +443,7 @@ export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
  */
 export function UndoLast({ last, undo }: { last: ShownEntry | undefined; undo: (entry: ShownEntry) => void }) {
   return (
-    <Button variant="secondary" className="px-3" disabled={!last} onClick={() => last && undo(last)} aria-description={last ? `Undo ${last.text}` : undefined}>
+    <Button variant="secondary" className="max-sm:px-3" disabled={!last} onClick={() => last && undo(last)} aria-description={last ? `Undo ${last.text}` : undefined}>
       Undo
     </Button>
   );
