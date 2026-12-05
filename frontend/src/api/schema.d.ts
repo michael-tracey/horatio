@@ -39873,6 +39873,11 @@ export interface components {
         TroupeVinculumOut: {
             /** Characters */
             characters: components["schemas"]["CharacterChoice-Output"][];
+            /**
+             * Npcs Only
+             * @default false
+             */
+            npcs_only: boolean;
             /** People */
             people: components["schemas"]["VinculumPersonOut"][];
             /** Ratings */

@@ -41,7 +41,8 @@ export function BondsCard({ characterId, name, mine }: { characterId: string; na
       </button>
     );
   }
-  // The Vinculum (#666) shows here too, for a character in a Sabbat troupe.
+  // The Vinculum (#666) shows here too, for a character in a Sabbat troupe, and for
+  // staff, an NPC in a troupe's staff-only log for its NPCs (#1264).
   const sabbat = !!vinculum && (vinculum.ratings.length > 0 || vinculum.report_to.length > 0 || vinculum.reports.length > 0);
   if (!b || (b.bound_to.length === 0 && b.bound_by.length === 0 && !b.manage_troupe_id && reports.length === 0 && troupes.length === 0 && !sabbat))
     return null;

@@ -1167,7 +1167,7 @@ Each drink keeps the weakness it was recorded under. Changing the troupe's choic
 
 #### The Vinculum
 
-A troupe that allows the Sabbat (its allowed sects are any, or include the Sabbat) and tracks blood bonds has **The Vinculum** at the foot of **Court › Bonds** (MET: VTM pp. 433–435). A Camarilla-only troupe never sees it.
+A troupe that allows the Sabbat (its allowed sects are any, or include the Sabbat) and tracks blood bonds has **The Vinculum** at the foot of **Court › Bonds** (MET: VTM pp. 433–435). A troupe that doesn't take the Sabbat has it too once it has a Sabbat NPC, for its NPCs only: see below.
 
 - **Record a Vaulderie**: who took part (characters of the troupe, or names), anyone among them who was a **false Sabbat**, drinking but giving no blood, who officiated, and the night. It counts at once.
 - **Ratings** come from the Vaulderies two shared, each night counted once: 1 after the first, for good; 2 if more than once in the past year; 3 if more than 10 times; 4 if about weekly for three months, never missing more than two weeks in a row; 5 if every few days for three months. They thin as the history does, so a 2 returns to 1 after a year without another. Both of a pair feel the same rating, except that nobody gains one toward a false Sabbat (Errata, p. 434). The **Ratings** table shows everyone's, or pick one Vaulderie under **Show** to see just that circle, such as a pack.
@@ -1177,6 +1177,8 @@ A troupe that allows the Sabbat (its allowed sects are any, or include the Sabba
 - Where players report drinks, they can report a Vaulderie their character took part in. It waits under **Vaulderies waiting** for you to **Approve** or **Decline** with a reason, under either player mode, as it changes the other participants' ratings and bonds too.
 
 Each character's player sees the ratings their character feels, on the sheet's **Blood bonds** card and, from 2 up, with what each costs in Willpower in the Play View. Nobody else does.
+
+**A Sabbat pack of NPCs in a troupe that doesn't take the Sabbat**, such as a Camarilla game's: **The Vinculum** shows once the troupe has an NPC of the Sabbat. It works as above, for staff alone: only the troupe's vampire NPCs (Stock NPCs too) or names take part, never a player character, so a Vaulderie is never mixed. Players aren't told of it, can't report to it, and see no ratings from it. You see an NPC's ratings on its sheet's **Blood bonds** card and in its Play View. A troupe that drops the Sabbat keeps what was recorded before for you to see, and its players see their ratings again if it takes the Sabbat back.
 
 ### Approving backstories
 
