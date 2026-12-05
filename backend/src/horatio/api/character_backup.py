@@ -34,7 +34,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from horatio import character_backup as backup
-from horatio import npc_gifts, pictures, troupe_import
+from horatio import npc_gifts, pictures, quick_npcs, troupe_import
 from horatio.api.character_moves import someone
 from horatio.api.characters import running_troupe_id
 from horatio.api.downtimes import staff_troupe
@@ -268,6 +268,9 @@ def export_troupe(
     )
     if which != "all":
         query = query.where(Character.kind == ("pc" if which == "pcs" else "npc"))
+    if characters is None:
+        # Its Quick NPCs only when named (horatio.quick_npcs).
+        query = query.where(quick_npcs.listed())
     rows = list(db.execute(query))
     if characters is not None:
         wanted = set(characters)

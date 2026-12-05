@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { NeedsAccess } from "../../../components/CustodianAccess";
 import { Card } from "../../../components/ui";
 import { manualLink } from "../../../manualLink";
 
@@ -16,9 +17,12 @@ export function BoonImportCard() {
           How it works
         </Link>
       </p>
-      <Link to="/custodian/tools/boon-import" className="text-sm text-gold hover:underline">
-        Open the boon import
-      </Link>
+      {/* Boons are in-game (#1320). */}
+      <NeedsAccess what="Importing a troupe's boons">
+        <Link to="/custodian/tools/boon-import" className="text-sm text-gold hover:underline">
+          Open the boon import
+        </Link>
+      </NeedsAccess>
     </Card>
   );
 }

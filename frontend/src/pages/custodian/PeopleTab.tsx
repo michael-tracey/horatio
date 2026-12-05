@@ -5,6 +5,7 @@ import { api, unwrap } from "../../api/client";
 import type { LiveReset, PlayerSummary } from "../../api/types";
 import { ActionMenu, MenuGroup, MenuItem } from "../../components/ActionMenu";
 import { DataTable, type Column } from "../../components/DataTable";
+import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { LogList } from "../../components/LogList";
 import { useToast } from "../../components/Toast";
@@ -207,7 +208,10 @@ function OpenedRow({ person }: { person: PlayerSummary }) {
         <dd>{memberSince(person.member_since, dates)}</dd>
       </dl>
       <section aria-label={`${person.display_name}'s characters`}>
-        <PersonCharacters playerId={person.id} />
+        {/* Characters are in-game (#1320). */}
+        <NeedsAccess what={`Seeing and moving ${person.display_name}'s characters`}>
+          <PersonCharacters playerId={person.id} />
+        </NeedsAccess>
       </section>
     </>
   );

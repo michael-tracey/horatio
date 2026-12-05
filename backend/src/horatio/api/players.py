@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
-from horatio import account_merges, handles, pictures, pronouns, social_age, suspensions
+from horatio import account_merges, handles, pictures, pronouns, quick_npcs, social_age, suspensions
 from horatio.api.auth import Me, me
 from horatio.api.email_changes import PendingEmail, pending
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
@@ -32,7 +32,8 @@ from horatio.permissions import (
     acting_as_custodian,
     can_see_lines_veils,
     can_view_character,
-    require_custodian,
+    custodian_upkeep,
+    require_custodian_upkeep,
     require_troupe_action,
 )
 from horatio.rules.npc_kinds import kind_name
@@ -222,7 +223,7 @@ def player_characters(db: DbSession, viewer: User, user: User) -> list[PlayerCha
             select(Character, home.name, owner.name)
             .outerjoin(home, Character.home_troupe_id == home.id)
             .outerjoin(owner, Character.owner_troupe_id == owner.id)
-            .where(Character.player_id == user.id)
+            .where(Character.player_id == user.id, quick_npcs.listed())
             .order_by(Character.status, Character.created_at.desc(), Character.id.desc())
         )
         if can_view_character(db, viewer, c)
@@ -290,12 +291,12 @@ def profile(db: DbSession, viewer: User, user: User) -> PlayerOut:
         discord_handle=user.discord_handle,
         discord_linked=user.discord_user_id is not None,
         is_custodian=user.is_custodian,
-        email=user.email if viewer.id == user.id or acting_as_custodian(viewer) else None,
+        email=user.email if viewer.id == user.id or custodian_upkeep(viewer) else None,
         characters=player_characters(db, viewer, user),
-        reset_expires_at=reset_expiry(db, user) if acting_as_custodian(viewer) else None,
+        reset_expires_at=reset_expiry(db, user) if custodian_upkeep(viewer) else None,
         lines_veils=lines_veils_of(user) if can_see_lines_veils(db, viewer, user) else None,
         email_change=pending(db, user)
-        if viewer.id == user.id or acting_as_custodian(viewer)
+        if viewer.id == user.id or custodian_upkeep(viewer)
         else None,
         deleted_characters=deleted_characters(db, user) if acting_as_custodian(viewer) else [],
     )
@@ -329,7 +330,7 @@ def find_players(
     """Every account whose name, handle or email has `q` in it, or who holds it as a
     former handle, for the custodian. With `troupe_id`, only those with an active PC
     whose home troupe is that troupe. Never a merged account."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     query = (
         select(User)
         .where(User.merged_into_id.is_(None))
@@ -410,7 +411,7 @@ def find_handles(
     see its players first and who is on its staff already."""
     troupe = None
     if troupe_id is None:
-        require_custodian(user)
+        require_custodian_upkeep(user)
     else:
         troupe = db.get(Troupe, troupe_id)
         if troupe is None:
@@ -487,7 +488,7 @@ def reset_password(
     """A one-time link, good for a day, that lets the player set a new password.
     The custodian passes it on, or has Horatio email it to the player's address;
     it replaces any earlier link."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     target = player(db, user_id)
     send = body is not None and body.email
     if send and not email.configured():
@@ -508,7 +509,7 @@ def reset_password(
 @router.delete("/players/{user_id}/password-reset", status_code=status.HTTP_204_NO_CONTENT)
 def cancel_password_reset(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
     """Cancel the player's live reset link, so it no longer works."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     target = player(db, user_id)
     if not cancel_reset(db, target):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no live reset link to cancel.")
@@ -520,7 +521,7 @@ def cancel_password_reset(user_id: uuid.UUID, db: DbSession, user: CurrentUser) 
 def password_resets(db: DbSession, user: CurrentUser, limit: int = 50) -> PasswordResets:
     """For the custodian: the reset links live now, and who has made, asked for and
     used them."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     maker = aliased(User)
     live = db.execute(
         select(PasswordReset, User, maker.display_name)

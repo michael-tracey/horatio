@@ -59,7 +59,17 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, backstories, equipment, handles, npc_gifts, npc_picks, npcs, titles
+from horatio import (
+    audit,
+    backstories,
+    equipment,
+    handles,
+    npc_gifts,
+    npc_picks,
+    npcs,
+    quick_npcs,
+    titles,
+)
 from horatio import character_backup as backup
 from horatio.models import (
     Character,
@@ -678,6 +688,7 @@ class TroupeImport:
                 Character.status == "active",
                 (Character.owner_troupe_id == self.troupe.id)
                 | ((Character.home_troupe_id == self.troupe.id) & (Character.kind == "pc")),
+                quick_npcs.listed(),
             )
             .order_by(Character.name, Character.id)
         )

@@ -11,7 +11,7 @@ from horatio import book_traits
 from horatio.api.downtimes import staff_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
-from horatio.permissions import TroupeAction
+from horatio.permissions import TroupeAction, may, troupe_role
 from horatio.rules.model import TraitChangeData
 from horatio.rules.splats import SPLATS
 from horatio.rules.store import read_troupe_rules
@@ -105,8 +105,11 @@ def book_traits_out(db: DbSession, troupe: Troupe) -> list[BookTraitOut]:
 
 @router.get("/book-traits")
 def list_book_traits(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> BookTraitsOut:
-    """The troupe's changes to book traits, and the characters holding a trait it bans."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    """The troupe's changes to book traits, and the characters holding a trait it bans:
+    those only for whoever sees its characters, not the custodian reading its settings
+    without custodian access (#1320)."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
+    sees = may(user, troupe_role(db, user, troupe), TroupeAction.VIEW_MEMBER_CHARACTERS, troupe)
     return BookTraitsOut(
         changes=book_traits_out(db, troupe),
         holders=[
@@ -119,7 +122,7 @@ def list_book_traits(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> 
                 detail=h.detail,
                 excepted=h.excepted,
             )
-            for h in book_traits.holders(db, troupe)
+            for h in (book_traits.holders(db, troupe) if sees else [])
         ],
         kinds={
             splat: {c: book_traits.book_kinds(db, splat, c) for c in book_traits.TYPED}

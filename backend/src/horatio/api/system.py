@@ -13,7 +13,7 @@ from sqlalchemy.exc import DBAPIError
 
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -51,7 +51,7 @@ def database_revision(db: DbSession) -> str | None:
 
 @router.get("")
 def system(db: DbSession, user: CurrentUser) -> SystemOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     settings = get_settings()
     commit = settings.commit
     return SystemOut(

@@ -516,7 +516,7 @@ export function PoolsTab({
 }) {
   const modifiers = useModifiers(characterId);
   const named = useClanName();
-  const on = onKeys({ powers });
+  const on = onKeys({ powers, forms });
   // The player's own, then what the items equipped make (issue #306) and the qualities picked for the powers on (#599).
   const counting = [...modifiers.modifiers, ...equipmentModifiers(items, equipped, powers)];
   return (
