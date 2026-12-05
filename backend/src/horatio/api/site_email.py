@@ -15,7 +15,7 @@ from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, email
 from horatio.email_design import DEFAULTS, Design, DesignError
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/site/email-design", tags=["site"])
 
@@ -118,7 +118,7 @@ def design_out(db: DbSession) -> EmailDesignOut:
 
 @router.get("")
 def get_design(db: DbSession, user: CurrentUser) -> EmailDesignOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return design_out(db)
 
 
@@ -126,7 +126,7 @@ def get_design(db: DbSession, user: CurrentUser) -> EmailDesignOut:
 def set_design(body: EmailDesignIn, db: DbSession, user: CurrentUser) -> EmailDesignOut:
     """The site's name, the header's colours, the accent and the footer. Blank parts
     put back Horatio's own."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     try:
         parts = email_design.checked(body.model_dump())
     except DesignError as error:
@@ -148,7 +148,7 @@ def upload_header(
 ) -> EmailDesignOut:
     """A picture for the top of every email, replacing any there was. It's kept as a
     PNG or JPEG made small enough to go in every email."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     root = pictures.upload_dir()
     if root is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Pictures are not set up here.")
@@ -171,7 +171,7 @@ def upload_header(
 @router.delete("/header")
 def remove_header(db: DbSession, user: CurrentUser) -> EmailDesignOut:
     """Emails go back to the site's name, as text, in the header."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     kept = email_design.stored(db)
     old = email_design.header_from(kept.pop("header_image", None))
     if old is None:
@@ -188,7 +188,7 @@ def remove_header(db: DbSession, user: CurrentUser) -> EmailDesignOut:
 @router.get("/header/{image_id}/{name}", response_class=FileResponse)
 def header_file(image_id: uuid.UUID, name: str, db: DbSession, user: CurrentUser) -> FileResponse:
     """The header picture, as emails carry it, for the custodian's card."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     image = email_design.current(db).header_image
     root = pictures.upload_dir()
     if image is None or root is None or image.id != image_id or image.name != name:
@@ -208,7 +208,7 @@ def preview(
     db: DbSession, user: CurrentUser, scheme: Literal["light", "dark"] = "light"
 ) -> EmailPreviewOut:
     """A sample email in the design, as a mail client in light or dark shows it."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     shown = email_design.sample(user.display_name)
     page, text = email_design.preview(
         shown.body, email_design.current(db), subject=shown.subject, scheme=scheme
@@ -219,7 +219,7 @@ def preview(
 @router.post("/test")
 def test_design(db: DbSession, user: CurrentUser) -> MailTestOut:
     """Send the sample email, in the design, to the custodian's own address now."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     if (off := mail_off()) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Mail is off: {off}")
     shown = email_design.sample(user.display_name)

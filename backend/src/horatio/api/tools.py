@@ -14,7 +14,7 @@ from sqlalchemy import select
 from horatio import audit, crypt_templates, dark_pack, fetching, troupe_fit, vtes_symbols
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import RuleSet, TraitCategory, TraitDefinition, Troupe, User
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian, require_custodian_upkeep
 
 router = APIRouter(prefix="/tools", tags=["custodian"])
 
@@ -311,7 +311,7 @@ def accepted(licence: bool) -> None:
 @router.get("/dark-pack")
 def dark_pack_status(user: CurrentUser) -> DarkPackTool:
     """The Dark Pack resources on the server, and any fetch under way."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return dark_pack_tool()
 
 
@@ -319,7 +319,7 @@ def dark_pack_status(user: CurrentUser) -> DarkPackTool:
 def fetch_dark_pack(body: FetchIn, user: CurrentUser) -> DarkPackTool:
     """Fetch Paradox's kit from the address and import it, in the background. What
     was imported before stays until the new import is whole."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     accepted(body.accept_licence)
     started(lambda: dark_pack.fetch(user, body.address))
     return dark_pack_tool()
@@ -333,7 +333,7 @@ def upload_dark_pack(
     accept_licence: Annotated[bool, Form()] = False,
 ) -> DarkPackTool:
     """Put in place what `python -m horatio.dark_pack` wrote on another computer."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     accepted(accept_licence)
     data = file.file.read(dark_pack.MAX_RESULT + 1)
     found: dict[str, object] = {}
@@ -346,7 +346,7 @@ def upload_dark_pack(
 @router.delete("/dark-pack")
 def remove_dark_pack(db: DbSession, user: CurrentUser) -> DarkPackTool:
     """Take the Dark Pack resources off the server. The VTES symbols stay."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     started(lambda: dark_pack.remove(user))
     audit.record(db, user, "dark_pack.removed")
     db.commit()
@@ -356,7 +356,7 @@ def remove_dark_pack(db: DbSession, user: CurrentUser) -> DarkPackTool:
 @router.get("/vtes-symbols")
 def vtes_symbols_status(db: DbSession, user: CurrentUser) -> VtesSymbolsTool:
     """The VTES symbols on the server, and any fetch under way."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return vtes_symbols_tool(db)
 
 
@@ -364,7 +364,7 @@ def vtes_symbols_status(db: DbSession, user: CurrentUser) -> VtesSymbolsTool:
 def fetch_vtes_symbols(body: FetchIn, db: DbSession, user: CurrentUser) -> VtesSymbolsTool:
     """Fetch the symbols and fonts from the address (KRCG's), in the background,
     replacing the last fetch once this one is whole."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     accepted(body.accept_licence)
     started(lambda: vtes_symbols.fetch(user, body.address))
     return vtes_symbols_tool(db)
@@ -373,7 +373,7 @@ def fetch_vtes_symbols(body: FetchIn, db: DbSession, user: CurrentUser) -> VtesS
 @router.delete("/vtes-symbols")
 def remove_vtes_symbols(db: DbSession, user: CurrentUser) -> VtesSymbolsTool:
     """Take the VTES symbols off the server."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     started(lambda: vtes_symbols.remove(user))
     audit.record(db, user, "vtes_symbols.removed")
     db.commit()
@@ -454,7 +454,7 @@ def crypt_templates_tool(db: DbSession) -> CryptTemplatesTool:
 @router.get("/crypt-templates")
 def crypt_templates_status(db: DbSession, user: CurrentUser) -> CryptTemplatesTool:
     """The clan crypt card templates on the server, for Jyhad cards."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return crypt_templates_tool(db)
 
 
@@ -469,7 +469,7 @@ def upload_crypt_templates(
     accept_licence: Annotated[bool, Form()] = False,
 ) -> CryptTemplatesUpload:
     """Add the templates uploaded, replacing any of the same clan; the rest stay."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     accepted(accept_licence)
     uploads = [(f.filename or "", f.file.read(crypt_templates.MAX_UPLOAD + 1)) for f in files]
     result: dict[str, tuple[list[str], list[crypt_templates.Skipped]]] = {}
@@ -488,7 +488,7 @@ def upload_crypt_templates(
 @router.delete("/crypt-templates")
 def remove_crypt_templates(db: DbSession, user: CurrentUser) -> CryptTemplatesTool:
     """Take the templates off the server: Jyhad cards go back to Horatio's frame."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     started(lambda: crypt_templates.remove(user))
     audit.record(db, user, "crypt_templates.removed")
     db.commit()

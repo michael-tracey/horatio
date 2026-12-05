@@ -22,7 +22,7 @@ def optional_user(request: Request, db: DbSession) -> User | None:
     viewing = viewing_for(request, db)
     if viewing is not None:
         person = db.get_one(User, viewing.user_id)
-        custodian_access.for_request(request, db, person)
+        custodian_access.for_request(request, db, person, viewed=True)
         return person
     token = request.cookies.get(get_settings().session_cookie_name)
     # Marks the sign-in as used now, now and then, for Account › Sign-in (#1193).

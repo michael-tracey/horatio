@@ -9462,7 +9462,8 @@ export interface paths {
         };
         /**
          * List Archived
-         * @description The custodian's list of archived troupes, latest first, with what each had.
+         * @description The custodian's list of archived troupes, latest first: when, by whom and why. The
+         *     characters each had are its contents, so only with custodian access on (#1320).
          */
         get: operations["list_archived_api_troupes_archived_get"];
         put?: never;
@@ -10039,7 +10040,9 @@ export interface paths {
         };
         /**
          * List Book Traits
-         * @description The troupe's changes to book traits, and the characters holding a trait it bans.
+         * @description The troupe's changes to book traits, and the characters holding a trait it bans:
+         *     those only for whoever sees its characters, not the custodian reading its settings
+         *     without custodian access (#1320).
          */
         get: operations["list_book_traits_api_troupes__troupe_id__book_traits_get"];
         /**

@@ -93087,7 +93087,7 @@
     },
     "/api/troupes/archived": {
       "get": {
-        "description": "The custodian's list of archived troupes, latest first, with what each had.",
+        "description": "The custodian's list of archived troupes, latest first: when, by whom and why. The\ncharacters each had are its contents, so only with custodian access on (#1320).",
         "operationId": "list_archived_api_troupes_archived_get",
         "responses": {
           "200": {
@@ -95068,7 +95068,7 @@
     },
     "/api/troupes/{troupe_id}/book-traits": {
       "get": {
-        "description": "The troupe's changes to book traits, and the characters holding a trait it bans.",
+        "description": "The troupe's changes to book traits, and the characters holding a trait it bans:\nthose only for whoever sees its characters, not the custodian reading its settings\nwithout custodian access (#1320).",
         "operationId": "list_book_traits_api_troupes__troupe_id__book_traits_get",
         "parameters": [
           {

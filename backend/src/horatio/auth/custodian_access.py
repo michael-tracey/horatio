@@ -89,17 +89,20 @@ def live(db: Session, user: User, token: str) -> CustodianAccess | None:
     return None
 
 
-def for_request(request: Request, db: Session, user: User | None) -> CustodianAccess | None:
+def for_request(
+    request: Request, db: Session, user: User | None, *, viewed: bool = False
+) -> CustodianAccess | None:
     """Note on `user`, signed in with this request's sign-in, whether custodian access
     is on for it (horatio.permissions.acting_as_custodian). Anyone but a custodian
-    never has it, nor does whoever the custodian views Horatio as."""
+    never has it, nor does whoever the custodian views Horatio as (`viewed`), who has
+    no upkeep powers either (horatio.permissions.custodian_upkeep)."""
     if user is None:
         return None
     access = None
-    if user.is_custodian:
+    if user.is_custodian and not viewed:
         token = request.cookies.get(get_settings().session_cookie_name)
         access = live(db, user, token) if token else None
-    acting = Acting(access.id if access else None)
+    acting = Acting(access.id if access else None, viewed=viewed)
     set_acting(user, acting)
     request.state.custodian_acting = acting
     return access
