@@ -5,7 +5,6 @@ stay whatever the footer says; and the card, its preview and its test."""
 
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
-from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from io import BytesIO
 from pathlib import Path
@@ -24,8 +23,6 @@ from horatio.email_design import Body, Design, DesignError, InlineImage, Line
 from horatio.models import AuditEvent
 from tests.api_helpers import Person, sign_up
 from tests.test_email_connector import FakeSMTP, text_of
-
-LATER = datetime.now(UTC) + timedelta(hours=1)
 
 
 @pytest.fixture

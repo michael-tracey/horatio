@@ -57,7 +57,7 @@ from typing import Any, Literal
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, delivery, quest_requirements
+from horatio import audit, delivery, quest_requirements, troupe_zones
 from horatio.models import (
     Character,
     DowntimeCycle,
@@ -91,8 +91,9 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def today() -> date:
-    return now().date()
+def today(troupe: Troupe | None) -> date:
+    """Today on the troupe's clock (#1226)."""
+    return troupe_zones.rule_day(troupe, now())
 
 
 def guidance(category: str, difficulty: int) -> tuple[int, int]:
@@ -1027,7 +1028,7 @@ def send_result(
         ended = "failed"
     if ended is not None:
         quest.status = ended
-        quest.ended_on = today()
+        quest.ended_on = today(db.get(Troupe, quest.troupe_id))
         quest.ended_by = staff.id
         quest.finished_by = [{"id": str(c.id), "name": c.name} for c in members_now]
         log(db, quest, staff, f"marked it {ended}")

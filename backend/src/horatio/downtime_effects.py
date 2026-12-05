@@ -30,8 +30,8 @@ from typing import Literal, get_args
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, downtimes, influence
-from horatio.influence_effects import games_since
+from horatio import audit, downtimes, influence, troupe_zones
+from horatio.influence_effects import a_month_on, games_since
 from horatio.models import (
     AllowanceAdjustment,
     BackgroundChange,
@@ -42,7 +42,6 @@ from horatio.models import (
     Troupe,
     User,
 )
-from horatio.renames import add_months
 from horatio.responses import WorkItem
 from horatio.sheets import conflict, rules_for, sheet_rows, unprocessable
 
@@ -290,9 +289,9 @@ def apply(
                 response_id=response_id,
                 starts_at=starts,
                 games=OVERTAXED_GAMES,
-                ends_at=datetime.combine(
-                    add_months(starts.date(), OVERTAXED_MONTHS), starts.timetz()
-                ),
+                # Three months on the troupe's clock (#1226), as influence counts a
+                # month on.
+                ends_at=a_month_on(starts, troupe_zones.rule_zone(troupe), OVERTAXED_MONTHS),
                 added_by=actor.id,
             )
         )

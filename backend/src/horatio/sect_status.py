@@ -68,13 +68,13 @@ import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date, datetime
 from typing import Literal, get_args
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, social_age, titles
+from horatio import audit, social_age, titles, troupe_zones
 from horatio.models import (
     Boon,
     Boonbreaker,
@@ -318,6 +318,13 @@ def home_troupe(db: Session, character: Character) -> Troupe | None:
     return db.get(Troupe, troupe_id) if troupe_id else None
 
 
+def today(db: Session, character: Character) -> date:
+    """Today on the home troupe's clock (#1226), which a status's days are counted on:
+    the day it is given, even at another troupe's game, and when its months are up.
+    Its home troupe keeps it, wherever the character plays."""
+    return troupe_zones.rule_day(home_troupe(db, character))
+
+
 def current_troupe_ids(db: Session, character: Character) -> list[uuid.UUID]:
     """The troupes the character holds titles in now: those it is in, home first."""
     ids = [m.troupe_id for m in memberships(db, character)]
@@ -496,7 +503,7 @@ def held(db: Session, character: Character, rules: RuleSetData | None = None) ->
     record and, for a status that ends, when it does."""
     rules = rules or rules_for(db, character).rule_set
     rows = held_rows(db, character)
-    ends = endings(db, rows, rules.statuses, datetime.now(UTC).date())
+    ends = endings(db, rows, rules.statuses, today(db, character))
     patrons = {
         c.id: c
         for c in db.scalars(
@@ -543,9 +550,9 @@ def suppression_rows(db: Session, character: Character) -> list[StatusSuppressio
 def suppressions(db: Session, character: Character, held: Sequence[Held]) -> list[Suppressed]:
     """What suppresses the character's fleeting status (p. 314), with when each ends:
     staff's, and Vulgar while it is held (p. 403). Those over are left in, to expire."""
-    today = datetime.now(UTC).date()
+    on = today(db, character)
     found = [
-        Suppressed(r.id, r.kind, r.reason, lasting(db, r, SUPPRESSIONS[r.kind], today))  # pyright: ignore[reportArgumentType]
+        Suppressed(r.id, r.kind, r.reason, lasting(db, r, SUPPRESSIONS[r.kind], on))  # pyright: ignore[reportArgumentType]
         for r in suppression_rows(db, character)
     ]
     found += [
@@ -1101,7 +1108,7 @@ def add(
         patron_text=patron_text,
         troupe_id=home.id if home else None,
         place=place.strip() or (home.name if home else ""),
-        given_on=given_on or datetime.now(UTC).date(),
+        given_on=given_on or today(db, character),
         story=story.strip(),
         added_by=user.id,
         game_id=game_id or game_in_progress(db, character),
@@ -1419,7 +1426,7 @@ def suppress(
         character_id=character.id,
         kind=kind,
         reason=reason,
-        given_on=datetime.now(UTC).date(),
+        given_on=today(db, character),
         game_id=game_in_progress(db, character),
         added_by=user.id,
     )
