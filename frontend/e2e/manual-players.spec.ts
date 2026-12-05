@@ -76,6 +76,8 @@ test("screenshots for the Players part of the manual", async ({ browser }) => {
   await chooseIn(p, "Archetype", "Loner");
   await chooseIn(p, "Sect", "Camarilla");
   await expect(p.getByLabel("Sect")).toHaveValue("Camarilla");
+  // Each choice says "Saving…" under it until it's saved.
+  await expect(card(p, "Concept").getByText(/^Saving/)).toHaveCount(0);
   await p.waitForTimeout(500);
   await card(p, "Concept").screenshot(shot("wizard-concept"));
 
@@ -194,10 +196,13 @@ test("screenshots for the Players part of the manual", async ({ browser }) => {
 
   // The results arrive.
   await send(l, "POST", `/api/cycles/${cycle.id}/close`, { add_to_ceiling: true });
-  const responses: { id: string; character_name?: string }[] = await send(l, "GET", `/api/cycles/${cycle.id}/responses`);
+  // The Feed action has a response of its own, so each gets its own answer.
+  const responses: { id: string; answer: string }[] = await send(l, "GET", `/api/cycles/${cycle.id}/responses`);
   for (const response of responses)
     await send(l, "PUT", `/api/responses/${response.id}`, {
-      body: "The shop was bought by a holding company in the Heights. Its lawyer only takes meetings after dark.",
+      body: /night market/.test(response.answer)
+        ? "You feed well among the stalls. Nobody looks twice at one more stranger after midnight."
+        : "The shop was bought by a holding company in the Heights. Its lawyer only takes meetings after dark.",
     });
   await send(l, "POST", `/api/cycles/${cycle.id}/deliver`, { partial: true });
   await p.goto(`/characters/${lucian}/results`);
