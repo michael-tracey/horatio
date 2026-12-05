@@ -271,11 +271,15 @@ export const OTHER_TESTS = "Other tests";
  * attribute, so the pool's first part becomes that one. What a form does to it
  * comes with the pool for every attribute, and counts by the part's name: Horrid
  * Form's −3 Mental and Social, or Divine Image's +2 Social to these alone (#1273).
+ * A variant that adds to the pool moves with it (Keeper of a Sacred Text's +5,
+ * #1285); one used instead is a pool of its own, so stays.
  */
 export function withAttribute(pool: TestPool, attribute: string, rating: number): TestPool {
   const [first, ...rest] = pool.parts;
   if (!first || !["Physical", "Social", "Mental"].includes(first.label) || first.label === attribute) return pool;
-  return { ...pool, parts: [{ label: attribute, value: rating }, ...rest], total: pool.total - first.value + rating };
+  const shift = rating - first.value;
+  const variants = pool.variants.map((v) => (v.instead ? v : { ...v, total: v.total + shift }));
+  return { ...pool, parts: [{ label: attribute, value: rating }, ...rest], total: pool.total + shift, variants };
 }
 
 /** The groups with the fight first (Combat, whose attacks and Dodge a scene needs, then Defence), then the rest as they came. */
