@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useMatch, useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { CharacterOut } from "../../api/types";
+import type { CatalogueOut, CharacterOut, SheetOut, SheetTraitOut } from "../../api/types";
 import { NotOpenHere } from "../../components/NotOpenHere";
 import { Badge, ErrorText, Loading, PageTitle, Tabs } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
@@ -388,6 +388,15 @@ function CharacterTabs({ groups }: { groups: TabGroup[] }) {
   );
 }
 
+/** The rules' entry for a choice; for the clan, with its in-clan disciplines as they
+ * are for the character (a merit such as Infernal Acolyte can set them). */
+function aboutChoice(t: SheetTraitOut, sheet: SheetOut | undefined, catalogue: CatalogueOut | undefined) {
+  const entry = catalogue?.traits.find((c) => c.category === t.category && c.name === t.name);
+  const own = t.category === "clan" ? sheet?.in_clan : null;
+  if (!entry || !own) return entry;
+  return { ...entry, in_clan: own.disciplines, in_clan_from: own.source, in_clan_page: own.page };
+}
+
 /** Who the character is, beside the name: splat, then the choices that define
  * them (clan, sect, archetype...) in sheet order. */
 function Identity({ character, lead }: { character: CharacterOut; lead: string }) {
@@ -409,11 +418,7 @@ function Identity({ character, lead }: { character: CharacterOut; lead: string }
           <span className="text-parchment/90" onClick={t.category === "clan" ? taps : undefined}>
             {named(choiceName(t))}
           </span>
-          <ChoiceInfo
-            choice={t}
-            shown={named(choiceName(t))}
-            about={catalogue.data?.traits.find((c) => c.category === t.category && c.name === t.name)}
-          />
+          <ChoiceInfo choice={t} shown={named(choiceName(t))} about={aboutChoice(t, sheet.data, catalogue.data)} />
         </span>
       ))}
     </span>

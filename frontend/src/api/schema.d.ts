@@ -26734,6 +26734,20 @@ export interface components {
             unavailable: string | null;
         };
         /**
+         * InClanOut
+         * @description The clan's in-clan disciplines as they are for the character (horatio.rules.splats.
+         *     own_in_clan): the clan's, or those a merit sets in their place, with that merit and
+         *     its page (Infernal Acolyte, Vol. 2 Issue 1, p. 46).
+         */
+        InClanOut: {
+            /** Disciplines */
+            disciplines: string[];
+            /** Page */
+            page?: string | null;
+            /** Source */
+            source?: string | null;
+        };
+        /**
          * IncentiveOut
          * @description The New Character Incentive in figures (p. 349): the starting XP, the most XP a
          *     character could have earned here, a quarter of it, and the two together.
@@ -31816,6 +31830,10 @@ export interface components {
             house_summary?: string | null;
             /** In Clan */
             in_clan?: string[] | null;
+            /** In Clan From */
+            in_clan_from?: string | null;
+            /** In Clan Page */
+            in_clan_page?: string | null;
             /** Name */
             name: string;
             /**
@@ -36522,6 +36540,7 @@ export interface components {
             free_changes?: components["schemas"]["FreeChangesOut"] | null;
             /** Home Troupe Id */
             home_troupe_id: string | null;
+            in_clan?: components["schemas"]["InClanOut"] | null;
             /** Kind */
             kind: string;
             /** Limits */

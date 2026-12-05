@@ -3288,7 +3288,7 @@ properties = { rating = 3, type = "Clan", requirement = "Assamite" }
 [[traits]]
 category = "merits"
 name = "Infernal Acolyte"
-description = "You were Embraced into another common clan and reborn a Baali. One of your old clan's disciplines becomes Daimoinon; the three left are your in-clan disciplines. You carry the Baali weakness, not your old clan's. Creation only."
+description = "You were Embraced into another common clan and reborn a Baali. One of your old clan's disciplines becomes Daimoinon; the three left are your in-clan disciplines, in place of the Baali's, and priced so. Name the old clan and the discipline as the merit's detail. You carry the Baali weakness, not your old clan's. Creation only."
 page_reference = "Vol. 2 Issue 1, p. 46"
 properties = { rating = 1, type = "Clan", requirement = "Baali" }
 tags = ["vampire_only"]

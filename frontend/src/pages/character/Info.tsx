@@ -48,6 +48,20 @@ export function CategoryInfo({ category, name, catalogue }: { category: string; 
   );
 }
 
+/** A clan's in-clan disciplines as they are for the character, and the merit that sets them, if one does. */
+export type InClanAbout = { in_clan?: string[] | null; in_clan_from?: string | null; in_clan_page?: string | null };
+
+/**
+ * "In-clan disciplines: Daimoinon, Potence, Presence." and, where a merit sets them in
+ * place of the clan's, which merit and its page: "(Infernal Acolyte, Vol. 2 Issue 1, p. 46)".
+ */
+export function inClanLine(about: InClanAbout | undefined): string | null {
+  if (!about?.in_clan?.length) return null;
+  const page = pageLabel(about.in_clan_page);
+  const from = about.in_clan_from ? ` (${[about.in_clan_from, page].filter(Boolean).join(", ")})` : "";
+  return `In-clan disciplines: ${about.in_clan.join(", ")}${from}.`;
+}
+
 /**
  * The ⓘ beside a choice in the page title (clan, archetype…): what the choice
  * is, then the rules' description of the choice, its in-clan disciplines, a clan's
@@ -63,11 +77,11 @@ export function ChoiceInfo({
   choice: { category: string; category_name: string; note: string };
   shown: string;
   /** The rules' entry for the choice. */
-  about: ({ description?: string | null; page_reference?: string | null; in_clan?: string[] | null } & Weakened) | undefined;
+  about: (InClanAbout & { description?: string | null; page_reference?: string | null } & Weakened) | undefined;
 }) {
   const named = useClanName();
   const what = choiceInfo(choice.category);
-  const inClan = about?.in_clan?.length ? `In-clan disciplines: ${about.in_clan.join(", ")}.` : null;
+  const inClan = inClanLine(about);
   const page = pageLabel(about?.page_reference) && <PageRef page={about?.page_reference} />;
   const weakness = choice.category === "clan" && hasWeakness(about) && <ClanWeakness trait={about} />;
   const lines: ReactNode[] = [named(about?.description), inClan, weakness, choice.note, page].filter(Boolean);

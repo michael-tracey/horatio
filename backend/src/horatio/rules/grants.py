@@ -16,7 +16,14 @@ A grant names a source (a trait, perhaps at a rating) and what holding it does:
                  instead of their clan's (Shadows of the Past, Blight of the
                  Ever-Hungry). Extra in-clan disciplines still come on top, and the
                  names need not be in the catalogue. It changes no trait, so it is
-                 read by splats.vampire_in_clan_disciplines, not by `effects`
+                 read by splats.vampire_in_clan_disciplines, not by `effects`.
+                 With `swap_in` in place of `names`, the source's detail names
+                 another clan and one of its in-clan disciplines, which becomes
+                 `swap_in`: "Brujah, Celerity becomes Daimoinon" makes them
+                 Daimoinon, Potence and Presence (Infernal Acolyte). The clans are
+                 every clan that is not a bloodline, has in-clan disciplines and is
+                 not in the target's `except` (in_clan_swaps). Until the detail names
+                 one, the clan's own stay
     cost_percent the trait costs `amount` percent of its price, rounded up
                  (Supernatural Aria: Performance: Singing at 50)
     price_out_of_clan  the trait is priced as out-of-clan, and takes no free
@@ -594,10 +601,50 @@ def priced(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> Priced:
     return rule_set.remembered(("priced", tuple(sheet)), work_out)
 
 
-def in_clan_replaced(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[str] | None:
-    """The in-clan disciplines a `replace_in_clan` grant sets in place of the clan's,
-    or None if the sheet holds none. Asked for every sheet a trial tries, so it
-    looks only at the few grants of that kind."""
+def in_clan_swaps(grant: GrantData, rule_set: RuleSetData) -> Mapping[str, tuple[str, ...]]:
+    """For a `replace_in_clan` grant with `swap_in`, each detail its source can have,
+    with the in-clan disciplines it makes: "Brujah, Celerity becomes Daimoinon" makes
+    Daimoinon, Potence and Presence. Empty for any other grant."""
+    swap_in = grant.target.get("swap_in")
+    if grant.kind != "replace_in_clan" or not swap_in:
+        return {}
+
+    def work_out() -> Mapping[str, tuple[str, ...]]:
+        excluded = set(grant.target.get("except", []))
+        found: dict[str, tuple[str, ...]] = {}
+        for category, name in sorted(rule_set.traits):
+            own = list(rule_set.trait_properties(category, name).get("in_clan") or [])
+            if category != "clan" or ":" in name or name in excluded or swap_in in own:
+                continue
+            for swapped in own:
+                found[swap_detail(name, swapped, swap_in)] = tuple(
+                    swap_in if d == swapped else d for d in own
+                )
+        return MappingProxyType(found)
+
+    return rule_set.remembered(("in_clan_swaps", grant.key), work_out)
+
+
+def swap_detail(clan: str, swapped: str, swap_in: str) -> str:
+    """The detail that names a clan and the discipline of it that became `swap_in`."""
+    return f"{clan}, {swapped} becomes {swap_in}"
+
+
+@dataclass(frozen=True)
+class Replaced:
+    """The in-clan disciplines a merit sets in place of the clan's, the merit, and the
+    page that says so."""
+
+    names: tuple[str, ...]
+    source: str
+    page: str | None
+
+
+def in_clan_replacing(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> Replaced | None:
+    """What a `replace_in_clan` grant sets the in-clan disciplines to, or None if the
+    sheet holds none, or holds one with `swap_in` whose detail names no swap yet.
+    Asked for every sheet a trial tries, so it looks only at the few grants of that
+    kind."""
     replacing = rule_set.remembered(
         ("replacing_in_clan",),
         lambda: tuple(g for g in rule_set.grants if g.kind == "replace_in_clan"),
@@ -607,8 +654,21 @@ def in_clan_replaced(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list
             if holds_source(trait, grant.source) and (
                 grant.when is None or matches(grant.when, sheet, trait)
             ):
-                return list(grant.target["names"])
+                if grant.target.get("swap_in"):
+                    names = in_clan_swaps(grant, rule_set).get(trait.detail.strip())
+                    if names is None:
+                        continue
+                else:
+                    names = tuple(grant.target["names"])
+                return Replaced(names, trait.name, grant.page)
     return None
+
+
+def in_clan_replaced(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[str] | None:
+    """The in-clan disciplines a `replace_in_clan` grant sets in place of the clan's,
+    or None if the sheet holds none (in_clan_replacing)."""
+    found = in_clan_replacing(rule_set, sheet)
+    return list(found.names) if found is not None else None
 
 
 def matching(
@@ -674,8 +734,10 @@ def validate_grant(
     if grant.kind == "replace_in_clan":
         # The names are disciplines to be in-clan, which the catalogue may lack
         # (the Graveborn path of Blight of the Ever-Hungry).
-        if not names:
-            raise ValueError(f"grant {grant.key} must name the in-clan disciplines")
+        if not names and not grant.target.get("swap_in"):
+            raise ValueError(
+                f"grant {grant.key} must name the in-clan disciplines, or the one to swap in"
+            )
         return
     if grant.target.get("name"):
         names.append(grant.target["name"])

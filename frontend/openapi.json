@@ -29016,6 +29016,45 @@
         "title": "InCharacterOut",
         "type": "object"
       },
+      "InClanOut": {
+        "description": "The clan's in-clan disciplines as they are for the character (horatio.rules.splats.\nown_in_clan): the clan's, or those a merit sets in their place, with that merit and\nits page (Infernal Acolyte, Vol. 2 Issue 1, p. 46).",
+        "properties": {
+          "disciplines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Disciplines",
+            "type": "array"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "disciplines"
+        ],
+        "title": "InClanOut",
+        "type": "object"
+      },
       "IncentiveOut": {
         "description": "The New Character Incentive in figures (p. 349): the starting XP, the most XP a\ncharacter could have earned here, a quarter of it, and the two together.",
         "properties": {
@@ -41716,6 +41755,28 @@
             ],
             "title": "In Clan"
           },
+          "in_clan_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Clan From"
+          },
+          "in_clan_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Clan Page"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -53687,6 +53748,16 @@
               }
             ],
             "title": "Home Troupe Id"
+          },
+          "in_clan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InClanOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "title": "Kind",

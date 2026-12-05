@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, creatingVampire, tapMid, CAITIFF_THREE, ATTRIBUTES_AND_FOCUSES, choiceIn, choosePick, choosePicks, openSlot, pickedAt, slotsAt, goToStep, inSteps, aboutChoice, chooseIn } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, makeChanges, creatingVampire, tapMid, CAITIFF_THREE, ATTRIBUTES_AND_FOCUSES, choiceIn, choosePick, choosePicks, openSlot, pickedAt, slotsAt, goToStep, inSteps, aboutChoice, chooseIn } from "./support";
 
 /** The creation wizard's in-clan disciplines: Caitiff, Vestiges of Greatness and the merits that change them. */
 
@@ -403,6 +403,59 @@ test("an Angelis Ater chooses its third in-clan discipline on Disciplines, place
   await p.getByRole("button", { name: "Finish creation" }).click();
   await p.getByRole("button", { name: "Yes, finish creation" }).click();
   await expect(p.getByRole("heading", { name: "Experience" })).toBeVisible();
+});
+
+test("an Infernal Acolyte names its old clan on Concept, starts on the swapped disciplines and buys them in-clan later (#1225)", async ({ browser }) => {
+  const { page: p } = await person(browser, "infernal-acolyte");
+  const id = await creatingVampire(p, "Ashur Reborn", "Baali", [], {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Resources", 2], ["Generation", 1]],
+  });
+  await p.goto(`/characters/${id}/create/concept`);
+  await expect(p.getByText("In-clan now: Daimoinon, Obfuscate and Presence.")).toBeVisible();
+
+  // Taken on Concept with the old clan and the discipline that became Daimoinon (Vol. 2 Issue 1, p. 46).
+  await p.getByText("Optional: in-clan disciplines from merits (costs merit points)").click();
+  const fromMerits = p.getByRole("region", { name: "From merits" });
+  await fromMerits.getByLabel("Infernal Acolyte: which?").selectOption("Brujah, Celerity becomes Daimoinon");
+  await fromMerits.getByRole("switch", { name: /^Infernal Acolyte/ }).check();
+  await expect(fromMerits.getByText(": Brujah, Celerity becomes Daimoinon")).toBeVisible();
+  await expect(p.getByText("In-clan now: Daimoinon, Potence and Presence.")).toBeVisible();
+  await p.screenshot(shots("infernal-acolyte-concept"));
+
+  // The starting picks go on the new in-clan three.
+  await p.goto(`/characters/${id}/create/disciplines`);
+  await expect(p.getByRole("heading", { name: "Disciplines", exact: true })).toBeVisible();
+  await choosePicks(p, "Disciplines", [["Potence", 2], ["Daimoinon", 1], ["Presence", 1]]);
+  await p.getByRole("button", { name: "Save and continue" }).click();
+  await expect(p.getByRole("heading", { name: "Merits & flaws", exact: true })).toBeVisible({ timeout: 15_000 });
+  await goToStep(p, /Review/);
+  await expect(p.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
+  await expect(p.getByRole("region", { name: "Still to settle" })).toHaveCount(0);
+  await p.getByRole("button", { name: "Finish creation" }).click();
+  await p.getByRole("button", { name: "Yes, finish creation" }).click();
+  await expect(p.getByRole("heading", { name: "Experience" })).toBeVisible();
+
+  // The sheet's clan says which are in-clan, and why.
+  const added = await p.request.post(`/api/characters/${id}/xp/self-entered`, { headers: { "X-Horatio": "1" }, data: { amount: 30, reason: "Played elsewhere" } });
+  expect(added.status(), await added.text()).toBeLessThan(300);
+  const swapped = "In-clan disciplines: Daimoinon, Potence, Presence (Infernal Acolyte, Vol. 2 Issue 1, p. 46).";
+  await p.goto(`/characters/${id}`);
+  await p.getByRole("button", { name: "About Baali" }).click();
+  await expect(p.getByText(swapped)).toBeVisible();
+  await p.keyboard.press("Escape");
+
+  // A later purchase: Potence at the in-clan price, 3 XP a dot times the new rating.
+  await makeChanges(p);
+  await p.getByRole("button", { name: "Raise Potence" }).click();
+  await expect(p.getByRole("list", { name: "Changes in the cart" }).getByRole("listitem").filter({ hasText: "Potence 2 → 3" })).toContainText("9 XP");
+  await p.getByRole("button", { name: "Spend XP" }).click();
+  await expect(p.getByText("Spent 9 XP.")).toBeVisible();
+
+  // The Play View says the same.
+  await p.goto(`/play/characters/${id}?tab=sheet`);
+  await p.getByRole("button", { name: "About Baali" }).click();
+  await expect(p.getByText(swapped)).toBeVisible();
 });
 
 test("Inept lets the player choose the discipline that loses its free dot, from the Disciplines step", async ({ browser }) => {
