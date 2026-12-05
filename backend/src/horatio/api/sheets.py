@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from horatio import (
     audit,
+    catch_up_xp,
     free_changes,
     free_choices,
     house_traits,
@@ -183,6 +184,9 @@ class XpSummary(BaseModel):
     debt: int = 0
     # Creation XP that would be lost if a first home troupe accepted it now.
     unbanked: int = 0
+    # Its home troupe gives it catch-up XP on each award, being well below the XP
+    # ceiling (horatio.catch_up_xp); None when it isn't catching up.
+    catching_up: catch_up_xp.CatchingUp | None = None
 
 
 class ApprovalOut(BaseModel):
@@ -653,6 +657,7 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
             lost=lost,
             debt=xp_debt.owed(earned - spent - lost),
             unbanked=unbanked_xp(db, character) if character.kind == "pc" else 0,
+            catching_up=catch_up_xp.catching_up(db, character),
         ),
         # A drink reported shows on the Bonds card, to those who may know of it.
         pending_approvals=[approval_out(a) for a in pending if a.kind != "bond_drink"],

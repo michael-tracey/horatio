@@ -28,6 +28,7 @@ class Troupe(Imported, Record):
         CheckConstraint(
             "diablerie_flaws in ('leave', 'remove', 'keep_xp')", name="diablerie_flaws"
         ),
+        CheckConstraint("catch_up_extra in ('plus', 'double')", name="catch_up_extra"),
         CheckConstraint("status_by in ('players', 'staff')", name="status_by"),
         CheckConstraint("titles_by in ('players', 'staff')", name="titles_by"),
         CheckConstraint("badge_status in ('all', 'negative', 'none')", name="badge_status"),
@@ -78,6 +79,14 @@ class Troupe(Imported, Record):
     # built for it starts with the starting XP and a quarter of the XP a character could
     # have earned here, rather than at the XP floor (horatio.xp_range.new_character_xp).
     new_character_incentive: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Catch-up XP (horatio.catch_up_xp, #1235): a character more than `catch_up_gap` XP
+    # below the troupe's XP ceiling gets extra XP on each award, until it is within the
+    # gap: `catch_up_plus` more ("plus"), or as much again ("double"). Off unless
+    # switched on.
+    catch_up_xp: Mapped[bool] = mapped_column(default=False, server_default="false")
+    catch_up_gap: Mapped[int] = mapped_column(default=30, server_default="30")
+    catch_up_extra: Mapped[str] = mapped_column(default="plus", server_default="plus")
+    catch_up_plus: Mapped[int] = mapped_column(default=2, server_default="2")
     # House rule: the blood characters start a game with (no more than their
     # generation's most). None starts them full.
     starting_blood: Mapped[int | None]
@@ -427,6 +436,8 @@ class GameXpAward(Record):
     )
     # What the monthly cap held back.
     capped: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Catch-up XP given with it (horatio.catch_up_xp), its own XP entry.
+    catch_up: Mapped[int] = mapped_column(default=0, server_default="0")
     # A figure staff set by hand, and why.
     override: Mapped[int | None]
     override_reason: Mapped[str] = mapped_column(default="", server_default="")

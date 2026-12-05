@@ -3317,6 +3317,88 @@ test("staff set a tapering game XP chart and award a game by it, with an absente
   await expect(player.page.getByRole("cell", { name: /: attended, 201–300 band, Helped \+1/ })).toBeVisible();
 });
 
+test("staff switch on catch-up XP and award a game: a new character well below the ceiling gets the extra, an older one doesn't (#1235)", async ({ browser }) => {
+  const custodian = await person(browser, "catchup-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "catchup-lead");
+  const player = await person(browser, "catchup-player");
+  const troupeName = `Laggards of Ludlow ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const start = new Date(Date.now() - 60 * 60_000);
+  const { id: gameId } = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 5 * 60 * 60_000).toISOString() });
+  // Rowena is new, with her 30 starting XP; Godric has played for years, with 60 more.
+  const picks: Record<string, [string, number][]> = {
+    attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
+    focus_physicals: [["Strength", 1]],
+    focus_mentals: [["Wits", 1]],
+    focus_socials: [["Charisma", 1]],
+    skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]],
+    backgrounds: [["Fame", 3], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  };
+  const homed = async (name: string) => {
+    const { id } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name });
+    await send(player.page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
+    for (const [category, list] of Object.entries(picks))
+      await send(player.page, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating]) => ({ name: n, rating })) });
+    await send(player.page, "POST", `/api/characters/${id}/creation/complete`);
+    const asked = await send(player.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    await send(lead.page, "POST", `/api/troupes/${troupeId}/games/${gameId}/attendance`, { character_id: id });
+    return id as string;
+  };
+  const rowena = await homed("Rowena");
+  const godric = await homed("Godric");
+  await send(lead.page, "POST", `/api/characters/${godric}/xp`, { amount: 60, reason: "Games before Horatio" });
+  await send(lead.page, "PUT", `/api/troupes/${troupeId}/xp-range`, { ceiling: 100, reason: "Chronicle began in 2019" });
+
+  // The lead switches catch-up XP on, beside the floor and ceiling: 2 XP more, more than 20 below.
+  const l = lead.page;
+  await settingsPart(l, troupeId, "xp");
+  const card = l.getByRole("region", { name: "Catch-up XP" });
+  await expect(card.getByText("Off", { exact: true })).toBeVisible();
+  await card.getByRole("checkbox", { name: /Give catch-up XP/ }).check();
+  await card.getByLabel("Gap below the ceiling").fill("20");
+  await expect(card.getByText("2 XP more with each award, for a character more than 20 XP below the XP ceiling, until it is within 20.")).toBeVisible();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(l.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(card.getByText("On", { exact: true })).toBeVisible();
+
+  // At the game, the award's 8 raise the ceiling to 108: Rowena, 38 after it, gets 2 more; Godric, at 98, is within 20.
+  await l.goto(`/troupes/${troupeId}/games/${gameId}`);
+  await expect(l.getByRole("heading", { name: "Game night" })).toBeVisible();
+  await expect(l.getByText("Catch-up XP: Rowena 2. A character more than 20 XP below the ceiling gets 2 XP more, as an entry of its own, until it is within 20.")).toBeVisible();
+  await l.getByRole("button", { name: "Award…" }).click();
+  await expect(l.getByRole("status").filter({ hasText: "Catch-up XP: Rowena 2." })).toBeVisible();
+  await l.getByRole("button", { name: "Yes, award 8 XP to 2 characters" }).click();
+  // Godric's 60 were given this month, so the book's monthly figure warns of him; catch-up XP doesn't count towards it.
+  await expect(l.getByText("Awarded 8 XP to 2 characters. Godric now has more than 10 this month. Catch-up XP: Rowena 2.")).toBeVisible();
+  const got = l.getByRole("list", { name: "What each character got" });
+  await expect(got.getByRole("listitem").filter({ hasText: "Rowena" })).toContainText("+2 catch-up");
+  await expect(got.getByRole("listitem").filter({ hasText: "Godric" })).not.toContainText("catch-up");
+
+  // Rowena's history has it as its own entry, after the award, and her sheet says she is catching up.
+  const p = player.page;
+  await p.goto(`/characters/${rowena}`);
+  await expect(p.getByText("Catching up: 68 XP below the home troupe's XP ceiling of 108.", { exact: false })).toBeVisible();
+  await characterTab(p, "Experience");
+  await expect(p.getByRole("cell", { name: /^Catch-up XP: Game, / })).toBeVisible();
+  await p.goto(`/characters/${godric}`);
+  await expect(p.getByRole("heading", { name: "Experience" })).toBeVisible();
+  await expect(p.getByText(/^Catching up:/)).toHaveCount(0);
+  await characterTab(p, "Experience");
+  await expect(p.getByRole("cell", { name: /^Game, / })).toBeVisible();
+  await expect(p.getByRole("cell", { name: /^Catch-up XP/ })).toHaveCount(0);
+});
+
 test("a troupe's public page asks a newcomer to make an account, which brings them on to build a character for it", async ({ browser }) => {
   const custodian = await person(browser, "joinlink-cust");
   makeCustodian(custodian.email);

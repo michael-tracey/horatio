@@ -121,6 +121,12 @@ export const SETTINGS = {
     "The ceiling is the most XP a character here could have by now: the starting XP, every game's XP and every downtime's XP. The floor leaves out the downtimes. New characters built for this troupe start at the floor.",
     "xp",
   ),
+  catchUpXp: card(
+    "catchUpXp",
+    "Catch-up XP",
+    "Extra XP on each award for a character well below the XP ceiling, until it is within the gap you set: a set amount more or double. It comes with a game's XP, Award XP and a downtime's XP for completing it, as its own entry, never with a correction. Off unless switched on.",
+    "xp",
+  ),
   gameXp: card(
     "gameXp",
     "Game XP chart",

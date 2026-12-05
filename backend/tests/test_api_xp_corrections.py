@@ -66,6 +66,7 @@ def test_a_correction_leaves_the_award_and_adds_the_difference(
         "spent": 0,
         "lost": 0,
         "unbanked": 0,
+        "catching_up": None,
         "debt": 0,
     }
     lines = history(troupe.player, homed)

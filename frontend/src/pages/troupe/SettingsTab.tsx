@@ -16,6 +16,7 @@ import { FeedingSetting } from "./FeedingSetting";
 import { FeedingTerritories } from "./FeedingTerritories";
 import { GameXpCard } from "./GameXpSettings";
 import { NewCharacterIncentive } from "./NewCharacterIncentive";
+import { CatchUpXp } from "./CatchUpXp";
 import { SettingStyle } from "./SettingStyle";
 import { ExperienceDefaults, StartingBlood } from "./StartingSection";
 import { FeaturesList } from "./FeaturesList";
@@ -92,6 +93,7 @@ export function SettingsTab({ troupe, canEdit }: { troupe: TroupeOut; canEdit: b
                   </Link>
                 }
               />
+              <CatchUpXp troupeId={troupe.id} canEdit={canEdit} />
               <GameXpCard troupeId={troupe.id} canEdit={canEdit} sessionXp={troupe.session_xp} />
               <NewCharacterIncentive troupeId={troupe.id} canEdit={canEdit} />
             </Part>

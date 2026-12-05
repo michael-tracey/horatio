@@ -48,6 +48,7 @@ from horatio import (
     book_traits,
     boon_standings,
     boons,
+    catch_up_xp,
     clan_weaknesses,
     downtimes,
     feeding,
@@ -595,6 +596,26 @@ SETTINGS: dict[str, Setting] = {
         Setting("downtime_xp", "xp", "Downtime XP", Annotated[int, Field(ge=0, le=100)]),
         Setting("starting_xp", "xp", "Starting XP", Annotated[int, Field(ge=0, le=10000)]),
         Setting("new_character_incentive", "xp", "New Character Incentive", bool, on_off),
+        Setting("catch_up_xp", "xp", "Catch-up XP", bool, on_off),
+        Setting(
+            "catch_up_gap",
+            "xp",
+            "Catch-up XP: gap below the ceiling",
+            Annotated[int, Field(ge=1, le=10_000)],
+        ),
+        Setting(
+            "catch_up_extra",
+            "xp",
+            "Catch-up XP: extra",
+            catch_up_xp.Extra,
+            chosen({"plus": "A set amount more", "double": "Double"}),
+        ),
+        Setting(
+            "catch_up_plus",
+            "xp",
+            "Catch-up XP: XP more with each award",
+            Annotated[int, Field(ge=1, le=100)],
+        ),
         Setting("game_xp", "xp", "Game XP", dict[str, JsonValue], game_xp_words),
         Setting(
             "status_by",
@@ -2547,6 +2568,18 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             play_tabs.set_tabs_off(db, user, troupe, values["play_tabs_off"])
         if touched("game_xp"):
             game_xp.save(db, user, troupe, game_xp.GameXpSettings.model_validate(values["game_xp"]))
+        if touched("catch_up_xp", "catch_up_gap", "catch_up_extra", "catch_up_plus"):
+            catch_up_xp.set_setting(
+                db,
+                user,
+                troupe,
+                catch_up_xp.CatchUp(
+                    on=now("catch_up_xp"),
+                    gap=now("catch_up_gap"),
+                    extra=now("catch_up_extra"),
+                    plus=now("catch_up_plus"),
+                ),
+            )
         if touched("one_holder_titles"):
             # The rule sets' titles only: the troupe's own aren't carried.
             troupe.one_holder_titles = titles.offices(db, values["one_holder_titles"])

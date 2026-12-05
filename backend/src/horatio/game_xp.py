@@ -29,6 +29,12 @@ Staff can set any one character's figure by hand, with a reason. Each award is i
 own XP entry, its reason naming the attendance kind and band, and a GameXpAward
 keeps the working: the figure, the adjustments ticked, what the cap held back.
 
+Where the troupe gives catch-up XP (horatio.catch_up_xp, #1235), a character well below
+the XP ceiling gets it on top, its own entry, worked out last: from what the character
+gets after the chart, the adjustments, the monthly cap or a figure set by hand. The
+monthly cap doesn't hold it back (it isn't XP earned in play); the gap below the ceiling
+does, the ceiling raised first by what the game adds to it.
+
 The troupe's XP floor and ceiling (horatio.xp_range) rise by the game's XP for a
 character at the floor: the chart's attended figure for the band of the floor's
 earned XP (the floor less the starting XP), capped in "cap" mode against the game
@@ -46,7 +52,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, checkin, sheets, troupe_zones, xp_range
+from horatio import audit, catch_up_xp, checkin, sheets, troupe_zones, xp_range
 from horatio.models import (
     Character,
     DowntimeCycle,
@@ -278,6 +284,8 @@ class Line:
     figure: int | None
     # How often each adjustment has been ticked for it this calendar month, by key.
     used: dict[str, int] = field(default_factory=dict)
+    # The XP it has been given, as the ceiling counts it (horatio.xp_range.given_xp).
+    given: int = 0
 
 
 def band_of(found: GameXpSettings, earned: int) -> tuple[str, Band] | None:
@@ -312,6 +320,7 @@ def lines(db: Session, troupe: Troupe, present: Sequence[tuple[Character, str]])
     earned = checkin.earned(db, ids)
     month = checkin.earned_this_month(db, ids, troupe)
     used = used_this_month(db, troupe, ids)
+    given = xp_range.given_of(db, ids)
     out: list[Line] = []
     for character, kind in present:
         band = band_of(found, earned[character.id])
@@ -326,6 +335,7 @@ def lines(db: Session, troupe: Troupe, present: Sequence[tuple[Character, str]])
                 if band
                 else None,
                 used=used.get(character.id, {}),
+                given=given[character.id],
             )
         )
     return out
@@ -350,6 +360,10 @@ class Given:
     override_reason: str
     amount: int
     reason: str
+    # The note staff gave, which a catch-up entry's reason follows.
+    note: str = ""
+    # Catch-up XP on top of `amount`, its own entry (`with_catch_up`).
+    catch_up: int = 0
 
 
 def work_out(
@@ -422,17 +436,31 @@ def work_out(
         override_reason=override_reason,
         amount=amount,
         reason=text[:500],
+        note=reason,
     )
 
 
+def with_catch_up(db: Session, troupe: Troupe, given: Sequence[Given], range_xp: int) -> None:
+    """Each character's catch-up XP, from what it gets once its award is worked out. The
+    ceiling is raised first by `range_xp`, what the game adds to the floor and ceiling."""
+    found = catch_up_xp.setting(troupe)
+    if not found.on:
+        return
+    ceiling = xp_range.award_ceiling(db, troupe, range_xp)
+    for g in given:
+        g.catch_up = catch_up_xp.extra(found, g.line.given, g.amount, ceiling)
+
+
 def give(db: Session, staff: User, game: ScheduledGame, given: Sequence[Given]) -> None:
-    """Each character its own XP entry, and the working kept beside it."""
+    """Each character its own XP entry, and the working kept beside it, then any
+    catch-up XP, an entry of its own."""
     for g in given:
         entry = (
             sheets.award_xp(db, staff, g.line.character, g.amount, g.reason)
             if g.amount > 0
             else None
         )
+        catch_up_xp.give(db, staff, g.line.character, g.catch_up, g.note)
         db.add(
             GameXpAward(
                 game_id=game.id,
@@ -442,6 +470,7 @@ def give(db: Session, staff: User, game: ScheduledGame, given: Sequence[Given]) 
                 figure=g.figure,
                 adjustments=[{"key": a.key, "name": a.name, "amount": a.amount} for a in g.ticked],
                 capped=g.capped,
+                catch_up=g.catch_up,
                 override=g.override,
                 override_reason=g.override_reason,
                 amount=g.amount,

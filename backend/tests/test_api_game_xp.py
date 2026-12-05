@@ -108,7 +108,13 @@ def test_with_nothing_set_a_game_is_awarded_as_before(troupe: Troupe, session: S
 
     done = award(troupe, tonight, amount=4, reason="Game, 1 November")
 
-    assert done == {"characters": 1, "total": 4, "past_monthly": ["Agnes"], "capped": []}
+    assert done == {
+        "characters": 1,
+        "total": 4,
+        "past_monthly": ["Agnes"],
+        "capped": [],
+        "caught_up": [],
+    }
     # The reason is the note as given, with nothing added.
     assert history(troupe.player, agnes) == [("Game, 1 November", 4)]
     after = xp_range.figures(session, record(troupe))
@@ -324,7 +330,13 @@ def test_a_character_at_the_cap_gets_nothing_and_no_entry(troupe: Troupe, sessio
     for c in (agnes, beatrix):
         check_in(troupe.assistant, troupe, tonight, c)
     done = award(troupe, tonight, amount=4)
-    assert done == {"characters": 1, "total": 4, "past_monthly": [], "capped": ["Agnes"]}
+    assert done == {
+        "characters": 1,
+        "total": 4,
+        "past_monthly": [],
+        "capped": ["Agnes"],
+        "caught_up": [],
+    }
     assert history(troupe.player, agnes) == []
     given = {
         g["character_name"]: (g["amount"], g["capped"]) for g in night(troupe, tonight)["given"]

@@ -1,6 +1,7 @@
 """Awarding a game's XP to a troupe's characters at once (issue #55): everyone gets
 a set amount, raised or lowered per character, with one note as the reason. No
-character's award takes it past the troupe's XP ceiling (issue #1236)."""
+character's award takes it past the troupe's XP ceiling (issue #1236), and one well
+below it gets catch-up XP too, where the troupe gives it (issue #1235)."""
 
 import uuid
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from horatio import sheets, xp_range
+from horatio import catch_up_xp, sheets, xp_range
 from horatio.api.downtimes import staff_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
@@ -32,6 +33,8 @@ class AwardsOut(BaseModel):
     # The troupe's XP ceiling now, before any game XP the award adds to it; None when
     # the troupe has set none, so nothing is capped.
     ceiling: int | None
+    # The troupe's catch-up XP (horatio.catch_up_xp), when it gives it; None when off.
+    catch_up: catch_up_xp.CatchUp | None = None
 
 
 class CharacterAward(BaseModel):
@@ -58,6 +61,13 @@ class HeldBack(BaseModel):
     held_back: int
 
 
+class CaughtUp(BaseModel):
+    character_id: uuid.UUID
+    character_name: str
+    # The catch-up XP it got, an entry of its own.
+    amount: int
+
+
 class BulkAwarded(BaseModel):
     characters: int
     total: int
@@ -66,6 +76,9 @@ class BulkAwarded(BaseModel):
     held_back: int
     # Each character the ceiling held something back from.
     held: list[HeldBack]
+    # Each character that got catch-up XP, and the catch-up XP in all (not in `total`).
+    caught_up: list[CaughtUp] = []
+    catch_up: int = 0
 
 
 def awardable(db: DbSession, troupe_id: uuid.UUID) -> list[tuple[Character, User]]:
@@ -100,6 +113,7 @@ def characters_to_award(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) 
             for c, u in found
         ],
         ceiling=xp_range.award_ceiling(db, troupe),
+        catch_up=catch_up_xp.setting(troupe) if troupe.catch_up_xp else None,
     )
 
 
@@ -108,7 +122,8 @@ def award_all(
     troupe_id: uuid.UUID, body: BulkAward, db: DbSession, user: CurrentUser
 ) -> BulkAwarded:
     """Each character an ordinary award entry, all together or none at all, each held
-    to the ceiling."""
+    to the ceiling; then any catch-up XP, its own entry, which stops at the gap below
+    the ceiling, so the cap still holds."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.AWARD_XP)
     reason = body.reason.strip()
     if not reason:
@@ -141,10 +156,17 @@ def award_all(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Everyone is at the XP ceiling of {ceiling}, so nobody would get any XP.",
         )
+    catching_up = catch_up_xp.setting(troupe)
+    caught_up: list[CaughtUp] = []
     for character, c in capped:
         if c.amount > 0:
             sheets.award_xp(
                 db, user, character, c.amount, xp_range.capped_reason(reason, c, ceiling)
+            )
+        extra = catch_up_xp.extra(catching_up, given[character.id], c.amount, ceiling)
+        if catch_up_xp.give(db, user, character, extra, reason):
+            caught_up.append(
+                CaughtUp(character_id=character.id, character_name=character.name, amount=extra)
             )
     # Only the floor and ceiling: this award isn't tied to a game, so Out of Code
     # doesn't count one (horatio.location_quests counts a scheduled game's award).
@@ -167,4 +189,6 @@ def award_all(
         ceiling=ceiling,
         held_back=sum(h.held_back for h in held),
         held=held,
+        caught_up=caught_up,
+        catch_up=sum(c.amount for c in caught_up),
     )

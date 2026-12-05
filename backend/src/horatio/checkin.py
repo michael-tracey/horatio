@@ -41,6 +41,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from horatio import (
     audit,
+    catch_up_xp,
     free_changes,
     item_expiry,
     play,
@@ -73,9 +74,10 @@ NOT_OPEN_YET = (
 GAME_XP = (3, 5)
 MONTHLY_XP = 10
 # Awards that are not XP earned in play: a new character's starting XP
-# (horatio.sheets.start_character), and the top-up and extra a troupe gives on
-# joining (horatio.xp_range.top_up, give_extra). Matched by how their reasons start.
-NOT_EARNED = ("Starting experience", "Top-up to ", "Extra XP on joining ")
+# (horatio.sheets.start_character), the top-up and extra a troupe gives on joining
+# (horatio.xp_range.top_up, give_extra), and catch-up XP (horatio.catch_up_xp).
+# Matched by how their reasons start.
+NOT_EARNED = ("Starting experience", "Top-up to ", "Extra XP on joining ", catch_up_xp.REASON)
 # Attendance that was being there: not an absentee game (horatio.game_xp).
 ATTENDED = GameAttendance.kind == "attended"
 
@@ -321,21 +323,26 @@ def earned(
     db: Session, character_ids: Iterable[uuid.UUID], *within: ColumnElement[bool]
 ) -> dict[uuid.UUID, int]:
     """XP each character has been awarded, in all or `within` a time (`in_month`),
-    corrections included. Starting XP and what joining a troupe gave are left out, as
-    they were not earned in play. A game XP chart's bands count it in all
-    (horatio.game_xp). A correction to a purchase takes back XP a flaw gave (a diablerie
-    removing one), which was never awarded, so it is left out, as in
-    horatio.xp_range.given_xp."""
+    corrections included. Starting XP, what joining a troupe gave and catch-up XP are
+    left out, as they were not earned in play, and so are corrections to them. A game
+    XP chart's bands count it in all (horatio.game_xp). A correction to a purchase
+    takes back XP a flaw gave (a diablerie removing one), which was never awarded, so it
+    is left out, as in horatio.xp_range.given_xp."""
     ids = list(character_ids)
     if not ids:
         return {}
-    purchases = select(XpEntry.id).where(XpEntry.kind == "purchase")
+    left_out = select(XpEntry.id).where(
+        or_(
+            XpEntry.kind == "purchase",
+            *(XpEntry.reason.startswith(start, autoescape=True) for start in NOT_EARNED),
+        )
+    )
     rows = db.execute(
         select(XpEntry.character_id, func.sum(XpEntry.amount))
         .where(
             XpEntry.character_id.in_(ids),
             XpEntry.kind.in_(("award", "correction")),
-            XpEntry.corrects_id.is_(None) | XpEntry.corrects_id.not_in(purchases),
+            XpEntry.corrects_id.is_(None) | XpEntry.corrects_id.not_in(left_out),
             *within,
             *(~XpEntry.reason.startswith(start, autoescape=True) for start in NOT_EARNED),
         )
