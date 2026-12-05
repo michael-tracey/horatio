@@ -318,6 +318,15 @@ def given_of(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID,
 # --- an award against the ceiling (issue #1236) --------------------------------------------
 
 
+def hold_awards(db: Session, troupe: Troupe) -> None:
+    """Hold the troupe's row until the commit, so two awards to its characters at once
+    (Award XP, a game's XP) are capped one after the other (#1280). Each read XP given
+    and this month's earned XP before the other was saved, so both could pass the
+    ceiling or the monthly cap. FOR NO KEY UPDATE, so rows that only name the troupe
+    are still added meanwhile."""
+    db.execute(select(Troupe.id).where(Troupe.id == troupe.id).with_for_update(key_share=True))
+
+
 def award_ceiling(db: Session, troupe: Troupe, game_xp: int = 0) -> int | None:
     """The ceiling an award to the troupe's characters is capped at: the troupe's, raised
     first by any game XP the same award adds to it. None when nothing has ever added to
