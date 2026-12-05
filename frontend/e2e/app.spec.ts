@@ -116,6 +116,67 @@ test("signed out, the header offers Sign in and Create account, and an address t
   await expect(p).toHaveURL(/\/troupes$/);
 });
 
+test("on a computer the sign-in pages have the logo beside the card, the card in sight without scrolling; a phone keeps one column (#1247)", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  // Discord set up, as on the live site: its button makes the card its tallest.
+  await page.route("**/api/auth/discord", (route) => route.fulfill({ json: { available: true } }));
+  const logo = page.locator(".flickering-logo");
+  const card = (title: string) => page.locator("main section").filter({ has: page.getByRole("heading", { name: title, level: 2 }) });
+  const box = async (l: typeof logo) => (await l.boundingBox())!;
+  const signIn = card("Sign in");
+  const signUp = card("Create an account");
+
+  if (test.info().project.name === "phone") {
+    // As before: the logo, then the card under it.
+    await page.goto("/sign-in");
+    await expect(signIn.getByRole("button", { name: "Sign in with Discord" })).toBeVisible();
+    const [l, c] = [await box(logo), await box(signIn)];
+    expect(l.y + l.height).toBeLessThanOrEqual(c.y);
+    expect(l.x).toBeGreaterThan(c.x);
+    return;
+  }
+
+  for (const [width, height] of [
+    [1280, 800],
+    [1440, 900],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/sign-in");
+    await expect(page.getByRole("heading", { name: "Horatio", level: 1 })).toBeVisible();
+    await expect(signIn.getByRole("button", { name: "Sign in with Discord" })).toBeVisible();
+    // The whole card, down to its passkey and Discord buttons, with nothing scrolled.
+    for (const name of ["Sign in", "Sign in with a passkey", "Sign in with Discord"]) await expect(signIn.getByRole("button", { name, exact: true }), `${name} at ${width}×${height}`).toBeInViewport({ ratio: 1 });
+    let [l, c] = [await box(logo), await box(signIn)];
+    expect(c.y + c.height, `the card's foot at ${width}×${height}`).toBeLessThanOrEqual(height);
+    expect(l.x + l.width, `the logo is left of the card at ${width}×${height}`).toBeLessThan(c.x);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // The longer card may run past the fold, but its first fields are in sight.
+    await page.goto("/sign-up");
+    await expect(signUp.getByRole("button", { name: "Sign up with Discord" })).toBeVisible();
+    for (const label of ["Your name", "Handle", "Email"]) await expect(signUp.getByLabel(label), `${label} at ${width}×${height}`).toBeInViewport({ ratio: 1 });
+    [l, c] = [await box(logo), await box(signUp)];
+    expect(l.x + l.width).toBeLessThan(c.x);
+  }
+
+  // From the top bar, the keyboard goes on into the card, as before.
+  await page.goto("/sign-in");
+  await page.getByRole("banner").getByRole("link", { name: "Create account", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(signIn.getByLabel("Email or handle")).toBeFocused();
+
+  // Large text at the narrowest: still two columns, inside the window.
+  await page.goto("/sign-in");
+  await expect(signIn.getByRole("button", { name: "Sign in with Discord" })).toBeVisible();
+  await page.evaluate(() => (document.documentElement.style.fontSize = "115%"));
+  const [l, c] = [await box(logo), await box(signIn)];
+  expect(l.x + l.width).toBeLessThan(c.x);
+  expect(c.x + c.width).toBeLessThanOrEqual(1024);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
+  await expect(signIn.getByRole("button", { name: "Sign in", exact: true })).toBeInViewport({ ratio: 1 });
+  await page.screenshot(shots("sign-in-beside"));
+});
+
 test("signed out, / is the landing page, with an article and a public troupe; signing in goes on to Characters as before (#1164)", async ({ browser }) => {
   const lead = await person(browser, "landing-lead");
   makeCustodian(lead.email);
