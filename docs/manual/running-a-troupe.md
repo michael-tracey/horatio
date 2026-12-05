@@ -1044,6 +1044,8 @@ If the backstory settings coming in need questions this troupe doesn't have, the
 
 Each approval says what was asked and when, with **Open sheet**. Add a **Note to the player** if you like, then **Approve** or **Decline**. The player sees the player's side in [Players](players.md#spending-xp).
 
+**Derangement flaws to check**, at the top of **To decide** when there are any, lists the troupe's Malkavians and Ravnos whose Derangement flaw may really be their clan weakness's derangement. That one is named with the clan and gives no flaw XP (MET: VTM pp. 57, 76), so a Derangement flaw that is the same one gave XP it shouldn't have. A character is listed while their clan's derangement isn't named yet (they were finished before Horatio asked for it), or while a Derangement flaw is named the same. Each shows the flaw and what was named with the clan; open the sheet to settle it with the player.
+
 ### Being built
 
 **Approvals › Being built**, the second part of Approvals, lists the characters players are building to this troupe's rules that haven't asked to make it home yet, newest change first, with a count on the part. Each shows its player, its clan and sect once chosen, and whether it's **In creation** (with the picks still to place) or **Finished, not yet submitted**. It also lists the rules Finish creation would refuse it on as it stands. **Read the sheet** opens the sheet to read and print; you can't change it or open its Play View. Once its player asks to join, it leaves this list for **To decide**.
@@ -1225,6 +1227,8 @@ The **Participants** tab shows each character, its player, where its downtime st
 > **If your troupe uses this:** the Feeding tab shows while the troupe tracks feeding.
 
 The **Feeding** tab starts with **Feeding by clan**: how many feeding actions each clan needs this cycle, which you can change with a reason. The next cycle starts with these numbers. Each character's card shows what it put towards its feeding and Horatio's tally; you answer **Full Blood next game**, **Half Blood next game** or something else, with flavour or a fill table. With the Vol. 2 rules on, it also has the Resonance and Dyscrasia, **The Rack** (lay out cards, then change any), and the cycle's feeding territories and poaching.
+
+With the Rack, a feeding restriction is set on each character's card: the card numbers, by last digit, it may only or never take (Vol. 2, p. 301). A Ventrue's prey is such a restriction, about a fifth of the deck, and different for each Ventrue. The card flags a Ventrue with no feeding numbers it may only take yet, and two Ventrue whose numbers share a last digit, until you set or change them.
 
 A character holding Triumphant needs one feeding action fewer, and never poaches. A character using **Quick Hands, Quick Work** is marked on its card: it doesn't feed, and its results say it starts the next game at half Blood without your answering.
 
@@ -1408,6 +1412,8 @@ There are three ways:
 
 - **A game's XP**, from its night after check-in (see [Awarding a game's XP](#awarding-a-games-xp)).
 - **Game night › Award XP**, for the whole troupe at once without check-in: set what **Everyone gets**, raise or lower it per character with the arrows (0 for someone who missed it), write the **Note everyone gets**, and choose **Award…**. Tick **Also add to floor and ceiling** to raise them by the amount everyone gets.
+
+  No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling): one already at or above it gets nothing. With **Also add to floor and ceiling** ticked, the ceiling goes up first. Before you confirm, each character the ceiling holds back shows what it gets, such as *4 of 6: at the ceiling*, and the total held back is beside the sum. Afterwards Horatio says who was held back and by how much, and each such entry in the character's XP history says so after your note. A troupe that has never had a floor and ceiling (a chronicle that began before Horatio with nothing set) caps nothing, and the page says so: set them under Settings › XP first.
 - **Award XP…** on one character's ⋯ on the [Roster](#each-characters-actions).
 
 Completing a downtime gives the cycle's completion XP by itself, as the character submits.

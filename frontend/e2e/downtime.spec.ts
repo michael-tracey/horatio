@@ -229,6 +229,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // A game's XP for everyone at once, starting at the troupe's usual 8, under Games.
   await troupeTab(lead.page, "Award XP");
   await expect(lead.page.getByLabel("XP for Agnes", { exact: true })).toHaveValue("8");
+  // Nothing has added to Court of Ash's floor and ceiling yet, so nothing is capped (#1236).
+  await expect(lead.page.getByText("This troupe has set no XP ceiling, so nothing is capped.", { exact: false })).toBeVisible();
   await lead.page.getByRole("button", { name: "More XP for Agnes" }).click();
   await lead.page.getByLabel("Note everyone gets").fill("Game, 18 October");
   await lead.page.getByRole("button", { name: "Award…" }).click();
@@ -2685,4 +2687,64 @@ test("with the Rack, staff lay out the cycle's vessels and a player takes one in
   await b.goto(`/characters/${bram}/results`);
   await expect(b.getByText(new RegExp(`Feeding Card ${number}, `)).first()).toBeVisible();
   await expect(b.getByText("Full Blood next game.")).toBeVisible();
+});
+
+test("with the Rack, a Ventrue's feeding names her prey, and staff are told she has no feeding numbers until they give her some (#1218)", async ({ browser }) => {
+  const custodian = await person(browser, "larder-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "larder-lead");
+  const player = await person(browser, "larder-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Royal Larder ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", resonance: true, rack: true });
+  // Octavia, a Ventrue who named her prey with her clan.
+  const p = player.page;
+  const { id } = await send(p, "POST", "/api/characters", { splat: "vampire", name: "Octavia Rusu" });
+  await send(p, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Ventrue", detail: "night-shift nurses", rating: null });
+  const picks: Record<string, [string, number][]> = {
+    attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
+    focus_physicals: [["Strength", 1]],
+    focus_mentals: [["Wits", 1]],
+    focus_socials: [["Charisma", 1]],
+    skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]],
+    backgrounds: [["Fame", 3], ["Resources", 2], ["Generation", 1]],
+    disciplines: [["Dominate", 2], ["Fortitude", 1], ["Presence", 1]],
+  };
+  for (const [category, list] of Object.entries(picks))
+    await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating]) => ({ name: n, rating })) });
+  await send(p, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(l, "POST", `/api/approvals/${asked.id}/approve`);
+  const now = Date.now();
+  const cycle = await send(l, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Lean month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+
+  // Her downtime's Feeding section says what she feeds on (core p. 68).
+  await p.goto(`/characters/${id}/downtime`);
+  const feeding = p.locator("section").filter({ has: p.getByRole("heading", { name: "Feeding" }) });
+  await expect(feeding).toContainText("Ventrue weakness: you feed only on night-shift nurses;");
+
+  // Staff are told she has no feeding numbers yet, until they give her some (Vol. 2, p. 301).
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/feeding`);
+  const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Octavia Rusu" }) });
+  const flags = card.getByLabel("Octavia Rusu's feeding numbers to look at");
+  await expect(flags).toContainText("Ventrue weakness: Octavia Rusu has no feeding numbers yet.");
+  await card.getByText("Set a feeding restriction for Octavia Rusu").click();
+  await card.getByLabel("Restriction").selectOption("only");
+  await card.getByRole("group", { name: "Last digits" }).getByLabel("5", { exact: true }).check();
+  await card.getByRole("group", { name: "Last digits" }).getByLabel("9", { exact: true }).check();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.getByText("Feeding restriction: Only cards ending in 5 or 9")).toBeVisible();
+  await expect(flags).toHaveCount(0);
 });

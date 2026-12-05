@@ -116,15 +116,28 @@ class TemporaryDerangement(BaseModel):
     held: bool
 
 
+class WeaknessDerangement(BaseModel):
+    """A derangement a clan weakness gives, as named with the clan (issue #1218)."""
+
+    # "Phobia: water"; "" until it is named.
+    name: str
+    # "Malkavian weakness".
+    source: str
+
+
 class Derangements(Tracker):
     """Derangement traits and the derangements behind them, which Reset leaves as
     they are (horatio.play). The Play View shows them for a character with the
-    Derangement flaw or a temporary derangement held, and while any are marked."""
+    Derangement flaw, a clan weakness's derangement or a temporary derangement held,
+    and while any are marked."""
 
     # The fewest the character can have: 1 for a Malkavian.
     least: int
     # The Derangement flaws on the sheet, by their detail.
     flaws: list[str]
+    # Those its clan weaknesses give: the Malkavian's, the Ravnos's Compulsion. Sent
+    # while a switch lifts the weakness too; the Play View leaves them out then.
+    weakness: list[WeaknessDerangement] = []
     # Those added on the Play View, oldest first.
     temporary: list[TemporaryDerangement]
 
@@ -1048,6 +1061,10 @@ def play_view(db: Session, character: Character) -> PlayView:
             start=limits.derangements,
             least=limits.derangements_least,
             flaws=list(limits.flaws),
+            weakness=[
+                WeaknessDerangement(name=d.name, source=d.source)
+                for d in limits.weakness_derangements
+            ],
             temporary=[
                 TemporaryDerangement(
                     key=t.key, name=t.name, source=t.source, held=bool(state["held"].get(t.key))
@@ -1246,6 +1263,9 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
     if settle:
         db.commit()
     found.pools = bond_effects.with_penalties(found.pools, felt)
+    if found.without_weakness is not None:
+        lifted = found.without_weakness
+        lifted.pools = bond_effects.with_penalties(lifted.pools, felt)
     return PlayReference(
         **found.model_dump(),
         bonds=bond_effects.lines(felt),

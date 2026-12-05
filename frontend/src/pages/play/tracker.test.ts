@@ -35,7 +35,7 @@ function view(overrides: Partial<PlayView> = {}): PlayView {
     },
     morality: { name: "Humanity", value: 5, rating: 5 },
     beast: { value: 0, most: 5, start: 0 },
-    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], temporary: [] },
+    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], weakness: [], temporary: [] },
     expendables: [{ key: "trait:backgrounds/Herd/", name: "Herd", detail: "", group: "Backgrounds", uses: 2, left: 2, counter_id: null, owed: 0 }],
     equipment: [],
     stock_items: [],
@@ -52,6 +52,41 @@ function view(overrides: Partial<PlayView> = {}): PlayView {
     ...overrides,
   };
 }
+
+/** A Sabbat vampire's switch that lifts her clan weakness for the night (#1218). */
+const ATRA: PlayView["powers"][number] = {
+  key: "Atra Sacramentum",
+  name: "Atra Sacramentum",
+  origin: "Sabbat ritus",
+  form: false,
+  combines: [],
+  page: "pp. 438-439",
+  changes: [],
+  notes: [],
+  added: [],
+  health: [],
+  attributes: [],
+  focuses: [],
+  blood_per_turn: 0,
+  blood_half: false, blood_extra: 0, blood_over: false,
+  on: false,
+  options: [],
+  picked: [],
+  qualities: [],
+  fixed: [],
+  turned_on: 0,
+  kept: false,
+  normal_form_only: false,
+  counts_as_form: false,
+  disciplines: [],
+  waives: [],
+  weakness: false,
+  lifts_weakness: true,
+  option_picks: [],
+  paused: false,
+  foreign: false,
+  target: "self",
+};
 
 const at = (minute: number) => new Date(Date.UTC(2026, 9, 17, 20, minute));
 const change = (tracker: string, amount: number, minute: number, damage: "normal" | "aggravated" | null = null) =>
@@ -130,8 +165,15 @@ describe("withPending", () => {
     expect(shown.derangements.value).toBe(3);
     expect(shown.log.map((e) => e.text)).toEqual(["Derangement traits 2 → 3", "Derangement traits 0 → 2"]);
 
-    const malkavian = view({ derangements: { value: 3, most: 3, start: 3, least: 1, flaws: [], temporary: [] } });
+    const malkavian = view({ derangements: { value: 3, most: 3, start: 3, least: 1, flaws: [], weakness: [], temporary: [] } });
     expect(withPending(malkavian, [change("derangements", -3, 1)]).derangements.value).toBe(1);
+  });
+
+  it("lets a Malkavian go to none while her weakness is lifted, and brings her 1 back after (#1218)", () => {
+    const malkavian = view({ derangements: { value: 1, most: 3, start: 1, least: 1, flaws: [], weakness: [], temporary: [] }, powers: [ATRA] });
+    const lifted = [change("power:Atra Sacramentum", 1, 1), change("derangements", -1, 2)];
+    expect(withPending(malkavian, lifted).derangements.value).toBe(0);
+    expect(withPending(malkavian, [...lifted, change("power:Atra Sacramentum", -1, 3)]).derangements.value).toBe(1);
   });
 
   it("adds a temporary derangement offline, and removes one the server has", () => {
@@ -140,7 +182,7 @@ describe("withPending", () => {
     expect(added.derangements.temporary).toEqual([{ key: "derangement:d1", name: "Phobia: fire", source: "Voice of Madness", held: true }]);
     expect(added.log[0]!.text).toBe("Temporary derangement added: Phobia: fire, from Voice of Madness");
 
-    const saved = view({ derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], temporary: [{ key: "derangement:d2", name: "Paranoia", source: "", held: true }] } });
+    const saved = view({ derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], weakness: [], temporary: [{ key: "derangement:d2", name: "Paranoia", source: "", held: true }] } });
     const removed = withPending(saved, [change("derangement:d2", -1, 2)]);
     expect(removed.derangements.temporary[0]!.held).toBe(false);
     expect(removed.log[0]!.text).toBe("Temporary derangement removed: Paranoia");
@@ -380,6 +422,8 @@ describe("a power's Use (#370)", () => {
     counts_as_form: false,
     disciplines: [],
     waives: [],
+    weakness: false,
+    lifts_weakness: false,
     option_picks: [],
     paused: false,
     foreign: false,
@@ -502,6 +546,8 @@ describe("an elder power's Use (#588)", () => {
     counts_as_form: false,
     disciplines: [],
     waives: [],
+    weakness: false,
+    lifts_weakness: false,
     option_picks: [],
     paused: false,
     foreign: false,

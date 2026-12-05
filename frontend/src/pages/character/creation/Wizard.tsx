@@ -5,13 +5,13 @@ import { api, unwrap } from "../../../api/client";
 import type { CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
 import { ClanWeakness } from "../../../components/ClanWeakness";
+import { toName, WeaknessDetailField } from "../WeaknessDetail";
 import { Dialog } from "../../../components/Dialog";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from "../../../components/ui";
 import { useAction, useRatingRefusals, useRefusals, useUnavailable, useRulesAction } from "../../../hooks";
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
 import { FinishCreation } from "../CartPanel";
-import { rulesTroupe } from "../rules";
 import { quickPicks } from "../traitFilter";
 import { DotGrid, PointsList, type RatingBar } from "./DotGrid";
 import { SlotGrid } from "./Slots";
@@ -37,7 +37,7 @@ import { SettingSummary } from "../../troupe/SettingDocument";
 import { DomitorPanel, DomitorSummary, useDomitor } from "../Domitor";
 import { generationText } from "../../../generation";
 import { domitorNeeded, dotBudget, ghoulDisciplinesIntro, savedDots } from "./ghoul";
-import { useCatalogue } from "../../../catalogue";
+import { useCharacterCatalogue } from "../../../catalogue";
 import { CardHeading } from "../../../components/Headings";
 
 /** A step: the categories it places picks in, and those it decides without picks. */
@@ -148,7 +148,7 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
   const path = { params: { path: { character_id: character.id } } };
   const creation = useQuery({ queryKey: ["creation", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/creation", path)) });
   const sheet = useQuery({ queryKey: ["sheet", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/sheet", path)) });
-  const catalogue = useCatalogue(character.splat, rulesTroupe(character));
+  const catalogue = useCharacterCatalogue(character);
   // A ghoul takes its clan and in-clan disciplines from its domitor, chosen on Concept.
   const hasDomitor = useHasDomitor(character.splat);
   const domitor = useDomitor(character, !!hasDomitor);
@@ -824,6 +824,8 @@ function ConceptStep({
   const clanChoice = ghoul ? undefined : identity.find((c) => c.key === "clan");
   const others = identity.filter((c) => c.key !== "clan");
   const clan = clanOf(sheet);
+  // What its weakness asks the player to name: a Malkavian's derangement, a Ventrue's prey (#1218).
+  const weaknessDetail = toName(sheet);
   const field = (c: (typeof identity)[number]) => (
     <IdentitySelect
       key={c.key}
@@ -855,6 +857,7 @@ function ConceptStep({
       {clanChoice && field(clanChoice)}
       {clan && !ghoul && <ClanCard clan={clan} creation={creation} catalogue={catalogue} />}
       {clan && !ghoul && <ClanChoice character={character} creation={creation} catalogue={catalogue} />}
+      {clan && !ghoul && weaknessDetail && <WeaknessDetailField character={character} detail={weaknessDetail} />}
       {clan && !ghoul && <InClanPicker character={character} sheet={sheet} catalogue={catalogue} />}
       <div className="grid gap-3 sm:grid-cols-2">{others.map(field)}</div>
       {(makingOwn || sheet.traits.some((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE)) && (

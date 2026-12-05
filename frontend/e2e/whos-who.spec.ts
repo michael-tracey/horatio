@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, troupeTab, expectTabOpen, tabSettings } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, troupeTab, expectTabOpen, tabSettings, weaknessDetail } from "./support";
 
 /** The Who's Who, and what a player says about their character and themselves. */
 
@@ -119,7 +119,7 @@ test("represented by: a Ravnos's player says the Brujah speak for them at court,
   // A Camarilla character of `clan`, built through the API and accepted home.
   const build = async (page: Page, name: string, clan: string, inClan: [string, number][]): Promise<string> => {
     const { id } = await send(page, "POST", "/api/characters", { splat: "vampire", name });
-    await send(page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, rating: null });
+    await send(page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, detail: weaknessDetail(clan), rating: null });
     await send(page, "PUT", `/api/characters/${id}/traits`, { category: "sect", name: "Camarilla", rating: null });
     const picks: Record<string, [string, number][]> = {
       attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
@@ -196,7 +196,7 @@ test("the Who's Who: a player sees the court in rank order, their clan and Other
   // A Camarilla character of `clan`, built through the API and accepted home.
   const build = async (page: Page, name: string, clan: string, inClan: [string, number][]): Promise<string> => {
     const { id } = await send(page, "POST", "/api/characters", { splat: "vampire", name });
-    await send(page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, rating: null });
+    await send(page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, detail: weaknessDetail(clan), rating: null });
     await send(page, "PUT", `/api/characters/${id}/traits`, { category: "sect", name: "Camarilla", rating: null });
     const picks: Record<string, [string, number][]> = {
       attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],

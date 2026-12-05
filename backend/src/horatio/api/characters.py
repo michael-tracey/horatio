@@ -43,6 +43,7 @@ from horatio.sheets import (
     ensure_house_traits_fit,
     lock_character,
     rules_for,
+    rules_sects,
     start_character,
     sync_fixed_ratings,
 )
@@ -89,6 +90,9 @@ class CharacterOut(BaseModel):
     # Whether it has a Play View: false for a PC whose troupe has every tab switched off
     # for its players; an NPC always has one (horatio.play_tabs).
     play_view: bool = True
+    # For an NPC of a sect its troupe does not take, that sect: its catalogue asks for
+    # the sect's traits beside the troupe's (horatio.sheets.rules_sects). None for a PC.
+    rules_sect: str | None = None
 
 
 class CharacterListOut(CharacterOut):
@@ -281,6 +285,7 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
     asking = {character_id: troupe_id for character_id, troupe_id in db.execute(pending)}
     called = clan_names.for_characters(db, found)
     without = play_tabs.without_play_view(db, found)
+    sects = rules_sects(db, found)
     return [
         CharacterOut(
             id=character.id,
@@ -305,6 +310,7 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
             left_listed=character.left_listed,
             assamite_name=called[character.id],  # type: ignore[arg-type]  # checked by the database
             play_view=character.id not in without,
+            rules_sect=sects.get(character.id),
         )
         for character in found
     ]

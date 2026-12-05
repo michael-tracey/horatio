@@ -11,9 +11,9 @@ const asked: string[] = [];
 vi.mock(import("./api/client"), async (original) => ({
   ...(await original()),
   api: {
-    GET: async (_path: string, options: { params: { path: { splat: string }; query: { troupe_id?: string; category?: string } } }) => {
-      const { troupe_id, category } = options.params.query;
-      asked.push([options.params.path.splat, troupe_id ?? "book", ...(category ? [category] : [])].join(" "));
+    GET: async (_path: string, options: { params: { path: { splat: string }; query: { troupe_id?: string; category?: string; sect?: string } } }) => {
+      const { troupe_id, category, sect } = options.params.query;
+      asked.push([options.params.path.splat, troupe_id ?? "book", ...(category ? [category] : []), ...(sect ? [`+${sect}`] : [])].join(" "));
       return { data: { splat: options.params.path.splat, categories: [], traits: [] }, response: new Response(null, { status: 200 }) };
     },
   } as never,
@@ -29,8 +29,8 @@ function client() {
 }
 
 /** A screen showing the catalogue, as the sheet, the wizard or a Customise page does. */
-function Screen({ name, troupeId, category }: { name: string; troupeId: string | null | undefined; category?: string }) {
-  const catalogue = useCatalogue("vampire", troupeId, { category });
+function Screen({ name, troupeId, category, sect }: { name: string; troupeId: string | null | undefined; category?: string; sect?: string | null }) {
+  const catalogue = useCatalogue("vampire", troupeId, { category, sect });
   return <p>{catalogue.data ? `${name} shown` : `${name} loading`}</p>;
 }
 
@@ -81,6 +81,36 @@ describe("the shared catalogue (#644)", () => {
     expect(catalogueKey("vampire", null, "sect").slice(0, 3)).toEqual(catalogueKey("vampire", null));
   });
 
+  it("is a troupe's with a sect's traits for an NPC of another sect, under the troupe's key (#1238)", async () => {
+    show(
+      <>
+        <Screen name="Sabbat NPC" troupeId="lords" sect="Sabbat" />
+        <Screen name="Camarilla NPC" troupeId="lords" sect={null} />
+      </>,
+    );
+    await screen.findByText("Sabbat NPC shown");
+    await screen.findByText("Camarilla NPC shown");
+    expect(asked.sort()).toEqual(["vampire lords", "vampire lords +Sabbat"]);
+    expect(catalogueKey("vampire", "lords", undefined, "Sabbat").slice(0, 3)).toEqual(catalogueKey("vampire", "lords"));
+    expect(catalogueKey("vampire", "lords", undefined, null)).toEqual(catalogueKey("vampire", "lords"));
+  });
+
+  it("keeps an NPC's catalogue shown while the one for its new sect comes", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client()}>{children}</QueryClientProvider>;
+    const hook = renderHook(({ troupeId, sect }: { troupeId: string; sect?: string }) => useCatalogue("vampire", troupeId, { sect }), {
+      wrapper,
+      initialProps: { troupeId: "lords" } as { troupeId: string; sect?: string },
+    });
+    await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+    hook.rerender({ troupeId: "lords", sect: "Sabbat" });
+    expect(hook.result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(hook.result.current.isPlaceholderData).toBe(false));
+    // Another troupe's rules are never shown in its place.
+    hook.rerender({ troupeId: "harpies", sect: "Sabbat" });
+    expect(hook.result.current.data).toBeUndefined();
+    await waitFor(() => expect(hook.result.current.isSuccess).toBe(true));
+  });
+
   it("is asked for again by a change to the rules, and not by any other change", async () => {
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client()}>{children}</QueryClientProvider>;
     const change = async () => "done";
@@ -97,5 +127,6 @@ describe("the shared catalogue (#644)", () => {
     const mine = { characters: new Set<string>(), plays: new Set<string>(), troupes: new Set<string>() };
     expect(keepsQuery([...catalogueKey("vampire", "lords")], mine)).toBe(true);
     expect(keepsQuery([...catalogueKey("vampire", undefined)], mine)).toBe(true);
+    expect(keepsQuery([...catalogueKey("vampire", "lords", undefined, "Sabbat")], mine)).toBe(true);
   });
 });

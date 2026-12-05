@@ -17,6 +17,7 @@ from horatio.reference import (
     feeding_notes,
     frenzy,
     pools,
+    pools_tab,
     technique_bases,
     weakness_lines,
     work_out,
@@ -279,6 +280,96 @@ def pool_of(found: list[Any], key: str) -> Any:
     return next(p for p in found if p.key == key)
 
 
+def test_followers_of_set_lose_2_in_bright_light() -> None:
+    # Every test pool but the defences (core p. 48): not Dodge, which is Physical
+    # defence, nor initiative, which is no test, but frenzy too (#1218).
+    traits = sheet(
+        "Followers of Set",
+        ("attributes", "Physical", 3),
+        ("attributes", "Social", 3),
+        ("attributes", "Mental", 2),
+        ("skills", "Brawl", 1),
+        ("skills", "Dodge", 2),
+        ("skills", "Investigation", 1),
+        ("disciplines", "Presence", 1),
+    )
+    setite, done = worked(traits)
+    (light,) = [s for s in done.switches if s.key == "In bright light"]
+    assert (light.name, light.origin, light.page, light.weakness) == (
+        "Followers of Set weakness: in bright light",
+        "Followers of Set weakness",
+        "p. 48",
+        True,
+    )
+    assert light.changes == ["-2 every pool but Dodge, initiative and the defences"]
+    made = pools(setite, done.effects)
+    for key in ("attack:Brawl", "discipline:Presence", "skill:Investigation"):
+        assert [(s.switch, s.label, s.value) for s in pool_of(made, key).switched] == [
+            ("In bright light", "Followers of Set weakness", -2)
+        ], key
+    for key in ("initiative", "dodge", "defense:Mental", "defense:Social", "defense:Physical"):
+        assert pool_of(made, key).switched == [], key
+    # Only while the switch is on: the Play View adds it then.
+    assert pool_of(made, "attack:Brawl").total == 4
+    resist = frenzy(setite, done.effects)
+    assert [(p.switch, p.label, p.value) for p in resist.switched] == [
+        ("In bright light", "Followers of Set weakness", -2)
+    ]
+    assert [p.value for p in resist.parts] == [2]
+    # Sunlight is a reminder on the card.
+    (line,) = weakness_lines(setite)
+    assert line.notes == ["Sunlight does 1 more damage to you."]
+    # The Tlacique and the Vipers have no weakness of their own, so carry it.
+    for bloodline in ("Followers of Set: Tlacique", "Followers of Set: Vipers"):
+        _, done = worked(sheet(bloodline))
+        assert any(s.key == "In bright light" for s in done.switches), bloodline
+
+
+SABBAT = ("sect", "Sabbat", None)
+ATRA = ("sabbat_rituals", "Atra Sacramentum", None)
+
+
+def lifts(traits: list[SheetTrait]) -> list[Any]:
+    _, done = worked(traits)
+    return [s for s in done.switches if s.lifts_weakness]
+
+
+def test_every_sabbat_vampire_may_lift_their_weakness_for_the_night() -> None:
+    # Everyone who takes part in the Atra Sacramentum gets its benefit (core
+    # pp. 438-439), so knowing the ritus doesn't matter.
+    (atra,) = lifts(sheet("Brujah", SABBAT))
+    assert (atra.key, atra.name, atra.origin, atra.page, atra.weakness) == (
+        "Atra Sacramentum",
+        "Atra Sacramentum",
+        "Sabbat ritus",
+        "pp. 438-439",
+        False,
+    )
+    assert atra.notes[0].startswith("It cost you 2 aggravated damage")
+    assert [s.key for s in lifts(sheet("Brujah", SABBAT, ATRA))] == ["Atra Sacramentum"]
+    # None for another sect, nor for a Golconda Seeker already freed of theirs.
+    assert lifts(sheet("Brujah")) == []
+    assert lifts(sheet("Brujah", ("sect", "Camarilla", None))) == []
+    assert lifts(sheet("Brujah", SABBAT, FREE)) == []
+
+
+def test_lifted_the_play_view_shows_no_weakness() -> None:
+    traits = sheet(
+        "Followers of Set",
+        SABBAT,
+        ("attributes", "Physical", 3),
+        ("skills", "Brawl", 1),
+    )
+    setite, _ = worked(traits)
+    bare = pools_tab(replace(setite, weaknesses=[]), technique_bases(vampire()))
+    assert pool_of(bare.pools, "attack:Brawl").switched == []
+    assert bare.frenzy.switched == []
+    # The weakness's own switch is marked, for the Play View to leave out meanwhile.
+    _, done = worked(sheet("Assamite", SABBAT))
+    (tasted,) = [s for s in done.switches if s.key == "Tasted vampire blood"]
+    assert tasted.weakness
+
+
 def test_pool_penalties_name_the_weakness() -> None:
     traits = sheet(
         "Daughters of Cacophony",
@@ -393,7 +484,9 @@ def test_herd_counts_for_nothing_where_the_weakness_says() -> None:
 def test_feeding_notes_go_with_the_need() -> None:
     assert need("Ventrue: Crusader").notes == (
         "Ventrue weakness: you feed only on your chosen kind of mortal; other mortal or animal"
-        " blood gives you nothing, but vampire and other supernatural blood still feeds you.",
+        " blood gives you nothing, but vampire and other supernatural blood still feeds you."
+        " Feeding in unfamiliar territory takes 1 more downtime action to come to the game at"
+        " full Blood.",
     )
     assert need("Gangrel").notes == ()
 
@@ -464,3 +557,17 @@ def test_the_play_view_follows_the_troupes_brujah_choice(troupe: Troupe) -> None
     assert shown["frenzy"]["against"] == []
     assert shown["frenzy"]["beast"] == [{"label": "Brujah weakness", "value": 2}]
     assert shown["weaknesses"][0]["page"] == "Vol. 2, p. 121"
+
+
+def test_the_play_view_has_the_pools_without_weakness_for_the_sabbat(troupe: Troupe) -> None:
+    def shown(character_id: str) -> dict[str, Any]:
+        return ok(troupe.player.client.get(f"/characters/{character_id}/play/reference"))
+
+    # The Atra Sacramentum lifts the Brujah's harder frenzy for the night (core
+    # pp. 438-439): the Play View shows this while its switch is on.
+    sabbat = shown(at_home(troupe, "Gutter", "Brujah", sect="Sabbat"))
+    assert sabbat["frenzy"]["against"] == [{"label": "Brujah weakness", "value": 2}]
+    lifted = sabbat["without_weakness"]
+    assert lifted["frenzy"]["against"] == []
+    assert [p["key"] for p in lifted["pools"]] == [p["key"] for p in sabbat["pools"]]
+    assert shown(at_home(troupe, "Mallory", "Brujah"))["without_weakness"] is None

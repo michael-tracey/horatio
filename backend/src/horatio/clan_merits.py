@@ -12,12 +12,13 @@ finished they stay as they are: they cannot be removed (p. 236).
 
 The setting decides the rarity. It is the sect of the troupe the character is built
 for or homed in, if that troupe takes characters of one sect only, and otherwise the
-character's own sect. The clan's rarity there is the troupe's house rule for the clan
-(Troupe.clan_rarity), else the book's for that sect (`clan_rarity` in the rule set,
-kept in each clan's properties by horatio.rules.files). A bloodline is as rare as its
-clan. A setting's default bloodline needs no bloodline merit, and its clan's own line
-is then one step rarer instead (p. 238). The default is the troupe's house rule for the
-clan (Troupe.default_bloodlines: a bloodline, or the plain clan for none), else the
+character's own sect; an NPC's own sect where it has one (#1238). The clan's rarity
+there is the troupe's house rule for the clan (Troupe.clan_rarity), else the book's
+for that sect (`clan_rarity` in the rule set, kept in each clan's properties by
+horatio.rules.files). A bloodline is as rare as its clan. A setting's default
+bloodline needs no bloodline merit, and its clan's own line is then one step rarer
+instead (p. 238). The default is the troupe's house rule for the clan
+(Troupe.default_bloodlines: a bloodline, or the plain clan for none), else the
 book's for that sect (`defaults` in the rule set's `clan_rarity`). A clan and
 bloodline that would cost more than 6 points take Restricted Clan instead (p. 237, as
 the errata has it: Vol. 2 Issue 1, p. 20).
@@ -222,11 +223,13 @@ def needed(
 
 def setting_of(db: Session, character: Character) -> Setting:
     """The character's setting: its troupe's one sect, else its own; and the troupe's
-    house rule for rarity."""
+    house rule for rarity. An NPC of a sect is in its own sect's setting, whatever its
+    troupe's (#1238)."""
     troupe_id = rules_troupe(character)
     troupe = db.get(Troupe, troupe_id) if troupe_id is not None else None
     sect = chosen(db, character, "sect")
-    if troupe is not None and len(troupe.allowed_sects) == 1:
+    own = character.kind == "npc" and sect is not None
+    if troupe is not None and len(troupe.allowed_sects) == 1 and not own:
         sect = troupe.allowed_sects[0]
     if troupe is None:
         return Setting(sect)

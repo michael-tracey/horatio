@@ -106,17 +106,22 @@ def test_a_games_xp_raises_both_when_asked(troupe: Troupe) -> None:
         f"/troupes/{troupe.id}/xp-awards",
         json={
             "reason": "Game, 18 October",
-            "awards": [{"character_id": agnes, "amount": 8}, {"character_id": bram, "amount": 9}],
+            "awards": [{"character_id": agnes, "amount": 6}, {"character_id": bram, "amount": 8}],
             "game_xp": 8,
         },
     )
     assert response.status_code == 201, response.text
     assert floor_and_ceiling(troupe) == (38, 38)
 
-    troupe.assistant.client.post(
+    # Agnes is 2 under the ceiling: an award with no game XP gives her them, and leaves
+    # the floor and ceiling alone.
+    bonus = troupe.assistant.client.post(
         f"/troupes/{troupe.id}/xp-awards",
         json={"reason": "Bonus", "awards": [{"character_id": agnes, "amount": 2}]},
     )
+    assert bonus.status_code == 201, bonus.text
+    assert bonus.json()["total"] == 2
+    assert bonus.json()["held_back"] == 0
     assert floor_and_ceiling(troupe) == (38, 38)
     shown = xp_range(troupe.player, troupe)
     assert (shown["games"], shown["game_xp"]) == (1, 8)
@@ -166,10 +171,11 @@ def test_storytellers_set_either_figure_by_hand(troupe: Troupe) -> None:
 
     # Later games still add to a figure set by hand.
     agnes = member_character(troupe, troupe.player, "Agnes")
-    troupe.assistant.client.post(
+    awarded = troupe.assistant.client.post(
         f"/troupes/{troupe.id}/xp-awards",
         json={"reason": "Game", "awards": [{"character_id": agnes, "amount": 8}], "game_xp": 8},
     )
+    assert awarded.status_code == 201, awarded.text
     assert floor_and_ceiling(troupe) == (128, 158)
 
 

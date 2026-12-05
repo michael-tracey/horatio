@@ -5,14 +5,15 @@ import { useClanName } from "../../components/ClanNames";
 import { HouseMark } from "../../components/HouseMark";
 import { Segmented } from "../../components/Segmented";
 import { PageRef, pageLabel, TraitInfo } from "../../components/TraitInfo";
-import { Rating } from "../../components/ui";
+import { Button, Rating } from "../../components/ui";
 import { useDates } from "../../dates";
 import { pipsOf } from "../../ratings";
 import { IdentityNote } from "../character/Identities";
 import { RetainerLines } from "../character/Retainers";
 import { placeRetainers } from "../character/retainers";
 import { equipmentModifiers } from "./equipped";
-import { onKeys } from "./powers";
+import { switchesShown } from "./lifted";
+import { onKeys, switchKey } from "./powers";
 import { bloodNote, breakdown, damageText, grouped, OTHER_TESTS, qualityText, showing, situations, switchedDamage, total, variantNow, variantsOn, variantText, withAttribute, type Modifier, type Trackers, type VariantNow } from "./pools";
 import { SwitchesDrawer } from "./SwitchesDrawer";
 import type { makeTap } from "./tracker";
@@ -350,15 +351,44 @@ function OtherTests({
 /**
  * The clan weaknesses the character carries (#1197), each with its line and page: the
  * book's, where the troupe chose between two; the trait it comes by, where it isn't
- * the clan's own (Coldly Logical's True Brujah weakness); what Horatio can't work out;
+ * the clan's own (Coldly Logical's True Brujah weakness); what the player named with
+ * the clan for it (a Malkavian's derangement, a Ventrue's prey; #1218); what Horatio can't work out;
  * and its uses, as buttons (the Toreador's Willpower to look away). What each changes
  * in a pool or in frenzy is there, labelled with it. A Golconda Seeker freed of it is
  * told so. A view kept on the phone from before has neither.
+ *
+ * A Sabbat vampire can lift it for the night here (the Atra Sacramentum, pp. 438–439;
+ * #1218): while its switch is on, the card says so, with what Horatio leaves to them.
  */
 export function Weaknesses({ reference, using }: { reference: PlayReference; using?: Using }) {
   const named = useClanName();
   const weaknesses = reference.weaknesses ?? [];
   if (!weaknesses.length && !reference.weakness_freed_by) return null;
+  const atra = using?.view.powers.find((p) => p.lifts_weakness);
+  const flip = (on: boolean) => atra && using?.use([{ kind: "change", tracker: switchKey(atra.key), amount: on ? 1 : -1 }]);
+  if (atra?.on) {
+    return (
+      <Panel title={weaknesses.length > 1 ? "Clan weaknesses" : "Clan weakness"}>
+        <div className="flex flex-col gap-1.5 text-sm">
+          <p>
+            <strong className="font-semibold">No clan weakness until sunset</strong>{" "}
+            <span className="text-xs text-mist">
+              ({atra.name}, {atra.page})
+            </span>
+          </p>
+          <p className="text-mist">What it does is left out of the Play View for tonight.</p>
+          {atra.notes.map((n) => (
+            <p key={n} className="text-xs text-mist">
+              {n}
+            </p>
+          ))}
+          <Button variant="secondary" className="min-h-10 self-start px-3" onClick={() => flip(false)}>
+            End it
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
   return (
     <Panel title={weaknesses.length > 1 ? "Clan weaknesses" : "Clan weakness"}>
       <ul className="flex flex-col gap-1.5 text-sm">
@@ -378,6 +408,12 @@ export function Weaknesses({ reference, using }: { reference: PlayReference; usi
                 </span>
               )}
             </p>
+            {w.asked && (
+              <p className="text-xs">
+                <span className="text-mist">Your {w.asked.label.toLowerCase()}:</span>{" "}
+                {w.asked.answer || <span className="text-mist">not named yet. Name it on your sheet.</span>}
+              </p>
+            )}
             {w.notes.map((n) => (
               <p key={n} className="text-xs text-mist">
                 {named(n)}
@@ -389,6 +425,16 @@ export function Weaknesses({ reference, using }: { reference: PlayReference; usi
         {reference.weakness_freed_by && (
           <li className="text-mist">
             {reference.weakness_freed_by} frees you of your clan weakness while your Humanity is 5 or more (<PageRef page="249-250" />).
+          </li>
+        )}
+        {atra && (
+          <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="text-xs text-mist">
+              Took part in the {atra.name}? No clan weakness until sunset ({atra.page}).
+            </p>
+            <Button variant="secondary" className="min-h-10 px-3" onClick={() => flip(true)}>
+              {atra.name}
+            </Button>
           </li>
         )}
       </ul>
@@ -536,7 +582,7 @@ export function PoolsTab({
           </ul>
         </Panel>
       )}
-      <SwitchesDrawer pools={reference.pools} powers={powers} forms={forms} items={items} equipped={equipped} modifiers={modifiers} tap={tap} />
+      <SwitchesDrawer pools={reference.pools} powers={switchesShown(powers)} forms={forms} items={items} equipped={equipped} modifiers={modifiers} tap={tap} />
     </div>
   );
 }

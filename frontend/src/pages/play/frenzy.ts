@@ -2,7 +2,7 @@ import type { PlayReference } from "../../api/types";
 
 type Frenzy = PlayReference["frenzy"];
 /** Resisting frenzy as the reference sends it: a view kept on the phone from before may lack what came later. */
-export type Resist = Pick<Frenzy, "parts" | "beast"> & Partial<Pick<Frenzy, "switched_beast" | "against" | "notes">>;
+export type Resist = Pick<Frenzy, "parts" | "beast"> & Partial<Pick<Frenzy, "switched_beast" | "switched" | "against" | "notes">>;
 
 const signed = (label: string, value: number) => (value < 0 ? `− ${label} ${-value}` : `+ ${label} ${value}`);
 
@@ -11,7 +11,8 @@ const signed = (label: string, value: number) => (value < 0 ? `− ${label} ${-v
  * #371): Mental + Willpower now, with what merits add, against 10 + Beast traits,
  * counting the ones a merit, flaw or clan weakness adds or takes away, what makes it
  * harder without counting as Beast traits (the core book's Brujah weakness, p. 45;
- * #1197), and 5 more at Humanity 2 or less (p. 303). "You: 9 against 14", with the
+ * #1197), and 5 more at Humanity 2 or less (p. 303). What a switch on adds to the pool
+ * counts too (the Followers of Set's −2 in bright light, p. 48; #1218). "You: 9 against 14", with the
  * working of each side. `counted` is the Beast traits it counts as, for whether a
  * frenzy can come at all.
  */
@@ -22,8 +23,9 @@ export function frenzyNumbers(
   morality: { name: string; value: number } | null,
   on: readonly string[] = [],
 ): { pool: number; against: number; counted: number; poolParts: string; againstParts: string } {
-  const [mental, ...more] = resist.parts;
-  const pool = resist.parts.reduce((sum, p) => sum + p.value, 0) + willpower;
+  const [mental, ...own] = resist.parts;
+  const more = [...own, ...(resist.switched ?? []).filter((p) => on.includes(p.switch))];
+  const pool = [mental, ...more].reduce((sum, p) => sum + (p?.value ?? 0), 0) + willpower;
   // Those that hold while a switch is on: Heart of Darkness's removed heart (#822). A view kept on the phone from before has none.
   const switched = (resist.switched_beast ?? []).filter((p) => on.includes(p.switch));
   const beastParts = [...resist.beast, ...switched];

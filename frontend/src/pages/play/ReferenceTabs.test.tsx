@@ -14,7 +14,7 @@ function trait(category: string, category_name: string, group: string, name: str
 
 const reference: PlayReference = {
   pools: [],
-  frenzy: { parts: [{ label: "Mental", value: 3 }], beast: [], switched_beast: [], against: [], notes: [] },
+  frenzy: { parts: [{ label: "Mental", value: 3 }], beast: [], switched_beast: [], switched: [], against: [], notes: [] },
   weaknesses: [],
   feeding_notes: [],
   other_powers: [],
@@ -161,12 +161,49 @@ describe("Weaknesses (#1197)", () => {
     expect(document.body.textContent).toContain("No Empathy.");
   });
 
+  it("says what the player named with the clan for it, or that it isn't named yet (#1218)", () => {
+    const asked = (answer: string) => ({ kind: "prey" as const, label: "Prey", hint: "", answer, fixed: false });
+    render(<Weaknesses reference={{ ...reference, weaknesses: [line({ name: "Ventrue weakness", clan: "Ventrue", asked: asked("distance runners") })] }} />);
+    expect(document.body.textContent).toContain("Your prey: distance runners");
+    cleanup();
+    render(<Weaknesses reference={{ ...reference, weaknesses: [line({ name: "Ventrue weakness", clan: "Ventrue", asked: asked("") })] }} />);
+    expect(document.body.textContent).toContain("Your prey: not named yet. Name it on your sheet.");
+  });
+
   it("tells a Golconda Seeker they're free of it, and says nothing for a clan with none", () => {
     render(<Weaknesses reference={{ ...reference, weaknesses: [], weakness_freed_by: "Golconda Seeker" }} />);
     expect(document.body.textContent).toContain("Golconda Seeker frees you of your clan weakness while your Humanity is 5 or more (MET: VTM pp. 249-250).");
     cleanup();
     const { container } = render(<Weaknesses reference={reference} />);
     expect(container.textContent).toBe("");
+  });
+});
+
+describe("Weaknesses lifted for the night (#1218)", () => {
+  const weaknesses = [{ name: "Brujah weakness", clan: "Brujah", text: "Quick to rage.", page: "45", notes: [], uses: [] }];
+  const atra = { key: "Atra Sacramentum", name: "Atra Sacramentum", page: "pp. 438-439", lifts_weakness: true, notes: ["Healing that damage ends it."] };
+  const using = (on: boolean) => {
+    const use = vi.fn();
+    const view = { powers: [{ ...atra, on }], blood: { value: 10, most: 10, start: 10 }, willpower: { value: 5, most: 5, start: 5 }, blood_name: "Blood" };
+    return { use, using: { view, use } as unknown as Parameters<typeof Weaknesses>[0]["using"] };
+  };
+
+  it("offers a Sabbat vampire the Atra Sacramentum, and switches it on", () => {
+    const { use, using: off } = using(false);
+    render(<Weaknesses reference={{ ...reference, weaknesses }} using={off} />);
+    expect(document.body.textContent).toContain("Took part in the Atra Sacramentum? No clan weakness until sunset (pp. 438-439).");
+    fireEvent.click(screen.getByRole("button", { name: "Atra Sacramentum" }));
+    expect(use).toHaveBeenCalledWith([{ kind: "change", tracker: "power:Atra Sacramentum", amount: 1 }]);
+  });
+
+  it("says there is none until sunset while it is on, with its reminders, and ends it", () => {
+    const { use, using: on } = using(true);
+    render(<Weaknesses reference={{ ...reference, weaknesses }} using={on} />);
+    expect(document.body.textContent).toContain("No clan weakness until sunset (Atra Sacramentum, pp. 438-439)");
+    expect(document.body.textContent).toContain("Healing that damage ends it.");
+    expect(document.body.textContent).not.toContain("Quick to rage.");
+    fireEvent.click(screen.getByRole("button", { name: "End it" }));
+    expect(use).toHaveBeenCalledWith([{ kind: "change", tracker: "power:Atra Sacramentum", amount: -1 }]);
   });
 });
 

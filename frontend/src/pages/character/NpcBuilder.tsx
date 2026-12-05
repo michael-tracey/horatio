@@ -17,7 +17,7 @@ import { useHasDomitor } from "./splats";
 import { rulesTroupe } from "./rules";
 import { CUSTOM_ARCHETYPE, identityChoices } from "./creation/logic";
 import { MORALITY, heldMorality, moralityLabel, moralityOptions, moveMorality, willpowerAndHealth } from "./morality";
-import { useCatalogue } from "../../catalogue";
+import { useCharacterCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
 import { AboutButton, AboutTrait, hasAbout } from "../../components/AboutTrait";
 import { ChoiceBox, type BoxChoice } from "../../components/ChoiceBox";
@@ -65,7 +65,7 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
   const path = { params: { path: { character_id: character.id } } };
   const sheet = useQuery({ queryKey: ["sheet", character.id, null], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/sheet", path)) });
   const tally = useQuery({ queryKey: ["tally", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/tally", path)) });
-  const catalogue = useCatalogue(character.splat, rulesTroupe(character));
+  const catalogue = useCharacterCatalogue(character);
   // What the NPC's kind leaves off the Vampire sheet: a mortal has no Generation or Humanity.
   const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
   const panels = kinds.data?.find((k) => k.key === character.npc_kind)?.panels;
