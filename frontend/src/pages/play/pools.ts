@@ -39,9 +39,18 @@ export function situations(pool: TestPool, modifiers: Modifier[]): { when: strin
   return [...found].map(([when, parts]) => ({ when, parts }));
 }
 
+/**
+ * Whether what a switch changes holds now: its switch is on, or another that gives
+ * the same (the Strength focus from Horrid Form or the full moon, counted once,
+ * #1284). A view kept on the phone from before has no `others`.
+ */
+export function holds(part: { switch: string; others?: string[] }, on: readonly string[]): boolean {
+  return on.includes(part.switch) || (part.others ?? []).some((o) => on.includes(o));
+}
+
 /** What the forms and powers on (issue #200) change in this pool: parts they add, and attribute changes. */
 function switchedOn(pool: TestPool, on: readonly string[]): { adds: SwitchedPart[]; attributes: SwitchedPart[] } {
-  const now = pool.switched.filter((s) => on.includes(s.switch));
+  const now = pool.switched.filter((s) => holds(s, on));
   return { adds: now.filter((s) => !s.attribute && s.value), attributes: now.filter((s) => s.attribute) };
 }
 
@@ -221,7 +230,7 @@ export type ExtraDamage = { label: string; value: number; exceptional?: number; 
 
 /** What the forms and powers on do to this attack's damage. */
 export function switchedDamage(damage: Damage, on: readonly string[]): ExtraDamage[] {
-  return damage.switched.filter((s) => on.includes(s.switch)).map((s) => ({ label: s.label, value: s.amount, exceptional: s.exceptional, type: s.type }));
+  return damage.switched.filter((s) => holds(s, on)).map((s) => ({ label: s.label, value: s.amount, exceptional: s.exceptional, type: s.type }));
 }
 
 export function damageTotal(damage: Damage, extra: ExtraDamage[] = []): number {

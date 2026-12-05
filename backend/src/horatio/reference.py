@@ -148,6 +148,9 @@ class SwitchedPart(BaseModel):
     # and it counts as no more than `most`.
     attribute: str | None = None
     most: int | None = None
+    # Other switches it holds while any of them is on, counted once with `switch`:
+    # the Strength focus from Horrid Form or the full moon (issue #1284).
+    others: list[str] = []
 
 
 class SwitchedDamage(BaseModel):
@@ -158,6 +161,8 @@ class SwitchedDamage(BaseModel):
     amount: int = 0
     exceptional: int = 0
     type: Literal["normal", "aggravated"] = "normal"
+    # Other switches it holds while any of them is on, as SwitchedPart's (#1284).
+    others: list[str] = []
 
 
 class Damage(BaseModel):
@@ -814,6 +819,9 @@ class Effect:
     swap: tuple[tuple[str, PoolPart], ...] = ()
     # A switch that rules the swap out while it is on (Grappled).
     unless: str | None = None
+    # Other switches it holds while on, besides `when`: each gives the focus it
+    # needs (issue #1284).
+    others: tuple[str, ...] = ()
 
 
 @dataclass
@@ -828,6 +836,8 @@ class DamageEffect:
     when: str | None = None
     note: str | None = None
     focus: str | None = None
+    # As Effect's (#1284).
+    others: tuple[str, ...] = ()
 
 
 @dataclass
@@ -1228,6 +1238,7 @@ def damage(
                     amount=e.amount,
                     exceptional=e.exceptional,
                     type=e.type,
+                    others=list(e.others),
                 )
             )
             continue
@@ -1367,7 +1378,11 @@ def _pool(
             variant.qualities += [q for q in e.qualities if q not in variant.qualities]
         elif e.when in keys:
             if e.amount:
-                switched.append(SwitchedPart(switch=e.when, label=e.source, value=e.amount))
+                switched.append(
+                    SwitchedPart(
+                        switch=e.when, label=e.source, value=e.amount, others=list(e.others)
+                    )
+                )
         elif e.when and e.tracks:
             # A variant of its own, though it adds no number here.
             variants.setdefault(e.when, [])
@@ -1639,7 +1654,7 @@ def _changes(
                 )
             lines.append(f"Against {e.against}: {', '.join(gives)}")
             continue
-        if e.when == switch.key and e.amount and not e.note:
+        if switch.key in (e.when, *e.others) and e.amount and not e.note:
             own = switch.option_of is not None or switch.name.startswith(e.source)
             by = "" if own else f" ({e.source})"
             lines.append(f"{_signed(e.amount)} {_pool_words(e.pool)}{by}")
@@ -1665,7 +1680,7 @@ def _changes(
         if boxes
     ]
     for d in hurts:
-        if d.when != switch.key:
+        if switch.key not in (d.when, *d.others):
             continue
         words = _attack_words(d.attacks)
         upper = words[:1].upper() + words[1:]
@@ -1932,25 +1947,29 @@ def focus_effects(
     sheet: Sheet, bases: Mapping[str, set[str]], found: Sequence[Switch]
 ) -> tuple[list[Effect], list[DamageEffect]]:
     """What a switch's focus gives (Horrid Form's Strength focus: Potence's +2 to
-    Brawl and Melee), as effects that hold while it is on."""
+    Brawl and Melee), as effects that hold while it is on. Where several switches
+    give the same focus, each effect is made once and holds while any of them is on
+    (issue #1284: Horrid Form and the full moon)."""
     pools: list[Effect] = []
     hurts: list[DamageEffect] = []
+    givers: dict[str, list[str]] = defaultdict(list)
     for switch in found:
         for focus in switch.focuses:
-            if focus in sheet.focuses:
-                continue
-            plus = sheet.with_focus(focus)
-            label = f"{focus} focus"
-            pools += [
-                replace(e, when=switch.key, source=f"{e.source}, {label}")
-                for e in effects(plus, bases)
-                if e.focus == focus and e.when is None
-            ]
-            hurts += [
-                replace(d, when=switch.key, source=f"{d.source}, {label}")
-                for d in damage_effects(plus)
-                if d.focus == focus and d.when is None
-            ]
+            if focus not in sheet.focuses and switch.key not in givers[focus]:
+                givers[focus].append(switch.key)
+    for focus, (first, *others) in givers.items():
+        plus = sheet.with_focus(focus)
+        label = f"{focus} focus"
+        pools += [
+            replace(e, when=first, others=tuple(others), source=f"{e.source}, {label}")
+            for e in effects(plus, bases)
+            if e.focus == focus and e.when is None
+        ]
+        hurts += [
+            replace(d, when=first, others=tuple(others), source=f"{d.source}, {label}")
+            for d in damage_effects(plus)
+            if d.focus == focus and d.when is None
+        ]
     return pools, hurts
 
 
@@ -2318,7 +2337,7 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
         ],
         switched=[
             *(
-                SwitchedPart(switch=e.when, label=e.source, value=e.amount)
+                SwitchedPart(switch=e.when, label=e.source, value=e.amount, others=list(e.others))
                 for e in counted
                 if e.amount and e.when is not None and e.when in switched
             ),
@@ -2337,7 +2356,7 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
         switched_beast=[
-            SwitchedPart(switch=e.when, label=e.source, value=e.beast)
+            SwitchedPart(switch=e.when, label=e.source, value=e.beast, others=list(e.others))
             for e in found
             if e.pool == "frenzy" and e.beast and e.when is not None and e.when in switched
         ],

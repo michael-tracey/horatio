@@ -31,7 +31,7 @@ describe("resisting frenzy with the player's numbers", () => {
 
 describe("what a switch adds to resisting (#1218)", () => {
   it("counts the Followers of Set's -2 only while in bright light", () => {
-    const light = { switch: "In bright light", label: "Followers of Set weakness", value: -2 };
+    const light = { switch: "In bright light", label: "Followers of Set weakness", value: -2, others: [] };
     const resist = { parts: [mental(3)], beast: [], switched_beast: [], switched: [light] };
     expect(frenzyNumbers(resist, 5, 2, null).pool).toBe(8);
     const lit = frenzyNumbers(resist, 5, 2, null, ["In bright light"]);
@@ -40,8 +40,8 @@ describe("what a switch adds to resisting (#1218)", () => {
   });
 
   it("counts Mental as a switch on changes it, as Resisting Mental powers does (#1283)", () => {
-    const horrid = { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null };
-    const steal = { switch: "Steal the Mind", label: "Mental (Steal the Mind)", value: 3, attribute: "Mental", most: null };
+    const horrid = { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null, others: [] };
+    const steal = { switch: "Steal the Mind", label: "Mental (Steal the Mind)", value: 3, attribute: "Mental", most: null, others: [] };
     const resist = { parts: [mental(7)], beast: [], switched_beast: [], switched: [horrid, steal] };
     expect(frenzyNumbers(resist, 4, 1, null).pool).toBe(11);
     const form = frenzyNumbers(resist, 4, 1, null, ["Horrid Form"]);
@@ -52,7 +52,7 @@ describe("what a switch adds to resisting (#1218)", () => {
 });
 
 describe("Beast traits that count while a power is on (#822)", () => {
-  const heart = { switch: "Heart removed", label: "Heart of Darkness", value: -1 };
+  const heart = { switch: "Heart removed", label: "Heart of Darkness", value: -1, others: [] };
 
   it("counts Heart of Darkness's one fewer only while the heart is out", () => {
     const resist = { parts: [mental(3)], beast: [], switched_beast: [heart] };
@@ -83,7 +83,7 @@ describe("clan weaknesses (#1197)", () => {
   });
 
   it("counts an Assamite's tasted blood only while it's switched on", () => {
-    const assamite = { parts: [mental(3)], beast: [], switched_beast: [{ switch: "Tasted vampire blood", label: "Assamite weakness", value: 2 }] };
+    const assamite = { parts: [mental(3)], beast: [], switched_beast: [{ switch: "Tasted vampire blood", label: "Assamite weakness", value: 2, others: [] }] };
     expect(frenzyNumbers(assamite, 5, 1, null).against).toBe(11);
     expect(frenzyNumbers(assamite, 5, 1, null, ["Tasted vampire blood"]).against).toBe(13);
   });
