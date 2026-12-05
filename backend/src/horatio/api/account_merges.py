@@ -11,7 +11,7 @@ from horatio.api.character_moves import MoveTroupe, someone, troupe_out
 from horatio.api.players import Someone
 from horatio.api.troupes import existing_user
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.permissions import Role, require_custodian
+from horatio.permissions import Role, require_custodian_upkeep
 
 router = APIRouter(prefix="/accounts/merge", tags=["custodian"])
 
@@ -98,7 +98,7 @@ def preview_out(found: account_merges.Preview) -> MergePreview:
 def preview_merge(keep: str, merge: str, db: DbSession, user: CurrentUser) -> MergePreview:
     """What merging whoever has the handle `merge` into whoever has `keep` would do,
     for the custodian to confirm."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return preview_out(
         account_merges.preview(db, existing_user(db, keep), existing_user(db, merge), user)
     )
@@ -108,7 +108,7 @@ def preview_merge(keep: str, merge: str, db: DbSession, user: CurrentUser) -> Me
 def merge_accounts(body: MergeIn, db: DbSession, user: CurrentUser) -> None:
     """Merge one account into the other and close it. Only the custodian can, and only
     with a reason. It can't be undone."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     account_merges.merge(
         db, user, existing_user(db, body.keep), existing_user(db, body.merge), body.reason
     )

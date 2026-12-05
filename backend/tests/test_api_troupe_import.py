@@ -19,6 +19,7 @@ from tests.test_api_downtimes import member_character
 from tests.test_api_npc_gifts import built as npc
 from tests.test_api_pictures import kept, photo, upload  # noqa: F401
 from tests.test_api_play_stock import stock_npc
+from tests.test_api_titles_by_sect import give, listed
 from tests.test_api_troupe_equipment import DAGGER, RIFLE, given
 
 pytestmark = pytest.mark.usefixtures("without_bank")
@@ -468,6 +469,24 @@ def test_a_retired_character_comes_in_retired(troupe: Troupe, other: str) -> Non
     assert (entry["outcome"], entry["retired"]) == ("given", True)
     character = troupe.player.client.get(f"/characters/{entry['character_id']}").json()
     assert character["status"] == "retired"
+
+
+def test_an_npc_replaced_from_a_retired_file_gives_up_its_titles(troupe: Troupe) -> None:
+    """Retired as it was in the file, it gives up its titles here, as retiring does
+    (#1290)."""
+    lucien = npc(troupe, "Lucien")
+    content = troupe_zip(troupe, which="npcs")
+    assert give(troupe, lucien, ["Soldier"]).status_code == 200
+
+    def retired(_: str, document: dict[str, Any]) -> None:
+        document["character"]["retired"] = True
+
+    done = run(troupe.storyteller, troupe.id, rezip(content, retired), Lucien={"choice": "replace"})
+
+    assert done.status_code == 201, done.text
+    assert by_name(done.json())["Lucien"]["character_id"] == lucien
+    assert troupe.storyteller.client.get(f"/characters/{lucien}").json()["status"] == "retired"
+    assert listed(troupe)["Soldier"]["holders"] == []
 
 
 def test_a_file_that_cant_be_read_is_listed_and_the_rest_come_in(

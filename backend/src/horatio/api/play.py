@@ -64,6 +64,7 @@ from horatio.permissions import (
     TroupeAction,
     can_see_lines_veils,
     require_troupe_action,
+    sees_home_court,
     visible_character,
 )
 from horatio.pool_modifiers import ModifierOut, modifiers_out
@@ -1603,8 +1604,11 @@ def end_effect(
 @router.get("/characters/{character_id}/play/targets")
 def read_targets(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[PlayTargetOut]:
     """The characters this one can use a power on (issue #823): its home troupe's
-    player characters at home there and its titled NPCs."""
+    player characters at home there and its titled NPCs. Only for its player and its
+    home troupe's staff: none for a troupe it visits (#1289)."""
     character = visible_character(db, user, character_id)
+    if not sees_home_court(db, user, character):
+        return []
     return [
         PlayTargetOut(id=c.id, name=c.name, kind=c.kind)
         for c in play_on_others.targets(db, character)

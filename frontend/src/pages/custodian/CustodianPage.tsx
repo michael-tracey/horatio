@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
-import { Card, Loading, PageTitle, Tabs } from "../../components/ui";
-import { SwitchOn } from "../../components/CustodianAccess";
-import { useCustodianAccess, useCustodianOn } from "../../custodianAccess";
+import { Loading, PageTitle, Tabs } from "../../components/ui";
+import { NeedsAccess } from "../../components/CustodianAccess";
 import { BackLink } from "../../components/BackLink";
 import { useMe } from "../../hooks";
 import { AuditTab } from "./AuditTab";
@@ -17,27 +16,16 @@ import { TroupeManagementTab } from "./TroupeManagementTab";
 import { useTroupeRequests } from "./TroupeRequestsTab";
 import { YorickImportTab } from "./YorickImportTab";
 
-/** What only the custodian can do, in one place. Anyone else is sent away. */
+/** What only the custodian can do, in one place. Anyone else is sent away. Its upkeep
+ * works with custodian access off; what could give the custodian an edge as a player
+ * asks to switch it on where it is (#1320). */
 export function CustodianPage() {
   const me = useMe();
-  const access = useCustodianAccess();
-  const on = useCustodianOn();
-  const requests = useTroupeRequests(on);
-  const blog = useBlogQueue(on);
+  const custodian = !!me.data?.is_custodian;
+  const requests = useTroupeRequests(custodian);
+  const blog = useBlogQueue(custodian);
   if (me.isPending) return <Loading />;
-  if (!me.data?.is_custodian) return <Navigate to="/characters" replace />;
-  if (access.isPending) return <Loading />;
-  if (!on) {
-    return (
-      <>
-        <PageTitle subtitle="Looking after Horatio as a whole: its people, its troupes and its data.">Custodian</PageTitle>
-        <Card title="Switch on custodian access" className="max-w-xl">
-          <p className="mb-3 text-sm text-mist">Until you do, you see Horatio as your troupe roles make you, as every player does.</p>
-          <SwitchOn />
-        </Card>
-      </>
-    );
-  }
+  if (!custodian) return <Navigate to="/characters" replace />;
 
   return (
     <>
@@ -66,7 +54,14 @@ export function CustodianPage() {
         {/* Moved under Tools (#758); old links, with their ?troupe=, still land there. */}
         <Route path="yorick-import" element={<ToYorickImport />} />
         <Route path="backups" element={<BackupsTab />} />
-        <Route path="audit" element={<AuditTab />} />
+        <Route
+          path="audit"
+          element={
+            <NeedsAccess what="The audit log" as="card">
+              <AuditTab />
+            </NeedsAccess>
+          }
+        />
         <Route path="site" element={<SiteTab />} />
         {/* Their own tabs until #790; old links land on Site. */}
         <Route path="settings" element={<Navigate to="/custodian/site" replace />} />
@@ -77,7 +72,9 @@ export function CustodianPage() {
           element={
             <>
               <BackLink label="Tools" to="/custodian/tools" className="mb-3" />
-              <YorickImportTab />
+              <NeedsAccess what="Importing a troupe's characters" as="card">
+                <YorickImportTab />
+              </NeedsAccess>
             </>
           }
         />
@@ -86,7 +83,9 @@ export function CustodianPage() {
           element={
             <>
               <BackLink label="Tools" to="/custodian/tools" className="mb-3" />
-              <BoonImportTab />
+              <NeedsAccess what="Importing a troupe's boons" as="card">
+                <BoonImportTab />
+              </NeedsAccess>
             </>
           }
         />

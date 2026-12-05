@@ -89,6 +89,8 @@ FULL = 3
 LEVELS = {1: "one drink", 2: "two drinks", 3: "a full bond"}
 # Most a name, a note or a reason may be.
 LONGEST_NAME = 200
+# The earliest night a drink, bond or Vaulderie can be on (#1293).
+EARLIEST_NIGHT = date(1000, 1, 1)
 
 
 @dataclass(frozen=True)
@@ -492,6 +494,10 @@ def check_night(night: date, troupe: Troupe) -> None:
     # A day's grace, for a game still going past midnight somewhere.
     if night > today(troupe) + timedelta(days=1):
         raise unprocessable("That night hasn't come yet.")
+    # Working out ratings counts back months from a night: one near the year 1 can't
+    # be counted back from (#1293).
+    if night < EARLIEST_NIGHT:
+        raise unprocessable(f"A night is in the year {EARLIEST_NIGHT.year} or later.")
 
 
 def log(db: Session, user: User, action: str, bond: BloodBond, **data: str) -> None:

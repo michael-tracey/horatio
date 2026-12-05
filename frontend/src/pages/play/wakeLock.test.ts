@@ -4,11 +4,12 @@ import { keepAwake, loadAwake, saveAwake, touchScreen, useKeepAwake, type Lockab
 
 /** A browser that grants wake locks (or refuses them), and a page that can be hidden and shown. */
 function browser({ refuse = false } = {}) {
+  const refusing = { now: refuse };
   const locks: { released: boolean; release: () => Promise<void>; addEventListener: (type: "release", l: () => void) => void }[] = [];
   const nav: Lockable = {
     wakeLock: {
       request: async () => {
-        if (refuse) throw new DOMException("Low battery", "NotAllowedError");
+        if (refusing.now) throw new DOMException("Low battery", "NotAllowedError");
         const listeners: (() => void)[] = [];
         const lock = {
           released: false,
@@ -33,7 +34,7 @@ function browser({ refuse = false } = {}) {
     page.dispatchEvent(new Event("visibilitychange"));
   };
   const seen: boolean[] = [];
-  return { nav, doc: page as unknown as Visible, locks, show, seen, onChange: (held: boolean) => void seen.push(held) };
+  return { nav, doc: page as unknown as Visible, locks, show, seen, refusing, onChange: (held: boolean) => void seen.push(held) };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -63,6 +64,24 @@ describe("keepAwake", () => {
     expect(b.locks).toHaveLength(2);
     expect(b.locks[1]!.released).toBe(false);
     expect(b.seen).toEqual([true, false, true]);
+    stop();
+  });
+
+  it("asks again at once when the browser lets go while the page is shown, and says so if refused then (#1296)", async () => {
+    const b = browser();
+    const stop = keepAwake(b.nav, b.doc, b.onChange);
+    await settle();
+    void b.locks[0]!.release(); // battery saver, say, with the page still shown
+    await settle();
+    expect(b.locks).toHaveLength(2);
+    expect(b.locks[1]!.released).toBe(false);
+    expect(b.seen).toEqual([true, true]); // never false in between
+
+    b.refusing.now = true;
+    void b.locks[1]!.release();
+    await settle();
+    expect(b.locks).toHaveLength(2);
+    expect(b.seen).toEqual([true, true, false]);
     stop();
   });
 
@@ -159,8 +178,8 @@ describe("only a phone or tablet keeps its screen on (#1246)", () => {
     Reflect.deleteProperty(navigator, "wakeLock");
   });
 
-  /** A browser that grants wake locks, with a finger or a mouse for its pointer; how many it was asked for. */
-  function device(coarse: boolean) {
+  /** A browser that grants wake locks (or refuses them), with a finger or a mouse for its pointer; how many it was asked for. */
+  function device(coarse: boolean, { refuse = false } = {}) {
     const asked = { count: 0 };
     vi.stubGlobal("matchMedia", (query: string) => ({ ...pointer(coarse)(query), media: query, addEventListener() {}, removeEventListener() {} }));
     const lock = { released: false, release: async () => {}, addEventListener() {} };
@@ -169,6 +188,7 @@ describe("only a phone or tablet keeps its screen on (#1246)", () => {
       value: {
         request: async () => {
           asked.count++;
+          if (refuse) throw new DOMException("Low battery", "NotAllowedError");
           return lock;
         },
       },
@@ -184,11 +204,19 @@ describe("only a phone or tablet keeps its screen on (#1246)", () => {
     expect(asked.count).toBe(1);
   });
 
+  it("says when the browser refuses, once it has answered (#1296)", async () => {
+    device(true, { refuse: true });
+    const { result } = renderHook(() => useKeepAwake(true));
+    expect(result.current).toMatchObject({ on: true, held: false, refused: false });
+    await waitFor(() => expect(result.current.refused).toBe(true));
+    expect(result.current.held).toBe(false);
+  });
+
   it("never asks on a computer, whatever the setting", async () => {
     const asked = device(false);
     const { result } = renderHook(() => useKeepAwake(true));
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(result.current).toMatchObject({ on: true, held: false, touch: false });
+    expect(result.current).toMatchObject({ on: true, held: false, refused: false, touch: false });
     expect(asked.count).toBe(0);
   });
 });

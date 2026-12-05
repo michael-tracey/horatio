@@ -57601,6 +57601,25 @@
             "title": "Label",
             "type": "string"
           },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
           "switch": {
             "title": "Switch",
             "type": "string"
@@ -57650,6 +57669,25 @@
               }
             ],
             "title": "Most"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
           },
           "switch": {
             "title": "Switch",
@@ -78898,7 +78936,7 @@
     },
     "/api/characters/{character_id}/play/others": {
       "get": {
-        "description": "The others at the character's game: its troupe's PCs and titled NPCs.",
+        "description": "The others at the character's game: its troupe's PCs and titled NPCs. None for\nthe staff of a troupe it visits (#1289).",
         "operationId": "list_others_api_characters__character_id__play_others_get",
         "parameters": [
           {
@@ -79451,7 +79489,7 @@
     },
     "/api/characters/{character_id}/play/targets": {
       "get": {
-        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs.",
+        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs. Only for its player and its\nhome troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_targets_api_characters__character_id__play_targets_get",
         "parameters": [
           {
@@ -81310,7 +81348,7 @@
     },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
-        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect.",
+        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_patrons_api_characters__character_id__status_patrons_get",
         "parameters": [
           {
@@ -93215,7 +93253,7 @@
     },
     "/api/troupes/archived": {
       "get": {
-        "description": "The custodian's list of archived troupes, latest first, with what each had.",
+        "description": "The custodian's list of archived troupes, latest first: when, by whom and why. The\ncharacters each had are its contents, so only with custodian access on (#1320).",
         "operationId": "list_archived_api_troupes_archived_get",
         "responses": {
           "200": {
@@ -95196,7 +95234,7 @@
     },
     "/api/troupes/{troupe_id}/book-traits": {
       "get": {
-        "description": "The troupe's changes to book traits, and the characters holding a trait it bans.",
+        "description": "The troupe's changes to book traits, and the characters holding a trait it bans:\nthose only for whoever sees its characters, not the custodian reading its settings\nwithout custodian access (#1320).",
         "operationId": "list_book_traits_api_troupes__troupe_id__book_traits_get",
         "parameters": [
           {

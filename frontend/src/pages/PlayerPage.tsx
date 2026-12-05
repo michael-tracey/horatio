@@ -9,13 +9,13 @@ import { useDates } from "../dates";
 import { useMe } from "../hooks";
 import { ResetPassword } from "./custodian/ResetPassword";
 import { memberSince } from "./players";
-import { useCustodianOn } from "../custodianAccess";
+import { useCustodian } from "../custodianAccess";
 
 /** Who a player is: anyone signed in may look. The custodian can also make a reset link here. */
 export function PlayerPage() {
   const { userId = "" } = useParams();
   const me = useMe();
-  const custodianOn = useCustodianOn();
+  const custodian = useCustodian();
   const dates = useDates();
   const player = useQuery({
     queryKey: ["player", userId],
@@ -51,7 +51,7 @@ export function PlayerPage() {
         </div>
         <div className="flex flex-col gap-6">
           <Contact player={p} />
-          {custodianOn && !mine && (
+          {custodian && !mine && (
             <Card title="Password">
               <ResetPassword player={p} />
             </Card>
