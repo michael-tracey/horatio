@@ -18,6 +18,7 @@ import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
 import { attendeeStatus, checkInUrl, names, spacedCode } from "./checkin";
 import { BOOK_MONTHLY, figureFor, NO_CHOICE, signed, usesLeft, type Choice } from "./gameXp";
 import { PAYMENTS_NOTE } from "./GameXpSettings";
+import { capAward, heldLine } from "./xpAwards";
 import { Stepper } from "./XpAwardsTab";
 
 /**
@@ -375,8 +376,10 @@ const plural = (n: number) => (n === 1 ? "1 character" : `${n} characters`);
  * figure is the game's amount (and, for an absentee game, the absentee amount) or,
  * with a chart, its band's; then any adjustments ticked, and the monthly cap. Staff
  * can set any one figure by hand, with a reason. With nothing set, as the book has it:
- * the same for everyone, with the monthly warning. Where the troupe gives catch-up XP
- * (#1235), staff see who gets it on top, and how much, before they award.
+ * the same for everyone, with the monthly warning. Each award is then held to the
+ * troupe's XP ceiling (#1258), raised first by what the game adds to it, as Award XP
+ * holds it. Where the troupe gives catch-up XP (#1235), staff see who gets it on top,
+ * and how much, before they award.
  */
 function AwardCard({ night }: { night: GameNight }) {
   const dates = useDates();
@@ -394,10 +397,19 @@ function AwardCard({ night }: { night: GameNight }) {
   const visitors = night.attendees.filter((a) => !a.home).map((a) => a.character_name);
   const started = new Date(night.starts_at) <= new Date();
   const anyAbsentee = lines.some((l) => l.kind === "absentee");
-  // As the book has it: the same for everyone, so no per-character list.
-  const plain = !chart && !settings.adjustments.length && !anyAbsentee && settings.cap !== "cap";
   const choiceOf = (id: string) => choices[id] ?? NO_CHOICE;
-  const worked = lines.map((l) => ({ line: l, ...figureFor(settings, l, { attended: amount, absentee: absenteeAmount }, choiceOf(l.character_id)) }));
+  // The game's XP raises the ceiling first, when it adds to it; each award, after the
+  // monthly cap or as set by hand, is then held to it.
+  const rangeXp = toRange ? (chart ? (night.range_xp ?? 0) : amount) : 0;
+  const ceiling = night.ceiling == null ? null : night.ceiling + rangeXp;
+  const worked = lines.map((l) => {
+    const found = figureFor(settings, l, { attended: amount, absentee: absenteeAmount }, choiceOf(l.character_id));
+    const held = capAward(l.given ?? 0, found.amount, ceiling);
+    return { line: l, ...found, asked: found.amount, amount: held.amount, held: held.held };
+  });
+  const heldBack = worked.reduce((sum, w) => sum + w.held, 0);
+  // As the book has it: the same for everyone, so no per-character list, unless the ceiling holds some back.
+  const plain = !chart && !settings.adjustments.length && !anyAbsentee && settings.cap !== "cap" && heldBack === 0;
   const total = worked.reduce((sum, w) => sum + w.amount, 0);
   const getting = worked.filter((w) => w.amount > 0);
   const past = settings.cap === "warn" ? worked.filter((w) => w.amount > 0 && w.line.month_xp + w.amount > night.monthly_xp).map((w) => w.line.character_name) : [];
@@ -405,9 +417,7 @@ function AwardCard({ night }: { night: GameNight }) {
   const book = settings.monthly_xp == null;
   // Catch-up XP comes last, from what each gets, against the ceiling with what the game adds to it.
   const catchUp = night.catch_up ?? null;
-  const rangeXp = toRange ? (chart ? (night.range_xp ?? 0) : amount) : 0;
-  const catchUpCeiling = night.ceiling == null ? null : night.ceiling + rangeXp;
-  const catchUps: Record<string, number> = Object.fromEntries(worked.map((w) => [w.line.character_id, catchUpExtra(catchUp, w.line.given ?? 0, w.amount, catchUpCeiling)]));
+  const catchUps: Record<string, number> = Object.fromEntries(worked.map((w) => [w.line.character_id, catchUpExtra(catchUp, w.line.given ?? 0, w.amount, ceiling)]));
   const caught = worked.filter((w) => (catchUps[w.line.character_id] ?? 0) > 0).map((w) => ({ name: w.line.character_name, amount: catchUps[w.line.character_id] ?? 0 }));
   const choose = (id: string, change: Partial<Choice>) => {
     setChoices({ ...choices, [id]: { ...choiceOf(id), ...change } });
@@ -435,6 +445,7 @@ function AwardCard({ night }: { night: GameNight }) {
           (plain ? `Awarded ${amount} XP to ${plural(done.characters)}.` : `Awarded ${done.total} XP in all to ${plural(done.characters)}.`) +
           (done.past_monthly.length ? ` ${names(done.past_monthly)} now ${done.past_monthly.length === 1 ? "has" : "have"} more than ${night.monthly_xp} this month.` : "") +
           (done.capped.length ? ` The monthly cap held some back from ${names(done.capped)}.` : "") +
+          (done.held_back > 0 ? ` The XP ceiling of ${done.ceiling} held back ${done.held_back} XP: ${names(done.held.map((h) => `${h.character_name} ${h.held_back}`))}.` : "") +
           (done.caught_up.length ? ` ${caughtUpLine(done.caught_up.map((c) => ({ name: c.character_name, amount: c.amount })))}` : ""),
       });
     },
@@ -525,7 +536,10 @@ function AwardCard({ night }: { night: GameNight }) {
                       night={night}
                       figure={w.figure}
                       amount={w.amount}
+                      asked={w.asked}
                       capped={w.capped}
+                      held={w.held}
+                      ceiling={ceiling}
                       catchUp={catchUps[w.line.character_id] ?? 0}
                       choice={choiceOf(w.line.character_id)}
                       onChange={(change) => choose(w.line.character_id, change)}
@@ -535,13 +549,24 @@ function AwardCard({ night }: { night: GameNight }) {
                 {visitors.length > 0 && <p className="text-sm text-mist">{names(visitors)} visiting: their home troupes award their XP.</p>}
               </>
             )}
-            {catchUp && (
+            <p className="text-sm text-mist">
+              {ceiling === null ? (
+                <>
+                  This troupe has set no XP ceiling, so nothing is capped{catchUp ? " and there is no catch-up XP" : ""}. Storytellers can set the floor and ceiling under{" "}
+                  <Link to={`/troupes/${night.troupe_id}/settings/xp`} className="text-gold hover:underline">
+                    Settings › XP
+                  </Link>
+                  .
+                </>
+              ) : (
+                `No character's award takes it past the troupe's XP ceiling of ${ceiling}` + (rangeXp > 0 ? ` (${night.ceiling} now, and the ${rangeXp} this game adds).` : ".")
+              )}
+            </p>
+            {catchUp && ceiling !== null && (
               <p className="text-sm">
-                {night.ceiling == null
-                  ? "This troupe has set no XP ceiling, so there is no catch-up XP."
-                  : caught.length
-                    ? `${caughtUpLine(caught)} A character more than ${catchUp.gap} XP below the ceiling gets ${extraText(catchUp)}, as an entry of its own, until it is within ${catchUp.gap}.`
-                    : `Nobody here is more than ${catchUp.gap} XP below the ceiling after the game, so nobody gets catch-up XP.`}
+                {caught.length
+                  ? `${caughtUpLine(caught)} A character more than ${catchUp.gap} XP below the ceiling gets ${extraText(catchUp)}, as an entry of its own, until it is within ${catchUp.gap}.`
+                  : `Nobody here is more than ${catchUp.gap} XP below the ceiling after the game, so nobody gets catch-up XP.`}
               </p>
             )}
             {past.length > 0 && (
@@ -582,6 +607,7 @@ function AwardCard({ night }: { night: GameNight }) {
               <p role="status" className="text-sm text-gold">
                 {plain ? `Each gets an award entry of ${amount} XP` : "Each gets an award entry of their own XP"} for “{reason.trim()}”, once for this game, and check-in closes. A
                 mistake can be corrected from the character's Experience tab.
+                {heldBack > 0 && ` The ceiling holds back ${heldBack} XP, and those entries say so.`}
                 {toRange && !chart && ` The troupe's XP floor and ceiling go up by ${amount}.`}
                 {caught.length > 0 && ` ${caughtUpLine(caught)}`}
               </p>
@@ -600,7 +626,10 @@ function LineRow({
   night,
   figure,
   amount,
+  asked,
   capped,
+  held,
+  ceiling,
   catchUp,
   choice,
   onChange,
@@ -608,8 +637,12 @@ function LineRow({
   line: XpLine;
   night: GameNight;
   figure: number;
+  // What it gets, held to the ceiling; what it would get before the ceiling, and what the ceiling holds back.
   amount: number;
+  asked: number;
   capped: number;
+  held: number;
+  ceiling: number | null;
   catchUp: number;
   choice: Choice;
   onChange: (change: Partial<Choice>) => void;
@@ -630,6 +663,7 @@ function LineRow({
         <span className="text-gold" aria-label={`${name} gets ${amount} XP`}>
           {amount} XP
           {capped > 0 && <span className="ml-1 text-xs text-mist">({capped} held back by the cap)</span>}
+          {held > 0 && <span className="ml-1 text-xs text-mist">({heldLine(asked, held)})</span>}
           {catchUp > 0 && <span className="ml-1 text-xs">(+{catchUp} catch-up)</span>}
           {byHand && <span className="ml-1 text-xs text-mist">(set by hand)</span>}
         </span>
@@ -652,7 +686,7 @@ function LineRow({
               </label>
             );
           })}
-          <Button type="button" variant="ghost" className="min-h-8 text-xs" aria-label={`Set ${name}'s XP by hand`} onClick={() => onChange({ override: amount, ticks: [] })}>
+          <Button type="button" variant="ghost" className="min-h-8 text-xs" aria-label={`Set ${name}'s XP by hand`} onClick={() => onChange({ override: asked, ticks: [] })}>
             Set by hand…
           </Button>
         </div>
@@ -672,6 +706,7 @@ function LineRow({
           <Button type="button" variant="ghost" className="min-h-8 px-2" onClick={() => onChange({ override: null, reason: "" })}>
             Use the {settings.bands.length ? "chart" : "figure"}
           </Button>
+          {ceiling !== null && <p className="w-full text-xs text-mist">The monthly cap doesn't hold back a figure set by hand, but the XP ceiling of {ceiling} still does.</p>}
         </div>
       )}
     </li>
@@ -681,7 +716,7 @@ function LineRow({
 /** The game's XP once awarded: the same for everyone, or what each character got. */
 function Awarded({ night }: { night: GameNight }) {
   const dates = useDates();
-  const same = night.given.every((g) => g.amount === night.xp.amount && g.band === null && g.kind === "attended" && !g.adjustments.length && g.override === null && !g.catch_up);
+  const same = night.given.every((g) => g.amount === night.xp.amount && g.band === null && g.kind === "attended" && !g.adjustments.length && g.override === null && !g.catch_up && !g.ceiling_held);
   const when = (
     <>
       {night.xp.awarded_at && <> on {dates.dateTime(night.xp.awarded_at)}</>}
@@ -708,6 +743,7 @@ function Awarded({ night }: { night: GameNight }) {
                       g.band && `${g.band} band`,
                       ...g.adjustments,
                       g.capped > 0 && `${g.capped} held back by the cap`,
+                      (g.ceiling_held ?? 0) > 0 && `${g.ceiling_held} held back by the ceiling`,
                       (g.catch_up ?? 0) > 0 && `+${g.catch_up} catch-up`,
                       g.override !== null && `set by hand: ${g.override_reason}`,
                     ]

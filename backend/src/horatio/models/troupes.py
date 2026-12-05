@@ -416,9 +416,9 @@ class GameAttendance(Record):
 
 class GameXpAward(Record):
     """What one character got for one game's XP (horatio.game_xp): its attendance
-    kind, its band on the troupe's chart, the adjustments ticked, any cap and any
-    figure staff set by hand, and the XP entry it made. Adjustments' monthly limits
-    count from here."""
+    kind, its band on the troupe's chart, the adjustments ticked, what the monthly cap
+    and the XP ceiling held back, any figure staff set by hand, and the XP entry it
+    made. Adjustments' monthly limits count from here."""
 
     __tablename__ = "game_xp_awards"
     __table_args__ = (UniqueConstraint("game_id", "character_id"),)
@@ -436,6 +436,8 @@ class GameXpAward(Record):
     )
     # What the monthly cap held back.
     capped: Mapped[int] = mapped_column(default=0, server_default="0")
+    # What the troupe's XP ceiling held back, after the monthly cap (horatio.xp_range).
+    ceiling_held: Mapped[int] = mapped_column(default=0, server_default="0")
     # Catch-up XP given with it (horatio.catch_up_xp), its own XP entry.
     catch_up: Mapped[int] = mapped_column(default=0, server_default="0")
     # A figure staff set by hand, and why.

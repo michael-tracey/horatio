@@ -1,6 +1,7 @@
 """A troupe's XP through a stretch of play (issue #1237), on a fixed clock: two games and
 a downtime cycle in one month, a bulk award, a new character with the New Character
-Incentive, a character moving its home here, catch-up XP, then a game in the next month.
+Incentive, a character moving its home here, catch-up XP, a game's award held to the XP
+ceiling, then a game in the next month.
 
 Each step checks every character's XP given (the sheet's Earned), its XP earned in play
 (what the chart's bands and the monthly cap count), the troupe's floor and ceiling, and
@@ -38,7 +39,11 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
 
 @pytest.fixture(autouse=True)
 def fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The month's clock: games, awards and the monthly cap all read it."""
+    """The month's clock: games, awards and the monthly cap all read it. Fixed as the
+    test starts, not on import: its games start minutes before the real time, and the
+    whole suite takes longer than that."""
+    global NOW
+    NOW = datetime.now(UTC)
     monkeypatch.setattr(checkin, "now", lambda: NOW)
 
 
@@ -397,20 +402,56 @@ def test_a_troupes_xp_through_two_games_a_downtime_and_the_next_month(
     # 7 below the ceiling now it has the cycle's XP: catching up again.
     assert (j.catching_up("Nell") or {}).get("ceiling") == 80
 
-    # 9. The next month: the cap, the adjustment's limit and the floor's month start again.
-    monkeypatch.setattr(checkin, "now", lambda: NOW + timedelta(days=35))
-    fourth = game(troupe, timedelta(days=35, hours=-1))
-    for name in ("Ada", "Bram"):
-        ok(check_in(troupe.assistant, troupe, fourth, j.ids[name]))
-    assert j.lines(fourth) == {"Ada": (40, 0, "21+", 5), "Bram": (34, 0, "21+", 5)}
-    assert [x["used"] for x in night(troupe, fourth)["xp_lines"]] == [{}, {}]
+    # 8d. A fourth game this month: Dora's figure is set by hand to 12, which the monthly
+    # cap doesn't hold back, but the ceiling of 80 (the floor's month is full, so the
+    # game adds nothing to it) holds her to 10 (#1258). At the ceiling, no catch-up.
+    fourth = game(troupe, timedelta(minutes=-20))
+    ok(check_in(troupe.assistant, troupe, fourth, j.ids["Dora"]))
+    seen = night(troupe, fourth)
+    assert (seen["ceiling"], seen["range_xp"]) == (80, 0)
+    assert j.lines(fourth) == {"Dora": (4, 4, "0–20", 8)}
     done = j.award_game(
         fourth,
+        "Game, fourth night",
+        characters=[
+            {"character_id": j.ids["Dora"], "override": 12, "override_reason": "Ran the masquerade"}
+        ],
+    )
+    assert (done["total"], done["ceiling"], done["held_back"], done["caught_up"]) == (10, 80, 2, [])
+    assert done["held"] == [
+        {"character_id": j.ids["Dora"], "character_name": "Dora", "asked": 12, "held_back": 2}
+    ]
+    assert j.entries("Dora")[-1] == (
+        "award",
+        "Game, fourth night: attended, 0–20 band; set by hand to 12: Ran the masquerade;"
+        " 2 held back by the XP ceiling of 80",
+        10,
+    )
+    assert [(g["amount"], g["ceiling_held"]) for g in night(troupe, fourth)["given"]] == [(10, 2)]
+    assert j.range() == (70, 80)
+    assert j.given() == {"Ada": 80, "Bram": 74, "Cora": 69, "Nell": 73, "Dora": 80}
+
+    # 9. The next month: the cap, the adjustment's limit and the floor's month start again.
+    # Both helped: the game raises the ceiling to 85 first, and Ada's Helped would take her
+    # past it, so the ceiling holds back its 2 (#1258).
+    monkeypatch.setattr(checkin, "now", lambda: NOW + timedelta(days=35))
+    fifth = game(troupe, timedelta(days=35, hours=-1))
+    for name in ("Ada", "Bram"):
+        ok(check_in(troupe.assistant, troupe, fifth, j.ids[name]))
+    assert j.lines(fifth) == {"Ada": (40, 0, "21+", 5), "Bram": (34, 0, "21+", 5)}
+    assert [x["used"] for x in night(troupe, fifth)["xp_lines"]] == [{}, {}]
+    done = j.award_game(
+        fifth,
         "Game, next month",
-        characters=[{"character_id": j.ids["Bram"], "ticks": [helped]}],
+        characters=[{"character_id": j.ids[n], "ticks": [helped]} for n in ("Ada", "Bram")],
     )
     assert done["capped"] == []
-    assert j.entries("Ada")[-1] == ("award", "Game, next month: attended, 21+ band", 5)
+    assert (done["ceiling"], done["held_back"]) == (85, 2)
+    assert j.entries("Ada")[-1] == (
+        "award",
+        "Game, next month: attended, 21+ band, Helped +2, 2 held back by the XP ceiling of 85",
+        5,
+    )
     assert j.entries("Bram")[-1] == (
         "award",
         "Game, next month: attended, 21+ band, Helped +2",
