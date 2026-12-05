@@ -19,7 +19,8 @@ earlier one.
 
 XP awarded to a troupe's characters at once (horatio.api.xp_awards) is capped at the
 ceiling (issue #1236): no character's award takes it past it, and the entry says what
-was held back.
+was held back. Catch-up XP (horatio.catch_up_xp, #1235) is measured against the same
+ceiling, and stops short of it by the troupe's gap.
 
 "XP given" is what the comparison counts: awards, self-entered XP, corrections
 and caps. XP a flaw pays back is traded for the flaw, not given, and is left out.

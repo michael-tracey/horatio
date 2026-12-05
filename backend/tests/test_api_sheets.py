@@ -62,6 +62,7 @@ def test_new_characters_start_with_30_xp(troupe: Troupe) -> None:
         "lost": 0,
         # All but 5 would be lost if a home troupe accepted it now.
         "unbanked": 25,
+        "catching_up": None,
         "debt": 0,
     }
     history = troupe.player.client.get(f"/characters/{character_id}/xp").json()

@@ -76,6 +76,7 @@ import { useHasDomitor } from "./splats";
 import { useChanging } from "./sheetMode";
 import { pointsText, xpText } from "./creation/logic";
 import { xpTotal } from "./xpTotals";
+import { extraText } from "../troupe/catchUp";
 import { useCharacterCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
 import { WeaknessDetailsCard } from "./WeaknessDetail";
@@ -730,6 +731,12 @@ export function SheetTab({
                 </span>
                 <span className="mt-1 block text-mist">MET: VTM p. 107</span>
               </InfoButton>
+            </p>
+          )}
+          {s.xp.catching_up && (
+            <p className="mt-3 border-t border-ash pt-2 text-sm">
+              <span className="text-gold">Catching up:</span> {s.xp.catching_up.ceiling - s.xp.catching_up.given} XP below the home troupe's XP ceiling of {s.xp.catching_up.ceiling}. Each award
+              brings {extraText(s.xp.catching_up.setting)} as catch-up XP, until {character.name} is within {s.xp.catching_up.setting.gap} of it.
             </p>
           )}
           {s.xp.debt > 0 && (

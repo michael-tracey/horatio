@@ -676,6 +676,7 @@ NPCs are never limited by either.
 
 - **Experience**: what the troupe usually gives, **To start**, **For a game session** and **For completing a downtime**. Awarding XP starts at the session amount, and each new cycle at the completion amount.
 - **XP floor and ceiling**: see [The XP floor and ceiling](#the-xp-floor-and-ceiling).
+- **Catch-up XP**: off unless you tick **Give catch-up XP**. A character more than the **Gap below the ceiling** under the troupe's XP ceiling then gets extra XP with each award, until it is within the gap: **A set amount more** (2 XP, say) or **Double** (as much again as the award gave). It comes with a game's XP at check-in, **Award XP** for the whole troupe and a downtime's XP for completing it, never with a correction or self-entered XP. The extra stops at the gap: it never takes a character closer than the gap to the ceiling, so the ceiling still holds. It is an entry of its own, *Catch-up XP:* and the award's note, under the award in the character's XP history, and you can correct it like any award. A troupe that has never had a floor and ceiling gives none. Catch-up XP isn't counted as XP earned in play, so it doesn't fill the monthly cap or move a character up the game XP chart's bands.
 - **Game XP chart**: see [The game XP chart](#the-game-xp-chart).
 - **New Character Incentive**: the book's optional rule (MET: VTM p. 349). Switched on, a new character built for the troupe starts with the starting XP and a quarter of the XP a character could have earned here (the XP ceiling less the starting XP), rather than at the XP floor. The card gives the figure now. Characters already made keep their XP.
 
@@ -1366,7 +1367,7 @@ Under **Award the game's XP**, on the game's night, everyone checked in whose ho
 4. Tick **Also add to floor and ceiling** to raise the troupe's XP floor and ceiling.
 5. Choose **Award…**, then confirm.
 
-If an award takes a character past the monthly figure, Horatio warns you (or, with a cap, stops at it). Afterwards the card shows what each character got; correct a mistake from the character's Experience tab (see [Correcting an award](#correcting-an-award)).
+If an award takes a character past the monthly figure, Horatio warns you (or, with a cap, stops at it). With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets it on top, worked out last, from what the character gets after the chart, any adjustments, the monthly cap or a figure set by hand: the monthly cap doesn't hold it back. Before you confirm, the card names who gets catch-up XP and how much (each row shows *+2 catch-up*). With **Also add to floor and ceiling** ticked, the ceiling goes up by the game's XP first. Afterwards the card shows what each character got; correct a mistake from the character's Experience tab (see [Correcting an award](#correcting-an-award)).
 
 ### The At game tab and the Play View
 
@@ -1414,9 +1415,11 @@ There are three ways:
 - **Game night › Award XP**, for the whole troupe at once without check-in: set what **Everyone gets**, raise or lower it per character with the arrows (0 for someone who missed it), write the **Note everyone gets**, and choose **Award…**. Tick **Also add to floor and ceiling** to raise them by the amount everyone gets.
 
   No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling): one already at or above it gets nothing. With **Also add to floor and ceiling** ticked, the ceiling goes up first. Before you confirm, each character the ceiling holds back shows what it gets, such as *4 of 6: at the ceiling*, and the total held back is beside the sum. Afterwards Horatio says who was held back and by how much, and each such entry in the character's XP history says so after your note. A troupe that has never had a floor and ceiling (a chronicle that began before Horatio with nothing set) caps nothing, and the page says so: set them under Settings › XP first.
+
+  With [catch-up XP](#xp-settings) on, each row of a character well below the ceiling shows what it gets on top, such as *+3 catch-up*, and the sum says how much catch-up XP goes to how many. It is worked out from what each character gets once held to the ceiling.
 - **Award XP…** on one character's ⋯ on the [Roster](#each-characters-actions).
 
-Completing a downtime gives the cycle's completion XP by itself, as the character submits.
+Completing a downtime gives the cycle's completion XP by itself, as the character submits, with any catch-up XP: the cycle's completion XP counts in the ceiling for it, as closing the cycle will add it.
 
 ### The XP floor and ceiling
 
