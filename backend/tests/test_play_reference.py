@@ -1632,6 +1632,31 @@ def test_frenzy_counts_mental_as_the_switches_on_change_it() -> None:
     assert [(p.label, p.value) for p in resist.parts] == [("Mental", 7)]
 
 
+def test_a_pool_used_instead_carries_what_switches_do_to_its_attribute() -> None:
+    """Rockheart's Physical + Survival in place of Mental defence (Vol. 2 p. 251):
+    Flesh of the Corpse's lost Physical counts there, so the defence carries it for
+    the Play View (issue #1287)."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Physical"): 6,
+            ("attributes", "Mental"): 3,
+            ("skills", "Survival"): 2,
+            ("flaws", "Flesh of the Corpse"): 5,
+            ("luminary_disciplines", "Visceratika: Rockheart"): 1,
+        },
+        disciplines={"Visceratika": 5},
+    )
+    worked = work_out(sheet, {})
+    mental = by_key(pools(sheet, worked.effects, worked.hurts, worked.switches))["defense:Mental"]
+    assert [(p.label, p.value) for v in mental.variants if v.instead for p in v.parts] == [
+        ("Physical", 6),
+        ("Survival", 2),
+    ]
+    assert ("Flesh of the Corpse/Physical lost: 3", "Physical", -3) in [
+        (s.switch, s.attribute, s.value) for s in mental.switched
+    ]
+
+
 def test_focuses_azhi_dahaka_gives_count_and_say_where_they_are_from(troupe: Troupe) -> None:
     """Issue #598: the power's focuses are on the sheet, so the Play View counts
     them as the character's own, and says what gives them."""

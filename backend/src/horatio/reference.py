@@ -1572,6 +1572,8 @@ def pools(
         for swap in pool.swaps:
             if swap.part == 0:
                 made_on |= {_stands_for(swap.usual.label), _stands_for(swap.other.label)}
+        # And the one a pool used instead is made on (Rockheart's Physical, issue #1287).
+        made_on |= {_stands_for(p.label) for v in pool.variants if v.instead for p in v.parts}
         for switch in switched:
             for change in switch.attributes:
                 if (other or change.attribute in made_on) and _covers(change.pools, pool.key):

@@ -390,6 +390,19 @@ describe("defences that aren't a flat bonus (issue #602)", () => {
     expect(variantNow(mental, rockheart, 6, mods, ["Horrid Form", "Ward"]).total).toBe(7 + 1 + 2 + 1);
   });
 
+  it("counts its own attribute as a switch on changes it (#1287)", () => {
+    const corpse = { switch: "Flesh of the Corpse/Physical lost: 3", label: "Physical (Flesh of the Corpse/Physical lost: 3)", value: -3, attribute: "Physical", most: null };
+    const worn = { ...mental, switched: [...mental.switched, corpse] };
+    const now = variantNow(worn, rockheart, 6, [], [corpse.switch]);
+    expect(now.total).toBe(4);
+    expect(variantText(now)).toBe("Physical (Flesh of the Corpse/Physical lost: 3) 2 + Survival 2");
+    // To Catch A Killer's Mental + Occult under Survival, with Horrid Form's −3 Mental.
+    const horrid = { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null };
+    const killer = { when: "Instead, with To Catch A Killer", total: 11, parts: [{ label: "Mental", value: 7 }, { label: "Occult", value: 4 }], instead: true, tracked: [], qualities: [] };
+    const survival = pool({ key: "skill:Survival", name: "Survival", group: "Other tests", parts: [{ label: "Physical", value: 6 }, { label: "Survival", value: 3 }], total: 9, switched: [horrid], variants: [killer] });
+    expect(variantNow(survival, killer, 0, [], ["Horrid Form"]).total).toBe(8);
+  });
+
   it("reads Morality, Beast traits and Derangement traits from the Play View", () => {
     expect(trackersOf({ morality: { value: 4 }, beast: { value: 1 } })).toEqual({ morality: 4, beast: 1, derangements: 0, charges: {} });
     expect(trackersOf({ morality: null, beast: { value: 0 }, derangements: { value: 2 } })).toEqual({ morality: 0, beast: 0, derangements: 2, charges: {} });
