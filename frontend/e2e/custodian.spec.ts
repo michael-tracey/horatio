@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, PASSWORD, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, openNewTroupe, topBar } from "./support";
+import { closeContextsAfterEach, run, PASSWORD, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, openNewTroupe, settingsPart, topBar } from "./support";
 
 /** What the custodian does with people's accounts and characters. */
 
@@ -402,10 +402,11 @@ test("a custodian who plays is a player until they switch on custodian access, w
   const k = keeper.page;
   await k.reload();
 
-  // The Custodian pages are in the menu, and ask to switch it on.
+  // The Custodian pages are in the menu: the site's upkeep works without it (#1320), but the audit log asks to switch it on.
   await (await topBar(k)).getByRole("link", { name: "Custodian", exact: true }).click();
+  await expect(k.locator("main").getByRole("link", { name: "People", exact: true })).toBeVisible();
+  await k.locator("main").getByRole("link", { name: "Audit", exact: true }).click();
   await expect(k.locator("main").getByRole("heading", { name: "Switch on custodian access" })).toBeVisible();
-  await expect(k.locator("main").getByRole("link", { name: "People", exact: true })).toHaveCount(0);
 
   // Another player's sheet is closed to them, as to any player, and Horatio offers to switch it on.
   await k.goto(`/characters/${hesper}`);
@@ -449,6 +450,60 @@ test("a custodian who plays is a player until they switch on custodian access, w
   await k.reload();
   await expect(k.getByText("No such character.")).toBeVisible();
   await expect(banner).toHaveCount(0);
+});
+
+test("a custodian without custodian access looks after the site and reads a troupe's settings; saving one, or the audit log, asks to switch it on (#1320)", async ({ browser }) => {
+  const headers = { "X-Horatio": "1" };
+  const lead = await person(browser, "upkeep-lead");
+  const keeper = await person(browser, "upkeep-keeper");
+  makeCustodian(keeper.email, { switchedOn: false });
+  const k = keeper.page;
+  await k.reload();
+  // Making a troupe is upkeep too.
+  const made = await k.request.post("/api/troupes", { headers, data: { name: `Court of Quiet Upkeep ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const offer = k.getByRole("dialog", { name: "Switch on custodian access" });
+  const banner = k.getByRole("status", { name: "Custodian access" });
+
+  // The Custodian page opens as it is, with no switching on.
+  await (await topBar(k)).getByRole("link", { name: "Custodian", exact: true }).click();
+  await expect(k.locator("main").getByRole("link", { name: "People", exact: true })).toBeVisible();
+  await expect(k.locator("main").getByRole("heading", { name: "Switch on custodian access" })).toHaveCount(0);
+
+  // A new tag for the blog.
+  const tag = `Upkeep ${run} ${test.info().project.name.slice(0, 1)}`;
+  await k.goto("/custodian/blog/tags");
+  await k.getByRole("button", { name: "Add a tag" }).click();
+  await k.getByRole("dialog", { name: "Add a tag" }).getByLabel("Name").fill(tag);
+  await k.getByRole("button", { name: "Add the tag" }).click();
+  await expect(k.getByRole("table", { name: "Tags" }).getByRole("row", { name: tag })).toBeVisible();
+
+  // Backups: this server keeps none, which the tab says, rather than asking to switch on.
+  await k.locator("main").getByRole("link", { name: "Backups", exact: true }).click();
+  await expect(k.getByText("Backups are not set up here.")).toBeVisible();
+  const backup = await k.request.post("/api/backups", { headers });
+  expect(backup.status(), await backup.text()).toBe(409);
+  expect(backup.headers()["x-horatio-custodian-access"]).toBeUndefined();
+
+  // The troupe's settings, as its storytellers see them.
+  await settingsPart(k, troupeId, "xp");
+  const incentive = k.getByRole("switch", { name: "Use the New Character Incentive" });
+  await expect(incentive).not.toBeChecked();
+  await expect(offer).toHaveCount(0);
+  await expect(banner).toHaveCount(0);
+  await k.screenshot(shots("custodian-reads-settings"));
+  // Saving a change asks to switch it on.
+  await incentive.click();
+  await expect(offer).toBeVisible();
+  await k.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
+
+  // So does the audit log, where it would be.
+  await k.goto("/custodian/audit");
+  await expect(k.getByText("The audit log needs custodian access, as it could give you an edge as a player.")).toBeVisible();
+  await expect(k.locator("main").getByRole("heading", { name: "Switch on custodian access" })).toBeVisible();
+  expect((await (await k.request.get("/api/custodian-access")).json()).on).toBe(false);
 });
 
 test("the custodian searches the audit log across troupes by person, days and character, and exports it", async ({ browser }) => {

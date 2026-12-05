@@ -59,7 +59,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, bonds, sheets
+from horatio import audit, bonds, quick_npcs, sheets
 from horatio.models import (
     BloodBond,
     BondEntry,
@@ -120,6 +120,7 @@ def shown(db: Session, troupe: Troupe) -> bool:
                 Character.kind == "npc",
                 Character.owner_troupe_id == troupe.id,
                 Character.status != "retired",
+                quick_npcs.listed(),
             )
         )
     )
@@ -193,7 +194,9 @@ def choices(db: Session, troupe: Troupe) -> list[Character]:
     return [
         c
         for c in db.scalars(
-            select(Character).where(Character.status != "retired").order_by(Character.name)
+            select(Character)
+            .where(Character.status != "retired", quick_npcs.listed())
+            .order_by(Character.name)
         )
         if bonds.in_troupe(db, troupe, c)
         and bonds.is_vampire(c)
