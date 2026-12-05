@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import sire_lines, social_age, whos_who
+from horatio import quick_npcs, sire_lines, social_age, whos_who
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, TroupeMembership, User
 from horatio.permissions import (
@@ -203,7 +203,11 @@ def candidates(db: Session, user: User, character: Character) -> list[Character]
             db.scalars(
                 select(Character)
                 .join(TroupeMembership, TroupeMembership.character_id == Character.id)
-                .where(TroupeMembership.troupe_id == home.id, TroupeMembership.left_at.is_(None))
+                .where(
+                    TroupeMembership.troupe_id == home.id,
+                    TroupeMembership.left_at.is_(None),
+                    quick_npcs.listed(),
+                )
                 .order_by(Character.name, Character.id)
             )
         )

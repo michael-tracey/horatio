@@ -112,6 +112,16 @@ class Character(Imported, Record):
     # A custom kind as staff set it up for this NPC: {"name", "nature", "resource":
     # {"name", "size", "per_turn", "regains"}}. Null for every other kind.
     npc_custom_kind: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # A Quick NPC (horatio.quick_npcs, #1299): a Stock NPC staff made straight from a
+    # scene, left out of the troupe's lists of NPCs until they Keep it, which clears
+    # this. It stays marked once retired with its scene.
+    quick_npc: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # The scene a Quick NPC goes with: the one it was made in, or another it is pinned
+    # in once that one is removed. Null for any other character, and for a Quick NPC
+    # retired with its last scene.
+    quick_scene_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scenes.id", ondelete="SET NULL"), index=True
+    )
     # Staff list this NPC on its troupe's Who's Who though it holds no title there
     # (horatio.whos_who). Titled NPCs are listed anyway.
     on_whos_who: Mapped[bool] = mapped_column(default=False, server_default="false")
