@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { CatalogueOut, CharacterOut, SheetTraitOut } from "../../api/types";
-import { useCatalogue } from "../../catalogue";
+import { useCharacterCatalogue } from "../../catalogue";
 import { ChoiceBox, type BoxChoice } from "../../components/ChoiceBox";
 import { useClanName } from "../../components/ClanNames";
 import { Toggle } from "../../components/Toggle";
@@ -218,7 +218,7 @@ export function XpPlan({ character, mine }: { character: CharacterOut; mine: boo
  * reason, judged on the sheet as the cart and the plan before it would leave it.
  */
 function AddToPlan(props: { character: CharacterOut; inCart: CartLine[]; planned: PlanLine[]; onAdd: (line: Kept) => void; onClose: () => void }) {
-  const catalogue = useCatalogue(props.character.splat, rulesTroupe(props.character));
+  const catalogue = useCharacterCatalogue(props.character);
   const sheet = useSheet(props.character.id);
   if (catalogue.isPending || sheet.isPending) return <Loading compact />;
   if (catalogue.error || sheet.error) return <ErrorText error={catalogue.error ?? sheet.error} />;

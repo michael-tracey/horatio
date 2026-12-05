@@ -2695,6 +2695,10 @@
             "title": "Character Name",
             "type": "string"
           },
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
@@ -2703,13 +2707,25 @@
         "required": [
           "character_id",
           "character_name",
-          "player_name"
+          "player_name",
+          "given"
         ],
         "title": "AwardableCharacter",
         "type": "object"
       },
       "AwardsOut": {
         "properties": {
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "characters": {
             "items": {
               "$ref": "#/components/schemas/AwardableCharacter"
@@ -2724,7 +2740,8 @@
         },
         "required": [
           "session_xp",
-          "characters"
+          "characters",
+          "ceiling"
         ],
         "title": "AwardsOut",
         "type": "object"
@@ -11078,8 +11095,30 @@
       },
       "BulkAwarded": {
         "properties": {
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "characters": {
             "title": "Characters",
+            "type": "integer"
+          },
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/HeldBack"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "held_back": {
+            "title": "Held Back",
             "type": "integer"
           },
           "total": {
@@ -11089,7 +11128,10 @@
         },
         "required": [
           "characters",
-          "total"
+          "total",
+          "ceiling",
+          "held_back",
+          "held"
         ],
         "title": "BulkAwarded",
         "type": "object"
@@ -13115,6 +13157,17 @@
             ],
             "title": "Pronouns"
           },
+          "rules_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Sect"
+          },
           "splat": {
             "title": "Splat",
             "type": "string"
@@ -13354,6 +13407,17 @@
               }
             ],
             "title": "Pronouns"
+          },
+          "rules_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Sect"
           },
           "splat": {
             "title": "Splat",
@@ -26501,6 +26565,35 @@
         "title": "HealthLevel",
         "type": "object"
       },
+      "HeldBack": {
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "asked",
+          "held_back"
+        ],
+        "title": "HeldBack",
+        "type": "object"
+      },
       "HeldLocationNameOut": {
         "properties": {
           "effects": {
@@ -37269,6 +37362,17 @@
               }
             ],
             "title": "Pronouns"
+          },
+          "rules_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Sect"
           },
           "splat": {
             "title": "Splat",
@@ -90413,7 +90517,7 @@
     },
     "/api/rules/{splat}": {
       "get": {
-        "description": "The rule set's categories and traits, with any house-rule text from `troupe_id`.\nA troupe that takes only some sects does not see traits for the others (the\nSabbat's Rituals), nor a category left empty without them. The same for everyone\nsigned in, so its ETag is the rules' version and `category` (horatio.api.etags):\na browser that has it already gets 304 Not Modified.",
+        "description": "The rule set's categories and traits, with any house-rule text from `troupe_id`.\nA troupe that takes only some sects does not see traits for the others (the\nSabbat's Rituals), nor a category left empty without them; with `sect`, it sees\nthat sect's too, for an NPC of it (CharacterOut.rules_sect, #1238). The same for\neveryone signed in, so its ETag is the rules' version, `category` and `sect`\n(horatio.api.etags): a browser that has it already gets 304 Not Modified.",
         "operationId": "catalogue_api_rules__splat__get",
         "parameters": [
           {
@@ -90456,6 +90560,23 @@
                 }
               ],
               "title": "Troupe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sect",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sect"
             }
           }
         ],
@@ -110803,7 +110924,7 @@
         ]
       },
       "post": {
-        "description": "Each character an ordinary award entry, all together or none at all.",
+        "description": "Each character an ordinary award entry, all together or none at all, each held\nto the ceiling.",
         "operationId": "award_all_api_troupes__troupe_id__xp_awards_post",
         "parameters": [
           {

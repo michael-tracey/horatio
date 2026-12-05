@@ -43,7 +43,12 @@ def again(person: Person, sent: str, path: str = "/rules/vampire", **params: str
 
 
 def test_asking_again_with_the_etag_gets_not_modified(troupe: Troupe) -> None:
-    for params in ({}, {"troupe_id": troupe.id}, {"troupe_id": troupe.id, "category": "clan"}):
+    for params in (
+        {},
+        {"troupe_id": troupe.id},
+        {"troupe_id": troupe.id, "category": "clan"},
+        {"troupe_id": troupe.id, "sect": "Sabbat"},
+    ):
         etag = tag(troupe.player, **params)
         assert again(troupe.player, etag, **params) == 304
         # As nginx sends it on once it has gzipped it, and in a list.
@@ -114,6 +119,9 @@ def test_troupes_and_categories_have_etags_of_their_own(troupe: Troupe) -> None:
         tag(troupe.player, troupe_id=troupe.id, category="clan"),
         tag(troupe.player, troupe_id=troupe.id, category="merits"),
         tag(troupe.player, troupe_id=troupe.id, category=""),
+        # An NPC of a sect the troupe does not take (#1238).
+        tag(troupe.player, troupe_id=troupe.id, sect="Sabbat"),
+        tag(troupe.player, troupe_id=troupe.id, sect="Anarch"),
         tag(troupe.player, "/rules/vampire/browse", troupe_id=troupe.id),
     ]
     assert len(set(etags)) == len(etags)

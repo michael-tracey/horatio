@@ -12,7 +12,6 @@ import { useAction, useRatingRefusals, useRefusals, useUnavailable, useRulesActi
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
 import { FinishCreation } from "../CartPanel";
-import { rulesTroupe } from "../rules";
 import { quickPicks } from "../traitFilter";
 import { DotGrid, PointsList, type RatingBar } from "./DotGrid";
 import { SlotGrid } from "./Slots";
@@ -38,7 +37,7 @@ import { SettingSummary } from "../../troupe/SettingDocument";
 import { DomitorPanel, DomitorSummary, useDomitor } from "../Domitor";
 import { generationText } from "../../../generation";
 import { domitorNeeded, dotBudget, ghoulDisciplinesIntro, savedDots } from "./ghoul";
-import { useCatalogue } from "../../../catalogue";
+import { useCharacterCatalogue } from "../../../catalogue";
 import { CardHeading } from "../../../components/Headings";
 
 /** A step: the categories it places picks in, and those it decides without picks. */
@@ -149,7 +148,7 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
   const path = { params: { path: { character_id: character.id } } };
   const creation = useQuery({ queryKey: ["creation", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/creation", path)) });
   const sheet = useQuery({ queryKey: ["sheet", character.id], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/sheet", path)) });
-  const catalogue = useCatalogue(character.splat, rulesTroupe(character));
+  const catalogue = useCharacterCatalogue(character);
   // A ghoul takes its clan and in-clan disciplines from its domitor, chosen on Concept.
   const hasDomitor = useHasDomitor(character.splat);
   const domitor = useDomitor(character, !!hasDomitor);

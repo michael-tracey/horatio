@@ -1412,6 +1412,8 @@ There are three ways:
 
 - **A game's XP**, from its night after check-in (see [Awarding a game's XP](#awarding-a-games-xp)).
 - **Game night › Award XP**, for the whole troupe at once without check-in: set what **Everyone gets**, raise or lower it per character with the arrows (0 for someone who missed it), write the **Note everyone gets**, and choose **Award…**. Tick **Also add to floor and ceiling** to raise them by the amount everyone gets.
+
+  No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling): one already at or above it gets nothing. With **Also add to floor and ceiling** ticked, the ceiling goes up first. Before you confirm, each character the ceiling holds back shows what it gets, such as *4 of 6: at the ceiling*, and the total held back is beside the sum. Afterwards Horatio says who was held back and by how much, and each such entry in the character's XP history says so after your note. A troupe that has never had a floor and ceiling (a chronicle that began before Horatio with nothing set) caps nothing, and the page says so: set them under Settings › XP first.
 - **Award XP…** on one character's ⋯ on the [Roster](#each-characters-actions).
 
 Completing a downtime gives the cycle's completion XP by itself, as the character submits.

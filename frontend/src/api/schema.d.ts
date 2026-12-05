@@ -8610,9 +8610,10 @@ export interface paths {
          * Catalogue
          * @description The rule set's categories and traits, with any house-rule text from `troupe_id`.
          *     A troupe that takes only some sects does not see traits for the others (the
-         *     Sabbat's Rituals), nor a category left empty without them. The same for everyone
-         *     signed in, so its ETag is the rules' version and `category` (horatio.api.etags):
-         *     a browser that has it already gets 304 Not Modified.
+         *     Sabbat's Rituals), nor a category left empty without them; with `sect`, it sees
+         *     that sect's too, for an NPC of it (CharacterOut.rules_sect, #1238). The same for
+         *     everyone signed in, so its ETag is the rules' version, `category` and `sect`
+         *     (horatio.api.etags): a browser that has it already gets 304 Not Modified.
          */
         get: operations["catalogue_api_rules__splat__get"];
         put?: never;
@@ -14885,7 +14886,8 @@ export interface paths {
         put?: never;
         /**
          * Award All
-         * @description Each character an ordinary award entry, all together or none at all.
+         * @description Each character an ordinary award entry, all together or none at all, each held
+         *     to the ceiling.
          */
         post: operations["award_all_api_troupes__troupe_id__xp_awards_post"];
         delete?: never;
@@ -16679,11 +16681,15 @@ export interface components {
             character_id: string;
             /** Character Name */
             character_name: string;
+            /** Given */
+            given: number;
             /** Player Name */
             player_name: string;
         };
         /** AwardsOut */
         AwardsOut: {
+            /** Ceiling */
+            ceiling: number | null;
             /** Characters */
             characters: components["schemas"]["AwardableCharacter"][];
             /** Session Xp */
@@ -19877,8 +19883,14 @@ export interface components {
         };
         /** BulkAwarded */
         BulkAwarded: {
+            /** Ceiling */
+            ceiling: number | null;
             /** Characters */
             characters: number;
+            /** Held */
+            held: components["schemas"]["HeldBack"][];
+            /** Held Back */
+            held_back: number;
             /** Total */
             total: number;
         };
@@ -20621,6 +20633,8 @@ export interface components {
             player_id: string;
             /** Pronouns */
             pronouns: string | null;
+            /** Rules Sect */
+            rules_sect?: string | null;
             /** Splat */
             splat: string;
             /** Status */
@@ -20695,6 +20709,8 @@ export interface components {
             player_id: string;
             /** Pronouns */
             pronouns: string | null;
+            /** Rules Sect */
+            rules_sect?: string | null;
             /** Splat */
             splat: string;
             /** Status */
@@ -25722,6 +25738,20 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** HeldBack */
+        HeldBack: {
+            /** Asked */
+            asked: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Held Back */
+            held_back: number;
+        };
         /** HeldLocationNameOut */
         HeldLocationNameOut: {
             /** Effects */
@@ -30003,6 +30033,8 @@ export interface components {
             player_id: string;
             /** Pronouns */
             pronouns: string | null;
+            /** Rules Sect */
+            rules_sect?: string | null;
             /** Splat */
             splat: string;
             /** Status */
@@ -57348,6 +57380,7 @@ export interface operations {
             query?: {
                 category?: string | null;
                 troupe_id?: string | null;
+                sect?: string | null;
             };
             header?: never;
             path: {

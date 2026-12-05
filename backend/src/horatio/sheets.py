@@ -178,6 +178,37 @@ def rules_for(db: Session, character: Character) -> TroupeRules:
     return read_troupe_rules(db, character.splat, rules_troupe(character))
 
 
+def rules_sects(db: Session, characters: Sequence[Character]) -> dict[uuid.UUID, str]:
+    """Each NPC of a sect its troupe does not take, by its sect: its catalogue has that
+    sect's traits beside the troupe's (a Sabbat NPC's Ritae in a Camarilla troupe,
+    #1238). A player's character plays by its troupe's sects alone, and a troupe that
+    takes every sect has every sect's traits already."""
+    troupes = {
+        c.id: troupe_id
+        for c in characters
+        if c.kind == "npc" and (troupe_id := rules_troupe(c)) is not None
+    }
+    if not troupes:
+        return {}
+    takes: dict[uuid.UUID, list[str]] = {
+        troupe_id: sects
+        for troupe_id, sects in db.execute(
+            select(Troupe.id, Troupe.allowed_sects).where(Troupe.id.in_(set(troupes.values())))
+        )
+    }
+    found: dict[uuid.UUID, str] = {}
+    for character_id, sect in db.execute(
+        select(CharacterTrait.character_id, TraitDefinition.name)
+        .join(TraitDefinition, CharacterTrait.trait_definition_id == TraitDefinition.id)
+        .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
+        .where(CharacterTrait.character_id.in_(troupes), TraitCategory.key == "sect")
+    ):
+        allowed = takes.get(troupes[character_id], [])
+        if allowed and sect not in allowed:
+            found[character_id] = sect
+    return found
+
+
 def sync_fixed_ratings(db: Session, character: Character) -> None:
     """Hold each fixed-rating merit and flaw at its value under the character's
     rules, after those rules change: a troupe's new price for it, or a new home or
