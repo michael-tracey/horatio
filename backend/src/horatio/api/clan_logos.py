@@ -18,7 +18,7 @@ from horatio.api.pictures import uploads
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import ClanLogo, RuleSet, TraitCategory, TraitDefinition
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 from horatio.rules.splats import SPLATS
 
 router = APIRouter(prefix="/clan-logos", tags=["clan logos"])
@@ -92,7 +92,7 @@ def upload_logo(
     splat: Annotated[str, Form()] = "vampire",
 ) -> ClanLogoOut:
     """A clan's logo, replacing any it has."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     if (splat, clan) not in set(clans(db)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No clan called {clan}.")
     root = uploads()
@@ -132,7 +132,7 @@ def upload_logo(
 
 @router.delete("/{logo_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remove_logo(logo_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     logo = db.get(ClanLogo, logo_id)
     if logo is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such logo.")

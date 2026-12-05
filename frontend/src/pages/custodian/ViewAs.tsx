@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { PlayerSummary } from "../../api/types";
+import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 
 /** "View as" on People: see Horatio as the person sees it, read-only, for up to 30
- * minutes, saying why. Never another custodian: People offers it only for others. */
+ * minutes, saying why. Never another custodian: People offers it only for others. It
+ * shows their characters, so it needs custodian access (#1320). */
 export function ViewAs({ person, open, onClose }: { person: PlayerSummary; open: boolean; onClose: () => void }) {
   return (
     <Dialog title={`View as @${person.handle}`} open={open} onClose={onClose}>
-      <StartViewing person={person} />
+      <NeedsAccess what="Viewing Horatio as someone" as="inline">
+        <StartViewing person={person} />
+      </NeedsAccess>
     </Dialog>
   );
 }

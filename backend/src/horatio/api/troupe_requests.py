@@ -14,7 +14,7 @@ from sqlalchemy.orm import aliased
 from horatio import audit, notifications, preferences, troupe_zones
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, TroupeRequest, User
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/troupe-requests", tags=["troupe requests"])
 
@@ -149,7 +149,7 @@ def my_requests(db: DbSession, user: CurrentUser) -> list[TroupeRequestOut]:
 def all_requests(db: DbSession, user: CurrentUser) -> list[TroupeRequestOut]:
     """For the custodian: what is waiting, longest waiting first, then the latest
     decided."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     waiting = db.execute(
         _listed()
         .where(TroupeRequest.status == "pending")
@@ -167,7 +167,7 @@ def all_requests(db: DbSession, user: CurrentUser) -> list[TroupeRequestOut]:
 @router.post("/{request_id}/approve")
 def approve(request_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TroupeRequestOut:
     """Make the troupe as asked, led by the requester."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     request = _pending(db, request_id)
     troupe = Troupe(
         name=request.name,
@@ -206,7 +206,7 @@ def approve(request_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TroupeRe
 def decline(
     request_id: uuid.UUID, body: Decline, db: DbSession, user: CurrentUser
 ) -> TroupeRequestOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     request = _pending(db, request_id)
     request.status = "declined"
     request.decided_by_id = user.id

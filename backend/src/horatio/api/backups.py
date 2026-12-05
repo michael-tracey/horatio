@@ -10,7 +10,7 @@ from horatio import backups
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/backups", tags=["backups"])
 
@@ -38,7 +38,7 @@ def out(backup: backups.Backup) -> BackupOut:
 
 @router.get("")
 def list_backups(user: CurrentUser) -> BackupsOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     directory = backups.backup_dir()
     if directory is None:
         return BackupsOut(available=False, backups=[])
@@ -47,7 +47,7 @@ def list_backups(user: CurrentUser) -> BackupsOut:
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def make_backup(db: DbSession, user: CurrentUser) -> BackupOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     directory = backups.backup_dir()
     if directory is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Backups are not set up here.")
@@ -64,7 +64,7 @@ def make_backup(db: DbSession, user: CurrentUser) -> BackupOut:
 def download_backup(name: str, db: DbSession, user: CurrentUser) -> FileResponse:
     """The backup's file. It holds everything, password hashes included, so each
     download is logged."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     directory = backups.backup_dir()
     path = backups.find(directory, name) if directory else None
     if path is None:

@@ -13,7 +13,7 @@ from horatio.api.players import player
 from horatio.api.roster import LogEntry, log_entries
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import AuditEvent, Suspension, Troupe, User
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(tags=["suspensions"])
 
@@ -63,7 +63,7 @@ class Suspensions(BaseModel):
 def suspend(user_id: uuid.UUID, body: SuspendIn, db: DbSession, user: CurrentUser) -> Emailed:
     """Suspend someone: signed out everywhere at once, and kept out until the
     custodian lifts it or `ends_at` passes. They are emailed, without the reason."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     _, error = suspensions.suspend(db, user, player(db, user_id), body.reason, body.ends_at)
     db.commit()
     return Emailed(email_error=error)
@@ -72,7 +72,7 @@ def suspend(user_id: uuid.UUID, body: SuspendIn, db: DbSession, user: CurrentUse
 @router.post("/players/{user_id}/suspension/lift")
 def lift(user_id: uuid.UUID, body: LiftIn, db: DbSession, user: CurrentUser) -> Emailed:
     """Lift someone's suspension, so they can sign in again. They are emailed."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     error = suspensions.lift(db, user, player(db, user_id), body.reason)
     db.commit()
     return Emailed(email_error=error)
@@ -81,7 +81,7 @@ def lift(user_id: uuid.UUID, body: LiftIn, db: DbSession, user: CurrentUser) -> 
 @router.get("/suspensions")
 def list_suspensions(db: DbSession, user: CurrentUser, limit: int = 50) -> Suspensions:
     """For the custodian: who is suspended now, and the log of suspensions."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     by = aliased(User)
     rows = list(
         db.execute(

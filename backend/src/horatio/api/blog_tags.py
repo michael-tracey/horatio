@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from horatio import blog_tags
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
@@ -61,14 +61,14 @@ def kept_out(db: DbSession) -> list[BlogTagKeptOut]:
 @router.get("/tags/kept")
 def kept_tags(db: DbSession, user: CurrentUser) -> list[BlogTagKeptOut]:
     """Every tag, retired ones too, with how many articles carry each."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return kept_out(db)
 
 
 @router.post("/tags")
 def add_tag(body: BlogTagNameIn, db: DbSession, user: CurrentUser) -> list[BlogTagKeptOut]:
     """A new tag, at the end of the list."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     blog_tags.add(db, user, body.name)
     db.commit()
     return kept_out(db)
@@ -78,7 +78,7 @@ def add_tag(body: BlogTagNameIn, db: DbSession, user: CurrentUser) -> list[BlogT
 def rename_tag(
     tag_id: uuid.UUID, body: BlogTagNameIn, db: DbSession, user: CurrentUser
 ) -> list[BlogTagKeptOut]:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     blog_tags.rename(db, user, blog_tags.find(db, tag_id), body.name)
     db.commit()
     return kept_out(db)
@@ -89,7 +89,7 @@ def retire_tag(
     tag_id: uuid.UUID, body: BlogTagRetiredIn, db: DbSession, user: CurrentUser
 ) -> list[BlogTagKeptOut]:
     """Retire a tag, or bring it back. Retired, it stays on the articles that have it."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     blog_tags.retire(db, user, blog_tags.find(db, tag_id), body.retired)
     db.commit()
     return kept_out(db)
@@ -100,7 +100,7 @@ def merge_tag(
     tag_id: uuid.UUID, body: BlogTagMergeIn, db: DbSession, user: CurrentUser
 ) -> list[BlogTagKeptOut]:
     """Move the tag off every article onto another, then remove it."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     tag = blog_tags.find(db, tag_id)
     blog_tags.merge(db, user, tag, blog_tags.find(db, body.into_id))
     db.commit()
@@ -110,7 +110,7 @@ def merge_tag(
 @router.put("/tag-order")
 def order_tags(body: BlogTagOrderIn, db: DbSession, user: CurrentUser) -> list[BlogTagKeptOut]:
     """Every tag, retired ones too, in a new order."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     blog_tags.reorder(db, user, body.tag_ids)
     db.commit()
     return kept_out(db)
