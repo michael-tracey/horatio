@@ -335,13 +335,14 @@ def earned(
     left out, as they were not earned in play, and so are corrections to them. A game
     XP chart's bands count it in all (horatio.game_xp). A correction to a purchase
     takes back XP a flaw gave (a diablerie removing one), which was never awarded, so it
-    is left out, as in horatio.xp_range.given_xp."""
+    is left out, as in horatio.xp_range.given_xp. So is a correction to self-entered
+    XP, which isn't counted either (#1278)."""
     ids = list(character_ids)
     if not ids:
         return {}
     left_out = select(XpEntry.id).where(
         or_(
-            XpEntry.kind == "purchase",
+            XpEntry.kind.in_(("purchase", "self_entered")),
             *(XpEntry.reason.startswith(start, autoescape=True) for start in NOT_EARNED),
         )
     )
