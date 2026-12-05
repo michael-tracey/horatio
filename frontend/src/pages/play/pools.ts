@@ -140,12 +140,13 @@ export function trackedValue(tracked: Variant["tracked"][number], trackers: Trac
  * A variant as it counts now. One that adds to the pool counts what the pool does
  * with what is on, and what the trackers hold (Rampart of Faith). One used instead
  * (Rockheart's Physical + Survival) is its own parts without Willpower, with the
- * modifiers and powers on that change this pool or its attribute.
+ * modifiers and powers on that change this pool or its attribute, its own attribute
+ * as the switches on change it (Flesh of the Corpse's Physical, #1287).
  */
 export function variantNow(pool: TestPool, v: Variant, willpower: number, modifiers: Modifier[] = [], on: readonly string[] = [], trackers?: Trackers): VariantNow {
   if (v.instead) {
-    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], switched: pool.switched.filter((s) => !s.attribute), swaps: [] };
-    return { when: v.when, parts: v.parts, total: total(alone, willpower, modifiers, on), instead: true };
+    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], swaps: [] };
+    return { when: v.when, parts: partsOn(alone, on).slice(0, v.parts.length), total: total(alone, willpower, modifiers, on), instead: true };
   }
   const tracked = v.tracked.map((t) => ({ label: t.label, value: trackedValue(t, trackers) }));
   const more = tracked.reduce((sum, t) => sum + t.value, 0);
