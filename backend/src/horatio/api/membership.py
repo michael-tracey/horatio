@@ -100,6 +100,8 @@ class XpStandingOut(BaseModel):
     self_entered: int
     floor: int
     ceiling: int
+    # Built for the troupe at its New Character Incentive: not topped up to the floor.
+    incentive: bool
 
 
 def running_troupe(db: DbSession, troupe_id: uuid.UUID) -> Troupe:
@@ -212,6 +214,7 @@ def preview_home_troupe_xp(
         self_entered=found.self_entered,
         floor=found.floor,
         ceiling=found.ceiling,
+        incentive=found.incentive,
     )
 
 

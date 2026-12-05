@@ -32,18 +32,19 @@ export function makeUp(r: Range): { floor: string; ceiling: string } {
   };
 }
 
-type Review = { given: number; self_entered: number; floor: number; ceiling: number; top_up_asked: boolean };
+type Review = { given: number; self_entered: number; floor: number; ceiling: number; top_up_asked: boolean; incentive?: boolean };
 export type XpChoice = { self_entered: "keep" | "remove"; top_up: boolean | null; above_ceiling: "keep" | "remove"; extra: number };
 
 /** Mirrors horatio.xp_range.plan: self-entered XP goes first, so the floor and
- * ceiling are measured against what the character keeps. */
+ * ceiling are measured against what the character keeps. One built for the troupe at
+ * its New Character Incentive isn't topped up (#1254). */
 export function joining(r: Review, choice: XpChoice) {
   const removed = choice.self_entered === "remove" ? r.self_entered : 0;
   const given = r.given - removed;
   const topUp = choice.top_up ?? r.top_up_asked;
   const below = Math.max(0, r.floor - given);
   const above = Math.max(0, given - r.ceiling);
-  const toppedUp = topUp ? below : 0;
+  const toppedUp = topUp && !r.incentive ? below : 0;
   const capped = choice.above_ceiling === "remove" ? above : 0;
   return { given, below, above, removed, toppedUp, capped, after: given + toppedUp - capped + choice.extra };
 }

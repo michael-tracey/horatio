@@ -306,7 +306,7 @@ One line in a character's XP history: an award of XP, or a purchase.
 _Avoid_: Experience notation, XP log row
 
 **XP Floor**:
-The least XP a character in a troupe should have been given by now: the troupe's starting XP and every game's XP. A character built for the troupe starts at it, and one joining below it is offered a top-up.
+The least XP a character in a troupe should have been given by now: the troupe's starting XP and every game's XP. A character built for the troupe starts at it (or, with the troupe's New Character Incentive on, at its starting XP and a quarter of what could have been earned there, and isn't topped up), and one joining below it is offered a top-up.
 _Avoid_: Minimum XP, baseline
 
 **XP Ceiling**:

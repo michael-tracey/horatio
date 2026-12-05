@@ -305,19 +305,20 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     ids.nell = await madeOnThePage(nell.page, "Nell", troupe, `It starts with 47 XP, ${troupe}'s New Character Incentive.`);
     await expectXp(nell.page, ids.nell, 47, 47, [[`Starting experience: ${troupe}'s New Character Incentive`, 47]]);
 
-    // Asking to join, she is below the floor of 66. Her player leaves the top-up unticked: the
-    // troupe starts new characters at the Incentive, not the floor. (That the top-up is
-    // offered her at all is a bug: see the fixme test below.)
+    // Asking to join, she is below the floor of 66, and isn't topped up to it: the troupe
+    // starts new characters at the Incentive, not the floor (#1254).
     const p = nell.page;
     await characterTab(p, "Troupes");
     await p.getByLabel("Troupe", { exact: true }).selectOption({ label: troupe });
     await expect(p.getByText("This troupe's XP floor is 66 and its ceiling 71. This character has been given 47 XP.")).toBeVisible();
-    await p.getByRole("checkbox", { name: /Top up to the floor/ }).uncheck();
+    await expect(p.getByText("It was built for this troupe at its New Character Incentive, so it isn't topped up to the floor.")).toBeVisible();
+    await expect(p.getByRole("checkbox", { name: /Top up to the floor/ })).toHaveCount(0);
     await p.getByRole("button", { name: "Ask to join as home troupe" }).click();
     await expect(p.getByText(/Waiting for .* storytellers/)).toBeVisible();
     await troupeTab(l, "Approvals");
     await expect(l.getByText("Given 47 XP. This troupe's floor is 66 and its ceiling 71.")).toBeVisible();
-    await expect(l.getByLabel("Below the floor by 19 XP")).toHaveValue("false");
+    await expect(l.getByText("Below the floor by 19 XP. It was built for this troupe at its New Character Incentive, so it isn't topped up.")).toBeVisible();
+    await expect(l.getByLabel(/Below the floor by/)).toHaveCount(0);
     await expect(l.getByText("After joining it will have been given 47 XP.", { exact: false })).toBeVisible();
     await l.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(l.getByText("Nothing pending.")).toBeVisible();
@@ -455,11 +456,10 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
   });
 });
 
-// Bug: with the New Character Incentive on, a new character built for the troupe starts
-// below the floor (the Incentive is the starting XP and a quarter of what could have been
-// earned), and asking to join offers it a top-up to the floor, ticked, which undoes the
-// troupe's choice of the Incentive over the floor. Step 6 above has its player untick it.
-test.fixme("with the New Character Incentive on, a character built for the troupe isn't offered a top-up to the floor on joining", async ({ browser }) => {
+// With the New Character Incentive on, a new character built for the troupe starts below
+// the floor (the Incentive is the starting XP and a quarter of what could have been
+// earned). Topping it up to the floor on joining would undo the troupe's choice (#1254).
+test("with the New Character Incentive on, a character built for the troupe isn't offered a top-up to the floor on joining", async ({ browser }) => {
   const custodian = await person(browser, "xpj-nci-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "xpj-nci-lead");
@@ -478,13 +478,13 @@ test.fixme("with the New Character Incentive on, a character built for the troup
   await p.getByLabel("Troupe", { exact: true }).selectOption({ label: troupe });
   await expect(p.getByText("This troupe's XP floor is 100 and its ceiling 130. This character has been given 55 XP.")).toBeVisible();
   await expect(p.getByRole("checkbox", { name: /Top up to the floor/ })).toHaveCount(0);
+  await expect(p.getByText("It was built for this troupe at its New Character Incentive, so it isn't topped up to the floor.")).toBeVisible();
 });
 
-// Bug: the starting XP is fixed when the character is made. Choosing another troupe in the
-// wizard's "Which troupe will you play in?" leaves it: one made with no troupe keeps 30
-// XP built for a troupe whose floor is 100, and one made for that troupe keeps 100 in the
-// vault, its reason still naming the troupe's floor.
-test.fixme("choosing the troupe in the wizard gives the character that troupe's starting XP", async ({ browser }) => {
+// Choosing another troupe in the wizard's "Which troupe will you play in?" while the
+// character is being built gives it that troupe's starting XP, or the rule set's with
+// none, as an entry of its own (#1255).
+test("choosing the troupe in the wizard gives the character that troupe's starting XP", async ({ browser }) => {
   const custodian = await person(browser, "xpj-switch-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "xpj-switch-lead");
@@ -501,6 +501,15 @@ test.fixme("choosing the troupe in the wizard gives the character that troupe's 
     p.getByLabel("Which troupe will you play in?").selectOption({ label: troupe }),
   ]);
   expect(changed.status()).toBe(200);
-  const history: { reason: string; amount: number }[] = await send(p, "GET", `/api/characters/${id}/xp`);
-  expect(history.filter((e) => e.reason.startsWith("Starting experience")).reduce((sum, e) => sum + e.amount, 0)).toBe(100);
+  const starting = async () => {
+    const history: { reason: string; amount: number }[] = await send(p, "GET", `/api/characters/${id}/xp`);
+    return history.filter((e) => e.reason.startsWith("Starting experience")).reduce((sum, e) => sum + e.amount, 0);
+  };
+  expect(await starting()).toBe(100);
+  await expect(p.getByText(`Perpetua's starting XP is now 100, ${troupe}'s XP floor, not 30.`)).toBeVisible();
+
+  // And back to no troupe: the rule set's 30.
+  await p.getByLabel("Which troupe will you play in?").selectOption({ label: "No troupe yet (book rules)" });
+  await expect(p.getByText("Perpetua's starting XP is now 30, the rule set's, not 100.")).toBeVisible();
+  expect(await starting()).toBe(30);
 });

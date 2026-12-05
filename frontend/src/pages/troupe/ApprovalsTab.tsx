@@ -480,7 +480,12 @@ function XpReview({
           </Select>
         </Field>
       )}
-      {plan.below > 0 && (
+      {plan.below > 0 && r.incentive && (
+        <p className="text-sm text-mist">
+          Below the floor by {plan.below} XP. It was built for this troupe at its New Character Incentive, so it isn't topped up.
+        </p>
+      )}
+      {plan.below > 0 && !r.incentive && (
         <Field label={`Below the floor by ${plan.below} XP`}>
           <Select
             value={String(choice.top_up ?? r.top_up_asked)}
