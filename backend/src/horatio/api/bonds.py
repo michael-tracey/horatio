@@ -199,7 +199,8 @@ class TroupeBondsOut(BaseModel):
     characters: list[CharacterChoice]
     # Drinks players reported that are still waiting, oldest first.
     reports: list[BondReportOut] = []
-    # The troupe allows the Sabbat, so keeps the Vinculum and its Vaulderie log (#666).
+    # The troupe keeps the Vinculum and its Vaulderie log (#666): it allows the Sabbat,
+    # or has Sabbat NPCs, whose log is for staff only (#1264).
     vinculum: bool = False
     # Vaulderies players reported that wait for staff.
     vaulderies_waiting: int = 0
@@ -469,7 +470,7 @@ def troupe_bonds(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Trou
             CharacterChoice(id=c.id, name=c.name, kind=c.kind, in_troupe=True) for c in characters
         ],
         reports=[report_out(db, user, r) for r in bonds.pending_reports(db, troupe)],
-        vinculum=vinculum.on(troupe),
+        vinculum=vinculum.shown(db, troupe),
         vaulderies_waiting=len(vinculum.pending(db, troupe)) if vinculum.on(troupe) else 0,
         tremere=bonds.tremere_rule(troupe),
     )
