@@ -39,7 +39,11 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
 
 @pytest.fixture(autouse=True)
 def fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The month's clock: games, awards and the monthly cap all read it."""
+    """The month's clock: games, awards and the monthly cap all read it. Fixed as the
+    test starts, not on import: its games start minutes before the real time, and the
+    whole suite takes longer than that."""
+    global NOW
+    NOW = datetime.now(UTC)
     monkeypatch.setattr(checkin, "now", lambda: NOW)
 
 
