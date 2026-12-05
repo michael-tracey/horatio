@@ -53,7 +53,7 @@ export function traitOf(label: string): string {
 type Part = { label: string; value: number };
 
 /** A part as it counts with the attribute changes on: "Physical (flight form) 3". */
-function changed(p: Part, attributes: SwitchedPart[]): Part {
+export function changed(p: Part, attributes: SwitchedPart[]): Part {
   const changes = attributes.filter((a) => a.attribute === traitOf(p.label));
   if (!changes.length) return p;
   let value = p.value + changes.reduce((sum, a) => sum + a.value, 0);

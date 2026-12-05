@@ -38,6 +38,17 @@ describe("what a switch adds to resisting (#1218)", () => {
     expect(lit.pool).toBe(6);
     expect(lit.poolParts).toBe("Mental 3 − Followers of Set weakness 2 + Willpower 5");
   });
+
+  it("counts Mental as a switch on changes it, as Resisting Mental powers does (#1283)", () => {
+    const horrid = { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null };
+    const steal = { switch: "Steal the Mind", label: "Mental (Steal the Mind)", value: 3, attribute: "Mental", most: null };
+    const resist = { parts: [mental(7)], beast: [], switched_beast: [], switched: [horrid, steal] };
+    expect(frenzyNumbers(resist, 4, 1, null).pool).toBe(11);
+    const form = frenzyNumbers(resist, 4, 1, null, ["Horrid Form"]);
+    expect(form.pool).toBe(8);
+    expect(form.poolParts).toBe("Mental (Horrid Form) 4 + Willpower 4");
+    expect(frenzyNumbers(resist, 4, 1, null, ["Horrid Form", "Steal the Mind"]).poolParts).toBe("Mental (Horrid Form), Mental (Steal the Mind) 7 + Willpower 4");
+  });
 });
 
 describe("Beast traits that count while a power is on (#822)", () => {
