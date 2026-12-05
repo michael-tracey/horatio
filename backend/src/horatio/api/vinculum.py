@@ -1,7 +1,8 @@
-"""The Vinculum and the Vaulderie log (horatio.vinculum), for a Sabbat troupe that tracks
-blood bonds: its running staff record Vaulderies, decide those players report, enter
-background ties and see every rating; a player reports a Vaulderie their own character
-took part in."""
+"""The Vinculum and the Vaulderie log (horatio.vinculum), for a troupe that tracks blood
+bonds: its running staff record Vaulderies, decide those players report, enter
+background ties and see every rating; in a troupe that takes the Sabbat, a player
+reports a Vaulderie their own character took part in. A troupe that doesn't take the
+Sabbat keeps it for its NPCs only, and its staff alone (#1264)."""
 
 import uuid
 from datetime import date, datetime
@@ -115,6 +116,9 @@ class TroupeVinculumOut(BaseModel):
     people: list[VinculumPersonOut]
     ratings: list[VinculumRatingOut]
     characters: list[CharacterChoice]
+    # The troupe doesn't take the Sabbat: the log is for its NPCs, and its staff alone
+    # (#1264).
+    npcs_only: bool = False
 
 
 class VinculumOut(BaseModel):
@@ -188,7 +192,8 @@ def tie_out(db: DbSession, tie: VinculumTie) -> VinculumTieOut:
 
 
 def vinculum_troupe(db: DbSession, user: User, troupe_id: uuid.UUID) -> Troupe:
-    """The troupe, for its running staff, while it keeps the Vinculum."""
+    """The troupe, for its running staff, while it keeps the Vinculum (it tracks blood
+    bonds)."""
     troupe = bonds_troupe(db, user, troupe_id)
     if not vinculum.on(troupe):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This troupe doesn't keep the Vinculum.")
@@ -229,13 +234,7 @@ def troupe_vinculum(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> T
     every.sort(key=lambda v: v.status != "pending")
     known = vinculum.history(db, troupe)
     people = sorted(known.names.items(), key=lambda kv: kv[1].shown.casefold())
-    choices = [
-        c
-        for c in db.scalars(
-            select(Character).where(Character.status != "retired").order_by(Character.name)
-        )
-        if bonds.in_troupe(db, troupe, c) and bonds.is_vampire(c)
-    ]
+    choices = vinculum.choices(db, troupe)
     return TroupeVinculumOut(
         vaulderies=[vaulderie_out(db, v) for v in every],
         ties=[tie_out(db, t) for t in vinculum.ties_of(db, troupe)],
@@ -249,6 +248,7 @@ def troupe_vinculum(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> T
         characters=[
             CharacterChoice(id=c.id, name=c.name, kind=c.kind, in_troupe=True) for c in choices
         ],
+        npcs_only=vinculum.npcs_only(troupe),
     )
 
 

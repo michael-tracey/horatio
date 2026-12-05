@@ -1,9 +1,16 @@
 """The Vinculum and the Vaulderie (#666; MET: VTM pp. 433-435, and the Errata's p. 434).
 
-Only for a troupe that allows the Sabbat (its allowed sects are any, or include the
-Sabbat) and tracks blood bonds: with Blood bonds off, or in a Camarilla-only troupe,
-none of it shows anywhere. Its log lines are "bond." ones, so they hide with the rest
-of the troupe's bonds when the setting is off (horatio.bonds.hidden_events).
+Only for a troupe that tracks blood bonds: with Blood bonds off none of it shows
+anywhere. Its log lines are "bond." ones, so they hide with the rest of the troupe's
+bonds when the setting is off (horatio.bonds.hidden_events).
+
+**A troupe that doesn't take the Sabbat** (#1264) keeps its log for its NPCs only, such
+as a Sabbat pack in a Camarilla game: staff record Vaulderies among its vampire NPCs,
+Stock NPCs too, or names only, never a player character. Only its running staff see
+it and the ratings it gives: players aren't told of it, can't report to it, and don't
+see a rating even on a character of theirs (one given to them from the troupe's NPCs,
+or one in a Vaulderie from when the troupe took the Sabbat). Its section shows on the
+Bonds tab once the troupe has a Sabbat NPC, or a Vaulderie or tie already recorded.
 
 **The Vaulderie log.** Each Vaulderie is a night, who took part (characters, NPCs and
 names only), who officiated, and any false Sabbat among them: one who drank but gave
@@ -38,8 +45,8 @@ drink ends. The thrall took part, so their player sees the change at once. Remov
 Vaulderie afterwards doesn't raise them again; staff put a bond back by hand.
 
 **Who sees it.** A Vinculum is mutual and known to both: each character's player sees
-the ratings their character feels, and the troupe's running staff see them all. Nobody
-else does.
+the ratings their character feels, in a troupe that takes the Sabbat, and the troupe's
+running staff see them all. Nobody else does.
 """
 
 import uuid
@@ -52,7 +59,7 @@ from pydantic import BaseModel
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, bonds
+from horatio import audit, bonds, sheets
 from horatio.models import (
     BloodBond,
     BondEntry,
@@ -82,8 +89,47 @@ COUNTS = "recorded"
 
 
 def on(troupe: Troupe) -> bool:
-    """The troupe tracks blood bonds and allows the Sabbat."""
-    return bonds.tracked(troupe) and (not troupe.allowed_sects or SABBAT in troupe.allowed_sects)
+    """The troupe keeps a Vaulderie log: it tracks blood bonds. One that doesn't take the
+    Sabbat keeps it for its NPCs only (`npcs_only`)."""
+    return bonds.tracked(troupe)
+
+
+def npcs_only(troupe: Troupe) -> bool:
+    """The troupe doesn't take the Sabbat: its Vaulderie log is for its NPCs, and its
+    running staff alone (#1264)."""
+    return bool(troupe.allowed_sects) and SABBAT not in troupe.allowed_sects
+
+
+def for_players(troupe: Troupe) -> bool:
+    """Players see their characters' ratings, and may report Vaulderies: the troupe
+    keeps the log and takes the Sabbat."""
+    return on(troupe) and not npcs_only(troupe)
+
+
+def shown(db: Session, troupe: Troupe) -> bool:
+    """Whether the Bonds tab shows the troupe's Vinculum to its staff: always where it
+    takes the Sabbat; where it doesn't, once it has a Sabbat NPC (sheets.rules_sects), or
+    a Vaulderie or tie recorded."""
+    if not on(troupe):
+        return False
+    if not npcs_only(troupe):
+        return True
+    npcs = list(
+        db.scalars(
+            select(Character).where(
+                Character.kind == "npc",
+                Character.owner_troupe_id == troupe.id,
+                Character.status != "retired",
+            )
+        )
+    )
+    if SABBAT in sheets.rules_sects(db, npcs).values():
+        return True
+    return (
+        db.scalar(select(Vaulderie.id).where(Vaulderie.troupe_id == troupe.id).limit(1)) is not None
+        or db.scalar(select(VinculumTie.id).where(VinculumTie.troupe_id == troupe.id).limit(1))
+        is not None
+    )
 
 
 # --- who --------------------------------------------------------------------------------
@@ -129,7 +175,26 @@ def participant(
         raise unprocessable("A participant isn't a character in this troupe.")
     if not bonds.is_vampire(character):
         raise unprocessable(f"{character.name} isn't a vampire: only vampires take the Vaulderie.")
+    if npcs_only(troupe) and character.kind != "npc":
+        raise unprocessable(
+            f"{character.name} is a player character: this troupe doesn't take the Sabbat, so"
+            " its Vaulderie log is for its NPCs only."
+        )
     return bonds.Party(character, "")
+
+
+def choices(db: Session, troupe: Troupe) -> list[Character]:
+    """The characters staff can name in the troupe's Vaulderies: its vampires, not
+    retired; only its NPCs where it doesn't take the Sabbat."""
+    return [
+        c
+        for c in db.scalars(
+            select(Character).where(Character.status != "retired").order_by(Character.name)
+        )
+        if bonds.in_troupe(db, troupe, c)
+        and bonds.is_vampire(c)
+        and (c.kind == "npc" or not npcs_only(troupe))
+    ]
 
 
 def officiant_party(
@@ -325,7 +390,11 @@ class Felt:
 
 
 def can_see(db: Session, user: User, troupe: Troupe, character: Character) -> bool:
-    return on(troupe) and (bonds.can_manage(db, user, troupe) or bonds.plays(user, character))
+    if not on(troupe):
+        return False
+    if bonds.can_manage(db, user, troupe):
+        return True
+    return for_players(troupe) and bonds.plays(user, character)
 
 
 def felt_by(db: Session, user: User, character: Character) -> list[Felt]:
@@ -553,7 +622,7 @@ def remove(db: Session, user: User, troupe: Troupe, vaulderie: Vaulderie, reason
 def report_troupes(db: Session, user: User, character: Character) -> list[Troupe]:
     """The troupes its player can report the character's Vaulderies to: those it is in
     whose players report or record bonds, and which keep the Vinculum."""
-    return [t for t in bonds.report_troupes(db, user, character) if on(t)]
+    return [t for t in bonds.report_troupes(db, user, character) if for_players(t)]
 
 
 def report(
@@ -598,6 +667,10 @@ def decide(
     recorded it, or decline it with the reason."""
     if vaulderie.status != "pending":
         raise conflict("That Vaulderie isn't waiting for a decision.")
+    if approve and npcs_only(troupe):
+        # Reported while the troupe took the Sabbat: a player character can't join the
+        # NPCs' log now.
+        raise conflict("This troupe doesn't take the Sabbat now, so it can only be declined.")
     reason = reason.strip()
     if not approve and not reason:
         raise unprocessable("Give the player a reason for declining it.")

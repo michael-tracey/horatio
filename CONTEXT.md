@@ -158,7 +158,7 @@ A thrall's forced love for a regnant, from drinking the regnant's blood: one dri
 _Avoid_: Blood oath, rating or points (for its drinks), master
 
 **Vaulderie**:
-A Sabbat ritual of shared blood (MET: VTM pp. 433–434), kept in the troupe's Vaulderie log: a night, who took part (characters or names only), any **false Sabbat** among them who drank but gave no blood, and who officiated. Running staff record one, or a player reports one their character took part in, for staff to approve. Taking part lowers each participant's blood bonds a step, once a night (Errata, p. 434). Only in a troupe that allows the Sabbat and tracks blood bonds.
+A Sabbat ritual of shared blood (MET: VTM pp. 433–434), kept in the troupe's Vaulderie log: a night, who took part (characters or names only), any **false Sabbat** among them who drank but gave no blood, and who officiated. Running staff record one, or a player reports one their character took part in, for staff to approve. Taking part lowers each participant's blood bonds a step, once a night (Errata, p. 434). Only in a troupe that tracks blood bonds; one that doesn't allow the Sabbat keeps the log for its NPCs only, for staff alone (#1264).
 _Avoid_: Vaulderie ritual, blood ritual, communion
 
 **Vinculum**:
