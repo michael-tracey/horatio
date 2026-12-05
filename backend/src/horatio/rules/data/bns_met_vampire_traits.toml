@@ -1726,7 +1726,7 @@ category = "flaws"
 name = "Cappadocian: Specters of the Past"
 description = "When you suspect or know a Giovanni is present, -2 to all offensive test pools for 2 turns."
 page_reference = "Vol. 2, p. 282"
-properties = { rating = 2, type = "Clan", requirement = "Cappadocians" }
+properties = { rating = 2, type = "Clan", requirement = "Cappadocians", pools = [{ pool = "attack", amount = -2, when = "for 2 turns once you suspect a Giovanni is near" }, { pool = "discipline", amount = -2, when = "for 2 turns once you suspect a Giovanni is near" }] }
 
 [[traits]]
 category = "flaws"
@@ -1769,7 +1769,7 @@ category = "flaws"
 name = "Cursed"
 description = "A minor curse tied to a skill you have: when it is triggered, -1 to test pools with that skill. May be taken up to three times."
 page_reference = "261"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", pools = [{ pool = "all", amount = -1, when = "with your cursed skill, while the curse is triggered" }] }
 
 [[traits]]
 category = "flaws"
@@ -2224,7 +2224,7 @@ category = "flaws"
 name = "Obvious Predator"
 description = "Suffer -2 to all interactions with mortals unaware of the supernatural. Cannot purchase the Contacts, Allies, or Influence backgrounds."
 page_reference = "264"
-properties = { rating = 2, type = "General", visible = "Obvious Predator: mortals sense menace" }
+properties = { rating = 2, type = "General", visible = "Obvious Predator: mortals sense menace", pools = [{ pool = "all", amount = -2, when = "with mortals unaware of the supernatural" }] }
 
 [[traits]]
 category = "flaws"
@@ -3255,7 +3255,7 @@ category = "merits"
 name = "Art Imitates Life"
 description = "Gain the Appearance focus and choose, for good, Grotesque (+1 wild card to Intimidation attacks) or Angelic (+1 wild card to Leadership attacks); you may buy that skill at new level x1 XP."
 page_reference = "Vol. 2 Issue 1, p. 53"
-properties = { rating = 3, type = "Clan", requirement = "Gargoyles" }
+properties = { rating = 3, type = "Clan", requirement = "Gargoyles", pools = [{ pool = "skill:Intimidation", amount = 1, when = "on attacks, if you chose Grotesque" }, { pool = "skill:Leadership", amount = 1, when = "on attacks, if you chose Angelic" }] }
 
 [[traits]]
 category = "merits"
@@ -3712,7 +3712,7 @@ category = "merits"
 name = "Death's Virtuoso"
 description = "Necromantic rituals take you only 5 minutes to cast, with +3 wild card to their challenges. May be taken alongside Necromantic Expertise."
 page_reference = "Vol. 2 Issue 1, p. 34"
-properties = { rating = 1, type = "Clan", requirement = "Giovanni: Premascine" }
+properties = { rating = 1, type = "Clan", requirement = "Giovanni: Premascine", pools = [{ pool = "discipline:Necromancy", amount = 3, when = "casting a necromantic ritual" }] }
 
 [[traits]]
 category = "merits"
@@ -4042,7 +4042,7 @@ category = "merits"
 name = "Knowledge is a Sword"
 description = "After three standard actions of preparation, use your Lore or Academics dots in place of any other skill for one challenge."
 page_reference = "Vol. 2 Issue 1, p. 43"
-properties = { rating = 1, type = "Clan", requirement = "Tzimisce: Carpathian" }
+properties = { rating = 1, type = "Clan", requirement = "Tzimisce: Carpathian", pools = [{ pool = "all", note = "after three standard actions preparing, use Lore or Academics in place of another skill for one challenge" }] }
 
 [[traits]]
 category = "merits"
@@ -4599,7 +4599,7 @@ category = "merits"
 name = "Power Object"
 description = "An object you believe has power gives +2 wild card to one skill you choose while you hold or wear it."
 page_reference = "Vol. 2 Issue 1, p. 37"
-properties = { rating = 1, type = "Clan", requirement = "Malkavian: Ananke" }
+properties = { rating = 1, type = "Clan", requirement = "Malkavian: Ananke", pools = [{ pool = "all", amount = 2, when = "with your Power Object's skill, while you hold or wear it" }] }
 
 [[traits]]
 category = "merits"
@@ -4770,7 +4770,7 @@ category = "merits"
 name = "Sanctified"
 description = "+2 to your ritae test pool as a ritus's initiator, and if it succeeds its participants regain all spent Willpower. As an assistant you lend +2 instead of +1."
 page_reference = "453"
-properties = { rating = 1, type = "Sabbat" }
+properties = { rating = 1, type = "Sabbat", pools = [{ pool = "all", note = "+2 to your ritae test (Mental + Rituals) leading a ritus, and +2 rather than +1 assisting one" }] }
 
 [[traits]]
 category = "merits"
@@ -5135,7 +5135,7 @@ category = "merits"
 name = "To Catch A Killer"
 description = "After three standard actions studying a murder scene, track the killer by Mental + Occult instead of Survival, without needing scent or Heightened Senses."
 page_reference = "Vol. 2, p. 62"
-properties = { rating = 2, type = "Clan", requirement = "Nagaraja" }
+properties = { rating = 2, type = "Clan", requirement = "Nagaraja", pools = [{ pool = "skill:Survival", alternative = "Mental + Occult", when = "tracking the killer of a murder scene you studied" }] }
 
 [[traits]]
 category = "merits"

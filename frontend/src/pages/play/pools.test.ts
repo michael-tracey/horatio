@@ -261,6 +261,15 @@ describe("other tests", () => {
     expect(total(mental, 0, [{ id: "m", label: "Sharp", amount: 2, pools: "Mental", when: "", on: true }])).toBe(10);
     expect(withAttribute(intimidation, "Social", 6)).toBe(intimidation);
   });
+
+  it("counts Divine Image's +2 Social while it's on, made on Social only (#1273)", () => {
+    const divine = { ...intimidation, switched: [...intimidation.switched, { switch: "Divine Image", label: "Social (Divine Image)", value: 2, attribute: "Social", most: null }] };
+    expect(total(divine, 0)).toBe(10);
+    expect(total(divine, 0, [], ["Divine Image"])).toBe(12);
+    expect(breakdown(divine, 0, [], ["Divine Image"])).toBe("Social (Divine Image) 8 + Intimidation 3 + Executioner 1");
+    // Named Mental by the storyteller, it isn't a Social pool.
+    expect(total(withAttribute(divine, "Mental", 4), 0, [], ["Divine Image"])).toBe(8);
+  });
 });
 
 describe("defences that aren't a flat bonus (issue #602)", () => {

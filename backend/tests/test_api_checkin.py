@@ -5,7 +5,7 @@ warning past the book's monthly guidance."""
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import checkin, xp_range
+from horatio import checkin, troupe_zones, xp_range
 from horatio.models import Character, PlayGame, ScheduledGame, XpEntry
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe
@@ -538,3 +538,42 @@ def test_earned_xp_counts_the_troupes_month(
     session.flush()
     assert this_month(late_on_the_31st + timedelta(minutes=30)) == 4  # still October there
     assert this_month(datetime(2026, 11, 1, 16, 0, tzinfo=UTC)) == 0  # November, without it
+
+
+def test_earned_xp_dated_on_the_home_troupes_clock_counts_at_another_troupes_game(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A line is dated on its home troupe's clock (#1226): XP given at 9 pm on 31 October
+    in New York is dated the 31st, though it is 1 November in UTC, and in Tokyo, where
+    the character plays next. It is Tokyo's November, so it counts there. A line restored
+    with an earlier day still doesn't."""
+    character_id = uuid.UUID(member_character(troupe, troupe.player, "Agnes"))
+    lead = session.scalar(select(XpEntry.entered_by).where(XpEntry.character_id == character_id))
+    assert lead is not None
+    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).time_zone = "America/New_York"
+    nine_on_the_31st = datetime(2026, 11, 1, 1, 0, tzinfo=UTC)
+    monkeypatch.setattr(troupe_zones, "now", lambda: nine_on_the_31st)
+    given = XpEntry(
+        character_id=character_id,
+        kind="award",
+        amount=4,
+        reason="Game",
+        entered_by=lead,
+        created_at=nine_on_the_31st,
+    )
+    restored = XpEntry(
+        character_id=character_id,
+        kind="award",
+        amount=3,
+        reason="Game, from a backup",
+        entered_by=lead,
+        entered_on=date(2026, 10, 30),
+        created_at=nine_on_the_31st,
+    )
+    session.add_all([given, restored])
+    session.flush()
+    assert given.entered_on == date(2026, 10, 31)
+    monkeypatch.setattr(checkin, "now", lambda: nine_on_the_31st + timedelta(hours=1))
+
+    tokyo = TroupeRecord(name="Nights of Shinjuku", time_zone="Asia/Tokyo")
+    assert checkin.earned_this_month(session, [character_id], tokyo) == {character_id: 4}

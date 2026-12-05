@@ -269,7 +269,8 @@ export const OTHER_TESTS = "Other tests";
 /**
  * An Other test made on another attribute (issue #371): the storyteller names the
  * attribute, so the pool's first part becomes that one. What a form does to it
- * comes with the pool for every attribute, and counts by the part's name.
+ * comes with the pool for every attribute, and counts by the part's name: Horrid
+ * Form's −3 Mental and Social, or Divine Image's +2 Social to these alone (#1273).
  */
 export function withAttribute(pool: TestPool, attribute: string, rating: number): TestPool {
   const [first, ...rest] = pool.parts;

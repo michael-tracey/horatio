@@ -13,12 +13,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from horatio import downtimes
+from horatio import downtimes, troupe_zones
 from horatio.models import AuditEvent, Character, RetainerGrowth
 from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_checkin import check_in, game, open_checkin, send, tap, view
 from tests.test_api_downtimes import new_cycle, open_cycle
 from tests.test_api_retainers import give_retainers, make_npc, put, with_both
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
+
+NEW_YORK = "America/New_York"
 
 
 @pytest.fixture
@@ -196,7 +199,11 @@ def test_only_ghoul_retainers_pay_when_the_troupe_says_so(troupe: Troupe) -> Non
 
 def test_a_lost_retainer_pays_no_upkeep_and_gains_nothing(troupe: Troupe) -> None:
     character_id = with_both(troupe)
-    save(troupe.player, character_id, Pike={"lost": "released", "lost_on": str(date.today())})
+    save(
+        troupe.player,
+        character_id,
+        Pike={"lost": "released", "lost_on": str(datetime.now(UTC).date())},
+    )
     set_rules(troupe, upkeep=GAME, growth=4)
 
     tonight(troupe, character_id)
@@ -228,7 +235,7 @@ def test_a_retainer_the_character_cant_pay_for_is_neglected_and_staff_are_told(
     ]
     assert played["blood"]["value"] == 0
     shown = listed(troupe.player, character_id)
-    assert shown["Pike"]["neglected_on"] == str(date.today())
+    assert shown["Pike"]["neglected_on"] == str(datetime.now(UTC).date())
     assert shown[MARTA]["neglected_on"] is None
     # Nothing is lost by itself.
     assert shown["Pike"]["lost"] is None
@@ -246,6 +253,27 @@ def test_a_retainer_the_character_cant_pay_for_is_neglected_and_staff_are_told(
     cleared = troupe.storyteller.client.delete(path)
     assert cleared.status_code == 200, cleared.text
     assert listed(troupe.player, character_id)["Pike"]["neglected_on"] is None
+
+
+@pytest.mark.parametrize(("zone", "day"), [(None, "2026-11-01"), (NEW_YORK, "2026-10-31")])
+def test_a_retainer_is_neglected_on_the_home_troupes_day(
+    troupe: Troupe, monkeypatch: pytest.MonkeyPatch, zone: str | None, day: str
+) -> None:
+    """Neglected at a night begun at 11 pm on 31 October: the 31st in a New York troupe
+    (#1226), 1 November with no zone, in UTC."""
+    character_id = with_both(troupe)
+    response = troupe.storyteller.client.put(
+        f"/troupes/{troupe.id}/starting-blood", json={"blood": 1}
+    )
+    assert response.status_code == 200, response.text
+    set_rules(troupe, upkeep=GAME)
+    if zone:
+        in_new_york(troupe)
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+
+    tonight(troupe, character_id)
+
+    assert listed(troupe.player, character_id)["Pike"]["neglected_on"] == day
 
 
 def test_willpower_upkeep_the_character_cant_meet_neglects_each_retainer(troupe: Troupe) -> None:

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import delivery
+from horatio import delivery, quests
 from horatio.connectors import CONNECTORS
 from horatio.models import (
     CharacterTrait,
@@ -24,6 +24,7 @@ from horatio.models import (
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character, new_cycle
 from tests.test_delivery_connectors import START, FakeConnector
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 
 @pytest.fixture
@@ -630,6 +631,31 @@ def test_a_failed_scenario_is_tried_again_or_ends_the_quest(troupe: Troupe, agne
 
     assert again["status"] == "active"
     assert (ended["status"], ended["finished_by"]) == ("failed", ["Agnes"])
+
+
+@pytest.mark.parametrize(
+    ("zone", "day"), [(None, "2026-11-01"), ("America/New_York", "2026-10-31")]
+)
+def test_a_quest_ends_on_the_troupes_day(
+    troupe: Troupe, agnes: str, monkeypatch: pytest.MonkeyPatch, zone: str | None, day: str
+) -> None:
+    """A quest failed at 11 pm on 31 October ended on the 31st in a New York troupe
+    (#1226), and on 1 November with no zone, in UTC."""
+    quests_on(troupe)
+    if zone:
+        in_new_york(troupe)
+    quest = build(troupe, name="The Late Shift", leader_id=agnes)
+    requirement(troupe, quest["id"], MEDICINE)
+    ok(troupe.storyteller.client.post(f"/quests/{quest['id']}/send"))
+    monkeypatch.setattr(quests, "now", lambda: LATE_ON_THE_31ST)
+
+    ended = ok(
+        troupe.storyteller.client.post(
+            f"/quests/{quest['id']}/scenarios/1/result", json={"result": "failed", "ends": True}
+        )
+    )
+
+    assert (ended["status"], ended["ended_on"]) == ("failed", day)
 
 
 def test_a_draft_quest_shows_nothing_to_players(troupe: Troupe, agnes: str) -> None:

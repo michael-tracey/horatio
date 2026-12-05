@@ -11,9 +11,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio import retainers, sheets
+from horatio import retainers, sheets, troupe_zones
 from horatio.models import Character, CharacterTrait, Retainer, ScheduledGame, XpEntry
 from tests.api_helpers import Person, Troupe, new_character
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 
 @pytest.fixture
@@ -466,6 +467,58 @@ def test_a_lost_retainer_stays_listed_with_its_date(troupe: Troupe) -> None:
     assert body["retainers"][1]["lost"] == "killed"
     assert body["retainers"][1]["lost_on"] == "2026-10-20"
     assert body["rating"] == 4
+
+
+def pike_away(troupe: Troupe, character_id: str) -> bool:
+    shown = troupe.player.client.get(f"/characters/{character_id}/retainers").json()
+    away: bool = shown["retainers"][1]["away"]
+    return away
+
+
+def test_a_retainer_lost_without_a_day_is_lost_on_the_home_troupes(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lost at 11 pm on 31 October, a Retainer is lost on the 31st in a New York troupe
+    (#1226), and on 1 November with no zone, in UTC. Its games' days, and today, are on
+    the same clock, so its dot is back the same day after: a game ending at 10 pm on 14
+    November there, and a fortnight on."""
+    character_id = with_both(troupe)
+    put(troupe.player, character_id, [MARTA, PIKE])
+    session.add(
+        ScheduledGame(
+            troupe_id=uuid.UUID(troupe.id),
+            starts_at=datetime(2026, 11, 14, 22, tzinfo=UTC),
+            ends_at=datetime(2026, 11, 15, 3, tzinfo=UTC),
+        )
+    )
+    session.flush()
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+
+    def lose() -> dict[str, Any]:
+        response = patch(troupe.player, character_id, {**PIKE, "lost": "killed"})
+        assert response.status_code == 200, response.text
+        return response.json()["retainers"][1]
+
+    pike = lose()
+    assert (pike["lost_on"], pike["back_from"], pike["back_on"]) == (
+        "2026-11-01",
+        "2026-11-15",
+        "2026-11-16",
+    )
+    assert patch(troupe.player, character_id, PIKE).status_code == 200
+
+    in_new_york(troupe)
+    pike = lose()
+    assert (pike["lost_on"], pike["back_from"], pike["back_on"]) == (
+        "2026-10-31",
+        "2026-11-14",
+        "2026-11-15",
+    )
+    # 11:30 pm on 14 November there: away until the 15th begins there.
+    monkeypatch.setattr(troupe_zones, "now", lambda: datetime(2026, 11, 15, 4, 30, tzinfo=UTC))
+    assert pike_away(troupe, character_id) is True
+    monkeypatch.setattr(troupe_zones, "now", lambda: datetime(2026, 11, 15, 5, 30, tzinfo=UTC))
+    assert pike_away(troupe, character_id) is False
 
 
 def test_only_staff_link_a_retainer_to_an_npc(troupe: Troupe) -> None:
