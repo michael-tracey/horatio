@@ -763,7 +763,7 @@ test("a group of four Stock NPCs made from New NPC is one Scene card: two damage
   await expect(card).toContainText("4 of 4 standing");
 });
 
-test("a group of Stock NPCs with Celerity shows its initiative, pools and powers, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
+test("a group of Stock NPCs with Celerity shows its initiative, pools, powers and a member's weapon with its attack, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
   const custodian = await person(browser, "stockturn-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "stockturn-lead");
@@ -787,7 +787,18 @@ test("a group of Stock NPCs with Celerity shows its initiative, pools and powers
     data: { name: "Runners", npc_form: "stock", stock: { rating: 2, count: 3, specializations: [{ type: "power", name: "Celerity" }, { type: "skill", name: "Brawl" }] } },
   });
   expect(runners.status(), await runners.text()).toBe(201);
-  const scene = await p.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Rooftop chase", characters: [ids[1], (await runners.json()).id, ids[0]] } });
+  const runnersId = (await runners.json()).id;
+  // A cleaver for the second runner, and a knife for Hale, who has no Melee.
+  const give = async (to: string, name: string, qualities: string[]) => {
+    const item = await p.request.post(`/api/troupes/${troupeId}/equipment`, { headers, data: { character_id: to, name, kind: "melee", grade: "standard", qualities: qualities.map((q) => ({ name: q })) } });
+    expect(item.status(), await item.text()).toBe(201);
+    return (await item.json()).id as string;
+  };
+  const cleaver = await give(runnersId, "Cleaver", ["Accurate", "Deadly"]);
+  const carried = await p.request.put(`/api/characters/${runnersId}/npc/stock/items/${cleaver}`, { headers, data: { member: 2 } });
+  expect(carried.status(), await carried.text()).toBe(200);
+  await give(ids[0]!, "Kitchen knife", ["Accurate"]);
+  const scene = await p.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Rooftop chase", characters: [ids[1], runnersId, ids[0]] } });
   expect(scene.status(), await scene.text()).toBe(201);
   const sceneUrl = `/play/troupes/${troupeId}/scenes/${(await scene.json()).id}`;
   await p.goto(sceneUrl);
@@ -799,6 +810,13 @@ test("a group of Stock NPCs with Celerity shows its initiative, pools and powers
   await expect(card).toContainText("Test pool 4 in most challenges");
   await expect(card).toContainText("Specialised Brawl 9");
   await expect(card).not.toContainText("Celerity up to");
+
+  // The second runner's cleaver, with its attack: the test pool, as it has no Melee specialisation, and Accurate's +2;
+  // Deadly's +5 counts only for an exceptional success. Hale's knife is his Physical and Accurate's +2.
+  const member = (n: number) => card.getByRole("listitem", { name: `Member ${n}`, exact: true });
+  await expect(member(2).getByRole("listitem", { name: "Cleaver" })).toContainText("Attack Melee 6 (11 for an exceptional success with it)");
+  await expect(member(1).getByRole("listitem", { name: "Cleaver" })).toHaveCount(0);
+  await expect(p.getByRole("article", { name: "Hale" }).getByRole("listitem", { name: "Kitchen knife" })).toContainText("Attack Melee 9");
 
   // Its powers open to read: Celerity's two dots and what each gives, and how it acts in Celerity rounds.
   await card.getByRole("button", { name: /^Powers/ }).click();
@@ -817,7 +835,6 @@ test("a group of Stock NPCs with Celerity shows its initiative, pools and powers
 
   // On a phone each member is a block headed by its name, and nothing is wider than the narrowest phone, at Normal and Large text.
   if (test.info().project.name !== "phone") return;
-  const member = (n: number) => card.getByRole("listitem", { name: `Member ${n}`, exact: true });
   await expect(member(1).getByRole("heading", { name: "Member 1" })).toBeVisible();
   const [one, two] = [await member(1).boundingBox(), await member(2).boundingBox()];
   expect(two!.y).toBeGreaterThan(one!.y + one!.height);

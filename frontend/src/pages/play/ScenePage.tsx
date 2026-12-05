@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
+import type { EquipmentItemOut, PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { useClanName } from "../../components/ClanNames";
@@ -12,6 +12,7 @@ import { usePreferences } from "../../hooks";
 import { NotUsed } from "./NotUsed";
 import { LogEntries, ResetGame, SyncStatus } from "./PlayPage";
 import { CarriedItems } from "./Equipment";
+import { itemPools, stockPools } from "./carried";
 import { EquipmentSwitches } from "./EquipmentSwitches";
 import { equipmentModifiers } from "./equipped";
 import { ModifiersPanel } from "./Modifiers";
@@ -618,6 +619,9 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
   const last = latestUndoable(shown.log);
   const name = shown.character_name;
   const group = (shown.stock_members ?? []).length > 0;
+  // Each item with the pool to use it: a weapon's attack is its test pool, or the skill's specialised pool, and what the weapon adds.
+  const pools = stockPools(stock.stats);
+  const uses = (item: EquipmentItemOut) => itemPools(item, { pools, physical: stock.stats.pool });
   const sections = SECTIONS.filter(([section]) => section === "log" || section === "reset" || (section === "powers" && hasStockPowers(stock)));
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-3" aria-label={name}>
@@ -634,14 +638,14 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
       {/* Above a group's members, which run long on a phone. */}
       <StockGlance stats={stock.stats} />
       {group ? (
-        <StockMembers view={shown} change={change} />
+        <StockMembers view={shown} change={change} uses={uses} />
       ) : (
         <>
           <Counter title={shown.blood_name} value={shown.blood.value} most={shown.blood.most} fill="border-blood bg-blood" onChange={(n) => change("blood", n)} />
           <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
         </>
       )}
-      {!group && <CarriedItems items={shown.stock_items} />}
+      {!group && <CarriedItems items={shown.stock_items} uses={uses} />}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-ash pt-2">
         <Button variant="secondary" className="min-h-10 px-3" disabled={!last} aria-label={last ? `Undo ${last.text}` : "Undo"} onClick={() => last && tap({ kind: "undo", undoes: last.id })}>
           Undo
@@ -790,6 +794,22 @@ function SceneCard({ characterId, back, onRemove, onRank }: { characterId: strin
       <Counter title="Willpower" value={shown.willpower.value} most={shown.willpower.most} fill="border-gold/70 bg-gold/70" onChange={(n) => change("willpower", n)} />
       <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
       {reference && <PoolsGlance pools={reference.pools} willpower={willpower} modifiers={counting} on={on} />}
+      {/* What an NPC carries, each with the pool to use it (#1326); a PC's is on its Equipment tab. */}
+      {reference && (
+        <CarriedItems
+          items={shown.stock_items ?? []}
+          uses={(item) =>
+            itemPools(item, {
+              pools: reference.pools,
+              physical: reference.traits.find((t) => t.category === "attributes" && t.name === "Physical")?.rating ?? 0,
+              willpower,
+              own: modifiers.modifiers,
+              on,
+              held: { equipment: shown.equipment, equipped: shown.equipped, powers: shown.powers },
+            })
+          }
+        />
+      )}
       {shown.panels.beast && <Counter title="Beast traits" value={shown.beast.value} most={shown.beast.most} fill="border-gold/70 bg-gold/70" spendIsUp onChange={(n) => change("beast", n)} />}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-ash pt-2">
         <Button

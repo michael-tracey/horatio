@@ -27,7 +27,7 @@ export function itemsByMember(view: Pick<PlayView, "stock" | "stock_items">): { 
  * (MET: VTM p. 490). Staff strike one off by hand too, fled or surrendered with
  * levels left, and bring it back (#1075). They share the stat block shown beside them.
  */
-export function StockMembers({ view, change, big }: { view: PlayView; change: Change; big?: boolean }) {
+export function StockMembers({ view, change, big, uses }: { view: PlayView; change: Change; big?: boolean; uses?: (item: EquipmentItemOut) => string[] }) {
   const members = view.stock_members ?? [];
   const standing = members.filter((m) => !memberDown(view, m)).length;
   const items = itemsByMember(view);
@@ -41,15 +41,29 @@ export function StockMembers({ view, change, big }: { view: PlayView; change: Ch
       </p>
       <ul className={cx("grid gap-3", big && "md:grid-cols-2")}>
         {members.map((m) => (
-          <MemberRow key={m.number} view={view} member={m} change={change} big={big} carries={items.of(m.number)} />
+          <MemberRow key={m.number} view={view} member={m} change={change} big={big} carries={items.of(m.number)} uses={uses} />
         ))}
       </ul>
-      <CarriedItems items={items.group} title="The group carries" />
+      <CarriedItems items={items.group} title="The group carries" uses={uses} />
     </section>
   );
 }
 
-function MemberRow({ view, member, change, big, carries }: { view: PlayView; member: Member; change: Change; big?: boolean; carries: EquipmentItemOut[] }) {
+function MemberRow({
+  view,
+  member,
+  change,
+  big,
+  carries,
+  uses,
+}: {
+  view: PlayView;
+  member: Member;
+  change: Change;
+  big?: boolean;
+  carries: EquipmentItemOut[];
+  uses?: (item: EquipmentItemOut) => string[];
+}) {
   const health = `${MEMBER}${member.number}/health`;
   const blood = `${MEMBER}${member.number}/blood`;
   const struck = `${MEMBER}${member.number}/struck`;
@@ -116,7 +130,7 @@ function MemberRow({ view, member, change, big, carries }: { view: PlayView; mem
           +
         </Step>
       </div>
-      <CarriedItems items={carries} />
+      <CarriedItems items={carries} uses={uses} />
     </li>
   );
 }

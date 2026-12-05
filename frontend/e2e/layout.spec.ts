@@ -185,6 +185,9 @@ test("no screen is wider than a phone", async ({ browser }) => {
   await send(p, "POST", `/api/characters/${pc}/downtime/submit`);
   // In the scene, a group of Stock NPCs with a power: its members a block each (#1326).
   const watch = await send(l, "POST", `/api${base}/npcs`, { name: "Harbour Watch", npc_form: "stock", stock: { rating: 3, count: 3, specializations: [{ type: "power", name: "Celerity" }, { type: "skill", name: "Brawl" }] } });
+  // Its first member armed, the weapon's attack under it.
+  const pike = await send(l, "POST", `/api${base}/equipment`, { character_id: watch.id, name: "Boarding pike with a long name", kind: "melee", grade: "standard", qualities: [{ name: "Accurate" }, { name: "Deadly" }] });
+  await send(l, "PUT", `/api/characters/${watch.id}/npc/stock/items/${pike.id}`, { member: 1 });
   const scene = await send(l, "POST", `/api${base}/scenes`, { name: "Elysium", characters: [watch.id] });
 
   // A blog article with a long title and every tag, which the lead, the custodian too, publishes (#1158).

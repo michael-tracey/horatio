@@ -273,6 +273,9 @@ test("screenshots for Running a troupe", async ({ browser }) => {
     npc_form: "stock",
     stock: { rating: 3, count: 3, specializations: [{ type: "power", name: "Celerity" }, { type: "skill", name: "Brawl" }, { type: "skill", name: "Athletics" }] },
   });
+  // The first runner carries a cleaver, which its card shows with its attack.
+  const cleaver = await send(l, "POST", `/api${base}/equipment`, { character_id: runners.id, name: "Cleaver", kind: "melee", grade: "standard", qualities: [{ name: "Accurate" }, { name: "Deadly" }] });
+  await send(l, "PUT", `/api/characters/${runners.id}/npc/stock/items/${cleaver.id}`, { member: 1 });
   const docks = await send(l, "POST", `/api${base}/scenes`, { name: "Chase on the docks", characters: [informant.id, runners.id, celestine] });
   await l.goto(`/play/troupes/${troupeId}/scenes/${docks.id}`);
   await l.getByRole("button", { name: "Sort by initiative" }).click();
@@ -281,7 +284,8 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await expect(group.getByRole("listitem", { name: "Celerity", exact: true })).toContainText("Dots 1 to 3 give:");
   // The scene's sticky header stays at the top of the page, not over the picture.
   await l.addStyleTag({ content: ".play-header { position: static !important; }" });
-  await shot(l, "scene", undefined, 1900);
+  await expect(group.getByRole("listitem", { name: "Cleaver" })).toContainText("Attack Melee");
+  await shot(l, "scene", undefined, 2000);
 
   // Game night › Award XP, ready to award.
   await l.goto(`${base}/award-xp`);

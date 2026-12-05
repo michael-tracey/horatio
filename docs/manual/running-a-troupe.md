@@ -262,7 +262,7 @@ A sheeted NPC's tabs are **Build** (the quick build), **Sheet**, **Status & Titl
 
 A Stock NPC's page shows its **Stat block** worked out from its kind and rating, and a rules card for its kind. Change its name, kind or rating, add up to as many **Specialisations** as its rating, and keep **Notes**; each change saves as you make it. **Make this a full sheet…** turns it into a sheeted NPC. That cannot be undone.
 
-Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same.
+Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same, and the card [works out the pool](#scenes) to use each item.
 
 #### A group of Stock NPCs
 
@@ -1386,7 +1386,7 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 
 **Game night › Scenes** (or **Open the scenes** on the At game tab) puts several characters on one page, side by side, to run a scene: tap Blood, Willpower, health and Beast traits for each, with Undo and the log. Each card shows its initiative, its best attacks and its defences at a glance, with **Pools** and **Powers** to open. **Sort by initiative** puts the cards in turn order: highest first, a tie going to the higher Mental, then Physical, then Social (MET: VTM p. 276). This device remembers the choice.
 
-![A scene sorted by initiative: a player's character, a group of three Stock NPCs with its powers open, and a Stock informant.](images/running-a-troupe/scene.png)
+![A scene sorted by initiative: a player's character, a group of three Stock NPCs with its powers open and a cleaver with its attack, and a Stock informant.](images/running-a-troupe/scene.png)
 
 A Stock NPC's card shows:
 
@@ -1394,6 +1394,9 @@ A Stock NPC's card shows:
 - **Test pool** in most challenges, and **Specialised**: the pool for each skill it specialises in, such as Brawl 9.
 - **Powers**, to open: each discipline, path or numina with its dots and what each dot gives, and the single powers its kind gives it. They're there to read, not to switch on. It gets none of its powers' focus effects. One with Celerity acts in Celerity rounds as usual.
 - Its resource and health levels to tap, and what it carries. A [group](#a-group-of-stock-npcs) shows a block for each member, headed by its name, with its health, resource and items.
+- Under each item, the pool to use it. A weapon shows its attack: the test pool, or the specialised pool for its skill, plus what the weapon's qualities add, such as **Attack Melee 6 (11 for an exceptional success with it)**. Other gear shows the pool it changes, such as **+2 Dodge, against firearms**. The book doesn't say how a weapon adds to a Stock NPC's pool, so Horatio adds it as it does for a sheeted character.
+
+A sheeted NPC's card lists what it carries the same way, each weapon's attack counted with that weapon in hand and the rest of what it has equipped.
 
 - A line at the top of the Scenes page and of each scene leads back: the troupe, its **At game** tab, then **Scenes**.
 - Make a scene with **Name of a new scene**, then find characters and NPCs by name to put them in it.
