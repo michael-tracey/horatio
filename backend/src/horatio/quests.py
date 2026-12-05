@@ -57,7 +57,7 @@ from typing import Any, Literal
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, delivery, quest_requirements, troupe_zones
+from horatio import audit, delivery, quest_requirements, quick_npcs, troupe_zones
 from horatio.models import (
     Character,
     DowntimeCycle,
@@ -170,6 +170,7 @@ def troupe_characters(db: Session, troupe_id: uuid.UUID) -> list[Character]:
             .where(
                 or_(Character.id.in_(members), Character.owner_troupe_id == troupe_id),
                 Character.status == "active",
+                quick_npcs.listed(),
             )
             .order_by(func.lower(Character.name))
         )
