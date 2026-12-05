@@ -269,15 +269,20 @@ test("at a game, the Play View tracks blood and uses, offline too, and the story
   // Humanity's "−" is outlined, not filled red like spending Blood.
   await expect(p.getByRole("button", { name: "Spend Humanity" })).not.toHaveClass(/(^|\s)bg-blood(\s|$)/);
   await expect(p.getByRole("button", { name: "Spend Blood", exact: true })).toHaveClass(/(^|\s)bg-blood(\s|$)/);
-  // The screen is kept awake by default; the switch in the header turns it off, remembered on this device.
-  const awake = header.getByRole("button", { name: "Keep the screen awake" });
-  await expect(awake).toHaveAttribute("aria-pressed", "true");
-  await awake.click();
-  await expect(awake).toHaveAttribute("aria-pressed", "false");
-  await p.reload();
-  await expect(awake).toHaveAttribute("aria-pressed", "false");
-  await awake.click();
-  await expect(awake).toHaveAttribute("aria-pressed", "true");
+  // On a phone the screen is kept on by default; the switch in the header turns it off,
+  // remembered on this device. A computer has no switch (#1246).
+  const awake = header.getByRole("button", { name: "Keep the screen on" });
+  if (test.info().project.name === "phone") {
+    await expect(awake).toHaveAttribute("aria-pressed", "true");
+    await awake.click();
+    await expect(awake).toHaveAttribute("aria-pressed", "false");
+    await p.reload();
+    await expect(awake).toHaveAttribute("aria-pressed", "false");
+    await awake.click();
+    await expect(awake).toHaveAttribute("aria-pressed", "true");
+  } else {
+    await expect(awake).toHaveCount(0);
+  }
 
   await p.getByLabel("Quick notes").uncheck();
 
@@ -381,7 +386,11 @@ test("at a game, the Play View tracks blood and uses, offline too, and the story
   await expect(p.getByText("Undid: Blood 7 → 6")).toBeVisible();
   await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
   await expect(p.getByLabel("Willpower: 5 of 6")).toBeVisible();
-  await expect(p.getByRole("status")).toHaveText("Offline · 3 taps waiting");
+  await expect(p.getByRole("status")).toContainText("Offline, 3 taps waiting");
+  // A phone shows the short form, "Offline · 3" (#1246).
+  const waitingWords = p.getByRole("status").getByText("taps waiting", { exact: true });
+  if (test.info().project.name === "phone") await expect(waitingWords).toBeHidden();
+  else await expect(waitingWords).toBeVisible();
   await p.screenshot(shots("play-offline"));
   await p.context().setOffline(false);
   await expect(p.getByRole("status")).toHaveText("Saved");
@@ -1501,12 +1510,12 @@ test("kept on the phone, a player's character opens with no signal: the sheet, t
   await p.goto(`/play/characters/${id}`);
   await expect(p.getByRole("heading", { name: "Nocturne" })).toBeVisible();
   await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
-  await expect(p.getByRole("status")).toHaveText("Offline · 1 tap waiting");
+  await expect(p.getByRole("status")).toContainText("Offline, 1 tap waiting");
   await expect(p.getByText(/^Your sheet as of /)).toBeVisible();
   await p.reload();
-  await expect(p.getByRole("status")).toHaveText("Offline · 1 tap waiting");
+  await expect(p.getByRole("status")).toContainText("Offline, 1 tap waiting");
   await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
-  await expect(p.getByRole("status")).toHaveText("Offline · 2 taps waiting");
+  await expect(p.getByRole("status")).toContainText("Offline, 2 taps waiting");
   await p.getByRole("tab", { name: "Pools" }).click();
   await expect(p.getByText("Celerity", { exact: true }).first()).toBeVisible();
   await p.screenshot(shots("offline-play"));

@@ -46,6 +46,7 @@ import { VitaeTracker } from "./Vitae";
 import { ShownWarning } from "./TrackerWarning";
 import { beastWarning } from "./warnings";
 import { useKeepAwake } from "./wakeLock";
+import { PhoneIcon, WifiIcon } from "./PlayIcons";
 import { generationText } from "../../generation";
 import { NotUsed } from "./NotUsed";
 import { openingTab, shownTabs, TABS, type Tab } from "./tabs";
@@ -347,7 +348,7 @@ function NoPlayView({ characterId, name }: { characterId: string; name: string }
 
 /**
  * The page around the sheet: back to the character (or to the scene it was
- * opened from), the switch that keeps the screen awake, Undo, whether taps are
+ * opened from), the switch that keeps the screen on (on a phone), Undo, whether taps are
  * saved, and the tabs.
  */
 function PlayShell({
@@ -397,22 +398,27 @@ function PlayShell({
 
 export type KeepAwake = ReturnType<typeof useKeepAwake>;
 
-/** Keeping the screen awake, on or off, in the Play View's header; remembered on the device. */
+/**
+ * Keeping the screen on, on or off, in the Play View's header; remembered on the
+ * device. Only on a phone or tablet: a computer has no switch (#1246).
+ */
 export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
+  if (!awake.touch) return null;
   const can = typeof navigator !== "undefined" && "wakeLock" in navigator;
   return (
     <button
       type="button"
       aria-pressed={awake.on}
-      aria-label="Keep the screen awake"
+      aria-label="Keep the screen on"
       onClick={() => awake.set(!awake.on)}
       className={cx(
-        "inline-flex min-h-10 items-center rounded-full border px-2.5 text-xs whitespace-nowrap",
-        awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist line-through",
+        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap",
+        awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist",
       )}
     >
+      <PhoneIcon on={awake.on && can} />
       {/* Switched on in a browser that can't keep the screen on, it says so. */}
-      {awake.on && !can ? "☀ Can't keep awake" : "☀ Awake"}
+      <span className={cx(!awake.on && "line-through")}>{awake.on && !can ? "Can't keep screen on" : "Screen on"}</span>
     </button>
   );
 }
@@ -512,20 +518,38 @@ function TabBar({ tab, tabs, onChange }: { tab: Tab | undefined; tabs: Tab[]; on
   );
 }
 
-/** Whether taps are saved, waiting or going; offline, with `asOf`, how old the sheet shown is (#502). */
+/**
+ * Whether taps are saved, waiting or going, beside a wifi fan (struck through
+ * offline); offline, with `asOf`, how old the sheet shown is (#502). A phone
+ * shows the short form, "Offline · 2"; screen readers hear "Offline, 2 taps
+ * waiting" (#1246).
+ */
 export function SyncStatus({ sync, asOf = false }: { sync: Sync; asOf?: boolean }) {
   const dates = useDates();
-  const waiting = sync.waiting === 1 ? "1 tap waiting" : `${sync.waiting} taps waiting`;
-  const text = !sync.online ? (sync.waiting ? `Offline · ${waiting}` : "Offline") : sync.waiting ? `Saving · ${waiting}` : "Saved";
+  const state = !sync.online ? "Offline" : sync.waiting ? "Saving" : "Saved";
+  const taps = sync.waiting === 1 ? "tap waiting" : "taps waiting";
   const status = (
     <span role="status" className="flex flex-col items-end gap-1 text-right">
       <span
         className={cx(
-          "rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap",
+          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap",
           !sync.online ? "border-blood text-blood-bright" : sync.waiting ? "border-gold/50 text-gold" : "border-ash text-mist",
         )}
       >
-        {text}
+        <WifiIcon off={!sync.online} />
+        {sync.waiting ? (
+          <>
+            <span aria-hidden="true">
+              {state} · {sync.waiting}
+              <span className="max-sm:hidden"> {taps}</span>
+            </span>
+            <span className="sr-only">
+              {state}, {sync.waiting} {taps}
+            </span>
+          </>
+        ) : (
+          state
+        )}
       </span>
       {sync.error && <span className="text-xs text-blood-bright">{sync.error}</span>}
     </span>
