@@ -125,6 +125,7 @@ def award_all(
     to the ceiling; then any catch-up XP, its own entry, which stops at the gap below
     the ceiling, so the cap still holds."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.AWARD_XP)
+    xp_range.hold_awards(db, troupe)
     reason = body.reason.strip()
     if not reason:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Give a note for the award.")

@@ -42,6 +42,7 @@ from horatio import (
     boons,
     locations,
     quests,
+    quick_npcs,
     troupe_abbreviations,
     whos_who,
 )
@@ -196,7 +197,7 @@ def find_characters(reach: Reach, text: str) -> list[Hit]:
     )
     sheets = db.scalars(
         select(Character)
-        .where(viewable_characters(reach.user), holds(text, Character.name))
+        .where(viewable_characters(reach.user), holds(text, Character.name), quick_npcs.listed())
         .order_by(*reach.first(troupe), func.lower(Character.name), Character.id)
         .limit(LIMIT + 1)
     )
