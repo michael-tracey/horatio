@@ -152,6 +152,13 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
   // A ghoul takes its clan and in-clan disciplines from its domitor, chosen on Concept.
   const hasDomitor = useHasDomitor(character.splat);
   const domitor = useDomitor(character, !!hasDomitor);
+  // What choosing the troupe on Concept did to the starting XP is said there until the
+  // step is left, not again on coming back (#1298).
+  const client = useQueryClient();
+  useEffect(() => {
+    const mutations = client.getMutationCache();
+    return () => mutations.findAll({ mutationKey: ["building-troupe", character.id] }).forEach((m) => mutations.remove(m));
+  }, [client, character.id, stepKey]);
 
   if (character.creation_complete) return <Navigate to={`/characters/${character.id}`} replace />;
   if (creation.isPending || sheet.isPending || catalogue.isPending || hasDomitor === undefined) return <Loading />;
@@ -863,7 +870,7 @@ function ConceptStep({
       {(makingOwn || sheet.traits.some((t) => t.category === "archetype" && t.name === CUSTOM_ARCHETYPE)) && (
         <OwnArchetype character={character} sheet={sheet} onSaved={() => setMakingOwn(false)} />
       )}
-      <BuildForCharacter character={character} />
+      <BuildForCharacter character={character} xp={creation.xp ?? null} />
       {clan && !ghoul && (
         <Optional label={OPTIONAL.concept!} open={fromMeritTaken(sheet, "concept")}>
           <FromMerits character={character} creation={creation} sheet={sheet} catalogue={catalogue} traits={FROM_MERITS.concept!} />
@@ -1369,8 +1376,9 @@ function CheckedPicks({
 }
 
 /** Change which troupe's rules the character is built by, until a troupe accepts it, and
- * say what that did to its starting XP (#1255). */
-function BuildForCharacter({ character }: { character: CharacterOut }) {
+ * say what that did to its starting XP (#1255), with the XP left now (`xp`, the live
+ * figure: merits are bought on this step too, after the change). */
+function BuildForCharacter({ character, xp }: { character: CharacterOut; xp: CreationOut["xp"] }) {
   const key = ["building-troupe", character.id];
   const change = useAction(
     (troupe_id: string | null) =>
@@ -1384,7 +1392,8 @@ function BuildForCharacter({ character }: { character: CharacterOut }) {
     { rules: true, key },
   );
   // The step reloads with the new troupe's rules, so the last change's answer is read
-  // from the mutation cache rather than `change`, which starts afresh.
+  // from the mutation cache rather than `change`, which starts afresh. The wizard clears
+  // it on leaving the step (#1298).
   const answers = useMutationState({ filters: { mutationKey: key, status: "success" }, select: (m) => m.state.data as BuildingTroupeOut | undefined });
   const restarted = answers.at(-1)?.starting_xp;
   return (
@@ -1394,7 +1403,7 @@ function BuildForCharacter({ character }: { character: CharacterOut }) {
       {restarted && (
         <Notice>
           {character.name}'s starting XP is now {restarted.now}, {restarted.source ?? "the rule set's"}, not {restarted.was}.
-          {restarted.left !== restarted.now && ` After its merits and flaws, ${restarted.left} XP is left.`}
+          {xp && xp.left !== xp.starting && ` After its merits and flaws, ${xp.left} XP is left.`}
         </Notice>
       )}
     </div>
