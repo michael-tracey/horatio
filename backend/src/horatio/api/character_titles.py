@@ -13,7 +13,7 @@ from horatio import sheets, titles
 from horatio.api.titles import TitleWhatOut, title_what
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
-from horatio.permissions import visible_character
+from horatio.permissions import sees_home_court, visible_character
 
 router = APIRouter(prefix="/characters/{character_id}/titles", tags=["titles"])
 
@@ -37,7 +37,8 @@ class TitleChoiceOut(TitleWhatOut):
     page: str | None
     # The troupe holds it to one holder at a time, a house rule (horatio.titles).
     unique: bool
-    # The other characters in the troupe who hold it, by any of its names.
+    # The other characters in the troupe who hold it, by any of its names: for the
+    # character's player and its home troupe's staff only (#1289).
     holders: list[str]
     # Whether the viewer can choose it now: not a title held to one holder that
     # someone else holds, unless the viewer is staff.
@@ -113,6 +114,9 @@ def titles_out(db: DbSession, user: User, character: Character) -> CharacterTitl
         if h.character.id != character.id:
             office = data[h.title].office if h.title in data else h.title
             holders.setdefault(office, []).append(h.character.name)
+    # Staff of a troupe the character only visits see its titles, not who holds the
+    # home troupe's (#1289).
+    shown = holders if sees_home_court(db, user, character) else {}
     choices = [
         TitleChoiceOut(
             **title_what(t).model_dump(),
@@ -121,7 +125,7 @@ def titles_out(db: DbSession, user: User, character: Character) -> CharacterTitl
             status=titles.gives_words(t),
             page=t.page,
             unique=t.unique,
-            holders=holders.get(t.office, []),
+            holders=shown.get(t.office, []),
             open=acting is not None
             and not (t.unique and holders.get(t.office) and acting == "player"),
         )

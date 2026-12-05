@@ -6,6 +6,7 @@ import type { components } from "../../api/schema";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
 import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Notice, Textarea } from "../../components/ui";
+import { useCustodianOn } from "../../custodianAccess";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 
@@ -16,7 +17,8 @@ type ArchivedCharacter = components["schemas"]["ArchivedCharacter"];
  * Troupes that have been archived, latest first: when, by whom and why, and the
  * characters each had then. Each can be read (its page and log stay open to the
  * custodian) and reopened. One archived before archiving settled its characters
- * can be settled here.
+ * can be settled here. Its characters, page and log are its contents, so they need
+ * custodian access; settling and reopening it don't (#1320).
  */
 export function ArchivedTroupesTab() {
   const troupes = useQuery({ queryKey: ["archived-troupes"], queryFn: () => unwrap(api.GET("/api/troupes/archived")) });
@@ -34,6 +36,7 @@ export function ArchivedTroupesTab() {
 
 function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
   const dates = useDates();
+  const on = useCustodianOn();
   const [acting, setActing] = useState<"reopen" | "settle" | null>(null);
   const home = t.characters.filter((c) => c.kind === "pc" && c.home);
   const visiting = t.characters.filter((c) => c.kind === "pc" && !c.home);
@@ -45,12 +48,16 @@ function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
         title={t.name}
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to={`/troupes/${t.id}`} className="inline-flex min-h-10 items-center px-2 text-sm text-gold hover:underline">
-              Open
-            </Link>
-            <Link to={`/troupes/${t.id}/log`} className="inline-flex min-h-10 items-center px-2 text-sm text-gold hover:underline">
-              Log
-            </Link>
+            {on && (
+              <>
+                <Link to={`/troupes/${t.id}`} className="inline-flex min-h-10 items-center px-2 text-sm text-gold hover:underline">
+                  Open
+                </Link>
+                <Link to={`/troupes/${t.id}/log`} className="inline-flex min-h-10 items-center px-2 text-sm text-gold hover:underline">
+                  Log
+                </Link>
+              </>
+            )}
             {t.unsettled && (
               <Button variant="secondary" onClick={() => setActing("settle")}>
                 Settle…
@@ -86,10 +93,16 @@ function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
               Archived before archiving settled its characters: some are still in it, with nowhere to ask for approvals or downtimes. Settle it to let them go.
             </Notice>
           )}
-          <Characters title="Home to" characters={home} />
-          <Characters title="Visiting" characters={visiting} />
-          <Characters title="NPCs" characters={npcs} />
-          {!t.characters.length && <p className="text-mist">It had no characters.</p>}
+          {on ? (
+            <>
+              <Characters title="Home to" characters={home} />
+              <Characters title="Visiting" characters={visiting} />
+              <Characters title="NPCs" characters={npcs} />
+              {!t.characters.length && <p className="text-mist">It had no characters.</p>}
+            </>
+          ) : (
+            <p className="text-mist">Switch on custodian access to see the characters it had, and to open it or its log.</p>
+          )}
         </div>
       </Card>
       {/* Only while open: a closed dialog still carries its title as a label, and

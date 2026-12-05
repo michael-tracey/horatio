@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -184,6 +185,50 @@ async def require_csrf_header(
     """
     if request.method not in SAFE_METHODS and CSRF_HEADER not in request.headers:
         return JSONResponse({"detail": f"Missing the {CSRF_HEADER} header."}, status_code=403)
+    return await call_next(request)
+
+
+NUL = "\x00"
+NUL_REFUSED = "Text can't contain the NUL character (U+0000)."
+
+
+def holds_nul(value: object) -> bool:
+    """Whether a value read from JSON has a NUL in any of its text, keys included."""
+    if isinstance(value, str):
+        return NUL in value
+    if isinstance(value, dict):
+        return any(holds_nul(k) or holds_nul(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(holds_nul(v) for v in value)
+    return False
+
+
+@app.middleware("http")
+async def refuse_nul(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    """Refuse a request with a NUL character in its path, query or JSON body (#1294).
+
+    PostgreSQL text can't hold one, so it would otherwise fail with a 500 wherever the
+    text was saved. A JSON string can only carry it escaped, as `\\u0000`, so the body
+    is read for that only when the escape is in it. A file's bytes may hold anything,
+    so an upload isn't looked at.
+    """
+    refused = JSONResponse({"detail": NUL_REFUSED}, status_code=422)
+    if NUL in request.scope["path"] or any(
+        NUL in key or NUL in value for key, value in request.query_params.multi_items()
+    ):
+        return refused
+    content_type = request.headers.get("content-type", "")
+    if request.method not in SAFE_METHODS and (not content_type or "json" in content_type):
+        body = await request.body()
+        if b"\\u0000" in body:
+            try:
+                found = holds_nul(json.loads(body))
+            except (ValueError, RecursionError):
+                found = False  # FastAPI refuses it as it reads it.
+            if found:
+                return refused
     return await call_next(request)
 
 

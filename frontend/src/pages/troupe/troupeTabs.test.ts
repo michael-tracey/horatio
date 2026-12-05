@@ -30,9 +30,9 @@ function everyTroupe(): TroupeTabsTroupe[] {
 }
 
 /** Each shown group with its tabs' labels. */
-function layout(can: ReturnType<typeof abilities>, t: TroupeTabsTroupe = troupe) {
+function layout(can: ReturnType<typeof abilities>, t: TroupeTabsTroupe = troupe, custodian = false) {
   return Object.fromEntries(
-    troupeTabGroups(t, can)
+    troupeTabGroups(t, can, {}, custodian)
       .filter((g) => g.tabs.length > 0)
       .map((g) => [g.label, g.tabs.map((tab) => tab.label)]),
   );
@@ -56,9 +56,9 @@ describe("troupeTabGroups (#779, #1048)", () => {
   it("never shows two tabs with one label, nor a tab named as its group (#905)", () => {
     for (const t of everyTroupe()) {
       for (const role of roles) {
-        for (const custodian of [false, true]) {
-          const groups = troupeTabGroups(t, abilities(role, custodian));
-          const why = JSON.stringify({ role, custodian, ...t });
+        for (const [on, custodian] of [[false, false], [false, true], [true, true]] as const) {
+          const groups = troupeTabGroups(t, abilities(role, on), {}, custodian);
+          const why = JSON.stringify({ role, on, custodian, ...t });
           expect(repeatedLabels(groups), why).toEqual([]);
           expect(groups.flatMap((g) => g.tabs.filter((tab) => tab.label === g.label).map((tab) => `${g.label} › ${tab.label}`)), why).toEqual([]);
         }
@@ -85,6 +85,16 @@ describe("troupeTabGroups (#779, #1048)", () => {
       Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "House rules"],
       Court: ["Court over time"],
     });
+  });
+
+  it("gives the custodian with custodian access off a troupe's Settings and House rules, as its staff read them (#1320)", () => {
+    expect(layout(abilities(null, false), troupe, true)).toEqual({
+      Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle"],
+      Court: ["Court over time"],
+      "Setting up": ["Settings", "House rules"],
+    });
+    // An archived troupe's are its contents: only with custodian access on.
+    expect(layout(abilities(null, false), { ...troupe, archived: true }, true)["Setting up"]).toBeUndefined();
   });
 
   it("leaves a player's Court group out when the troupe doesn't share its court over time, so they see one group", () => {

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from horatio import checkin, xp_range
 from horatio.models import Character, CharacterTrait, TraitDefinition, XpEntry
 from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_cart import rating, sheet
@@ -24,6 +25,7 @@ from tests.test_api_generation_until_accepted import (
     neonate,
 )
 from tests.test_api_play import view
+from tests.test_api_xp_awards import given as given_xp
 
 pytestmark = pytest.mark.usefixtures("without_bank")
 
@@ -338,9 +340,10 @@ def test_generation_stops_at_its_most(troupe: Troupe) -> None:
     assert refused.json()["detail"] == found["refused"]
 
 
-def lesser(troupe: Troupe, setting: str) -> str:
+def lesser(troupe: Troupe, setting: str, kind: str = "purchase") -> str:
     """A Brujah with Lesser Generation 1, which paid 4 XP, accepted into a troupe that
-    plays diablerie as `setting`."""
+    plays diablerie as `setting`. The flaw was bought, or (`kind` "creation") taken in
+    creation."""
     character_id = accepted_neonate(troupe, to=1)
     put_trait(troupe, character_id, "flaws", "Lesser Generation 1", 1)
     flaw = troupe.session.scalars(
@@ -349,7 +352,7 @@ def lesser(troupe: Troupe, setting: str) -> str:
     troupe.session.add(
         XpEntry(
             character_id=uuid.UUID(character_id),
-            kind="purchase",
+            kind=kind,
             amount=4,
             reason="Lesser Generation 1 0 → 1",
             entered_by=uuid.UUID(troupe.player.id),
@@ -421,6 +424,30 @@ def test_the_flaw_and_its_xp_can_go(troupe: Troupe) -> None:
     assert [(e["amount"], e["reason"]) for e in corrections] == [
         (-4, "Lesser Generation 1 removed by diablerie: the XP it gave taken back")
     ]
+
+
+@pytest.mark.parametrize("kind", ["purchase", "creation"])
+def test_taking_back_a_flaws_xp_leaves_xp_given_and_earned_alone(troupe: Troupe, kind: str) -> None:
+    """The XP a flaw gave was never given or earned in play, whether the flaw was bought
+    or taken in creation, so taking it back changes neither (#1279)."""
+    character_id = lesser(troupe, "remove", kind)
+    character = troupe.session.get_one(Character, uuid.UUID(character_id))
+
+    def figures() -> tuple[int, int, int, int]:
+        xp = sheet(troupe.player, character_id)["xp"]
+        return (
+            xp_range.given_xp(troupe.session, character),
+            checkin.earned(troupe.session, [character.id])[character.id],
+            xp["earned"],
+            xp["spent"],
+        )
+
+    given, earned, on_sheet, spent = figures()
+    assert given_xp(troupe)["Agnes"] == given
+    assert record(troupe.storyteller, character_id).status_code == 200
+
+    assert figures() == (given, earned, on_sheet, spent + 4)
+    assert given_xp(troupe)["Agnes"] == given
 
 
 def test_the_flaw_can_go_and_its_xp_stay(troupe: Troupe) -> None:

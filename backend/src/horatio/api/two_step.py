@@ -28,7 +28,7 @@ from horatio.notifications import notify
 from horatio.permissions import (
     TroupeAction,
     acting_as_custodian,
-    require_custodian,
+    require_custodian_upkeep,
     require_troupe_action,
 )
 
@@ -453,7 +453,7 @@ def reset(user_id: uuid.UUID, body: ResetIn, db: DbSession, user: CurrentUser) -
     codes, when they have lost them, so their password alone signs them in again until
     they set up another. Recorded as a notice, and they are told in the bell and by
     email; the email goes before the answer, as the custodian's other emails do."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     person = player(db, user_id)
     if not two_step.has_second_step(db, person):
         raise HTTPException(status.HTTP_409_CONFLICT, f"{person.display_name} has no second step.")

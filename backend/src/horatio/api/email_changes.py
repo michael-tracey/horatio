@@ -16,7 +16,7 @@ from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.passwords import verify_password
 from horatio.connectors import email
 from horatio.models import AuditEvent, EmailChange, User
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(tags=["players"])
 
@@ -88,7 +88,7 @@ def pending(db: DbSession, user: User, change: EmailChange | None = None) -> Pen
 def whose(db: DbSession, user: User, user_id: uuid.UUID) -> User:
     """The person whose email `user` may change: their own, or anyone's for the custodian."""
     if user_id != user.id:
-        require_custodian(user)
+        require_custodian_upkeep(user)
     found = db.get(User, user_id)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such player.")
@@ -159,7 +159,7 @@ def cancel_email_change(user_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
 def list_email_changes(db: DbSession, user: CurrentUser, limit: int = 50) -> EmailChanges:
     """For the custodian: the changes waiting to be confirmed, and every step of
     changes made, with both addresses."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     maker = aliased(User)
     waiting = db.execute(
         select(EmailChange, User, maker.display_name)

@@ -49,7 +49,7 @@ import { useWaiting } from "./WaitingList";
 import { tabCounts } from "./waiting";
 import { WhosWhoTab } from "./WhosWhoTab";
 import { XpAwardsTab } from "./XpAwardsTab";
-import { useCustodianOn } from "../../custodianAccess";
+import { useCustodian, useCustodianOn } from "../../custodianAccess";
 
 // The court over time (#712) draws with the chart kit, so d3 loads only when it is opened.
 const CourtTab = lazy(() => import("./CourtTab").then((m) => ({ default: m.CourtTab })));
@@ -64,6 +64,7 @@ export function TroupePage() {
   const { troupeId = "" } = useParams();
   const { pathname } = useLocation();
   const custodianOn = useCustodianOn();
+  const custodian = useCustodian();
   const troupe = useQuery({
     queryKey: ["troupe", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId } } })),
@@ -84,11 +85,16 @@ export function TroupePage() {
   });
 
   const groups = troupe.data
-    ? troupeTabGroups(troupe.data, abilities(troupe.data.my_role, custodianOn), {
-        ...counts,
-        newsUnread: glance.data?.news_unread,
-        announcementsUnread: glance.data?.announcements_unread,
-      })
+    ? troupeTabGroups(
+        troupe.data,
+        abilities(troupe.data.my_role, custodianOn),
+        {
+          ...counts,
+          newsUnread: glance.data?.news_unread,
+          announcementsUnread: glance.data?.announcements_unread,
+        },
+        custodian,
+      )
     : [];
   // The tabs opened last here, for the top of the phone's list (#1048).
   const recent = useRecentTabs(
@@ -106,6 +112,10 @@ export function TroupePage() {
   // them, and its storytellers change them while the troupe is in play.
   const settings = can.running;
   const changes = can.storyteller && !t.archived;
+  // The custodian reads the troupe's Settings and House rules with custodian access off,
+  // as its storytellers see them: saving a change asks to switch it on (#1320).
+  const readsSettings = can.running || (custodian && !t.archived);
+  const changesSettings = can.storyteller || (custodian && !t.archived);
   // On any Setting up tab, Find a setting is at the top (#1047).
   const settingUp = groups.some((g) => g.label === "Setting up" && g.tabs.some((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`)));
 
@@ -136,7 +146,7 @@ export function TroupePage() {
         {/* The profile is on the Overview now (#781). */}
         <Route path="profile" element={<Navigate to={base} replace />} />
         {/* One House rules tab (#782): players read it; running staff also find each kind of rule in its own part. */}
-        <Route path="house-rules/*" element={can.running ? <RulesTab troupe={t} canEdit={can.storyteller} /> : <HouseRulesTab troupe={t} staff={false} />} />
+        <Route path="house-rules/*" element={readsSettings ? <RulesTab troupe={t} canEdit={changesSettings} /> : <HouseRulesTab troupe={t} staff={false} />} />
         <Route path="setting/*" element={<SettingPages troupeId={t.id} staff={can.running} bible={can.running && !t.archived} />} />
         {/* The status reference moved into the Rulebook, with this troupe chosen (#787). */}
         <Route path="status" element={<Navigate to={statusLink(t.id)} replace />} />
@@ -292,7 +302,7 @@ export function TroupePage() {
             }
           />
         )}
-        {can.running && <Route path="settings/*" element={<SettingsTab troupe={t} canEdit={can.storyteller && !t.archived} />} />}
+        {readsSettings && <Route path="settings/*" element={<SettingsTab troupe={t} canEdit={changesSettings && !t.archived} staff={can.running} />} />}
         {can.running && <Route path="specialisations/*" element={<SpecializationsTab troupeId={t.id} canEdit={can.storyteller} />} />}
         {can.running && <Route path="connectors" element={<ConnectorsTab troupeId={t.id} canEdit={can.storyteller} />} />}
         {can.running && <Route path="export-and-import" element={<ShareSettingsTab troupe={t} canImport={can.storyteller && !t.archived} />} />}

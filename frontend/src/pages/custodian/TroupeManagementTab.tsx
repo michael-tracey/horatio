@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { TroupeOut } from "../../api/types";
+import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { PersonPicker } from "../../components/PersonPicker";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
@@ -127,7 +128,10 @@ function RunningTroupe({ troupe: t }: { troupe: TroupeOut }) {
       {/* Only while open, as a closed dialog's title still labels it (see above). */}
       {open && (
         <Dialog title={`New lead for ${t.name}`} open onClose={() => setOpen(false)}>
-          <AppointLead troupe={t} onDone={() => setOpen(false)} />
+          {/* A new lead could loosen its rules for a player (#1320). */}
+          <NeedsAccess what="Appointing a troupe's lead" as="inline">
+            <AppointLead troupe={t} onDone={() => setOpen(false)} />
+          </NeedsAccess>
         </Dialog>
       )}
     </li>

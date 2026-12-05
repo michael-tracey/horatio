@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from horatio import sect_status, sheets
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User
-from horatio.permissions import visible_character
+from horatio.permissions import sees_home_court, visible_character
 
 router = APIRouter(prefix="/characters/{character_id}/status", tags=["status"])
 
@@ -390,8 +390,11 @@ def read_patrons(
     character_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[PatronChoiceOut]:
     """Who can be picked as the patron of status given to the character: its home
-    troupe's PCs, and its NPCs holding a title there of the character's sect."""
+    troupe's PCs, and its NPCs holding a title there of the character's sect. Only for
+    its player and its home troupe's staff: none for a troupe it visits (#1289)."""
     character = visible_character(db, user, character_id)
+    if not sees_home_court(db, user, character):
+        return []
     return [
         PatronChoiceOut(id=c.id, name=c.name, kind=c.kind, title=c.title)
         for c in sect_status.patron_choices(db, character)

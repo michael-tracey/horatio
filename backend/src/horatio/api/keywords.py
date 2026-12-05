@@ -131,7 +131,7 @@ def listing(db: DbSession, troupe_id: uuid.UUID, kinds: dict[str, str]) -> Keywo
 def list_keywords(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> KeywordsOut:
     """The troupe's downtime keywords, retired ones too, in its order: for its running
     staff."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CYCLES)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return listing(db, troupe.id, downtimes.troupe_action_kinds(db, troupe))
 
 
