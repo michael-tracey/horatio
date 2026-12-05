@@ -301,18 +301,34 @@ def pools_of(
 
 def switched_total(pool: reference.TestPool, key: str) -> int:
     """The pool's total with one switch on, as the Play View works it out
-    (frontend/src/pages/play/pools.ts)."""
-    now = [s for s in pool.switched if s.switch == key]
-    total = pool.total + sum(s.value for s in now if not s.attribute)
-    for part in pool.parts:
-        changes = [s for s in now if s.attribute == part.label]
+    (frontend/src/pages/play/pools.ts `total`): what it adds, each part as the
+    attribute changes count it ("Mental (Displacement Aura)" is Mental), and a part
+    with a swap the higher of the two, or the usual one while the switch rules the
+    swap out (issue #1288)."""
+    # A part that needs another switch on as well doesn't hold with this one alone.
+    now = [s for s in pool.switched if key in (s.switch, *s.others) and s.needs is None]
+    attributes = [s for s in now if s.attribute]
+
+    def changed(part: reference.PoolPart) -> int:
+        changes = [a for a in attributes if a.attribute == part.label.split(" (")[0]]
         if not changes:
-            continue
+            return part.value
         value = part.value + sum(c.value for c in changes)
         for c in changes:
             if c.most is not None:
                 value = min(value, c.most)
-        total += max(0, value) - part.value
+        return max(0, value)
+
+    total = pool.total + sum(s.value for s in now if not s.attribute)
+    for i, part in enumerate(pool.parts):
+        swap = next((s for s in pool.swaps if s.part == i), None)
+        if swap is None:
+            value = changed(part)
+        elif swap.unless == key:
+            value = changed(swap.usual)
+        else:
+            value = max(changed(swap.usual), changed(swap.other))
+        total += value - part.value
     return total
 
 

@@ -13,10 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio.models import VinculumTie
+from horatio.models import Character, VinculumTie
 from horatio.vinculum import rating_of, tie_nights
 from tests.api_helpers import Person, Troupe
 from tests.test_api_bonds import Scene, named
+from tests.test_api_embrace import vivian
 
 
 @pytest.fixture
@@ -427,3 +428,44 @@ def test_players_name_only_player_characters_and_cant_report_under_staff_mode(
     assert scene.set("players_report").status_code == 200
     assert report(scene, others=[{"character_id": scene.vidal}]).status_code == 422
     assert report(scene, others=[{"name": "Vidal"}]).status_code == 201
+
+
+@pytest.mark.usefixtures("ghoul_rules")
+def test_a_ghoul_cant_be_reported_into_a_vaulderie(scene: Scene) -> None:
+    # #1292: staff can't name a ghoul, and nor can its player by reporting one.
+    assert scene.set("players_report").status_code == 200
+    ghoul = vivian(scene.troupe)
+    made = scene.troupe.player.client.post(
+        f"/characters/{ghoul}/vaulderies",
+        json={
+            "troupe_id": scene.troupe.id,
+            "night": date.today().isoformat(),
+            "others": [{"character_id": scene.bram}],
+            "source": "game",
+        },
+    )
+    assert made.status_code == 422, made.text
+    assert made.json()["detail"] == "Vivian isn't a vampire: only vampires take the Vaulderie."
+    card = scene.troupe.player.client.get(f"/characters/{ghoul}/vinculum")
+    assert card.status_code == 200, card.text
+    assert card.json()["report_to"] == []
+    assert vinculum(scene)["vaulderies"] == []
+
+
+def test_staff_cant_approve_a_vaulderie_a_ghoul_took_part_in(scene: Scene) -> None:
+    # #1292: one reported before the check, or by a character no longer a vampire.
+    assert scene.set("players_report").status_code == 200
+    made = report(scene)
+    assert made.status_code == 201, made.text
+    agnes = scene.troupe.session.get(Character, uuid.UUID(scene.agnes))
+    assert agnes is not None
+    agnes.splat = "ghoul"
+    scene.troupe.session.commit()
+    path = f"/troupes/{scene.troupe.id}/vaulderies/{made.json()['id']}/decide"
+    approved = scene.troupe.storyteller.client.post(path, json={"approve": True})
+    assert approved.status_code == 409, approved.text
+    assert ratings(scene, scene.bram, scene.other) == {}
+    declined = scene.troupe.storyteller.client.post(
+        path, json={"approve": False, "reason": "Agnes is a ghoul"}
+    )
+    assert declined.status_code == 200, declined.text

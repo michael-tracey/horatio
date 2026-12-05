@@ -1922,9 +1922,11 @@ def replace_choice(
 ) -> CharacterTrait:
     """Make `definition` the character's choice in an unrated category such as a
     clan or sect. A choice that needs another one (a faction needs the Sabbat
-    sect) is refused without it, and choices that no longer hold are dropped."""
+    sect) is refused without it, and choices that no longer hold are dropped. The
+    old choice goes by its category's key, whatever rule set it is from: a Stock NPC
+    changed between ghoul and vampire kept its old one's sect (#1291)."""
     rows = sheet_rows(db, character)
-    chosen = {(r.category.key, r.definition.name) for r in rows if r.category.id != category.id}
+    chosen = {(r.category.key, r.definition.name) for r in rows if r.category.key != category.key}
     chosen.add((category.key, definition.name))
 
     def met(needed: TraitCategory) -> bool:
@@ -1936,7 +1938,7 @@ def replace_choice(
         assert category.requires is not None
         raise unprocessable(f"Only a {category.requires['name']} character has a {category.name}.")
     for row in rows:
-        if row.category.id == category.id or not met(row.category):
+        if row.category.key == category.key or not met(row.category):
             db.delete(row.trait)
     db.flush()
     trait = CharacterTrait(

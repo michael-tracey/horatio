@@ -10,15 +10,15 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from horatio import npc_copies, npc_picks, npcs, sheets
+from horatio import npc_copies, npc_picks, npcs, quick_npcs, sheets
 from horatio.api.characters import CharacterOut, character_out, characters_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.sheets import players_character
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import Character, NpcClaim, RuleSet, StockNpc, Troupe
+from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe
 from horatio.permissions import TroupeAction, visible_character
 from horatio.rules import stock
-from horatio.rules.npc_kinds import BuiltInPower, NpcKind, Resource, npc_kinds
+from horatio.rules.npc_kinds import BuiltInPower, NpcKind, Resource, kind_name, npc_kinds
 
 router = APIRouter(tags=["npcs"])
 
@@ -90,6 +90,22 @@ class NpcOut(CharacterOut):
     on_whos_who: bool
     # When its open claim link expires (horatio.npc_gifts), if it has one.
     claim_expires_at: datetime | None = None
+
+
+class QuickNpcOut(BaseModel):
+    """One of the troupe's Quick NPCs (horatio.quick_npcs), under Quick NPCs on the
+    roster's NPCs."""
+
+    character_id: uuid.UUID
+    name: str
+    # active, or retired with its scene.
+    status: str
+    npc_kind_name: str | None
+    rating: int
+    count: int
+    # The scene it goes with; None once retired with it.
+    scene_id: uuid.UUID | None
+    scene_name: str | None
 
 
 class ResourceOut(BaseModel):
@@ -306,7 +322,11 @@ def list_npcs(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Np
     found = list(
         db.scalars(
             select(Character)
-            .where(Character.kind == "npc", Character.owner_troupe_id == troupe_id)
+            .where(
+                Character.kind == "npc",
+                Character.owner_troupe_id == troupe_id,
+                quick_npcs.listed(),
+            )
             .order_by(Character.name)
         )
     )
@@ -336,6 +356,56 @@ def list_npcs(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Np
         )
         for out in characters_out(db, found)
     ]
+
+
+@router.get("/troupes/{troupe_id}/quick-npcs")
+def list_quick_npcs(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[QuickNpcOut]:
+    """The troupe's Quick NPCs, made straight from its scenes and left out of its other
+    lists: those in play first, then those retired with their scenes."""
+    staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_NPCS)
+    found = quick_npcs.of_troupe(db, troupe_id)
+    rows = {
+        row.character_id: row
+        for row in db.scalars(
+            select(StockNpc).where(StockNpc.character_id.in_([c.id for c in found]))
+        )
+    }
+    scenes = {
+        scene.id: scene.name
+        for scene in db.scalars(
+            select(Scene).where(Scene.id.in_({c.quick_scene_id for c in found} - {None}))
+        )
+    }
+    return [
+        QuickNpcOut(
+            character_id=c.id,
+            name=c.name,
+            status=c.status,
+            npc_kind_name=kind_name(c.npc_kind, c.npc_custom_kind),
+            rating=rows[c.id].rating if c.id in rows else 1,
+            count=rows[c.id].count if c.id in rows else 1,
+            scene_id=c.quick_scene_id,
+            scene_name=scenes.get(c.quick_scene_id) if c.quick_scene_id else None,
+        )
+        for c in found
+    ]
+
+
+@router.post("/troupes/{troupe_id}/quick-npcs/{character_id}/keep")
+def keep_quick_npc(
+    troupe_id: uuid.UUID, character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> CharacterOut:
+    """Keep a Quick NPC: it becomes one of the troupe's NPCs like any other, in its
+    lists, and no longer goes with a scene."""
+    staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_NPCS)
+    npc = db.get(Character, character_id)
+    if npc is None or npc.kind != "npc" or npc.owner_troupe_id != troupe_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such NPC in this troupe.")
+    if not npc.quick_npc:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{npc.name} is one of the troupe's NPCs.")
+    quick_npcs.keep(db, user, npc)
+    db.commit()
+    return character_out(db, npc)
 
 
 @router.post("/troupes/{troupe_id}/npcs", status_code=status.HTTP_201_CREATED)

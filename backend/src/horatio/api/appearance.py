@@ -14,7 +14,7 @@ from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.two_step import allowed_first
 from horatio.models import ServerSetting
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 from horatio.rules.splats import SPLATS
 
 router = APIRouter(prefix="/appearance", tags=["appearance"])
@@ -61,7 +61,7 @@ def set_loading_animation(
 ) -> AppearanceOut:
     """The custodian chooses the loading animation: one for every splat, and any
     splat that has its own."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     chosen = body.loading_animation
     if "default" not in chosen:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose a default animation.")

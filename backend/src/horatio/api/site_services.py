@@ -41,7 +41,7 @@ from horatio.models import (
     User,
 )
 from horatio.notification_emails import GAVE_UP
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/site", tags=["site"])
 
@@ -379,7 +379,7 @@ def checked_name(value: str | None) -> str | None:
 
 @router.get("/mail")
 def mail(db: DbSession, user: CurrentUser) -> SiteMailOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return mail_out(db)
 
 
@@ -387,7 +387,7 @@ def mail(db: DbSession, user: CurrentUser) -> SiteMailOut:
 def set_mail(body: MailIn, db: DbSession, user: CurrentUser) -> SiteMailOut:
     """Who Horatio's emails come from: a From name and address over the server's,
     and a default Reply-To. Blank puts back the server's."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     chosen = {
         "from_name": checked_name(body.from_name),
         "from_address": checked_address(body.from_address, "The From address"),
@@ -450,7 +450,7 @@ def mail_problem(error: SendError) -> tuple[str, str | None]:
 @router.post("/mail/test")
 def test_mail(db: DbSession, user: CurrentUser) -> MailTestOut:
     """Send a test email to the custodian's own address, now."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     if (off := mail_off()) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Mail is off: {off}")
     sender = mail_sender.sender(db)
@@ -523,14 +523,14 @@ def discord_out(db: Session) -> SiteDiscordOut:
 
 @router.get("/discord")
 def discord_status(db: DbSession, user: CurrentUser) -> SiteDiscordOut:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return discord_out(db)
 
 
 @router.post("/discord/check")
 def check_bot(user: CurrentUser) -> BotOut:
     """Ask Discord who the bot is, with the server's token."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     if not get_settings().discord_bot_token:
         raise HTTPException(status.HTTP_409_CONFLICT, "HORATIO_DISCORD_BOT_TOKEN is not set.")
     try:

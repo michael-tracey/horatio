@@ -42,7 +42,7 @@ from datetime import date, datetime
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import bonds, troupe_zones
+from horatio import bonds, quick_npcs, troupe_zones
 from horatio.models import BloodBond, BondEntry, Character, Embrace, Retainer, Troupe, User
 from horatio.rules.splats import SPLATS
 
@@ -305,6 +305,7 @@ def members(db: Session, troupe: Troupe) -> list[Character]:
                     Character.owner_troupe_id == troupe.id,
                     and_(Character.kind == "pc", Character.home_troupe_id == troupe.id),
                 ),
+                quick_npcs.listed(),
             )
             .order_by(Character.name)
         )

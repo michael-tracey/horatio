@@ -74,7 +74,7 @@ from typing import Literal, get_args
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, social_age, titles, troupe_zones
+from horatio import audit, quick_npcs, social_age, titles, troupe_zones
 from horatio.models import (
     Boon,
     Boonbreaker,
@@ -916,6 +916,7 @@ def patron_choices(db: Session, character: Character) -> list[PatronChoice]:
             Character.id != character.id,
             (Character.kind == "pc") & (Character.home_troupe_id == home.id)
             | (Character.kind == "npc") & (Character.owner_troupe_id == home.id),
+            quick_npcs.listed(),
         )
         .order_by(Character.name)
     ):
