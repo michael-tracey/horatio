@@ -27,6 +27,7 @@ from horatio.reference import (
     effects,
     forms_at_once,
     option_switches,
+    other_notes,
     other_powers,
     own_tests,
     pools,
@@ -864,6 +865,17 @@ SWEPT = [
     ("techniques", "Denial of Aphrodite's Favor", "defense:Social", 0, None),
     ("techniques", "Warrior's Bond", "initiative", 0, None),
     ("techniques", "Healer's Intuition", "frenzy", 0, None),
+    # Read again for #1265.
+    ("flaws", "Cappadocian: Specters of the Past", "attack", -2, "for 2 turns"),
+    ("flaws", "Cappadocian: Specters of the Past", "discipline", -2, "for 2 turns"),
+    ("flaws", "Cursed", "all", -1, "with your cursed skill"),
+    ("flaws", "Obvious Predator", "all", -2, "with mortals unaware"),
+    ("merits", "Power Object", "all", 2, "with your Power Object's skill"),
+    ("merits", "Art Imitates Life", "skill:Intimidation", 1, "on attacks, if you chose Grotesque"),
+    ("merits", "Art Imitates Life", "skill:Leadership", 1, "on attacks, if you chose Angelic"),
+    ("merits", "Death's Virtuoso", "discipline:Necromancy", 3, "casting a necromantic ritual"),
+    ("merits", "Knowledge is a Sword", "all", 0, None),
+    ("merits", "Sanctified", "all", 0, None),
 ]
 
 
@@ -906,6 +918,169 @@ def test_powers_the_sweep_found_change_their_pools() -> None:
         "+5 when checking whether the attacker's success is exceptional (Swiftness)"
         in found["dodge"].notes
     )
+
+
+def test_traits_read_again_say_what_they_change() -> None:
+    """Issue #1265: the traits the #1249 sweep left as doubtful, read again. Those
+    on every pool, or on a skill the character hasn't, are reminders under Also:
+    Knowledge is a Sword (Vol. 2 Issue 1 p. 43), Sanctified (core p. 453), Cursed
+    (p. 261), Power Object (Vol. 2 Issue 1 p. 37), Obvious Predator (p. 264), and To
+    Catch A Killer's Mental + Occult for tracking (Vol. 2 p. 62) with no Survival.
+    Perfect Center's +3 to tracking (Vol. 2 p. 154) and Scent of the Accused's +5
+    (Vol. 2 pp. 235-236) go on Survival, and Moon Bound's phases (Vol. 2 p. 55) are
+    said with their switch."""
+    rule_set = load_rule_set(DATA_DIR / "bns_met_vampire.toml")
+    held = [
+        ("merits", "Knowledge is a Sword"),
+        ("merits", "Sanctified"),
+        ("flaws", "Cursed"),
+        ("merits", "Power Object"),
+        ("flaws", "Obvious Predator"),
+        ("merits", "To Catch A Killer"),
+    ]
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Mental"): 4,
+            ("elder_disciplines", "Quietus: Revelations of Blood Essence"): 1,
+            ("techniques", "Unlock the Hidden Talent"): 1,
+            ("merits", "Moon Bound"): 1,
+            **{t: 1 for t in held},
+        },
+        traits=[(c, n, rule_set.traits[(c, n)].properties) for c, n in held],
+        disciplines={"Thaumaturgy: Path of Caelestikinesis": 1},
+    )
+    worked = work_out(sheet, {})
+    made = pools(sheet, worked.effects, worked.hurts, worked.switches)
+    notes = other_notes(worked.effects, {p.key for p in made})
+    assert [n for n in notes if not n.startswith("Moon Bound")] == [
+        "Perfect Center: +3 to tracking challenges (Survival)",
+        "Unlock the Hidden Talent: +3 wild card to one mundane static challenge, given to or"
+        " by your partner in Telepathy; never powers or combat",
+        "Revelations of Blood Essence: +5 to track someone whose blood you tasted with Scent"
+        " of the Accused, for the night (Survival)",
+        "Knowledge is a Sword: after three standard actions preparing, use Lore or Academics"
+        " in place of another skill for one challenge",
+        "Sanctified: +2 to your ritae test (Mental + Rituals) leading a ritus, and +2 rather"
+        " than +1 assisting one",
+        "Cursed: -1 to every pool with your cursed skill, while the curse is triggered",
+        "Power Object: +2 to every pool with your Power Object's skill, while you hold or wear it",
+        "Obvious Predator: -2 to every pool with mortals unaware of the supernatural",
+        "To Catch A Killer: Mental + Occult in place of Survival, tracking the killer of a"
+        " murder scene you studied",
+    ]
+    assert "Moon Bound: +2 to Stealth while Moon Bound: New Moon is on" in notes
+    defense = next(p for p in made if p.key == "defense:Mental")
+    assert defense.notes == [
+        "+3 against powers that would get you lost, such as Mental Maze (Perfect Center)"
+    ]
+
+
+def test_to_catch_a_killer_tracks_the_killer_with_mental_and_occult() -> None:
+    """Vol. 2 p. 62 (#1265): with Survival on the sheet, Mental + Occult is a line of
+    its own under it, saying when."""
+    rule_set = load_rule_set(DATA_DIR / "bns_met_vampire.toml")
+    merit = ("merits", "To Catch A Killer")
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Mental"): 4,
+            ("skills", "Survival"): 1,
+            ("skills", "Occult"): 3,
+            merit: 1,
+        },
+        traits=[(*merit, rule_set.traits[merit].properties)],
+        skills={("Survival", ""): (1, "Mental"), ("Occult", ""): (3, "Mental")},
+    )
+    worked = work_out(sheet, {})
+    survival = next(
+        p
+        for p in pools(sheet, worked.effects, worked.hurts, worked.switches)
+        if p.key == "skill:Survival"
+    )
+    assert survival.total == 5
+    [instead] = survival.variants
+    assert instead.instead
+    assert instead.when == (
+        "Instead, with To Catch A Killer, tracking the killer of a murder scene you studied"
+    )
+    assert (instead.total, [(p.label, p.value) for p in instead.parts]) == (
+        7,
+        [("Mental", 4), ("Occult", 3)],
+    )
+
+
+def test_amphetamine_flesh_of_the_corpse_and_moon_bound_are_switches() -> None:
+    """Issue #1265: Addiction (Amphetamine)'s -1 to Mental challenges for an hour
+    (core p. 259) and Flesh of the Corpse's Physical lost a hit at a time, to -5
+    (p. 262), change the attribute in the pools made on it; Moon Bound's phase is
+    picked each game (Vol. 2 p. 55), each with its focus and skill, or the full
+    moon's 2 Healthy levels."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Mental"): 4,
+            ("attributes", "Physical"): 3,
+            ("skills", "Stealth"): 2,
+            ("flaws", "Addiction (Amphetamine)"): 1,
+            ("flaws", "Flesh of the Corpse"): 1,
+            ("merits", "Moon Bound"): 1,
+        },
+        skills={("Stealth", ""): (2, "Physical")},
+    )
+    worked = work_out(sheet, {})
+    found = by_key(worked.switches)
+    amphetamine = found["Amphetamine"]
+    assert (amphetamine.name, amphetamine.page) == (
+        "Amphetamine: first hour, or after feeding",
+        "p. 259",
+    )
+    assert amphetamine.changes == ["-1 Mental"]
+    assert [(o.base or o.name) for o in found["Flesh of the Corpse"].picks.options] == [
+        "Physical lost"
+    ] * 5
+    assert found["Flesh of the Corpse/Physical lost: 5"].changes == ["-5 Physical"]
+    moon = found["Moon Bound"]
+    assert [o.name for o in moon.picks.options] == [
+        "New Moon",
+        "Crescent Moon",
+        "Half Moon",
+        "Gibbous Moon",
+        "Full Moon",
+    ]
+    assert found["Moon Bound/New Moon"].changes == ["+2 Stealth", "The Dexterity focus"]
+    assert [(h.level, h.boxes) for h in found["Moon Bound/Full Moon"].health] == [("Healthy", 2)]
+    made = {p.key: p for p in pools(sheet, worked.effects, worked.hurts, worked.switches)}
+    # Another test's attribute is the storyteller's call, so it carries every switch's.
+    assert ("Moon Bound/New Moon", 2) in [
+        (s.switch, s.value) for s in made["skill:Stealth"].switched
+    ]
+
+
+def test_powers_read_again_note_their_pools() -> None:
+    """Issue #1265: Predatory Senses's +2 piercing concealment (Vol. 2 Issue 1 p. 74),
+    Press-Ganged Coven's acolytes (p. 75) and Stealth Vehicle's +5 (p. 81) are notes
+    on the pools they help, as they hold only some of the time."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Mental"): 3,
+            ("skills", "Drive"): 2,
+            ("techniques", "Predatory Senses"): 1,
+            ("techniques", "Press-Ganged Coven"): 1,
+            ("techniques", "Stealth Vehicle"): 1,
+        },
+        disciplines={"Auspex": 1, "Thaumaturgy: Path of Blood": 2, "Necromancy: Ash Path": 2},
+        skills={("Drive", ""): (2, "Physical")},
+    )
+    worked = work_out(sheet, {})
+    made = {p.key: p for p in pools(sheet, worked.effects, worked.hurts, worked.switches)}
+    assert made["discipline:Auspex"].notes == [
+        "+2 wild card piercing concealment with Heightened Senses while it is on (Predatory Senses)"
+    ]
+    coven = "+1 wild card for each conditioned acolyte assisting, up to your Occult dots"
+    assert made["discipline:Thaumaturgy: Path of Blood"].notes == [f"{coven} (Press-Ganged Coven)"]
+    assert made["discipline:Necromancy: Ash Path"].notes == [f"{coven} (Press-Ganged Coven)"]
+    assert made["skill:Drive"].notes == [
+        "+5 wild card while it is on, if you already had the vehicle's Drive specialization"
+        " (Stealth Vehicle)"
+    ]
 
 
 def test_frenzy_counts_mental_and_what_changes_it(troupe: Troupe) -> None:

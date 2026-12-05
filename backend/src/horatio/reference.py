@@ -1335,9 +1335,11 @@ def _pool(
         if e.pool == "all" or not _applies(e, key) or e.attribute or e.instead_of or e.swap:
             continue
         if e.alternative:
+            # Said with its `when`, if it has one (To Catch A Killer's, #1265).
+            when = f", {e.when}" if e.when else ""
             instead.append(
                 PoolVariant(
-                    when=f"instead, with {e.source}",
+                    when=f"instead, with {e.source}{when}",
                     total=sum(p.value for p in e.alternative),
                     parts=list(e.alternative),
                     instead=True,
@@ -2355,12 +2357,25 @@ def other_notes(found: Sequence[Effect], shown: Collection[str] = ()) -> list[st
             continue
         if e.pool.startswith("skill:") and not e.instead_of and e.amount:
             when = f" {e.when}" if e.when else ""
+            if e.when in catalogue().switch_keys:
+                # A switch's, or one of its options' (#1265: Moon Bound's phases).
+                when = f" while {e.when.replace('/', ': ')} is on"
             notes.append(
                 f"{e.source}: {_signed(e.amount)} to {e.pool.removeprefix('skill:')}{when}"
             )
         elif e.pool.startswith("skill:") and e.instead_of:
             other = e.pool.removeprefix("skill:")
             notes.append(f"{e.source}: use {other} in place of {', '.join(e.instead_of)}")
+        elif e.pool.startswith("skill:") and e.alternative:
+            # A skill the character hasn't, tested another way (#1265: To Catch A Killer).
+            other = " + ".join(p.label for p in e.alternative)
+            when = f", {e.when}" if e.when else ""
+            notes.append(f"{e.source}: {other} in place of {e.pool.removeprefix('skill:')}{when}")
+        elif e.pool.startswith("skill:") and e.note:
+            notes.append(f"{e.source}: {e.note} ({e.pool.removeprefix('skill:')})")
+        elif e.pool == "all" and e.note:
+            # A reminder with no number (#1265: Knowledge is a Sword).
+            notes.append(f"{e.source}: {e.note}")
         elif e.pool == "all":
             notes.append(f"{e.source}: {_signed(e.amount)} to every pool {e.when or ''}".strip())
         elif e.pool == "frenzy" and (e.note or e.amount):

@@ -974,6 +974,38 @@ test("Displacement Aura: Dodge with Mental + Stealth, saying so, and Physical + 
   await p.context().setOffline(false);
 });
 
+test("flaws as switches: Flesh of the Corpse's Physical lost a hit at a time, and Amphetamine's -1 Mental for its hour (#1265)", async ({ browser }) => {
+  const { page: p } = await person(browser, "corpse-flesh");
+  // A Gangrel with Flesh of the Corpse (core p. 262) and Addiction (Amphetamine) (p. 259).
+  const id = await builtVampire(p, "Mortimer Vale", "Gangrel", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Protean", 2], ["Animalism", 1], ["Fortitude", 1]],
+    flaws: [["Flesh of the Corpse", 5], ["Addiction (Amphetamine)", 2]],
+  });
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const row = (name: RegExp) => p.getByRole("main").getByRole("listitem").filter({ hasText: name }).first();
+  const physical = row(/^Resisting Physical powers/);
+  const mental = row(/^Resisting Mental powers/);
+  await expect(physical).toBeVisible();
+  const physicalBefore = Number(await physical.locator("strong").first().textContent());
+  const mentalBefore = Number(await mental.locator("strong").first().textContent());
+
+  // Two hits of 2 or more damage so far: 2 Physical lost, in every pool made on it.
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  const drawer = p.getByRole("dialog", { name: "Forms, powers and modifiers" });
+  await drawer.getByLabel("Flesh of the Corpse on").check();
+  const lost = drawer.getByRole("group", { name: "Flesh of the Corpse: qualities" });
+  await lost.getByRole("button", { name: "Physical lost: 2" }).click();
+  await expect(lost).toContainText("Physical lost: 2: -2 Physical");
+
+  // The first hour of the game: -1 Mental.
+  await drawer.getByLabel("Amphetamine: first hour, or after feeding on").check();
+  await drawer.getByRole("button", { name: "Close" }).first().click();
+  await expect(physical.locator("strong").first()).toHaveText(String(physicalBefore - 2));
+  await expect(mental.locator("strong").first()).toHaveText(String(mentalBefore - 1));
+});
+
 test("Flesh of Marble: two Protective Gear qualities picked each use, each against the attacks it guards (#599)", async ({ browser }) => {
   const { page: p } = await person(browser, "marble-skin");
   // A Gangrel elder (Generation 3) with Protean 5 and Flesh of Marble (Vol. 2 p. 232).
