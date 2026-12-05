@@ -1006,3 +1006,37 @@ test("storytellers give an NPC powers, and one out of order is marked until it i
   await p.getByRole("checkbox", { name: "An Da Shealladh" }).click();
   await slowly(p.getByRole("checkbox", { name: "An Da Shealladh" })).toHaveCount(0);
 });
+
+test("staff build a Sabbat NPC in a Camarilla troupe and give it a ritus (#1238)", async ({ browser }) => {
+  const custodian = await person(browser, "ritae-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "ritae-lead");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Diocese of Cinders", "Bishop Alvaro");
+  const p = lead.page;
+  const limited = await p.request.patch(`/api/troupes/${troupeId}`, { headers: { "X-Horatio": "1" }, data: { allowed_sects: ["Camarilla"] } });
+  expect(limited.status(), await limited.text()).toBe(200);
+  const slowly = expect.configure({ timeout: 20_000 });
+  await p.goto(`/characters/${npcId}`);
+
+  // The troupe takes Camarilla characters only, so its own catalogue has no Sabbat Ritae.
+  const rituals = p.getByRole("combobox", { name: "Search Rituals" });
+  await slowly(rituals).toBeVisible();
+  await rituals.fill("Acceptance");
+  await expect(p.getByText("Nothing by that name here.")).toBeVisible();
+  await rituals.press("Escape");
+  await expect(p.getByRole("button", { name: /^Rituals \d+$/ })).toHaveCount(0);
+
+  // An NPC of the Sabbat has the Sabbat's traits all the same: the Rituals background and the Ritae.
+  await choose(p, "Sect", "Sabbat");
+  await expect(p.getByLabel("Sect", { exact: true })).toHaveValue("Sabbat");
+  await p.getByRole("button", { name: "Rituals 1", exact: true }).click();
+  await slowly(p.getByRole("button", { name: "Rituals 1", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await rituals.fill("Acceptance");
+  await p.getByRole("option", { name: "Acceptance", exact: true }).click();
+  await slowly(p.getByRole("checkbox", { name: "Acceptance", exact: true })).toBeChecked();
+  await p.screenshot(shots("npc-sabbat-ritae"));
+
+  // It plays with them.
+  await p.goto(`/play/characters/${npcId}?tab=sheet`);
+  await expect(p.getByText("Acceptance", { exact: true })).toBeVisible();
+});

@@ -2,9 +2,9 @@
 and all of it at once for the rules browser, as played in one troupe."""
 
 import uuid
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.config import JsonDict
 from sqlalchemy import select
@@ -201,19 +201,28 @@ def catalogue(
     user: CurrentUser,
     category: str | None = None,
     troupe_id: uuid.UUID | None = None,
+    sect: Annotated[str | None, Query(max_length=100)] = None,
 ) -> CatalogueOut:
     """The rule set's categories and traits, with any house-rule text from `troupe_id`.
     A troupe that takes only some sects does not see traits for the others (the
-    Sabbat's Rituals), nor a category left empty without them. The same for everyone
-    signed in, so its ETag is the rules' version and `category` (horatio.api.etags):
-    a browser that has it already gets 304 Not Modified."""
+    Sabbat's Rituals), nor a category left empty without them; with `sect`, it sees
+    that sect's too, for an NPC of it (CharacterOut.rules_sect, #1238). The same for
+    everyone signed in, so its ETag is the rules' version, `category` and `sect`
+    (horatio.api.etags): a browser that has it already gets 304 Not Modified."""
     version = rules_tag(db, splat, troupe_id)
-    revalidate(request, response, "catalogue", splat, str(troupe_id), version, repr(category))
-    return catalogue_of(db, splat, category=category, troupe_id=troupe_id)
+    revalidate(
+        request, response, "catalogue", splat, str(troupe_id), version, repr(category), repr(sect)
+    )
+    return catalogue_of(db, splat, category=category, troupe_id=troupe_id, sect=sect)
 
 
 def catalogue_of(
-    db: Session, splat: str, *, category: str | None = None, troupe_id: uuid.UUID | None = None
+    db: Session,
+    splat: str,
+    *,
+    category: str | None = None,
+    troupe_id: uuid.UUID | None = None,
+    sect: str | None = None,
 ) -> CatalogueOut:
     troupe = db.get(Troupe, troupe_id) if troupe_id is not None else None
     if troupe_id is not None and troupe is None:
@@ -232,6 +241,8 @@ def catalogue_of(
             source = (grant.source["category"], grant.source["name"])
             chooses[source] = sorted(set(chooses.get(source, [])) | set(options))
     sects = set(troupe.allowed_sects) if troupe is not None else set()
+    if sects and sect:
+        sects.add(sect)
     # General status is every sect's (horatio.rules.status).
     traits = [
         t

@@ -1,5 +1,7 @@
-"""Sects: a faction only for the Sabbat, and troupes that take only some sects."""
+"""Sects: a faction only for the Sabbat, troupes that take only some sects, and their
+NPCs of other sects."""
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -7,6 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import clan_merits
+from horatio.models import Character
 from tests.api_helpers import Person, Troupe, new_character
 
 
@@ -140,3 +144,105 @@ def test_npcs_are_not_limited_by_sect(troupe: Troupe) -> None:
     made = troupe.storyteller.client.post(f"/troupes/{troupe.id}/npcs", json={"name": "Anarch"})
 
     assert made.status_code == 201
+
+
+# --- an NPC of a sect the troupe does not take (#1238) -------------------------------------------
+
+
+def sabbat_npc(troupe: Troupe, clan: str | None = None) -> str:
+    """A Sabbat NPC of a troupe that takes Camarilla characters only."""
+    limit(troupe, troupe.lead, ["Camarilla"])
+    npc: str = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/npcs", json={"name": "Bishop Alvaro"}
+    ).json()["id"]
+    for category, name in (("sect", "Sabbat"), ("clan", clan)):
+        if name is not None:
+            rated = rate(troupe, npc, category, name, None)
+            assert rated.status_code == 200, rated.text
+    return npc
+
+
+def rate(troupe: Troupe, npc: str, category: str, name: str, rating: int | None) -> Any:
+    return troupe.storyteller.client.put(
+        f"/characters/{npc}/npc/ratings",
+        json={"category": category, "name": name, "rating": rating},
+    )
+
+
+def catalogue(person: Person, troupe: Troupe, sect: str | None = None) -> dict[str, set[str]]:
+    params = {"troupe_id": troupe.id, **({"sect": sect} if sect else {})}
+    response = person.client.get("/rules/vampire", params=params)
+    assert response.status_code == 200, response.text
+    found: dict[str, set[str]] = {c["key"]: set() for c in response.json()["categories"]}
+    for t in response.json()["traits"]:
+        found[t["category"]].add(t["name"])
+    return found
+
+
+def test_an_npc_of_another_sect_has_its_sect_s_traits(troupe: Troupe) -> None:
+    npc = sabbat_npc(troupe)
+
+    character = troupe.storyteller.client.get(f"/characters/{npc}").json()
+    assert character["rules_sect"] == "Sabbat"
+    found = catalogue(troupe.storyteller, troupe, character["rules_sect"])
+    assert "Acceptance" in found["sabbat_rituals"]
+    assert "Rituals" in found["backgrounds"]
+    # The Sabbat's status beside the troupe's own sect's, and no other sect's.
+    assert {"Glorious", "Initiated", "Acknowledged", "Sovereign"} <= found["status_traits"]
+    assert "Mandate" not in found["status_traits"]
+    # The NPC takes a ritus.
+    assert rate(troupe, npc, "backgrounds", "Rituals", 1).status_code == 200
+    taken = rate(troupe, npc, "sabbat_rituals", "Acceptance", 1)
+    assert taken.status_code == 200, taken.text
+
+    # The troupe's own catalogue, which its players' characters play by, stays as it was.
+    plain = catalogue(troupe.player, troupe)
+    assert "sabbat_rituals" not in plain
+    assert "Rituals" not in plain["backgrounds"]
+    assert "Glorious" not in plain["status_traits"]
+
+
+def test_only_an_npc_of_a_sect_the_troupe_does_not_take_adds_its_sect(troupe: Troupe) -> None:
+    npc = sabbat_npc(troupe)
+    pc = new_character(troupe, troupe.player)
+    choose(troupe.player, pc, "sect", "Sabbat")
+
+    def rules_sect(person: Person, character_id: str) -> str | None:
+        return person.client.get(f"/characters/{character_id}").json()["rules_sect"]
+
+    # A player's character plays by its troupe's sects alone, whatever its own.
+    assert rules_sect(troupe.player, pc) is None
+    assert rate(troupe, npc, "sect", "Camarilla", None).status_code == 200
+    assert rules_sect(troupe.storyteller, npc) is None
+    rate(troupe, npc, "sect", "Anarch", None)
+    assert rules_sect(troupe.storyteller, npc) == "Anarch"
+    # A troupe of every sect sees every sect's traits already.
+    limit(troupe, troupe.lead, [])
+    assert rules_sect(troupe.storyteller, npc) is None
+
+
+def test_an_npc_s_clan_rarity_is_its_own_sect_s(troupe: Troupe, session: Session) -> None:
+    """Lasombra are rare in the Camarilla's setting and common in the Sabbat's
+    (MET: VTM pp. 403-404, 450-451)."""
+    npc = sabbat_npc(troupe, clan="Lasombra")
+    pc = new_character(troupe, troupe.player, finished=False, clan="Lasombra")
+    built_here = troupe.player.client.put(
+        f"/characters/{pc}/building-troupe", json={"troupe_id": troupe.id}
+    )
+    assert built_here.status_code == 200, built_here.text
+
+    def needs(character_id: str) -> tuple[str | None, list[str]]:
+        character = session.get_one(Character, uuid.UUID(character_id))
+        return (
+            clan_merits.setting_of(session, character).sect,
+            [m.name for m in clan_merits.clan_merits(session, character).merits],
+        )
+
+    assert needs(npc) == ("Sabbat", [])
+    # A player's character here is in the Camarilla's setting, whatever its sect.
+    choose(troupe.player, pc, "sect", "Sabbat")
+    assert needs(pc) == ("Camarilla", ["Rare Clan"])
+    # Nothing extra on the NPC's tally for its clan.
+    tally = troupe.storyteller.client.get(f"/characters/{npc}/npc/tally").json()
+    assert tally["total"] == 0
+    assert not [line for line in tally["lines"] if line["category"] == "merits"]
