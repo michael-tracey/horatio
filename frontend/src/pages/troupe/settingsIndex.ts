@@ -130,7 +130,7 @@ export const SETTINGS = {
   gameXp: card(
     "gameXp",
     "Game XP chart",
-    "How much XP a game gives each character. The book suggests 3 to 5 a game and no more than 8 to 10 a month (MET: VtM core, p. 108). A chart tapers it by how much XP a character has earned in all, not counting starting XP or what joining gave.",
+    "How much XP a game gives each character. The book suggests 3 to 5 a game and no more than 8 to 10 a month (MET: VtM core, p. 108). A chart tapers it by how much XP a character has earned in play, not counting starting XP, what joining gave or catch-up XP.",
     "xp",
   ),
   newCharacterIncentive: card(
