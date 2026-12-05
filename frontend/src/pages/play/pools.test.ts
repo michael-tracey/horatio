@@ -292,6 +292,29 @@ describe("other tests", () => {
     expect(withAttribute(intimidation, "Social", 6)).toBe(intimidation);
   });
 
+  it("moves a variant with the attribute named, but not one used instead (#1285)", () => {
+    // Lore under Mental 5, Lore 3, Keeper of a Sacred Text's +5 with the text's specialization.
+    const lore = pool({
+      key: "skill:Lore",
+      name: "Lore",
+      group: "Other tests",
+      parts: [
+        { label: "Mental", value: 5 },
+        { label: "Lore", value: 3 },
+      ],
+      total: 8,
+      variants: [
+        { when: "With the sacred text's Lore specialization", total: 13, parts: [{ label: "Keeper of a Sacred Text", value: 5 }], instead: false, tracked: [], qualities: [] },
+        { when: "Instead, with To Catch A Killer", total: 9, parts: [{ label: "Mental", value: 5 }, { label: "Occult", value: 4 }], instead: true, tracked: [], qualities: [] },
+      ],
+    });
+    const social = withAttribute(lore, "Social", 2);
+    const [keeper, instead] = social.variants as [TestPool["variants"][number], TestPool["variants"][number]];
+    expect(total(social, 0)).toBe(5);
+    expect(variantNow(social, keeper, 0).total).toBe(10);
+    expect(variantNow(social, instead, 0).total).toBe(9);
+  });
+
   it("counts Divine Image's +2 Social while it's on, made on Social only (#1273)", () => {
     const divine = { ...intimidation, switched: [...intimidation.switched, { switch: "Divine Image", label: "Social (Divine Image)", value: 2, attribute: "Social", most: null }] };
     expect(total(divine, 0)).toBe(10);
