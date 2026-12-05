@@ -4,7 +4,7 @@ from a rule set not its own goes to its own rule set's sect of that name, where 
 no sect there; otherwise it goes.
 
 Revision ID: 0297
-Revises: 0294
+Revises: 0295
 Create Date: 2026-12-05 18:00:00.000000
 """
 
@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "0297"
-down_revision: str | None = "0294"
+down_revision: str | None = "0295"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
