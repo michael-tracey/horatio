@@ -21,7 +21,7 @@ from horatio.permissions import open_to
 from horatio.reference import catalogue as power_catalogue
 from horatio.rules import conditions, pricing
 from horatio.rules.files import EVERYWHERE
-from horatio.rules.grants import choices
+from horatio.rules.grants import choices, in_clan_swaps
 from horatio.rules.model import (
     CostRuleData,
     HouseTraitData,
@@ -237,6 +237,8 @@ def catalogue_of(
     for grant in rules.rule_set.grants:
         # The player of a free_choices grant chooses beside the merit, not in its detail.
         options = choices(grant, rules.rule_set) if grant.kind != "free_choices" else []
+        # Or the clan and discipline its detail names (Infernal Acolyte).
+        options = options or list(in_clan_swaps(grant, rules.rule_set))
         if options:
             source = (grant.source["category"], grant.source["name"])
             chooses[source] = sorted(set(chooses.get(source, [])) | set(options))

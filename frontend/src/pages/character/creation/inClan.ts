@@ -20,6 +20,13 @@ export const IN_CLAN_MERITS = [
   "Bonds of Stolen Vitae",
 ];
 
+/**
+ * Merits that set the in-clan disciplines in place of the clan's, from a choice in their
+ * detail, offered on Concept too: Infernal Acolyte's old clan and the discipline of it
+ * that became Daimoinon (Vol. 2 Issue 1, p. 46). The server works out the disciplines.
+ */
+export const REPLACING_IN_CLAN_MERITS = ["Infernal Acolyte"];
+
 /** Merits that add one in-clan discipline chosen here, and where it comes from. */
 const ADDS_ONE: Record<string, string> = {
   "Additional Common Discipline": "from the common ones",
