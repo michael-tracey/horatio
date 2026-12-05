@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Iterable
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Literal
 
@@ -42,6 +43,7 @@ from horatio.rules.splats import SPLATS
 from horatio.sheets import (
     ensure_house_traits_fit,
     lock_character,
+    restart_character,
     rules_for,
     rules_sects,
     start_character,
@@ -217,6 +219,23 @@ class NewCharacter(BaseModel):
 
 class BuildingTroupe(BaseModel):
     troupe_id: uuid.UUID | None
+
+
+class StartingXpOut(BaseModel):
+    """A character's starting XP, changed with the troupe it is built for."""
+
+    was: int
+    now: int
+    # Where it comes from now, such as "Lords of the Night's XP floor"; None for the
+    # rule set's starting XP.
+    source: str | None
+    # The XP left to spend, after the merits and flaws taken so far.
+    left: int
+
+
+class BuildingTroupeOut(CharacterOut):
+    # What changing the troupe did to its starting XP; None for nothing.
+    starting_xp: StartingXpOut | None = None
 
 
 class CharacterChanges(BaseModel):
@@ -471,9 +490,10 @@ def running_troupe_id(db: DbSession, troupe_id: uuid.UUID | None, splat: str) ->
 @router.put("/{character_id}/building-troupe")
 def set_building_troupe(
     character_id: uuid.UUID, body: BuildingTroupe, db: DbSession, user: CurrentUser
-) -> CharacterOut:
+) -> BuildingTroupeOut:
     """Build by a troupe's rules (or, with none, the plain rule set) until a home
-    troupe accepts the character; then that troupe's rules apply."""
+    troupe accepts the character; then that troupe's rules apply. While it is in
+    creation, its starting XP becomes the new troupe's (horatio.sheets.restart_character)."""
     character = editable_character(db, user, character_id)
     if character.home_troupe_id is not None:
         raise HTTPException(
@@ -481,11 +501,19 @@ def set_building_troupe(
         )
     building = running_troupe_id(db, body.troupe_id, character.splat)
     ensure_house_traits_fit(db, character, building)
+    restarted = (
+        restart_character(db, user, character, db.get(Troupe, building) if building else None)
+        if building != character.building_troupe_id
+        else None
+    )
     character.building_troupe_id = building
     sync_fixed_ratings(db, character)
     clan_merits.resync(db, [character])
     db.commit()
-    return character_out(db, character)
+    return BuildingTroupeOut(
+        **character_out(db, character).model_dump(),
+        starting_xp=StartingXpOut(**asdict(restarted)) if restarted else None,
+    )
 
 
 def bind(db: DbSession, user: User, ghoul: Character, body: DomitorIn) -> None:

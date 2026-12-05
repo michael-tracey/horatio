@@ -291,16 +291,17 @@ def test_a_troupes_xp_through_two_games_a_downtime_and_the_next_month(
     assert j.earned() == {"Ada": 31, "Bram": 30, "Cora": 22}
 
     # 6. With the New Character Incentive, a new character starts at the starting XP and
-    # a quarter of the 31 a character could have earned here: 47. Her player leaves the
-    # top-up to the floor unticked (see the next test).
+    # a quarter of the 31 a character could have earned here: 47. Joining, she isn't
+    # topped up to the floor: the troupe starts new characters at the Incentive (#1254).
     shown = ok(staff.patch(f"/troupes/{troupe.id}", json={"new_character_incentive": True}))
     assert shown["new_character_xp"] == 47
     j.built_for("Nell", troupe.id)
     assert j.entries("Nell") == [
         ("award", f"Starting experience: {TROUPE}'s New Character Incentive", 47)
     ]
-    approval = j.ask_home("Nell", troupe.id, top_up=False)
+    approval = j.ask_home("Nell", troupe.id)
     assert (approval["xp"]["given"], approval["xp"]["floor"]) == (47, 66)
+    assert approval["xp"]["incentive"] is True
     j.approve(approval)
     assert j.given()["Nell"] == 47
     assert j.earned()["Nell"] == 0
@@ -419,14 +420,9 @@ def test_a_troupes_xp_through_two_games_a_downtime_and_the_next_month(
     assert j.range() == (75, 85)
 
 
-# --- bugs found on the way, each to its own issue ------------------------------------------
+# --- bugs found on the way (#1254, #1255) ---------------------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Bug: with the New Character Incentive on, joining tops a new character up to the"
-    " floor, undoing the Incentive",
-)
 def test_with_the_incentive_a_new_character_isnt_topped_up_to_the_floor(
     troupe: Troupe, client_for: Callable[[], TestClient]
 ) -> None:
@@ -445,11 +441,6 @@ def test_with_the_incentive_a_new_character_isnt_topped_up_to_the_floor(
     assert j.given()["Nell"] == 55
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Bug: changing the troupe a character is built for leaves the starting XP it was"
-    " made with",
-)
 def test_changing_the_troupe_its_built_for_changes_the_starting_xp(
     troupe: Troupe, client_for: Callable[[], TestClient]
 ) -> None:

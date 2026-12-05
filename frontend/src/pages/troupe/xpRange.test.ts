@@ -26,6 +26,11 @@ describe("a character's XP as it joins", () => {
     expect(joining({ ...review, top_up_asked: false }, keep)).toMatchObject({ toppedUp: 0, after: 55 });
   });
 
+  it("doesn't top up one built here at the New Character Incentive", () => {
+    expect(joining({ ...review, incentive: true }, keep)).toMatchObject({ below: 45, toppedUp: 0, after: 55 });
+    expect(joining({ ...review, incentive: true }, { ...keep, top_up: true })).toMatchObject({ toppedUp: 0, after: 55 });
+  });
+
   it("measures the floor after self-entered XP is removed", () => {
     expect(joining(review, { ...keep, self_entered: "remove" })).toMatchObject({ removed: 25, toppedUp: 70, after: 100 });
   });
