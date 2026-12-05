@@ -40,7 +40,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, npc_picks, npcs, pictures, sheets
+from horatio import audit, npc_picks, npcs, pictures, quick_npcs, sheets
 from horatio.models import Character, CharacterTrait, Troupe, TroupeMembership, User
 from horatio.rules.grants import check_picks
 from horatio.rules.model import FreeChoice
@@ -290,6 +290,7 @@ class Importer:
                     Character.building_troupe_id == self.troupe.id,
                     Character.id.in_(visiting),
                 ),
+                quick_npcs.listed(),
             )
             .order_by(Character.name, Character.id)
         )
