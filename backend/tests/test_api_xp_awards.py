@@ -9,9 +9,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
 from horatio.models import AuditEvent, XpEntry
 from tests.api_helpers import Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 
 @pytest.fixture
@@ -184,6 +186,39 @@ def test_game_xp_raises_the_ceiling_first(
     assert awards_for(troupe, bram) == [("Game, 18 October", 8)]
     assert given(troupe) == {"Agnes": start + 28, "Bram": start + 28}
     assert listed(troupe)["ceiling"] == start + 28
+
+
+def test_a_lines_day_is_the_home_troupes(troupe: Troupe, monkeypatch: pytest.MonkeyPatch) -> None:
+    """XP given at 11 pm on 31 October is dated the 31st in a New York troupe (#1226),
+    and 1 November with no zone, in UTC, as before. So is the game's XP on the troupe's
+    floor and ceiling, and a line one storyteller adds."""
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+
+    def days() -> tuple[list[str], list[str]]:
+        lines = troupe.assistant.client.get(f"/characters/{agnes}/xp").json()
+        ranged = troupe.assistant.client.get(f"/troupes/{troupe.id}/xp-range").json()
+        return (
+            [e["entered_on"] for e in lines if e["reason"].startswith("Game")],
+            [e["entered_on"] for e in ranged["entries"] if e["kind"] == "game"],
+        )
+
+    def by_hand() -> str:
+        response = troupe.storyteller.client.post(
+            f"/characters/{agnes}/xp", json={"amount": 1, "reason": "Game, by hand"}
+        )
+        assert response.status_code == 201, response.text
+        return response.json()["entered_on"]
+
+    assert award(troupe, [(agnes, 2)], game_xp=2).status_code == 201
+    assert by_hand() == "2026-11-01"
+    assert days() == (["2026-11-01", "2026-11-01"], ["2026-11-01"])
+
+    in_new_york(troupe)
+    assert award(troupe, [(agnes, 2)], game_xp=2).status_code == 201
+    assert by_hand() == "2026-10-31"
+    assert sorted(days()[0]) == ["2026-10-31", "2026-10-31", "2026-11-01", "2026-11-01"]
+    assert sorted(days()[1]) == ["2026-10-31", "2026-11-01"]
 
 
 def test_all_or_nothing(client_for: Callable[[], TestClient], troupe: Troupe) -> None:

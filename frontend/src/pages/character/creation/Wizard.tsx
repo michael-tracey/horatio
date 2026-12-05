@@ -27,7 +27,7 @@ import { WizardHaven } from "../Haven";
 import { havenDots } from "../haven";
 import { ClanMerits } from "./ClanMerits";
 import { clanMeritsLine, clanPoints, comesWithClan } from "./clanMerits";
-import { EXTRA_IN_CLAN, IN_CLAN_MERITS, clanChoiceNeeded, clanChoiceOpen, inClanChoices, inClanOpen, inClanShortfalls, makesInClanChoice } from "./inClan";
+import { EXTRA_IN_CLAN, IN_CLAN_MERITS, REPLACING_IN_CLAN_MERITS, clanChoiceNeeded, clanChoiceOpen, inClanChoices, inClanOpen, inClanShortfalls, makesInClanChoice } from "./inClan";
 import { ClanChoice, InClanPicker, MoveStartingDots } from "./InClanPicker";
 import { DISCIPLINES_FROM_MERITS, INEPT, disciplinesIntro, ineptChoices, withoutDotReasons } from "./disciplines";
 import { brokenChecks, listed, overBudget, stepFor, stepNotices, strayPicks, type NoticeSource, type StepNotice, type StepRef } from "./notices";
@@ -48,7 +48,7 @@ const NOTICE_SOURCES: NoticeSource[] = [domitorNeeded, inClanChoices, clanChoice
 
 /** Merits and flaws that change a step, offered on it as well as on Merits & flaws (#192). */
 const FROM_MERITS: Record<string, { category: string; name: string }[]> = {
-  concept: IN_CLAN_MERITS.map((name) => ({ category: "merits", name })),
+  concept: [...IN_CLAN_MERITS, ...REPLACING_IN_CLAN_MERITS].map((name) => ({ category: "merits", name })),
   focuses: FOCUS_MERITS,
   skills: SKILL_MERITS,
   backgrounds: BACKGROUND_MERITS,

@@ -13,11 +13,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import troupe_zones
 from horatio.models import HeldStatus
 from tests.api_helpers import Troupe, sign_up
 from tests.test_api_boon_harpy import Court, ok
 from tests.test_api_boon_standings import at_home
 from tests.test_api_sect_status import logged, play_games, remove, status
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 
 class Breakers(Court):
@@ -181,6 +183,27 @@ def test_appeals_are_recorded_and_mercy_restores_the_boons_chosen(breakers: Brea
     assert breakers.appeal(mark, to="harpy", outcome="granted").status_code == 409
     # They can be declared again, a new mark.
     assert breakers.declare(breakers.cosima).status_code == 201
+
+
+def test_an_appeal_is_dated_on_the_troupes_day(
+    breakers: Breakers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An appeal heard at 11 pm on 31 October is dated the 31st in a New York troupe
+    (#1226), and 1 November with no zone, in UTC. A day given stays as given."""
+    breakers.one(breakers.cosima, breakers.agnes)
+    mark = ok(breakers.declare(breakers.cosima), 201)
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+
+    def appealed() -> str:
+        appeals = ok(breakers.appeal(mark, to="harpy", outcome="refused"))["appeals"]
+        on: str = appeals[-1]["on"]
+        return on
+
+    assert appealed() == "2026-11-01"
+    in_new_york(breakers.troupe)
+    assert appealed() == "2026-10-31"
+    given = ok(breakers.appeal(mark, to="harpy", outcome="refused", on="2026-10-20"))
+    assert given["appeals"][-1]["on"] == "2026-10-20"
 
 
 def test_mercy_restores_only_boons_the_declaration_voided(breakers: Breakers) -> None:

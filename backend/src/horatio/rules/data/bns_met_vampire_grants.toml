@@ -492,6 +492,18 @@ target = { category = "disciplines", names = ["Daimoinon", "Obtenebration", "Dom
 amount = 0
 page = "Vol. 2, p. 260"
 
+# Infernal Acolyte: reborn a Baali from another clan, one of whose in-clan disciplines
+# became Daimoinon. The merit's detail names both ("Brujah, Celerity becomes
+# Daimoinon"), and Daimoinon and the two left are in-clan in place of the Baali's.
+# The old clan is to be common in the setting, which staff judge; the independent
+# bloodlines, never common, are left out (Vol. 2 Issue 1, p. 46).
+[[grants]]
+source = { category = "merits", name = "Infernal Acolyte" }
+kind = "replace_in_clan"
+target = { category = "disciplines", swap_in = "Daimoinon", except = ["Lhiannan", "Nagaraja"] }
+amount = 0
+page = "Vol. 2 Issue 1, p. 46"
+
 # --- free dots ----------------------------------------------------------------------
 
 [[grants]]

@@ -18,20 +18,22 @@ A row of the background's that no Retainer bought is named for (listed before
 they were bought one by one) stays listed with its own dots until it is removed;
 no new one can be added. A lost Retainer stays listed (the book takes its dots
 away for one game or two weeks for each dot, whichever is longer, which `Return`
-works out from the home troupe's schedule). Staff alone link a Retainer to an NPC.
+works out from the home troupe's schedule). Its days, the day it was lost, the day
+each game ends and today, are on the home troupe's clock (horatio.troupe_zones,
+#1226); a day the player types stays as typed. Staff alone link a Retainer to an NPC.
 """
 
 import dataclasses
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, auto_bonds
+from horatio import audit, auto_bonds, troupe_zones
 from horatio.models import Character, Retainer, ScheduledGame, Troupe, User
 from horatio.permissions import (
     TroupeAction,
@@ -104,16 +106,23 @@ def returns(lost_on: date, dots: int, games: Sequence[date]) -> Return:
     return Return(earliest, dots, max(earliest, after[dots - 1] + timedelta(days=1)))
 
 
+def today(db: Session, character: Character, at: datetime | None = None) -> date:
+    """Today, or the day `at` falls on, on the clock of the character's home troupe
+    (an NPC's own)."""
+    return troupe_zones.rule_day(troupe_zones.home_of(db, character), at)
+
+
 def schedule(db: Session, character: Character) -> list[date]:
-    """The day each game of the character's home troupe (an NPC's own) ends."""
-    troupe_id = character.home_troupe_id or character.owner_troupe_id
-    if troupe_id is None:
+    """The day each game of the character's home troupe (an NPC's own) ends, on its
+    clock."""
+    troupe = troupe_zones.home_of(db, character)
+    if troupe is None:
         return []
     return [
-        ends.date()
+        troupe_zones.rule_day(troupe, ends)
         for ends in db.scalars(
             select(ScheduledGame.ends_at)
-            .where(ScheduledGame.troupe_id == troupe_id)
+            .where(ScheduledGame.troupe_id == troupe.id)
             .order_by(ScheduledGame.ends_at)
         )
     ]
@@ -383,7 +392,7 @@ def _clean(
         if d.lost is None:
             d.lost_on = None
         elif d.lost_on is None:
-            d.lost_on = date.today()
+            d.lost_on = today(db, character)
     return {name for name in held if name}
 
 

@@ -9,15 +9,18 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio.models import XpEntry
+from horatio.models import CharacterTrait, TraitDefinition, XpEntry
 from horatio.rules.checks import Context, violations
 from horatio.rules.files import DATA_DIR, load_rule_set
+from horatio.rules.grants import GrantData, in_clan_swaps
 from horatio.rules.model import SheetTrait, TroupeRules
 from horatio.rules.pricing import NotAllowed, trait_cost
 from horatio.rules.splats import SPLATS, vampire_in_clan_disciplines
 from tests.api_helpers import Person, Troupe, new_character
+from tests.api_helpers import finish as finish_unbuilt
 from tests.test_api_creation import FULL_BUILD, creating, pick
 from tests.test_api_creation_rules import give_xp
 from tests.test_api_grants import take
@@ -130,6 +133,76 @@ def test_a_merit_held_at_no_dots_changes_nothing() -> None:
     sheet = sheet_of("Nagaraja", t("merits", "Blight of the Ever-Hungry", 0))
 
     assert in_clan(sheet) == {"Auspex", "Dominate", "Necromancy: Ash Path"}
+
+
+# --- Infernal Acolyte (Vol. 2 Issue 1, p. 46) ----------------------------------------------
+
+BRUJAH_ACOLYTE = "Brujah, Celerity becomes Daimoinon"
+
+
+def acolyte(detail: str = BRUJAH_ACOLYTE, *traits: SheetTrait) -> list[SheetTrait]:
+    merit = SheetTrait(
+        category="merits", name="Infernal Acolyte", rating=1, free_rating=0, detail=detail
+    )
+    return sheet_of("Baali", merit, *traits)
+
+
+def acolyte_grant() -> GrantData:
+    return next(
+        g
+        for g in rules().rule_set.grants
+        if g.source["name"] == "Infernal Acolyte" and g.kind == "replace_in_clan"
+    )
+
+
+def test_an_acolyte_swaps_one_of_the_old_clans_disciplines_for_daimoinon() -> None:
+    assert in_clan(sheet_of("Baali")) == {"Daimoinon", "Obfuscate", "Presence"}
+    assert in_clan(acolyte()) == {"Daimoinon", "Potence", "Presence"}
+    assert in_clan(acolyte("Tremere, Auspex becomes Daimoinon")) == {
+        "Daimoinon",
+        "Dominate",
+        "Thaumaturgy: Path of Blood",
+    }
+
+
+def test_an_acolyte_pays_in_clan_prices_for_the_new_disciplines_only() -> None:
+    # In-clan new levels cost 3 each; out-of-clan 4. Obfuscate is no longer in-clan,
+    # Potence now is, and Celerity, the one that became Daimoinon, is not.
+    baali, sworn = sheet_of("Baali"), acolyte()
+
+    assert [cost(baali, "disciplines", n, 2) for n in ("Obfuscate", "Potence")] == [9, 12]
+    assert [cost(sworn, "disciplines", n, 2) for n in ("Obfuscate", "Potence")] == [12, 9]
+    assert cost(sworn, "disciplines", "Daimoinon", 2) == 9
+    assert cost(sworn, "disciplines", "Celerity", 2) == 12
+
+
+def test_an_acolytes_checks_follow_the_swap() -> None:
+    # Before a home troupe accepts the character, out-of-clan disciplines stop at 3 dots.
+    assert broken(acolyte("", t("disciplines", "Obfuscate", 4)), "Obfuscate") == []
+    assert broken(acolyte(BRUJAH_ACOLYTE, t("disciplines", "Obfuscate", 4)), "Obfuscate")
+    assert broken(acolyte(BRUJAH_ACOLYTE, t("disciplines", "Potence", 4)), "Potence") == []
+
+
+def test_until_the_detail_names_a_swap_the_baali_disciplines_stay() -> None:
+    assert in_clan(acolyte("")) == {"Daimoinon", "Obfuscate", "Presence"}
+    assert in_clan(acolyte("Something else")) == {"Daimoinon", "Obfuscate", "Presence"}
+    assert "Infernal Acolyte: name your old clan and the discipline of it that became" in " ".join(
+        broken(acolyte(""), "Infernal Acolyte")
+    )
+    assert broken(acolyte(), "Infernal Acolyte") == []
+
+
+def test_the_old_clan_is_a_clan_with_in_clan_disciplines_of_its_own() -> None:
+    swaps = in_clan_swaps(acolyte_grant(), rules().rule_set)
+    clans = {detail.split(",")[0] for detail in swaps}
+
+    assert swaps[BRUJAH_ACOLYTE] == ("Daimoinon", "Potence", "Presence")
+    # No bloodline, nor the Baali, nor the Caitiff (none of their own), nor the
+    # independent bloodlines that are never common.
+    assert not {"Baali", "Caitiff", "Nagaraja", "Lhiannan"} & clans
+    assert not any(":" in clan for clan in clans)
+    assert {"Brujah", "Lasombra", "Tremere", "Tzimisce", "Ventrue"} <= clans
+    assert all(len(names) == 3 and "Daimoinon" in names for names in swaps.values())
 
 
 # --- Inceptor (Vol. 2 Issue 1, p. 46) -------------------------------------------------------
@@ -491,6 +564,116 @@ def test_the_starting_disciplines_follow_merits_that_change_what_is_in_clan(
     assert at(2)["traits"] == [
         {"name": "Dominate", "detail": "", "pick": 2, "fits": False, "because": [], "freed_by": []}
     ]
+
+
+def acolyte_quote(player: Person, character_id: str, name: str, rating: int) -> int:
+    return player.client.post(
+        f"/characters/{character_id}/quote",
+        json={"category": "disciplines", "name": name, "rating": rating},
+    ).json()["cost"]
+
+
+def test_an_acolyte_is_built_on_the_old_clans_disciplines(troupe: Troupe) -> None:
+    character_id = creating(troupe, clan="Baali")
+    player = troupe.player
+    build(player, character_id, skip="disciplines")
+
+    def at(rating: int) -> dict[str, Any]:
+        pools = player.client.get(f"/characters/{character_id}/creation").json()["pools"]
+        return next(p for p in pools if p["category"] == "disciplines" and p["rating"] == rating)
+
+    # The catalogue offers each old clan and discipline as the merit's detail.
+    catalogue = player.client.get("/rules/vampire", params={"category": "merits"}).json()
+    merit = next(t for t in catalogue["traits"] if t["name"] == "Infernal Acolyte")
+    assert BRUJAH_ACOLYTE in merit["choices"]
+    assert at(2)["options"] == ["Daimoinon", "Obfuscate", "Presence"]
+
+    taken = player.client.put(
+        f"/characters/{character_id}/creation/picks",
+        json={"category": "merits", "name": "Infernal Acolyte", "detail": BRUJAH_ACOLYTE},
+    )
+    assert taken.status_code == 200, taken.text
+
+    assert at(2)["options"] == ["Daimoinon", "Potence", "Presence"]
+    for name, rating in (("Potence", 2), ("Daimoinon", 1), ("Presence", 1)):
+        assert pick(player, character_id, "disciplines", name, rating).status_code == 200, name
+    # The sheet and the Play View show the swap, with the merit and its page.
+    expected = {
+        "disciplines": ["Daimoinon", "Potence", "Presence"],
+        "source": "Infernal Acolyte",
+        "page": "Vol. 2 Issue 1, p. 46",
+    }
+    assert player.client.get(f"/characters/{character_id}/sheet").json()["in_clan"] == expected
+    reference = player.client.get(f"/characters/{character_id}/play/reference").json()
+    clan = next(t for t in reference["traits"] if t["category"] == "clan")
+    assert (clan["in_clan"], clan["in_clan_from"], clan["in_clan_page"]) == tuple(expected.values())
+    finished = player.client.post(f"/characters/{character_id}/creation/complete")
+    assert finished.status_code == 200, finished.text
+
+    # Bought later with XP, at the prices the swap sets.
+    give_xp(troupe, character_id, 30)
+    assert acolyte_quote(player, character_id, "Potence", 3) == 9
+    assert acolyte_quote(player, character_id, "Obfuscate", 1) == 4
+    bought = take(player, character_id, "disciplines", "Potence", 3)
+    assert bought.status_code == 200, bought.text
+    assert bought.json()["cost"] == 9
+
+
+def test_an_acolyte_must_name_the_swap_to_finish(troupe: Troupe) -> None:
+    character_id = creating(troupe, clan="Baali")
+    player = troupe.player
+    build(player, character_id, skip="disciplines")
+    for name, rating in (("Daimoinon", 2), ("Obfuscate", 1), ("Presence", 1)):
+        assert pick(player, character_id, "disciplines", name, rating).status_code == 200, name
+    assert pick(player, character_id, "merits", "Infernal Acolyte").status_code == 200
+
+    refused = player.client.post(f"/characters/{character_id}/creation/complete")
+
+    assert refused.status_code == 409
+    assert "Infernal Acolyte: name your old clan" in refused.json()["detail"]
+
+
+def test_an_acolytes_prices_already_paid_stay_when_the_swap_is_named_later(
+    troupe: Troupe,
+) -> None:
+    # Finished before the merit asked for its detail: the Baali's disciplines until it
+    # is named. The merit is creation only, so its player can't name it now; staff can.
+    character_id = creating(troupe, clan="Baali")
+    player = troupe.player
+    assert pick(player, character_id, "merits", "Infernal Acolyte").status_code == 200
+    finish_unbuilt(troupe, character_id)
+    give_xp(troupe, character_id, 30)
+    bought = take(player, character_id, "disciplines", "Obfuscate", 2)
+    assert bought.status_code == 200, bought.text
+    assert bought.json()["cost"] == 9
+    assert player.client.get(f"/characters/{character_id}/sheet").json()["in_clan"] == {
+        "disciplines": ["Daimoinon", "Obfuscate", "Presence"],
+        "source": None,
+        "page": None,
+    }
+    refused = player.client.put(
+        f"/characters/{character_id}/traits/detail",
+        json={"category": "merits", "name": "Infernal Acolyte", "detail": BRUJAH_ACOLYTE},
+    )
+    assert refused.status_code == 409
+
+    # Named by staff: what was paid stays; only later purchases follow the swap.
+    merit = troupe.session.scalars(
+        select(CharacterTrait)
+        .join(TraitDefinition)
+        .where(
+            CharacterTrait.character_id == uuid.UUID(character_id),
+            TraitDefinition.name == "Infernal Acolyte",
+        )
+    ).one()
+    merit.detail = BRUJAH_ACOLYTE
+    troupe.session.flush()
+
+    after = player.client.get(f"/characters/{character_id}/sheet").json()
+    assert after["xp"]["spent"] == bought.json()["sheet"]["xp"]["spent"]
+    assert after["in_clan"]["disciplines"] == ["Daimoinon", "Potence", "Presence"]
+    assert acolyte_quote(player, character_id, "Obfuscate", 3) == 12
+    assert acolyte_quote(player, character_id, "Potence", 1) == 3
 
 
 def test_a_merit_that_gives_a_discipline_in_clan_opens_its_starting_dots(troupe: Troupe) -> None:

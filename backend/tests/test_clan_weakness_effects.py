@@ -191,7 +191,7 @@ def test_an_infernal_acolyte_carries_the_baali_weakness_alone() -> None:
     assert "Infernal Acolyte is only for Baali. (Vol. 2 Issue 1, p. 46)" in broken(
         "Toreador", acolyte
     )
-    assert not any("Infernal Acolyte" in m for m in broken("Baali", acolyte))
+    assert not any("only for Baali" in m for m in broken("Baali", acolyte))
     assert {"category": "merits", "name": "Infernal Acolyte"} in vampire().creation_only
 
 

@@ -37,7 +37,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from horatio import audit, boons, sect_status
+from horatio import audit, boons, sect_status, troupe_zones
 from horatio.boon_harpy import Keeper
 from horatio.models import Boon, Boonbreaker, Character, HeldStatus, Troupe, User
 from horatio.sheets import conflict, unprocessable
@@ -259,7 +259,7 @@ def appeal(
             "against": against,
             "note": note,
             "follows": follows,
-            "on": (on or datetime.now(UTC).date()).isoformat(),
+            "on": (on or troupe_zones.rule_day(troupe)).isoformat(),
             "by": doer(keeper),
         },
     ]

@@ -46,6 +46,7 @@ from horatio.reconciliation import unbanked_xp
 from horatio.reference import AskedOut, asked_out
 from horatio.rules import grants
 from horatio.rules.model import FreeChoice, RuleSetData
+from horatio.rules.splats import own_in_clan
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["sheets"])
 
@@ -334,6 +335,16 @@ class WeaknessDetailIn(BaseModel):
     detail: str = Field(min_length=1, max_length=200)
 
 
+class InClanOut(BaseModel):
+    """The clan's in-clan disciplines as they are for the character (horatio.rules.splats.
+    own_in_clan): the clan's, or those a merit sets in their place, with that merit and
+    its page (Infernal Acolyte, Vol. 2 Issue 1, p. 46)."""
+
+    disciplines: list[str]
+    source: str | None = None
+    page: str | None = None
+
+
 class SheetOut(BaseModel):
     character_id: uuid.UUID
     name: str
@@ -355,6 +366,8 @@ class SheetOut(BaseModel):
     free_changes: FreeChangesOut | None = None
     # What it names with the clan for its clan weakness.
     weakness_details: list[WeaknessDetailOut] = []
+    # The clan's in-clan disciplines, as they are for it; None with no clan.
+    in_clan: InClanOut | None = None
 
 
 class TraitChange(BaseModel):
@@ -557,6 +570,7 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
     rule_set = sheets.rules_for(db, character).rule_set
     powers = grants.opened(rule_set, [r.as_rules_trait() for r in rows])
     with_clan = weakness_details.asking(rule_set, [r.as_rules_trait() for r in rows])
+    own = own_in_clan(sheets.rules_for(db, character), [r.as_rules_trait() for r in rows])
     opened_by = {key: power.source.name for key, power in powers.items()}
     opening_merits: dict[tuple[str, str, str], list[str]] = {}
     for (_, name, detail), power in powers.items():
@@ -744,6 +758,9 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
             for w in with_clan
             if w.asked is not None
         ],
+        in_clan=InClanOut(disciplines=list(own.names), source=own.source, page=own.page)
+        if any(r.category.key == "clan" for r in rows)
+        else None,
     )
 
 
@@ -1036,7 +1053,7 @@ def correct_xp(
         kind=entry.kind,
         amount=entry.amount,
         reason=entry.reason,
-        entered_on=date.today(),
+        entered_on=entry.entered_on,
         trait=None,
         detail=None,
         from_rating=None,
@@ -1071,7 +1088,7 @@ def add_self_entered_xp(
         kind=entry.kind,
         amount=entry.amount,
         reason=entry.reason,
-        entered_on=date.today(),
+        entered_on=entry.entered_on,
         trait=None,
         detail=None,
         from_rating=None,
@@ -1096,7 +1113,7 @@ def award_xp(
         kind=entry.kind,
         amount=entry.amount,
         reason=entry.reason,
-        entered_on=date.today(),
+        entered_on=entry.entered_on,
         trait=None,
         detail=None,
         from_rating=None,

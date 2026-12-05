@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut } from "../../api/types";
 import { categoryInfo, choiceInfo, partInfo } from "./categoryInfo";
+import { inClanLine } from "./Info";
 
 const category = (key: string, group: string, extra: Partial<CatalogueOut["categories"][number]> = {}) => ({
   key,
@@ -50,5 +51,19 @@ describe("choiceInfo", () => {
   it("covers the choices in the page title, and only those", () => {
     for (const key of ["clan", "archetype", "sect", "faction"]) expect(choiceInfo(key)).toBeTruthy();
     expect(choiceInfo("skills")).toBeNull();
+  });
+});
+
+describe("inClanLine", () => {
+  it("lists the clan's in-clan disciplines", () => {
+    expect(inClanLine({ in_clan: ["Daimoinon", "Obfuscate", "Presence"] })).toBe("In-clan disciplines: Daimoinon, Obfuscate, Presence.");
+    expect(inClanLine({ in_clan: [] })).toBeNull();
+    expect(inClanLine(undefined)).toBeNull();
+  });
+
+  it("names the merit that sets them in place of the clan's, with its page", () => {
+    const acolyte = { in_clan: ["Daimoinon", "Potence", "Presence"], in_clan_from: "Infernal Acolyte", in_clan_page: "Vol. 2 Issue 1, p. 46" };
+    expect(inClanLine(acolyte)).toBe("In-clan disciplines: Daimoinon, Potence, Presence (Infernal Acolyte, Vol. 2 Issue 1, p. 46).");
+    expect(inClanLine({ ...acolyte, in_clan_page: null })).toBe("In-clan disciplines: Daimoinon, Potence, Presence (Infernal Acolyte).");
   });
 });

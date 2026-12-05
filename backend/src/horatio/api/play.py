@@ -30,7 +30,6 @@ from horatio import (
     play_status,
     play_tabs,
     reference,
-    retainers,
     sect_status,
     sheets,
     teaching,
@@ -71,6 +70,7 @@ from horatio.pool_modifiers import ModifierOut, modifiers_out
 from horatio.rules.feeding import clan_family
 from horatio.rules.model import TraitChangeData
 from horatio.rules.npc_kinds import kind_name
+from horatio.rules.splats import own_in_clan
 from horatio.vinculum import VinculumLine
 
 router = APIRouter(tags=["play"])
@@ -453,8 +453,11 @@ class PlayTrait(BaseModel):
     page_reference: str | None = None
     # The player's note on it: what a custom archetype means for the character.
     note: str = ""
-    # For a clan: its in-clan disciplines.
+    # For a clan: its in-clan disciplines, as they are for the character; and the merit
+    # that sets them in place of the clan's, with its page (Infernal Acolyte).
     in_clan: list[str] | None = None
+    in_clan_from: str | None = None
+    in_clan_page: str | None = None
     # For a clan: its weakness and page, as the character's troupe plays it; with no
     # troupe, for one that varies by troupe, each it may be (horatio.clan_weaknesses).
     weakness: str | None = None
@@ -829,6 +832,7 @@ def sheet_traits(db: Session, character: Character) -> list[PlayTrait]:
     house = house_traits.marks(db, [r.definition.id for r in rows if r.definition.troupe_id])
     granted = [r for r in rows if r.trait.granted_rating]
     granting = sheets.sheet_effects(db, character).sources if granted else {}
+    own = own_in_clan(rules, [r.as_rules_trait() for r in rows])
     troupe_id = sheets.rules_troupe(character)
     troupe = db.get(Troupe, troupe_id) if troupe_id is not None else None
     return [
@@ -845,11 +849,15 @@ def sheet_traits(db: Session, character: Character) -> list[PlayTrait]:
             if row.definition.id in house
             else row.definition.page_reference,
             note=row.trait.note,
-            in_clan=row.definition.properties.get("in_clan"),
             **(
-                weakness_of(rule_set, row.definition.name, troupe)
+                {
+                    **weakness_of(rule_set, row.definition.name, troupe),
+                    "in_clan": list(own.names),
+                    "in_clan_from": own.source,
+                    "in_clan_page": own.page,
+                }
                 if row.category.key == "clan"
-                else {}
+                else {"in_clan": row.definition.properties.get("in_clan")}
             ),
             house=house[row.definition.id].label if row.definition.id in house else None,
             house_summary=house[row.definition.id].summary or None
@@ -1271,7 +1279,7 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
         bonds=bond_effects.lines(felt),
         vinculum=vinculum.play_lines(vinculum.felt_by(db, user, character)),
         traits=sheet_traits(db, character),
-        retainers=listed(db, retainers.read(db, character), user),
+        retainers=listed(db, character, user),
         identities=identities_out(db, character),
         domitor=domitor_line(db, character),
         lines_veils=staff_lines_veils(db, user, character),

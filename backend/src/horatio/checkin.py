@@ -36,7 +36,7 @@ import uuid
 from collections.abc import Iterable
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import ColumnElement, Date, and_, cast, func, or_, select
+from sqlalchemy import ColumnElement, Date, and_, cast, func, literal, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from horatio import (
@@ -307,17 +307,24 @@ def in_month(
     created_at: InstrumentedAttribute[datetime],
     entered_on: InstrumentedAttribute[date],
     at: datetime | None = None,
+    dated_in: ColumnElement[str] | None = None,
 ) -> ColumnElement[bool]:
     """An XP line made in the calendar month of `at` (now), on the troupe's clock
-    (#1215). A line's day (`entered_on`) is the server's, in UTC, which can be a day off
-    the troupe's: a New York game's award at 11 pm on 31 October is dated 1 November,
-    and is October's. So what counts is the moment it was made. A line dated before
-    that moment, such as one restored from a backup, which keeps the day it was first
-    entered, counts only if its day is in the month too."""
+    (#1215). What counts is the moment it was made. A line's day (`entered_on`) is the
+    day it was made on its own clock, `dated_in`, the troupe's unless given: an XP
+    line's is its character's home troupe's (#1226), which needn't be this troupe, and
+    a line from before then has UTC's. A line dated before the day it was made, such
+    as one restored from a backup, which keeps the day it was first entered, counts
+    only if its day is in the month too."""
     began = troupe_zones.month_began(troupe, at or now())
     first = began.date()
-    made_on = cast(func.timezone(troupe_zones.UTC_NAME, created_at), Date)
-    return and_(created_at >= began, or_(entered_on >= first, entered_on >= made_on))
+    zone = dated_in if dated_in is not None else literal(troupe_zones.rule_zone(troupe).key)
+    made_on = cast(func.timezone(zone, created_at), Date)
+    made_on_in_utc = cast(func.timezone(troupe_zones.UTC_NAME, created_at), Date)
+    return and_(
+        created_at >= began,
+        or_(entered_on >= first, entered_on >= made_on, entered_on >= made_on_in_utc),
+    )
 
 
 def earned(
@@ -358,4 +365,7 @@ def earned_this_month(
 ) -> dict[uuid.UUID, int]:
     """XP each character has earned in the calendar month so far, the troupe's month:
     what the book's monthly guidance counts."""
-    return earned(db, character_ids, in_month(troupe, XpEntry.created_at, XpEntry.entered_on))
+    dated_in = troupe_zones.home_rule_column(XpEntry.character_id)
+    return earned(
+        db, character_ids, in_month(troupe, XpEntry.created_at, XpEntry.entered_on, None, dated_in)
+    )

@@ -149,6 +149,27 @@ def clan_in_clan_disciplines(rules: TroupeRules, sheet: Sequence[SheetTrait]) ->
     return disciplines
 
 
+@dataclass(frozen=True)
+class OwnInClan:
+    """The clan's in-clan disciplines as they are for this character, as the sheet and
+    Play View show them; and, where a merit sets them in place of the clan's, that
+    merit and its page (Infernal Acolyte, Vol. 2 Issue 1, p. 46)."""
+
+    names: tuple[str, ...]
+    source: str | None = None
+    page: str | None = None
+
+
+def own_in_clan(rules: TroupeRules, sheet: Sequence[SheetTrait]) -> OwnInClan:
+    from horatio.rules.grants import in_clan_replacing
+
+    names = tuple(dict.fromkeys(clan_in_clan_disciplines(rules, sheet)))
+    replaced = in_clan_replacing(rules.rule_set, sheet)
+    if replaced is None:
+        return OwnInClan(names)
+    return OwnInClan(names, replaced.source, replaced.page)
+
+
 def vampire_in_clan_disciplines(rules: TroupeRules, sheet: Sequence[SheetTrait]) -> list[str]:
     """The clan's in-clan disciplines (or the ones a merit sets in their place)
     plus any extra in-clan disciplines on the sheet."""

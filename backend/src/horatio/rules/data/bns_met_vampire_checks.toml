@@ -893,6 +893,17 @@ strength = "complete"
 message = "Inept: choose one of your in-clan disciplines."
 page = "263"
 
+# Infernal Acolyte: the old clan and the discipline of it that became Daimoinon, named
+# in its detail, set the in-clan disciplines (the merit's grant). A character finished
+# before it was asked for keeps the Baali's until it is named.
+[[checks]]
+category = "merits"
+name = "Infernal Acolyte"
+requires = { any_of = [{ self = { has_detail = true } }, { finished = true }] }
+strength = "complete"
+message = "Infernal Acolyte: name your old clan and the discipline of it that became Daimoinon."
+page = "Vol. 2 Issue 1, p. 46"
+
 # Stolen Potential: the attribute it names, in its detail, takes no focus at creation
 # (the focus creation rules leave it out) nor after it while the flaw is held (p. 265).
 [[checks]]
