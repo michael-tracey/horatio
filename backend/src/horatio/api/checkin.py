@@ -702,6 +702,8 @@ def award_game_xp(
     the chart (or flat amount), adjustments, the monthly cap or a figure set by hand,
     the XP ceiling, then catch-up XP (horatio.game_xp)."""
     troupe, game = staff_game(db, user, troupe_id, game_id, TroupeAction.AWARD_XP)
+    # The troupe first, then the game, so any two awards take them in the same order.
+    xp_range.hold_awards(db, troupe)
     game = db.get_one(ScheduledGame, game.id, with_for_update=True)
     reason = body.reason.strip()
     if not reason:

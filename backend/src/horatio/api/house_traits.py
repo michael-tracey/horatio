@@ -192,7 +192,7 @@ def list_house_traits(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[HouseTraitOut]:
     """The troupe's own merits and flaws, archived ones too, for its staff."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return [
         out(db, h, troupe)
         for h in db.scalars(

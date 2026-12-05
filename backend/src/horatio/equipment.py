@@ -36,7 +36,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, item_expiry, notifications
+from horatio import audit, item_expiry, notifications, quick_npcs
 from horatio.item_expiry import Expiry
 from horatio.models import (
     Character,
@@ -1081,6 +1081,7 @@ def home_characters(db: Session, troupe_id: uuid.UUID) -> list[Character]:
             .where(
                 func.coalesce(Character.home_troupe_id, Character.owner_troupe_id) == troupe_id,
                 Character.status == "active",
+                quick_npcs.listed(),
             )
             .order_by(func.lower(Character.name), Character.id)
         )

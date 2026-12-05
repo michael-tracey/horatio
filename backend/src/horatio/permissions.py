@@ -18,12 +18,20 @@ one place.
 **The custodian's powers are switched on, not always on (#1213).** A custodian is
 also often a player, so until they switch custodian access on
 (horatio.auth.custodian_access) they have only what their troupe roles give them.
-`acting_as_custodian` is the one place that asks, for every check: `user.is_custodian`
-itself says only that the account may switch it on (tests/test_custodian_checks.py
-keeps it so). Each use of the powers is noted for the request: it moves the end of
-the access on, and tells the lead storyteller of a troupe the custodian plays in,
-once, that they used it there. So a check asks it last, only when the person's own
-roles have not already let them through.
+`acting_as_custodian` is the one place that asks, for every check that needs it, as
+`custodian_upkeep` is for the rest (below): `user.is_custodian` itself says only that
+the account may switch it on (tests/test_custodian_checks.py keeps it so). Each use
+of the powers is noted for the request: it moves the end of the access on, and tells
+the lead storyteller of a troupe the custodian plays in, once, that they used it there.
+So a check asks it last, only when the person's own roles have not already let them
+through.
+
+**The site's upkeep needs no switching on (#1320).** Custodian access guards what could
+give the custodian an edge as a player: in-game material, seen or changed, and changes
+to a troupe that could help a player. The rest of the custodian's work, such as people's
+accounts, the blog, backups and reading a troupe's settings, asks `custodian_upkeep`
+instead: the account is the custodian's, access on or not. It isn't a use of the
+powers, so it neither keeps the access on nor tells any lead.
 """
 
 import uuid
@@ -85,6 +93,7 @@ class TroupeAction(StrEnum):
     MANAGE_BOONS = "manage_boons"
     WRITE_SETTING = "write_setting"
     WRITE_BLOG = "write_blog"
+    READ_SETTINGS = "read_settings"
 
 
 _LEAD = {Role.LEAD_STORYTELLER}
@@ -176,7 +185,15 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # member of staff of a troupe that isn't archived, narrators too. The custodian
     # publishes them.
     TroupeAction.WRITE_BLOG: frozenset(_ALL_STAFF),
+    # Reading the troupe's settings and house rules as its staff keep them, on its
+    # Settings and House rules tabs. The custodian reads them without custodian access
+    # (`CUSTODIAN_UPKEEP`): its players read the most of them in its ruleset anyway.
+    TroupeAction.READ_SETTINGS: frozenset(_RUNNING),
 }
+
+# What the custodian may do in any troupe that isn't archived without custodian access
+# (#1320), as it gives no edge as a player.
+CUSTODIAN_UPKEEP: frozenset[TroupeAction] = frozenset({TroupeAction.READ_SETTINGS})
 
 
 def allows(role: Role | None, action: TroupeAction, *, is_custodian: bool = False) -> bool:
@@ -205,6 +222,9 @@ class Acting:
     character_ids: set[uuid.UUID] = field(default_factory=set[uuid.UUID])
     # Whether a check would have let them through had it been on.
     wanted: bool = False
+    # Whether this is whoever the custodian views Horatio as (horatio.auth.viewing),
+    # who never has the custodian's powers, upkeep included.
+    viewed: bool = False
 
 
 def set_acting(user: User, acting: Acting | None) -> None:
@@ -239,10 +259,24 @@ def acting_as_custodian(
     return True
 
 
+def custodian_upkeep(user: User | None) -> bool:
+    """Whether this request has the custodian's upkeep powers (#1320): the account is the
+    custodian's, with custodian access on or not, and isn't someone the custodian views
+    Horatio as. For what gives no edge as a player, so it isn't a use of the powers."""
+    if user is None or not user.is_custodian:
+        return False
+    acting = acting_of(user)
+    return acting is None or not acting.viewed
+
+
 def may(user: User, role: Role | None, action: TroupeAction, troupe: Troupe | None = None) -> bool:
     """Whether `user`, with `role` in `troupe`, may take `action`: as the policy says,
-    or on the custodian's powers."""
-    return allows(role, action) or acting_as_custodian(user, troupe)
+    or on the custodian's powers (their upkeep, for `CUSTODIAN_UPKEEP`)."""
+    return (
+        allows(role, action)
+        or (action in CUSTODIAN_UPKEEP and custodian_upkeep(user))
+        or acting_as_custodian(user, troupe)
+    )
 
 
 def open_to(user: User | None, troupe: Troupe) -> bool:
@@ -272,12 +306,19 @@ def require_troupe_action(db: Session, user: User, troupe: Troupe, action: Troup
 
 def require_custodian(user: User) -> None:
     """Refuse with 403 unless the custodian has custodian access on: for the site-wide
-    work only they do."""
+    work only they do that could give them an edge as a player."""
     if not acting_as_custodian(user):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             SWITCH_ON if user.is_custodian else "Only the custodian can do that.",
         )
+
+
+def require_custodian_upkeep(user: User) -> None:
+    """Refuse with 403 unless `user` is the custodian: for the site's upkeep, which needs
+    no custodian access (`custodian_upkeep`)."""
+    if not custodian_upkeep(user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the custodian can do that.")
 
 
 def can_view_character(db: Session, user: User, character: Character) -> bool:
@@ -331,6 +372,21 @@ def is_staff_for(db: Session, user: User, character: Character) -> bool:
             user, character=character
         )
     return can_view_character(db, user, character)
+
+
+def sees_home_court(db: Session, user: User, character: Character) -> bool:
+    """Whether `user` sees, through the character, its home troupe's court: who holds
+    the troupe's titles, who could be a patron there, who else is at its games. Its
+    player and the home troupe's running staff do (for an NPC, the troupe that keeps
+    it); the staff of a troupe it only visits see the character, not its home troupe
+    (#1289)."""
+    if character.kind == "pc" and character.player_id == user.id:
+        return True
+    home_id = character.home_troupe_id or character.owner_troupe_id
+    home = db.get(Troupe, home_id) if home_id else None
+    if home is None:
+        return False
+    return may(user, troupe_role(db, user, home), TroupeAction.VIEW_MEMBER_CHARACTERS, home)
 
 
 def _running_staff_of(db: Session, user: User, character: Character) -> bool:

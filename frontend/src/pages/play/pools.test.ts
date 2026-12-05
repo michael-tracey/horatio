@@ -145,9 +145,9 @@ describe("forms and powers switched on", () => {
     ],
     total: 8,
     switched: [
-      { switch: "fight form", label: "Shape of the Beast", value: 2, attribute: null, most: null },
-      { switch: "flight form", label: "Physical (flight form)", value: 0, attribute: "Physical", most: 3 },
-      { switch: "Celerity", label: "Alacrity", value: 0, attribute: null, most: null },
+      { switch: "fight form", label: "Shape of the Beast", value: 2, attribute: null, most: null, others: [] },
+      { switch: "flight form", label: "Physical (flight form)", value: 0, attribute: "Physical", most: 3, others: [] },
+      { switch: "Celerity", label: "Alacrity", value: 0, attribute: null, most: null, others: [] },
     ],
   });
 
@@ -170,6 +170,29 @@ describe("forms and powers switched on", () => {
     expect(breakdown(brawl, 0, [fame], ["fight form"])).toBe("Physical 5 + Brawl 3 + Shape of the Beast 2 + Rage 1");
   });
 
+  it("counts a focus two switches give once, with either or both on (#1284)", () => {
+    const strength = { switch: "Horrid Form", label: "Potence, Strength focus", value: 2, attribute: null, most: null, others: ["Moon Bound/Full Moon"] };
+    const potent = pool({ ...brawl, switched: [strength] });
+    expect(total(potent, 0)).toBe(8);
+    expect(total(potent, 0, [], ["Horrid Form"])).toBe(10);
+    expect(total(potent, 0, [], ["Moon Bound/Full Moon"])).toBe(10);
+    expect(total(potent, 0, [], ["Horrid Form", "Moon Bound/Full Moon"])).toBe(10);
+    // A view kept on the phone from before has no `others`.
+    expect(total(pool({ ...brawl, switched: [{ ...strength, others: undefined as unknown as string[] }] }), 0, [], ["Horrid Form"])).toBe(10);
+    const damage = { kind: "unarmed", type: "normal" as const, parts: [{ label: "unarmed", value: 1 }], total: 1, exceptional: 1, notes: [], reducible: true, switched: [{ switch: "Horrid Form", label: "Potence, Strength focus", amount: 1, exceptional: 0, type: "normal" as const, others: ["Moon Bound/Full Moon"] }] };
+    expect(damageTotal(damage, switchedDamage(damage, ["Moon Bound/Full Moon"]))).toBe(2);
+  });
+
+  it("counts what a focus from one switch gives with another only while both are on (#1286)", () => {
+    // Celerity's +2 Dodge with the Dexterity focus, which Moon Bound's new moon gives.
+    const legerity = { switch: "Moon Bound/New Moon", label: "Celerity, Dexterity focus", value: 2, attribute: null, most: null, others: [], needs: "Celerity" };
+    const dodge = pool({ switched: [legerity] });
+    expect(total(dodge, 0, [], ["Moon Bound/New Moon"])).toBe(9);
+    expect(total(dodge, 0, [], ["Celerity"])).toBe(9);
+    expect(total(dodge, 0, [], ["Celerity", "Moon Bound/New Moon"])).toBe(11);
+    expect(breakdown(dodge, 0, [], ["Celerity", "Moon Bound/New Moon"])).toBe("Physical 6 + Dodge 3 + Celerity, Dexterity focus 2");
+  });
+
   it("makes damage aggravated through the damage seam while a power is on", () => {
     const damage = {
       kind: "unarmed",
@@ -180,8 +203,8 @@ describe("forms and powers switched on", () => {
       notes: [],
       reducible: true,
       switched: [
-        { switch: "Feral Claws", label: "Feral Claws", amount: 0, exceptional: 0, type: "aggravated" as const },
-        { switch: "The Fourth Horseman", label: "The Fourth Horseman", amount: 1, exceptional: 0, type: "normal" as const },
+        { switch: "Feral Claws", label: "Feral Claws", amount: 0, exceptional: 0, type: "aggravated" as const, others: [] },
+        { switch: "The Fourth Horseman", label: "The Fourth Horseman", amount: 1, exceptional: 0, type: "normal" as const, others: [] },
       ],
     };
     expect(damageText(damage, switchedDamage(damage, []))).toBe("Damage 1 (unarmed) · exceptional 2");
@@ -200,8 +223,8 @@ describe("a trait tested in a part's place (Displacement Aura, #1249)", () => {
     ],
     total: 10,
     switched: [
-      { switch: "Celerity", label: "Legerity", value: 2, attribute: null, most: null },
-      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -4, attribute: "Mental", most: null },
+      { switch: "Celerity", label: "Legerity", value: 2, attribute: null, most: null, others: [] },
+      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -4, attribute: "Mental", most: null, others: [] },
     ],
     swaps: [
       { part: 0, usual: { label: "Physical", value: 3 }, other: { label: "Mental (Displacement Aura)", value: 6 }, unless: "Grappled" },
@@ -234,6 +257,36 @@ describe("a trait tested in a part's place (Displacement Aura, #1249)", () => {
   });
 });
 
+describe("initiative, the higher of Physical and Mental (core p. 276, #1281)", () => {
+  // Physical 6, Mental 7, as the reference sends it.
+  const initiative = pool({
+    key: "initiative",
+    name: "Initiative",
+    parts: [{ label: "Mental", value: 7 }],
+    total: 7,
+    switched: [
+      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null, others: [] },
+      { switch: "Steal the Mind", label: "Mental (Steal the Mind)", value: 3, attribute: "Mental", most: null, others: [] },
+      { switch: "Tough", label: "Physical (Tough)", value: -2, attribute: "Physical", most: null, others: [] },
+    ],
+    swaps: [{ part: 0, usual: { label: "Mental", value: 7 }, other: { label: "Physical", value: 6 }, unless: null }],
+  });
+
+  it("goes to Physical when a form leaves Mental lower", () => {
+    expect(total(initiative, 0)).toBe(7);
+    expect(total(initiative, 0, [], ["Horrid Form"])).toBe(6);
+    expect(breakdown(initiative, 0, [], ["Horrid Form"])).toBe("Physical 6");
+    expect(total(initiative, 0, [], ["Horrid Form", "Tough"])).toBe(4);
+    expect(breakdown(initiative, 0, [], ["Horrid Form", "Tough"])).toBe("Mental (Horrid Form) 4");
+  });
+
+  it("goes to Mental when a power raises it past Physical", () => {
+    const physical = { ...initiative, parts: [{ label: "Physical", value: 8 }], total: 8, swaps: [{ part: 0, usual: { label: "Physical", value: 8 }, other: { label: "Mental", value: 7 }, unless: null }] };
+    expect(total(physical, 0, [], ["Steal the Mind"])).toBe(10);
+    expect(total(physical, 0, [], ["Tough"])).toBe(7);
+  });
+});
+
 describe("other tests", () => {
   const intimidation = pool({
     key: "skill:Intimidation",
@@ -245,7 +298,7 @@ describe("other tests", () => {
       { label: "Executioner", value: 1 },
     ],
     total: 10,
-    switched: [{ switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null }],
+    switched: [{ switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null, others: [] }],
   });
 
   it("computes attribute + skill + what changes it, with its arithmetic", () => {
@@ -262,8 +315,31 @@ describe("other tests", () => {
     expect(withAttribute(intimidation, "Social", 6)).toBe(intimidation);
   });
 
+  it("moves a variant with the attribute named, but not one used instead (#1285)", () => {
+    // Lore under Mental 5, Lore 3, Keeper of a Sacred Text's +5 with the text's specialization.
+    const lore = pool({
+      key: "skill:Lore",
+      name: "Lore",
+      group: "Other tests",
+      parts: [
+        { label: "Mental", value: 5 },
+        { label: "Lore", value: 3 },
+      ],
+      total: 8,
+      variants: [
+        { when: "With the sacred text's Lore specialization", total: 13, parts: [{ label: "Keeper of a Sacred Text", value: 5 }], instead: false, tracked: [], qualities: [] },
+        { when: "Instead, with To Catch A Killer", total: 9, parts: [{ label: "Mental", value: 5 }, { label: "Occult", value: 4 }], instead: true, tracked: [], qualities: [] },
+      ],
+    });
+    const social = withAttribute(lore, "Social", 2);
+    const [keeper, instead] = social.variants as [TestPool["variants"][number], TestPool["variants"][number]];
+    expect(total(social, 0)).toBe(5);
+    expect(variantNow(social, keeper, 0).total).toBe(10);
+    expect(variantNow(social, instead, 0).total).toBe(9);
+  });
+
   it("counts Divine Image's +2 Social while it's on, made on Social only (#1273)", () => {
-    const divine = { ...intimidation, switched: [...intimidation.switched, { switch: "Divine Image", label: "Social (Divine Image)", value: 2, attribute: "Social", most: null }] };
+    const divine = { ...intimidation, switched: [...intimidation.switched, { switch: "Divine Image", label: "Social (Divine Image)", value: 2, attribute: "Social", most: null, others: [] }] };
     expect(total(divine, 0)).toBe(10);
     expect(total(divine, 0, [], ["Divine Image"])).toBe(12);
     expect(breakdown(divine, 0, [], ["Divine Image"])).toBe("Social (Divine Image) 8 + Intimidation 3 + Executioner 1");
@@ -296,8 +372,8 @@ describe("defences that aren't a flat bonus (issue #602)", () => {
       },
     ],
     switched: [
-      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null },
-      { switch: "Ward", label: "Ward", value: 1, attribute: null, most: null },
+      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null, others: [] },
+      { switch: "Ward", label: "Ward", value: 1, attribute: null, most: null, others: [] },
     ],
   });
   const [rampart, rockheart] = mental.variants as [TestPool["variants"][number], TestPool["variants"][number]];
@@ -337,6 +413,19 @@ describe("defences that aren't a flat bonus (issue #602)", () => {
     expect(variantNow(mental, rockheart, 6, mods, ["Horrid Form", "Ward"]).total).toBe(7 + 1 + 2 + 1);
   });
 
+  it("counts its own attribute as a switch on changes it (#1287)", () => {
+    const corpse = { switch: "Flesh of the Corpse/Physical lost: 3", label: "Physical (Flesh of the Corpse/Physical lost: 3)", value: -3, attribute: "Physical", most: null, others: [] };
+    const worn = { ...mental, switched: [...mental.switched, corpse] };
+    const now = variantNow(worn, rockheart, 6, [], [corpse.switch]);
+    expect(now.total).toBe(4);
+    expect(variantText(now)).toBe("Physical (Flesh of the Corpse/Physical lost: 3) 2 + Survival 2");
+    // To Catch A Killer's Mental + Occult under Survival, with Horrid Form's −3 Mental.
+    const horrid = { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null, others: [] };
+    const killer = { when: "Instead, with To Catch A Killer", total: 11, parts: [{ label: "Mental", value: 7 }, { label: "Occult", value: 4 }], instead: true, tracked: [], qualities: [] };
+    const survival = pool({ key: "skill:Survival", name: "Survival", group: "Other tests", parts: [{ label: "Physical", value: 6 }, { label: "Survival", value: 3 }], total: 9, switched: [horrid], variants: [killer] });
+    expect(variantNow(survival, killer, 0, [], ["Horrid Form"]).total).toBe(8);
+  });
+
   it("reads Morality, Beast traits and Derangement traits from the Play View", () => {
     expect(trackersOf({ morality: { value: 4 }, beast: { value: 1 } })).toEqual({ morality: 4, beast: 1, derangements: 0, charges: {} });
     expect(trackersOf({ morality: null, beast: { value: 0 }, derangements: { value: 2 } })).toEqual({ morality: 0, beast: 0, derangements: 2, charges: {} });
@@ -354,7 +443,7 @@ describe("an attack against your hunted target (issue #613)", () => {
       { label: "Brawl", value: 3 },
     ],
     variants: [{ when: "Against your hunted target", total: 11, parts: [{ label: "Accurate", value: 2 }], instead: false, tracked: [], switch: "Killer Instincts", qualities: [brutal] }],
-    switched: [{ switch: "Celerity", label: "Celerity", value: 2, attribute: null, most: null }],
+    switched: [{ switch: "Celerity", label: "Celerity", value: 2, attribute: null, most: null, others: [] }],
   });
   const [hunted] = brawl.variants as [TestPool["variants"][number]];
 
@@ -410,6 +499,7 @@ describe("the Scene view's glance", () => {
           value: 3,
           attribute: null,
           most: null,
+          others: [],
         },
       ],
     });

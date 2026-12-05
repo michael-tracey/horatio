@@ -13,6 +13,7 @@ from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_cart import lines, rating, sheet, spend
 from tests.test_api_generation_until_accepted import buy, give_xp, make_home
 from tests.test_api_ghouls import BUILD, allow, complete, ghoul_of, place, typed
+from tests.test_api_titles_by_sect import give, listed
 
 pytestmark = pytest.mark.usefixtures("ghoul_rules")
 
@@ -447,6 +448,22 @@ def test_it_dies_in_the_embrace(troupe: Troupe) -> None:
         "storyteller recorded that Vivian (player) died in the Embrace; it is retired."
         " Her heart gave out." in messages
     )
+
+
+def test_dying_in_the_embrace_gives_up_its_titles(troupe: Troupe) -> None:
+    """As retiring does (#550): a title held to one holder is free again (#1290)."""
+    ghoul = vivian(troupe)
+    assert give(troupe, ghoul, ["Soldier"]).status_code == 200
+
+    died = troupe.storyteller.client.post(
+        f"/characters/{ghoul}/embrace/died",
+        json={"embraced_on": NIGHT, "sire_name": "Doctor Mirth", "note": ""},
+    )
+
+    assert died.status_code == 200, died.text
+    assert listed(troupe)["Soldier"]["holders"] == []
+    held = troupe.player.client.get(f"/characters/{ghoul}/titles").json()["held"]
+    assert held == []
 
 
 def test_only_the_running_staff_embrace_a_ghoul(troupe: Troupe) -> None:

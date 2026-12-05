@@ -21,21 +21,40 @@ Only the custodian can:
 
 The custodian can also do anything a lead storyteller can, in any troupe, even one they have no role in: open its Staff tab, approve its characters, award XP, and so on. Use that sparingly. A troupe's own staff are the ones who run it, and its players expect their storytellers, not the custodian, to judge their characters.
 
-All of this needs [custodian access](#custodian-access) switched on. Until you do, you see Horatio as your troupe roles make you: a player here, a storyteller there.
+Only what could give you an edge as a player needs [custodian access](#custodian-access) switched on: anything in a troupe beyond what your roles there let you see or do. Looking after the site doesn't. Until you switch it on, you see the troupes as your roles make you: a player here, a storyteller there.
 
 ## Custodian access
 
 A custodian is often a player too. So the custodian's powers are switched on, not always on: signed in, you see only what your troupe roles let you see, and the other players' sheets, backstories and downtime answers stay as closed to you as to them.
 
-To use the custodian's powers, switch custodian access on:
+It guards only what could give you a boost as a player. Custodian access is needed for:
 
-1. Open **Custodian** in the top menu, or do something only the custodian can, such as opening another player's sheet. Horatio asks you to switch it on.
+- in-game material, seen or changed: characters and their sheets, NPCs, locations, equipment, backstories and downtime answers, scenes, bonds and boons, more of a Who's Who than a player sees, lines and veils, the staff's log, moving a character to another player, importing a troupe's characters from Yorick or its boons from a spreadsheet, fitting its NPCs' creation picks, and opening an archived troupe or seeing the characters it had;
+- **changing** a troupe's settings or house rules, or its lead or staff, which could raise caps, loosen rules or give someone staff powers;
+- [View as](#viewing-as-someone);
+- the audit log and its settings, whose entries name characters, troupes and what their staff did.
+
+Everything else works without it, as soon as you're signed in:
+
+- reading any troupe's **Settings** and **House rules** tabs, as its storytellers see them (its players read the most of them in its ruleset anyway). Saving a change there asks you to switch it on;
+- troupe admin: making a troupe, the requests for new troupes, the archived troupes' list, and settling or reopening one;
+- the Tools tab's Dark Pack resources, VTES symbols and crypt templates;
+- the Site tab: Horatio's emails, mail and Discord, the loading animation, Getting your troupe ready and the server's details; and the clan logos;
+- the blog, its tags and its authors;
+- backups. A backup holds every sheet, but making and keeping them is looking after the site;
+- people's accounts: People and handles, emails, password and two-step resets, suspensions, merging accounts, and logins held back for too many failed sign-ins.
+
+That upkeep doesn't switch custodian access on, keep it on or tell anyone. On the Custodian page, what needs it asks you to switch it on where it is.
+
+To use the rest of the custodian's powers, switch custodian access on:
+
+1. Do something that needs it, such as opening another player's sheet or the audit log. Horatio asks you to switch it on.
 2. Say why, in a few words: "A player asked for help with their sheet".
 3. Give your second step again: a passkey, a code from your authenticator app or a recovery code. On a server where you have none set up, your password.
 
 A banner shows at the top of every page while it is on, with your reason and **Switch off**. It lasts an hour from the last thing you do with it: each use moves the hour on. Switching off, or signing out, ends it at once. It is for this sign-in only: on another device, you switch it on there.
 
-Switching on, and its end, go in the audit log with your reason. And in a troupe where you have an active character, at home or visiting, the first time you open what only its staff see (a sheet, a backstory, downtime answers, NPCs, its log, more of its Who's Who than a player sees), its lead storyteller is told in the bell, with your reason: once each time you switch it on. It shows in that troupe's log too. Work for the whole site, such as suspensions, two-step resets, the blog, backups and View as, tells no troupe.
+Switching on, and its end, go in the audit log with your reason. And in a troupe where you have an active character, at home or visiting, the first time you open what only its staff see (a sheet, a backstory, downtime answers, NPCs, its log, more of its Who's Who than a player sees), its lead storyteller is told in the bell, with your reason: once each time you switch it on. It shows in that troupe's log too. View as tells no troupe, nor does the upkeep above, which doesn't use custodian access at all.
 
 What the custodian isn't:
 

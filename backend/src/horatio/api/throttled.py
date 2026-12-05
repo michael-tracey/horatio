@@ -20,7 +20,7 @@ from horatio import audit
 from horatio.auth import attempts
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import User
-from horatio.permissions import require_custodian
+from horatio.permissions import require_custodian_upkeep
 
 router = APIRouter(prefix="/throttled", tags=["custodian"])
 
@@ -95,7 +95,7 @@ def logins(db: DbSession, hashed: set[str]) -> dict[str, str]:
 
 
 def held_now(db: DbSession, user: User) -> tuple[list[attempts.Throttle], bool, dict[str, str]]:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     throttles = attempts.throttled(db)
     shown = audit.settings(db).show_ips
     whose = logins(db, {t.identity for t in throttles if t.identity is not None})
