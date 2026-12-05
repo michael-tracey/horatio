@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from horatio import (
     audit,
+    catch_up_xp,
     feeding,
     influence,
     item_expiry,
@@ -39,6 +40,7 @@ from horatio import (
     retainer_upkeep,
     suspensions,
     targets,
+    xp_range,
 )
 from horatio.models import (
     AllowanceAdjustment,
@@ -60,6 +62,7 @@ from horatio.models import (
     Troupe,
     User,
     XpEntry,
+    XpRangeEntry,
 )
 from horatio.rules import feeding as feeding_rules
 from horatio.rules.allowance import AllowanceLine, allowance
@@ -316,9 +319,11 @@ def award_completion_xp(
     participant: CycleParticipant,
 ) -> None:
     """On submitting: the cycle's XP for completing it, once per participant however
-    often it is reopened and submitted again."""
+    often it is reopened and submitted again, and any catch-up XP with it, its own entry
+    (horatio.catch_up_xp)."""
     if character.kind != "pc" or participant.completion_xp_entry_id or cycle.completion_xp <= 0:
         return
+    caught_up = completion_catch_up(db, character, cycle)
     entry = XpEntry(
         character_id=character.id,
         kind="award",
@@ -337,6 +342,24 @@ def award_completion_xp(
         character_id=character.id,
         cycle_id=cycle.id,
         amount=cycle.completion_xp,
+    )
+    catch_up_xp.give(db, player, character, caught_up, entry.reason)
+
+
+def completion_catch_up(db: Session, character: Character, cycle: DowntimeCycle) -> int:
+    """The catch-up XP a downtime's completion XP brings, measured against the ceiling
+    with the cycle's XP in it: closing the cycle adds it, so until then it is added here,
+    as a game's XP raises the ceiling before the bulk award is capped."""
+    troupe = db.get_one(Troupe, cycle.troupe_id)
+    if not troupe.catch_up_xp:
+        return 0
+    counted = db.scalar(select(XpRangeEntry.id).where(XpRangeEntry.cycle_id == cycle.id).limit(1))
+    ceiling = xp_range.award_ceiling(db, troupe, 0 if counted else cycle.completion_xp)
+    return catch_up_xp.extra(
+        catch_up_xp.setting(troupe),
+        xp_range.given_xp(db, character),
+        cycle.completion_xp,
+        ceiling,
     )
 
 

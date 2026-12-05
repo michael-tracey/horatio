@@ -14842,7 +14842,8 @@ export interface paths {
         /**
          * Award All
          * @description Each character an ordinary award entry, all together or none at all, each held
-         *     to the ceiling.
+         *     to the ceiling; then any catch-up XP, its own entry, which stops at the gap below
+         *     the ceiling, so the cap still holds.
          */
         post: operations["award_all_api_troupes__troupe_id__xp_awards_post"];
         delete?: never;
@@ -16614,6 +16615,7 @@ export interface components {
         };
         /** AwardsOut */
         AwardsOut: {
+            catch_up?: components["schemas"]["CatchUp"] | null;
             /** Ceiling */
             ceiling: number | null;
             /** Characters */
@@ -19809,6 +19811,16 @@ export interface components {
         };
         /** BulkAwarded */
         BulkAwarded: {
+            /**
+             * Catch Up
+             * @default 0
+             */
+            catch_up: number;
+            /**
+             * Caught Up
+             * @default []
+             */
+            caught_up: components["schemas"]["CaughtUp"][];
             /** Ceiling */
             ceiling: number | null;
             /** Characters */
@@ -20012,6 +20024,46 @@ export interface components {
             /** Traits */
             traits: components["schemas"]["TraitOut"][];
         };
+        /**
+         * CatchUp
+         * @description A troupe's catch-up XP, as its Troupe columns keep it. The defaults are a new
+         *     troupe's: off.
+         */
+        CatchUp: {
+            /**
+             * Extra
+             * @default plus
+             * @enum {string}
+             */
+            extra: "plus" | "double";
+            /**
+             * Gap
+             * @default 30
+             */
+            gap: number;
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Plus
+             * @default 2
+             */
+            plus: number;
+        };
+        /**
+         * CatchingUp
+         * @description A character catching up: the XP it has been given, its home troupe's ceiling and
+         *     the troupe's setting.
+         */
+        CatchingUp: {
+            /** Ceiling */
+            ceiling: number;
+            /** Given */
+            given: number;
+            setting: components["schemas"]["CatchUp"];
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Change Cost */
@@ -20058,6 +20110,18 @@ export interface components {
         CategoryPicks: {
             /** Picks */
             picks: components["schemas"]["CategoryPick"][];
+        };
+        /** CaughtUp */
+        CaughtUp: {
+            /** Amount */
+            amount: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
         };
         /**
          * Change
@@ -24997,6 +25061,9 @@ export interface components {
             attendees: components["schemas"]["Attendee"][];
             /** Can Award */
             can_award: boolean;
+            catch_up?: components["schemas"]["CatchUp"] | null;
+            /** Ceiling */
+            ceiling?: number | null;
             checkin: components["schemas"]["CheckInState"];
             /**
              * Ends At
@@ -25033,6 +25100,8 @@ export interface components {
             monthly_xp: number;
             /** Others */
             others: components["schemas"]["NotHere"][];
+            /** Range Xp */
+            range_xp?: number | null;
             /** Session Xp */
             session_xp: number;
             /**
@@ -25124,6 +25193,11 @@ export interface components {
              * @default []
              */
             capped: string[];
+            /**
+             * Caught Up
+             * @default []
+             */
+            caught_up: components["schemas"]["CaughtUp"][];
             /** Characters */
             characters: number;
             /** Past Monthly */
@@ -25144,6 +25218,11 @@ export interface components {
             band: string | null;
             /** Capped */
             capped: number;
+            /**
+             * Catch Up
+             * @default 0
+             */
+            catch_up: number;
             /**
              * Character Id
              * Format: uuid
@@ -38928,6 +39007,7 @@ export interface components {
             badge_status?: ("all" | "negative" | "none") | null;
             /** Badge Titles */
             badge_titles?: boolean | null;
+            catch_up?: components["schemas"]["CatchUp"] | null;
             /** Chronicle Players */
             chronicle_players?: boolean | null;
             /** Court History Players */
@@ -39197,6 +39277,15 @@ export interface components {
              * @default false
              */
             boons_judge_ban: boolean;
+            /**
+             * @default {
+             *       "extra": "plus",
+             *       "gap": 30,
+             *       "on": false,
+             *       "plus": 2
+             *     }
+             */
+            catch_up: components["schemas"]["CatchUp"];
             /**
              * Chronicle Players
              * @default false
@@ -40613,6 +40702,11 @@ export interface components {
             /** Figure */
             figure: number | null;
             /**
+             * Given
+             * @default 0
+             */
+            given: number;
+            /**
              * Kind
              * @enum {string}
              */
@@ -40818,6 +40912,7 @@ export interface components {
         XpSummary: {
             /** Balance */
             balance: number;
+            catching_up?: components["schemas"]["CatchingUp"] | null;
             /**
              * Debt
              * @default 0

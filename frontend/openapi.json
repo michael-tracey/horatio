@@ -2677,6 +2677,16 @@
       },
       "AwardsOut": {
         "properties": {
+          "catch_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ceiling": {
             "anyOf": [
               {
@@ -11057,6 +11067,19 @@
       },
       "BulkAwarded": {
         "properties": {
+          "catch_up": {
+            "default": 0,
+            "title": "Catch Up",
+            "type": "integer"
+          },
+          "caught_up": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaughtUp"
+            },
+            "title": "Caught Up",
+            "type": "array"
+          },
           "ceiling": {
             "anyOf": [
               {
@@ -11687,6 +11710,64 @@
         "title": "CatalogueOut",
         "type": "object"
       },
+      "CatchUp": {
+        "description": "A troupe's catch-up XP, as its Troupe columns keep it. The defaults are a new\ntroupe's: off.",
+        "properties": {
+          "extra": {
+            "default": "plus",
+            "enum": [
+              "plus",
+              "double"
+            ],
+            "title": "Extra",
+            "type": "string"
+          },
+          "gap": {
+            "default": 30,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Gap",
+            "type": "integer"
+          },
+          "on": {
+            "default": false,
+            "title": "On",
+            "type": "boolean"
+          },
+          "plus": {
+            "default": 2,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Plus",
+            "type": "integer"
+          }
+        },
+        "title": "CatchUp",
+        "type": "object"
+      },
+      "CatchingUp": {
+        "description": "A character catching up: the XP it has been given, its home troupe's ceiling and\nthe troupe's setting.",
+        "properties": {
+          "ceiling": {
+            "title": "Ceiling",
+            "type": "integer"
+          },
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
+          "setting": {
+            "$ref": "#/components/schemas/CatchUp"
+          }
+        },
+        "required": [
+          "given",
+          "ceiling",
+          "setting"
+        ],
+        "title": "CatchingUp",
+        "type": "object"
+      },
       "CategoryOut": {
         "properties": {
           "change_cost": {
@@ -11819,6 +11900,30 @@
           "picks"
         ],
         "title": "CategoryPicks",
+        "type": "object"
+      },
+      "CaughtUp": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "amount"
+        ],
+        "title": "CaughtUp",
         "type": "object"
       },
       "Change": {
@@ -24938,6 +25043,27 @@
             "title": "Can Award",
             "type": "boolean"
           },
+          "catch_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "checkin": {
             "$ref": "#/components/schemas/CheckInState"
           },
@@ -24989,6 +25115,17 @@
             },
             "title": "Others",
             "type": "array"
+          },
+          "range_xp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Xp"
           },
           "session_xp": {
             "title": "Session Xp",
@@ -25239,6 +25376,14 @@
             "title": "Capped",
             "type": "array"
           },
+          "caught_up": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaughtUp"
+            },
+            "title": "Caught Up",
+            "type": "array"
+          },
           "characters": {
             "title": "Characters",
             "type": "integer"
@@ -25290,6 +25435,11 @@
           },
           "capped": {
             "title": "Capped",
+            "type": "integer"
+          },
+          "catch_up": {
+            "default": 0,
+            "title": "Catch Up",
             "type": "integer"
           },
           "character_id": {
@@ -60051,6 +60201,16 @@
             ],
             "title": "Badge Titles"
           },
+          "catch_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "chronicle_players": {
             "anyOf": [
               {
@@ -60872,6 +61032,15 @@
             "default": false,
             "title": "Boons Judge Ban",
             "type": "boolean"
+          },
+          "catch_up": {
+            "$ref": "#/components/schemas/CatchUp",
+            "default": {
+              "extra": "plus",
+              "gap": 30,
+              "on": false,
+              "plus": 2
+            }
           },
           "chronicle_players": {
             "default": false,
@@ -64414,6 +64583,11 @@
             ],
             "title": "Figure"
           },
+          "given": {
+            "default": 0,
+            "title": "Given",
+            "type": "integer"
+          },
           "kind": {
             "enum": [
               "attended",
@@ -65033,6 +65207,16 @@
           "balance": {
             "title": "Balance",
             "type": "integer"
+          },
+          "catching_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatchingUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "debt": {
             "default": 0,
@@ -110588,7 +110772,7 @@
         ]
       },
       "post": {
-        "description": "Each character an ordinary award entry, all together or none at all, each held\nto the ceiling.",
+        "description": "Each character an ordinary award entry, all together or none at all, each held\nto the ceiling; then any catch-up XP, its own entry, which stops at the gap below\nthe ceiling, so the cap still holds.",
         "operationId": "award_all_api_troupes__troupe_id__xp_awards_post",
         "parameters": [
           {

@@ -80,6 +80,8 @@ def test_award_everyone_at_once(
         "ceiling": None,
         "held_back": 0,
         "held": [],
+        "caught_up": [],
+        "catch_up": 0,
     }
     assert awards_for(troupe, agnes) == [("Game, 18 October", 8)]
     assert (
@@ -143,6 +145,8 @@ def test_capped_at_the_ceiling(client_for: Callable[[], TestClient], troupe: Tro
             {"character_id": bram, "character_name": "Bram", "asked": 8, "held_back": 8},
             {"character_id": cora, "character_name": "Cora", "asked": 8, "held_back": 3},
         ],
+        "caught_up": [],
+        "catch_up": 0,
     }
     # Agnes, under the ceiling, gets it all; Cora only what takes her to it, and her
     # entry says what was held back; Bram, above it already, gets nothing.

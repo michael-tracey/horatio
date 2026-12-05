@@ -10,6 +10,7 @@ from sqlalchemy import select
 from horatio import (
     audit,
     boons,
+    catch_up_xp,
     closing,
     handles,
     pictures,
@@ -86,6 +87,9 @@ class TroupeOut(BaseModel):
     # a quarter of the XP a character could have earned here (horatio.xp_range).
     new_character_incentive: bool = False
     new_character_xp: int = 0
+    # Catch-up XP (horatio.catch_up_xp): extra XP on each award for a character well
+    # below the XP ceiling. Off by default.
+    catch_up: catch_up_xp.CatchUp = catch_up_xp.CatchUp()
     # House rule: the blood characters start a game with; None for full.
     starting_blood: int | None
     # House rule: how many days back influence lookups look, from their cycle's close.
@@ -222,6 +226,7 @@ class TroupeChanges(BaseModel):
     downtime_xp: int | None = Field(default=None, ge=0, le=100)
     starting_xp: int | None = Field(default=None, ge=0, le=10000)
     new_character_incentive: bool | None = None
+    catch_up: catch_up_xp.CatchUp | None = None
     status_by: Literal["players", "staff"] | None = None
     titles_by: Literal["players", "staff"] | None = None
     status_at_checkin: bool | None = None
@@ -419,6 +424,7 @@ def one_out(
         xp_ceiling=figures.ceiling,
         new_character_incentive=troupe.new_character_incentive,
         new_character_xp=xp_range.new_character_xp(troupe, figures),
+        catch_up=catch_up_xp.setting(troupe),
         starting_blood=troupe.starting_blood,
         influence_lookback_days=troupe.influence_lookback_days,
         diablerie_flaws=troupe.diablerie_flaws,
@@ -742,6 +748,9 @@ def change_troupe(
                     + ("switched on" if body.new_character_incentive else "switched off")
                 ],
             )
+    if body.catch_up is not None:
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)
+        catch_up_xp.set_setting(db, user, troupe, body.catch_up)
     db.commit()
     return troupe_out(db, user, troupe)
 

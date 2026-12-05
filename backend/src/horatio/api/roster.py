@@ -365,6 +365,7 @@ MESSAGES: dict[str, str] = {
     " the ceiling taken away.",
     "troupe.starting_xp": "{actor} set the troupe's starting XP to {starting_xp}.",
     "troupe.new_character_incentive": "{actor} {state} the New Character Incentive.",
+    "troupe.xp_catch_up": "{actor} set the troupe's catch-up XP: {setting}.",
     "troupe.xp_defaults": "{actor} set the troupe's XP to {session_xp} for a game and"
     " {downtime_xp} for a downtime.",
     "troupe.xp_range_game": "{actor} added a game's {amount} XP to the floor and ceiling.",
@@ -451,6 +452,7 @@ MESSAGES: dict[str, str] = {
     "project.finished": "{character} finished the project {name}.",
     "project.sheet_changed": "{actor} put {character}'s change to {path} on the sheet.",
     "xp.downtime_completed": "{character} earned {amount} XP for submitting a downtime.",
+    "xp.catch_up": "{character} got {amount} catch-up XP with an award: {award}",
     "response.written": "{actor} wrote a downtime response for {character}.",
     "response.assigned": "{actor} assigned {character}'s downtime response.",
     "response.accepted": "{actor} took on {character}'s downtime response.",

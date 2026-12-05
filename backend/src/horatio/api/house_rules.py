@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from horatio import (
     audit,
+    catch_up_xp,
     clan_merits,
     clan_weaknesses,
     creation_xp,
@@ -1730,6 +1731,14 @@ def other_settings(db: DbSession, troupe: Troupe, *, rarity: bool = True) -> lis
         HouseSettingOut(name=name, text=text, book_text=book)
         for name, text, book in game_xp.house_settings(troupe)
     )
+    if troupe.catch_up_xp:
+        found.append(
+            HouseSettingOut(
+                name="Catch-up XP",
+                text=catch_up_xp.text(catch_up_xp.setting(troupe)),
+                book_text="None",
+            )
+        )
     found.extend(
         HouseSettingOut(name=name, text=text, book_text=book)
         for name, text, book in keywords.house_settings(

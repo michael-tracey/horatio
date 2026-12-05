@@ -251,6 +251,7 @@ XP comes from:
 - **Downtimes**: a cycle may give XP for completing it, once, when you submit it. The downtime form says how much.
 - **Awards**: the home troupe's storytellers can award XP at any time, with a reason.
 - **Joining a troupe**: a character below the troupe's XP floor can be topped up to it when accepted.
+- **Catch-up XP**: where the home troupe gives it, a character well below the troupe's XP ceiling gets extra XP with each award from a game, the storytellers or a downtime, until it is close enough. It is its own entry, *Catch-up XP:* and what the award was for. The **Experience** card on the sheet says when your character is catching up, and by how much.
 
 A character with no home troupe has **Add XP yourself** on this tab, for a character played somewhere else first. That XP is marked self-entered, and the troupe it joins sees it apart and accepts or removes it.
 

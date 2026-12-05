@@ -185,7 +185,14 @@ FEATURE_SETTINGS = (
     "play_tabs_off",
 )
 # Starting XP and what each game and downtime gives: Settings › XP.
-XP_SETTINGS = ("starting_xp", "session_xp", "downtime_xp", "new_character_incentive", "game_xp")
+XP_SETTINGS = (
+    "starting_xp",
+    "session_xp",
+    "downtime_xp",
+    "new_character_incentive",
+    "catch_up_xp",
+    "game_xp",
+)
 
 
 class ReadyStepOut(BaseModel):

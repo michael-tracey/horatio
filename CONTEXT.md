@@ -313,6 +313,10 @@ _Avoid_: Minimum XP, baseline
 The most XP a character in a troupe could have been given by now: the floor and every downtime's XP for completing it. A character joining above it is shown to staff, who keep or take away what is above. Award XP for the whole troupe holds each award to it.
 _Avoid_: Maximum XP, XP cap
 
+**Catch-up XP**:
+Extra XP a troupe may give with each award to a character more than its gap below the XP Ceiling, until it is within the gap: a set amount more, or double. Its own XP Entry, never earned in play, so the monthly cap and the game XP chart leave it out.
+_Avoid_: Bonus XP, top-up (that is joining a troupe below the floor)
+
 **Self-entered XP**:
 XP a player adds to their own character while it has no home troupe, such as for one played elsewhere. The troupe it makes its home accepts or removes it.
 _Avoid_: Self-award, bonus XP
