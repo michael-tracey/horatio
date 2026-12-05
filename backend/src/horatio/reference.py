@@ -966,6 +966,8 @@ class Sheet:
         if rating <= 0:
             return
         key = (category, name)
+        # A merit held for two details counts its pools and switch once (issue #1288).
+        first = key not in self.ratings
         self.ratings[key] = max(self.ratings.get(key, 0), rating)
         if category in FOCUS_CATEGORIES:
             self.focuses.add(name)
@@ -976,7 +978,7 @@ class Sheet:
         elif category in (*POWER_CATEGORIES, "techniques"):
             self.others.append((category, category_name, name))
         properties = rule_set.trait_properties(category, name)
-        if properties:
+        if properties and first:
             self.traits.append((category, name, properties))
         if category == "skills":
             held = self.skills.get((name, detail), (0, None))[0]
