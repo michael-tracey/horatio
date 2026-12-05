@@ -27,8 +27,12 @@ from tests.test_notification_emails import ask, choose, send
 PASSWORD = "s3cret-smtp-pass"
 CLIENT_SECRET = "s3cret-client-secret"
 BOT_TOKEN = "s3cret-bot-token"
-# After anything the tests queue is due.
-LATER = datetime.now(UTC) + timedelta(hours=1)
+
+
+def later() -> datetime:
+    """After anything the test queued is due. Read when called, not on import: a slow
+    run can take longer than the hour (#1272)."""
+    return datetime.now(UTC) + timedelta(hours=1)
 
 
 @pytest.fixture
@@ -136,7 +140,7 @@ def test_from_and_reply_to_go_on_every_email(
     assert custodian.client.post("/site/mail/test").json()["ok"] is True
     choose(custodian, email_troupe_requests=True)
     ask(sign_up(client_for, "asker"))
-    send(session, LATER)
+    send(session, later())
     assert len(mail.sent) == 2
     for sent in mail.sent:
         assert sent["From"] == "The Night Desk <desk@example.org>"
@@ -206,7 +210,7 @@ def test_notification_emails_given_up_show_as_failures(
     choose(custodian, email_troupe_requests=True)
     ask(sign_up(client_for, "asker"))
     mail.fail = smtplib.SMTPResponseException(550, b"no such mailbox")
-    send(session, LATER)
+    send(session, later())
     failures = custodian.client.get("/site/mail").json()["failures"]
     assert len(failures) == 1
     failure = failures[0]

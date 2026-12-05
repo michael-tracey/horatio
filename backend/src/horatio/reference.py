@@ -10,7 +10,9 @@ the higher of Physical and Mental (p. 276).
 Every other skill the character has is an "Other tests" pool (issue #371): a static
 challenge is attribute + skill (p. 272), the attribute being the storyteller's call,
 so each starts with the one the catalogue lists the skill under and carries what a
-switch does to any attribute, for the Play View to change it. Resisting frenzy is
+switch does to any attribute, for the Play View to change it; a switch can change
+an attribute in these alone (Divine Image's +2 Social for mundane challenges, core
+p. 222; issue #1273). Resisting frenzy is
 Mental + Willpower against 10 + Beast traits (p. 302): `frenzy` is its Mental side,
 with what merits and flaws add or count as Beast traits.
 
@@ -122,6 +124,8 @@ POOL_WORDS = {
     "dodge": "Dodge",
     "attack": "attacks",
     "defense": "defences",
+    # A switch's attribute change limited to the Other tests (issue #1273).
+    "skill": "other tests",
     "all": "every pool",
     ALL_BUT_DEFENCE: "every pool but Dodge, initiative and the defences",
 }
@@ -447,7 +451,8 @@ class AttributeChange(BaseModel):
     amount: int = 0
     # The most it counts as: Shape of the Beast's flight form reduces Physical to 3.
     most: int | None = None
-    # attack, defense or one pool's key; None for every pool made on it.
+    # attack, defense, skill (every Other test: Divine Image's +2 Social, issue #1273)
+    # or one pool's key; None for every pool made on it.
     pools: str | None = None
 
 
@@ -1335,9 +1340,11 @@ def _pool(
         if e.pool == "all" or not _applies(e, key) or e.attribute or e.instead_of or e.swap:
             continue
         if e.alternative:
+            # Said with its `when`, if it has one (To Catch A Killer's, #1265).
+            when = f", {e.when}" if e.when else ""
             instead.append(
                 PoolVariant(
-                    when=f"instead, with {e.source}",
+                    when=f"instead, with {e.source}{when}",
                     total=sum(p.value for p in e.alternative),
                     parts=list(e.alternative),
                     instead=True,
@@ -1408,10 +1415,10 @@ def _when_label(when: str) -> str:
 
 def _covers(which: str | None, key: str) -> bool:
     """Whether a switch's attribute change covers a pool: every pool made on the
-    attribute, its attacks or its defences, or one pool."""
+    attribute, its attacks, its defences, the Other tests, or one pool."""
     if which is None:
         return True
-    if which in ("attack", "defense"):
+    if which in ("attack", "defense", "skill"):
         return key.startswith(f"{which}:")
     return key == which
 
@@ -1549,7 +1556,8 @@ def pools(
         for variant in pool.variants:
             variant.when = _when_label(variant.when)
         # Another test's attribute is the storyteller's call, so it carries what a
-        # switch does to any of them, and the Play View counts the one in use.
+        # switch does to any of them, and the Play View counts the one in use: in
+        # every pool, or the Other tests only (Divine Image's Social, issue #1273).
         other = pool.group == "Other tests"
         # The attribute it is made on, and one a swap may use in its place (#1249).
         made_on = {_stands_for(pool.parts[0].label)} if pool.parts else set[str]()
@@ -1558,9 +1566,7 @@ def pools(
                 made_on |= {_stands_for(swap.usual.label), _stands_for(swap.other.label)}
         for switch in switched:
             for change in switch.attributes:
-                if (other and change.pools is None) or (
-                    change.attribute in made_on and _covers(change.pools, pool.key)
-                ):
+                if (other or change.attribute in made_on) and _covers(change.pools, pool.key):
                     pool.switched.append(
                         SwitchedPart(
                             switch=switch.key,
@@ -2355,12 +2361,25 @@ def other_notes(found: Sequence[Effect], shown: Collection[str] = ()) -> list[st
             continue
         if e.pool.startswith("skill:") and not e.instead_of and e.amount:
             when = f" {e.when}" if e.when else ""
+            if e.when in catalogue().switch_keys:
+                # A switch's, or one of its options' (#1265: Moon Bound's phases).
+                when = f" while {e.when.replace('/', ': ')} is on"
             notes.append(
                 f"{e.source}: {_signed(e.amount)} to {e.pool.removeprefix('skill:')}{when}"
             )
         elif e.pool.startswith("skill:") and e.instead_of:
             other = e.pool.removeprefix("skill:")
             notes.append(f"{e.source}: use {other} in place of {', '.join(e.instead_of)}")
+        elif e.pool.startswith("skill:") and e.alternative:
+            # A skill the character hasn't, tested another way (#1265: To Catch A Killer).
+            other = " + ".join(p.label for p in e.alternative)
+            when = f", {e.when}" if e.when else ""
+            notes.append(f"{e.source}: {other} in place of {e.pool.removeprefix('skill:')}{when}")
+        elif e.pool.startswith("skill:") and e.note:
+            notes.append(f"{e.source}: {e.note} ({e.pool.removeprefix('skill:')})")
+        elif e.pool == "all" and e.note:
+            # A reminder with no number (#1265: Knowledge is a Sword).
+            notes.append(f"{e.source}: {e.note}")
         elif e.pool == "all":
             notes.append(f"{e.source}: {_signed(e.amount)} to every pool {e.when or ''}".strip())
         elif e.pool == "frenzy" and (e.note or e.amount):

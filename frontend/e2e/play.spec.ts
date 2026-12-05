@@ -974,6 +974,93 @@ test("Displacement Aura: Dodge with Mental + Stealth, saying so, and Physical + 
   await p.context().setOffline(false);
 });
 
+test("flaws as switches: Flesh of the Corpse's Physical lost a hit at a time, and Amphetamine's -1 Mental for its hour (#1265)", async ({ browser }) => {
+  const { page: p } = await person(browser, "corpse-flesh");
+  // A Gangrel with Flesh of the Corpse (core p. 262) and Addiction (Amphetamine) (p. 259).
+  const id = await builtVampire(p, "Mortimer Vale", "Gangrel", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Protean", 2], ["Animalism", 1], ["Fortitude", 1]],
+    flaws: [["Flesh of the Corpse", 5], ["Addiction (Amphetamine)", 2]],
+  });
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const row = (name: RegExp) => p.getByRole("main").getByRole("listitem").filter({ hasText: name }).first();
+  const physical = row(/^Resisting Physical powers/);
+  const mental = row(/^Resisting Mental powers/);
+  await expect(physical).toBeVisible();
+  const physicalBefore = Number(await physical.locator("strong").first().textContent());
+  const mentalBefore = Number(await mental.locator("strong").first().textContent());
+
+  // Two hits of 2 or more damage so far: 2 Physical lost, in every pool made on it.
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  const drawer = p.getByRole("dialog", { name: "Forms, powers and modifiers" });
+  await drawer.getByLabel("Flesh of the Corpse on").check();
+  const lost = drawer.getByRole("group", { name: "Flesh of the Corpse: qualities" });
+  await lost.getByRole("button", { name: "Physical lost: 2" }).click();
+  await expect(lost).toContainText("Physical lost: 2: -2 Physical");
+
+  // The first hour of the game: -1 Mental.
+  await drawer.getByLabel("Amphetamine: first hour, or after feeding on").check();
+  await drawer.getByRole("button", { name: "Close" }).first().click();
+  await expect(physical.locator("strong").first()).toHaveText(String(physicalBefore - 2));
+  await expect(mental.locator("strong").first()).toHaveText(String(mentalBefore - 1));
+});
+
+test("Divine Image: +2 Social in the Other tests while it's on, not in the defences or powers, offline too (#1273)", async ({ browser }) => {
+  const { page: p } = await person(browser, "divine-countenance");
+  // A Follower of Set elder (Generation 3) with Serpentis 5 and Divine Image (core p. 222): Social 5.
+  const id = await builtVampire(
+    p,
+    "Meritamen",
+    "Followers of Set",
+    { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]], disciplines: [["Obfuscate", 2], ["Presence", 1], ["Serpentis", 1]] },
+    [
+      ["disciplines", "Serpentis", 5],
+      ["elder_disciplines", "Serpentis: Divine Image", 1],
+    ],
+  );
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const others = p.locator("section").filter({ has: p.getByRole("heading", { name: "Other tests" }) });
+  const empathy = others.getByRole("listitem").filter({ hasText: /^Empathy/ });
+  const investigation = others.getByRole("listitem").filter({ hasText: /^Investigation/ });
+  const row = (name: RegExp) => p.getByRole("main").getByRole("listitem").filter({ hasText: name }).first();
+  const resisting = row(/^Resisting Social powers/);
+  const presence = row(/^Presence/);
+  await expect(empathy).toContainText("Social 5 + Empathy 2");
+  await expect(empathy.locator("strong").first()).toHaveText("7");
+  const resistingBefore = await resisting.locator("strong").first().textContent();
+  const presenceBefore = await presence.locator("strong").first().textContent();
+
+  // On, with no signal too, as the phone works the pools out itself.
+  await p.context().setOffline(true);
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  const drawer = p.getByRole("dialog", { name: "Forms, powers and modifiers" });
+  const divine = drawer.getByLabel("Serpentis: Divine Image on");
+  await expect(divine.locator("xpath=..")).toContainText("+2 Social for other tests");
+  await divine.check();
+  await drawer.getByRole("button", { name: "Close" }).first().click();
+  await expect(empathy).toContainText("Social (Divine Image) 7 + Empathy 2");
+  await expect(empathy.locator("strong").first()).toHaveText("9");
+  // A test the storyteller makes on Mental isn't a Social pool, until she names Social.
+  await expect(investigation.locator("strong").first()).toHaveText("4");
+  await others.getByRole("radio", { name: "Social", exact: true }).click();
+  await expect(investigation).toContainText("Social (Divine Image) 7 + Investigation 1");
+  await expect(investigation.locator("strong").first()).toHaveText("8");
+  await others.getByRole("radio", { name: "As listed" }).click();
+  // Resisting a power, and the powers' own pools, are not mundane challenges.
+  await expect(resisting.locator("strong").first()).toHaveText(resistingBefore!);
+  await expect(presence.locator("strong").first()).toHaveText(presenceBefore!);
+  await p.screenshot(shots("play-pools-divine-image"));
+
+  // Off, it's Social 5 again.
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  await drawer.getByLabel("Serpentis: Divine Image on").uncheck();
+  await drawer.getByRole("button", { name: "Close" }).first().click();
+  await expect(empathy.locator("strong").first()).toHaveText("7");
+  await p.context().setOffline(false);
+  await expect(p.getByRole("status")).toHaveText("Saved");
+});
+
 test("Flesh of Marble: two Protective Gear qualities picked each use, each against the attacks it guards (#599)", async ({ browser }) => {
   const { page: p } = await person(browser, "marble-skin");
   // A Gangrel elder (Generation 3) with Protean 5 and Flesh of Marble (Vol. 2 p. 232).

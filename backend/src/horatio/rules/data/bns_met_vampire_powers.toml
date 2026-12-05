@@ -10,7 +10,8 @@
 #   adds to that power.
 # `pools` (on either) changes a pool on the Pools tab while the character has
 #   it: { pool, amount, when?, focus? }. `pool` is initiative, dodge, attack,
-#   attack:<Skill>, defense, defense:<Attribute>, discipline:<Name>, skill:<Name>,
+#   attack:<Skill>, defense, defense:<Attribute>, discipline (every discipline's
+#   pool), discipline:<Name>, skill:<Name>,
 #   frenzy (where `beast` counts that many more Beast traits, or fewer), all (every
 #   pool, only ever a reminder under Also), or all_but_defense: every test pool,
 #   frenzy too, but Dodge, initiative and the defences (the Followers of Set in bright
@@ -24,9 +25,10 @@
 #   Blood"); `focus` limits it to characters with that focus, `unless_focus` to
 #   those without it (for a bonus a focus replaces), and `choice` (see `choices`)
 #   to those who chose that when buying the power. `note` makes it a reminder
-#   under the pool instead of a number (under Also for frenzy), and `alternative`
-#   ("Physical + Survival") names attributes and skills the character may test
-#   with in the pool's place (issue #602). `against` with a switch's `when` makes
+#   under the pool instead of a number (under Also for frenzy, every pool, and a
+#   skill the character hasn't), and `alternative` ("Physical + Survival") names
+#   attributes and skills the character may test with in the pool's place (issue
+#   #602), said with its `when` if it has one. `against` with a switch's `when` makes
 #   it hold only against someone ("your hunted target"): a line of its own under
 #   the pool while the switch is on, not part of its total, with `label` naming
 #   its part ("Accurate") and `qualities = [{ name, play, page, book? }]` the
@@ -50,8 +52,9 @@
 #     (issue #824: Bonecraft's Extra Limbs), back only when it ends (core p. 169);
 #   - `attributes = [{ attribute, amount?, most?, pools?, choice? }]` changes an
 #     attribute in the pools made on it: `amount` is added, `most` is the most it
-#     counts as ("reduced to 3"), and `pools` (attack, defense or one pool's key)
-#     limits it to some pools;
+#     counts as ("reduced to 3"), and `pools` (attack, defense, skill for the
+#     Other tests, or one pool's key) limits it to some pools (issue #1273: Divine
+#     Image's Social, core p. 222);
 #   - `focuses = [Name]`: the character counts as having that focus, so what the
 #     focus adds elsewhere in this file counts too;
 #   - `blood = { per_turn?, most?, extra?, over? }`: more Blood a turn, `most = "half"`
@@ -2288,6 +2291,12 @@ discipline = "Thaumaturgy: Path of Caelestikinesis"
 level = 1
 name = "Perfect Center"
 note = "Always on: you can't get lost, and +3 to challenges about finding or tracking."
+# Vol. 2 p. 154 (#1265): +3 to tracking (Mental + Survival, Vol. 2 Issue 1 p. 110)
+# and against powers that confuse your bearings, such as Mental Maze.
+pools = [
+  { pool = "skill:Survival", note = "+3 to tracking challenges" },
+  { pool = "defense:Mental", note = "+3 against powers that would get you lost, such as Mental Maze" },
+]
 focus = { Perception = "A free retest when you lose such a test." }
 
 [[powers]]
@@ -2401,12 +2410,14 @@ name = "Mytherceria: Steal the Mind"
 cost = { blood = 2 }
 active = { key = "Steal the Mind", page = 217, attributes = [{ attribute = "Mental", amount = 3 }], notes = ["Five minutes; less against a Stock NPC with a lower rating."] }
 
-# Core p. 222: a major transformation; its +2 is to some Social pools only.
+# Core p. 222: a major transformation. Either countenance gives +2 to Social pools
+# for mundane challenges, the Other tests made on Social (issue #1273), and to the
+# Social powers that rely on its emotions, which no pool tells apart: a note.
 [[others]]
 category = "elder_disciplines"
 name = "Serpentis: Divine Image"
 cost = { blood = 3 }
-active = { key = "Divine Image", form = true, page = 222, notes = ["+2 to Social pools for mundane challenges, and to Social powers that rely on attraction (benevolent) or fear (malevolent).", "Ten minutes; you can use weapons."] }
+active = { key = "Divine Image", form = true, page = 222, attributes = [{ attribute = "Social", amount = 2, pools = "skill" }], notes = ["+2 to the pools of Social powers that rely on its emotions: attraction or affection (benevolent: Entrancement, Eyes of the Serpent), or fear (malevolent: Dread Gaze, Majesty).", "Ten minutes; you can use weapons."] }
 
 # Core p. 221: with Baal's Caress, +2 to Melee and 1 more aggravated damage.
 [[others]]
@@ -3085,6 +3096,87 @@ pools = [{ pool = "frenzy", note = "+3 wild card to resist frenzy and degenerati
 category = "techniques"
 name = "Warrior's Bond"
 pools = [{ pool = "initiative", note = "+3 while in Telepathy with someone" }]
+
+# Vol. 2 Issue 1 p. 74 (#1265): while it is on, +2 wild card piercing concealment
+# with Heightened Senses, an Auspex test (core p. 118).
+[[others]]
+category = "techniques"
+name = "Predatory Senses"
+pools = [{ pool = "discipline:Auspex", note = "+2 wild card piercing concealment with Heightened Senses while it is on" }]
+
+# Vol. 2 Issue 1 p. 75 (#1265): each acolyte conditioned to assist gives +1 wild card
+# to blood magic attacks with Occult, up to your Occult dots.
+[[others]]
+category = "techniques"
+name = "Press-Ganged Coven"
+pools = [
+  { pool = "discipline:Thaumaturgy", note = "+1 wild card for each conditioned acolyte assisting, up to your Occult dots" },
+  { pool = "discipline:Necromancy", note = "+1 wild card for each conditioned acolyte assisting, up to your Occult dots" },
+]
+
+# Vol. 2 Issue 1 p. 81 (#1265): while it is on you gain the vehicle's Drive
+# specialization, or with it already +5 wild card to Drive and Streetwise.
+[[others]]
+category = "techniques"
+name = "Stealth Vehicle"
+pools = [
+  { pool = "skill:Drive", note = "+5 wild card while it is on, if you already had the vehicle's Drive specialization" },
+  { pool = "skill:Streetwise", note = "+5 wild card while it is on, if you already had the vehicle's Drive specialization" },
+]
+
+# Vol. 2 p. 89 (#1265): one with the skill in a telepathic link can give the other
+# +3 wild card to a mundane static challenge, never powers or combat.
+[[others]]
+category = "techniques"
+name = "Unlock the Hidden Talent"
+pools = [{ pool = "all", note = "+3 wild card to one mundane static challenge, given to or by your partner in Telepathy; never powers or combat" }]
+
+# Vol. 2 pp. 235-236 (#1265): Scent of the Accused, one of three choices on tasting
+# someone's blood: +5 to track them and +2 wild card against their concealment, for
+# the night. Tracking is Mental + Survival (Vol. 2 Issue 1 p. 110).
+[[others]]
+category = "elder_disciplines"
+name = "Quietus: Revelations of Blood Essence"
+pools = [
+  { pool = "skill:Survival", note = "+5 to track someone whose blood you tasted with Scent of the Accused, for the night" },
+  { pool = "discipline:Auspex", note = "+2 wild card against the supernatural concealment of someone whose blood you tasted with Scent of the Accused" },
+]
+
+# Core p. 259 (#1265): for an hour from the start of the game and from each feeding,
+# -1 to Mental challenges, every pool made on Mental, and to those needing
+# coordination or mental dexterity, the Storyteller's call.
+[[others]]
+category = "flaws"
+name = "Addiction (Amphetamine)"
+active = { key = "Amphetamine", name = "Amphetamine: first hour, or after feeding", page = 259, attributes = [{ attribute = "Mental", amount = -1 }], notes = ["For an hour from the start of the game and from each feeding.", "-1 too to challenges needing coordination or mental dexterity."] }
+
+# Core p. 262 (#1265): each Physical attack doing you 2 or more damage takes 1 more
+# Physical, down to -5, until a full day's rest; healing doesn't bring it back.
+[[others]]
+category = "flaws"
+name = "Flesh of the Corpse"
+active = { key = "Flesh of the Corpse", page = 262, notes = ["Each Physical attack that does you 2 or more damage costs 1 more Physical, to -5.", "Healing doesn't bring it back; a full day's rest does."], picks = { count = 1, options = [
+  { name = "Physical lost", amount = { least = 1, most = 5 }, attributes = [{ attribute = "Physical", amount = -1, scale = true }] },
+] } }
+
+# Vol. 2 p. 55 (#1265): the moon's phase each game gives a focus and +2 wild card to
+# one skill, or at the full moon the Strength focus and 2 Healthy levels.
+[[others]]
+category = "merits"
+name = "Moon Bound"
+active = { key = "Moon Bound", page = 55, book = "Vol. 2", notes = ["Ask the Storyteller the moon's phase before each game and pick it."], picks = { count = 1, options = [
+  { name = "New Moon", focuses = ["Dexterity"] },
+  { name = "Crescent Moon", focuses = ["Wits"] },
+  { name = "Half Moon", focuses = ["Perception"] },
+  { name = "Gibbous Moon", note = "A Social focus of your choice for the game." },
+  { name = "Full Moon", focuses = ["Strength"], health = [{ level = "Healthy", boxes = 2 }], note = "Wounds on the two levels go when the moon changes." },
+] } }
+pools = [
+  { pool = "skill:Stealth", amount = 2, when = "Moon Bound/New Moon" },
+  { pool = "skill:Occult", amount = 2, when = "Moon Bound/Crescent Moon" },
+  { pool = "skill:Awareness", amount = 2, when = "Moon Bound/Half Moon" },
+  { pool = "skill:Leadership", amount = 2, when = "Moon Bound/Gibbous Moon" },
+]
 
 # Vol. 2 Issue 1 pp. 19 and 56: a major transformation, one animal per dot of
 # Celerity, each with its own pools.
