@@ -16,12 +16,13 @@ from sqlalchemy.orm import Session
 from horatio import checkin, xp_range
 from horatio.models import GameXpAward, XpEntry
 from horatio.models import Troupe as TroupeRecord
-from tests.api_helpers import Person, Troupe, sign_up
+from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_character_search import member
 from tests.test_api_checkin import check_in, game, night, past_game, path
 from tests.test_api_downtimes import member_character, my_downtime, new_cycle, open_cycle
 from tests.test_api_xp_awards import given as given_xp
 from tests.test_api_xp_awards import set_ceiling
+from tests.test_api_xp_floor import approve, ask_home, self_enter
 
 TAPERING = [
     {"up_to": 200, "attended": 5, "absentee": 4},
@@ -352,6 +353,50 @@ def test_a_character_at_the_cap_gets_nothing_and_no_entry(troupe: Troupe, sessio
         g["character_name"]: (g["amount"], g["capped"]) for g in night(troupe, tonight)["given"]
     }
     assert given == {"Agnes": (0, 4), "Beatrix": (4, 0)}
+
+
+def test_a_correction_to_self_entered_xp_isnt_earned_in_play(troupe: Troupe) -> None:
+    """Self-entered XP was never earned in play, so a player's own correction to it
+    isn't either (#1278)."""
+    agnes = new_character(troupe, troupe.player)
+    self_enter(troupe.player, agnes, 10)
+    entry = next(
+        e
+        for e in troupe.player.client.get(f"/characters/{agnes}/xp").json()
+        if e["kind"] == "self_entered"
+    )
+    corrected = troupe.player.client.post(
+        f"/characters/{agnes}/xp/{entry['id']}/correction",
+        json={"amount": 6, "reason": "Miscounted"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    assert approve(troupe, ask_home(troupe, agnes)).status_code == 200
+    tonight = game(troupe, timedelta(minutes=-60))
+    assert check_in(troupe.assistant, troupe, tonight, agnes).status_code == 200
+
+    line = night(troupe, tonight)["xp_lines"][0]
+
+    assert (line["earned_xp"], line["month_xp"]) == (0, 0)
+
+
+def test_self_entered_xp_removed_on_joining_leaves_the_monthly_cap_alone(
+    troupe: Troupe,
+) -> None:
+    """Staff removing self-entered XP as a character joins don't make room under the
+    monthly cap (#1278)."""
+    configure(troupe, cap="cap", monthly_xp=10)
+    agnes = new_character(troupe, troupe.player)
+    self_enter(troupe.player, agnes, 25, "Convention")
+    assert approve(troupe, ask_home(troupe, agnes), self_entered="remove").status_code == 200
+    first = game(troupe, timedelta(minutes=-90))
+    check_in(troupe.assistant, troupe, first, agnes)
+    award(troupe, first, amount=8, to_range=False)
+    second = game(troupe, timedelta(minutes=-30))
+    check_in(troupe.assistant, troupe, second, agnes)
+
+    done = award(troupe, second, amount=8, to_range=False)
+
+    assert (done["capped"], done["total"]) == (["Agnes"], 2)
 
 
 # --- absentee games -----------------------------------------------------------------------

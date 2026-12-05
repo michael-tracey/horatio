@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio.models import Character
-from tests.api_helpers import Person, Troupe, finish, new_character
+from tests.api_helpers import Person, Troupe, finish, new_character, sign_up
 from tests.test_api_creation import pick
 from tests.test_api_exceptions import give
 from tests.test_api_renames import other_troupe, visit
@@ -172,6 +172,15 @@ def test_those_who_hold_a_banned_trait_keep_it_flagged(troupe: Troupe) -> None:
         ("Agnes", "Lucky", False),
         ("Bram", "Lucky", False),
     ]
+    # Who holds it is in-game: the custodian reads the troupe's settings with custodian
+    # access off, but not that (#1320).
+    keeper = sign_up(
+        troupe.client_for, "keeper", custodian=True, session=troupe.session, switched_on=False
+    )
+    read = keeper.client.get(f"/troupes/{troupe.id}/book-traits")
+    assert read.status_code == 200, read.text
+    assert [c["name"] for c in read.json()["changes"]] == ["Lucky"]
+    assert read.json()["holders"] == []
     # Other changes to the sheet go on as before.
     assert buy(troupe.player, home, "merits", "Acute Sense", 1).status_code == 200
     # Staff building an NPC may use it: not even flagged.

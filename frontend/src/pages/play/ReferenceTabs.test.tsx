@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PlayReference } from "../../api/types";
-import { PoolRow, SheetTab, Weaknesses } from "./ReferenceTabs";
+import type { PlayReference, PowerSwitch } from "../../api/types";
+import { PoolRow, PoolsTab, SheetTab, Weaknesses } from "./ReferenceTabs";
 
 afterEach(cleanup);
 
@@ -343,5 +343,43 @@ describe("PoolRow", () => {
       </ul>,
     );
     expect(screen.queryByRole("button", { name: /^Throw/ })).toBeNull();
+  });
+});
+
+describe("PoolsTab", () => {
+  it("counts Bonecraft kept with a form under Ravenous Conglomeration, as the Scene does (#1282)", () => {
+    // Physical 6 + Brawl 3, Bonecraft's Tough: 2 kept on with Horrid Form.
+    const tough = { name: "Tough: 2", key: "Bonecraft/Tough: 2", health: [], attributes: [], focuses: [], blood_half: false, blood_per_turn: 0, blood_extra: 0, qualities: [], normal_form_only: null };
+    const bonecraft = { key: "Bonecraft", name: "Bonecraft: remade", on: true, form: false, kept: true, normal_form_only: true, counts_as_form: true, picked: ["Tough: 2"], picks: { options: [tough] } } as unknown as PowerSwitch;
+    const horrid = { key: "Horrid Form", name: "Horrid Form", on: true, form: true, picked: [] } as unknown as PowerSwitch;
+    const brawl = {
+      key: "attack:Brawl",
+      name: "Unarmed attack",
+      group: "Combat",
+      parts: [
+        { label: "Physical", value: 6 },
+        { label: "Brawl", value: 3 },
+      ],
+      total: 9,
+      versus: null,
+      adds_willpower: false,
+      willpower_floor: 0,
+      variants: [],
+      notes: [],
+      switched: [{ switch: "Bonecraft/Tough: 2", label: "Physical (Bonecraft/Tough: 2)", value: -2, attribute: "Physical", most: null, others: [] }],
+      swaps: [],
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
+    const tab = (forms: number) => (
+      <QueryClientProvider client={client}>
+        <PoolsTab reference={{ ...reference, pools: [brawl] }} willpower={0} characterId="c" powers={[bonecraft, horrid]} forms={forms} tap={() => {}} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tab(2));
+    const row = () => screen.getAllByRole("listitem").find((li) => li.textContent?.startsWith("Unarmed attack"))!;
+    expect(row().textContent).toContain("Physical (Bonecraft/Tough: 2) 4 + Brawl 3");
+    // With one form at a time, the form pauses Bonecraft.
+    rerender(tab(1));
+    expect(row().textContent).toContain("Physical 6 + Brawl 3");
   });
 });

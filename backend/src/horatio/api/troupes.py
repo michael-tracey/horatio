@@ -39,6 +39,7 @@ from horatio.permissions import (
     acting_as_custodian,
     open_to,
     require_custodian,
+    require_custodian_upkeep,
     require_troupe_action,
     troupe_roles,
     whos_who_troupes,
@@ -304,7 +305,7 @@ class ArchivedTroupeOut(BaseModel):
     archived_by_name: str | None
     reason: str | None
     lead_name: str
-    # Its characters when it was archived.
+    # Its characters when it was archived; none without custodian access (#1320).
     characters: list[ArchivedCharacter]
     # Something is still to settle: it was archived before archiving settled it.
     unsettled: bool
@@ -507,8 +508,10 @@ def list_troupes(db: DbSession, user: CurrentUser) -> list[TroupeOut]:
 
 @router.get("/archived")
 def list_archived(db: DbSession, user: CurrentUser) -> list[ArchivedTroupeOut]:
-    """The custodian's list of archived troupes, latest first, with what each had."""
-    require_custodian(user)
+    """The custodian's list of archived troupes, latest first: when, by whom and why. The
+    characters each had are its contents, so only with custodian access on (#1320)."""
+    require_custodian_upkeep(user)
+    contents = acting_as_custodian(user)
     troupes = list(
         db.scalars(
             select(Troupe)
@@ -524,7 +527,7 @@ def list_archived(db: DbSession, user: CurrentUser) -> list[ArchivedTroupeOut]:
         actor = db.get(User, event.actor_id) if event and event.actor_id else None
         left = closing.affected(db, troupe)
         characters = []
-        for character, home, gone in closing.at_archiving(db, troupe):
+        for character, home, gone in closing.at_archiving(db, troupe) if contents else []:
             player = db.get_one(User, character.player_id) if character.kind == "pc" else None
             characters.append(
                 ArchivedCharacter(
@@ -556,7 +559,7 @@ def list_archived(db: DbSession, user: CurrentUser) -> list[ArchivedTroupeOut]:
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_troupe(body: NewTroupe, db: DbSession, user: CurrentUser) -> TroupeOut:
     """The custodian sets up a troupe and names its lead storyteller."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     lead = existing_user(db, body.lead_handle)
     troupe = Troupe(
         name=body.name,
@@ -783,7 +786,7 @@ def settle_archived(
     troupe_id: uuid.UUID, body: Reason, db: DbSession, user: CurrentUser
 ) -> ClosingOut:
     """The custodian settles a troupe archived before archiving settled anything."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     troupe = get_troupe(db, troupe_id)
     reason = given_reason(body)
     found = closing.settle_archived(db, user, troupe, reason)
@@ -797,7 +800,7 @@ def reopen_troupe(
     troupe_id: uuid.UUID, body: Reason, db: DbSession, user: CurrentUser
 ) -> TroupeOut:
     """The custodian reopens an archived troupe. Its characters do not come back."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     troupe = get_troupe(db, troupe_id)
     reason = given_reason(body)
     closing.reopen(db, user, troupe, reason)

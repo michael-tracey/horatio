@@ -1,13 +1,13 @@
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, CUSTODIAN_ACCESS_NEEDED, unwrap } from "../api/client";
-import { useCustodianAccess } from "../custodianAccess";
+import { useCustodianAccess, useCustodianOn } from "../custodianAccess";
 import { useDates } from "../dates";
 import { useAction, useMe } from "../hooks";
 import { passkeyProblem } from "../passkeys";
 import { Dialog } from "./Dialog";
-import { Button, ErrorText, Field, Input, Textarea } from "./ui";
+import { Button, Card, ErrorText, Field, Input, Loading, Textarea } from "./ui";
 
 // After the custodian puts the offer away, another refusal doesn't offer it again for a while.
 const QUIET_FOR_MS = 30_000;
@@ -81,6 +81,45 @@ export function CustodianAccess() {
         <SwitchOn onDone={() => setOffered(false)} />
       </Dialog>
     </>
+  );
+}
+
+/** What needs custodian access in a place that also holds the custodian's upkeep, which
+ * doesn't (#1320), such as the Custodian page: it, while custodian access is on; until
+ * then, the offer to switch it on in its place. As a `button` that opens it (the
+ * default); `inline`, as in a dialog; or as a `card` of its own, for a whole tab. */
+export function NeedsAccess({ what, as = "button", children }: { what: string; as?: "button" | "inline" | "card"; children: ReactNode }) {
+  const access = useCustodianAccess();
+  const on = useCustodianOn();
+  const [open, setOpen] = useState(false);
+  if (on) return <>{children}</>;
+  if (access.isPending) return <Loading />;
+  const says = <p className="text-mist">{what} needs custodian access, as it could give you an edge as a player.</p>;
+  if (as === "button") {
+    return (
+      <div className="flex flex-col items-start gap-2 text-sm">
+        {says}
+        <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
+          Switch on custodian access…
+        </Button>
+        <Dialog title="Switch on custodian access" open={open} onClose={() => setOpen(false)}>
+          <SwitchOn onDone={() => setOpen(false)} />
+        </Dialog>
+      </div>
+    );
+  }
+  const inline = (
+    <div className="flex flex-col gap-3 text-sm">
+      {says}
+      <SwitchOn />
+    </div>
+  );
+  return as === "card" ? (
+    <Card title="Switch on custodian access" className="max-w-xl">
+      {inline}
+    </Card>
+  ) : (
+    inline
   );
 }
 

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import or_, select
 
-from horatio import shared_backgrounds
+from horatio import quick_npcs, shared_backgrounds
 from horatio.api.downtimes import staff_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
@@ -239,6 +239,7 @@ def choices(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SharedCho
         .where(
             or_(Character.id.in_(members), Character.owner_troupe_id == troupe_id),
             Character.status != "retired",
+            quick_npcs.listed(),
         )
         .order_by(Character.name)
     )

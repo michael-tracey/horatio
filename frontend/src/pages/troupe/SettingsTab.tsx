@@ -36,9 +36,10 @@ import { useCatalogue } from "../../catalogue";
  * and titles, Blood, diablerie and feeding, names (the troupe's abbreviation, what a clan is called), and its time zone (#1211), each at `settings/<part>`. A feature with a tab of its own keeps the rest of its
  * settings behind that tab's Settings button (#784, #909). Its storytellers change them; the
  * troupe's other running staff read them (assistant storytellers write the setting too). The
- * troupe's rules for traits are on the House rules tab beside it (#782).
+ * troupe's rules for traits are on the House rules tab beside it (#782). The custodian,
+ * not on its `staff`, reads them too with custodian access off (#1320).
  */
-export function SettingsTab({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boolean }) {
+export function SettingsTab({ troupe, canEdit, staff = true }: { troupe: TroupeOut; canEdit: boolean; staff?: boolean }) {
   const base = `/troupes/${troupe.id}`;
   const settings = `${base}/${troupeSettings()}`;
   useLandOnCard();
@@ -121,7 +122,9 @@ export function SettingsTab({ troupe, canEdit }: { troupe: TroupeOut; canEdit: b
               </Anchored>
               {/* Unlike the settings around it, assistant storytellers keep the territories too, as the
                   API lets them: who holds which changes in play, as the Authority proclaims it. */}
-              {troupe.feeding !== "off" && troupe.feeding_territories && (
+              {/* Who holds which is in play, so not for the custodian reading the settings without
+                  custodian access (#1320). */}
+              {staff && troupe.feeding !== "off" && troupe.feeding_territories && (
                 <FeedingTerritories troupeId={troupe.id} canManage={!troupe.archived && (canEdit || troupe.my_role === "assistant_storyteller")} />
               )}
             </Part>
