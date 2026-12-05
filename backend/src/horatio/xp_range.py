@@ -11,10 +11,13 @@ A character built for a troupe starts at its floor, or with the troupe's New
 Character Incentive on (MET: VTM p. 349), at its starting XP and a quarter of the XP a
 character could have earned there by now (the ceiling less the starting XP). One built
 in its player's vault starts at the rule set's starting XP, and its player may add XP
-to it themselves (self-entered). When a character asks to make a troupe its home, its
-XP is set against that troupe's figures: below the floor it is offered a top-up,
-above the ceiling staff are shown how far, and staff accept or remove any
-self-entered XP. Each thing done is its own XP entry, never an edit to an
+to it themselves (self-entered). While it is being built, changing the troupe it is
+built for changes its starting XP to match (horatio.sheets.restart_character, #1255).
+When a character asks to make a troupe its home, its XP is set against that troupe's
+figures: below the floor it is offered a top-up, above the ceiling staff are shown
+how far, and staff accept or remove any self-entered XP. One built for the troupe at
+its New Character Incentive isn't topped up: the troupe starts new characters there,
+not at the floor (#1254). Each thing done is its own XP entry, never an edit to an
 earlier one.
 
 XP awarded to a troupe's characters at once (horatio.api.xp_awards) is capped at the
@@ -36,7 +39,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from horatio import audit
-from horatio.models import Character, DowntimeCycle, Troupe, User, XpEntry, XpRangeEntry
+from horatio.models import (
+    Character,
+    DowntimeCycle,
+    SheetVersion,
+    Troupe,
+    User,
+    XpEntry,
+    XpRangeEntry,
+)
 
 # Entries that change what a character has been given, rather than spend it.
 GIVEN = ("award", "self_entered", "correction", "cap")
@@ -128,6 +139,45 @@ def new_character_xp(troupe: Troupe, found: Figures) -> int:
     New Character Incentive on, its starting XP and a quarter of the XP a character
     could have earned here (p. 349)."""
     return incentive(found).total if troupe.new_character_incentive else found.floor
+
+
+# How a new character's starting XP entries' reasons start (horatio.sheets.start_character).
+STARTING = "Starting experience"
+
+
+def incentive_source(troupe: Troupe) -> str:
+    return f"{troupe.name}'s New Character Incentive"
+
+
+def starting_source(troupe: Troupe) -> str:
+    """Where the starting XP of a character built for the troupe comes from, in words,
+    for its XP entry's reason."""
+    if troupe.new_character_incentive:
+        return incentive_source(troupe)
+    return f"{troupe.name}'s XP floor"
+
+
+def started_at_incentive(db: Session, character: Character, troupe: Troupe) -> bool:
+    """Whether the character was built for the troupe at its New Character Incentive,
+    has never had a home, and the troupe still starts new characters at the Incentive.
+    Its starting entry says so: the last one names the Incentive."""
+    if not troupe.new_character_incentive or character.building_troupe_id != troupe.id:
+        return False
+    accepted = select(SheetVersion.id).where(SheetVersion.character_id == character.id).limit(1)
+    if character.home_troupe_id is not None or db.scalar(accepted) is not None:
+        return False
+    last = db.scalar(
+        select(XpEntry.reason)
+        .where(
+            XpEntry.character_id == character.id,
+            XpEntry.reason.startswith(STARTING, autoescape=True),
+        )
+        .order_by(XpEntry.id.desc())
+        .limit(1)
+    )
+    named = f"{STARTING}: {incentive_source(troupe)}"
+    # As it was made, or as the troupe it is built for changed to this one.
+    return last is not None and (last == named or last.startswith(f"{named}, "))
 
 
 def entries(db: Session, troupe: Troupe) -> list[XpRangeEntry]:
@@ -354,6 +404,8 @@ class Review:
     ceiling: int
     # The player's choice: top up to the floor if below it.
     top_up_asked: bool
+    # Built for the troupe at its New Character Incentive: not topped up to the floor.
+    incentive: bool = False
     # Once decided:
     self_entered_removed: int | None = None
     topped_up: int | None = None
@@ -372,6 +424,7 @@ def review(db: Session, character: Character, troupe: Troupe, top_up_asked: bool
         floor=now.floor,
         ceiling=now.ceiling,
         top_up_asked=top_up_asked,
+        incentive=started_at_incentive(db, character, troupe),
     )
 
 
@@ -402,10 +455,12 @@ class Plan:
 
 def plan(found: Review, decision: Decision) -> Plan:
     """Removing self-entered XP comes first, so the floor and ceiling are measured
-    against what the character keeps."""
+    against what the character keeps. One that started at the troupe's New Character
+    Incentive isn't topped up, whatever is asked: that would undo the Incentive."""
     removed = found.self_entered if decision.self_entered == "remove" else 0
     given = found.given - removed
     top_up = found.top_up_asked if decision.top_up is None else decision.top_up
+    top_up = top_up and not found.incentive
     return Plan(
         self_entered_removed=removed,
         topped_up=found.floor - given if top_up and given < found.floor else 0,

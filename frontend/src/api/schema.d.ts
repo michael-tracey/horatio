@@ -2451,7 +2451,8 @@ export interface paths {
         /**
          * Set Building Troupe
          * @description Build by a troupe's rules (or, with none, the plain rule set) until a home
-         *     troupe accepts the character; then that troupe's rules apply.
+         *     troupe accepts the character; then that troupe's rules apply. While it is in
+         *     creation, its starting XP becomes the new troupe's (horatio.sheets.restart_character).
          */
         put: operations["set_building_troupe_api_characters__character_id__building_troupe_put"];
         post?: never;
@@ -19841,6 +19842,69 @@ export interface components {
             /** Troupe Id */
             troupe_id: string | null;
         };
+        /** BuildingTroupeOut */
+        BuildingTroupeOut: {
+            /** Asking Troupe Id */
+            asking_troupe_id: string | null;
+            /**
+             * Assamite Name
+             * @default Banu Haqim
+             * @enum {string}
+             */
+            assamite_name: "Banu Haqim" | "Assamite";
+            /** Building Troupe Id */
+            building_troupe_id: string | null;
+            /** Clan */
+            clan: string | null;
+            /** Creation Complete */
+            creation_complete: boolean;
+            /** Home Troupe Id */
+            home_troupe_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Left Listed */
+            left_listed: boolean;
+            /** Left Reason */
+            left_reason: string | null;
+            /** Name */
+            name: string;
+            /** Next Rename On */
+            next_rename_on: string | null;
+            /** Npc Form */
+            npc_form: string | null;
+            /** Npc Kind */
+            npc_kind: string | null;
+            /** Npc Kind Name */
+            npc_kind_name: string | null;
+            /** Owner Troupe Id */
+            owner_troupe_id: string | null;
+            /** Picture */
+            picture: string | null;
+            /**
+             * Play View
+             * @default true
+             */
+            play_view: boolean;
+            /**
+             * Player Id
+             * Format: uuid
+             */
+            player_id: string;
+            /** Pronouns */
+            pronouns: string | null;
+            /** Rules Sect */
+            rules_sect?: string | null;
+            /** Splat */
+            splat: string;
+            starting_xp?: components["schemas"]["StartingXpOut"] | null;
+            /** Status */
+            status: string;
+        };
         /** BuiltInPowerOut */
         BuiltInPowerOut: {
             /** Category */
@@ -37089,6 +37153,20 @@ export interface components {
             type: "starting_trait";
         };
         /**
+         * StartingXpOut
+         * @description A character's starting XP, changed with the troupe it is built for.
+         */
+        StartingXpOut: {
+            /** Left */
+            left: number;
+            /** Now */
+            now: number;
+            /** Source */
+            source: string | null;
+            /** Was */
+            was: number;
+        };
+        /**
          * StatBlockOut
          * @description What the book prints for a Stock NPC (MET: VTM p. 490).
          */
@@ -41052,6 +41130,11 @@ export interface components {
             floor: number;
             /** Given */
             given: number;
+            /**
+             * Incentive
+             * @default false
+             */
+            incentive: boolean;
             /** Self Entered */
             self_entered: number;
             /** Self Entered Removed */
@@ -41072,6 +41155,8 @@ export interface components {
             floor: number;
             /** Given */
             given: number;
+            /** Incentive */
+            incentive: boolean;
             /** Self Entered */
             self_entered: number;
         };
@@ -45681,7 +45766,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CharacterOut"];
+                    "application/json": components["schemas"]["BuildingTroupeOut"];
                 };
             };
             /** @description Validation Error */

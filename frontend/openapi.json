@@ -10947,6 +10947,240 @@
         "title": "BuildingTroupe",
         "type": "object"
       },
+      "BuildingTroupeOut": {
+        "properties": {
+          "asking_troupe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asking Troupe Id"
+          },
+          "assamite_name": {
+            "default": "Banu Haqim",
+            "enum": [
+              "Banu Haqim",
+              "Assamite"
+            ],
+            "title": "Assamite Name",
+            "type": "string"
+          },
+          "building_troupe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Troupe Id"
+          },
+          "clan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clan"
+          },
+          "creation_complete": {
+            "title": "Creation Complete",
+            "type": "boolean"
+          },
+          "home_troupe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Troupe Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "left_listed": {
+            "title": "Left Listed",
+            "type": "boolean"
+          },
+          "left_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Reason"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "next_rename_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Rename On"
+          },
+          "npc_form": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Form"
+          },
+          "npc_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind"
+          },
+          "npc_kind_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind Name"
+          },
+          "owner_troupe_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Troupe Id"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "play_view": {
+            "default": true,
+            "title": "Play View",
+            "type": "boolean"
+          },
+          "player_id": {
+            "format": "uuid",
+            "title": "Player Id",
+            "type": "string"
+          },
+          "pronouns": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pronouns"
+          },
+          "rules_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Sect"
+          },
+          "splat": {
+            "title": "Splat",
+            "type": "string"
+          },
+          "starting_xp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartingXpOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "player_id",
+          "splat",
+          "name",
+          "pronouns",
+          "status",
+          "home_troupe_id",
+          "building_troupe_id",
+          "asking_troupe_id",
+          "creation_complete",
+          "kind",
+          "owner_troupe_id",
+          "next_rename_on",
+          "picture",
+          "clan",
+          "npc_kind",
+          "npc_kind_name",
+          "npc_form",
+          "left_reason",
+          "left_listed"
+        ],
+        "title": "BuildingTroupeOut",
+        "type": "object"
+      },
       "BuiltInPowerOut": {
         "properties": {
           "category": {
@@ -55271,6 +55505,42 @@
         "title": "StartingTraitItem",
         "type": "object"
       },
+      "StartingXpOut": {
+        "description": "A character's starting XP, changed with the troupe it is built for.",
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "now": {
+            "title": "Now",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "was": {
+            "title": "Was",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "was",
+          "now",
+          "source",
+          "left"
+        ],
+        "title": "StartingXpOut",
+        "type": "object"
+      },
       "StatBlockOut": {
         "description": "What the book prints for a Stock NPC (MET: VTM p. 490).",
         "properties": {
@@ -65378,6 +65648,11 @@
             "title": "Given",
             "type": "integer"
           },
+          "incentive": {
+            "default": false,
+            "title": "Incentive",
+            "type": "boolean"
+          },
           "self_entered": {
             "title": "Self Entered",
             "type": "integer"
@@ -65434,6 +65709,10 @@
             "title": "Given",
             "type": "integer"
           },
+          "incentive": {
+            "title": "Incentive",
+            "type": "boolean"
+          },
           "self_entered": {
             "title": "Self Entered",
             "type": "integer"
@@ -65443,7 +65722,8 @@
           "given",
           "self_entered",
           "floor",
-          "ceiling"
+          "ceiling",
+          "incentive"
         ],
         "title": "XpStandingOut",
         "type": "object"
@@ -72492,7 +72772,7 @@
     },
     "/api/characters/{character_id}/building-troupe": {
       "put": {
-        "description": "Build by a troupe's rules (or, with none, the plain rule set) until a home\ntroupe accepts the character; then that troupe's rules apply.",
+        "description": "Build by a troupe's rules (or, with none, the plain rule set) until a home\ntroupe accepts the character; then that troupe's rules apply. While it is in\ncreation, its starting XP becomes the new troupe's (horatio.sheets.restart_character).",
         "operationId": "set_building_troupe_api_characters__character_id__building_troupe_put",
         "parameters": [
           {
@@ -72521,7 +72801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CharacterOut"
+                  "$ref": "#/components/schemas/BuildingTroupeOut"
                 }
               }
             },
