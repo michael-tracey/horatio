@@ -51,6 +51,10 @@ from horatio.models import (
 
 # Entries that change what a character has been given, rather than spend it.
 GIVEN = ("award", "self_entered", "correction", "cap")
+# Entries that spend XP, or that a flaw gave XP by: a purchase, or a line of creation. A
+# correction to one (a diablerie taking back a flaw's XP) is spending, not giving, as in
+# horatio.sheets.earned_and_spent (#1279).
+SPENDING = ("purchase", "creation")
 
 
 @dataclass
@@ -285,8 +289,9 @@ def self_entered_entries(db: Session, character: Character) -> list[tuple[XpEntr
 
 
 def given_xp(db: Session, character: Character) -> int:
-    """The XP the character has been given. A correction to a purchase takes back XP a
-    flaw paid (a diablerie removing one does), which was never given, so it is left out."""
+    """The XP the character has been given. A correction to a purchase or a line of
+    creation takes back XP a flaw paid (a diablerie removing one does), which was never
+    given, so it is left out (SPENDING)."""
     return given_of(db, [character.id])[character.id]
 
 
@@ -294,7 +299,7 @@ def given_of(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID,
     """`given_xp` for each character, asked of the database once."""
     if not character_ids:
         return {}
-    purchases = select(XpEntry.id).where(XpEntry.kind == "purchase")
+    spending = select(XpEntry.id).where(XpEntry.kind.in_(SPENDING))
     found = {
         character_id: int(total or 0)
         for character_id, total in db.execute(
@@ -302,7 +307,7 @@ def given_of(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID,
             .where(
                 XpEntry.character_id.in_(character_ids),
                 XpEntry.kind.in_(GIVEN),
-                XpEntry.corrects_id.is_(None) | XpEntry.corrects_id.not_in(purchases),
+                XpEntry.corrects_id.is_(None) | XpEntry.corrects_id.not_in(spending),
             )
             .group_by(XpEntry.character_id)
         )
