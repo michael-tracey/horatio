@@ -26,6 +26,7 @@ from horatio.reference import (
     disciplines,
     effects,
     forms_at_once,
+    frenzy,
     option_switches,
     other_notes,
     other_powers,
@@ -1613,6 +1614,22 @@ def test_initiative_carries_the_other_attribute_for_the_play_view_to_pick_again(
     worked = work_out(rhythm, {})
     social = by_key(pools(rhythm, worked.effects, worked.hurts, worked.switches))["initiative"]
     assert (social.parts[0].label, social.swaps) == ("Social", [])
+
+
+def test_frenzy_counts_mental_as_the_switches_on_change_it() -> None:
+    """Resisting frenzy is Mental + Willpower (core p. 302): Horrid Form's -3 Mental
+    (p. 169) counts there as in Resisting Mental powers (issue #1283). Its -3 Social
+    and Shape of the Beast's Physical don't."""
+    sheet = Sheet(
+        ratings={("attributes", "Physical"): 5, ("attributes", "Mental"): 7},
+        disciplines={"Vicissitude": 4, "Protean": 4},
+    )
+    worked = work_out(sheet, {})
+    resist = frenzy(sheet, worked.effects, worked.switches)
+    assert [(p.switch, p.label, p.value, p.attribute) for p in resist.switched] == [
+        ("Horrid Form", "Mental (Horrid Form)", -3, "Mental")
+    ]
+    assert [(p.label, p.value) for p in resist.parts] == [("Mental", 7)]
 
 
 def test_focuses_azhi_dahaka_gives_count_and_say_where_they_are_from(troupe: Troupe) -> None:

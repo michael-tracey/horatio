@@ -1,4 +1,5 @@
 import type { PlayReference } from "../../api/types";
+import { changed } from "./pools";
 
 type Frenzy = PlayReference["frenzy"];
 /** Resisting frenzy as the reference sends it: a view kept on the phone from before may lack what came later. */
@@ -12,7 +13,8 @@ const signed = (label: string, value: number) => (value < 0 ? `− ${label} ${-v
  * counting the ones a merit, flaw or clan weakness adds or takes away, what makes it
  * harder without counting as Beast traits (the core book's Brujah weakness, p. 45;
  * #1197), and 5 more at Humanity 2 or less (p. 303). What a switch on adds to the pool
- * counts too (the Followers of Set's −2 in bright light, p. 48; #1218). "You: 9 against 14", with the
+ * counts too (the Followers of Set's −2 in bright light, p. 48; #1218), and its change to
+ * Mental, as in the pools (Horrid Form's −3, #1283). "You: 9 against 14", with the
  * working of each side. `counted` is the Beast traits it counts as, for whether a
  * frenzy can come at all.
  */
@@ -23,8 +25,11 @@ export function frenzyNumbers(
   morality: { name: string; value: number } | null,
   on: readonly string[] = [],
 ): { pool: number; against: number; counted: number; poolParts: string; againstParts: string } {
-  const [mental, ...own] = resist.parts;
-  const more = [...own, ...(resist.switched ?? []).filter((p) => on.includes(p.switch))];
+  const [first, ...own] = resist.parts;
+  const switchedOn = (resist.switched ?? []).filter((p) => on.includes(p.switch));
+  // A view kept on the phone from before has no attribute changes.
+  const mental = first && changed(first, switchedOn.filter((p) => p.attribute));
+  const more = [...own, ...switchedOn.filter((p) => !p.attribute)];
   const pool = [mental, ...more].reduce((sum, p) => sum + (p?.value ?? 0), 0) + willpower;
   // Those that hold while a switch is on: Heart of Darkness's removed heart (#822). A view kept on the phone from before has none.
   const switched = (resist.switched_beast ?? []).filter((p) => on.includes(p.switch));

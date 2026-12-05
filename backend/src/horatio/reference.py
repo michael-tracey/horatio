@@ -637,7 +637,8 @@ class Frenzy(BaseModel):
     # (core p. 161). `value` is the Beast traits more, or fewer.
     switched_beast: list[SwitchedPart] = []
     # What a switch adds to the pool while it is on: the Followers of Set's -2 in
-    # bright light (core p. 48).
+    # bright light (core p. 48); or its change to Mental, as in the pools (Horrid
+    # Form's -3, issue #1283).
     switched: list[SwitchedPart] = []
     # What makes resisting harder without counting as Beast traits: the core book's
     # Brujah weakness, 2 (p. 45; issue #1197).
@@ -2296,7 +2297,9 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
     return found
 
 
-def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
+def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = ()) -> Frenzy:
+    """Resisting frenzy's Mental side. `switches` change Mental while on, as they do
+    in the pools (issue #1283: Horrid Form's -3)."""
     switched = sheet.switch_keys
     always = [e for e in found if e.pool == "frenzy" and e.when not in switched]
     # What changes every test pool counts here too (the Followers of Set in bright light).
@@ -2312,9 +2315,23 @@ def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
             ),
         ],
         switched=[
-            SwitchedPart(switch=e.when, label=e.source, value=e.amount)
-            for e in counted
-            if e.amount and e.when is not None and e.when in switched
+            *(
+                SwitchedPart(switch=e.when, label=e.source, value=e.amount)
+                for e in counted
+                if e.amount and e.when is not None and e.when in switched
+            ),
+            *(
+                SwitchedPart(
+                    switch=switch.key,
+                    label=f"Mental ({switch.key})",
+                    value=change.amount,
+                    attribute="Mental",
+                    most=change.most,
+                )
+                for switch in switches
+                for change in switch.attributes
+                if change.attribute == "Mental" and _covers(change.pools, "frenzy")
+            ),
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
         switched_beast=[
@@ -2457,5 +2474,7 @@ def pools_tab(
     found = worked.effects
     made = pools(sheet, found, worked.hurts, [*worked.switches, *foreign])
     return PoolsShown(
-        pools=made, frenzy=frenzy(sheet, found), notes=other_notes(found, {p.key for p in made})
+        pools=made,
+        frenzy=frenzy(sheet, found, [*worked.switches, *foreign]),
+        notes=other_notes(found, {p.key for p in made}),
     )
