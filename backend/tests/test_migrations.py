@@ -1167,3 +1167,83 @@ def test_the_ip_address_migration_moves_addresses_out_of_data_and_back(
         with engine.begin() as connection:
             connection.execute(text("delete from audit_events where id in (:s, :r, :p)"), ids)
             connection.execute(text("delete from server_settings where key = 'audit_log'"))
+
+
+def test_the_incentive_troupe_migration_reads_the_starting_entries(
+    engine: Engine, alembic_config: Config
+) -> None:
+    """Migration 0294 (#1263): a character whose last starting entry names the New
+    Character Incentive of the troupe it is built for started at it; one at the floor,
+    or built for no troupe, didn't."""
+    command.downgrade(alembic_config, "0293")
+    user, troupe = uuid.uuid4(), uuid.uuid4()
+    starting = "Starting experience"
+    incentive = f"{starting}: Ashes's New Character Incentive"
+    built = {
+        "at_it": (troupe, [incentive, "Game"]),
+        "switched_to_it": (troupe, [starting, f"{incentive}, built for it now: 30 → 55 XP"]),
+        "at_the_floor": (troupe, [f"{starting}: Ashes's XP floor"]),
+        "switched_away": (
+            troupe,
+            [incentive, f"{starting}: Ashes's XP floor, built for it now: 55 → 40 XP"],
+        ),
+        "for_no_troupe": (None, [incentive]),
+    }
+    ids = {name: uuid.uuid4() for name in built}
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "insert into users (id, email, display_name, handle)"
+                    " values (:id, 'ash@example.com', 'Ash', 'ash')"
+                ),
+                {"id": user},
+            )
+            connection.execute(
+                text("insert into troupes (id, name, lead_user_id) values (:id, 'Ashes', :lead)"),
+                {"id": troupe, "lead": user},
+            )
+            for name, (building, reasons) in built.items():
+                connection.execute(
+                    text(
+                        "insert into characters (id, player_id, splat, name, building_troupe_id)"
+                        " values (:id, :player, 'vampire', :name, :troupe)"
+                    ),
+                    {"id": ids[name], "player": user, "name": name, "troupe": building},
+                )
+                for reason in reasons:
+                    connection.execute(
+                        text(
+                            "insert into xp_entries (character_id, kind, amount, reason,"
+                            " entered_by) values (:character, 'award', 1, :reason, :by)"
+                        ),
+                        {"character": ids[name], "reason": reason, "by": user},
+                    )
+
+        command.upgrade(alembic_config, "head")
+
+        with engine.connect() as connection:
+            marked = {
+                name: connection.execute(
+                    text("select incentive_troupe_id from characters where id = :id"),
+                    {"id": ids[name]},
+                ).scalar_one()
+                for name in built
+            }
+        assert marked == {
+            "at_it": troupe,
+            "switched_to_it": troupe,
+            "at_the_floor": None,
+            "switched_away": None,
+            "for_no_troupe": None,
+        }
+    finally:
+        command.upgrade(alembic_config, "head")
+        with engine.begin() as connection:
+            for name in built:
+                connection.execute(
+                    text("delete from xp_entries where character_id = :id"), {"id": ids[name]}
+                )
+                connection.execute(text("delete from characters where id = :id"), {"id": ids[name]})
+            connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
+            connection.execute(text("delete from users where id = :id"), {"id": user})

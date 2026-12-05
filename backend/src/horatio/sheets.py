@@ -1953,6 +1953,8 @@ class Starting:
 
     amount: int
     source: str | None
+    # The troupe whose New Character Incentive it is (Character.incentive_troupe_id).
+    incentive_troupe_id: uuid.UUID | None = None
 
     @property
     def reason(self) -> str:
@@ -1965,16 +1967,21 @@ def starting_xp(db: Session, character: Character, troupe: Troupe | None) -> Sta
     XP when it is built in its player's vault."""
     if troupe is not None:
         found = xp_range.figures(db, troupe)
-        return Starting(xp_range.new_character_xp(troupe, found), xp_range.starting_source(troupe))
+        return Starting(
+            xp_range.new_character_xp(troupe, found),
+            xp_range.starting_source(troupe),
+            troupe.id if troupe.new_character_incentive else None,
+        )
     amount = db.scalar(select(RuleSet.starting_xp).where(RuleSet.splat == character.splat))
     return Starting(amount or 0, None)
 
 
 def start_character(db: Session, player: User, character: Character) -> None:
     """Give a new character its starting XP (`starting_xp`), for the troupe it is built
-    for."""
+    for, and keep whether that is the troupe's New Character Incentive."""
     troupe = db.get(Troupe, character.building_troupe_id) if character.building_troupe_id else None
     starting = starting_xp(db, character, troupe)
+    character.incentive_troupe_id = starting.incentive_troupe_id
     if starting.amount:
         db.add(
             XpEntry(
@@ -2026,16 +2033,18 @@ def restart_character(
     )
     was = sum(e.amount for e in started)
     starting = starting_xp(db, character, troupe)
-    if starting.amount == was:
-        return None
     before = xp_balance(db, character)
     left = before + starting.amount - was
-    if left < 0:
+    if starting.amount != was and left < 0:
         raise conflict(
             f"Built for {troupe.name if troupe else 'no troupe'}, {character.name} would start"
             f" with {starting.amount} XP, and {was - before} XP is spent already. Undo some"
             " spends first."
         )
+    # Even at the same figure, it now starts at this troupe's Incentive, or not.
+    character.incentive_troupe_id = starting.incentive_troupe_id
+    if starting.amount == was:
+        return None
     first = next((e for e in started if e.kind == "award"), None)
     source = starting.source or "the rule set's"
     db.add(

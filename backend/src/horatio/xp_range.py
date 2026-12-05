@@ -160,24 +160,17 @@ def starting_source(troupe: Troupe) -> str:
 def started_at_incentive(db: Session, character: Character, troupe: Troupe) -> bool:
     """Whether the character was built for the troupe at its New Character Incentive,
     has never had a home, and the troupe still starts new characters at the Incentive.
-    Its starting entry says so: the last one names the Incentive."""
-    if not troupe.new_character_incentive or character.building_troupe_id != troupe.id:
+    The character keeps which troupe's Incentive it started at (incentive_troupe_id,
+    #1263), so renaming the troupe changes nothing."""
+    if (
+        not troupe.new_character_incentive
+        or character.building_troupe_id != troupe.id
+        or character.incentive_troupe_id != troupe.id
+        or character.home_troupe_id is not None
+    ):
         return False
     accepted = select(SheetVersion.id).where(SheetVersion.character_id == character.id).limit(1)
-    if character.home_troupe_id is not None or db.scalar(accepted) is not None:
-        return False
-    last = db.scalar(
-        select(XpEntry.reason)
-        .where(
-            XpEntry.character_id == character.id,
-            XpEntry.reason.startswith(STARTING, autoescape=True),
-        )
-        .order_by(XpEntry.id.desc())
-        .limit(1)
-    )
-    named = f"{STARTING}: {incentive_source(troupe)}"
-    # As it was made, or as the troupe it is built for changed to this one.
-    return last is not None and (last == named or last.startswith(f"{named}, "))
+    return db.scalar(accepted) is None
 
 
 def entries(db: Session, troupe: Troupe) -> list[XpRangeEntry]:
