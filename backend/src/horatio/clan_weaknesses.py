@@ -38,6 +38,13 @@ shapes of the powers file, read by the Play View's reference (horatio.reference)
 clan's weakness (horatio.rules.feeding), and checks and prices ask for one by name
 (the `weakness` condition and fact: horatio.rules.checks, horatio.rules.splats).
 
+**For a night, none.** Everyone who takes part in the Atra Sacramentum suffers no
+clan weakness until the next sunset (core pp. 438-439). Every Sabbat vampire who
+carries one has the ritus's switch on the Play View (`lifting`), whether or not they
+know the ritus, and while it is on the Play View leaves out everything the
+weaknesses do there (horatio.reference, horatio.play). Checks, prices, feeding and
+blood bonds keep them, as those are between games.
+
 Blood bonds follow the Tremere choice (horatio.bonds, #1145): Volume 2's holds a
 Tremere regnant's vampire thrall at one drink, and the core book's counts a Tremere
 thrall's first drink as two. Each drink keeps the weakness it was recorded under.
@@ -68,6 +75,10 @@ BOOKS: dict[Book, str] = {"vol2": "Volume 2", "core": "Core book"}
 GOLCONDA_SEEKER = ("merits", "Golconda Seeker")
 FREEDOM = "No clan weakness"
 GOLCONDA_HUMANITY = 5
+# The ritus whose switch lifts every clan weakness for the night (core pp. 438-439),
+# and the sect whose vampires have it.
+ATRA_SACRAMENTUM = ("sabbat_rituals", "Atra Sacramentum")
+SABBAT = ("sect", "Sabbat")
 
 
 @dataclass(frozen=True)
@@ -277,6 +288,17 @@ def carried(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[Carried]
         picked = len(each) > 1 and clan_family(name) in rule_set.weakness_books
         found.append(Carried(name, weakness, effects, via, picked))
     return found + theirs
+
+
+def lifting(
+    rule_set: RuleSetData, sheet: Sequence[SheetTrait], found: Sequence[Carried]
+) -> Mapping[str, Any] | None:
+    """The switch that lifts the character's clan weaknesses for the night, as the
+    powers file's `active`: the Atra Sacramentum's, for a Sabbat vampire who carries
+    one (`found`), whether or not they know the ritus (core pp. 438-439)."""
+    if not found or not any((t.category, t.name) == SABBAT and t.rating != 0 for t in sheet):
+        return None
+    return rule_set.trait_properties(*ATRA_SACRAMENTUM).get("lifts_weakness")
 
 
 def lifted(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> bool:

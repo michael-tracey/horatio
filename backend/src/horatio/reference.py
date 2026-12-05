@@ -53,6 +53,9 @@ their `pools`, `active` and `use` are read as an [[others]] entry's, labelled wi
 the weakness ("Brujah weakness"). A frenzy entry's `difficulty` makes resisting
 harder, and its `note` is said in the Frenzy panel. `weaknesses` lists each with
 its line, page, notes and uses, and `feeding_notes` what they say about feeding.
+A Sabbat vampire also has the Atra Sacramentum's switch, which lifts every weakness
+for the night (core pp. 438-439; issue #1218): `without_weakness` is the Pools tab
+and Frenzy as they stand with none, for the Play View to show while it is on.
 """
 
 import re
@@ -66,7 +69,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from horatio.clan_weaknesses import Carried, carried, lifted
+from horatio.clan_weaknesses import ATRA_SACRAMENTUM, Carried, carried, lifted, lifting
 from horatio.rules.model import RuleSetData, SheetTrait
 from horatio.sheets import SheetRow
 
@@ -103,12 +106,18 @@ def tracked(amount: Any) -> str | None:
     return None
 
 
+# Every test pool, frenzy too, but Dodge, initiative and the defences: the Followers
+# of Set in bright light (core p. 48; issue #1218).
+ALL_BUT_DEFENCE = "all_but_defense"
+# The pools it leaves alone, by family.
+NOT_TESTS = ("initiative", "dodge", "defense")
 POOL_WORDS = {
     "initiative": "initiative",
     "dodge": "Dodge",
     "attack": "attacks",
     "defense": "defences",
     "all": "every pool",
+    ALL_BUT_DEFENCE: "every pool but Dodge, initiative and the defences",
 }
 
 
@@ -580,6 +589,12 @@ class Switch(BaseModel):
     # What using costs nothing while it is on, by the name of the discipline or power
     # its Use button is on (issue #849: Quickened Blood's Celerity, core p. 230).
     waives: list[str] = []
+    # A clan weakness's own (the Assamite's tasted vampire blood): gone from the Play
+    # View while the weakness is lifted.
+    weakness: bool = False
+    # While it is on, the character has no clan weakness: the Atra Sacramentum's
+    # (core pp. 438-439; issue #1218).
+    lifts_weakness: bool = False
 
 
 class Frenzy(BaseModel):
@@ -592,6 +607,9 @@ class Frenzy(BaseModel):
     # The same, while a switch is on: Heart of Darkness's removed heart, one fewer
     # (core p. 161). `value` is the Beast traits more, or fewer.
     switched_beast: list[SwitchedPart] = []
+    # What a switch adds to the pool while it is on: the Followers of Set's -2 in
+    # bright light (core p. 48).
+    switched: list[SwitchedPart] = []
     # What makes resisting harder without counting as Beast traits: the core book's
     # Brujah weakness, 2 (p. 45; issue #1197).
     against: list[PoolPart] = []
@@ -619,6 +637,16 @@ class WeaknessLine(BaseModel):
     uses: list[PowerUse] = []
 
 
+class PoolsShown(BaseModel):
+    """The pools, Frenzy and the notes under Also, as the Pools tab shows them: as
+    always, or while the character's clan weaknesses are lifted for the night (the
+    Atra Sacramentum, core pp. 438-439), less everything the weaknesses do."""
+
+    pools: list[TestPool]
+    frenzy: Frenzy
+    notes: list[str]
+
+
 class Reference(BaseModel):
     pools: list[TestPool]
     frenzy: Frenzy
@@ -628,6 +656,9 @@ class Reference(BaseModel):
     weakness_freed_by: str | None = None
     # What its weaknesses say about feeding, for the Feed sheet: "Giovanni weakness: …".
     feeding_notes: list[str] = []
+    # The pools, Frenzy and notes with no clan weakness, for while a switch lifts it
+    # (the Atra Sacramentum); None for a sheet without such a switch.
+    without_weakness: PoolsShown | None = None
     disciplines: list[DisciplinePowers]
     other_powers: list[OtherPower]
     # Modifiers that change no pool shown here: "Hard of Hearing: -2 to Awareness".
@@ -756,6 +787,9 @@ class Sheet:
     weaknesses: list[Carried] = field(default_factory=list[Carried])
     # A Golconda Seeker free of the clan's weakness (core pp. 249-250).
     freed: bool = False
+    # The switch that lifts its weaknesses for the night, as an `active`: the Atra
+    # Sacramentum's, for a Sabbat vampire (horatio.clan_weaknesses.lifting).
+    lifting: Mapping[str, Any] | None = None
 
     def rating(self, category: str, name: str) -> int:
         return self.ratings.get((category, name), 0)
@@ -777,7 +811,9 @@ class Sheet:
         """Every switch's key: the powers file's, and the house merits' and clan
         weaknesses' this sheet has."""
         return catalogue().switch_keys | {
-            a["key"] for e in [*house_entries(self), *weakness_entries(self)] for a in actives(e)
+            a["key"]
+            for e in [*house_entries(self), *weakness_entries(self), *lifting_entries(self)]
+            for a in actives(e)
         }
 
     def with_focus(self, focus: str) -> "Sheet":
@@ -791,6 +827,7 @@ class Sheet:
             skills=self.skills,
             weaknesses=self.weaknesses,
             freed=self.freed,
+            lifting=self.lifting,
         )
 
     @classmethod
@@ -814,6 +851,7 @@ class Sheet:
         """Note the clan weaknesses the character carries (horatio.clan_weaknesses)."""
         self.weaknesses = carried(rule_set, traits)
         self.freed = lifted(rule_set, traits)
+        self.lifting = lifting(rule_set, traits, self.weaknesses)
 
     @classmethod
     def of(cls, traits: Iterable[SheetTrait], rule_set: RuleSetData) -> "Sheet":
@@ -974,6 +1012,14 @@ def weakness_entries(sheet: Sheet) -> list[Mapping[str, Any]]:
 ENTRY_KEYS = ("pools", "active", "use")
 
 
+def lifting_entries(sheet: Sheet) -> list[Mapping[str, Any]]:
+    """The switch that lifts the character's clan weaknesses for the night, as an
+    [[others]] entry named for its ritus, if they have it."""
+    if sheet.lifting is None:
+        return []
+    return [{"name": ATRA_SACRAMENTUM[1], "active": {**sheet.lifting, "lifts_weakness": True}}]
+
+
 def owners(sheet: Sheet) -> Iterable[Owner]:
     """Every entry the character has: its disciplines, the powers it has reached,
     its techniques, elder powers and merits from [[others]], and its house merits
@@ -995,6 +1041,8 @@ def owners(sheet: Sheet) -> Iterable[Owner]:
         yield Owner(entry, entry["name"], entry["name"])
     for entry in weakness_entries(sheet):
         yield Owner(entry, entry["name"], entry["name"], weakness=True)
+    for entry in lifting_entries(sheet):
+        yield Owner(entry, entry["name"], "Sabbat ritus")
 
 
 def _effects(
@@ -1164,6 +1212,8 @@ def _applies(effect: Effect, key: str) -> bool:
     family = key.split(":", 1)[0]
     if effect.pool == family:
         return True
+    if effect.pool == ALL_BUT_DEFENCE:
+        return family not in NOT_TESTS
     if effect.pool.startswith("discipline:") and key.startswith("discipline:"):
         return key.removeprefix("discipline:").startswith(effect.pool.removeprefix("discipline:"))
     # A skill's covers each of its fields: "skill:Crafts" covers "skill:Crafts:Painting".
@@ -1431,7 +1481,10 @@ def _page(entry: Mapping[str, Any]) -> str:
     if "reference" in entry:
         return entry["reference"]
     book = entry.get("book", BOOK)
-    return f"p. {entry['page']}" if book == BOOK else f"{book}, p. {entry['page']}"
+    page = entry["page"]
+    # A range of pages: "pp. 438-439".
+    p = "pp." if "-" in str(page) else "p."
+    return f"{p} {page}" if book == BOOK else f"{book}, {p} {page}"
 
 
 def _pool_words(pool: str) -> str:
@@ -1579,6 +1632,8 @@ def _switch(owner: Owner, active: Mapping[str, Any], sheet: Sheet, every: bool =
         ],
         waives=list(active.get("waives", [])),
         target=active.get("target") or active.get("picks", {}).get("target", "self"),
+        weakness=owner.weakness,
+        lifts_weakness=active.get("lifts_weakness", False),
     )
 
 
@@ -2130,10 +2185,22 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
 def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
     switched = sheet.switch_keys
     always = [e for e in found if e.pool == "frenzy" and e.when not in switched]
+    # What changes every test pool counts here too (the Followers of Set in bright light).
+    counted = [e for e in found if e.pool == "frenzy" or (e.pool == ALL_BUT_DEFENCE and not e.note)]
     return Frenzy(
         parts=[
             PoolPart(label="Mental", value=sheet.rating("attributes", "Mental")),
             *(PoolPart(label=e.source, value=e.amount) for e in always if e.amount),
+            *(
+                PoolPart(label=e.source, value=e.amount)
+                for e in counted
+                if e.pool == ALL_BUT_DEFENCE and e.when is None and e.amount
+            ),
+        ],
+        switched=[
+            SwitchedPart(switch=e.when, label=e.source, value=e.amount)
+            for e in counted
+            if e.amount and e.when is not None and e.when in switched
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
         switched_beast=[
@@ -2232,17 +2299,34 @@ def reference(
     character's power left on this one (issue #823): what they do to its attributes
     counts in its pools while on, though it hasn't the power."""
     sheet = Sheet.read(rows, rule_set)
-    worked = work_out(sheet, technique_bases(rule_set))
-    found = worked.effects
-    made = pools(sheet, found, worked.hurts, [*worked.switches, *foreign])
+    bases = technique_bases(rule_set)
+    shown = pools_tab(sheet, bases, foreign)
     return Reference(
-        pools=made,
-        frenzy=frenzy(sheet, found),
+        pools=shown.pools,
+        frenzy=shown.frenzy,
         weaknesses=weakness_lines(sheet),
         weakness_freed_by="Golconda Seeker" if sheet.freed else None,
         feeding_notes=feeding_notes(sheet),
+        without_weakness=(
+            pools_tab(replace(sheet, weaknesses=[]), bases, foreign)
+            if sheet.lifting is not None
+            else None
+        ),
         disciplines=disciplines(sheet),
         other_powers=other_powers(sheet, rule_set),
-        notes=other_notes(found, {p.key for p in made}),
+        notes=shown.notes,
         blood_per_turn=blood_per_turn,
+    )
+
+
+def pools_tab(
+    sheet: Sheet, bases: Mapping[str, set[str]], foreign: Sequence[Switch] = ()
+) -> PoolsShown:
+    """The pools, Frenzy and the notes under Also, worked out from the sheet. Given
+    the sheet less its weaknesses, what shows while they are lifted."""
+    worked = work_out(sheet, bases)
+    found = worked.effects
+    made = pools(sheet, found, worked.hurts, [*worked.switches, *foreign])
+    return PoolsShown(
+        pools=made, frenzy=frenzy(sheet, found), notes=other_notes(found, {p.key for p in made})
     )

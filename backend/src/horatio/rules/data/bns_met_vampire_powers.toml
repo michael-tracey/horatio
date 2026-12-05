@@ -10,8 +10,11 @@
 #   adds to that power.
 # `pools` (on either) changes a pool on the Pools tab while the character has
 #   it: { pool, amount, when?, focus? }. `pool` is initiative, dodge, attack,
-#   attack:<Skill>, defense, defense:<Attribute>, discipline:<Name>, skill:<Name>
-#   or frenzy (where `beast` counts that many more Beast traits, or fewer); `amount`
+#   attack:<Skill>, defense, defense:<Attribute>, discipline:<Name>, skill:<Name>,
+#   frenzy (where `beast` counts that many more Beast traits, or fewer), all (every
+#   pool, only ever a reminder under Also), or all_but_defense: every test pool,
+#   frenzy too, but Dodge, initiative and the defences (the Followers of Set in bright
+#   light, core p. 48); `amount`
 #   is a number, "powers:<Discipline>" for how many powers of it the character
 #   has, "rating:<category>/<Name>", "morality_less_beast" for current Morality
 #   minus current Beast traits, or "derangements" for current Derangement traits,
@@ -96,8 +99,8 @@
 #   pauses what it does while a form is on (core pp. 168-169: Vicissitude changes
 #   don't carry into a transformed shape). `counts_as_form = true` makes it take one
 #   of the forms Ravenous Conglomeration allows at once while it is kept (Vol. 2
-#   p. 249). A frenzy `pools` entry with a switch's `when` counts its `beast` only
-#   while that switch is on.
+#   p. 249). A frenzy `pools` entry with a switch's `when` counts its `beast` and
+#   `amount` only while that switch is on.
 # `notes` (on a discipline, power or [[others]] entry): what it adds to another
 #   entry's switch while the character has it (issue #601), shown with that switch
 #   under its own name and page: [{ when, note, page, book?, focus?, choice? }],

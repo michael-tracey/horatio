@@ -229,6 +229,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // A game's XP for everyone at once, starting at the troupe's usual 8, under Games.
   await troupeTab(lead.page, "Award XP");
   await expect(lead.page.getByLabel("XP for Agnes", { exact: true })).toHaveValue("8");
+  // Nothing has added to Court of Ash's floor and ceiling yet, so nothing is capped (#1236).
+  await expect(lead.page.getByText("This troupe has set no XP ceiling, so nothing is capped.", { exact: false })).toBeVisible();
   await lead.page.getByRole("button", { name: "More XP for Agnes" }).click();
   await lead.page.getByLabel("Note everyone gets").fill("Game, 18 October");
   await lead.page.getByRole("button", { name: "Award…" }).click();

@@ -29,6 +29,8 @@ const power = (over: Partial<PowerSwitch>): PowerSwitch => ({
   counts_as_form: false,
   disciplines: [],
   waives: [],
+  weakness: false,
+  lifts_weakness: false,
   option_picks: [],
   paused: false,
   foreign: false,

@@ -2657,6 +2657,10 @@
             "title": "Character Name",
             "type": "string"
           },
+          "given": {
+            "title": "Given",
+            "type": "integer"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
@@ -2665,13 +2669,25 @@
         "required": [
           "character_id",
           "character_name",
-          "player_name"
+          "player_name",
+          "given"
         ],
         "title": "AwardableCharacter",
         "type": "object"
       },
       "AwardsOut": {
         "properties": {
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "characters": {
             "items": {
               "$ref": "#/components/schemas/AwardableCharacter"
@@ -2686,7 +2702,8 @@
         },
         "required": [
           "session_xp",
-          "characters"
+          "characters",
+          "ceiling"
         ],
         "title": "AwardsOut",
         "type": "object"
@@ -11040,8 +11057,30 @@
       },
       "BulkAwarded": {
         "properties": {
+          "ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ceiling"
+          },
           "characters": {
             "title": "Characters",
+            "type": "integer"
+          },
+          "held": {
+            "items": {
+              "$ref": "#/components/schemas/HeldBack"
+            },
+            "title": "Held",
+            "type": "array"
+          },
+          "held_back": {
+            "title": "Held Back",
             "type": "integer"
           },
           "total": {
@@ -11051,7 +11090,10 @@
         },
         "required": [
           "characters",
-          "total"
+          "total",
+          "ceiling",
+          "held_back",
+          "held"
         ],
         "title": "BulkAwarded",
         "type": "object"
@@ -24777,6 +24819,14 @@
             "title": "Parts",
             "type": "array"
           },
+          "switched": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SwitchedPart"
+            },
+            "title": "Switched",
+            "type": "array"
+          },
           "switched_beast": {
             "default": [],
             "items": {
@@ -26416,6 +26466,35 @@
           "boxes"
         ],
         "title": "HealthLevel",
+        "type": "object"
+      },
+      "HeldBack": {
+        "properties": {
+          "asked": {
+            "title": "Asked",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "asked",
+          "held_back"
+        ],
+        "title": "HeldBack",
         "type": "object"
       },
       "HeldLocationNameOut": {
@@ -40764,6 +40843,16 @@
             },
             "title": "Weaknesses",
             "type": "array"
+          },
+          "without_weakness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolsShown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -42613,6 +42702,35 @@
         "title": "PoolVariant",
         "type": "object"
       },
+      "PoolsShown": {
+        "description": "The pools, Frenzy and the notes under Also, as the Pools tab shows them: as\nalways, or while the character's clan weaknesses are lifted for the night (the\nAtra Sacramentum, core pp. 438-439), less everything the weaknesses do.",
+        "properties": {
+          "frenzy": {
+            "$ref": "#/components/schemas/Frenzy"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/TestPool"
+            },
+            "title": "Pools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pools",
+          "frenzy",
+          "notes"
+        ],
+        "title": "PoolsShown",
+        "type": "object"
+      },
       "PostIn": {
         "properties": {
           "agency_id": {
@@ -43155,6 +43273,11 @@
             "title": "Key",
             "type": "string"
           },
+          "lifts_weakness": {
+            "default": false,
+            "title": "Lifts Weakness",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -43276,6 +43399,11 @@
             },
             "title": "Waives",
             "type": "array"
+          },
+          "weakness": {
+            "default": false,
+            "title": "Weakness",
+            "type": "boolean"
           }
         },
         "required": [
@@ -110510,7 +110638,7 @@
         ]
       },
       "post": {
-        "description": "Each character an ordinary award entry, all together or none at all.",
+        "description": "Each character an ordinary award entry, all together or none at all, each held\nto the ceiling.",
         "operationId": "award_all_api_troupes__troupe_id__xp_awards_post",
         "parameters": [
           {

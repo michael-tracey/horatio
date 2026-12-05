@@ -14842,7 +14842,8 @@ export interface paths {
         put?: never;
         /**
          * Award All
-         * @description Each character an ordinary award entry, all together or none at all.
+         * @description Each character an ordinary award entry, all together or none at all, each held
+         *     to the ceiling.
          */
         post: operations["award_all_api_troupes__troupe_id__xp_awards_post"];
         delete?: never;
@@ -16607,11 +16608,15 @@ export interface components {
             character_id: string;
             /** Character Name */
             character_name: string;
+            /** Given */
+            given: number;
             /** Player Name */
             player_name: string;
         };
         /** AwardsOut */
         AwardsOut: {
+            /** Ceiling */
+            ceiling: number | null;
             /** Characters */
             characters: components["schemas"]["AwardableCharacter"][];
             /** Session Xp */
@@ -19805,8 +19810,14 @@ export interface components {
         };
         /** BulkAwarded */
         BulkAwarded: {
+            /** Ceiling */
+            ceiling: number | null;
             /** Characters */
             characters: number;
+            /** Held */
+            held: components["schemas"]["HeldBack"][];
+            /** Held Back */
+            held_back: number;
             /** Total */
             total: number;
         };
@@ -24920,6 +24931,11 @@ export interface components {
             /** Parts */
             parts: components["schemas"]["PoolPart"][];
             /**
+             * Switched
+             * @default []
+             */
+            switched: components["schemas"]["SwitchedPart"][];
+            /**
              * Switched Beast
              * @default []
              */
@@ -25615,6 +25631,20 @@ export interface components {
             boxes: number;
             /** Name */
             name: string;
+        };
+        /** HeldBack */
+        HeldBack: {
+            /** Asked */
+            asked: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Held Back */
+            held_back: number;
         };
         /** HeldLocationNameOut */
         HeldLocationNameOut: {
@@ -31388,6 +31418,7 @@ export interface components {
              * @default []
              */
             weaknesses: components["schemas"]["WeaknessLine"][];
+            without_weakness?: components["schemas"]["PoolsShown"] | null;
         };
         /**
          * PlayReportOut
@@ -32112,6 +32143,19 @@ export interface components {
             /** When */
             when: string;
         };
+        /**
+         * PoolsShown
+         * @description The pools, Frenzy and the notes under Also, as the Pools tab shows them: as
+         *     always, or while the character's clan weaknesses are lifted for the night (the
+         *     Atra Sacramentum, core pp. 438-439), less everything the weaknesses do.
+         */
+        PoolsShown: {
+            frenzy: components["schemas"]["Frenzy"];
+            /** Notes */
+            notes: string[];
+            /** Pools */
+            pools: components["schemas"]["TestPool"][];
+        };
         /** PostIn */
         PostIn: {
             /** Agency Id */
@@ -32350,6 +32394,11 @@ export interface components {
             kept: boolean;
             /** Key */
             key: string;
+            /**
+             * Lifts Weakness
+             * @default false
+             */
+            lifts_weakness: boolean;
             /** Name */
             name: string;
             /**
@@ -32414,6 +32463,11 @@ export interface components {
              * @default []
              */
             waives: string[];
+            /**
+             * Weakness
+             * @default false
+             */
+            weakness: boolean;
         };
         /**
          * PowerUse

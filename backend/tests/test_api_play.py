@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from horatio import play
 from horatio.rules.files import DATA_DIR, load_rule_set
 from tests.api_helpers import Person, Troupe, new_character
+from tests.test_api_sect_status import choose
 from tests.test_api_sheets import buy, make_home_troupe_member
 
 T0 = datetime(2026, 10, 17, 20, 0, tzinfo=UTC)
@@ -472,6 +473,31 @@ def test_a_malkavian_always_has_one_derangement_trait(troupe: Troupe, session: S
     state = send(troupe.player, lucie, tap("derangements", -3, at=5, note="Severe response"))
     assert state["derangements"]["value"] == 1
     assert texts(state)[0] == "Derangement traits 3 → 1"
+
+
+def test_the_atra_sacramentum_lifts_the_malkavian_derangement_trait(
+    troupe: Troupe, session: Session
+) -> None:
+    """With no clan weakness until sunset (core pp. 438-439; #1218), a Sabbat
+    Malkavian can go below her lasting Derangement trait. It comes back when the
+    switch goes off, and with the next game."""
+    mira = new_character(troupe, troupe.player, "Mira", clan="Malkavian")
+    choose(troupe.player, mira, "sect", "Sabbat")
+    make_home_troupe_member(session, troupe, mira)
+    atra = "power:Atra Sacramentum"
+    assert send(troupe.player, mira, tap("derangements", -1))["derangements"]["value"] == 1
+    state = send(troupe.player, mira, tap(atra, 1, at=1), tap("derangements", -1, at=2))
+    assert state["derangements"]["value"] == 0
+    assert state["derangements"]["least"] == 1
+    assert send(troupe.player, mira, tap(atra, -1, at=3))["derangements"]["value"] == 1
+    # Lifted again and left at none: the next game starts with it back.
+    send(troupe.player, mira, tap(atra, 1, at=4), tap("derangements", -1, at=5))
+    assert reset(troupe.player, mira)["derangements"]["value"] == 1
+    # Marked from none while lifted, the game left 1, and so starts the next.
+    send(troupe.player, mira, tap(atra, 1, at=10), tap("derangements", -1, at=11))
+    state = send(troupe.player, mira, tap("derangements", 1, at=12))
+    assert state["derangements"]["value"] == 1
+    assert reset(troupe.player, mira)["derangements"]["value"] == 1
 
 
 def test_only_the_derangement_flaw_shows_of_itself(troupe: Troupe, session: Session) -> None:
