@@ -5,15 +5,15 @@ sees of the other is only what its sect and its Leadership allow."""
 
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from horatio import play_others, play_status, sheets
 from horatio.api.sect_status import EndingOut, ending_out
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import User
-from horatio.permissions import visible_character
+from horatio.models import Character, User
+from horatio.permissions import sees_home_court, visible_character
 
 router = APIRouter(tags=["play"])
 
@@ -119,15 +119,28 @@ def status_out(
     )
 
 
+def court_seen(db: Session, user: User, character: Character) -> Character:
+    """The character, if `user` sees the others at its game, its home troupe's: its
+    player and the home troupe's staff do, not the staff of a troupe it visits (#1289).
+    Else 404, as for one not at the game."""
+    if not sees_home_court(db, user, character):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character at this game.")
+    return character
+
+
 def viewer_of(db: Session, user: User, character_id: uuid.UUID) -> play_others.Viewer:
-    return play_others.viewing(db, visible_character(db, user, character_id))
+    character = visible_character(db, user, character_id)
+    return play_others.viewing(db, court_seen(db, user, character))
 
 
 @router.get("/characters/{character_id}/play/others")
 def list_others(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[OtherOut]:
-    """The others at the character's game: its troupe's PCs and titled NPCs."""
-    viewer = viewer_of(db, user, character_id)
-    return [other_out(o) for o in play_others.others(db, viewer)]
+    """The others at the character's game: its troupe's PCs and titled NPCs. None for
+    the staff of a troupe it visits (#1289)."""
+    character = visible_character(db, user, character_id)
+    if not sees_home_court(db, user, character):
+        return []
+    return [other_out(o) for o in play_others.others(db, play_others.viewing(db, character))]
 
 
 @router.get("/characters/{character_id}/play/others/{other_id}")
@@ -145,7 +158,8 @@ def learn_status(
 ) -> OtherStatusOut:
     """Spend a Leadership use for the game to learn a fleeting status's patron, where
     it was earned and the story (MET: VTM p. 310)."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    court_seen(db, user, visible_character(db, user, character_id))
+    character = sheets.lock_character(db, character_id)
     viewer = play_others.viewing(db, character)
     other = play_others.other(db, viewer, other_id)
     play_others.learn(db, user, viewer, other, body.key, body.id)
