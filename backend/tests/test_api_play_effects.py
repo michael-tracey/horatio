@@ -214,6 +214,7 @@ def test_resisting_frenzy_counts_one_fewer_beast_trait_while_the_heart_is_out(
             "attribute": None,
             "most": None,
             "others": [],
+            "needs": None,
         }
     ]
 
