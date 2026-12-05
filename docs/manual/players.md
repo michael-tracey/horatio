@@ -377,7 +377,7 @@ An action only for one thing, such as a Science action, says so on its question:
 
 The questions follow. A question marked with a red asterisk must be answered.
 
-![The downtime form: the Feeding section, an action, and on the right the cycle's due date and the actions left](images/players/downtime.png)
+![The downtime form: the Feeding section, a Feed and an Investigate action, and on the right the cycle's due date and the actions left](images/players/downtime.png)
 
 ### Feeding
 
@@ -473,7 +473,7 @@ The card says when the downtime is **Due** and when it is **Accepted until** (th
 
 When the storytellers deliver the cycle's results, the **Results** tab shows how many are new, and the Characters page says **New results**. Each cycle's results are under its name and date, newest first and open: each answer sits under the action it answers. If the storytellers gave your character equipment with an answer, it says **You received**, and the item, or its new quality, is on the Equipment tab. Older cycles fold away. A cycle re-delivered after a change says **Updated**. Your troupe may also send results by email or Discord.
 
-![The Results tab: a cycle's results, with the storytellers' answer under the action](images/players/results.png)
+![The Results tab: a cycle's results, with the storytellers' answer under each action](images/players/results.png)
 
 A result can also change a background for a while. Two actions of Crafts (making something and selling it) raise Resources by 1, and two of Performance raise Fame by 1, until the troupe's next cycle opens. Overtaxed Resources are 2 lower for six games or three months, whichever is later, and three actions spent recovering halve that. The sheet's **Backgrounds changed for now** card and the Play View's Sheet tab show it, such as "Resources 3 (+1 this month, Crafts)".
 
