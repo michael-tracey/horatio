@@ -383,7 +383,7 @@ function PlayShell({
             <BackLink label={name ?? "The character"} to={`/characters/${characterId}`} />
           )}
           {/* On a narrow phone with taps waiting, the pill drops below the buttons rather than off the screen. */}
-          <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <span className="flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <AwakeSwitch awake={awake} />
             {undo}
             <SyncStatus sync={sync} asOf />
@@ -412,7 +412,7 @@ export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
       aria-label="Keep the screen on"
       onClick={() => awake.set(!awake.on)}
       className={cx(
-        "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap",
+        "inline-flex min-h-10 items-center gap-1 rounded-full border px-2 text-xs whitespace-nowrap sm:gap-1.5 sm:px-2.5",
         awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist",
       )}
     >
@@ -532,7 +532,7 @@ export function SyncStatus({ sync, asOf = false }: { sync: Sync; asOf?: boolean 
     <span role="status" className="flex flex-col items-end gap-1 text-right">
       <span
         className={cx(
-          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap",
+          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap sm:gap-1.5 sm:px-2.5",
           !sync.online ? "border-blood text-blood-bright" : sync.waiting ? "border-gold/50 text-gold" : "border-ash text-mist",
         )}
       >

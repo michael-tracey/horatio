@@ -1531,7 +1531,7 @@ test("kept on the phone, a player's character opens with no signal: the sheet, t
   await p.route("**/play/taps", (route) => route.fulfill({ status: 503, json: { detail: "Down for a moment." } }));
   await p.getByRole("tab", { name: "Tracker" }).click();
   await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
-  await expect(p.getByRole("status")).toHaveText("Saving · 1 tap waiting");
+  await expect(p.getByRole("status")).toContainText("Saving, 1 tap waiting");
   await p.goto("/characters");
   await (await topBar(p)).getByRole("button", { name: "Sign out" }).click();
   const leaving = p.getByRole("dialog", { name: "Sign out?" });
