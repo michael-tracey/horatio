@@ -5,7 +5,8 @@ Pools follow MET: VTM (pp. 271-275): an attack or a static challenge is
 attribute + skill; Physical defence is Physical + Dodge; Mental and Social
 defence is the attribute + current Willpower, which the Play View's tracker
 holds, so those pools are sent without it and the page adds it. Initiative is
-the higher of Physical and Mental (p. 276).
+the higher of Physical and Mental (p. 276), with the other as a swap, so the Play
+View takes the higher again with the switches on (issue #1281).
 
 Every other skill the character has is an "Other tests" pool (issue #371): a static
 challenge is attribute + skill (p. 272), the attribute being the storyteller's call,
@@ -147,6 +148,12 @@ class SwitchedPart(BaseModel):
     # and it counts as no more than `most`.
     attribute: str | None = None
     most: int | None = None
+    # Other switches it holds while any of them is on, counted once with `switch`:
+    # the Strength focus from Horrid Form or the full moon (issue #1284).
+    others: list[str] = []
+    # A switch that must be on as well: Celerity, for its +2 Dodge with the
+    # Dexterity focus Moon Bound's new moon gives (issue #1286).
+    needs: str | None = None
 
 
 class SwitchedDamage(BaseModel):
@@ -157,6 +164,10 @@ class SwitchedDamage(BaseModel):
     amount: int = 0
     exceptional: int = 0
     type: Literal["normal", "aggravated"] = "normal"
+    # Other switches it holds while any of them is on, as SwitchedPart's (#1284).
+    others: list[str] = []
+    # A switch that must be on as well, as SwitchedPart's (#1286).
+    needs: str | None = None
 
 
 class Damage(BaseModel):
@@ -636,7 +647,8 @@ class Frenzy(BaseModel):
     # (core p. 161). `value` is the Beast traits more, or fewer.
     switched_beast: list[SwitchedPart] = []
     # What a switch adds to the pool while it is on: the Followers of Set's -2 in
-    # bright light (core p. 48).
+    # bright light (core p. 48); or its change to Mental, as in the pools (Horrid
+    # Form's -3, issue #1283).
     switched: list[SwitchedPart] = []
     # What makes resisting harder without counting as Beast traits: the core book's
     # Brujah weakness, 2 (p. 45; issue #1197).
@@ -812,6 +824,11 @@ class Effect:
     swap: tuple[tuple[str, PoolPart], ...] = ()
     # A switch that rules the swap out while it is on (Grappled).
     unless: str | None = None
+    # Other switches it holds while on, besides `when`: each gives the focus it
+    # needs (issue #1284).
+    others: tuple[str, ...] = ()
+    # A switch that must be on as well as `when` (issue #1286).
+    needs: str | None = None
 
 
 @dataclass
@@ -826,6 +843,9 @@ class DamageEffect:
     when: str | None = None
     note: str | None = None
     focus: str | None = None
+    # As Effect's (#1284, #1286).
+    others: tuple[str, ...] = ()
+    needs: str | None = None
 
 
 @dataclass
@@ -946,6 +966,8 @@ class Sheet:
         if rating <= 0:
             return
         key = (category, name)
+        # A merit held for two details counts its pools and switch once (issue #1288).
+        first = key not in self.ratings
         self.ratings[key] = max(self.ratings.get(key, 0), rating)
         if category in FOCUS_CATEGORIES:
             self.focuses.add(name)
@@ -956,7 +978,7 @@ class Sheet:
         elif category in (*POWER_CATEGORIES, "techniques"):
             self.others.append((category, category_name, name))
         properties = rule_set.trait_properties(category, name)
-        if properties:
+        if properties and first:
             self.traits.append((category, name, properties))
         if category == "skills":
             held = self.skills.get((name, detail), (0, None))[0]
@@ -1226,6 +1248,8 @@ def damage(
                     amount=e.amount,
                     exceptional=e.exceptional,
                     type=e.type,
+                    others=list(e.others),
+                    needs=e.needs,
                 )
             )
             continue
@@ -1365,7 +1389,15 @@ def _pool(
             variant.qualities += [q for q in e.qualities if q not in variant.qualities]
         elif e.when in keys:
             if e.amount:
-                switched.append(SwitchedPart(switch=e.when, label=e.source, value=e.amount))
+                switched.append(
+                    SwitchedPart(
+                        switch=e.when,
+                        label=e.source,
+                        value=e.amount,
+                        others=list(e.others),
+                        needs=e.needs,
+                    )
+                )
         elif e.when and e.tracks:
             # A variant of its own, though it adds no number here.
             variants.setdefault(e.when, [])
@@ -1450,10 +1482,16 @@ def pools(
 
     keys = sheet.switch_keys
     out: list[TestPool] = []
-    initiative_attr = next(
-        (e.attribute for e in found if e.pool == "initiative" and e.attribute), None
-    ) or ("Mental" if attrs["Mental"] > attrs["Physical"] else "Physical")
-    out.append(_pool("initiative", "Initiative", "Combat", [attr(initiative_attr)], found, keys))
+    named = next((e.attribute for e in found if e.pool == "initiative" and e.attribute), None)
+    higher, lower = (
+        ("Mental", "Physical") if attrs["Mental"] > attrs["Physical"] else ("Physical", "Mental")
+    )
+    initiative = _pool("initiative", "Initiative", "Combat", [attr(named or higher)], found, keys)
+    if not named:
+        # The higher of the two as the switches on change them (issue #1281): Horrid
+        # Form's -3 Mental leaves Physical the higher.
+        initiative.swaps.insert(0, PoolSwap(part=0, usual=attr(higher), other=attr(lower)))
+    out.append(initiative)
     # Spending Blood for Physical is said once, over the Combat pools (issue #371).
     out.append(
         _pool(
@@ -1564,6 +1602,8 @@ def pools(
         for swap in pool.swaps:
             if swap.part == 0:
                 made_on |= {_stands_for(swap.usual.label), _stands_for(swap.other.label)}
+        # And the one a pool used instead is made on (Rockheart's Physical, issue #1287).
+        made_on |= {_stands_for(p.label) for v in pool.variants if v.instead for p in v.parts}
         for switch in switched:
             for change in switch.attributes:
                 if (other or change.attribute in made_on) and _covers(change.pools, pool.key):
@@ -1629,10 +1669,12 @@ def _changes(
                 )
             lines.append(f"Against {e.against}: {', '.join(gives)}")
             continue
-        if e.when == switch.key and e.amount and not e.note:
+        if switch.key in (e.when, *e.others) and e.amount and not e.note:
             own = switch.option_of is not None or switch.name.startswith(e.source)
-            by = "" if own else f" ({e.source})"
-            lines.append(f"{_signed(e.amount)} {_pool_words(e.pool)}{by}")
+            by = "" if own and not e.needs else f" ({e.source})"
+            # "+2 Dodge with Celerity (Celerity, Dexterity focus)" (issue #1286).
+            with_ = f" with {e.needs}" if e.needs else ""
+            lines.append(f"{_signed(e.amount)} {_pool_words(e.pool)}{with_}{by}")
         if e.when == switch.key and e.pool == "frenzy" and e.beast:
             fewer = "fewer" if e.beast < 0 else "more"
             traits = "trait" if abs(e.beast) == 1 else "traits"
@@ -1655,16 +1697,17 @@ def _changes(
         if boxes
     ]
     for d in hurts:
-        if d.when != switch.key:
+        if switch.key not in (d.when, *d.others):
             continue
         words = _attack_words(d.attacks)
         upper = words[:1].upper() + words[1:]
+        with_ = f" with {d.needs}" if d.needs else ""
         if d.type == "aggravated":
-            lines.append(f"{upper} damage aggravated")
+            lines.append(f"{upper} damage aggravated{with_}")
         if d.amount:
-            lines.append(f"{_signed(d.amount)} {words} damage")
+            lines.append(f"{_signed(d.amount)} {words} damage{with_}")
         if d.exceptional:
-            lines.append(f"{upper} exceptional successes add {d.exceptional} more")
+            lines.append(f"{upper} exceptional successes add {d.exceptional} more{with_}")
     for t in tested:
         if t.entry["when"] != switch.key:
             continue
@@ -1922,26 +1965,45 @@ def focus_effects(
     sheet: Sheet, bases: Mapping[str, set[str]], found: Sequence[Switch]
 ) -> tuple[list[Effect], list[DamageEffect]]:
     """What a switch's focus gives (Horrid Form's Strength focus: Potence's +2 to
-    Brawl and Melee), as effects that hold while it is on."""
+    Brawl and Melee), as effects that hold while it is on. Where several switches
+    give the same focus, each effect is made once and holds while any of them is on
+    (issue #1284: Horrid Form and the full moon). One the focus gives while another
+    switch is on needs that one on too (issue #1286: Celerity's +2 Dodge with the
+    Dexterity focus of Moon Bound's new moon)."""
     pools: list[Effect] = []
     hurts: list[DamageEffect] = []
+    keys = sheet.switch_keys
+    givers: dict[str, list[str]] = defaultdict(list)
     for switch in found:
         for focus in switch.focuses:
-            if focus in sheet.focuses:
-                continue
-            plus = sheet.with_focus(focus)
-            label = f"{focus} focus"
-            pools += [
-                replace(e, when=switch.key, source=f"{e.source}, {label}")
-                for e in effects(plus, bases)
-                if e.focus == focus and e.when is None
-            ]
-            hurts += [
-                replace(d, when=switch.key, source=f"{d.source}, {label}")
-                for d in damage_effects(plus)
-                if d.focus == focus and d.when is None
-            ]
+            if focus not in sheet.focuses and switch.key not in givers[focus]:
+                givers[focus].append(switch.key)
+    for focus, (first, *others) in givers.items():
+        plus = sheet.with_focus(focus)
+        label = f"{focus} focus"
+        pools += [
+            replace(
+                e, when=first, others=tuple(others), needs=e.when, source=f"{e.source}, {label}"
+            )
+            for e in effects(plus, bases)
+            if e.focus == focus and (e.when is None or (e.when in keys and _plain(e)))
+        ]
+        hurts += [
+            replace(
+                d, when=first, others=tuple(others), needs=d.when, source=f"{d.source}, {label}"
+            )
+            for d in damage_effects(plus)
+            if d.focus == focus and (d.when is None or d.when in keys)
+        ]
     return pools, hurts
+
+
+def _plain(e: Effect) -> bool:
+    """Whether a switch's effect only adds to a pool, so another switch can need it
+    (issue #1286), not a line against someone or a note."""
+    return bool(e.amount) and not (
+        e.note or e.against or e.tracks or e.alternative or e.swap or e.attribute or e.instead_of
+    )
 
 
 def raised_effects(
@@ -2289,7 +2351,9 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
     return found
 
 
-def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
+def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = ()) -> Frenzy:
+    """Resisting frenzy's Mental side. `switches` change Mental while on, as they do
+    in the pools (issue #1283: Horrid Form's -3)."""
     switched = sheet.switch_keys
     always = [e for e in found if e.pool == "frenzy" and e.when not in switched]
     # What changes every test pool counts here too (the Followers of Set in bright light).
@@ -2305,13 +2369,35 @@ def frenzy(sheet: Sheet, found: Sequence[Effect]) -> Frenzy:
             ),
         ],
         switched=[
-            SwitchedPart(switch=e.when, label=e.source, value=e.amount)
-            for e in counted
-            if e.amount and e.when is not None and e.when in switched
+            *(
+                SwitchedPart(
+                    switch=e.when,
+                    label=e.source,
+                    value=e.amount,
+                    others=list(e.others),
+                    needs=e.needs,
+                )
+                for e in counted
+                if e.amount and e.when is not None and e.when in switched
+            ),
+            *(
+                SwitchedPart(
+                    switch=switch.key,
+                    label=f"Mental ({switch.key})",
+                    value=change.amount,
+                    attribute="Mental",
+                    most=change.most,
+                )
+                for switch in switches
+                for change in switch.attributes
+                if change.attribute == "Mental" and _covers(change.pools, "frenzy")
+            ),
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
         switched_beast=[
-            SwitchedPart(switch=e.when, label=e.source, value=e.beast)
+            SwitchedPart(
+                switch=e.when, label=e.source, value=e.beast, others=list(e.others), needs=e.needs
+            )
             for e in found
             if e.pool == "frenzy" and e.beast and e.when is not None and e.when in switched
         ],
@@ -2450,5 +2536,7 @@ def pools_tab(
     found = worked.effects
     made = pools(sheet, found, worked.hurts, [*worked.switches, *foreign])
     return PoolsShown(
-        pools=made, frenzy=frenzy(sheet, found), notes=other_notes(found, {p.key for p in made})
+        pools=made,
+        frenzy=frenzy(sheet, found, [*worked.switches, *foreign]),
+        notes=other_notes(found, {p.key for p in made}),
     )

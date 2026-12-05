@@ -213,6 +213,8 @@ def comings_and_goings(
     events: list[Event] = []
     for m in stays:
         character = people.get(m.character_id)
+        if character is not None and character.quick_npc:
+            continue  # made for a scene, and kept out of it (horatio.quick_npcs)
         home = m.approved_version_id is not None
         npc = character is not None and character.kind == "npc"
         joined = "Accepted as home" if home else "Joined as a visitor"
@@ -246,7 +248,9 @@ def comings_and_goings(
                 )
             )
     retired = {
-        c.id: c for c in people.values() if c.status == "retired" and c.left_reason is not None
+        c.id: c
+        for c in people.values()
+        if c.status == "retired" and c.left_reason is not None and not c.quick_npc
     }
     if retired:
         logged = db.scalars(

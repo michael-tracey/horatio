@@ -35,7 +35,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, notifications, play, sheets
+from horatio import audit, notifications, play, quick_npcs, sheets
 from horatio.models import (
     Approval,
     Character,
@@ -243,6 +243,7 @@ def holders(
                     (Character.kind == "pc") & (Character.home_troupe_id == troupe_id),
                     (Character.kind == "npc") & (Character.owner_troupe_id == troupe_id),
                 ),
+                quick_npcs.listed(),
                 Character.status == "active",
                 Character.id != character.id,
                 TraitCategory.key == category,

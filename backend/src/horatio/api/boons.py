@@ -22,6 +22,7 @@ from horatio import (
     boonbreakers,
     boons,
     court_knows,
+    quick_npcs,
 )
 from horatio.api.downtimes import staff_troupe
 from horatio.api.influence_log import CharacterChoice
@@ -551,7 +552,10 @@ def choices(db: DbSession, troupe: Troupe) -> list[CharacterChoice]:
     )
     found = db.scalars(
         select(Character)
-        .where(or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id))
+        .where(
+            or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id),
+            quick_npcs.listed(),
+        )
         .order_by(Character.name)
     )
     return [CharacterChoice(id=c.id, name=c.name, kind=c.kind, in_troupe=True) for c in found]
