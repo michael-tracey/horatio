@@ -22,7 +22,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import boons, sect_status
+from horatio import boons, quick_npcs, sect_status
 from horatio.models import Boon, Character, HeldStatus, Troupe, TroupeMembership, User
 from horatio.sheets import rules_for, unprocessable
 
@@ -136,7 +136,12 @@ def not_in_debt(
         in_play = in_play | ((Character.kind == "npc") & (Character.owner_troupe_id == troupe.id))
     candidates = db.scalars(
         select(Character)
-        .where(in_play, Character.status == "active", Character.id != character.id)
+        .where(
+            in_play,
+            Character.status == "active",
+            Character.id != character.id,
+            quick_npcs.listed(),
+        )
         .order_by(Character.name)
     )
     owing = set(

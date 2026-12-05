@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { PlayReference, RosterEntry, SceneOut, TestPool } from "../../api/types";
+import type { PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { useClanName } from "../../components/ClanNames";
@@ -20,7 +20,8 @@ import { PowersList } from "./Powers";
 import { asShown, switchesShown } from "./lifted";
 import { formsOn, healthMost, onKeys } from "./powers";
 import { PoolRow } from "./ReferenceTabs";
-import { byInitiative, findPins, loadOpen, loadSorted, saveOpen, saveSorted, toggleOpen, unpin, type Rank, type Section } from "./scene";
+import { byInitiative, findPins, loadOpen, loadSorted, quickName, saveOpen, saveSorted, toggleOpen, unpin, type Rank, type Section } from "./scene";
+import { QuickStock } from "./QuickStock";
 import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
@@ -33,6 +34,8 @@ import { useOnline } from "../../offline/connection";
 import { NeedsSignal, ScenesStrip } from "../../offline/KeepScenes";
 import { MotifTags } from "../troupe/MotifTags";
 import { expandPower } from "../troupe/stockNpcs";
+import { abilities } from "../troupe/roles";
+import { useCustodianOn } from "../../custodianAccess";
 import { useTitle } from "../../title";
 
 function cx(...classes: (string | false | null | undefined)[]): string {
@@ -102,6 +105,26 @@ export function ScenePage() {
   const roster = useQuery({
     queryKey: ["roster", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", { params: { path: { troupe_id: troupeId } } })),
+  });
+  // Staff who manage the troupe's NPCs make Quick NPCs here (#1299), and find those
+  // made in other scenes, which the roster leaves out.
+  const custodianOn = useCustodianOn();
+  const makesNpcs = troupe.data ? abilities(troupe.data.my_role, custodianOn).running : false;
+  const quick = useQuery({
+    queryKey: ["quick-npcs", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/quick-npcs", { params: { path: { troupe_id: troupeId } } })),
+    enabled: makesNpcs,
+  });
+  // In the same queue as the pins, so the new card lands after any picked before it.
+  const making = useMutation({
+    scope: { id: `scene-${sceneId}` },
+    mutationFn: (body: QuickNpcIn) =>
+      unwrap(api.POST("/api/troupes/{troupe_id}/scenes/{scene_id}/quick-npcs", { params: { path: { troupe_id: troupeId, scene_id: sceneId } }, body })),
+    onSuccess: (data) => {
+      client.setQueryData(sceneKey, data);
+      void client.invalidateQueries({ queryKey: ["quick-npcs", troupeId] });
+      void client.invalidateQueries({ queryKey: ["scenes", troupeId] });
+    },
   });
   const pinned = scene.data?.characters ?? [];
   const shown = sorted ? byInitiative(pinned, ranks) : pinned;
@@ -179,7 +202,14 @@ export function ScenePage() {
               }}
             />
             {online ? (
-              <AddToScene roster={roster.data} pinned={pinned} onPin={(id) => pinning.mutate({ id, on: true })} error={roster.error ?? pinning.error} />
+              <AddToScene
+                roster={roster.data}
+                quick={quick.data}
+                pinned={pinned}
+                onPin={(id) => pinning.mutate({ id, on: true })}
+                onMake={makesNpcs ? (body) => making.mutateAsync(body) : undefined}
+                error={roster.error ?? pinning.error}
+              />
             ) : (
               <div className="max-w-md text-sm">
                 <p>Add to the scene</p>
@@ -228,20 +258,60 @@ export function ScenePage() {
   );
 }
 
-/** A search over the troupe's characters, NPCs first, that pins the one picked. */
-/** Finds the troupe's characters to pin; `roster` is undefined until they arrive. */
-function AddToScene({ roster, pinned, onPin, error }: { roster: RosterEntry[] | undefined; pinned: string[]; onPin: (id: string) => void; error: unknown }) {
+/** One character the scene's search can pin. */
+type Findable = { character_id: string; character_name: string; label: string; npc: boolean };
+
+/**
+ * A search over the troupe's characters, NPCs first, that pins the one picked; the
+ * arrow keys move through the list and Enter picks. Staff who manage NPCs (`onMake`)
+ * find the troupe's Quick NPCs too, and a name no one has offers to make one (#1299).
+ * `roster` is undefined until it arrives.
+ */
+function AddToScene({
+  roster,
+  quick,
+  pinned,
+  onPin,
+  onMake,
+  error,
+}: {
+  roster: RosterEntry[] | undefined;
+  quick: QuickNpcOut[] | undefined;
+  pinned: string[];
+  onPin: (id: string) => void;
+  onMake?: (body: QuickNpcIn) => Promise<unknown>;
+  error: unknown;
+}) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  // The name a Quick NPC is being made under, while its form is open.
+  const [making, setMaking] = useState<string | null>(null);
+  const everyone: Findable[] = [
+    ...(roster ?? []).map((c) => ({ character_id: c.character_id, character_name: c.character_name, label: c.kind === "npc" ? "NPC" : c.player_name, npc: c.kind === "npc" })),
+    ...(onMake ? (quick ?? []) : []).filter((q) => q.status === "active").map((q) => ({ character_id: q.character_id, character_name: q.name, label: "Quick NPC", npc: true })),
+  ];
   const found = findPins(
-    (roster ?? []).filter((c) => !pinned.includes(c.character_id)),
+    everyone.filter((c) => !pinned.includes(c.character_id)),
     text,
   )
-    .sort((a, b) => Number(b.kind === "npc") - Number(a.kind === "npc"))
+    .sort((a, b) => Number(b.npc) - Number(a.npc))
     .slice(0, 12);
+  const offer = onMake && roster ? quickName(text, everyone) : null;
+  const choices = found.length + (offer ? 1 : 0);
+  const at = Math.min(active, Math.max(choices - 1, 0));
   const pick = (id: string) => {
     onPin(id);
     setText("");
+    setActive(0);
+  };
+  const choose = (i: number) => {
+    const one = found[i];
+    if (one) pick(one.character_id);
+    else if (offer) {
+      setMaking(offer);
+      setOpen(false);
+    }
   };
   return (
     <div className="relative max-w-md">
@@ -251,36 +321,61 @@ function AddToScene({ roster, pinned, onPin, error }: { roster: RosterEntry[] | 
           role="combobox"
           aria-expanded={open}
           aria-autocomplete="list"
+          aria-controls="scene-search-list"
+          aria-activedescendant={open && choices > 0 ? `scene-search-${at}` : undefined}
           autoComplete="off"
           placeholder="Find an NPC or character by name"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActive(0);
+            setOpen(true);
+          }}
           onFocus={() => setOpen(true)}
           // Late enough that a click on the list lands first.
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && found[0]) {
+            if (e.key === "Enter" && choices > 0) {
               e.preventDefault();
-              pick(found[0].character_id);
+              choose(at);
+            } else if (e.key === "ArrowDown" && choices > 0) {
+              e.preventDefault();
+              setOpen(true);
+              setActive((at + 1) % choices);
+            } else if (e.key === "ArrowUp" && choices > 0) {
+              e.preventDefault();
+              setActive((at - 1 + choices) % choices);
             } else if (e.key === "Escape") setOpen(false);
           }}
         />
       </label>
       {open && (
         <div onMouseDown={(e) => e.preventDefault()} className="absolute z-20 mt-1 max-h-72 w-full overflow-y-auto rounded-md border border-ash bg-dusk py-1 shadow-lg">
-          <ul role="listbox" aria-label="Characters">
-            {found.map((c) => (
+          <ul role="listbox" id="scene-search-list" aria-label="Characters">
+            {found.map((c, i) => (
               <li
                 key={c.character_id}
+                id={`scene-search-${i}`}
                 role="option"
-                aria-selected={false}
+                aria-selected={i === at}
                 onClick={() => pick(c.character_id)}
-                className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-night"
+                className={cx("flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-night", i === at && "bg-night")}
               >
                 <span className="min-w-0 flex-1 truncate">{c.character_name}</span>
-                <span className="shrink-0 text-xs text-mist">{c.kind === "npc" ? "NPC" : c.player_name}</span>
+                <span className="shrink-0 text-xs text-mist">{c.label}</span>
               </li>
             ))}
+            {offer && (
+              <li
+                id={`scene-search-${found.length}`}
+                role="option"
+                aria-selected={at === found.length}
+                onClick={() => choose(found.length)}
+                className={cx("cursor-pointer px-3 py-2 text-sm text-gold hover:bg-night", at === found.length && "bg-night")}
+              >
+                Make a Stock NPC called “{offer}”…
+              </li>
+            )}
           </ul>
           {!roster ? (
             !error && (
@@ -289,13 +384,25 @@ function AddToScene({ roster, pinned, onPin, error }: { roster: RosterEntry[] | 
               </div>
             )
           ) : (
-            found.length === 0 && (
+            choices === 0 && (
               <div className="px-3">
                 <Empty>{roster.length === 0 ? "No characters in the troupe yet." : "Nobody else matches."}</Empty>
               </div>
             )
           )}
         </div>
+      )}
+      {making !== null && onMake && (
+        <QuickStock
+          key={making}
+          name={making}
+          onCancel={() => setMaking(null)}
+          onAdd={async (body) => {
+            await onMake(body);
+            setMaking(null);
+            setText("");
+          }}
+        />
       )}
       <ErrorText error={error} />
     </div>
@@ -485,7 +592,7 @@ function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; ba
         <div className="min-w-0">
           <h2 className="truncate text-lg leading-tight text-gold">{name}</h2>
           <p className="text-xs text-mist">
-            Stock NPC · {stock.kind.name} · rating {stock.rating}
+            {pin.quick ? "Quick NPC" : "Stock NPC"} · {stock.kind.name} · rating {stock.rating}
             {group && ` · a group of ${stock.count}`}
           </p>
         </div>

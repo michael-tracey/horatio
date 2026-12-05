@@ -68,6 +68,8 @@ def npc_refusal(npc: Character) -> str | None:
     """Why this character can't be given to anyone, or None if it can."""
     if npc.kind != "npc":
         return f"{npc.name} is already a player's character."
+    if npc.quick_npc:
+        return f"{npc.name} is a Quick NPC, made for a scene. Keep it as the troupe's first."
     if npc.npc_form != "sheeted":
         return f"{npc.name} is a Stock NPC, with no full sheet to play. Make it a full sheet first."
     if npc.npc_kind not in PLAYABLE_KINDS:
