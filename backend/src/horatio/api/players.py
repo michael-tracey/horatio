@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
 
-from horatio import account_merges, handles, pictures, pronouns, social_age, suspensions
+from horatio import account_merges, handles, pictures, pronouns, quick_npcs, social_age, suspensions
 from horatio.api.auth import Me, me
 from horatio.api.email_changes import PendingEmail, pending
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
@@ -223,7 +223,7 @@ def player_characters(db: DbSession, viewer: User, user: User) -> list[PlayerCha
             select(Character, home.name, owner.name)
             .outerjoin(home, Character.home_troupe_id == home.id)
             .outerjoin(owner, Character.owner_troupe_id == owner.id)
-            .where(Character.player_id == user.id)
+            .where(Character.player_id == user.id, quick_npcs.listed())
             .order_by(Character.status, Character.created_at.desc(), Character.id.desc())
         )
         if can_view_character(db, viewer, c)

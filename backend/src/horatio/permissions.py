@@ -374,6 +374,21 @@ def is_staff_for(db: Session, user: User, character: Character) -> bool:
     return can_view_character(db, user, character)
 
 
+def sees_home_court(db: Session, user: User, character: Character) -> bool:
+    """Whether `user` sees, through the character, its home troupe's court: who holds
+    the troupe's titles, who could be a patron there, who else is at its games. Its
+    player and the home troupe's running staff do (for an NPC, the troupe that keeps
+    it); the staff of a troupe it only visits see the character, not its home troupe
+    (#1289)."""
+    if character.kind == "pc" and character.player_id == user.id:
+        return True
+    home_id = character.home_troupe_id or character.owner_troupe_id
+    home = db.get(Troupe, home_id) if home_id else None
+    if home is None:
+        return False
+    return may(user, troupe_role(db, user, home), TroupeAction.VIEW_MEMBER_CHARACTERS, home)
+
+
 def _running_staff_of(db: Session, user: User, character: Character) -> bool:
     troupe_ids = select(TroupeMembership.troupe_id).where(
         TroupeMembership.character_id == character.id, TroupeMembership.left_at.is_(None)

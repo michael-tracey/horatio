@@ -47426,6 +47426,113 @@
         "title": "QuickHandsOut",
         "type": "object"
       },
+      "QuickNpcIn": {
+        "description": "A Stock NPC to make in the scene and pin there at once (#1299): one of the\nbook's kinds, as a custom kind needs setting up on the troupe's NPCs.",
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_kind": {
+            "default": "mortal",
+            "title": "Npc Kind",
+            "type": "string"
+          },
+          "rating": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "QuickNpcIn",
+        "type": "object"
+      },
+      "QuickNpcOut": {
+        "description": "One of the troupe's Quick NPCs (horatio.quick_npcs), under Quick NPCs on the\nroster's NPCs.",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_kind_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind Name"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "scene_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Name"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "status",
+          "npc_kind_name",
+          "rating",
+          "count",
+          "scene_id",
+          "scene_name"
+        ],
+        "title": "QuickNpcOut",
+        "type": "object"
+      },
       "QuoteOut": {
         "properties": {
           "basis": {
@@ -56699,6 +56806,11 @@
             "title": "Name",
             "type": "string"
           },
+          "quick": {
+            "default": false,
+            "title": "Quick",
+            "type": "boolean"
+          },
           "rating": {
             "title": "Rating",
             "type": "integer"
@@ -57473,6 +57585,25 @@
             "title": "Label",
             "type": "string"
           },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
           "switch": {
             "title": "Switch",
             "type": "string"
@@ -57522,6 +57653,25 @@
               }
             ],
             "title": "Most"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
           },
           "switch": {
             "title": "Switch",
@@ -78770,7 +78920,7 @@
     },
     "/api/characters/{character_id}/play/others": {
       "get": {
-        "description": "The others at the character's game: its troupe's PCs and titled NPCs.",
+        "description": "The others at the character's game: its troupe's PCs and titled NPCs. None for\nthe staff of a troupe it visits (#1289).",
         "operationId": "list_others_api_characters__character_id__play_others_get",
         "parameters": [
           {
@@ -79323,7 +79473,7 @@
     },
     "/api/characters/{character_id}/play/targets": {
       "get": {
-        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs.",
+        "description": "The characters this one can use a power on (issue #823): its home troupe's\nplayer characters at home there and its titled NPCs. Only for its player and its\nhome troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_targets_api_characters__character_id__play_targets_get",
         "parameters": [
           {
@@ -81182,7 +81332,7 @@
     },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
-        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect.",
+        "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
         "operationId": "read_patrons_api_characters__character_id__status_patrons_get",
         "parameters": [
           {
@@ -107120,6 +107270,108 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/quick-npcs": {
+      "get": {
+        "description": "The troupe's Quick NPCs, made straight from its scenes and left out of its other\nlists: those in play first, then those retired with their scenes.",
+        "operationId": "list_quick_npcs_api_troupes__troupe_id__quick_npcs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/QuickNpcOut"
+                  },
+                  "title": "Response List Quick Npcs Api Troupes  Troupe Id  Quick Npcs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Quick Npcs",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/quick-npcs/{character_id}/keep": {
+      "post": {
+        "description": "Keep a Quick NPC: it becomes one of the troupe's NPCs like any other, in its\nlists, and no longer goes with a scene.",
+        "operationId": "keep_quick_npc_api_troupes__troupe_id__quick_npcs__character_id__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Quick Npc",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/random-tables": {
       "get": {
         "operationId": "list_tables_api_troupes__troupe_id__random_tables_get",
@@ -108107,6 +108359,70 @@
           }
         },
         "summary": "Pin",
+        "tags": [
+          "scenes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/quick-npcs": {
+      "post": {
+        "description": "Make a Quick NPC, a Stock NPC for this scene, and pin it at the end of it, in one\ngo (horatio.quick_npcs). Only staff who may manage the troupe's NPCs.",
+        "operationId": "make_quick_npc_api_troupes__troupe_id__scenes__scene_id__quick_npcs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickNpcIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Quick Npc",
         "tags": [
           "scenes"
         ]

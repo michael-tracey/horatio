@@ -4370,7 +4370,8 @@ export interface paths {
         };
         /**
          * List Others
-         * @description The others at the character's game: its troupe's PCs and titled NPCs.
+         * @description The others at the character's game: its troupe's PCs and titled NPCs. None for
+         *     the staff of a troupe it visits (#1289).
          */
         get: operations["list_others_api_characters__character_id__play_others_get"];
         put?: never;
@@ -4576,7 +4577,8 @@ export interface paths {
         /**
          * Read Targets
          * @description The characters this one can use a power on (issue #823): its home troupe's
-         *     player characters at home there and its titled NPCs.
+         *     player characters at home there and its titled NPCs. Only for its player and its
+         *     home troupe's staff: none for a troupe it visits (#1289).
          */
         get: operations["read_targets_api_characters__character_id__play_targets_get"];
         put?: never;
@@ -5185,7 +5187,8 @@ export interface paths {
         /**
          * Read Patrons
          * @description Who can be picked as the patron of status given to the character: its home
-         *     troupe's PCs, and its NPCs holding a title there of the character's sect.
+         *     troupe's PCs, and its NPCs holding a title there of the character's sect. Only for
+         *     its player and its home troupe's staff: none for a troupe it visits (#1289).
          */
         get: operations["read_patrons_api_characters__character_id__status_patrons_get"];
         put?: never;
@@ -13575,6 +13578,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/quick-npcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Quick Npcs
+         * @description The troupe's Quick NPCs, made straight from its scenes and left out of its other
+         *     lists: those in play first, then those retired with their scenes.
+         */
+        get: operations["list_quick_npcs_api_troupes__troupe_id__quick_npcs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/quick-npcs/{character_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Quick Npc
+         * @description Keep a Quick NPC: it becomes one of the troupe's NPCs like any other, in its
+         *     lists, and no longer goes with a scene.
+         */
+        post: operations["keep_quick_npc_api_troupes__troupe_id__quick_npcs__character_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/random-tables": {
         parameters: {
             query?: never;
@@ -13803,6 +13848,27 @@ export interface paths {
          * @description Take a character off the scene. It stays in the troupe, as it was.
          */
         delete: operations["unpin_api_troupes__troupe_id__scenes__scene_id__characters__character_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/quick-npcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Quick Npc
+         * @description Make a Quick NPC, a Stock NPC for this scene, and pin it at the end of it, in one
+         *     go (horatio.quick_npcs). Only staff who may manage the troupe's NPCs.
+         */
+        post: operations["make_quick_npc_api_troupes__troupe_id__scenes__scene_id__quick_npcs_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -34097,6 +34163,56 @@ export interface components {
             /** On */
             on: boolean;
         };
+        /**
+         * QuickNpcIn
+         * @description A Stock NPC to make in the scene and pin there at once (#1299): one of the
+         *     book's kinds, as a custom kind needs setting up on the troupe's NPCs.
+         */
+        QuickNpcIn: {
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /** Name */
+            name: string;
+            /**
+             * Npc Kind
+             * @default mortal
+             */
+            npc_kind: string;
+            /**
+             * Rating
+             * @default 1
+             */
+            rating: number;
+        };
+        /**
+         * QuickNpcOut
+         * @description One of the troupe's Quick NPCs (horatio.quick_npcs), under Quick NPCs on the
+         *     roster's NPCs.
+         */
+        QuickNpcOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Count */
+            count: number;
+            /** Name */
+            name: string;
+            /** Npc Kind Name */
+            npc_kind_name: string | null;
+            /** Rating */
+            rating: number;
+            /** Scene Id */
+            scene_id: string | null;
+            /** Scene Name */
+            scene_name: string | null;
+            /** Status */
+            status: string;
+        };
         /** QuoteOut */
         QuoteOut: {
             /** Basis */
@@ -37642,6 +37758,11 @@ export interface components {
             count: number;
             /** Name */
             name: string;
+            /**
+             * Quick
+             * @default false
+             */
+            quick: boolean;
             /** Rating */
             rating: number;
         };
@@ -37955,6 +38076,13 @@ export interface components {
             exceptional: number;
             /** Label */
             label: string;
+            /** Needs */
+            needs?: string | null;
+            /**
+             * Others
+             * @default []
+             */
+            others: string[];
             /** Switch */
             switch: string;
             /**
@@ -37976,6 +38104,13 @@ export interface components {
             label: string;
             /** Most */
             most?: number | null;
+            /** Needs */
+            needs?: string | null;
+            /**
+             * Others
+             * @default []
+             */
+            others: string[];
             /** Switch */
             switch: string;
             /**
@@ -67320,6 +67455,69 @@ export interface operations {
             };
         };
     };
+    list_quick_npcs_api_troupes__troupe_id__quick_npcs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickNpcOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_quick_npc_api_troupes__troupe_id__quick_npcs__character_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tables_api_troupes__troupe_id__random_tables_get: {
         parameters: {
             query?: never;
@@ -67933,6 +68131,42 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_quick_npc_api_troupes__troupe_id__scenes__scene_id__quick_npcs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickNpcIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

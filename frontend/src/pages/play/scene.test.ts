@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byInitiative, deviceScene, findPins, forgetDeviceScene, loadOpen, loadSorted, pin, saveOpen, saveSorted, toggleOpen, unpin, type Rank } from "./scene";
+import { byInitiative, deviceScene, findPins, forgetDeviceScene, loadOpen, loadSorted, pin, quickName, saveOpen, saveSorted, toggleOpen, unpin, type Rank } from "./scene";
 
 function memory(): Storage {
   const data = new Map<string, string>();
@@ -49,6 +49,14 @@ describe("the scene's pins", () => {
     expect(findPins(all, "").map((c) => c.character_name)).toEqual(["Sheriff Ilse", "Ilona", "Marcus"]);
     expect(findPins(all, " IL").map((c) => c.character_name)).toEqual(["Ilona", "Sheriff Ilse"]);
     expect(findPins(all, "zzz")).toEqual([]);
+  });
+
+  it("offers a Quick NPC by the name typed, unless someone has it already", () => {
+    const all = [{ character_name: "Sheriff Ilse" }, { character_name: "Bouncer" }];
+    expect(quickName("  Thug   number  two ", all)).toBe("Thug number two");
+    expect(quickName("Ilse", all)).toBe("Ilse");
+    expect(quickName(" bouncer", all)).toBeNull();
+    expect(quickName("   ", all)).toBeNull();
   });
 
   it("keeps the open sections of each card, several at once", () => {
