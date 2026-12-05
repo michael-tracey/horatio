@@ -37,6 +37,7 @@ from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, npc_kinds
 from horatio.rules.pricing import NotAllowed, PricingError, trait_cost
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import (
+    SheetRow,
     chosen,
     conflict,
     ensure_offered,
@@ -186,9 +187,13 @@ def set_stock(
         stock.check(kind, rating, specializations, names["skills"], names["disciplines"])
     except stock.StockError as error:
         raise unprocessable(str(error)) from error
+    held = sheet_rows(db, npc) if splat_for(npc_kind) != npc.splat else []
     npc.npc_kind = npc_kind
     npc.npc_custom_kind = dict(custom) if custom is not None else None
     npc.splat = splat_for(npc_kind)
+    if held:
+        db.flush()
+        carry_traits(db, staff, npc, held)
     row.rating = rating
     row.specializations = [{"type": s.type, "name": s.name} for s in specializations]
     row.notes = notes
@@ -196,6 +201,22 @@ def set_stock(
     row.item_members = {k: n for k, n in row.item_members.items() if n <= count}
     db.flush()
     audit.record(db, staff, "npc.stock_changed", troupe_id=npc.owner_troupe_id, character_id=npc.id)
+
+
+def carry_traits(db: Session, staff: User, npc: Character, held: Sequence[SheetRow]) -> None:
+    """A Stock NPC changed between ghoul and vampire holds its traits (its sect, the
+    one it has) by its new rule set's of the same name, not the old one's (#1291).
+    One its new rule set lacks goes, and the status of a sect it no longer has."""
+    for row in held:
+        try:
+            definition, _ = find_definition(db, npc, row.category.key, row.definition.name)
+        except HTTPException:
+            db.delete(row.trait)
+            continue
+        row.trait.trait_definition_id = definition.id
+    db.flush()
+    if any(r.category.key == "sect" for r in held) and chosen(db, npc, "sect") is None:
+        sect_status.clear(db, staff, npc, None)
 
 
 def member_name(number: int) -> str:

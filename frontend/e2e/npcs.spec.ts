@@ -1041,7 +1041,7 @@ test("staff build a Sabbat NPC in a Camarilla troupe and give it a ritus (#1238)
   await expect(p.getByText("Acceptance", { exact: true })).toBeVisible();
 });
 
-test("staff give Camarilla titles to a sheeted NPC and a Stock NPC in a Camarilla troupe (#1243)", async ({ browser }) => {
+test("staff give Camarilla titles to a sheeted NPC and a Stock NPC in a Camarilla troupe, and the Stock NPC keeps one sect when made a ghoul (#1243, #1291)", async ({ browser }) => {
   const custodian = await person(browser, "nttl-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "nttl-lead");
@@ -1072,6 +1072,15 @@ test("staff give Camarilla titles to a sheeted NPC and a Stock NPC in a Camarill
   await choices.getByRole("button", { name: "Take Sheriff" }).click();
   await expect(p.getByRole("region", { name: "Titles held" }).getByRole("listitem", { name: "Sheriff" }).getByText("Active", { exact: true })).toBeVisible();
   await p.screenshot(shots("stock-npc-titles"));
+
+  // Made a ghoul, it keeps its sect, as the ghoul rules' one, and choosing another replaces it (#1291).
+  await p.getByLabel("Kind", { exact: true }).selectOption("ghoul");
+  await expect(p.getByLabel("Kind", { exact: true })).toHaveValue("ghoul");
+  await expect(p.getByLabel("Sect", { exact: true })).toHaveValue("Camarilla");
+  await p.getByLabel("Sect", { exact: true }).selectOption("Sabbat");
+  await expect(p.getByLabel("Sect", { exact: true })).toHaveValue("Sabbat");
+  await p.reload();
+  await expect(p.getByLabel("Sect", { exact: true })).toHaveValue("Sabbat");
 });
 
 test("a Sabbat NPC in a Camarilla troupe is given Sabbat titles, and its sheet's rules link shows the Sabbat's traits (#1243)", async ({ browser }) => {

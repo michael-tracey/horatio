@@ -47,7 +47,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import influence, influence_log
+from horatio import influence, influence_log, quick_npcs
 from horatio.db import get_sessionmaker
 from horatio.influence import InfluenceAction, InfluenceType
 from horatio.influence_log import Details
@@ -425,7 +425,8 @@ def troupe_names(db: Session, troupe_id: uuid.UUID) -> dict[str, set[uuid.UUID]]
     characters = list(
         db.scalars(
             select(Character).where(
-                or_(Character.owner_troupe_id == troupe_id, Character.id.in_(members))
+                or_(Character.owner_troupe_id == troupe_id, Character.id.in_(members)),
+                quick_npcs.listed(),
             )
         )
     )

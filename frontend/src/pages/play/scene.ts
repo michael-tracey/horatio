@@ -35,6 +35,17 @@ export function unpin(ids: string[], characterId: string): string[] {
   return ids.filter((id) => id !== characterId);
 }
 
+/**
+ * The name to offer a Quick NPC by (#1299), from what was typed in the scene's search:
+ * trimmed, and only when no character has that name already. Null for none.
+ */
+export function quickName(typed: string, characters: { character_name: string }[]): string | null {
+  const name = typed.trim().replace(/\s+/g, " ");
+  if (!name) return null;
+  const q = name.toLocaleLowerCase();
+  return characters.some((c) => c.character_name.trim().toLocaleLowerCase() === q) ? null : name;
+}
+
 /** Characters whose names have what was typed in them, those starting with it first. */
 export function findPins<T extends { character_name: string }>(characters: T[], typed: string): T[] {
   const q = typed.trim().toLocaleLowerCase();

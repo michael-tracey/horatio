@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, notifications, social_age, whos_who
+from horatio import audit, notifications, quick_npcs, social_age, whos_who
 from horatio.embrace import generation_number
 from horatio.models import (
     Character,
@@ -219,7 +219,11 @@ def staff_forest(db: Session, troupe: Troupe) -> list[Node]:
         db.scalars(
             select(Character)
             .join(TroupeMembership, TroupeMembership.character_id == Character.id)
-            .where(TroupeMembership.troupe_id == troupe.id, TroupeMembership.left_at.is_(None))
+            .where(
+                TroupeMembership.troupe_id == troupe.id,
+                TroupeMembership.left_at.is_(None),
+                quick_npcs.listed(),
+            )
             .order_by(Character.name, Character.id)
         )
     )

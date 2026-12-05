@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
-from horatio import auto_bonds, bonds, vinculum
+from horatio import auto_bonds, bonds, quick_npcs, vinculum
 from horatio.api.downtimes import staff_troupe
 from horatio.api.influence_log import CharacterChoice
 from horatio.api.troupes import TroupeOut, troupe_out
@@ -460,6 +460,7 @@ def troupe_bonds(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Trou
         .where(
             or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id),
             Character.status != "retired",
+            quick_npcs.listed(),
         )
         .order_by(Character.name)
     )
