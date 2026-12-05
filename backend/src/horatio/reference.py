@@ -5,7 +5,8 @@ Pools follow MET: VTM (pp. 271-275): an attack or a static challenge is
 attribute + skill; Physical defence is Physical + Dodge; Mental and Social
 defence is the attribute + current Willpower, which the Play View's tracker
 holds, so those pools are sent without it and the page adds it. Initiative is
-the higher of Physical and Mental (p. 276).
+the higher of Physical and Mental (p. 276), with the other as a swap, so the Play
+View takes the higher again with the switches on (issue #1281).
 
 Every other skill the character has is an "Other tests" pool (issue #371): a static
 challenge is attribute + skill (p. 272), the attribute being the storyteller's call,
@@ -1450,10 +1451,16 @@ def pools(
 
     keys = sheet.switch_keys
     out: list[TestPool] = []
-    initiative_attr = next(
-        (e.attribute for e in found if e.pool == "initiative" and e.attribute), None
-    ) or ("Mental" if attrs["Mental"] > attrs["Physical"] else "Physical")
-    out.append(_pool("initiative", "Initiative", "Combat", [attr(initiative_attr)], found, keys))
+    named = next((e.attribute for e in found if e.pool == "initiative" and e.attribute), None)
+    higher, lower = (
+        ("Mental", "Physical") if attrs["Mental"] > attrs["Physical"] else ("Physical", "Mental")
+    )
+    initiative = _pool("initiative", "Initiative", "Combat", [attr(named or higher)], found, keys)
+    if not named:
+        # The higher of the two as the switches on change them (issue #1281): Horrid
+        # Form's -3 Mental leaves Physical the higher.
+        initiative.swaps.insert(0, PoolSwap(part=0, usual=attr(higher), other=attr(lower)))
+    out.append(initiative)
     # Spending Blood for Physical is said once, over the Combat pools (issue #371).
     out.append(
         _pool(

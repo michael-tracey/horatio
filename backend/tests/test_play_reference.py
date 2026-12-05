@@ -779,7 +779,8 @@ def test_defences_without_those_powers_have_no_variants(troupe: Troupe, swift: s
     for key in ("defense:Mental", "defense:Social", "defense:Physical"):
         assert pool(found, key)["variants"] == []
     assert not any("Rockheart" in n for n in found["notes"])
-    assert all(p["swaps"] == [] for p in found["pools"])
+    # Initiative's only is the other of Physical and Mental (issue #1281).
+    assert all(p["swaps"] == [] for p in found["pools"] if p["key"] != "initiative")
 
 
 def test_displacement_aura_dodges_with_mental_and_stealth_unless_grappled(
@@ -828,7 +829,7 @@ def test_displacement_aura_dodges_with_mental_and_stealth_unless_grappled(
     ]
     assert ("Celerity", "Legerity", 2) in switched(dodge)
     # No other pool changes: attacks are still made on Physical.
-    assert all(p["swaps"] == [] for p in found["pools"] if p["key"] != "dodge")
+    assert all(p["swaps"] == [] for p in found["pools"] if p["key"] not in ("dodge", "initiative"))
     assert pool(found, "attack:Brawl")["parts"][0] == {"label": "Physical", "value": 3}
     aura = next(o for o in found["other_powers"] if o["name"] == "Displacement Aura")
     assert aura["switches"] == ["Grappled"]
@@ -1569,6 +1570,49 @@ def test_a_form_can_give_a_focus_and_change_attributes() -> None:
     assert "-3 Mental" in horrid.changes and horrid.form
     found = {p.key: p for p in pools(sheet, worked.effects, worked.hurts, worked.switches)}
     assert [(s.attribute, s.value) for s in found["defense:Mental"].switched] == [("Mental", -3)]
+
+
+def test_initiative_carries_the_other_attribute_for_the_play_view_to_pick_again() -> None:
+    """Core p. 276: initiative is Physical or Mental, whichever is greater. With
+    Physical 6 and Mental 7, Horrid Form's -3 Mental leaves Physical the greater
+    (issue #1281), so the pool carries Physical as a swap, with what switches do
+    to either."""
+    sheet = Sheet(
+        ratings={("attributes", "Physical"): 6, ("attributes", "Mental"): 7},
+        disciplines={"Vicissitude": 4},
+    )
+    worked = work_out(sheet, {})
+    initiative = by_key(pools(sheet, worked.effects, worked.hurts, worked.switches))["initiative"]
+    assert (initiative.parts[0].label, initiative.total) == ("Mental", 7)
+    assert [(s.part, s.usual.label, s.other.label, s.other.value) for s in initiative.swaps] == [
+        (0, "Mental", "Physical", 6)
+    ]
+    assert ("Horrid Form", "Mental", -3) in [
+        (s.switch, s.attribute, s.value) for s in initiative.switched
+    ]
+
+    # A tie stays on Physical, with Mental to take over when Physical drops.
+    level = Sheet(
+        ratings={("attributes", "Physical"): 5, ("attributes", "Mental"): 5},
+        disciplines={"Vicissitude": 4},
+    )
+    worked = work_out(level, {})
+    tied = by_key(pools(level, worked.effects, worked.hurts, worked.switches))["initiative"]
+    assert [(s.usual.label, s.other.label) for s in tied.swaps] == [("Physical", "Mental")]
+
+    # An attribute a merit names for it (Rhythm of Battle's Social) has no swap.
+    rule_set = load_rule_set(DATA_DIR / "bns_met_vampire.toml")
+    rhythm = Sheet()
+    for category, name, rating in (
+        ("attributes", "Physical", 6),
+        ("attributes", "Mental", 7),
+        ("attributes", "Social", 3),
+        ("merits", "Rhythm of Battle", 1),
+    ):
+        rhythm.add(category, category, name, rating, rule_set)
+    worked = work_out(rhythm, {})
+    social = by_key(pools(rhythm, worked.effects, worked.hurts, worked.switches))["initiative"]
+    assert (social.parts[0].label, social.swaps) == ("Social", [])
 
 
 def test_focuses_azhi_dahaka_gives_count_and_say_where_they_are_from(troupe: Troupe) -> None:

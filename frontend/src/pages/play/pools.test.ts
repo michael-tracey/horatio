@@ -234,6 +234,36 @@ describe("a trait tested in a part's place (Displacement Aura, #1249)", () => {
   });
 });
 
+describe("initiative, the higher of Physical and Mental (core p. 276, #1281)", () => {
+  // Physical 6, Mental 7, as the reference sends it.
+  const initiative = pool({
+    key: "initiative",
+    name: "Initiative",
+    parts: [{ label: "Mental", value: 7 }],
+    total: 7,
+    switched: [
+      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -3, attribute: "Mental", most: null },
+      { switch: "Steal the Mind", label: "Mental (Steal the Mind)", value: 3, attribute: "Mental", most: null },
+      { switch: "Tough", label: "Physical (Tough)", value: -2, attribute: "Physical", most: null },
+    ],
+    swaps: [{ part: 0, usual: { label: "Mental", value: 7 }, other: { label: "Physical", value: 6 }, unless: null }],
+  });
+
+  it("goes to Physical when a form leaves Mental lower", () => {
+    expect(total(initiative, 0)).toBe(7);
+    expect(total(initiative, 0, [], ["Horrid Form"])).toBe(6);
+    expect(breakdown(initiative, 0, [], ["Horrid Form"])).toBe("Physical 6");
+    expect(total(initiative, 0, [], ["Horrid Form", "Tough"])).toBe(4);
+    expect(breakdown(initiative, 0, [], ["Horrid Form", "Tough"])).toBe("Mental (Horrid Form) 4");
+  });
+
+  it("goes to Mental when a power raises it past Physical", () => {
+    const physical = { ...initiative, parts: [{ label: "Physical", value: 8 }], total: 8, swaps: [{ part: 0, usual: { label: "Physical", value: 8 }, other: { label: "Mental", value: 7 }, unless: null }] };
+    expect(total(physical, 0, [], ["Steal the Mind"])).toBe(10);
+    expect(total(physical, 0, [], ["Tough"])).toBe(7);
+  });
+});
+
 describe("other tests", () => {
   const intimidation = pool({
     key: "skill:Intimidation",
