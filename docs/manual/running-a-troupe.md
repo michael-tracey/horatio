@@ -1389,9 +1389,20 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 - A line at the top of the Scenes page and of each scene leads back: the troupe, its **At game** tab, then **Scenes**.
 - Make a scene with **Name of a new scene**, then find characters and NPCs by name to put them in it.
 - Scenes are kept for the troupe: every storyteller and assistant storyteller sees them all and can put characters in any.
-- A scene's maker, or the lead storyteller, renames or removes it. Removing a scene leaves its characters as they are.
+- A scene's maker, or the lead storyteller, renames or removes it. Removing a scene leaves its characters as they are, but for its [Quick NPCs](#quick-npcs).
 - The lead can clear **Old scenes** not used since a date.
 - Tag a scene with the setting's themes and moods, for staff only (see [Theme and mood tags](#theme-and-mood-tags)).
+
+#### Quick NPCs
+
+For a few stock characters in a scene, a bouncer or three thugs, you don't need to make them on the troupe's NPCs first. Type a name in **Add to the scene** that matches no one, and pick **Make a Stock NPC called "…"**, or press Enter. A small form asks for its kind (a mortal unless you choose another; a custom kind is made on the NPCs list), its rating and how many, with **How many** above 1 making a group on one card. **Add to the scene** makes the Stock NPC and puts its card in the scene at once. Only storytellers and assistant storytellers can make one, and it needs a connection.
+
+A Quick NPC is a Stock NPC like any other: its own page, its Play View and its card all work as usual. But it is kept out of the way:
+
+- It isn't in the troupe's lists of NPCs: the Characters list and its filter, printing and exports, the Who's Who, search, the story bible and chronicle, and the pickers for titles, equipment, boons, blood bonds and Vaulderies, influence, locations, quests, shared backgrounds and sires. It can't be given to a player or checked in.
+- **Characters**, showing NPCs, has a folded **Quick NPCs** group at the bottom with every one, the scene it goes with, and whether it has been retired. In a scene, **Add to the scene** finds them too, to put one in another scene.
+- **Keep** on one in that group makes it one of the troupe's NPCs, in all its lists from then on.
+- Removing its scene, or clearing old scenes, retires it (it isn't deleted, so anything that names it still does). If it's also in another scene that is staying, it goes with that one instead, and retires when the last of them is removed. One you kept stays as it is.
 
 ### Scenes at a game with no signal
 

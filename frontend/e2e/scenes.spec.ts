@@ -599,6 +599,75 @@ test("a Stock werewolf in a scene: Rage and health tapped on its card and undone
   await expect(p.getByRole("article", { name: "Snarls-at-Dusk" }).getByLabel("Rage: 7 of 10")).toBeVisible();
 });
 
+test("a Quick NPC made by typing its name in a scene: its card at once, kept off the roster's NPCs but under Quick NPCs, Keep moves it, and removing the scene retires the rest (#1299)", async ({ browser }) => {
+  const custodian = await person(browser, "quickstock-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "quickstock-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Quick Court ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+  const barkeep = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Barkeep", npc_kind: "mortal", npc_form: "stock" } });
+  expect(barkeep.status(), await barkeep.text()).toBe(201);
+  const alley = await p.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Back alley" } });
+  expect(alley.status(), await alley.text()).toBe(201);
+
+  // A name no one has offers a Stock NPC by it: a group of three thugs, rated 2, on one card at once.
+  await p.goto(`/play/troupes/${troupeId}/scenes/${(await alley.json()).id}`);
+  await expect(p.getByRole("heading", { name: "Back alley", exact: true })).toBeVisible();
+  const search = p.getByRole("combobox", { name: "Add to the scene" });
+  await search.fill("Thug");
+  await p.getByRole("option", { name: "Make a Stock NPC called “Thug”…" }).click();
+  const form = p.getByRole("form", { name: "Make a Quick NPC" });
+  await expect(form.getByLabel("Name")).toHaveValue("Thug");
+  await expect(form.getByLabel("Kind")).toHaveValue("mortal");
+  await form.getByLabel("Rating").selectOption("2");
+  await form.getByLabel("How many").selectOption("3");
+  await form.getByRole("button", { name: "Add to the scene" }).click();
+  await expect(form).toHaveCount(0);
+  const thugs = p.getByRole("article", { name: "Thug" });
+  await expect(thugs).toContainText("Quick NPC · Mortal · rating 2 · a group of 3");
+
+  // By keyboard alone: Enter on a name nothing matches opens the form, and Enter again adds it.
+  await search.fill("Bouncer");
+  await search.press("Enter");
+  await expect(form.getByLabel("Name")).toBeFocused();
+  await form.getByLabel("Name").press("Enter");
+  await expect(p.getByRole("article", { name: "Bouncer" })).toContainText("Quick NPC · Mortal · rating 1");
+  await expect(search).toHaveValue("");
+  await p.screenshot(shots("quick-npc-scene"));
+
+  // The roster's NPCs list Barkeep alone; the two wait folded under Quick NPCs, with their scene.
+  await p.goto(`/troupes/${troupeId}/roster?show=npcs`);
+  const main = p.locator("main");
+  await expect(main.getByText("1 of 1 NPCs")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Barkeep" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Thug" })).toHaveCount(0);
+  await main.getByText("Quick NPCs", { exact: true }).click();
+  const quick = main.getByRole("list", { name: "Quick NPCs" });
+  await expect(quick.getByRole("listitem")).toHaveCount(2);
+  await expect(quick.getByRole("listitem").filter({ hasText: "Thug" })).toContainText("Mortal · rating 2 · a group of 3 · in Back alley");
+
+  // Keep makes the Bouncer one of the troupe's NPCs.
+  await quick.getByRole("button", { name: "Keep Bouncer" }).click();
+  await expect(main.getByText("2 of 2 NPCs")).toBeVisible();
+  await expect(quick.getByRole("listitem")).toHaveCount(1);
+  await expect(quick.getByRole("link", { name: "Bouncer" })).toHaveCount(0);
+
+  // Removing the scene retires the thugs, still under Quick NPCs; the Bouncer, kept, stays as he was.
+  await p.goto(`/play/troupes/${troupeId}/scenes`);
+  const doomed = p.getByRole("listitem", { name: "Back alley" });
+  await doomed.getByRole("button", { name: "Remove Back alley" }).click();
+  await doomed.getByRole("button", { name: "Remove the scene" }).click();
+  await expect(doomed).toHaveCount(0);
+  await p.goto(`/troupes/${troupeId}/roster?show=npcs`);
+  await expect(main.getByText("2 of 2 NPCs")).toBeVisible();
+  await main.getByText("Quick NPCs", { exact: true }).click();
+  await expect(quick.getByRole("listitem").filter({ hasText: "Thug" })).toContainText("Retired with its scene");
+  await p.screenshot(shots("quick-npcs-roster"));
+});
+
 test("a group of four Stock NPCs made from New NPC is one Scene card: two damaged apart, one struck off, one struck off by hand and brought back, and Reset restores them (#1056, #1075)", async ({ browser }) => {
   const custodian = await person(browser, "stockgrp-cust");
   makeCustodian(custodian.email);
