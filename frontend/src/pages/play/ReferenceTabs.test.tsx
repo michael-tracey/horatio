@@ -209,7 +209,7 @@ describe("Weaknesses lifted for the night (#1218)", () => {
 
 describe("PoolRow", () => {
   const damage = { kind: "power", type: "aggravated" as const, parts: [{ label: "Scourge of Arikel", value: 3 }], total: 3, exceptional: 0, notes: [], switched: [], reducible: true };
-  const pool = { key: "power:Scourge of Arikel", name: "Scourge of Arikel", group: "Combat", parts: [], total: 0, versus: null, adds_willpower: false, willpower_floor: 0, variants: [], notes: [], switched: [], switch: "Scourge of Arikel", damage };
+  const pool = { key: "power:Scourge of Arikel", name: "Scourge of Arikel", group: "Combat", parts: [], total: 0, versus: null, adds_willpower: false, willpower_floor: 0, variants: [], notes: [], switched: [], swaps: [], switch: "Scourge of Arikel", damage };
 
   it("shows a power's damage with the challenge it comes from where it has no pool of its own", () => {
     render(
@@ -299,6 +299,41 @@ describe("PoolRow", () => {
     expect(onThrow).toHaveBeenCalledWith(dodge, 6, "Physical 4 + Dodge 2");
     // Initiative sets who acts first; it is never thrown.
     expect(screen.queryByRole("button", { name: "Throw Initiative" })).toBeNull();
+  });
+
+  it("shows Dodge made on Displacement Aura's Mental + Stealth, and Physical + Dodge while Grappled (#1249)", () => {
+    const onThrow = vi.fn();
+    const mental = { label: "Mental (Displacement Aura)", value: 6 };
+    const stealth = { label: "Stealth (Displacement Aura)", value: 4 };
+    const dodge = {
+      ...pool,
+      key: "dodge",
+      name: "Dodge",
+      switch: null,
+      damage: null,
+      parts: [mental, stealth],
+      total: 10,
+      swaps: [
+        { part: 0, usual: { label: "Physical", value: 3 }, other: mental, unless: "Grappled" },
+        { part: 1, usual: { label: "Dodge", value: 2 }, other: stealth, unless: "Grappled" },
+      ],
+    };
+    const { rerender } = render(
+      <ul>
+        <PoolRow pool={dodge} willpower={0} modifiers={[]} on={[]} onThrow={onThrow} />
+      </ul>,
+    );
+    expect(screen.getByText("10")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Throw Dodge" }));
+    expect(onThrow).toHaveBeenLastCalledWith(dodge, 10, "Mental (Displacement Aura) 6 + Stealth (Displacement Aura) 4");
+    rerender(
+      <ul>
+        <PoolRow pool={dodge} willpower={0} modifiers={[]} on={["Grappled"]} onThrow={onThrow} />
+      </ul>,
+    );
+    expect(screen.getByText("5")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Throw Dodge" }));
+    expect(onThrow).toHaveBeenLastCalledWith(dodge, 5, "Physical 3 + Dodge 2");
   });
 
   it("has no Throw button where the troupe has the Throws tab off", () => {

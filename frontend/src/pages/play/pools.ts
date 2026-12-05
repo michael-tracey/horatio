@@ -22,7 +22,7 @@ export function appliesTo(modifier: Pick<Modifier, "pools">, pool: TestPool): bo
   if (which === "attack") return pool.key.startsWith("attack:");
   if (which === "defense") return pool.key.startsWith("defense:");
   if (which.startsWith("pool:")) return pool.key === which.slice("pool:".length);
-  return pool.parts[0]?.label === which;
+  return traitOf(pool.parts[0]?.label ?? "") === which;
 }
 
 /** The modifiers that are switched on and change this pool's total. */
@@ -45,18 +45,41 @@ function switchedOn(pool: TestPool, on: readonly string[]): { adds: SwitchedPart
   return { adds: now.filter((s) => !s.attribute && s.value), attributes: now.filter((s) => s.attribute) };
 }
 
+/** The trait a part counts as: "Mental" for "Mental (Displacement Aura)". */
+export function traitOf(label: string): string {
+  return label.split(" (")[0]!;
+}
+
+type Part = { label: string; value: number };
+
+/** A part as it counts with the attribute changes on: "Physical (flight form) 3". */
+function changed(p: Part, attributes: SwitchedPart[]): Part {
+  const changes = attributes.filter((a) => a.attribute === traitOf(p.label));
+  if (!changes.length) return p;
+  let value = p.value + changes.reduce((sum, a) => sum + a.value, 0);
+  for (const a of changes) if (a.most !== null && a.most !== undefined) value = Math.min(value, a.most);
+  const labels = changes.map((a) => a.label);
+  // A swapped part keeps saying why: "Mental (Displacement Aura), Mental (Horrid Form)".
+  return { label: (p.label === traitOf(p.label) ? labels : [p.label, ...labels]).join(", "), value: Math.max(0, value) };
+}
+
 /**
  * The pool's own parts with the forms and powers on: an attribute a form changes
  * is shown as it counts now ("Physical (flight form) 3"), and what they add follows.
+ * A part another trait may stand in for (Displacement Aura's Mental for Physical,
+ * issue #1249) is the higher of the two as they count now, or the usual one while
+ * the switch that rules it out is on (Grappled).
  */
-export function partsOn(pool: TestPool, on: readonly string[] = []): { label: string; value: number }[] {
+export function partsOn(pool: TestPool, on: readonly string[] = []): Part[] {
   const { adds, attributes } = switchedOn(pool, on);
-  const parts = pool.parts.map((p) => {
-    const changes = attributes.filter((a) => a.attribute === p.label);
-    if (!changes.length) return p;
-    let value = p.value + changes.reduce((sum, a) => sum + a.value, 0);
-    for (const a of changes) if (a.most !== null && a.most !== undefined) value = Math.min(value, a.most);
-    return { label: changes.map((a) => a.label).join(", "), value: Math.max(0, value) };
+  const parts = pool.parts.map((p, i) => {
+    // A Play View kept on the phone from before has no swaps.
+    const swap = (pool.swaps ?? []).find((s) => s.part === i);
+    if (!swap) return changed(p, attributes);
+    const usual = changed(swap.usual, attributes);
+    if (swap.unless && on.includes(swap.unless)) return usual;
+    const other = changed(swap.other, attributes);
+    return other.value > usual.value ? other : usual;
   });
   return [...parts, ...adds.map((a) => ({ label: a.label, value: a.value }))];
 }
@@ -121,7 +144,7 @@ export function trackedValue(tracked: Variant["tracked"][number], trackers: Trac
  */
 export function variantNow(pool: TestPool, v: Variant, willpower: number, modifiers: Modifier[] = [], on: readonly string[] = [], trackers?: Trackers): VariantNow {
   if (v.instead) {
-    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], switched: pool.switched.filter((s) => !s.attribute) };
+    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], switched: pool.switched.filter((s) => !s.attribute), swaps: [] };
     return { when: v.when, parts: v.parts, total: total(alone, willpower, modifiers, on), instead: true };
   }
   const tracked = v.tracked.map((t) => ({ label: t.label, value: trackedValue(t, trackers) }));

@@ -858,6 +858,55 @@ test("defences that aren't a flat bonus: Rampart of Faith follows Morality and B
   await p.screenshot(shots("play-pools-rockheart"));
 });
 
+test("Displacement Aura: Dodge with Mental + Stealth, saying so, and Physical + Dodge again while Grappled, offline too (#1249)", async ({ browser }) => {
+  const { page: p } = await person(browser, "aura-displacer");
+  // A Salubri with Mental 7 and Physical 3, Stealth 4 and Dodge 3, who buys Obfuscate 2 and,
+  // with Fortitude 1, the technique Displacement Aura (Vol. 2 Issue 1 p. 63).
+  const id = await builtVampire(
+    p,
+    "Shimon Haze",
+    "Salubri",
+    {
+      ...ATTRIBUTES_AND_FOCUSES,
+      attributes: [["Mental", 7], ["Social", 5], ["Physical", 3]],
+      skills: [["Stealth", 4], ["Dodge", 3], ["Brawl", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]],
+      backgrounds: [["Generation", 3], ["Fame", 2], ["Resources", 1]],
+      disciplines: [["Valeren", 2], ["Auspex", 1], ["Fortitude", 1]],
+    },
+    [
+      ["disciplines", "Obfuscate", 2],
+      ["techniques", "Displacement Aura", 1],
+    ],
+  );
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  const dodge = p.getByRole("listitem").filter({ hasText: /^Dodge/ });
+  // Mental 7 + Stealth 4 in place of Physical 3 + Dodge 3, each saying why.
+  await expect(dodge.getByText("11", { exact: true })).toBeVisible();
+  await expect(dodge).toContainText("Mental (Displacement Aura) 7 + Stealth (Displacement Aura) 4");
+  // Attacks are still made on Physical.
+  await expect(p.getByRole("listitem").filter({ hasText: /^Unarmed attack/ })).toContainText("Physical 3 + Brawl 3");
+  await p.screenshot(shots("play-pools-displacement-aura"));
+
+  // Grappled, the aura is gone: with no signal too, as every switch is worked out on the phone.
+  await p.context().setOffline(true);
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  const grappled = p.getByLabel("Grappled on");
+  await expect(grappled.locator("xpath=..")).toContainText("Dodge without Displacement Aura");
+  await grappled.check();
+  await p.keyboard.press("Escape");
+  await expect(dodge.getByText("6", { exact: true })).toBeVisible();
+  await expect(dodge).toContainText("Physical 3 + Dodge 3");
+  await expect(dodge).not.toContainText("Displacement Aura");
+
+  // Free of the grapple, it's back.
+  await p.getByRole("button", { name: "Forms, powers and modifiers" }).click();
+  await p.getByLabel("Grappled on").uncheck();
+  await p.keyboard.press("Escape");
+  await expect(dodge.getByText("11", { exact: true })).toBeVisible();
+  await p.context().setOffline(false);
+});
+
 test("Flesh of Marble: two Protective Gear qualities picked each use, each against the attacks it guards (#599)", async ({ browser }) => {
   const { page: p } = await person(browser, "marble-skin");
   // A Gangrel elder (Generation 3) with Protean 5 and Flesh of Marble (Vol. 2 p. 232).

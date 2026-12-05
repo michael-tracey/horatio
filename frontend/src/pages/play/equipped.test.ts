@@ -69,6 +69,7 @@ const dodge: TestPool = {
   variants: [],
   notes: [],
   switched: [],
+  swaps: [],
 };
 const melee: TestPool = { ...dodge, key: "attack:Melee", name: "Melee attack", parts: [{ label: "Physical", value: 5 }, { label: "Melee", value: 3 }], total: 8 };
 const initiative: TestPool = { ...dodge, key: "initiative", name: "Initiative", parts: [{ label: "Physical", value: 5 }], total: 5 };

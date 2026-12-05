@@ -32302,6 +32302,21 @@ export interface components {
              */
             pool: "willpower" | "blood";
         };
+        /**
+         * PoolSwap
+         * @description Another trait the character may test with in place of one of a pool's parts
+         *     (issue #1249: Displacement Aura's Mental for Physical and Stealth for Dodge,
+         *     Vol. 2 Issue 1 p. 63). The Play View counts whichever is higher with the switches
+         *     on, and the usual one while the `unless` switch is on (Grappled).
+         */
+        PoolSwap: {
+            other: components["schemas"]["PoolPart"];
+            /** Part */
+            part: number;
+            /** Unless */
+            unless?: string | null;
+            usual: components["schemas"]["PoolPart"];
+        };
         /** PoolVariant */
         PoolVariant: {
             /**
@@ -38543,6 +38558,11 @@ export interface components {
             notes: string[];
             /** Parts */
             parts: components["schemas"]["PoolPart"][];
+            /**
+             * Swaps
+             * @default []
+             */
+            swaps: components["schemas"]["PoolSwap"][];
             /** Switch */
             switch?: string | null;
             /**
