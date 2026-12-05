@@ -702,6 +702,36 @@ def test_another_tests_attribute_carries_every_switch_change() -> None:
     assert ("Mental", -3) in [(s.attribute, s.value) for s in occult.switched]
 
 
+def test_divine_image_raises_social_in_the_other_tests_alone() -> None:
+    """Divine Image gives +2 to Social pools for mundane challenges (core p. 222;
+    issue #1273): Social in the Other tests, made on whichever attribute the
+    storyteller names, but not in the defences or the discipline pools, whose powers
+    it helps only by their emotions (a note)."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Social"): 5,
+            ("attributes", "Mental"): 3,
+            ("elder_disciplines", "Serpentis: Divine Image"): 0,
+        },
+        disciplines={"Serpentis": 5, "Presence": 2},
+        skills={("Intimidation", ""): (3, "Social"), ("Investigation", ""): (2, "Mental")},
+        others=[("elder_disciplines", "Elder Powers", "Serpentis: Divine Image")],
+    )
+    worked = work_out(sheet, {})
+    divine = by_key(worked.switches)["Divine Image"]
+    assert divine.form and divine.page == "p. 222"
+    assert divine.changes == ["+2 Social for other tests"]
+    assert any("Dread Gaze" in n for n in divine.notes)
+
+    found = {p.key: p for p in pools(sheet, worked.effects, worked.hurts, worked.switches)}
+    raised = ("Divine Image", "Social (Divine Image)", 2, "Social")
+    for key in ("skill:Intimidation", "skill:Investigation"):
+        made = [(s.switch, s.label, s.value, s.attribute) for s in found[key].switched]
+        assert raised in made, key
+    for key in ("defense:Social", "discipline:Presence", "discipline:Serpentis", "attack:Brawl"):
+        assert all(s.switch != "Divine Image" for s in found[key].switched), key
+
+
 def test_defences_that_are_not_a_flat_bonus(troupe: Troupe) -> None:
     """Rampart of Faith adds Morality minus Beast traits to each defence, which
     counts Willpower, for 1 Blood; the Play View counts it from its trackers.
@@ -1601,6 +1631,10 @@ def test_every_when_in_the_powers_names_a_switch_and_every_switch_a_page() -> No
     for e in entries:
         for a in actives(e):
             assert a["page"] > 0 and a.get("book", "core") in ("core", "Vol. 2", "Vol. 2 Issue 1")
+            # An attribute change is limited to a family of pools or one pool (#1273).
+            for change in a.get("attributes", []):
+                which = change.get("pools")
+                assert which in (None, "attack", "defense", "skill") or ":" in which, e["name"]
             # Each quality it gives is one the equipment rules have (#820).
             for q in a.get("qualities", []):
                 assert (q["kind"], q["name"]) in rule_set.equipment.qualities, (e["name"], q)

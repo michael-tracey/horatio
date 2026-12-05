@@ -52,8 +52,9 @@
 #     (issue #824: Bonecraft's Extra Limbs), back only when it ends (core p. 169);
 #   - `attributes = [{ attribute, amount?, most?, pools?, choice? }]` changes an
 #     attribute in the pools made on it: `amount` is added, `most` is the most it
-#     counts as ("reduced to 3"), and `pools` (attack, defense or one pool's key)
-#     limits it to some pools;
+#     counts as ("reduced to 3"), and `pools` (attack, defense, skill for the
+#     Other tests, or one pool's key) limits it to some pools (issue #1273: Divine
+#     Image's Social, core p. 222);
 #   - `focuses = [Name]`: the character counts as having that focus, so what the
 #     focus adds elsewhere in this file counts too;
 #   - `blood = { per_turn?, most?, extra?, over? }`: more Blood a turn, `most = "half"`
@@ -2409,12 +2410,14 @@ name = "Mytherceria: Steal the Mind"
 cost = { blood = 2 }
 active = { key = "Steal the Mind", page = 217, attributes = [{ attribute = "Mental", amount = 3 }], notes = ["Five minutes; less against a Stock NPC with a lower rating."] }
 
-# Core p. 222: a major transformation; its +2 is to some Social pools only.
+# Core p. 222: a major transformation. Either countenance gives +2 to Social pools
+# for mundane challenges, the Other tests made on Social (issue #1273), and to the
+# Social powers that rely on its emotions, which no pool tells apart: a note.
 [[others]]
 category = "elder_disciplines"
 name = "Serpentis: Divine Image"
 cost = { blood = 3 }
-active = { key = "Divine Image", form = true, page = 222, notes = ["+2 to Social pools for mundane challenges, and to Social powers that rely on attraction (benevolent) or fear (malevolent).", "Ten minutes; you can use weapons."] }
+active = { key = "Divine Image", form = true, page = 222, attributes = [{ attribute = "Social", amount = 2, pools = "skill" }], notes = ["+2 to the pools of Social powers that rely on its emotions: attraction or affection (benevolent: Entrancement, Eyes of the Serpent), or fear (malevolent: Dread Gaze, Majesty).", "Ten minutes; you can use weapons."] }
 
 # Core p. 221: with Baal's Caress, +2 to Melee and 1 more aggravated damage.
 [[others]]
