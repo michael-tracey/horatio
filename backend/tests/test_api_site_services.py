@@ -295,6 +295,13 @@ def test_a_refused_token_says_which_setting(
     assert "HORATIO_DISCORD_BOT_TOKEN" in found["reason"]
 
 
+# Full-length IDs like Discord's own, so none turns up by chance in a random UUID (#1245).
+SERVER_ID = "987654321098765432"
+CHARACTER_CHANNEL = "876543210987654321"
+TEST_CHANNEL = "765432109876543210"
+NEWS_CHANNEL = "654321098765432109"
+
+
 def test_connected_troupes_are_listed(
     discord_env: None, client_for: Callable[[], TestClient], session: Session
 ) -> None:
@@ -305,11 +312,11 @@ def test_connected_troupes_are_listed(
             kind="discord",
             enabled=True,
             settings={
-                "guild_id": "999",
+                "guild_id": SERVER_ID,
                 "guild_name": "Night Court",
-                "channels": {str(uuid.uuid4()): "111", str(uuid.uuid4()): ""},
-                "test_channel": "222",
-                "post_channels": {"news": "333"},
+                "channels": {str(uuid.uuid4()): CHARACTER_CHANNEL, str(uuid.uuid4()): ""},
+                "test_channel": TEST_CHANNEL,
+                "post_channels": {"news": NEWS_CHANNEL},
             },
         )
     )
@@ -326,4 +333,7 @@ def test_connected_troupes_are_listed(
             "posts": ["news"],
         }
     ]
-    assert json.dumps(found).count("999") == 0
+    # No Discord ID anywhere in the answer, only counts and names.
+    text = json.dumps(found)
+    for snowflake in (SERVER_ID, CHARACTER_CHANNEL, TEST_CHANNEL, NEWS_CHANNEL):
+        assert snowflake not in text

@@ -1946,32 +1946,111 @@ def replace_choice(
     return trait
 
 
-def start_character(db: Session, player: User, character: Character) -> None:
-    """Give a new character its starting XP: the XP floor of the troupe it is built
-    for (or its New Character Incentive, horatio.xp_range.new_character_xp), or the
-    rule set's starting XP when it is built in its player's vault."""
-    reason = "Starting experience"
-    if character.building_troupe_id is not None:
-        troupe = db.get_one(Troupe, character.building_troupe_id)
+@dataclass(frozen=True)
+class Starting:
+    """What a new character starts with, and where it comes from in words: the troupe's
+    XP floor or New Character Incentive; None for the rule set's starting XP."""
+
+    amount: int
+    source: str | None
+
+    @property
+    def reason(self) -> str:
+        return f"{xp_range.STARTING}: {self.source}" if self.source else xp_range.STARTING
+
+
+def starting_xp(db: Session, character: Character, troupe: Troupe | None) -> Starting:
+    """The starting XP of a character built for `troupe`: its XP floor (or its New
+    Character Incentive, horatio.xp_range.new_character_xp), or the rule set's starting
+    XP when it is built in its player's vault."""
+    if troupe is not None:
         found = xp_range.figures(db, troupe)
-        starting_xp = xp_range.new_character_xp(troupe, found)
-        reason = (
-            f"Starting experience: {troupe.name}'s New Character Incentive"
-            if troupe.new_character_incentive
-            else f"Starting experience: {troupe.name}'s XP floor"
-        )
-    else:
-        starting_xp = db.scalar(select(RuleSet.starting_xp).where(RuleSet.splat == character.splat))
-    if starting_xp:
+        return Starting(xp_range.new_character_xp(troupe, found), xp_range.starting_source(troupe))
+    amount = db.scalar(select(RuleSet.starting_xp).where(RuleSet.splat == character.splat))
+    return Starting(amount or 0, None)
+
+
+def start_character(db: Session, player: User, character: Character) -> None:
+    """Give a new character its starting XP (`starting_xp`), for the troupe it is built
+    for."""
+    troupe = db.get(Troupe, character.building_troupe_id) if character.building_troupe_id else None
+    starting = starting_xp(db, character, troupe)
+    if starting.amount:
         db.add(
             XpEntry(
                 character_id=character.id,
                 kind="award",
-                amount=starting_xp,
-                reason=reason,
+                amount=starting.amount,
+                reason=starting.reason,
                 entered_by=player.id,
             )
         )
+
+
+@dataclass(frozen=True)
+class Restarted:
+    """A character's starting XP changed with the troupe it is built for: what it was,
+    what it is now and where that comes from, and the XP left after what it has spent."""
+
+    was: int
+    now: int
+    source: str | None
+    left: int
+
+
+def restart_character(
+    db: Session, player: User, character: Character, troupe: Troupe | None
+) -> Restarted | None:
+    """Give a player character in creation the starting XP of `troupe`, as it is about to
+    be built for it instead (issue #1255): an entry for the difference, correcting its
+    first starting entry, never an edit to it. XP it has spent stays spent; a change
+    that would leave it less than nothing is refused, saying why, before anything is
+    written. Once creation is finished, or a home troupe has accepted it, its starting
+    XP stays: joining a troupe sets it against the troupe's floor (horatio.xp_range)."""
+    if (
+        character.kind != "pc"
+        or character.creation_completed_at is not None
+        or ever_accepted(db, character)
+    ):
+        return None
+    started = list(
+        db.scalars(
+            select(XpEntry)
+            .where(
+                XpEntry.character_id == character.id,
+                XpEntry.kind.in_(("award", "correction")),
+                XpEntry.reason.startswith(xp_range.STARTING, autoescape=True),
+            )
+            .order_by(XpEntry.id)
+        )
+    )
+    was = sum(e.amount for e in started)
+    starting = starting_xp(db, character, troupe)
+    if starting.amount == was:
+        return None
+    before = xp_balance(db, character)
+    left = before + starting.amount - was
+    if left < 0:
+        raise conflict(
+            f"Built for {troupe.name if troupe else 'no troupe'}, {character.name} would start"
+            f" with {starting.amount} XP, and {was - before} XP is spent already. Undo some"
+            " spends first."
+        )
+    first = next((e for e in started if e.kind == "award"), None)
+    source = starting.source or "the rule set's"
+    db.add(
+        XpEntry(
+            character_id=character.id,
+            kind="correction" if first is not None else "award",
+            amount=starting.amount - was,
+            reason=f"{xp_range.STARTING}: {source}, built for {'it' if troupe else 'no troupe'}"
+            f" now: {was} → {starting.amount} XP",
+            entered_by=player.id,
+            corrects_id=first.id if first is not None else None,
+        )
+    )
+    db.flush()
+    return Restarted(was=was, now=starting.amount, source=starting.source, left=left)
 
 
 @dataclass

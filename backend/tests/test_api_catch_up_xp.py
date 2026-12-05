@@ -289,6 +289,31 @@ def test_a_games_award_with_a_flat_amount_gives_the_plus(
     ]
 
 
+def test_a_games_award_is_held_to_the_ceiling_before_catch_up(
+    client_for: Callable[[], TestClient], troupe: Troupe, session: Session
+) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(client_for, "other"), "Bram")
+    start = given(troupe)["Agnes"]
+    earn(session, bram, 27, last_month=True)
+    set_ceiling(troupe, start + 30)
+    switch_on(troupe, gap=10, extra="double")
+    tonight = game(troupe, timedelta(minutes=-60))
+    for c in (agnes, bram):
+        check_in(troupe.assistant, troupe, tonight, c)
+
+    done = checkin_award(troupe, tonight, amount=8, to_range=False)
+
+    # Agnes's 8 leave her 22 below the ceiling: 8 more, doubled, would leave her 14, so
+    # all 8. Bram's 8 are held to 3 by the ceiling; at it, he gets no catch-up.
+    assert done["held"] == [
+        {"character_id": bram, "character_name": "Bram", "asked": 8, "held_back": 5}
+    ]
+    assert done["caught_up"] == [{"character_id": agnes, "character_name": "Agnes", "amount": 8}]
+    assert catch_up_entries(troupe.assistant, bram) == []
+    assert given(troupe) == {"Agnes": start + 16, "Bram": start + 30}
+
+
 # --- a downtime's XP for completing it ----------------------------------------------------
 
 

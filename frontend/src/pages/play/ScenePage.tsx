@@ -28,6 +28,7 @@ import { useModifiers } from "./useModifiers";
 import { usePlay } from "./usePlay";
 import { useReference } from "./useReference";
 import { useKeepAwake } from "./wakeLock";
+import { PhoneIcon } from "./PlayIcons";
 import { useOnline } from "../../offline/connection";
 import { NeedsSignal, ScenesStrip } from "../../offline/KeepScenes";
 import { MotifTags } from "../troupe/MotifTags";
@@ -51,7 +52,7 @@ export function ScenePage() {
   // With no signal, a kept scene opens and its cards take taps; its line-up waits for signal (#503).
   const online = useOnline();
   const prefs = usePreferences();
-  // As the Play View's switch on this device says, or the settings.
+  // As the Play View's switch on this device says, or the settings; only on a phone or tablet.
   const awake = useKeepAwake(prefs.keep_awake).held;
   const client = useQueryClient();
   const sceneKey = ["scene", sceneId];
@@ -115,8 +116,9 @@ export function ScenePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1">
           <Breadcrumb crumbs={[...atGameCrumbs(troupeId, troupe.data?.name), { label: "Scenes", to: list }]} />
           {awake && (
-            <span className="rounded-full border border-ash px-2.5 py-0.5 text-xs whitespace-nowrap text-mist">
-              ☀ Screen awake
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-ash px-2.5 py-0.5 text-xs whitespace-nowrap text-mist">
+              <PhoneIcon on />
+              Screen on
             </span>
           )}
         </div>

@@ -48,6 +48,7 @@ from horatio import (
     play_status,
     retainer_upkeep,
     troupe_zones,
+    xp_range,
 )
 from horatio.models import (
     Character,
@@ -74,10 +75,10 @@ NOT_OPEN_YET = (
 GAME_XP = (3, 5)
 MONTHLY_XP = 10
 # Awards that are not XP earned in play: a new character's starting XP
-# (horatio.sheets.start_character), the top-up and extra a troupe gives on joining
-# (horatio.xp_range.top_up, give_extra), and catch-up XP (horatio.catch_up_xp).
+# (horatio.sheets.start_character, restart_character), the top-up and extra a troupe
+# gives on joining (horatio.xp_range.top_up, give_extra), and catch-up XP (horatio.catch_up_xp).
 # Matched by how their reasons start.
-NOT_EARNED = ("Starting experience", "Top-up to ", "Extra XP on joining ", catch_up_xp.REASON)
+NOT_EARNED = (xp_range.STARTING, "Top-up to ", "Extra XP on joining ", catch_up_xp.REASON)
 # Attendance that was being there: not an absentee game (horatio.game_xp).
 ATTENDED = GameAttendance.kind == "attended"
 

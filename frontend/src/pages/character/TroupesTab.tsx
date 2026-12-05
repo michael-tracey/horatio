@@ -230,7 +230,7 @@ function HomeTroupe({
         body: {
           troupe_id: troupeId,
           note,
-          top_up: topUp,
+          top_up: topUp && !standing?.incentive,
           settlements: (differences ?? []).map((d) => ({
             category: d.category,
             name: d.name,
@@ -349,7 +349,8 @@ function HouseRulesLink({ troupeId, name }: { troupeId: string; name: string }) 
   );
 }
 
-/** The character's XP against the troupe's floor and ceiling, and the top-up below the floor. */
+/** The character's XP against the troupe's floor and ceiling, and the top-up below the floor:
+ * not for one built for the troupe at its New Character Incentive. */
 function XpStanding({ standing: s, topUp, onTopUp }: { standing: XpStandingOut; topUp: boolean; onTopUp: (on: boolean) => void }) {
   const below = s.floor - s.given;
   const above = s.given - s.ceiling;
@@ -359,7 +360,10 @@ function XpStanding({ standing: s, topUp, onTopUp }: { standing: XpStandingOut; 
         This troupe's XP floor is {s.floor} and its ceiling {s.ceiling}. This character has been given {s.given} XP
         {s.self_entered > 0 && <>, {s.self_entered} of it self-entered</>}.
       </p>
-      {below > 0 && (
+      {below > 0 && s.incentive && (
+        <p className="text-mist">It was built for this troupe at its New Character Incentive, so it isn't topped up to the floor.</p>
+      )}
+      {below > 0 && !s.incentive && (
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={topUp} onChange={(e) => onTopUp(e.target.checked)} />
           Top up to the floor: {below} XP more{s.self_entered > 0 && " (more if the storytellers remove self-entered XP)"}

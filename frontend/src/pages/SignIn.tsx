@@ -16,14 +16,23 @@ import { DiscordSignIn } from "./DiscordSignIn";
 
 export function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   useTitle(title);
+  // On a computer (`beside`, index.css) the logo and its lines sit beside the card,
+  // both in the middle of the screen under the top bar, so the card is in sight (#1247):
+  // the screen less the signed-out top bar (3.75rem and its line) and main's padding.
   return (
-    <div className="mx-auto mt-2 max-w-sm sm:mt-8">
-      <FlickeringLogo className="mx-auto w-24 sm:w-48" />
-      <h1 className="mb-2 text-center text-3xl tracking-widest text-parchment sm:text-4xl">Horatio</h1>
-      <p className="mb-4 text-center text-sm text-parchment sm:mb-2">Character sheets and downtimes for Mind's Eye Theatre troupes.</p>
-      {/* A phone keeps its first screen for the form. */}
-      <p className="mb-6 hidden text-center text-sm text-mist italic sm:block">"Alas, poor Yorick! I knew him, Horatio."</p>
-      <Card title={title}>{children}</Card>
+    <div className="@container/signin">
+      <div className="mx-auto mt-2 max-w-sm sm:mt-8 beside:mt-0 beside:flex beside:min-h-[calc(100dvh-7.75rem-1px)] beside:max-w-none beside:items-center beside:justify-center beside:gap-16">
+        <div className="beside:w-sm">
+          <FlickeringLogo className="mx-auto w-24 sm:w-48 beside:w-64" />
+          <h1 className="mb-2 text-center text-3xl tracking-widest text-parchment sm:text-4xl">Horatio</h1>
+          <p className="mb-4 text-center text-sm text-parchment sm:mb-2 beside:text-balance">Character sheets and downtimes for Mind's Eye Theatre troupes.</p>
+          {/* A phone keeps its first screen for the form. */}
+          <p className="mb-6 hidden text-center text-sm text-mist italic sm:block beside:mb-0">"Alas, poor Yorick! I knew him, Horatio."</p>
+        </div>
+        <Card title={title} className="beside:w-sm beside:shrink-0">
+          {children}
+        </Card>
+      </div>
     </div>
   );
 }
