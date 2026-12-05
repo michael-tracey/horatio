@@ -16,6 +16,7 @@ from horatio import (
     house_traits,
     sheets,
     titles,
+    weakness_details,
     xp_debt,
     xp_range,
 )
@@ -42,6 +43,7 @@ from horatio.permissions import (
     visible_character,
 )
 from horatio.reconciliation import unbanked_xp
+from horatio.reference import AskedOut, asked_out
 from horatio.rules import grants
 from horatio.rules.model import FreeChoice, RuleSetData
 
@@ -316,6 +318,22 @@ class FreeChangesOut(BaseModel):
     excluded: list[str]
 
 
+class WeaknessDetailOut(BaseModel):
+    """What the player names with the clan for a weakness the character carries (issue
+    #1218, horatio.weakness_details): the Malkavian's derangement, the Ventrue's prey."""
+
+    # "Malkavian weakness".
+    weakness: str
+    page: str | None
+    asked: AskedOut
+    # Its player can name it now: while the character is built, or once while empty.
+    open: bool
+
+
+class WeaknessDetailIn(BaseModel):
+    detail: str = Field(min_length=1, max_length=200)
+
+
 class SheetOut(BaseModel):
     character_id: uuid.UUID
     name: str
@@ -335,6 +353,8 @@ class SheetOut(BaseModel):
     exceptions: list[ExceptionOut] = []
     # Its free changes as a new character, while open; None otherwise.
     free_changes: FreeChangesOut | None = None
+    # What it names with the clan for its clan weakness.
+    weakness_details: list[WeaknessDetailOut] = []
 
 
 class TraitChange(BaseModel):
@@ -534,9 +554,9 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
     granting = sheets.sheet_effects(db, character).sources
     rows = sheets.sheet_rows(db, character)
     choosing = free_choices_out(db, character)
-    powers = grants.opened(
-        sheets.rules_for(db, character).rule_set, [r.as_rules_trait() for r in rows]
-    )
+    rule_set = sheets.rules_for(db, character).rule_set
+    powers = grants.opened(rule_set, [r.as_rules_trait() for r in rows])
+    with_clan = weakness_details.asking(rule_set, [r.as_rules_trait() for r in rows])
     opened_by = {key: power.source.name for key, power in powers.items()}
     opening_merits: dict[tuple[str, str, str], list[str]] = {}
     for (_, name, detail), power in powers.items():
@@ -714,6 +734,16 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
         )
         if window is not None
         else None,
+        weakness_details=[
+            WeaknessDetailOut(
+                weakness=w.name,
+                page=w.weakness.page,
+                asked=asked_out(w.asked),
+                open=w.asked.kept and weakness_details.open_to_name(character, w),
+            )
+            for w in with_clan
+            if w.asked is not None
+        ],
     )
 
 
@@ -781,6 +811,20 @@ def change_trait(
         # Asked of the home troupe: what it holds now (horatio.merit_requests).
         cost = balance - sheets.xp_balance(db, character)
     return ChangeOut(cost=cost, sheet=sheet_out(db, character))
+
+
+@router.put("/weakness-detail")
+def name_weakness_detail(
+    character_id: uuid.UUID, body: WeaknessDetailIn, db: DbSession, user: CurrentUser
+) -> SheetOut:
+    """Name what the clan's weakness asks for: the Malkavian's derangement, the
+    Ventrue's prey. It can change while the character is built; once its creation is
+    finished, its player names it once, while it is empty, and it is logged
+    (horatio.weakness_details)."""
+    character = players_character(db, user, character_id)
+    weakness_details.name(db, user, character, body.detail)
+    db.commit()
+    return sheet_out(db, character)
 
 
 @router.get("/free-choices")

@@ -19,7 +19,9 @@ and players take one as they arrive; it replaces spending downtime actions on fe
   throws the simple challenge and deals it 3 cards on a win, 2 on a tie, 1 on a loss.
 - A feeding restriction, such as Prey Exclusion or the Ventrue clan weakness, is a set
   of card numbers staff give the character, by their last digit: it may take only
-  those, or never those (p. 301). Its Herd cards always suit it.
+  those, or never those (p. 301). Its Herd cards always suit it. A Ventrue's are about
+  a fifth of the deck and different for each Ventrue, so staff are told of one taking
+  part with none yet, and of two whose numbers share a last digit (`prey_flags`).
 - Taking a card means the character fed; staff answer full Blood, as the book has it,
   with the card's Resonance and Dyscrasia, unless they say otherwise.
 """
@@ -27,6 +29,7 @@ and players take one as they arrive; it replaces spending downtime actions on fe
 import math
 import random
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -45,9 +48,12 @@ from horatio.models import (
     Troupe,
     User,
 )
-from horatio.sheets import conflict, unprocessable
+from horatio.rules.store import read_troupe_rules
+from horatio.sheets import conflict, sheet_rows, unprocessable
 
 PAGES = "Vol. 2, pp. 298-303"
+# Feeding restrictions (Prey Exclusion, the Ventrue weakness).
+PAGE = "Vol. 2, p. 301"
 # The book's adjustments to the number of cards, in tenths (p. 306).
 MASQUERADE = {"none": 0, "minor": -1, "notable": -2, "severe": -3}
 MOOD = {"none": 0, "slightly": 1, "notably": 2, "very": 3}
@@ -223,9 +229,66 @@ def restriction_text(rule: dict[str, Any] | None) -> str:
     """ "Only cards ending in 5 or 9": a feeding restriction in words; "" for none."""
     if not rule or not rule.get("endings"):
         return ""
-    endings = [str(e) for e in sorted(rule["endings"])]
-    listed = endings[0] if len(endings) == 1 else f"{', '.join(endings[:-1])} or {endings[-1]}"
-    return f"{'Only' if rule.get('mode') == 'only' else 'Never'} cards ending in {listed}"
+    return (
+        f"{'Only' if rule.get('mode') == 'only' else 'Never'} cards ending in"
+        f" {listed(rule['endings'])}"
+    )
+
+
+def listed(numbers: Sequence[int]) -> str:
+    """ "5 or 9": last digits in words."""
+    words = [str(n) for n in sorted(numbers)]
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} or {words[-1]}"
+
+
+def only_endings(rule: dict[str, Any] | None) -> set[int]:
+    """The last digits a restriction lets the character feed from only; none for one
+    that rules digits out, or none at all."""
+    return set(rule.get("endings", [])) if rule and rule.get("mode") == "only" else set()
+
+
+def prey_flags(
+    db: Session, cycle: DowntimeCycle, characters: Sequence[Character]
+) -> dict[uuid.UUID, list[str]]:
+    """What staff should look at in the feeding restrictions of the characters taking
+    part who feed on one kind of prey (the Ventrue weakness, horatio.clan_weaknesses):
+    one with no numbers it may only feed from yet, and two whose numbers share a last
+    digit, as each should have its own (p. 301). By character."""
+    from horatio import clan_weaknesses  # imports horatio.sheets
+
+    rule_set = read_troupe_rules(db, "vampire", cycle.troupe_id).rule_set
+    preying: list[tuple[Character, str]] = []
+    for character in characters:
+        if character.splat != "vampire":
+            continue
+        sheet = [r.as_rules_trait() for r in sheet_rows(db, character)]
+        weakness = next(
+            (
+                w.name
+                for w in clan_weaknesses.carried(rule_set, sheet)
+                if w.asked is not None and w.asked.kind == "prey"
+            ),
+            None,
+        )
+        if weakness is not None:
+            preying.append((character, weakness))
+    found: dict[uuid.UUID, list[str]] = {}
+    for character, weakness in preying:
+        own = only_endings(character.feeding_numbers)
+        if not own:
+            found.setdefault(character.id, []).append(
+                f"{weakness}: {character.name} has no feeding numbers yet. Give them the"
+                f" cards they may only feed from, about a fifth of the deck ({PAGE})."
+            )
+            continue
+        for other, _ in preying:
+            shared = own & only_endings(other.feeding_numbers)
+            if other.id != character.id and shared:
+                found.setdefault(character.id, []).append(
+                    f"{weakness}: {character.name} shares cards ending in {listed(list(shared))}"
+                    f" with {other.name}. Give each numbers of their own ({PAGE})."
+                )
+    return found
 
 
 def visible(db: Session, cycle: DowntimeCycle, participant: CycleParticipant) -> list[FeedingCard]:

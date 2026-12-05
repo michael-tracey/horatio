@@ -22,6 +22,7 @@ from horatio import (
     social_age,
     teaching,
     trait_exceptions,
+    weakness_details,
     xp_range,
 )
 from horatio.api.sheets import ApprovalOut, approval_out
@@ -612,6 +613,44 @@ def decide(
     )
     db.commit()
     return approval_out(approval)
+
+
+class ClanDerangementOut(BaseModel):
+    """A character whose Derangement flaw may be their clan weakness's derangement,
+    which gives no flaw XP (issue #1218, horatio.weakness_details.to_check)."""
+
+    character_id: uuid.UUID
+    character_name: str
+    clan: str
+    # "Malkavian weakness".
+    weakness: str
+    # The derangement named with the clan; "" until it is.
+    named: str
+    # Each Derangement flaw on the sheet, by its detail.
+    flaws: list[str]
+
+
+@router.get("/troupes/{troupe_id}/clan-derangements")
+def clan_derangements(
+    troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> list[ClanDerangementOut]:
+    """The troupe's Malkavians and Ravnos whose Derangement flaw may really be their
+    clan's: the clan's derangement isn't named yet, or a flaw is named the same."""
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.APPROVE_CHANGES)
+    return [
+        ClanDerangementOut(
+            character_id=c.character_id,
+            character_name=c.character_name,
+            clan=c.clan,
+            weakness=c.weakness,
+            named=c.named,
+            flaws=list(c.flaws),
+        )
+        for c in weakness_details.to_check(db, troupe)
+    ]
 
 
 @router.post("/approvals/{approval_id}/approve")

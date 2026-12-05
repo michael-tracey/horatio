@@ -86,6 +86,7 @@ def test_a_new_game_starts_where_the_sheet_does(troupe: Troupe, agnes: str) -> N
         "start": 0,
         "least": 0,
         "flaws": [],
+        "weakness": [],
         "temporary": [],
     }
     assert [(e["name"], e["uses"], e["left"]) for e in state["expendables"]] == [("Herd", 2, 2)]

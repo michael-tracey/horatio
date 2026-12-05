@@ -124,6 +124,14 @@ forbids = { clan_family = ["Baali"] }
 message = "Repelled by Religion repeats the Baali weakness, so Baali and their bloodlines cannot take it."
 page = "236"
 
+# The Corsairs' weakness is the Overconfident flaw, for good (Vol. 2, p. 43).
+[[checks]]
+category = "flaws"
+name = "Overconfident"
+forbids = { clan = ["Lasombra: Corsairs"] }
+message = "Overconfident repeats the Corsairs weakness, so a Corsair cannot take it."
+page = "236"
+
 # --- clan weaknesses ----------------------------------------------------------
 # `weakness` holds for a character carrying that clan's weakness
 # (horatio.clan_weaknesses): a bloodline with one of its own instead doesn't (the
@@ -814,6 +822,31 @@ strength = "complete"
 step = "backgrounds"
 message = "A vampire needs at least 1 dot of Generation; without one the character is mortal."
 page = "98"
+
+# A weakness with a detail the player names with the clan, kept as the clan's detail
+# (`weakness_asks`, issue #1218): creation is not finished without it. A character
+# finished before it was asked, or an NPC, isn't held to it: its player names it once
+# on the sheet (horatio.weakness_details).
+[[checks]]
+category = "clan"
+requires = { any_of = [{ not = { weakness = ["Malkavian"] } }, { self = { has_detail = true } }, { finished = true }, { npc = true }] }
+strength = "complete"
+message = "Name your derangement: the Malkavian weakness gives you one for good."
+page = "57"
+
+[[checks]]
+category = "clan"
+requires = { any_of = [{ not = { weakness = ["Ravnos"] } }, { self = { has_detail = true } }, { finished = true }, { npc = true }] }
+strength = "complete"
+message = "Name your Compulsion: the Ravnos weakness gives you one for a vice."
+page = "76"
+
+[[checks]]
+category = "clan"
+requires = { any_of = [{ not = { weakness = ["Ventrue"] } }, { self = { has_detail = true } }, { finished = true }, { npc = true }] }
+strength = "complete"
+message = "Name your prey: the Ventrue weakness lets you feed on one narrow kind of mortal only."
+page = "68"
 
 # Before a home troupe accepts the character (initial XP), out-of-clan disciplines
 # are the common ones only, up to 3 dots; afterwards they need a teacher, which

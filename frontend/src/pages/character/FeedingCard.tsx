@@ -94,6 +94,13 @@ export function FeedingCard({
     return (
       <Card title="Feeding">
         {locked && <Notice>A storyteller has answered your feeding, so it can no longer change.</Notice>}
+        {/* What its clan weakness says about feeding, as without the Rack: a Ventrue's prey says which cards suit it (#1218). */}
+        {!noFeeding &&
+          (feeding.need.notes ?? []).map((n) => (
+            <p key={n} className="mb-2 text-xs text-mist">
+              {named(n)}
+            </p>
+          ))}
         {noFeeding || <RackFeeding feeding={feeding} characterId={characterId} onDowntime={onDowntime} />}
         <div className="mt-3 sm:max-w-sm">
           <Field label="Where and how">

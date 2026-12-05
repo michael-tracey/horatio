@@ -86,7 +86,7 @@ function view(powers: PowerSwitch[], marks: string[] = [], forms = 1): PlayView 
     },
     morality: null,
     beast: { value: 0, most: 5, start: 0 },
-    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], temporary: [] },
+    derangements: { value: 0, most: 3, start: 0, least: 0, flaws: [], weakness: [], temporary: [] },
     expendables: [],
     equipment: [],
     stock_items: [],

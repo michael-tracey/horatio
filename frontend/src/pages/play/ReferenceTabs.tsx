@@ -351,7 +351,8 @@ function OtherTests({
 /**
  * The clan weaknesses the character carries (#1197), each with its line and page: the
  * book's, where the troupe chose between two; the trait it comes by, where it isn't
- * the clan's own (Coldly Logical's True Brujah weakness); what Horatio can't work out;
+ * the clan's own (Coldly Logical's True Brujah weakness); what the player named with
+ * the clan for it (a Malkavian's derangement, a Ventrue's prey; #1218); what Horatio can't work out;
  * and its uses, as buttons (the Toreador's Willpower to look away). What each changes
  * in a pool or in frenzy is there, labelled with it. A Golconda Seeker freed of it is
  * told so. A view kept on the phone from before has neither.
@@ -407,6 +408,12 @@ export function Weaknesses({ reference, using }: { reference: PlayReference; usi
                 </span>
               )}
             </p>
+            {w.asked && (
+              <p className="text-xs">
+                <span className="text-mist">Your {w.asked.label.toLowerCase()}:</span>{" "}
+                {w.asked.answer || <span className="text-mist">not named yet. Name it on your sheet.</span>}
+              </p>
+            )}
             {w.notes.map((n) => (
               <p key={n} className="text-xs text-mist">
                 {named(n)}

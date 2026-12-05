@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Input } from "../../components/ui";
-import { derangementsLeast, liftedBy } from "./lifted";
+import { useClanName } from "../../components/ClanNames";
+import { derangementsLeast, liftedBy, weaknessDerangements } from "./lifted";
 import { TEMPORARY, tapId, type makeTap, type Shown } from "./tracker";
 import { ShownWarning } from "./TrackerWarning";
 import { derangementWarning } from "./warnings";
@@ -14,10 +15,10 @@ function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
 }
 
-/** Shown for a character with the Derangement flaw or a temporary derangement, and while any traits are marked. */
+/** Shown for a character with the Derangement flaw, a clan weakness's derangement or a temporary derangement, and while any traits are marked. */
 export function showsDerangements(view: Shown): boolean {
   const d = view.derangements;
-  return d.flaws.length > 0 || d.temporary.some((t) => t.held) || d.value > derangementsLeast(view);
+  return d.flaws.length > 0 || weaknessDerangements(view).length > 0 || d.temporary.some((t) => t.held) || d.value > derangementsLeast(view);
 }
 
 /**
@@ -28,12 +29,15 @@ export function showsDerangements(view: Shown): boolean {
  * Sacramentum, pp. 438–439; #1218). Nothing clears them between games, so Reset for the
  * next game leaves them as they are. Taps are ordinary taps, logged with Undo.
  *
- * With them, the character's derangements: the Derangement flaws on the sheet,
+ * With them, the character's derangements: the Derangement flaws on the sheet, the
+ * one its clan weakness gives, as named with the clan (the Malkavian's, the Ravnos's
+ * Compulsion, the Vizier's Obsession; #1218), gone too while the weakness is lifted,
  * and temporary ones the player adds and removes here (from Voice of Madness, a
- * clan weakness, a story's consequence), kept until they remove them.
+ * story's consequence), kept until they remove them.
  */
 export function Derangements({ view, record, tap }: { view: Shown; record: RecordTap; tap: Tap }) {
   const [adding, setAdding] = useState(false);
+  const named = useClanName();
   const sheet = adding && (
     <AddSheet
       onCancel={() => setAdding(false)}
@@ -59,6 +63,7 @@ export function Derangements({ view, record, tap }: { view: Shown; record: Recor
   // A Malkavian's lasting one, gone for the night.
   const lifted = view.derangements.least > least;
   const held = temporary.filter((t) => t.held);
+  const fromWeakness = weaknessDerangements(view);
   const down = () => record({ tracker: "derangements", amount: -1, label: TITLE });
   const up = () => record({ tracker: "derangements", amount: 1, label: TITLE });
   const severe = () => tap({ kind: "change", tracker: "derangements", amount: least - value, note: "Severe response" });
@@ -111,6 +116,12 @@ export function Derangements({ view, record, tap }: { view: Shown; record: Recor
           <li key={`flaw-${i}`} className="flex min-h-9 items-center justify-between gap-2">
             <span>{flaw}</span>
             <span className="text-xs text-mist">On the sheet</span>
+          </li>
+        ))}
+        {fromWeakness.map((d, i) => (
+          <li key={`weakness-${i}`} className="flex min-h-9 items-center justify-between gap-2">
+            <span>{d.name || <span className="text-mist">Not named yet: name it on your sheet</span>}</span>
+            <span className="text-xs text-mist">{named(d.source.charAt(0).toUpperCase() + d.source.slice(1))}</span>
           </li>
         ))}
         {held.map((t) => (

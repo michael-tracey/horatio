@@ -77,8 +77,9 @@ import { useChanging } from "./sheetMode";
 import { pointsText, xpText } from "./creation/logic";
 import { xpTotal } from "./xpTotals";
 import { extraText } from "../troupe/catchUp";
-import { useCatalogue } from "../../catalogue";
+import { useCharacterCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
+import { WeaknessDetailsCard } from "./WeaknessDetail";
 
 export function useSheet(characterId: string) {
   return useQuery({
@@ -196,7 +197,7 @@ export function SheetTab({
   give?: boolean;
 }) {
   const sheet = useSheet(character.id);
-  const catalogue = useCatalogue(character.splat, rulesTroupe(character));
+  const catalogue = useCharacterCatalogue(character);
   const creation = useCreation(character);
   const named = useClanName();
   const needsField = fieldSkills(catalogue.data);
@@ -697,6 +698,7 @@ export function SheetTab({
         )}
         {/* Staff run a ghoul's Embrace from here; once done, it shows what it did. */}
         {(hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
+        <WeaknessDetailsCard character={character} sheet={s} mine={!locked} />
         <InfluenceEffects characterId={character.id} />
         <BackgroundChanges characterId={character.id} />
         <Card dense title="Experience">
