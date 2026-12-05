@@ -1601,6 +1601,32 @@ def test_a_focus_two_switches_give_counts_once() -> None:
     assert "+2 Melee attacks" in switches["Moon Bound/Full Moon"].changes
 
 
+def test_a_focus_from_a_switch_counts_what_it_gives_with_another_switch() -> None:
+    """Moon Bound's new moon gives the Dexterity focus (Vol. 2 p. 55), and Celerity
+    gives +2 Dodge with that focus while it is on (core pp. 121-122): the part needs
+    both on (issue #1286). The crescent moon's Wits focus and Feral Claws' +1 Brawl
+    likewise."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Physical"): 6,
+            ("skills", "Dodge"): 2,
+            ("skills", "Brawl"): 3,
+            ("merits", "Moon Bound"): 1,
+        },
+        disciplines={"Celerity": 1, "Protean": 2},
+    )
+    worked = work_out(sheet, {})
+    found = by_key(pools(sheet, worked.effects, worked.hurts, worked.switches))
+    assert [(s.switch, s.needs, s.value) for s in found["dodge"].switched if s.needs] == [
+        ("Moon Bound/New Moon", "Celerity", 2)
+    ]
+    assert [(s.switch, s.needs, s.value) for s in found["attack:Brawl"].switched if s.needs] == [
+        ("Moon Bound/Crescent Moon", "Feral Claws", 1)
+    ]
+    new_moon = by_key(worked.switches)["Moon Bound/New Moon"]
+    assert "+2 Dodge with Celerity (Celerity, Dexterity focus)" in new_moon.changes
+
+
 def test_initiative_carries_the_other_attribute_for_the_play_view_to_pick_again() -> None:
     """Core p. 276: initiative is Physical or Mental, whichever is greater. With
     Physical 6 and Mental 7, Horrid Form's -3 Mental leaves Physical the greater

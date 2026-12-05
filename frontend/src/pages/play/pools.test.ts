@@ -183,6 +183,16 @@ describe("forms and powers switched on", () => {
     expect(damageTotal(damage, switchedDamage(damage, ["Moon Bound/Full Moon"]))).toBe(2);
   });
 
+  it("counts what a focus from one switch gives with another only while both are on (#1286)", () => {
+    // Celerity's +2 Dodge with the Dexterity focus, which Moon Bound's new moon gives.
+    const legerity = { switch: "Moon Bound/New Moon", label: "Celerity, Dexterity focus", value: 2, attribute: null, most: null, others: [], needs: "Celerity" };
+    const dodge = pool({ switched: [legerity] });
+    expect(total(dodge, 0, [], ["Moon Bound/New Moon"])).toBe(9);
+    expect(total(dodge, 0, [], ["Celerity"])).toBe(9);
+    expect(total(dodge, 0, [], ["Celerity", "Moon Bound/New Moon"])).toBe(11);
+    expect(breakdown(dodge, 0, [], ["Celerity", "Moon Bound/New Moon"])).toBe("Physical 6 + Dodge 3 + Celerity, Dexterity focus 2");
+  });
+
   it("makes damage aggravated through the damage seam while a power is on", () => {
     const damage = {
       kind: "unarmed",

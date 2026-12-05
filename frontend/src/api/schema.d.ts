@@ -37952,6 +37952,8 @@ export interface components {
             exceptional: number;
             /** Label */
             label: string;
+            /** Needs */
+            needs?: string | null;
             /**
              * Others
              * @default []
@@ -37978,6 +37980,8 @@ export interface components {
             label: string;
             /** Most */
             most?: number | null;
+            /** Needs */
+            needs?: string | null;
             /**
              * Others
              * @default []
