@@ -712,7 +712,7 @@ export function SheetTab({
               )}
             </div>
             <div>
-              <dt className="text-xs text-mist">Earned</dt>
+              <dt className="text-xs text-mist">Total XP</dt>
               <dd className="text-lg">{xpTotal(s.xp.earned)}</dd>
             </div>
             <div>

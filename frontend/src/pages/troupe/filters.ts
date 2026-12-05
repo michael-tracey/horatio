@@ -150,7 +150,7 @@ export function traitName(which: string | null | undefined): string {
 
 export function columnLabel(c: Condition, names: Names): string {
   if (c.what === "trait") return traitName(c.which);
-  if (c.what === "xp") return c.which === "unspent" ? "Unspent XP" : "XP earned";
+  if (c.what === "xp") return c.which === "unspent" ? "Unspent XP" : "Total XP";
   return names.category(c.which ?? "");
 }
 
@@ -177,7 +177,7 @@ export function describe(c: Condition, names: Names): string {
     case "player":
       return `Player ${op} ${names.player(String(c.value ?? ""))}`;
     case "xp":
-      return `${c.which === "unspent" ? "Unspent XP" : "XP earned"} ${op} ${c.value}`;
+      return `${c.which === "unspent" ? "Unspent XP" : "Total XP"} ${op} ${c.value}`;
     case "count":
       return `Number of ${names.category(c.which ?? "").toLowerCase()} ${op} ${c.value}`;
     case "character":

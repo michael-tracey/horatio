@@ -3,7 +3,7 @@ a downtime cycle in one month, a bulk award, a new character with the New Charac
 Incentive, a character moving its home here, catch-up XP, a game's award held to the XP
 ceiling, then a game in the next month.
 
-Each step checks every character's XP given (the sheet's Earned), its XP earned in play
+Each step checks every character's XP given (the sheet's Total XP), its XP earned in play
 (what the chart's bands and the monthly cap count), the troupe's floor and ceiling, and
 the reasons of the new entries. The e2e scenario (frontend/e2e/xp-journey.spec.ts)
 follows the same troupe on screen; this one checks the sums exactly, and crosses the
@@ -89,7 +89,7 @@ class Journey:
         return found["floor"], found["ceiling"]
 
     def given(self) -> dict[str, int]:
-        """Each character's XP given: the sheet's Earned, as its player sees it."""
+        """Each character's XP given: the sheet's Total XP, as its player sees it."""
         return {
             name: ok(self.players[name].client.get(f"/characters/{i}/sheet"))["xp"]["earned"]
             for name, i in self.ids.items()

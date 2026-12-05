@@ -443,7 +443,7 @@ function AwardCard({ night }: { night: GameNight }) {
       toast({
         message:
           (plain ? `Awarded ${amount} XP to ${plural(done.characters)}.` : `Awarded ${done.total} XP in all to ${plural(done.characters)}.`) +
-          (done.past_monthly.length ? ` ${names(done.past_monthly)} now ${done.past_monthly.length === 1 ? "has" : "have"} more than ${night.monthly_xp} this month.` : "") +
+          (done.past_monthly.length ? ` ${names(done.past_monthly)} now ${done.past_monthly.length === 1 ? "has" : "have"} more than ${night.monthly_xp} XP earned in play this month.` : "") +
           (done.capped.length ? ` The monthly cap held some back from ${names(done.capped)}.` : "") +
           (done.held_back > 0 ? ` The XP ceiling of ${done.ceiling} held back ${done.held_back} XP: ${names(done.held.map((h) => `${h.character_name} ${h.held_back}`))}.` : "") +
           (done.caught_up.length ? ` ${caughtUpLine(done.caught_up.map((c) => ({ name: c.character_name, amount: c.amount })))}` : ""),
@@ -479,7 +479,7 @@ function AwardCard({ night }: { night: GameNight }) {
           </EmptyState>
         ) : (
           <>
-            {chart && <p className="text-sm">Each character's XP comes from the troupe's chart, by the XP it has earned in all.</p>}
+            {chart && <p className="text-sm">Each character's XP comes from the troupe's chart, by the XP it has earned in play.</p>}
             <div className="flex flex-wrap items-end gap-4">
               {chart ? null : (
                 <>
@@ -571,7 +571,7 @@ function AwardCard({ night }: { night: GameNight }) {
             )}
             {past.length > 0 && (
               <p role="alert" className="rounded-md border border-gold/50 px-3 py-2 text-sm text-gold">
-                This takes {names(past)} past {night.monthly_xp} XP this month, more than {book ? "the book suggests" : "this troupe's monthly figure"}. You can still award it.
+                This takes {names(past)} past {night.monthly_xp} XP earned in play this month, more than {book ? "the book suggests" : "this troupe's monthly figure"}. You can still award it.
               </p>
             )}
             <label className="flex items-center gap-2 text-sm">
@@ -657,7 +657,7 @@ function LineRow({
           <span className="text-parchment">{name}</span>
           <span className="ml-2 text-xs text-mist">
             {line.kind === "absentee" ? "Absentee" : "Attended"}
-            {line.band !== null && `, ${line.band} band (${line.earned_xp} earned)`}: {figure} XP
+            {line.band !== null && `, ${line.band} band (${line.earned_xp} earned in play)`}: {figure} XP
           </span>
         </span>
         <span className="text-gold" aria-label={`${name} gets ${amount} XP`}>

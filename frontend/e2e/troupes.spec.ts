@@ -3135,12 +3135,12 @@ test("players check in at the door and land in their Play View, and staff award 
   // The game's XP to those who came: the book's guidance, and a warning, not a refusal, past 10 in the month.
   await expect(l.getByText("The book suggests 3 to 5 XP a game, and no more than 8 to 10 a month (MET: VtM core, p. 108).")).toBeVisible();
   await expect(l.getByText("Wilf visiting: their home troupes award their XP.")).toBeVisible();
-  await expect(l.getByRole("alert")).toHaveText("This takes Hester past 10 XP this month, more than the book suggests. You can still award it.");
+  await expect(l.getByRole("alert")).toHaveText("This takes Hester past 10 XP earned in play this month, more than the book suggests. You can still award it.");
   await l.getByRole("button", { name: "Less XP for the game" }).click();
   await l.getByRole("button", { name: "Award…" }).click();
   await l.screenshot(shots("game-night-award"));
   await l.getByRole("button", { name: "Yes, award 7 XP to 1 character" }).click();
-  await expect(l.getByText("Awarded 7 XP to 1 character. Hester now has more than 10 this month.")).toBeVisible();
+  await expect(l.getByText("Awarded 7 XP to 1 character. Hester now has more than 10 XP earned in play this month.")).toBeVisible();
   await expect(l.getByText(/^7 XP awarded to everyone here who calls this troupe home/)).toBeVisible();
   await expect(l.getByText("Check-in closed when the game's XP was awarded.")).toBeVisible();
 
@@ -3256,7 +3256,7 @@ test("staff set a tapering game XP chart and award a game by it, with an absente
   const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Game XP chart", exact: true }) });
   await expect(card.getByText(/^Flat: everyone there gets the same XP/)).toBeVisible();
   await card.getByRole("button", { name: "Tapering" }).click();
-  await expect(card.getByLabel("Band 2: earned XP up to")).toHaveValue("300");
+  await expect(card.getByLabel("Band 2: XP earned in play up to")).toHaveValue("300");
   await card.getByLabel("Record absentee games").check();
   await card.getByRole("button", { name: "Add an adjustment" }).click();
   await card.getByLabel("Adjustment 1: name").fill("Helped");
@@ -3299,8 +3299,8 @@ test("staff set a tapering game XP chart and award a game by it, with an absente
   // Each character's XP comes from the chart: Tamsin is in the 201–300 band, and helped; Ulric gets the absentee figure.
   const each = l.getByRole("list", { name: "Each character's XP" });
   const tamsinRow = each.getByRole("listitem").filter({ hasText: "Tamsin" });
-  await expect(tamsinRow).toContainText("Attended, 201–300 band (250 earned): 4 XP");
-  await expect(each.getByRole("listitem").filter({ hasText: "Ulric" })).toContainText("Absentee, 0–200 band (0 earned): 4 XP");
+  await expect(tamsinRow).toContainText("Attended, 201–300 band (250 earned in play): 4 XP");
+  await expect(each.getByRole("listitem").filter({ hasText: "Ulric" })).toContainText("Absentee, 0–200 band (0 earned in play): 4 XP");
   await tamsinRow.getByLabel("Helped +1").check();
   await expect(l.getByLabel("Tamsin gets 5 XP")).toBeVisible();
   await l.getByRole("button", { name: "Award…" }).click();
@@ -3380,7 +3380,7 @@ test("staff switch on catch-up XP and award a game: a new character well below t
   await expect(l.getByRole("status").filter({ hasText: "Catch-up XP: Rowena 2." })).toBeVisible();
   await l.getByRole("button", { name: "Yes, award 8 XP to 2 characters" }).click();
   // Godric's 60 were given this month, so the book's monthly figure warns of him; catch-up XP doesn't count towards it.
-  await expect(l.getByText("Awarded 8 XP to 2 characters. Godric now has more than 10 this month. Catch-up XP: Rowena 2.")).toBeVisible();
+  await expect(l.getByText("Awarded 8 XP to 2 characters. Godric now has more than 10 XP earned in play this month. Catch-up XP: Rowena 2.")).toBeVisible();
   const got = l.getByRole("list", { name: "What each character got" });
   await expect(got.getByRole("listitem").filter({ hasText: "Rowena" })).toContainText("+2 catch-up");
   await expect(got.getByRole("listitem").filter({ hasText: "Godric" })).not.toContainText("catch-up");

@@ -305,6 +305,14 @@ _Avoid_: Basket, pending changes, draft
 One line in a character's XP history: an award of XP, or a purchase.
 _Avoid_: Experience notation, XP log row
 
+**Total XP**:
+All the XP a character has been given, its starting XP, top-ups, catch-up XP and self-entered XP included: the sheet's figure beside Available and Spent, and the roster filter's.
+_Avoid_: Earned, XP earned (that is XP Earned in Play)
+
+**XP Earned in Play**:
+The XP a character has been awarded in play: its games, downtimes and other awards, with their corrections, but not its starting XP, what joining a troupe gave, catch-up XP or self-entered XP. A game XP chart's bands and the monthly cap count it; the game's night shows it, said in full ("35 earned in play").
+_Avoid_: Earned XP, earned (on its own)
+
 **XP Floor**:
 The least XP a character in a troupe should have been given by now: the troupe's starting XP and every game's XP. A character built for the troupe starts at it (or, with the troupe's New Character Incentive on, at its starting XP and a quarter of what could have been earned there, and isn't topped up), and one joining below it is offered a top-up.
 _Avoid_: Minimum XP, baseline
@@ -314,7 +322,7 @@ The most XP a character in a troupe could have been given by now: the floor and 
 _Avoid_: Maximum XP, XP cap
 
 **Catch-up XP**:
-Extra XP a troupe may give with each award to a character more than its gap below the XP Ceiling, until it is within the gap: a set amount more, or double. Its own XP Entry, never earned in play, so the monthly cap and the game XP chart leave it out.
+Extra XP a troupe may give with each award to a character more than its gap below the XP Ceiling, until it is within the gap: a set amount more, or double. Its own XP Entry, never XP Earned in Play, so the monthly cap and the game XP chart leave it out.
 _Avoid_: Bonus XP, top-up (that is joining a troupe below the floor)
 
 **Self-entered XP**:

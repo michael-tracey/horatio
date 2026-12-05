@@ -156,7 +156,7 @@ def test_mechanics_name_starting_points_checks_game_xp_and_house_rules(troupe: T
     assert "Daughters of Cacophony and Nagaraja can be no older than Generation 4." in lines
     assert any("Calm Heart" in line and line.endswith(": does not apply") for line in lines)
     assert "Blood at the start of a game: 5 Blood (the book: full)" in lines
-    assert any(line.startswith("Game XP, by earned XP: 10 XP a game") for line in lines)
+    assert any(line.startswith("Game XP, by XP earned in play: 10 XP a game") for line in lines)
     assert found["graduated"] is True
 
 

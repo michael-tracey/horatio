@@ -220,7 +220,7 @@ function EntryCard({ entry, canGive, decision, onDecide }: { entry: TroupeEntryO
             ))}
             {entry.review.xp && (
               <p className="text-xs text-mist">
-                XP in the file: {entry.review.xp.earned} earned, {entry.review.xp.spent} spent, {entry.unspent} unspent. Its sheet cost {entry.review.xp.sheet_there} there and
+                XP in the file: {entry.review.xp.earned} in total, {entry.review.xp.spent} spent, {entry.unspent} unspent. Its sheet cost {entry.review.xp.sheet_there} there and
                 costs {entry.review.xp.sheet_here} at this troupe's prices.
               </p>
             )}
