@@ -205,6 +205,8 @@ test("screenshots for the manual's Custodian part", async ({ browser }) => {
     writeFileSync(join(backupDir, `horatio-${stamp(new Date(today.getTime() - 2 * day + 5 * 60 * 60 * 1000))}-manual.sql.gz`), Buffer.alloc(2_430_000));
     await main.getByRole("link", { name: "Backups", exact: true }).click();
     await expect(main.getByText("Made here", { exact: true })).toBeVisible();
+    // The pointer off the tabs, so none shows as hovered.
+    await c.mouse.move(0, 0);
     await shoot(main, "backups");
   }
 
