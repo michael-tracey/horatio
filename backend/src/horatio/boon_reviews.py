@@ -42,7 +42,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, boon_harpy, boons, notifications
+from horatio import audit, boon_harpy, boons, notifications, quick_npcs
 from horatio.models import (
     Boon,
     BoonEvent,
@@ -235,7 +235,8 @@ def characters_of(db: Session, troupe: Troupe) -> list[Character]:
     return list(
         db.scalars(
             select(Character).where(
-                or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id)
+                or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id),
+                quick_npcs.listed(),
             )
         )
     )

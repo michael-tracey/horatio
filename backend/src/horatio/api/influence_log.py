@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import or_, select
 
-from horatio import influence, influence_log, influence_lookups, specializations
+from horatio import influence, influence_log, influence_lookups, quick_npcs, specializations
 from horatio.api.downtimes import staff_troupe
 from horatio.api.influence import InfluenceActionOut, action_out
 from horatio.api.influence_effects import (
@@ -397,6 +397,7 @@ def choices(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Influence
             select(Character).where(
                 or_(Character.id.in_(members), Character.owner_troupe_id == troupe_id),
                 Character.status != "retired",
+                quick_npcs.listed(),
             )
         )
     )

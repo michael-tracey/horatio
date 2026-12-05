@@ -3,7 +3,8 @@
 Every running staff member sees all of the troupe's scenes, opens any of them and
 pins or unpins in it, so storytellers can share one for a big fight. A scene's
 maker, the lead storyteller and the custodian rename or remove it. Removing a
-scene only takes it off the list: its characters and their play are untouched.
+scene only takes it off the list: its characters and their play are untouched, but
+for its Quick NPCs (horatio.quick_npcs), made in it, which are retired with it.
 """
 
 import uuid
@@ -15,7 +16,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from horatio import audit, motif_tags, play_tabs
+from horatio import audit, motif_tags, npcs, play_tabs, quick_npcs
 from horatio.api.downtimes import staff_troupe
 from horatio.api.motif_tags import MotifTagOut, MotifTagsIn, refused, tags_out
 from horatio.api.play import PlayReference, PlayView, read_play, read_reference
@@ -30,7 +31,8 @@ from horatio.models import (
     TroupeMembership,
     User,
 )
-from horatio.permissions import TroupeAction, may, troupe_role
+from horatio.permissions import TroupeAction, may, require_troupe_action, troupe_role
+from horatio.rules import stock as stock_rules
 
 router = APIRouter(prefix="/troupes/{troupe_id}/scenes", tags=["scenes"])
 
@@ -81,6 +83,27 @@ class StockPin(BaseModel):
     rating: int
     # How many it stands for (issue #1056): a group's card has a row a member.
     count: int = 1
+    # A Quick NPC, made for a scene and left out of the troupe's lists (#1299).
+    quick: bool = False
+
+
+class QuickNpcIn(BaseModel):
+    """A Stock NPC to make in the scene and pin there at once (#1299): one of the
+    book's kinds, as a custom kind needs setting up on the troupe's NPCs."""
+
+    name: str = Field(min_length=1, max_length=200)
+    npc_kind: str = "mortal"
+    rating: int = Field(default=1, ge=1, le=20)
+    # More than 1 makes a group, played on one card (issue #1056).
+    count: int = Field(default=1, ge=1, le=stock_rules.GROUP_MAX)
+
+    @field_validator("name")
+    @classmethod
+    def trimmed(cls, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("A Quick NPC needs a name.")
+        return name
 
 
 class SceneOut(SceneSummary):
@@ -229,9 +252,11 @@ def scene_out(db: Session, user: User, troupe: Troupe, scene: Scene) -> SceneOut
     (summary,) = summaries(db, user, troupe, [scene])
     characters = pinned(db, scene.id)
     stock = [
-        StockPin(character_id=character_id, name=name, rating=rating, count=count)
-        for character_id, name, rating, count in db.execute(
-            select(Character.id, Character.name, StockNpc.rating, StockNpc.count)
+        StockPin(character_id=character_id, name=name, rating=rating, count=count, quick=quick)
+        for character_id, name, rating, count, quick in db.execute(
+            select(
+                Character.id, Character.name, StockNpc.rating, StockNpc.count, Character.quick_npc
+            )
             .join(StockNpc, StockNpc.character_id == Character.id)
             .where(Character.id.in_(characters), Character.npc_form == "stock")
         )
@@ -287,10 +312,14 @@ def clear_scenes(
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.CHANGE_ANY_SCENE)
     if unused_since.tzinfo is None:
         unused_since = unused_since.replace(tzinfo=UTC)
+    old = list(
+        db.scalars(
+            select(Scene).where(Scene.troupe_id == troupe.id, Scene.last_used_at < unused_since)
+        )
+    )
+    quick_npcs.scenes_removing(db, user, old)
     removed = db.execute(
-        delete(Scene)
-        .where(Scene.troupe_id == troupe.id, Scene.last_used_at < unused_since)
-        .returning(Scene.id)
+        delete(Scene).where(Scene.id.in_([s.id for s in old])).returning(Scene.id)
     ).all()
     if removed:
         audit.record(
@@ -373,6 +402,7 @@ def remove_scene(
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
     scene = changeable_scene(db, user, troupe, scene_id)
     audit.record(db, user, "scene.removed", troupe_id=troupe.id, scene_id=scene.id, name=scene.name)
+    quick_npcs.scenes_removing(db, user, [scene])
     db.delete(scene)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -420,6 +450,36 @@ def pin(
             raise HTTPException(status.HTTP_409_CONFLICT, play_tabs.NO_PLAY_VIEW)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character in this troupe.")
     pin_at_end(db, scene.id, character_id)
+    used(scene)
+    db.commit()
+    return scene_out(db, user, troupe, scene)
+
+
+@router.post("/{scene_id}/quick-npcs", status_code=status.HTTP_201_CREATED)
+def make_quick_npc(
+    troupe_id: uuid.UUID, scene_id: uuid.UUID, body: QuickNpcIn, db: DbSession, user: CurrentUser
+) -> SceneOut:
+    """Make a Quick NPC, a Stock NPC for this scene, and pin it at the end of it, in one
+    go (horatio.quick_npcs). Only staff who may manage the troupe's NPCs."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_NPCS)
+    scene = troupe_scene(db, troupe, scene_id)
+    kind = npcs.resolve_kind(body.npc_kind, None)
+    npc = npcs.create_npc(
+        db, user, troupe, npcs.splat_for(kind.key), body.name, False, kind.key, "stock"
+    )
+    npcs.set_stock(db, user, npc, kind.key, None, body.rating, [], "", body.count)
+    quick_npcs.mark(npc, scene)
+    audit.record(
+        db,
+        user,
+        "npc.quick_made",
+        troupe_id=troupe.id,
+        character_id=npc.id,
+        scene_id=scene.id,
+        scene=scene.name,
+    )
+    pin_at_end(db, scene.id, npc.id)
     used(scene)
     db.commit()
     return scene_out(db, user, troupe, scene)
