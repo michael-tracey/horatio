@@ -211,6 +211,17 @@ class Temporary:
 
 
 @dataclass(frozen=True)
+class FromWeakness:
+    """A derangement a clan weakness gives, as named with the clan (issue #1218): the
+    Malkavian's, the Ravnos's Compulsion, the Vizier's Obsession."""
+
+    # "Phobia: water"; "" until it is named.
+    name: str
+    # The weakness it is: "Malkavian weakness".
+    source: str
+
+
+@dataclass(frozen=True)
 class RetainerTrack:
     """One Retainer's health levels and (a ghoul's) Blood at a game (core p. 105):
     taps on "<key>/health" and "<key>/blood", each counting down from full."""
@@ -333,6 +344,10 @@ class Limits:
     derangements_least: int = 0
     # The Derangement flaws on the sheet, by their detail ("Phobia: water").
     flaws: tuple[str, ...] = ()
+    # The derangements its clan weaknesses give, shown with the flaws. Sent while the
+    # weakness is lifted too, as `least` is: the Play View leaves them out while a
+    # switch lifts it, so ending it on a phone with no signal brings them back.
+    weakness_derangements: tuple[FromWeakness, ...] = ()
     # Temporary derangements ever added, and those held as the game starts.
     temporary: tuple[Temporary, ...] = ()
     held: Mapping[str, int] = field(default_factory=dict[str, int])
@@ -1042,13 +1057,28 @@ def last_drank(db: Session, character: Character) -> datetime | None:
 
 
 def derangement_flaws(rows: Sequence[sheets.SheetRow]) -> tuple[str, ...]:
-    """The Derangement flaws on the sheet, each by its detail. Only these show the
-    Derangement traits tracker of themselves; a clan weakness or Dementation's
-    derangement is added on the Play View as a temporary one."""
+    """The Derangement flaws on the sheet, each by its detail. These and a clan
+    weakness's derangement (`weakness_derangements`) show the Derangement traits
+    tracker of themselves; Dementation's is added on the Play View as a temporary one."""
     return tuple(
         r.trait.detail or r.definition.name
         for r in rows
         if r.category.key == "flaws" and r.definition.name == "Derangement"
+    )
+
+
+def weakness_derangements(
+    rows: Sequence[sheets.SheetRow], rule_set: RuleSetData
+) -> tuple[FromWeakness, ...]:
+    """The derangements the character's clan weaknesses give, as named with the clan
+    (horatio.clan_weaknesses): the Malkavian's (MET: VtM core, p. 57), the Ravnos's
+    Compulsion (p. 76), the Vizier's Obsession (p. 44). None for a ghoul, who plays
+    its domitor's for roleplay only."""
+    traits = [r.as_rules_trait() for r in rows]
+    return tuple(
+        FromWeakness(w.asked.answer, w.name)
+        for w in clan_weaknesses.carried(rule_set, traits)
+        if w.asked is not None and w.asked.kind == "derangement"
     )
 
 
@@ -1213,6 +1243,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
         derangements=traits,
         derangements_least=least,
         flaws=derangement_flaws(rows),
+        weakness_derangements=weakness_derangements(rows, rule_set),
         temporary=temporary_derangements(db, character),
         held=held,
         switches=switches,

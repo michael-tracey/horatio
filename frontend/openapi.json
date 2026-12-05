@@ -1799,6 +1799,44 @@
         "title": "AskableQualityOut",
         "type": "object"
       },
+      "AskedOut": {
+        "description": "What the player names with the clan for a weakness (issue #1218): the\nMalkavian's derangement, the Ventrue's prey (horatio.clan_weaknesses.Asked).",
+        "properties": {
+          "answer": {
+            "default": "",
+            "title": "Answer",
+            "type": "string"
+          },
+          "fixed": {
+            "default": false,
+            "title": "Fixed",
+            "type": "boolean"
+          },
+          "hint": {
+            "default": "",
+            "title": "Hint",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "derangement",
+              "prey"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "AskedOut",
+        "type": "object"
+      },
       "AspectNeed": {
         "properties": {
           "aspect": {
@@ -12743,6 +12781,14 @@
               }
             ]
           },
+          "restriction_flags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Restriction Flags",
+            "type": "array"
+          },
           "result": {
             "anyOf": [
               {
@@ -15147,6 +15193,49 @@
           "count"
         ],
         "title": "ClanCountOut",
+        "type": "object"
+      },
+      "ClanDerangementOut": {
+        "description": "A character whose Derangement flaw may be their clan weakness's derangement,\nwhich gives no flaw XP (issue #1218, horatio.weakness_details.to_check).",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "clan": {
+            "title": "Clan",
+            "type": "string"
+          },
+          "flaws": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flaws",
+            "type": "array"
+          },
+          "named": {
+            "title": "Named",
+            "type": "string"
+          },
+          "weakness": {
+            "title": "Weakness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "clan",
+          "weakness",
+          "named",
+          "flaws"
+        ],
+        "title": "ClanDerangementOut",
         "type": "object"
       },
       "ClanFeedingIn": {
@@ -18139,7 +18228,7 @@
         "type": "object"
       },
       "Derangements": {
-        "description": "Derangement traits and the derangements behind them, which Reset leaves as\nthey are (horatio.play). The Play View shows them for a character with the\nDerangement flaw or a temporary derangement held, and while any are marked.",
+        "description": "Derangement traits and the derangements behind them, which Reset leaves as\nthey are (horatio.play). The Play View shows them for a character with the\nDerangement flaw, a clan weakness's derangement or a temporary derangement held,\nand while any are marked.",
         "properties": {
           "flaws": {
             "items": {
@@ -18170,6 +18259,14 @@
           "value": {
             "title": "Value",
             "type": "integer"
+          },
+          "weakness": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WeaknessDerangement"
+            },
+            "title": "Weakness",
+            "type": "array"
           }
         },
         "required": [
@@ -53207,6 +53304,14 @@
             "title": "Troupes",
             "type": "array"
           },
+          "weakness_details": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WeaknessDetailOut"
+            },
+            "title": "Weakness Details",
+            "type": "array"
+          },
           "xp": {
             "$ref": "#/components/schemas/XpSummary"
           }
@@ -63006,9 +63111,88 @@
         "title": "WaitingLine",
         "type": "object"
       },
+      "WeaknessDerangement": {
+        "description": "A derangement a clan weakness gives, as named with the clan (issue #1218).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "source"
+        ],
+        "title": "WeaknessDerangement",
+        "type": "object"
+      },
+      "WeaknessDetailIn": {
+        "properties": {
+          "detail": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "WeaknessDetailIn",
+        "type": "object"
+      },
+      "WeaknessDetailOut": {
+        "description": "What the player names with the clan for a weakness the character carries (issue\n#1218, horatio.weakness_details): the Malkavian's derangement, the Ventrue's prey.",
+        "properties": {
+          "asked": {
+            "$ref": "#/components/schemas/AskedOut"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "weakness": {
+            "title": "Weakness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weakness",
+          "page",
+          "asked",
+          "open"
+        ],
+        "title": "WeaknessDetailOut",
+        "type": "object"
+      },
       "WeaknessLine": {
         "description": "A clan weakness the character carries (horatio.clan_weaknesses), for its line\non the Pools tab: what it is, its page, and what the Play View can't work out.",
         "properties": {
+          "asked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "book": {
             "anyOf": [
               {
@@ -81866,6 +82050,60 @@
         ]
       }
     },
+    "/api/characters/{character_id}/weakness-detail": {
+      "put": {
+        "description": "Name what the clan's weakness asks for: the Malkavian's derangement, the\nVentrue's prey. It can change while the character is built; once its creation is\nfinished, its player names it once, while it is empty, and it is logged\n(horatio.weakness_details).",
+        "operationId": "name_weakness_detail_api_characters__character_id__weakness_detail_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeaknessDetailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SheetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Name Weakness Detail",
+        "tags": [
+          "sheets"
+        ]
+      }
+    },
     "/api/characters/{character_id}/xp": {
       "get": {
         "operationId": "xp_history_api_characters__character_id__xp_get",
@@ -97966,6 +98204,54 @@
         "summary": "Troupe Chronicle",
         "tags": [
           "chronicle"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/clan-derangements": {
+      "get": {
+        "description": "The troupe's Malkavians and Ravnos whose Derangement flaw may really be their\nclan's: the clan's derangement isn't named yet, or a flaw is named the same.",
+        "operationId": "clan_derangements_api_troupes__troupe_id__clan_derangements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClanDerangementOut"
+                  },
+                  "title": "Response Clan Derangements Api Troupes  Troupe Id  Clan Derangements Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clan Derangements",
+        "tags": [
+          "approvals"
         ]
       }
     },

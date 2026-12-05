@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, settingsPart } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, settingsPart } from "./support";
 
 /** The Play View at a game: blood, feeding, the Beast and derangements. */
 
@@ -2266,7 +2266,7 @@ test("Feed with Herd: 5 minutes for Blood equal to Herd, waiting while the phone
   expect(hunted.filter((e) => e.note === "Fed (hunted)")).toHaveLength(1);
 });
 
-test("Derangement traits on the Play View: a temporary derangement added, warnings to the edge, kept through Reset, and removed", async ({ browser }) => {
+test("Derangement traits on the Play View: a Malkavian's own, a temporary derangement added, warnings to the edge, kept through Reset, and removed", async ({ browser }) => {
   const custodian = await person(browser, "derange-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "derange-lead");
@@ -2286,15 +2286,16 @@ test("Derangement traits on the Play View: a temporary derangement added, warnin
   await expect(p.getByRole("heading", { name: troupeName })).toBeVisible();
   const troupeId = new URL(p.url()).pathname.split("/")[2]!;
   const headers = { "X-Horatio": "1" };
-  const npc = async (name: string, clan: string) => {
+  const npc = async (name: string, clan: string, detail = "") => {
     const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name, wizard: false } });
     expect(made.status(), await made.text()).toBe(201);
     const id: string = (await made.json()).id;
-    const rated = await p.request.put(`/api/characters/${id}/npc/ratings`, { headers, data: { category: "clan", name: clan, rating: null, detail: "" } });
+    const rated = await p.request.put(`/api/characters/${id}/npc/ratings`, { headers, data: { category: "clan", name: clan, rating: null, detail } });
     expect(rated.status(), await rated.text()).toBe(200);
     return id;
   };
-  const ophelia = await npc("Ophelia", "Malkavian");
+  // Ophelia's clan weakness is a derangement, named with her clan (#1218).
+  const ophelia = await npc("Ophelia", "Malkavian", "Phobia: mirrors");
   const lucien = await npc("Lucien", "Toreador");
 
   // No Derangement flaw on the sheet: no tracker, only a way to add one.
@@ -2303,22 +2304,23 @@ test("Derangement traits on the Play View: a temporary derangement added, warnin
   await expect(p.getByRole("heading", { name: "Derangement traits" })).toHaveCount(0);
   await expect(p.getByRole("button", { name: "Add a temporary derangement…" })).toBeVisible();
 
-  // The Malkavian's clan derangement is added by hand, as a temporary one.
+  // The Malkavian's own derangement shows the tracker from the start, as her clan
+  // weakness's; another is added by hand, as a temporary one.
   await p.goto(`/play/characters/${ophelia}`);
   await p.getByLabel("Quick notes").uncheck();
-  await expect(p.getByRole("heading", { name: "Derangement traits" })).toHaveCount(0);
-  await p.getByRole("button", { name: "Add a temporary derangement…" }).click();
+  const traits = p.getByRole("region", { name: "Derangement traits" });
+  await expect(traits.getByRole("listitem").filter({ hasText: "Phobia: mirrors" })).toContainText("Malkavian weakness");
+  await traits.getByRole("button", { name: "+ Add a temporary derangement" }).click();
   const adding = p.getByRole("dialog", { name: "Temporary derangement" });
   await adding.getByLabel("Derangement").fill("Paranoia: the Prince");
-  await adding.getByLabel("Where it came from (optional)").fill("Malkavian clan weakness");
+  await adding.getByLabel("Where it came from (optional)").fill("Voice of Madness");
   await adding.getByRole("button", { name: "Add" }).click();
-  await expect(p.getByText("Temporary derangement added: Paranoia: the Prince, from Malkavian clan weakness")).toBeVisible();
+  await expect(p.getByText("Temporary derangement added: Paranoia: the Prince, from Voice of Madness")).toBeVisible();
 
   // A Malkavian always has 1, so it can't be removed.
-  const traits = p.getByRole("region", { name: "Derangement traits" });
   await expect(traits.getByLabel("Derangement traits: 1 of 3")).toBeVisible();
   await expect(traits).toContainText("Malkavians always have 1.");
-  await expect(traits.getByRole("listitem").filter({ hasText: "Paranoia: the Prince" })).toContainText("Temporary, from Malkavian clan weakness");
+  await expect(traits.getByRole("listitem").filter({ hasText: "Paranoia: the Prince" })).toContainText("Temporary, from Voice of Madness");
   await expect(traits.getByRole("button", { name: "Remove a Derangement trait", exact: true }).last()).toBeDisabled();
   await expect(traits.getByRole("button", { name: "Severe response" })).toBeDisabled();
 
@@ -2370,14 +2372,15 @@ test("Derangement traits on the Play View: a temporary derangement added, warnin
   await other.reload();
   await expect(other.getByLabel("Derangement traits: 1 of 3")).toBeVisible();
 
-  // Removed by the player when it's over: the tracker goes, back to a way to add one.
+  // Removed by the player when it's over; her clan weakness's stays, and the tracker with it.
   await traits.getByRole("button", { name: "Remove Paranoia: the Prince" }).click();
-  await expect(p.getByText("Temporary derangement removed: Paranoia: the Prince, from Malkavian clan weakness")).toBeVisible();
-  await expect(p.getByRole("heading", { name: "Derangement traits" })).toHaveCount(0);
-  await expect(p.getByRole("button", { name: "Add a temporary derangement…" })).toBeVisible();
+  await expect(p.getByText("Temporary derangement removed: Paranoia: the Prince, from Voice of Madness")).toBeVisible();
+  await expect(traits.getByText("Paranoia: the Prince", { exact: true })).toHaveCount(0);
+  await expect(traits.getByText("Phobia: mirrors", { exact: true })).toBeVisible();
   await expect(p.getByRole("status")).toHaveText("Saved");
   await other.reload();
-  await expect(other.getByRole("heading", { name: "Derangement traits" })).toHaveCount(0);
+  await expect(other.getByText("Paranoia: the Prince", { exact: true })).toHaveCount(0);
+  await expect(other.getByRole("heading", { name: "Derangement traits" })).toBeVisible();
 });
 
 test("Beast traits on the Play View warn what each one brings, and the Frenzy rules open on request with the player's numbers", async ({ browser }) => {
@@ -2617,4 +2620,70 @@ test("a Setite in bright light, and a Sabbat vampire's night with no clan weakne
   await weakness.getByRole("button", { name: "End it" }).click();
   await expect(unarmed.getByText("3", { exact: true })).toBeVisible();
   await expect(weakness).toContainText("Sunlight does 1 more damage to you.");
+});
+
+test("a Malkavian names her derangement with the clan: the wizard asks, her sheet and the Play View say it, and staff check her Derangement flaw (#1218)", async ({ browser }) => {
+  const custodian = await person(browser, "glass-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "glass-lead");
+  const player = await person(browser, "glass-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Court of the Looking Glass ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+
+  // Built through the API to its last step, with the Derangement flaw too, and her
+  // clan's derangement not yet named.
+  const p = player.page;
+  const id = await creatingVampire(
+    p,
+    "Ilinca Moraru",
+    "Malkavian",
+    [],
+    { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Fame", 3], ["Resources", 2], ["Generation", 1]], disciplines: [["Auspex", 2], ["Dementation", 1], ["Obfuscate", 1]] },
+    "",
+  );
+  await send(p, "PUT", `/api/characters/${id}/creation/categories/flaws`, { picks: [{ name: "Derangement", detail: "Phobia: mirrors" }] });
+
+  // Review holds her to naming it, and Concept asks for it under the clan.
+  await p.goto(`/characters/${id}/create/review`);
+  const settle = p.getByRole("region", { name: "Still to settle" });
+  await expect(settle).toContainText("Name your derangement: the Malkavian weakness gives you one for good.");
+  await p.goto(`/characters/${id}/create/concept`);
+  const named = p.getByLabel("Your derangement");
+  await expect(p.getByText("Malkavian weakness (p. 57): Any kind, with what sets it off")).toBeVisible();
+  await named.fill("Phobia: mirrors");
+  await p.getByRole("button", { name: "Save derangement" }).click();
+  await expect(p.getByRole("button", { name: "Save derangement" })).toBeDisabled();
+  await p.goto(`/characters/${id}/create/review`);
+  await expect(p.getByText("Name your derangement")).toHaveCount(0);
+  await send(p, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+
+  // Her sheet says it, for good: nothing to name.
+  await p.goto(`/characters/${id}`);
+  const card = p.locator("section").filter({ has: p.getByRole("heading", { name: "Clan weakness", exact: true }) });
+  await expect(card).toContainText("Derangement (Malkavian weakness, p. 57)");
+  await expect(card).toContainText("Phobia: mirrors");
+  await expect(card.getByRole("button", { name: "Name it" })).toHaveCount(0);
+
+  // The Play View lists it with her derangements, and the Clan weakness card names it.
+  await p.goto(`/play/characters/${id}`);
+  const traits = p.getByRole("region", { name: "Derangement traits" });
+  await expect(traits.getByRole("listitem").filter({ hasText: "Malkavian weakness" })).toContainText("Phobia: mirrors");
+  await expect(traits.getByRole("listitem").filter({ hasText: "On the sheet" })).toContainText("Phobia: mirrors");
+  await p.getByRole("tab", { name: "Pools" }).click();
+  const weakness = p.locator("section").filter({ has: p.getByRole("heading", { name: "Clan weakness", exact: true }) });
+  await expect(weakness).toContainText("Your derangement: Phobia: mirrors");
+
+  // Her Derangement flaw is named as her clan's: staff are asked to check it, on Approvals.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/approvals`);
+  const check = l.locator("section").filter({ has: l.getByRole("heading", { name: "Derangement flaws to check" }) });
+  await expect(check.getByRole("listitem").filter({ hasText: "Ilinca Moraru" })).toContainText("Derangement flaw: Phobia: mirrors. Named for the Malkavian weakness: Phobia: mirrors.");
 });

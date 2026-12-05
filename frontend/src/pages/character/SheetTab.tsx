@@ -78,6 +78,7 @@ import { pointsText, xpText } from "./creation/logic";
 import { xpTotal } from "./xpTotals";
 import { useCharacterCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
+import { WeaknessDetailsCard } from "./WeaknessDetail";
 
 export function useSheet(characterId: string) {
   return useQuery({
@@ -696,6 +697,7 @@ export function SheetTab({
         )}
         {/* Staff run a ghoul's Embrace from here; once done, it shows what it did. */}
         {(hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
+        <WeaknessDetailsCard character={character} sheet={s} mine={!locked} />
         <InfluenceEffects characterId={character.id} />
         <BackgroundChanges characterId={character.id} />
         <Card dense title="Experience">

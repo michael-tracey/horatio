@@ -484,7 +484,9 @@ def test_herd_counts_for_nothing_where_the_weakness_says() -> None:
 def test_feeding_notes_go_with_the_need() -> None:
     assert need("Ventrue: Crusader").notes == (
         "Ventrue weakness: you feed only on your chosen kind of mortal; other mortal or animal"
-        " blood gives you nothing, but vampire and other supernatural blood still feeds you.",
+        " blood gives you nothing, but vampire and other supernatural blood still feeds you."
+        " Feeding in unfamiliar territory takes 1 more downtime action to come to the game at"
+        " full Blood.",
     )
     assert need("Gangrel").notes == ()
 

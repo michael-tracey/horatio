@@ -113,6 +113,9 @@ class CharacterFeedingOut(BaseModel):
     # With the Rack: the card it took, and its feeding restriction.
     vessel: FeedingCardOut | None = None
     restriction: FeedingNumbers | None = None
+    # With the Rack, what to look at in its restriction: a Ventrue with no feeding
+    # numbers yet, or sharing them with another (horatio.rack.prey_flags).
+    restriction_flags: list[str] = []
     # With feeding territories: where it poached, if it did, who patrolled there, and
     # which of them staff say caught it.
     poaching: str | None = None
@@ -290,6 +293,11 @@ def cycle_feeding(db: DbSession, cycle: DowntimeCycle, troupe: Troupe) -> CycleF
         )
     )
     characters = [c for p, ch in rows if (c := character_out(db, cycle, p, ch, show)) is not None]
+    if show.rack:
+        taking_part = {c.character_id for c in characters}
+        flags = rack.prey_flags(db, cycle, [ch for _, ch in rows if ch.id in taking_part])
+        for c in characters:
+            c.restriction_flags = flags.get(c.character_id, [])
     counts: dict[str, int] = {}
     for c in characters:
         counts[c.clan] = counts.get(c.clan, 0) + 1

@@ -582,6 +582,16 @@ scheme = "free"
 # [[feeding_modifiers]] entry with category "clan", and what it rules out a check
 # with the `weakness` condition (bns_met_vampire_checks.toml). Each holds only for
 # a character carrying the weakness: not a Golconda Seeker freed of it, say.
+#
+# `weakness_asks` is a detail of the weakness the player names with the clan, kept as
+# the clan's detail (issue #1218): the Malkavian's derangement, the Ravnos's
+# Compulsion, the Ventrue's prey. `kind` is "derangement" (the Play View lists it with
+# the Derangement flaws) or "prey"; `label` and `hint` are what the creation wizard
+# asks; `unnamed` stands in for it until it is named, and a `feeding_note` says it
+# where it has "{named}". `fixed` is one the book names, with nothing to ask (the
+# Vizier's Obsession). A bloodline carrying its clan's weakness is asked for its
+# clan's, and so is a character a flaw gives the weakness to only when it is `fixed`
+# (horatio.clan_weaknesses).
 
 [[traits]]
 category = "clan"
@@ -599,7 +609,7 @@ properties = { in_clan = ["Obfuscate", "Quietus", "Thaumaturgy: Lure of Flames"]
 category = "clan"
 name = "Assamite: Vizier"
 page_reference = "44"
-properties = { in_clan = ["Auspex", "Celerity", "Quietus"], weakness = "Instead of the Assamite weakness, an Obsessive derangement about unknown knowledge, with no XP for it.", weakness_page = "44" }
+properties = { in_clan = ["Auspex", "Celerity", "Quietus"], weakness = "Instead of the Assamite weakness, an Obsessive derangement about unknown knowledge, with no XP for it.", weakness_page = "44", weakness_asks = { kind = "derangement", label = "Derangement", fixed = "Obsession: unknown knowledge" } }
 
 [[traits]]
 category = "clan"
@@ -732,7 +742,7 @@ properties = { in_clan = ["Dominate", "Potence", "Obtenebration"], weakness = "N
 category = "clan"
 name = "Lasombra: Corsairs"
 page_reference = "Vol. 2, p. 40"
-properties = { in_clan = ["Celerity", "Obtenebration", "Presence"], weakness = "The Lasombra weakness, and the Overconfident flaw, which XP can never remove.", weakness_page = "Vol. 2, p. 43", weakness_adds = true }
+properties = { in_clan = ["Celerity", "Obtenebration", "Presence"], weakness = "The Lasombra weakness, and the Overconfident flaw, which XP can never remove.", weakness_page = "Vol. 2, p. 43", weakness_adds = true, weakness_effects = { notes = ["Overconfident: no help from the assist tactics unless the helper is following your orders (p. 264)."] } }
 
 [[traits]]
 category = "clan"
@@ -751,7 +761,7 @@ properties = { in_clan = ["Animalism", "Presence", "Thaumaturgy: Green Path"], w
 category = "clan"
 name = "Malkavian"
 page_reference = "56"
-properties = { in_clan = ["Auspex", "Dementation", "Obfuscate"], weakness = "One derangement that never goes away, with no flaw XP for it.", weakness_page = "57" }
+properties = { in_clan = ["Auspex", "Dementation", "Obfuscate"], weakness = "One derangement that never goes away, with no flaw XP for it.", weakness_page = "57", weakness_asks = { kind = "derangement", label = "Derangement", hint = "Any kind, with what sets it off, such as Phobia: water. It is yours for good." } }
 
 [[traits]]
 category = "clan"
@@ -788,7 +798,7 @@ properties = { in_clan = ["Animalism", "Auspex", "Obfuscate"], weakness = "The N
 category = "clan"
 name = "Ravnos"
 page_reference = "76"
-properties = { in_clan = ["Animalism", "Fortitude", "Chimerstry"], weakness = "A Compulsion derangement for a vice, such as lying or theft, with no flaw XP for it.", weakness_page = "76" }
+properties = { in_clan = ["Animalism", "Fortitude", "Chimerstry"], weakness = "A Compulsion derangement for a vice, such as lying or theft, with no flaw XP for it.", weakness_page = "76", weakness_asks = { kind = "derangement", label = "Compulsion", hint = "The vice you feel driven to indulge, such as Compulsion: theft." } }
 
 [[traits]]
 category = "clan"
@@ -866,7 +876,7 @@ properties = { in_clan = ["Animalism", "Auspex", "Thaumaturgy: Path of Elemental
 category = "clan"
 name = "Ventrue"
 page_reference = "68"
-properties = { in_clan = ["Dominate", "Fortitude", "Presence"], weakness = "Feed on one narrow kind of mortal, agreed with the Storyteller; other mortal or animal blood gives nothing.", weakness_page = "68", weakness_effects = { feeding_note = "you feed only on your chosen kind of mortal; other mortal or animal blood gives you nothing, but vampire and other supernatural blood still feeds you." } }
+properties = { in_clan = ["Dominate", "Fortitude", "Presence"], weakness = "Feed on one narrow kind of mortal, agreed with the Storyteller; other mortal or animal blood gives nothing.", weakness_page = "68", weakness_asks = { kind = "prey", label = "Prey", hint = "The one narrow kind of mortal you feed on, fewer than 1 person in 10, such as distance runners. Agree it with your storyteller; it is yours for good.", unnamed = "your chosen kind of mortal" }, weakness_effects = { feeding_note = "you feed only on {named}; other mortal or animal blood gives you nothing, but vampire and other supernatural blood still feeds you. Feeding in unfamiliar territory takes 1 more downtime action to come to the game at full Blood." } }
 
 [[traits]]
 category = "clan"

@@ -371,16 +371,27 @@ export async function backstoryOptional(p: Page, troupe: string) {
   expect(response.status(), await response.text()).toBeLessThan(300);
 }
 
-/** A vampire in character creation built through the API: its clan, the in-clan
- * disciplines it chooses, and the creation picks of `build`. */
-export async function creatingVampire(p: Page, name: string, clan: string, inClan: string[], build: Record<string, [string, number][]> = {}) {
+/**
+ * What a clan's weakness has its player name with the clan (#1218), for a character
+ * built through the API: a Malkavian's derangement, a Ravnos's Compulsion, a Ventrue's
+ * prey. Creation isn't finished without it. "" for a clan that asks for nothing.
+ */
+export function weaknessDetail(clan: string): string {
+  const named: Record<string, string> = { Malkavian: "Phobia: mirrors", Ravnos: "Compulsion: theft", Ventrue: "night-shift nurses" };
+  return named[clan.split(":")[0]!] ?? "";
+}
+
+/** A vampire in character creation built through the API: its clan, with what its
+ * weakness asks named (unless `detail` says otherwise), the in-clan disciplines it
+ * chooses, and the creation picks of `build`. */
+export async function creatingVampire(p: Page, name: string, clan: string, inClan: string[], build: Record<string, [string, number][]> = {}, detail = weaknessDetail(clan)) {
   const send = async (method: "POST" | "PUT", url: string, data: object) => {
     const response = await p.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
     expect(response.status(), await response.text()).toBeLessThan(300);
     return response.json();
   };
   const { id } = await send("POST", "/api/characters", { splat: "vampire", name });
-  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, rating: null });
+  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, detail, rating: null });
   for (const discipline of inClan) await send("PUT", `/api/characters/${id}/traits`, { category: "extra_in_clan_disciplines", name: discipline, rating: 1 });
   for (const [category, picks] of Object.entries(build))
     await send("PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([trait, rating]) => ({ name: trait, rating })) });
@@ -558,7 +569,7 @@ export async function builtVampire(p: Page, name: string, clan: string, build: R
     return response.json();
   };
   const { id } = await send("POST", "/api/characters", { splat: "vampire", name });
-  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, rating: null });
+  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, detail: weaknessDetail(clan), rating: null });
   for (const [category, picks] of Object.entries(build))
     await send("PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
   await send("POST", `/api/characters/${id}/creation/complete`, {});

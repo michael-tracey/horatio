@@ -29,6 +29,16 @@ so carries the Baali weakness and none of the old clan's (Vol. 2 Issue 1, p. 46)
 A bloodline's weakness a flaw adds is carried as well as the clan's, so its line
 leaves out "Instead of the Assamite weakness".
 
+**What the player names with it** is `weakness_asks` on the clan (issue #1218): the
+Malkavian's derangement (p. 57), the Ravnos's Compulsion (p. 76) and the Ventrue's
+prey (p. 68), kept as the clan's detail, which no clan with one has another use for.
+It goes with the weakness, not the clan: a Knight of the Moon names the Malkavian's,
+a Crusader the Ventrue's. The Vizier's Obsession is the book's own (p. 44), so a
+Sorcerer with Dual Caste carries it too, with nothing to name. Each `Carried` has it
+as `asked`, and a `feeding_note` says it where it has "{named}". The creation wizard
+asks for it, and a character finished before it was asked has its player name it
+once (horatio.weakness_details).
+
 **What a weakness does** is data on the clan too, `weakness_effects` (and
 `core_weakness_effects` for the core book's version): the `pools`, `active` and `use`
 shapes of the powers file, read by the Play View's reference (horatio.reference),
@@ -68,6 +78,7 @@ from horatio.rules.store import forget_rules, read_troupe_rules
 from horatio.sheets import unprocessable
 
 Book = Literal["vol2", "core"]
+AskKind = Literal["derangement", "prey"]
 # What each is called, Volume 2's first.
 BOOKS: dict[Book, str] = {"vol2": "Volume 2", "core": "Core book"}
 # Golconda Seeker's benefit that frees the character of their clan weakness, kept as
@@ -95,6 +106,25 @@ class Weakness:
 
 
 @dataclass(frozen=True)
+class Asked:
+    """A detail of a weakness the player names with the clan (`weakness_asks`): the
+    Malkavian's derangement, the Ventrue's prey."""
+
+    kind: AskKind
+    # What it is called: "Derangement", "Compulsion", "Prey".
+    label: str
+    # How to name it, for the creation wizard.
+    hint: str
+    # As named; "" until it is.
+    answer: str
+    # The book names it (the Vizier's Obsession, p. 44): nothing to ask.
+    fixed: bool = False
+    # Whether the clan's detail holds it, so the player can name it: their clan's own
+    # weakness, not one a flaw adds.
+    kept: bool = True
+
+
+@dataclass(frozen=True)
 class Carried:
     """A weakness a character carries: whose it is, the version played, what it does,
     and the trait it comes by where that isn't the character's own clan."""
@@ -108,6 +138,8 @@ class Carried:
     # A line asking for a detail that would name it (a flaw's revenant family), not a
     # weakness yet.
     asking: bool = False
+    # What the player names with the clan for it (`weakness_asks`), if anything.
+    asked: Asked | None = None
 
     @property
     def name(self) -> str:
@@ -252,12 +284,43 @@ def instead(text: str) -> str:
     return found[1].upper() + text[found.end() :] if found else text
 
 
+def asked(
+    properties: Mapping[str, Any], detail: str, via: str | None
+) -> tuple[Asked | None, Mapping[str, Any]]:
+    """What the player names for a clan's weakness with these properties, as the
+    clan's `detail` has it (none for a weakness a flaw adds, `via`, unless the book
+    names it), and the weakness's effects with it said where they have "{named}"."""
+    effects: Mapping[str, Any] = properties.get("weakness_effects", {})
+    asks: Mapping[str, Any] | None = properties.get("weakness_asks")
+    if asks is None:
+        return None, effects
+    fixed: str = asks.get("fixed", "")
+    found = Asked(
+        asks["kind"],
+        asks["label"],
+        asks.get("hint", ""),
+        fixed or (detail.strip() if via is None else ""),
+        fixed=bool(fixed),
+        kept=not fixed and via is None,
+    )
+    note: str | None = effects.get("feeding_note")
+    if note and "{named}" in note:
+        named = found.answer or asks.get("unnamed", "")
+        effects = {**effects, "feeding_note": note.replace("{named}", named)}
+    return found, effects
+
+
 def carried(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[Carried]:
     """Every clan weakness the character carries, with the version its troupe plays
     and what it does (see above). The one place this is decided."""
     if not SPLATS[rule_set.splat].weakness or freed(sheet):
         return []
     clan = next((t.name for t in sheet if t.category == "clan"), None)
+    # The clan's detail, where it names something for the weakness: not where it is
+    # the clan's in-clan choice (Angelis Ater, horatio.rules.splats.clan_choice).
+    detail = next((t.detail for t in sheet if t.category == "clan"), "")
+    if clan is not None and rule_set.trait_properties("clan", clan).get("choices"):
+        detail = ""
     whose: dict[str, str | None] = dict.fromkeys(own(rule_set, clan) if clan else [])
     theirs: list[Carried] = []
     for t in sheet:
@@ -284,9 +347,11 @@ def carried(rule_set: RuleSetData, sheet: Sequence[SheetTrait]) -> list[Carried]
         if via is not None:
             weakness = replace(weakness, text=instead(weakness.text))
         core = book == "core" and "core_weakness" in properties
-        effects = properties.get("core_weakness_effects" if core else "weakness_effects", {})
+        named, effects = asked(properties, detail, via)
+        if core:
+            effects = properties.get("core_weakness_effects", {})
         picked = len(each) > 1 and clan_family(name) in rule_set.weakness_books
-        found.append(Carried(name, weakness, effects, via, picked))
+        found.append(Carried(name, weakness, effects, via, picked, asked=named))
     return found + theirs
 
 
