@@ -266,7 +266,10 @@ def tie_nights(rating: int, night: date) -> list[date]:
     time as real Vaulderies would."""
 
     def back(every: int, count: int) -> list[date]:
-        return [night - timedelta(days=every * i) for i in range(count)]
+        # Never before the first day a date can hold, for a tie entered before nights
+        # that early were refused (#1293).
+        room = (night - date.min).days
+        return [night - timedelta(days=every * i) for i in range(count) if every * i <= room]
 
     if rating >= 5:
         return back(3, 32)  # every three days, past three months

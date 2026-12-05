@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio.models import Character
+from horatio.models import Character, VinculumTie
 from horatio.vinculum import rating_of, tie_nights
 from tests.api_helpers import Person, Troupe
 from tests.test_api_bonds import Scene, named
@@ -193,6 +193,45 @@ def test_staff_enter_a_background_tie(scene: Scene) -> None:
     )
     assert removed.status_code == 200, removed.text
     assert ratings(scene, scene.agnes, scene.troupe.player) == {}
+
+
+def test_a_night_before_the_year_1000_is_refused(scene: Scene) -> None:
+    # #1293: a tie of 5 near the year 1 counted back past the first date there is.
+    st = scene.troupe.storyteller.client
+    tied = st.post(
+        f"/troupes/{scene.troupe.id}/vinculum/ties",
+        json={
+            "one": {"name": "An old packmate"},
+            "other": {"character_id": scene.vidal},
+            "rating": 5,
+            "night": "0001-01-05",
+            "reason": "Older than old",
+        },
+    )
+    assert tied.status_code == 422, tied.text
+    assert tied.json()["detail"] == "A night is in the year 1000 or later."
+    assert vaulderie(scene, scene.agnes, scene.bram, night="0999-12-31").status_code == 422
+    assert scene.drink(scene.agnes, scene.vidal, night="0999-12-31").status_code == 422
+    assert vaulderie(scene, scene.agnes, scene.bram, night="1000-01-01").status_code == 201
+    assert vinculum(scene)["ratings"] != []
+
+
+def test_a_tie_entered_on_an_ancient_night_doesnt_break_the_page(scene: Scene) -> None:
+    # #1293: one entered before such nights were refused.
+    scene.troupe.session.add(
+        VinculumTie(
+            troupe_id=uuid.UUID(scene.troupe.id),
+            one_name="An old packmate",
+            other_id=uuid.UUID(scene.vidal),
+            rating=5,
+            night=date(1, 1, 5),
+            reason="Older than old",
+        )
+    )
+    scene.troupe.session.commit()
+    assert {r["rating"] for r in vinculum(scene)["ratings"]} == {1}
+    card = scene.troupe.storyteller.client.get(f"/characters/{scene.vidal}/vinculum")
+    assert card.status_code == 200, card.text
 
 
 # --- who sees it ---------------------------------------------------------------------------
