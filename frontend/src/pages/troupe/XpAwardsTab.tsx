@@ -4,12 +4,14 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { everyone, nudge, totals, type Amounts } from "./xpAwards";
+import { names } from "./checkin";
+import { capAll, everyone, heldLine, nudge, totals, type Amounts } from "./xpAwards";
 
 /**
  * A game's XP for the whole troupe at once: everyone at a set amount, raised or
  * lowered per character with the arrows (0 for someone who missed it), and one
- * note as the reason on every entry.
+ * note as the reason on every entry. No character's award takes it past the troupe's
+ * XP ceiling (#1236): each row shows what the ceiling holds back before staff confirm.
  */
 export function XpAwardsTab({ troupeId }: { troupeId: string }) {
   const path = { params: { path: { troupe_id: troupeId } } };
@@ -42,6 +44,9 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
     );
     setDone(
       `Awarded ${result.total} XP to ${result.characters} character${result.characters === 1 ? "" : "s"} for “${reason.trim()}”.` +
+        (result.held_back > 0
+          ? ` The XP ceiling of ${result.ceiling} held back ${result.held_back} XP: ${names(result.held.map((h) => `${h.character_name} ${h.held_back}`))}.`
+          : "") +
         (toRange && set > 0 ? ` The floor and ceiling went up by ${set}.` : ""),
     );
     setConfirming(false);
@@ -58,7 +63,13 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
       </Card>
     );
   }
-  const sum = totals(amounts);
+  // The game's XP raises the ceiling first, then each award is held to it.
+  const ceiling = list.data.ceiling === null ? null : list.data.ceiling + (toRange ? set : 0);
+  const given = Object.fromEntries(characters.map((c) => [c.character_id, c.given]));
+  const capped = capAll(amounts, given, ceiling);
+  const sum = totals(capped.gets);
+  const asked = totals(amounts);
+  const heldBack = Object.values(capped.held).reduce((a, b) => a + b, 0);
   const changeSet = (n: number) => {
     const next = Math.max(0, n);
     setSetAmount(next);
@@ -96,9 +107,25 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
           </div>
         </div>
 
+        <p className="text-sm text-mist">
+          {ceiling === null ? (
+            <>
+              This troupe has set no XP ceiling, so nothing is capped. Storytellers can set the floor and ceiling under{" "}
+              <Link to={`/troupes/${troupeId}/settings/xp`} className="text-gold hover:underline">
+                Settings › XP
+              </Link>
+              .
+            </>
+          ) : (
+            `No character's award takes it past the troupe's XP ceiling of ${ceiling}` +
+            (toRange && set > 0 ? ` (${list.data.ceiling} now, and the ${set} this award adds).` : ".")
+          )}
+        </p>
+
         <ul className="divide-y divide-ash border-y border-ash">
           {characters.map((c) => {
             const amount = amounts[c.character_id] ?? 0;
+            const held = capped.held[c.character_id] ?? 0;
             return (
               <li key={c.character_id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span className={amount ? "" : "text-mist"}>
@@ -107,6 +134,7 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
                   </Link>
                   <span className="ml-2 text-xs text-mist">{c.player_name}</span>
                   {amount !== set && <span className="ml-2 text-xs text-gold">{amount === 0 ? "nothing" : amount > set ? `+${amount - set}` : `${amount - set}`}</span>}
+                  {held > 0 && <span className="ml-2 text-xs text-mist">{heldLine(amount, held)}</span>}
                 </span>
                 <Stepper
                   label={`XP for ${c.character_name}`}
@@ -137,6 +165,7 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm">
             {sum.total} XP to {sum.characters} of {characters.length} character{characters.length === 1 ? "" : "s"}
+            {heldBack > 0 && <span className="text-mist"> · {heldBack} held back by the ceiling</span>}
           </p>
           {confirming ? (
             <>
@@ -148,15 +177,16 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
               </Button>
             </>
           ) : (
-            <Button type="submit" disabled={sum.characters === 0 || !reason.trim()}>
+            <Button type="submit" disabled={asked.characters === 0 || (sum.characters === 0 && !(toRange && set > 0)) || !reason.trim()}>
               Award…
             </Button>
           )}
         </div>
         {confirming && (
           <p role="status" className="text-sm text-gold">
-            {sum.characters === 1 ? "One character gets" : `Each of ${sum.characters} characters gets`} an award entry for “{reason.trim()}”. A mistake can be
+            {sum.characters === 0 ? "Nobody gets" : sum.characters === 1 ? "One character gets" : `Each of ${sum.characters} characters gets`} an award entry for “{reason.trim()}”. A mistake can be
             corrected from the character's Experience tab.
+            {heldBack > 0 && ` The ceiling holds back ${heldBack} XP, and those entries say so.`}
             {toRange && set > 0 && ` The troupe's XP floor and ceiling go up by ${set}.`}
           </p>
         )}

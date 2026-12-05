@@ -17,6 +17,10 @@ above the ceiling staff are shown how far, and staff accept or remove any
 self-entered XP. Each thing done is its own XP entry, never an edit to an
 earlier one.
 
+XP awarded to a troupe's characters at once (horatio.api.xp_awards) is capped at the
+ceiling (issue #1236): no character's award takes it past it, and the entry says what
+was held back.
+
 "XP given" is what the comparison counts: awards, self-entered XP, corrections
 and caps. XP a flaw pays back is traded for the flaw, not given, and is left out.
 """
@@ -239,17 +243,70 @@ def self_entered_entries(db: Session, character: Character) -> list[tuple[XpEntr
 def given_xp(db: Session, character: Character) -> int:
     """The XP the character has been given. A correction to a purchase takes back XP a
     flaw paid (a diablerie removing one does), which was never given, so it is left out."""
+    return given_of(db, [character.id])[character.id]
+
+
+def given_of(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """`given_xp` for each character, asked of the database once."""
+    if not character_ids:
+        return {}
     purchases = select(XpEntry.id).where(XpEntry.kind == "purchase")
-    return (
-        db.scalar(
-            select(func.coalesce(func.sum(XpEntry.amount), 0)).where(
-                XpEntry.character_id == character.id,
+    found = {
+        character_id: int(total or 0)
+        for character_id, total in db.execute(
+            select(XpEntry.character_id, func.sum(XpEntry.amount))
+            .where(
+                XpEntry.character_id.in_(character_ids),
                 XpEntry.kind.in_(GIVEN),
                 XpEntry.corrects_id.is_(None) | XpEntry.corrects_id.not_in(purchases),
             )
+            .group_by(XpEntry.character_id)
         )
-        or 0
-    )
+    }
+    return {i: found.get(i, 0) for i in character_ids}
+
+
+# --- an award against the ceiling (issue #1236) --------------------------------------------
+
+
+def award_ceiling(db: Session, troupe: Troupe, game_xp: int = 0) -> int | None:
+    """The ceiling an award to the troupe's characters is capped at: the troupe's, raised
+    first by any game XP the same award adds to it. None when nothing has ever added to
+    the troupe's floor and ceiling or set them, such as a chronicle that began before
+    Horatio with nothing set: its ceiling would be only the starting XP, so nothing is
+    capped."""
+    started = db.scalar(select(XpRangeEntry.id).where(XpRangeEntry.troupe_id == troupe.id).limit(1))
+    if started is None:
+        return None
+    return figures(db, troupe).ceiling + max(0, game_xp)
+
+
+@dataclass(frozen=True)
+class Capped:
+    """One character's award held to the ceiling: what was asked, and what it gets."""
+
+    asked: int
+    amount: int
+
+    @property
+    def held_back(self) -> int:
+        return self.asked - self.amount
+
+
+def cap_award(given: int, asked: int, ceiling: int | None) -> Capped:
+    """An award never takes a character past the ceiling, and one already at or above
+    it gets nothing. With no ceiling (None), all of it."""
+    if ceiling is None:
+        return Capped(asked=asked, amount=asked)
+    return Capped(asked=asked, amount=min(asked, max(0, ceiling - given)))
+
+
+def capped_reason(reason: str, capped: Capped, ceiling: int | None) -> str:
+    """The award entry's reason: the note staff gave, and what the ceiling held back, as
+    the monthly cap's does (horatio.game_xp)."""
+    if not capped.held_back or ceiling is None:
+        return reason
+    return f"{reason}: {capped.held_back} held back by the XP ceiling of {ceiling}"
 
 
 def add_self_entered(
