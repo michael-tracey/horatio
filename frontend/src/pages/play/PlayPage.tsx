@@ -46,6 +46,7 @@ import { VitaeTracker } from "./Vitae";
 import { ShownWarning } from "./TrackerWarning";
 import { beastWarning } from "./warnings";
 import { useKeepAwake } from "./wakeLock";
+import { PhoneIcon, WifiIcon } from "./PlayIcons";
 import { generationText } from "../../generation";
 import { NotUsed } from "./NotUsed";
 import { openingTab, shownTabs, TABS, type Tab } from "./tabs";
@@ -347,7 +348,7 @@ function NoPlayView({ characterId, name }: { characterId: string; name: string }
 
 /**
  * The page around the sheet: back to the character (or to the scene it was
- * opened from), the switch that keeps the screen awake, Undo, whether taps are
+ * opened from), the switch that keeps the screen on (on a phone), Undo, whether taps are
  * saved, and the tabs.
  */
 function PlayShell({
@@ -373,21 +374,11 @@ function PlayShell({
   return (
     <div className="min-h-screen bg-night pb-16 text-parchment">
       <header className="play-header">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2">
-          {scene ? (
-            <Link to={scene} className="inline-flex min-h-10 items-center rounded-md border border-gold/60 px-3 text-sm text-gold hover:bg-gold/10">
-              ← Back to the scene
-            </Link>
-          ) : (
-            <BackLink label={name ?? "The character"} to={`/characters/${characterId}`} />
-          )}
-          {/* On a narrow phone with taps waiting, the pill drops below the buttons rather than off the screen. */}
-          <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <AwakeSwitch awake={awake} />
-            {undo}
-            <SyncStatus sync={sync} asOf />
-          </span>
-        </div>
+        <PlayBar scene={scene} label={name ?? "The character"} to={`/characters/${characterId}`}>
+          <AwakeSwitch awake={awake} />
+          {undo}
+          <SyncStatus sync={sync} asOf />
+        </PlayBar>
         {tabs}
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-3">{children}</main>
@@ -395,24 +386,52 @@ function PlayShell({
   );
 }
 
+/**
+ * The top line of the Play View and a Stock NPC's: the way back (to the scene it was
+ * opened from, or to the character), then the controls. On a phone, a way back that
+ * doesn't fit whole beside the controls has the line to itself, with the controls
+ * under it, rather than being cut down to "← Ott…" (#1256). From `sm` up they share
+ * one line, the name cut short if it must be.
+ */
+export function PlayBar({ scene, label, to, children }: { scene: string | null; label: string; to: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-3xl items-center justify-between gap-x-3 gap-y-1 px-4 py-2 max-sm:flex-wrap">
+      {scene ? (
+        <Link to={scene} className="inline-flex min-h-10 items-center rounded-md border border-gold/60 px-3 text-sm text-gold hover:bg-gold/10">
+          ← Back to the scene
+        </Link>
+      ) : (
+        <BackLink label={label} to={to} />
+      )}
+      {/* A little tighter on a phone, so they keep to one line at 360px with taps waiting; on a narrower one the pill drops below the buttons rather than off the screen. */}
+      <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">{children}</span>
+    </div>
+  );
+}
+
 export type KeepAwake = ReturnType<typeof useKeepAwake>;
 
-/** Keeping the screen awake, on or off, in the Play View's header; remembered on the device. */
+/**
+ * Keeping the screen on, on or off, in the Play View's header; remembered on the
+ * device. Only on a phone or tablet: a computer has no switch (#1246).
+ */
 export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
+  if (!awake.touch) return null;
   const can = typeof navigator !== "undefined" && "wakeLock" in navigator;
   return (
     <button
       type="button"
       aria-pressed={awake.on}
-      aria-label="Keep the screen awake"
+      aria-label="Keep the screen on"
       onClick={() => awake.set(!awake.on)}
       className={cx(
-        "inline-flex min-h-10 items-center rounded-full border px-2.5 text-xs whitespace-nowrap",
-        awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist line-through",
+        "inline-flex min-h-10 items-center gap-1 rounded-full border px-2 text-xs whitespace-nowrap sm:gap-1.5 sm:px-2.5",
+        awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist",
       )}
     >
+      <PhoneIcon on={awake.on && can} />
       {/* Switched on in a browser that can't keep the screen on, it says so. */}
-      {awake.on && !can ? "☀ Can't keep awake" : "☀ Awake"}
+      <span className={cx(!awake.on && "line-through")}>{awake.on && !can ? "Can't keep screen on" : "Screen on"}</span>
     </button>
   );
 }
@@ -424,7 +443,7 @@ export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
  */
 export function UndoLast({ last, undo }: { last: ShownEntry | undefined; undo: (entry: ShownEntry) => void }) {
   return (
-    <Button variant="secondary" className="px-3" disabled={!last} onClick={() => last && undo(last)} aria-description={last ? `Undo ${last.text}` : undefined}>
+    <Button variant="secondary" className="max-sm:px-3" disabled={!last} onClick={() => last && undo(last)} aria-description={last ? `Undo ${last.text}` : undefined}>
       Undo
     </Button>
   );
@@ -512,20 +531,38 @@ function TabBar({ tab, tabs, onChange }: { tab: Tab | undefined; tabs: Tab[]; on
   );
 }
 
-/** Whether taps are saved, waiting or going; offline, with `asOf`, how old the sheet shown is (#502). */
+/**
+ * Whether taps are saved, waiting or going, beside a wifi fan (struck through
+ * offline); offline, with `asOf`, how old the sheet shown is (#502). A phone
+ * shows the short form, "Offline · 2"; screen readers hear "Offline, 2 taps
+ * waiting" (#1246).
+ */
 export function SyncStatus({ sync, asOf = false }: { sync: Sync; asOf?: boolean }) {
   const dates = useDates();
-  const waiting = sync.waiting === 1 ? "1 tap waiting" : `${sync.waiting} taps waiting`;
-  const text = !sync.online ? (sync.waiting ? `Offline · ${waiting}` : "Offline") : sync.waiting ? `Saving · ${waiting}` : "Saved";
+  const state = !sync.online ? "Offline" : sync.waiting ? "Saving" : "Saved";
+  const taps = sync.waiting === 1 ? "tap waiting" : "taps waiting";
   const status = (
     <span role="status" className="flex flex-col items-end gap-1 text-right">
       <span
         className={cx(
-          "rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap",
+          "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap sm:gap-1.5 sm:px-2.5",
           !sync.online ? "border-blood text-blood-bright" : sync.waiting ? "border-gold/50 text-gold" : "border-ash text-mist",
         )}
       >
-        {text}
+        <WifiIcon off={!sync.online} />
+        {sync.waiting ? (
+          <>
+            <span aria-hidden="true">
+              {state} · {sync.waiting}
+              <span className="max-sm:hidden"> {taps}</span>
+            </span>
+            <span className="sr-only">
+              {state}, {sync.waiting} {taps}
+            </span>
+          </>
+        ) : (
+          state
+        )}
       </span>
       {sync.error && <span className="text-xs text-blood-bright">{sync.error}</span>}
     </span>

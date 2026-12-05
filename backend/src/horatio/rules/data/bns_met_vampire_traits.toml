@@ -1543,7 +1543,7 @@ category = "flaws"
 name = "Addiction (Sedatives)"
 description = "Suffer -5 to Investigation & Awareness tests for the first hour of game and for an hour after feeding."
 page_reference = "259"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", pools = [{ pool = "skill:Investigation", amount = -5, when = "for an hour from the start of the game and from each feeding" }, { pool = "skill:Awareness", amount = -5, when = "for an hour from the start of the game and from each feeding" }] }
 
 [[traits]]
 category = "flaws"
@@ -1719,7 +1719,7 @@ category = "flaws"
 name = "Cappadocian: Selective Memory"
 description = "-3 to all Lore checks, and when one fails you remember wrong facts as true."
 page_reference = "Vol. 2, p. 282"
-properties = { rating = 1, type = "Clan", requirement = "Cappadocians" }
+properties = { rating = 1, type = "Clan", requirement = "Cappadocians", pools = [{ pool = "skill:Lore", amount = -3 }] }
 
 [[traits]]
 category = "flaws"
@@ -1901,7 +1901,7 @@ category = "flaws"
 name = "Fragile Bones"
 description = "When a single blow deals you more than 2 damage, your attacker breaks one of your limbs until it heals: a broken leg allows 1 step per action, a broken arm -5 to Brawl and Melee attack pools (-3 with Ambidextrous), and two broken arms no Physical attacks without a bite or extra limbs."
 page_reference = "262"
-properties = { rating = 4, type = "General" }
+properties = { rating = 4, type = "General", pools = [{ pool = "attack:Brawl", note = "-5 with a broken arm (-3 with Ambidextrous)" }, { pool = "attack:Melee", note = "-5 with a broken arm (-3 with Ambidextrous)" }] }
 
 [[traits]]
 category = "flaws"
@@ -2038,7 +2038,7 @@ category = "flaws"
 name = "Intolerance"
 description = "Unreasoning dislike of a clan, bloodline or type of person. Suffer -2 to all non-defensive test pools if forced to work with one."
 page_reference = "263"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", pools = [{ pool = "all_but_defense", amount = -2, when = "forced to work with someone you're intolerant of" }] }
 
 [[traits]]
 category = "flaws"
@@ -2089,7 +2089,7 @@ category = "flaws"
 name = "Lhiannan: Deer in Headlights"
 description = "In urban areas, -1 to Investigation and Awareness challenges, and -3 to resist powers that frighten you or make you flee, such as Dread Gaze."
 page_reference = "Vol. 2, p. 56"
-properties = { rating = 3, type = "Clan", requirement = "Lhiannan" }
+properties = { rating = 3, type = "Clan", requirement = "Lhiannan", pools = [{ pool = "skill:Investigation", amount = -1, when = "in an urban area" }, { pool = "skill:Awareness", amount = -1, when = "in an urban area" }, { pool = "defense", amount = -3, when = "in an urban area, against powers that frighten you or make you flee" }] }
 
 [[traits]]
 category = "flaws"
@@ -2138,7 +2138,7 @@ category = "flaws"
 name = "Malkavian: Overstimulated"
 description = "-2 to all test pools with Awareness or Investigation."
 page_reference = "Vol. 2, p. 274"
-properties = { rating = 3, type = "Clan", requirement = "Malkavian" }
+properties = { rating = 3, type = "Clan", requirement = "Malkavian", pools = [{ pool = "skill:Awareness", amount = -2 }, { pool = "skill:Investigation", amount = -2 }] }
 
 [[traits]]
 category = "flaws"
@@ -2282,7 +2282,7 @@ category = "flaws"
 name = "Ravnos: Confusing Realities"
 description = "Disbelieving Chimerstry or similar illusions costs 1 Willpower, and -2 to Awareness and Investigation pools to see through powers that trick the mind, such as Obfuscate."
 page_reference = "Vol. 2, p. 282"
-properties = { rating = 3, type = "Clan", requirement = "Ravnos" }
+properties = { rating = 3, type = "Clan", requirement = "Ravnos", pools = [{ pool = "skill:Awareness", amount = -2, when = "to see through a power that tricks the mind" }, { pool = "skill:Investigation", amount = -2, when = "to see through a power that tricks the mind" }] }
 
 [[traits]]
 category = "flaws"
@@ -2419,7 +2419,7 @@ category = "flaws"
 name = "Toreador: Living Art"
 description = "Resisting Awe costs 1 more Willpower, and -2 to defend against the Social powers of characters with the Appearance focus."
 page_reference = "Vol. 2, p. 276"
-properties = { rating = 3, type = "Clan", requirement = "Toreador" }
+properties = { rating = 3, type = "Clan", requirement = "Toreador", pools = [{ pool = "defense:Social", amount = -2, when = "against someone with the Appearance focus" }] }
 
 [[traits]]
 category = "flaws"
@@ -2510,7 +2510,7 @@ category = "flaws"
 name = "Ventrue: Non-Serviam"
 description = "You cannot do servants' tasks, such as driving or running errands, unless Dominated, and suffer -2 to test pools for them. You cannot work a job for a background."
 page_reference = "Vol. 2, p. 280"
-properties = { rating = 2, type = "Clan", requirement = "Ventrue" }
+properties = { rating = 2, type = "Clan", requirement = "Ventrue", pools = [{ pool = "all", amount = -2, when = "on a servant's task, such as driving or running errands" }] }
 
 [[traits]]
 category = "flaws"
@@ -3606,7 +3606,7 @@ category = "merits"
 name = "Brotherhood"
 description = "Gain +2 to Brawl, Melee and Ranged attacks when attacking someone targeted by another Brujah."
 page_reference = "239"
-properties = { rating = 1, type = "Clan", requirement = "Brujah" }
+properties = { rating = 1, type = "Clan", requirement = "Brujah", pools = [{ pool = "attack", amount = 2, when = "against someone another Brujah attacked this round, or with a Brujah assisting" }] }
 
 [[traits]]
 category = "merits"
@@ -3684,7 +3684,7 @@ category = "merits"
 name = "Daredevil"
 description = "Gain +3 to pools for extremely dangerous Physical tests. Gain +2 to defensive Physical pools when facing multiple opponents alone."
 page_reference = "249"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", pools = [{ pool = "dodge", amount = 2, when = "against several opponents on your own" }, { pool = "defense:Physical", amount = 2, when = "against several opponents on your own" }, { pool = "all", amount = 3, when = "on exceptionally dangerous Physical actions" }] }
 
 [[traits]]
 category = "merits"
@@ -4035,7 +4035,7 @@ category = "merits"
 name = "Keeper of a Sacred Text"
 description = "Free Lore specialization above what you are normally allowed in one of; Sabbat Doctrine, Quotes of Caine, or Cainite Heresy. Receive a +5 bonus on pools involving your bonus Lore specialization, and the innate status Anointed."
 page_reference = "453"
-properties = { rating = 1, type = "Sabbat", requires_specialization = true }
+properties = { rating = 1, type = "Sabbat", requires_specialization = true, pools = [{ pool = "skill:Lore", amount = 5, when = "with the sacred text's Lore specialization" }] }
 
 [[traits]]
 category = "merits"
@@ -4106,7 +4106,7 @@ category = "merits"
 name = "Loremaster"
 description = "Assign 2 Lore specializations per dot of the Lore skill, and gain +3 to challenges using Lore."
 page_reference = "251"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", pools = [{ pool = "skill:Lore", amount = 3 }] }
 
 [[traits]]
 category = "merits"
@@ -4253,7 +4253,7 @@ category = "merits"
 name = "Natural Linguist"
 description = "Assign 2 language specializations per dot of the Linguistics skill, and gain +3 to challenges using Linguistics."
 page_reference = "252"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", pools = [{ pool = "skill:Linguistics", amount = 3 }] }
 
 [[traits]]
 category = "merits"
@@ -4360,7 +4360,7 @@ category = "merits"
 name = "Pack Player"
 description = "+3 to Physical attacks on anyone who hurt a packmate you share a vinculum of 3 or more with in the last three turns, and once a turn a simple action moves you five steps to such a packmate's side."
 page_reference = "453"
-properties = { rating = 3, type = "Sabbat" }
+properties = { rating = 3, type = "Sabbat", pools = [{ pool = "attack", amount = 3, when = "against someone who hurt a packmate (vinculum 3 or more) in the last three turns" }] }
 
 [[traits]]
 category = "merits"
@@ -4713,7 +4713,7 @@ category = "merits"
 name = "Righteous Fury"
 description = "Gain +3 to Brawl and Melee pools when targeting characters who possesses demonic powers, infernal merits or investments, or Daimoinon. Gain +1 to Brawl and Melee pools when targeting diablerists or Tremere."
 page_reference = "247"
-properties = { rating = 1, type = "Clan", requirement = "Salubri" }
+properties = { rating = 1, type = "Clan", requirement = "Salubri", pools = [{ pool = "attack:Brawl", amount = 3, when = "declared, against demonic powers, infernal merits or Daimoinon" }, { pool = "attack:Melee", amount = 3, when = "declared, against demonic powers, infernal merits or Daimoinon" }, { pool = "attack:Brawl", amount = 1, when = "declared, against a diablerist or a Tremere" }, { pool = "attack:Melee", amount = 1, when = "declared, against a diablerist or a Tremere" }] }
 
 [[traits]]
 category = "merits"
@@ -5036,7 +5036,7 @@ category = "merits"
 name = "Talisman"
 description = "Rigid item between 5 inches and 6 feet long. Gain +2 to Thaumaturgy pools when touching it. Telyavic Tremere can build an Athame which has Concealable and Fast, Silver or Cold Iron weapon properties."
 page_reference = "243"
-properties = { rating = 3, type = "Clan", requirement = "Tremere" }
+properties = { rating = 3, type = "Clan", requirement = "Tremere", pools = [{ pool = "discipline:Thaumaturgy", amount = 2, when = "holding or touching your talisman" }] }
 
 [[traits]]
 category = "merits"

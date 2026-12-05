@@ -30,7 +30,12 @@
 #   it hold only against someone ("your hunted target"): a line of its own under
 #   the pool while the switch is on, not part of its total, with `label` naming
 #   its part ("Accurate") and `qualities = [{ name, play, page, book? }]` the
-#   equipment qualities it gives besides (issue #613).
+#   equipment qualities it gives besides (issue #613). `swap` ({ Physical =
+#   "Mental", Dodge = "Stealth" }) names traits the character may test with in place
+#   of the pool's own, either or both: the pool counts the higher of each, labelled
+#   with the entry, and keeps everything else it adds (issue #1249: Displacement
+#   Aura, Vol. 2 Issue 1 p. 63). `unless` names a switch (see `active`) that rules
+#   the swap out while it is on (Grappled).
 # `active` (on a discipline, power or [[others]] entry): what the Play View can
 #   switch on while the character has it, one table or a list of them (issue
 #   #200): { key, name?, form?, combines?, page, book?, label?, health?,
@@ -334,6 +339,12 @@ discipline = "Celerity"
 level = 2
 name = "Swiftness"
 note = "+5 when checking for an exceptional success with ranged attacks, and when dodging to stop an attacker's exceptional success."
+# Core p. 122 (#1249): the +5 counts only in comparing for an exceptional success.
+pools = [
+  { pool = "attack:Firearms", note = "+5 when checking for an exceptional success" },
+  { pool = "attack:Athletics", note = "+5 when checking for an exceptional success" },
+  { pool = "dodge", note = "+5 when checking whether the attacker's success is exceptional" },
+]
 
 [[powers]]
 discipline = "Celerity"
@@ -461,6 +472,11 @@ discipline = "Dementation"
 level = 3
 name = "Eyes of Chaos"
 note = "Always on: +5 wild card to mundane Investigation, and to Academics for codes and missing clues."
+# Core p. 130 (#1249).
+pools = [
+  { pool = "skill:Investigation", note = "+5 wild card on mundane uses" },
+  { pool = "skill:Academics", note = "+5 wild card breaking a code or piecing together clues" },
+]
 focus = { Manipulation = "Use it with a simple action instead of a standard one." }
 
 [[powers]]
@@ -812,6 +828,11 @@ discipline = "Potence"
 level = 3
 name = "Vigor"
 note = "+5 when checking for an exceptional success with Brawl and Melee."
+# Core p. 150 (#1249): the +5 counts only in comparing for an exceptional success.
+pools = [
+  { pool = "attack:Brawl", note = "+5 when checking for an exceptional success" },
+  { pool = "attack:Melee", note = "+5 when checking for an exceptional success" },
+]
 
 [[powers]]
 discipline = "Potence"
@@ -3032,6 +3053,38 @@ pools = [{ pool = "dodge", amount = 5, when = "Bullet Time" }]
 category = "techniques"
 name = "Primal Grace"
 pools = [{ pool = "dodge", amount = "rating:skills/Subterfuge", when = "flight form" }]
+
+# Vol. 2 Issue 1 p. 63 (#1249): always on: defending with Physical + Dodge, you may
+# use Mental for Physical and Stealth for Dodge, either or both, unless grappled.
+# Celerity's bonus and those to Dodge (Dancer's Grace, Slippery Customer) still count.
+[[others]]
+category = "techniques"
+name = "Displacement Aura"
+pools = [{ pool = "dodge", swap = { Physical = "Mental", Dodge = "Stealth" }, unless = "Grappled" }]
+active = { key = "Grappled", name = "Grappled", page = 63, book = "Vol. 2 Issue 1", notes = ["Turn it off once you are free of the grapple."] }
+
+# Core p. 227 (#1249): Awe is ignored, and +3 to resist Dread Gaze and Entrancement,
+# Presence powers resisted with Social + Willpower.
+[[others]]
+category = "techniques"
+name = "Denial of Aphrodite's Favor"
+pools = [
+  { pool = "defense:Social", note = "+3 resisting Dread Gaze or Entrancement" },
+  { pool = "defense:Social", note = "Awe has no effect on you" },
+]
+
+# Vol. 2 Issue 1 pp. 69-70 (#1249): you and those in Telepathy with you get +3 wild
+# card to resist frenzy and degeneration.
+[[others]]
+category = "techniques"
+name = "Healer's Intuition"
+pools = [{ pool = "frenzy", note = "+3 wild card to resist frenzy and degeneration while in Telepathy with someone" }]
+
+# Vol. 2 Issue 1 p. 85 (#1249): you and those in Telepathy with you get +3 initiative.
+[[others]]
+category = "techniques"
+name = "Warrior's Bond"
+pools = [{ pool = "initiative", note = "+3 while in Telepathy with someone" }]
 
 # Vol. 2 Issue 1 pp. 19 and 56: a major transformation, one animal per dot of
 # Celerity, each with its own pools.

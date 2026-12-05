@@ -235,11 +235,11 @@ export function PreferencesPage() {
           <PreferenceSwitch name="quick_notes" label="Quick notes" hint="The Play View asks what each use was for, except Blood, Willpower and healing." />
           <PreferenceSwitch
             name="keep_awake"
-            label="Keep the screen awake"
+            label="Keep the screen on"
             hint={
               "wakeLock" in navigator
-                ? "While the Play View is open. Uses more battery. The switch in the Play View changes it for one device."
-                : "While the Play View is open. This browser can't, but your phone's may."
+                ? "On phones and tablets, while the Play View is open. Uses more battery. The switch in the Play View changes it for one device."
+                : "On phones and tablets, while the Play View is open. This browser can't, but your phone's may."
             }
           />
           <OpeningTab />

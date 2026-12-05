@@ -17,6 +17,7 @@ const pool = (over: Partial<TestPool>): TestPool => ({
   variants: [],
   notes: [],
   switched: [],
+  swaps: [],
   ...over,
 });
 
@@ -187,6 +188,49 @@ describe("forms and powers switched on", () => {
     expect(damageText(damage, switchedDamage(damage, ["Feral Claws"]))).toBe("Damage 1 (unarmed), aggravated by Feral Claws · exceptional 2");
     const both = switchedDamage(damage, ["Feral Claws", "The Fourth Horseman"]);
     expect(damageText(damage, both)).toBe("Damage 2 (1 unarmed + 1 The Fourth Horseman), aggravated by Feral Claws · exceptional 3");
+  });
+});
+
+describe("a trait tested in a part's place (Displacement Aura, #1249)", () => {
+  // Physical 3, Dodge 2, Mental 6, Stealth 4: the aura's Mental and Stealth are higher.
+  const dodge = pool({
+    parts: [
+      { label: "Mental (Displacement Aura)", value: 6 },
+      { label: "Stealth (Displacement Aura)", value: 4 },
+    ],
+    total: 10,
+    switched: [
+      { switch: "Celerity", label: "Legerity", value: 2, attribute: null, most: null },
+      { switch: "Horrid Form", label: "Mental (Horrid Form)", value: -4, attribute: "Mental", most: null },
+    ],
+    swaps: [
+      { part: 0, usual: { label: "Physical", value: 3 }, other: { label: "Mental (Displacement Aura)", value: 6 }, unless: "Grappled" },
+      { part: 1, usual: { label: "Dodge", value: 2 }, other: { label: "Stealth (Displacement Aura)", value: 4 }, unless: "Grappled" },
+    ],
+  });
+
+  it("defends with Mental + Stealth, saying why, and keeps what else adds to Dodge", () => {
+    expect(total(dodge, 0)).toBe(10);
+    expect(breakdown(dodge, 0)).toBe("Mental (Displacement Aura) 6 + Stealth (Displacement Aura) 4");
+    expect(total(dodge, 0, [], ["Celerity"])).toBe(12);
+    expect(breakdown(dodge, 0, [], ["Celerity"])).toBe("Mental (Displacement Aura) 6 + Stealth (Displacement Aura) 4 + Legerity 2");
+  });
+
+  it("goes back to Physical + Dodge while Grappled is on", () => {
+    expect(total(dodge, 0, [], ["Grappled"])).toBe(5);
+    expect(breakdown(dodge, 0, [], ["Grappled"])).toBe("Physical 3 + Dodge 2");
+    expect(breakdown(dodge, 0, [], ["Grappled", "Celerity"])).toBe("Physical 3 + Dodge 2 + Legerity 2");
+  });
+
+  it("uses Physical again where a form leaves Mental lower", () => {
+    expect(breakdown(dodge, 0, [], ["Horrid Form"])).toBe("Physical 3 + Stealth (Displacement Aura) 4");
+    expect(total(dodge, 0, [], ["Horrid Form"])).toBe(7);
+  });
+
+  it("takes a modifier on the attribute it uses, and counts a Play View kept from before as it came", () => {
+    const sharp = { id: "m", label: "Sharp", amount: 1, pools: "Mental", when: "", on: true };
+    expect(total(dodge, 0, [sharp])).toBe(11);
+    expect(total({ ...dodge, swaps: undefined as unknown as TestPool["swaps"] }, 0, [], ["Grappled"])).toBe(10);
   });
 });
 

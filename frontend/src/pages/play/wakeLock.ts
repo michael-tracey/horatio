@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 /** The parts of the Screen Wake Lock API used here, so tests can stand in for the browser. */
 type Sentinel = { released: boolean; release: () => Promise<void>; addEventListener: (type: "release", listener: () => void) => void };
@@ -86,19 +86,49 @@ export function saveAwake(on: boolean | null, storage: Storage | undefined = glo
   }
 }
 
+// A phone or tablet: its main pointer is a finger.
+const FINGER = "(pointer: coarse)";
+type Media = (query: string) => Pick<MediaQueryList, "matches">;
+
 /**
- * Whether the Play View keeps the screen awake (issue #358): the switch in its
- * header, remembered on this device, or until it is used, the "Keep the screen
- * awake" setting, which is on unless turned off. Gives the choice, a way to
- * change it, and whether the lock is held now.
+ * Whether this is a phone or tablet, whose main pointer is a finger (#1246). Only
+ * there is the screen kept on: a computer's screen dims on its own terms, and has
+ * no switch for it.
  */
-export function useKeepAwake(setting: boolean): { on: boolean; set: (on: boolean) => void; held: boolean } {
+export function touchScreen(media: Media | undefined = globalThis.matchMedia?.bind(globalThis)): boolean {
+  try {
+    return !!media?.(FINGER).matches;
+  } catch {
+    return false;
+  }
+}
+
+function watchFinger(changed: () => void) {
+  const query = typeof matchMedia === "function" ? matchMedia(FINGER) : null;
+  query?.addEventListener?.("change", changed);
+  return () => query?.removeEventListener?.("change", changed);
+}
+
+/** `touchScreen`, kept up to date (a tablet's keyboard and mouse attached, say). */
+export function useTouchScreen(): boolean {
+  return useSyncExternalStore(watchFinger, () => touchScreen(), () => false);
+}
+
+/**
+ * Whether the Play View keeps the screen on (issue #358): the switch in its
+ * header, remembered on this device, or until it is used, the "Keep the screen
+ * on" setting, which is on unless turned off. Gives the choice, a way to change
+ * it, and whether the lock is held now. Only on a phone or tablet (`touch`): on a
+ * computer the lock isn't asked for, whatever the choice, and the switch isn't shown.
+ */
+export function useKeepAwake(setting: boolean): { on: boolean; set: (on: boolean) => void; held: boolean; touch: boolean } {
   const [chosen, setChosen] = useState(loadAwake);
+  const touch = useTouchScreen();
   const on = chosen ?? setting;
-  const held = useWakeLock(on);
+  const held = useWakeLock(on && touch);
   const set = useCallback((next: boolean) => {
     saveAwake(next);
     setChosen(next);
   }, []);
-  return { on, set, held };
+  return { on, set, held, touch };
 }

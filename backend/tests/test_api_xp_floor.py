@@ -1,6 +1,7 @@
 """A troupe's XP floor and ceiling, starting XP for new characters, self-entered
 XP, and settling a joining character's XP against the floor and ceiling (issue #74)."""
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -8,8 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio.models import Character
 from tests.api_helpers import Person, Troupe, finish, new_character
+from tests.test_api_creation import pick
 from tests.test_api_downtimes import member_character, new_cycle, open_cycle
+from tests.test_api_leaving_home import other_troupe
 
 
 @pytest.fixture
@@ -193,6 +197,134 @@ def test_a_character_built_for_a_troupe_starts_at_its_floor(troupe: Troupe) -> N
     assert history(troupe.player, vault) == [("award", 30, "Starting experience")]
 
 
+def build_for(troupe: Troupe, character_id: str, troupe_id: str | None) -> Any:
+    return troupe.player.client.put(
+        f"/characters/{character_id}/building-troupe", json={"troupe_id": troupe_id}
+    )
+
+
+def starting(troupe: Troupe, character_id: str) -> int:
+    """The character's starting XP: its starting entry and any corrections to it."""
+    return sum(
+        amount
+        for _, amount, reason in history(troupe.player, character_id)
+        if reason.startswith("Starting experience")
+    )
+
+
+def test_building_for_a_troupe_gives_its_starting_xp(troupe: Troupe) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    character_id = new_character(troupe, troupe.player, finished=False)
+
+    switched = build_for(troupe, character_id, troupe.id)
+
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["starting_xp"] == {
+        "was": 30,
+        "now": 100,
+        "source": "Lords of the Night's XP floor",
+        "left": 100,
+    }
+    assert history(troupe.player, character_id) == [
+        ("award", 30, "Starting experience"),
+        (
+            "correction",
+            70,
+            "Starting experience: Lords of the Night's XP floor, built for it now: 30 → 100 XP",
+        ),
+    ]
+    assert balance(troupe.player, character_id) == 100
+    # Choosing the same troupe again changes nothing.
+    again = build_for(troupe, character_id, troupe.id)
+    assert again.json()["starting_xp"] is None
+    assert len(history(troupe.player, character_id)) == 2
+
+
+def test_building_for_no_troupe_gives_the_rule_sets_starting_xp(troupe: Troupe) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    character_id = built_for(troupe)
+    troupe.session.get_one(Character, uuid.UUID(character_id)).creation_completed_at = None
+    troupe.session.flush()
+
+    switched = build_for(troupe, character_id, None)
+
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["starting_xp"] == {"was": 100, "now": 30, "source": None, "left": 30}
+    assert history(troupe.player, character_id)[-1] == (
+        "correction",
+        -70,
+        "Starting experience: the rule set's, built for no troupe now: 100 → 30 XP",
+    )
+    assert balance(troupe.player, character_id) == 30
+
+
+def test_building_for_another_troupe_gives_its_starting_xp(troupe: Troupe) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    elsewhere = other_troupe(troupe, "Court of Ashes")
+    staff = troupe.storyteller.client
+    assert staff.put(
+        f"/troupes/{elsewhere}/xp-range", json={"floor": 60, "ceiling": 70, "reason": "x"}
+    ).is_success
+    assert staff.patch(f"/troupes/{elsewhere}", json={"new_character_incentive": True}).is_success
+    character_id = new_character(troupe, troupe.player, finished=False)
+    build_for(troupe, character_id, troupe.id)
+
+    switched = build_for(troupe, character_id, elsewhere)
+
+    # 30 starting and a quarter of the 40 a character could have earned there.
+    assert switched.json()["starting_xp"]["now"] == 40
+    assert history(troupe.player, character_id)[-1] == (
+        "correction",
+        -60,
+        "Starting experience: Court of Ashes's New Character Incentive, built for it now:"
+        " 100 → 40 XP",
+    )
+    assert starting(troupe, character_id) == 40
+    # Each change corrects the first entry, which stays as it was written.
+    shown = troupe.player.client.get(f"/characters/{character_id}/xp").json()
+    assert (shown[0]["amount"], shown[0]["corrected_to"]) == (30, 40)
+
+
+def test_xp_spent_in_creation_stays_spent_when_the_troupe_changes(troupe: Troupe) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    elsewhere = other_troupe(troupe, "Court of Ashes")
+    staff = troupe.storyteller.client
+    assert staff.patch(f"/troupes/{elsewhere}", json={"starting_xp": 2}).is_success
+    character_id = new_character(troupe, troupe.player, finished=False, clan="Brujah")
+    assert pick(troupe.player, character_id, "merits", "Iron Will").status_code == 200
+    assert balance(troupe.player, character_id) == 27
+
+    switched = build_for(troupe, character_id, troupe.id)
+    assert switched.json()["starting_xp"] == {
+        "was": 30,
+        "now": 100,
+        "source": "Lords of the Night's XP floor",
+        "left": 97,
+    }
+    assert balance(troupe.player, character_id) == 97
+
+    # Starting at 2 XP would leave less than nothing after the merit's 3.
+    refused = build_for(troupe, character_id, elsewhere)
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == (
+        "Built for Court of Ashes, Agnes would start with 2 XP, and 3 XP is spent already."
+        " Undo some spends first."
+    )
+    shown = troupe.player.client.get(f"/characters/{character_id}").json()
+    assert shown["building_troupe_id"] == troupe.id
+    assert balance(troupe.player, character_id) == 97
+
+
+def test_once_creation_is_finished_the_starting_xp_stays(troupe: Troupe) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    character_id = new_character(troupe, troupe.player)
+
+    switched = build_for(troupe, character_id, troupe.id)
+
+    assert switched.json()["starting_xp"] is None
+    assert history(troupe.player, character_id) == [("award", 30, "Starting experience")]
+
+
 # --- self-entered XP ----------------------------------------------------------------------
 
 
@@ -240,6 +372,7 @@ def test_staff_see_self_entered_xp_apart_and_may_remove_it(troupe: Troupe) -> No
         "floor": 30,
         "ceiling": 60,
         "top_up_asked": True,
+        "incentive": False,
         "self_entered_removed": None,
         "topped_up": None,
         "above_ceiling_removed": None,
@@ -271,7 +404,13 @@ def test_below_the_floor_a_character_is_topped_up_when_it_joins(troupe: Troupe) 
     preview = troupe.player.client.post(
         f"/characters/{character_id}/home-troupe/xp-preview", json={"troupe_id": troupe.id}
     )
-    assert preview.json() == {"given": 30, "self_entered": 0, "floor": 100, "ceiling": 120}
+    assert preview.json() == {
+        "given": 30,
+        "self_entered": 0,
+        "floor": 100,
+        "ceiling": 120,
+        "incentive": False,
+    }
 
     approval = ask_home(troupe, character_id)
     assert approve(troupe, approval).status_code == 200
@@ -293,6 +432,106 @@ def test_the_player_may_decline_the_top_up_and_staff_may_change_it(troupe: Troup
     overridden = new_character(troupe, troupe.player, "Bram")
     approve(troupe, ask_home(troupe, overridden), top_up=False)
     assert balance(troupe.player, overridden) == 30
+
+
+def with_the_incentive(troupe: Troupe) -> None:
+    """A floor of 100 and a ceiling of 130: the Incentive is 30 and a quarter of 100."""
+    set_by_hand(troupe, floor=100, ceiling=130)
+    on = troupe.storyteller.client.patch(
+        f"/troupes/{troupe.id}", json={"new_character_incentive": True}
+    )
+    assert on.json()["new_character_xp"] == 55
+
+
+def preview(troupe: Troupe, character_id: str, troupe_id: str | None = None) -> Any:
+    return troupe.player.client.post(
+        f"/characters/{character_id}/home-troupe/xp-preview",
+        json={"troupe_id": troupe_id or troupe.id},
+    ).json()
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_built_here_at_the_incentive_it_isnt_topped_up(troupe: Troupe) -> None:
+    with_the_incentive(troupe)
+    character_id = built_for(troupe)
+    assert preview(troupe, character_id)["incentive"] is True
+
+    # Even asked for, and with staff going with the player's choice.
+    approval = ask_home(troupe, character_id, top_up=True)
+    assert (approval["xp"]["given"], approval["xp"]["incentive"]) == (55, True)
+    assert approve(troupe, approval).status_code == 200
+    assert balance(troupe.player, character_id) == 55
+    decided = troupe.assistant.client.get(
+        f"/troupes/{troupe.id}/approvals", params={"state": "approved"}
+    ).json()
+    assert (decided[0]["xp"]["incentive"], decided[0]["xp"]["topped_up"]) == (True, 0)
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_built_here_at_the_incentive_its_topped_up_once_the_troupe_stops_using_it(
+    troupe: Troupe,
+) -> None:
+    with_the_incentive(troupe)
+    character_id = built_for(troupe)
+    troupe.storyteller.client.patch(
+        f"/troupes/{troupe.id}", json={"new_character_incentive": False}
+    )
+
+    assert preview(troupe, character_id)["incentive"] is False
+    approve(troupe, ask_home(troupe, character_id))
+    assert balance(troupe.player, character_id) == 100
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_built_here_at_the_floor_its_topped_up_to_where_the_floor_is_now(
+    troupe: Troupe,
+) -> None:
+    set_by_hand(troupe, floor=100, ceiling=130)
+    character_id = built_for(troupe)
+    set_by_hand(troupe, floor=110)
+    troupe.storyteller.client.patch(f"/troupes/{troupe.id}", json={"new_character_incentive": True})
+
+    # Built at the floor, not the Incentive: the troupe's choice since doesn't change that.
+    assert preview(troupe, character_id)["incentive"] is False
+    approve(troupe, ask_home(troupe, character_id))
+    assert history(troupe.player, character_id)[-1] == (
+        "award",
+        10,
+        "Top-up to Lords of the Night's XP floor of 110",
+    )
+    assert balance(troupe.player, character_id) == 110
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_from_the_vault_its_topped_up_whatever_the_incentive(troupe: Troupe) -> None:
+    with_the_incentive(troupe)
+    character_id = new_character(troupe, troupe.player)
+
+    assert preview(troupe, character_id)["incentive"] is False
+    approve(troupe, ask_home(troupe, character_id))
+    assert balance(troupe.player, character_id) == 100
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_from_another_troupe_its_topped_up_whatever_the_incentive(troupe: Troupe) -> None:
+    with_the_incentive(troupe)
+    elsewhere = other_troupe(troupe, "Court of Ashes")
+    staff = troupe.storyteller.client
+    assert staff.patch(f"/troupes/{elsewhere}", json={"new_character_incentive": True}).is_success
+    # Built at that troupe's Incentive, and its home there for a while.
+    response = troupe.player.client.post(
+        "/characters", json={"splat": "vampire", "name": "Agnes", "building_troupe_id": elsewhere}
+    )
+    character_id = response.json()["id"]
+    finish(troupe, character_id)
+    home = troupe.player.client.post(
+        f"/characters/{character_id}/home-troupe", json={"troupe_id": elsewhere}
+    )
+    assert staff.post(f"/approvals/{home.json()['id']}/approve", json={}).is_success
+
+    assert preview(troupe, character_id)["incentive"] is False
+    approve(troupe, ask_home(troupe, character_id))
+    assert balance(troupe.player, character_id) == 100
 
 
 def test_the_top_up_comes_after_unspent_creation_xp_is_banked(troupe: Troupe) -> None:

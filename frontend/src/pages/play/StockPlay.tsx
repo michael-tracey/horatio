@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Card, ErrorText, Loading } from "../../components/ui";
-import { BackLink } from "../../components/BackLink";
 import { usePreferences } from "../../hooks";
 import { kindPages, resourceText } from "../troupe/npcKinds";
 import { RulesCard, StatBlock } from "../troupe/StockNpcBuilder";
-import { AwakeSwitch, BoxTracker, GameLog, HealthTracker, Notes, PastGames, ResetGame, SyncStatus, useToldTap, type KeepAwake } from "./PlayPage";
+import { AwakeSwitch, BoxTracker, GameLog, HealthTracker, Notes, PastGames, PlayBar, ResetGame, SyncStatus, useToldTap, type KeepAwake } from "./PlayPage";
 import { EquipmentTab } from "./Equipment";
 import { StockMembers } from "./StockMembers";
 import type { Damage } from "./tracker";
@@ -105,19 +104,10 @@ function StockShell({ back, builder, name, sync, awake, children }: { back: stri
   return (
     <div className="min-h-screen bg-night pb-16 text-parchment">
       <header className="play-header">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2">
-          {back ? (
-            <Link to={back} className="inline-flex min-h-10 items-center rounded-md border border-gold/60 px-3 text-sm text-gold hover:bg-gold/10">
-              ← Back to the scene
-            </Link>
-          ) : (
-            <BackLink label={name ?? "The NPC"} to={builder} />
-          )}
-          <span className="flex items-center gap-2">
-            <AwakeSwitch awake={awake} />
-            <SyncStatus sync={sync} asOf />
-          </span>
-        </div>
+        <PlayBar scene={back} label={name ?? "The NPC"} to={builder}>
+          <AwakeSwitch awake={awake} />
+          <SyncStatus sync={sync} asOf />
+        </PlayBar>
       </header>
       <main className="mx-auto flex max-w-3xl flex-col gap-3 px-4 pt-3">{children}</main>
     </div>

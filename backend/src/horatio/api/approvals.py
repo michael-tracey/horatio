@@ -160,6 +160,8 @@ class XpReviewOut(BaseModel):
     ceiling: int
     # The player asked to be topped up to the floor.
     top_up_asked: bool
+    # Built for the troupe at its New Character Incentive: not topped up to the floor.
+    incentive: bool = False
     # Once decided:
     self_entered_removed: int | None = None
     topped_up: int | None = None

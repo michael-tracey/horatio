@@ -51,6 +51,18 @@ html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
   background-color: #96101f;
 }
 
+/* The sign-in pages' two columns (#1247): the logo beside the card rather than above
+   it, from lg up, where their box has room for both (two 24rem columns and the 4rem
+   between). The room is in rem, so a box too narrow for them with Large text keeps
+   the phone's one column. */
+@custom-variant beside {
+  @media (width >= 64rem) {
+    @container signin (width >= 52rem) {
+      @slot;
+    }
+  }
+}
+
 /* A round tap button greyed out (+ at the most): no fill and a faint edge, so it
    can't pass for an empty box, but its sign still seen at 3:1 in line. */
 @utility tap-off {

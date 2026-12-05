@@ -144,14 +144,16 @@ export const RULES_QUERY = { rules: true } as const;
  * it changes them, with `rules`: one to a troupe's house rules or settings, or to which
  * troupe's rules a character plays by. And `answered` names queries the change's own
  * answer has already put right (the sheet a trait change sends back): not asked again.
+ * `key` names the change, for a page that reads its answer after a remount (useMutationState).
  */
 export function useAction<TArgs, TResult>(
   fn: (args: TArgs) => Promise<TResult>,
   first: QueryKey[] = [],
-  { rules = false, answered = [] }: { rules?: boolean; answered?: QueryKey[] } = {},
+  { rules = false, answered = [], key }: { rules?: boolean; answered?: QueryKey[]; key?: QueryKey } = {},
 ) {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: key,
     mutationFn: fn,
     onSuccess: async () => {
       // A query still on its first load is not restarted by invalidation alone: it

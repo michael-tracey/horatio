@@ -16,10 +16,12 @@ from sqlalchemy.orm import Session
 from horatio import checkin, xp_range
 from horatio.models import GameXpAward, XpEntry
 from horatio.models import Troupe as TroupeRecord
-from tests.api_helpers import Person, Troupe
+from tests.api_helpers import Person, Troupe, sign_up
 from tests.test_api_character_search import member
 from tests.test_api_checkin import check_in, game, night, past_game, path
 from tests.test_api_downtimes import member_character, my_downtime, new_cycle, open_cycle
+from tests.test_api_xp_awards import given as given_xp
+from tests.test_api_xp_awards import set_ceiling
 
 TAPERING = [
     {"up_to": 200, "attended": 5, "absentee": 4},
@@ -113,6 +115,9 @@ def test_with_nothing_set_a_game_is_awarded_as_before(troupe: Troupe, session: S
         "total": 4,
         "past_monthly": ["Agnes"],
         "capped": [],
+        "ceiling": None,
+        "held_back": 0,
+        "held": [],
         "caught_up": [],
     }
     # The reason is the note as given, with nothing added.
@@ -224,7 +229,9 @@ def test_each_character_gets_its_bands_figure_and_moves_band_mid_month(
     )
     assert (lines["Beatrix"]["band"], lines["Beatrix"]["figure"]) == ("401–500", 2)
 
-    done = award(troupe, first, reason="Game 9 March 2030")
+    # Not added to the floor and ceiling, so the troupe sets no ceiling to hold back the
+    # XP earned before it.
+    done = award(troupe, first, reason="Game 9 March 2030", to_range=False)
     assert done["total"] == 7
     assert history(troupe.player, agnes) == [("Game 9 March 2030: attended, 0–200 band", 5)]
     assert history(troupe.player, beatrix) == [("Game 9 March 2030: attended, 401–500 band", 2)]
@@ -335,6 +342,9 @@ def test_a_character_at_the_cap_gets_nothing_and_no_entry(troupe: Troupe, sessio
         "total": 4,
         "past_monthly": [],
         "capped": ["Agnes"],
+        "ceiling": None,
+        "held_back": 0,
+        "held": [],
         "caught_up": [],
     }
     assert history(troupe.player, agnes) == []
@@ -608,3 +618,149 @@ def test_staff_set_a_figure_by_hand_with_a_reason(troupe: Troupe, session: Sessi
     given = {g["character_name"]: g for g in night(troupe, tonight)["given"]}
     assert (given["Agnes"]["figure"], given["Agnes"]["override"]) == (5, 2)
     assert given["Agnes"]["override_reason"] == "Left early"
+
+
+# --- the XP ceiling (#1258) ---------------------------------------------------------------
+
+
+def ceiling_held(session: Session, character_id: str) -> int:
+    return (
+        session.scalar(
+            select(GameXpAward.ceiling_held).where(
+                GameXpAward.character_id == uuid.UUID(character_id)
+            )
+        )
+        or 0
+    )
+
+
+def test_a_games_award_is_held_to_the_xp_ceiling(
+    client_for: Callable[[], TestClient], troupe: Troupe, session: Session
+) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(client_for, "bram"), "Bram")
+    cora = member_character(troupe, sign_up(client_for, "cora"), "Cora")
+    start = given_xp(troupe)["Agnes"]
+    earn(session, bram, 15, last_month=True)
+    earn(session, cora, 25, last_month=True)
+    tonight = game(troupe, timedelta(minutes=-60))
+    for c in (agnes, bram, cora):
+        check_in(troupe.assistant, troupe, tonight, c)
+    # Nothing has added to the troupe's floor and ceiling or set them: nothing is capped.
+    assert night(troupe, tonight)["ceiling"] is None
+    set_ceiling(troupe, start + 20)
+    seen = night(troupe, tonight)
+    assert seen["ceiling"] == start + 20
+    assert {x["character_name"]: x["given"] for x in seen["xp_lines"]} == {
+        "Agnes": start,
+        "Bram": start + 15,
+        "Cora": start + 25,
+    }
+
+    done = award(troupe, tonight, to_range=False)
+
+    # Agnes is well under it; Bram's 8 would cross it, so he gets 5; Cora is above it.
+    ceiling = start + 20
+    assert (done["characters"], done["total"]) == (2, 13)
+    assert (done["ceiling"], done["held_back"]) == (ceiling, 11)
+    assert done["held"] == [
+        {"character_id": bram, "character_name": "Bram", "asked": 8, "held_back": 3},
+        {"character_id": cora, "character_name": "Cora", "asked": 8, "held_back": 8},
+    ]
+    assert history(troupe.player, agnes) == [("Game", 8)]
+    assert history(troupe.assistant, bram) == [
+        (f"Game: 3 held back by the XP ceiling of {ceiling}", 5)
+    ]
+    # Cora gets nothing, and no entry.
+    assert history(troupe.assistant, cora) == []
+    assert (ceiling_held(session, bram), ceiling_held(session, cora)) == (3, 8)
+    awarded = {
+        g["character_name"]: (g["amount"], g["ceiling_held"])
+        for g in night(troupe, tonight)["given"]
+    }
+    assert awarded == {"Agnes": (8, 0), "Bram": (5, 3), "Cora": (0, 8)}
+
+
+def test_adjustments_count_towards_the_ceiling(troupe: Troupe, session: Session) -> None:
+    saved = configure(troupe, adjustments=[{"name": "Helped", "amount": 2}])
+    helped = saved["adjustments"][0]["key"]
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    start = given_xp(troupe)["Agnes"]
+    earn(session, agnes, 11, last_month=True)
+    set_ceiling(troupe, start + 20)
+    tonight = game(troupe, timedelta(minutes=-60))
+    check_in(troupe.assistant, troupe, tonight, agnes)
+
+    # The 8 alone would leave her 1 under the ceiling; Helped takes the 10 past it.
+    done = award(
+        troupe, tonight, to_range=False, characters=[{"character_id": agnes, "ticks": [helped]}]
+    )
+
+    assert done["held_back"] == 1
+    assert history(troupe.player, agnes) == [
+        (f"Game: Helped +2, 1 held back by the XP ceiling of {start + 20}", 9)
+    ]
+    assert given_xp(troupe)["Agnes"] == start + 20
+
+
+def test_with_the_floor_and_ceiling_ticked_the_ceiling_rises_first(
+    troupe: Troupe, session: Session
+) -> None:
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    start = given_xp(troupe)["Agnes"]
+    earn(session, agnes, 25, last_month=True)
+    set_ceiling(troupe, start + 20)
+    tonight = game(troupe, timedelta(minutes=-60))
+    check_in(troupe.assistant, troupe, tonight, agnes)
+    # Above the ceiling now, but the game's 8 raise it to start + 28 first: 3 of the 8.
+    done = award(troupe, tonight)
+    assert (done["ceiling"], done["total"], done["held_back"]) == (start + 28, 3, 5)
+    assert history(troupe.player, agnes) == [
+        (f"Game: 5 held back by the XP ceiling of {start + 28}", 3)
+    ]
+    assert xp_range.figures(session, record(troupe)).ceiling == start + 28
+
+
+def test_the_ceiling_holds_after_the_monthly_cap_and_a_figure_set_by_hand(
+    client_for: Callable[[], TestClient], troupe: Troupe, session: Session
+) -> None:
+    configure(troupe, cap="cap", monthly_xp=10)
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(client_for, "bram"), "Bram")
+    start = given_xp(troupe)["Agnes"]
+    # Agnes has earned 4 this month: the cap leaves her 6 of the 8, then the ceiling 4.
+    earn(session, agnes, 4)
+    set_ceiling(troupe, start + 8)
+    tonight = game(troupe, timedelta(minutes=-60))
+    for c in (agnes, bram):
+        check_in(troupe.assistant, troupe, tonight, c)
+
+    done = award(
+        troupe,
+        tonight,
+        to_range=False,
+        characters=[{"character_id": bram, "override": 10, "override_reason": "Ran the bar"}],
+    )
+
+    ceiling = start + 8
+    assert done["capped"] == ["Agnes"]
+    assert done["held"] == [
+        {"character_id": agnes, "character_name": "Agnes", "asked": 6, "held_back": 2},
+        {"character_id": bram, "character_name": "Bram", "asked": 10, "held_back": 2},
+    ]
+    assert history(troupe.player, agnes) == [
+        (
+            f"Game: 2 held back by the monthly cap of 10, 2 held back by the XP ceiling of"
+            f" {ceiling}",
+            4,
+        )
+    ]
+    # A figure set by hand is held to the ceiling too.
+    assert history(troupe.assistant, bram) == [
+        (f"Game; set by hand to 10: Ran the bar; 2 held back by the XP ceiling of {ceiling}", 8)
+    ]
+    awarded = {
+        g["character_name"]: (g["amount"], g["capped"], g["ceiling_held"])
+        for g in night(troupe, tonight)["given"]
+    }
+    assert awarded == {"Agnes": (4, 2, 2), "Bram": (8, 0, 2)}

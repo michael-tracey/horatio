@@ -970,31 +970,38 @@ test("the Play View opens as the settings say", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: "Concept" })).toBeVisible();
   const characterId = new URL(page.url()).pathname.split("/")[2]!;
 
-  // As it opens by default: on the Tracker, quick notes on, the screen kept awake.
+  // As it opens by default: on the Tracker, quick notes on, and on a phone the screen
+  // kept on. A computer has no switch for it (#1246).
+  const phone = test.info().project.name === "phone";
   await page.goto(`/play/characters/${characterId}`);
   await expect(page.getByRole("tab", { name: "Tracker" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Quick notes")).toBeChecked();
-  const awake = page.getByRole("button", { name: "Keep the screen awake" });
-  await expect(awake).toHaveAttribute("aria-pressed", "true");
-  await expect(awake).toHaveText("☀ Awake");
+  const awake = page.getByRole("button", { name: "Keep the screen on" });
+  if (phone) {
+    await expect(awake).toHaveAttribute("aria-pressed", "true");
+    await expect(awake).toHaveText("Screen on");
+  } else {
+    await expect(awake).toHaveCount(0);
+  }
 
   // Quick notes off, the screen left to dim, opening on Pools.
   await page.goto("/account/preferences");
   const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/preferences") && r.ok());
-  for (const label of ["Quick notes", "Keep the screen awake"]) {
+  for (const label of ["Quick notes", "Keep the screen on"]) {
     const done = saved();
     await page.getByLabel(label).click();
     await done;
   }
   await expect(page.getByLabel("Quick notes")).not.toBeChecked();
-  await expect(page.getByLabel("Keep the screen awake")).not.toBeChecked();
+  await expect(page.getByLabel("Keep the screen on")).not.toBeChecked();
   const done = saved();
   await page.getByRole("radiogroup", { name: "The Play View opens on" }).getByRole("radio", { name: "Pools" }).click();
   await done;
 
   await page.goto(`/play/characters/${characterId}`);
   await expect(page.getByRole("tab", { name: "Pools" })).toHaveAttribute("aria-selected", "true");
-  await expect(awake).toHaveAttribute("aria-pressed", "false");
+  if (phone) await expect(awake).toHaveAttribute("aria-pressed", "false");
+  else await expect(awake).toHaveCount(0);
   await page.screenshot(shots("play-settings"));
   // Choosing the Tracker stays on it, and a spend asks for no note.
   await page.getByRole("tab", { name: "Tracker" }).click();
