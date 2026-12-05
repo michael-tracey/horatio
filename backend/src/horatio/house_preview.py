@@ -302,7 +302,7 @@ def pools_of(
 def switched_total(pool: reference.TestPool, key: str) -> int:
     """The pool's total with one switch on, as the Play View works it out
     (frontend/src/pages/play/pools.ts)."""
-    now = [s for s in pool.switched if s.switch == key]
+    now = [s for s in pool.switched if key in (s.switch, *s.others)]
     total = pool.total + sum(s.value for s in now if not s.attribute)
     for part in pool.parts:
         changes = [s for s in now if s.attribute == part.label]

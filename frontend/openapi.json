@@ -57473,6 +57473,14 @@
             "title": "Label",
             "type": "string"
           },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
           "switch": {
             "title": "Switch",
             "type": "string"
@@ -57522,6 +57530,14 @@
               }
             ],
             "title": "Most"
+          },
+          "others": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
           },
           "switch": {
             "title": "Switch",

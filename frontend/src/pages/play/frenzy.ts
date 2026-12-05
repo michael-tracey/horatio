@@ -1,5 +1,5 @@
 import type { PlayReference } from "../../api/types";
-import { changed } from "./pools";
+import { changed, holds } from "./pools";
 
 type Frenzy = PlayReference["frenzy"];
 /** Resisting frenzy as the reference sends it: a view kept on the phone from before may lack what came later. */
@@ -26,13 +26,13 @@ export function frenzyNumbers(
   on: readonly string[] = [],
 ): { pool: number; against: number; counted: number; poolParts: string; againstParts: string } {
   const [first, ...own] = resist.parts;
-  const switchedOn = (resist.switched ?? []).filter((p) => on.includes(p.switch));
+  const switchedOn = (resist.switched ?? []).filter((p) => holds(p, on));
   // A view kept on the phone from before has no attribute changes.
   const mental = first && changed(first, switchedOn.filter((p) => p.attribute));
   const more = [...own, ...switchedOn.filter((p) => !p.attribute)];
   const pool = [mental, ...more].reduce((sum, p) => sum + (p?.value ?? 0), 0) + willpower;
   // Those that hold while a switch is on: Heart of Darkness's removed heart (#822). A view kept on the phone from before has none.
-  const switched = (resist.switched_beast ?? []).filter((p) => on.includes(p.switch));
+  const switched = (resist.switched_beast ?? []).filter((p) => holds(p, on));
   const beastParts = [...resist.beast, ...switched];
   const counted = Math.max(0, beast + beastParts.reduce((sum, p) => sum + p.value, 0));
   const harder = resist.against ?? [];

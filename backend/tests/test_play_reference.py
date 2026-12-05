@@ -1573,6 +1573,34 @@ def test_a_form_can_give_a_focus_and_change_attributes() -> None:
     assert [(s.attribute, s.value) for s in found["defense:Mental"].switched] == [("Mental", -3)]
 
 
+def test_a_focus_two_switches_give_counts_once() -> None:
+    """Horrid Form (core p. 169) and Moon Bound's full moon (Vol. 2 p. 55) both give
+    the Strength focus: Potence's +2 to Brawl and Melee with it counts once, while
+    either or both are on (issue #1284)."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Physical"): 6,
+            ("skills", "Brawl"): 3,
+            ("skills", "Melee"): 2,
+            ("merits", "Moon Bound"): 1,
+        },
+        disciplines={"Vicissitude": 4, "Potence": 1},
+    )
+    worked = work_out(sheet, {})
+    found = by_key(pools(sheet, worked.effects, worked.hurts, worked.switches))
+    for key in ("attack:Brawl", "attack:Melee"):
+        focus = [
+            (s.switch, s.others, s.value)
+            for s in found[key].switched
+            if s.label == "Potence, Strength focus"
+        ]
+        assert focus == [("Horrid Form", ["Moon Bound/Full Moon"], 2)], key
+    # Each switch still says what the focus gives.
+    switches = by_key(worked.switches)
+    assert "+2 Brawl attacks (Potence, Strength focus)" in switches["Horrid Form"].changes
+    assert "+2 Melee attacks" in switches["Moon Bound/Full Moon"].changes
+
+
 def test_initiative_carries_the_other_attribute_for_the_play_view_to_pick_again() -> None:
     """Core p. 276: initiative is Physical or Mental, whichever is greater. With
     Physical 6 and Mental 7, Horrid Form's -3 Mental leaves Physical the greater

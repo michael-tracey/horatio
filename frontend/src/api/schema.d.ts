@@ -37952,6 +37952,11 @@ export interface components {
             exceptional: number;
             /** Label */
             label: string;
+            /**
+             * Others
+             * @default []
+             */
+            others: string[];
             /** Switch */
             switch: string;
             /**
@@ -37973,6 +37978,11 @@ export interface components {
             label: string;
             /** Most */
             most?: number | null;
+            /**
+             * Others
+             * @default []
+             */
+            others: string[];
             /** Switch */
             switch: string;
             /**
