@@ -233,4 +233,11 @@ describe("rulesLink", () => {
     expect(rulesLink(["elder_disciplines"], null, "ghoul")).toBe("/rules?category=disciplines&splat=ghoul");
     expect(rulesLink(["health_levels"])).toBeNull();
   });
+
+  it("carries the sect of an NPC whose troupe doesn't take it, so it shows what the NPC can take (#1243)", () => {
+    expect(rulesLink(["backgrounds"], "t-1", "vampire", "Sabbat")).toBe("/rules?category=backgrounds&troupe=t-1&sect=Sabbat");
+    expect(rulesLink(["backgrounds"], "t-1", "vampire", null)).toBe("/rules?category=backgrounds&troupe=t-1");
+    // The book's rules have every sect's traits already.
+    expect(rulesLink(["backgrounds"], null, "vampire", "Sabbat")).toBe("/rules?category=backgrounds");
+  });
 });

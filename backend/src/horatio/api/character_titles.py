@@ -60,7 +60,7 @@ class CharacterTitlesOut(BaseModel):
     why: str | None
     held: list[HeldTitleOut]
     # The troupe's titles of the character's sect and of none, that it does not hold,
-    # in court order.
+    # in court order; for an NPC of a sect the troupe doesn't take, its sect's too.
     choices: list[TitleChoiceOut]
 
 
@@ -126,7 +126,8 @@ def titles_out(db: DbSession, user: User, character: Character) -> CharacterTitl
             and not (t.unique and holders.get(t.office) and acting == "player"),
         )
         for name, t in sorted(
-            titles.offered(db, troupe).items(), key=lambda i: titles.court_key(order, i[0])
+            titles.offered_to(db, troupe, character).items(),
+            key=lambda i: titles.court_key(order, i[0]),
         )
         if name not in holding and not titles.out_of_sect(t, sect)
     ]

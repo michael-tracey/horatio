@@ -123,6 +123,7 @@ def test_troupes_and_categories_have_etags_of_their_own(troupe: Troupe) -> None:
         tag(troupe.player, troupe_id=troupe.id, sect="Sabbat"),
         tag(troupe.player, troupe_id=troupe.id, sect="Anarch"),
         tag(troupe.player, "/rules/vampire/browse", troupe_id=troupe.id),
+        tag(troupe.player, "/rules/vampire/browse", troupe_id=troupe.id, sect="Sabbat"),
     ]
     assert len(set(etags)) == len(etags)
 

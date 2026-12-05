@@ -40,14 +40,16 @@ export function sectionOf(category: string): Section | undefined {
 /**
  * The browser's address for the first of `categories` it shows, as played in
  * `troupeId` (the book's rules without one), for `splat`'s rules; null if it
- * shows none of them.
+ * shows none of them. With `sect`, an NPC's CharacterOut.rules_sect, it shows that
+ * sect's traits too, as the NPC's catalogue has them (#1243).
  */
-export function rulesLink(categories: string[], troupeId?: string | null, splat = "vampire"): string | null {
+export function rulesLink(categories: string[], troupeId?: string | null, splat = "vampire", sect?: string | null): string | null {
   const section = categories.map(sectionOf).find((s) => s !== undefined);
   if (!section) return null;
   const params = new URLSearchParams({ category: section.key });
   if (troupeId) params.set("troupe", troupeId);
   if (splat !== "vampire") params.set("splat", splat);
+  if (troupeId && sect) params.set("sect", sect);
   return `/rules?${params}`;
 }
 

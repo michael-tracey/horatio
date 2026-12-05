@@ -110,7 +110,7 @@ export function AddTraitPanel({
   };
   const trait = all.find((t) => t.name === name);
   // Every one of the category, as the character's troupe plays it, to read about.
-  const seeAll = rulesLink([category], rulesTroupe(character), character.splat);
+  const seeAll = rulesLink([category], rulesTroupe(character), character.splat, character.rules_sect);
   const fixed = trait?.fixed_rating ?? null;
   // Skills bought once per field, such as Performance: Singing (MET: VTM p. 92), and
   // a Retainer or identity, each bought with its own name (pp. 98-99, 104).

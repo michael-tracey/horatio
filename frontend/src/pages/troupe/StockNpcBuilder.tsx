@@ -10,6 +10,7 @@ import { useAction } from "../../hooks";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
 import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
+import { TitlesCard } from "../character/StatusTitlesTab";
 import { type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { allowedPowers, expandPower, GROUP_MAX, INFERNAL_INVESTMENT } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
@@ -49,7 +50,17 @@ export function StockNpcBuilder({ troupeId }: { troupeId: string }) {
   return (
     <div className="flex flex-col gap-4">
       {back}
-      <Builder key={stock.data.character_id} stock={stock.data} character={character.data} kinds={kinds.data} skills={names("skills")} disciplines={names("disciplines")} path={path} refresh={refresh} />
+      <Builder
+        key={stock.data.character_id}
+        stock={stock.data}
+        character={character.data}
+        kinds={kinds.data}
+        skills={names("skills")}
+        disciplines={names("disciplines")}
+        sects={names("sect")}
+        path={path}
+        refresh={refresh}
+      />
     </div>
   );
 }
@@ -60,6 +71,7 @@ function Builder({
   kinds,
   skills,
   disciplines,
+  sects,
   path,
   refresh,
 }: {
@@ -68,6 +80,7 @@ function Builder({
   kinds: NpcKind[];
   skills: string[];
   disciplines: string[];
+  sects: string[];
   path: { params: { path: { character_id: string } } };
   refresh: () => Promise<void>;
 }) {
@@ -92,6 +105,11 @@ function Builder({
         },
       }),
     );
+    await refresh();
+  });
+  // Its sect, the one trait it holds, as a sheeted NPC's is chosen: its titles need it (#1243).
+  const sect = useAction(async (name: string) => {
+    await unwrap(api.PUT("/api/characters/{character_id}/npc/ratings", { ...path, body: { category: "sect", name, detail: "", rating: null } }));
     await refresh();
   });
   const rename = useAction(async () => {
@@ -167,8 +185,20 @@ function Builder({
                     ))}
                   </Select>
                 </Field>
+                <Field label="Sect" hint="A sect's titles go only to its own.">
+                  <Select value={stock.sect ?? ""} disabled={sect.isPending} onChange={(e) => sect.mutate(e.target.value)}>
+                    <option value="" disabled>
+                      No sect
+                    </option>
+                    {sects.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
               </div>
-              <ErrorText error={save.error} />
+              <ErrorText error={save.error ?? sect.error} />
             </div>
           </Card>
           <Card title={`Specialisations (${stock.specializations.length} of ${stock.rating})`}>
@@ -250,6 +280,7 @@ function Builder({
         </div>
         <div className="flex flex-col gap-6">
           <StatBlock stock={stock} />
+          <TitlesCard character={character} />
           <RulesCard kind={kind} />
           {stock.count > 1 ? (
             <Card title="Full sheet">

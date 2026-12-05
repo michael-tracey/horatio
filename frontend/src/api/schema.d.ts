@@ -8636,10 +8636,12 @@ export interface paths {
          * @description Every trait of the rule set with what the rules browser shows beside it: its
          *     prices, the checks about it, its powers and a clan's rarity, all read from the
          *     rules already loaded. Given `troupe_id`, as played there: its house prices, checks,
-         *     merits and flaws and clan rarities, and the traits it does not allow. Anyone
-         *     signed in may read it, as they may the troupe's house rules. Its ETag is the
-         *     rules' version, as the catalogue's: its troupe's name, rarities and default
-         *     bloodlines are on the troupe's row, which changes it too.
+         *     merits and flaws and clan rarities, and the traits it does not allow. With `sect`,
+         *     as for an NPC of it (CharacterOut.rules_sect, #1243): that sect's traits too, as
+         *     its catalogue has them, and clan rarities in its sect's setting. Anyone signed in
+         *     may read it, as they may the troupe's house rules. Its ETag is the rules' version
+         *     and `sect`, as the catalogue's: its troupe's name, rarities and default bloodlines
+         *     are on the troupe's row, which changes it too.
          */
         get: operations["browse_api_rules__splat__browse_get"];
         put?: never;
@@ -37480,6 +37482,8 @@ export interface components {
             npc_kind: string;
             /** Rating */
             rating: number;
+            /** Sect */
+            sect?: string | null;
             /** Specializations */
             specializations: components["schemas"]["Specialization"][];
             stats: components["schemas"]["StatBlockOut"];
@@ -57509,6 +57513,7 @@ export interface operations {
         parameters: {
             query?: {
                 troupe_id?: string | null;
+                sect?: string | null;
             };
             header?: never;
             path: {

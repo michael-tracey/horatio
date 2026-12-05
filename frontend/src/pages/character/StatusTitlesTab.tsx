@@ -49,11 +49,12 @@ function useTitles(characterId: string) {
 
 /**
  * The titles the character holds in its home troupe, the one active, and those it
- * can choose: the troupe's titles of its sect and of any sect. Its player chooses
- * them, unless the troupe keeps titles to staff; staff always can. Only the active
- * title gives status.
+ * can choose: the troupe's titles of its sect and of any sect, and for an NPC of a
+ * sect the troupe doesn't take, its sect's (#1243). Its player chooses them, unless
+ * the troupe keeps titles to staff; staff always can. Only the active title gives
+ * status. A Stock NPC's page has it too.
  */
-function TitlesCard({ character }: { character: CharacterOut }) {
+export function TitlesCard({ character }: { character: CharacterOut }) {
   const titles = useTitles(character.id);
   if (!titles.data) return titles.error ? <ErrorText error={titles.error} /> : null;
   const t = titles.data;

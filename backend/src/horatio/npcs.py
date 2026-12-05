@@ -257,10 +257,11 @@ def set_rating(
     """Set an NPC's trait straight to `rating` (0 removes it), with no experience spent.
     Unrated traits replace the category's choice, and so does a new trait in a
     category that holds one (a focus, or its Morality): the new one takes the old
-    one's place, starting dots and all."""
+    one's place, starting dots and all. A Stock NPC has no sheet, only its sect, which
+    its titles need (#1243)."""
     if npc.kind != "npc":
         raise conflict("Only an NPC's ratings can be set directly.")
-    if npc.npc_form == "stock":
+    if npc.npc_form == "stock" and category_key != "sect":
         raise conflict("A Stock NPC has no sheet: change its rating and specialisations instead.")
     definition, category = find_definition(db, npc, category_key, name)
     if not category.rated:

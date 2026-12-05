@@ -474,6 +474,7 @@ export function SheetTab({
                     (catalogue.data?.categories ?? []).filter((c) => c.group === group).map((c) => c.key),
                     rulesTroupe(character),
                     character.splat,
+                    character.rules_sect,
                   )}
                 />
               }
