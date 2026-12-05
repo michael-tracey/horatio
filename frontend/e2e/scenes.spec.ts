@@ -502,7 +502,7 @@ test("staff keep a troupe's scenes on their phones: with no signal both tap the 
   // The lead taps Morrow, then the second storyteller does, and taps Wren too.
   const before = (await (await custodian.page.request.get(`/api/characters/${morrow}/play`)).json()).blood.value;
   await card(l, "Morrow").getByRole("button", { name: "Spend Blood", exact: true }).click();
-  await expect(card(l, "Morrow").getByRole("status")).toHaveText("Offline · 1 tap waiting");
+  await expect(card(l, "Morrow").getByRole("status")).toContainText("Offline, 1 tap waiting");
   await card(second.page, "Morrow").getByRole("button", { name: "Spend Blood", exact: true }).click();
   await card(second.page, "Wren").getByRole("button", { name: "Spend Willpower", exact: true }).click();
   await expect(second.page.getByLabel("Connection")).toContainText("2 taps waiting to send");

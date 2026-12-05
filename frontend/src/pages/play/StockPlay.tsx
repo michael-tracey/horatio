@@ -113,7 +113,7 @@ function StockShell({ back, builder, name, sync, awake, children }: { back: stri
           ) : (
             <BackLink label={name ?? "The NPC"} to={builder} />
           )}
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 sm:gap-2">
             <AwakeSwitch awake={awake} />
             <SyncStatus sync={sync} asOf />
           </span>

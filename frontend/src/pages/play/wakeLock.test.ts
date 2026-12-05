@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { keepAwake, loadAwake, saveAwake, type Lockable, type Visible } from "./wakeLock";
+import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { keepAwake, loadAwake, saveAwake, touchScreen, useKeepAwake, type Lockable, type Visible } from "./wakeLock";
 
 /** A browser that grants wake locks (or refuses them), and a page that can be hidden and shown. */
 function browser({ refuse = false } = {}) {
@@ -135,5 +136,59 @@ describe("the Play View's own keep-awake switch, remembered on the device", () =
     const refusing = { ...memory(), getItem: refuse, setItem: refuse, removeItem: refuse };
     expect(loadAwake(refusing)).toBeNull();
     expect(() => saveAwake(true, refusing)).not.toThrow();
+  });
+});
+
+describe("only a phone or tablet keeps its screen on (#1246)", () => {
+  const pointer = (coarse: boolean) => (query: string) => ({ matches: coarse && query === "(pointer: coarse)" });
+
+  it("is a phone or tablet where the main pointer is a finger", () => {
+    expect(touchScreen(pointer(true))).toBe(true);
+    expect(touchScreen(pointer(false))).toBe(false);
+    expect(touchScreen(undefined)).toBe(false);
+    expect(
+      touchScreen(() => {
+        throw new Error("No media queries");
+      }),
+    ).toBe(false);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "wakeLock");
+  });
+
+  /** A browser that grants wake locks, with a finger or a mouse for its pointer; how many it was asked for. */
+  function device(coarse: boolean) {
+    const asked = { count: 0 };
+    vi.stubGlobal("matchMedia", (query: string) => ({ ...pointer(coarse)(query), media: query, addEventListener() {}, removeEventListener() {} }));
+    const lock = { released: false, release: async () => {}, addEventListener() {} };
+    Object.defineProperty(navigator, "wakeLock", {
+      configurable: true,
+      value: {
+        request: async () => {
+          asked.count++;
+          return lock;
+        },
+      },
+    });
+    return asked;
+  }
+
+  it("holds the screen on a phone", async () => {
+    const asked = device(true);
+    const { result } = renderHook(() => useKeepAwake(true));
+    await waitFor(() => expect(result.current.held).toBe(true));
+    expect(result.current.touch).toBe(true);
+    expect(asked.count).toBe(1);
+  });
+
+  it("never asks on a computer, whatever the setting", async () => {
+    const asked = device(false);
+    const { result } = renderHook(() => useKeepAwake(true));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current).toMatchObject({ on: true, held: false, touch: false });
+    expect(asked.count).toBe(0);
   });
 });
