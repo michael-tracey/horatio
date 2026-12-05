@@ -159,6 +159,10 @@ class Who:
         return key_of(c.id if c is not None else None, self.party.name)
 
 
+def not_a_vampire(character: Character) -> str:
+    return f"{character.name} isn't a vampire: only vampires take the Vaulderie."
+
+
 def participant(
     db: Session, troupe: Troupe, character_id: uuid.UUID | None, name: str
 ) -> bonds.Party:
@@ -174,7 +178,7 @@ def participant(
     if character is None or not bonds.in_troupe(db, troupe, character):
         raise unprocessable("A participant isn't a character in this troupe.")
     if not bonds.is_vampire(character):
-        raise unprocessable(f"{character.name} isn't a vampire: only vampires take the Vaulderie.")
+        raise unprocessable(not_a_vampire(character))
     if npcs_only(troupe) and character.kind != "npc":
         raise unprocessable(
             f"{character.name} is a player character: this troupe doesn't take the Sabbat, so"
@@ -645,6 +649,9 @@ def report(
         p.party.character is not None and p.party.character.id == character.id for p in people
     ):
         raise unprocessable(f"{character.name} has to be one of the participants.")
+    if not bonds.is_vampire(character):
+        # A ghoul or mortal player character (#1292).
+        raise unprocessable(not_a_vampire(character))
     bonds.check_player_night(night, troupe, *(p.party.character for p in people))
     vaulderie = new_vaulderie(db, user, troupe, night, people, officiant, source, note, "pending")
     audit.record(
@@ -671,6 +678,13 @@ def decide(
         # Reported while the troupe took the Sabbat: a player character can't join the
         # NPCs' log now.
         raise conflict("This troupe doesn't take the Sabbat now, so it can only be declined.")
+    if approve:
+        # One reported before players' reports were checked (#1292), or by a character
+        # no longer a vampire.
+        for p in participants_of(db, vaulderie):
+            character = db.get(Character, p.character_id) if p.character_id else None
+            if character is not None and not bonds.is_vampire(character):
+                raise conflict(f"{not_a_vampire(character)} It can only be declined.")
     reason = reason.strip()
     if not approve and not reason:
         raise unprocessable("Give the player a reason for declining it.")
