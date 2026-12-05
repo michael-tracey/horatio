@@ -283,16 +283,28 @@ function Titles({ troupeId, entry }: { troupeId: string; entry: RosterEntry }) {
 }
 
 /** Pick one of the troupe's or the book's titles that the character can hold (of
- * its sect, or of any sect), grouped by sect, or type a new one. */
+ * its sect, or of any sect), grouped by sect, or type a new one. An NPC's are those
+ * its own Status & Titles tab offers: its sect's, even one the troupe doesn't take
+ * (#1243). */
 function GiveTitle({ troupeId, entry, onGive }: { troupeId: string; entry: RosterEntry; onGive: (title: string) => void }) {
   const [typed, setTyped] = useState("");
+  const npc = entry.kind === "npc";
   const titles = useQuery({
     queryKey: ["titles", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", { params: { path: { troupe_id: troupeId } } })),
     staleTime: 60_000,
+    enabled: !npc,
+  });
+  // An NPC's home is this troupe, so its tab's choices are this troupe's for it.
+  const npcTitles = useQuery({
+    queryKey: ["character-titles", entry.character_id],
+    queryFn: () => unwrap(api.GET("/api/characters/{character_id}/titles", { params: { path: { character_id: entry.character_id } } })),
+    enabled: npc,
   });
   const q = typed.trim().toLowerCase();
-  const open = (titles.data?.titles ?? []).filter((t) => t.offered && !entry.titles.includes(t.name) && (t.sect === null || t.sect === entry.sect));
+  const open = npc
+    ? (npcTitles.data?.choices ?? []).filter((t) => !entry.titles.includes(t.name))
+    : (titles.data?.titles ?? []).filter((t) => t.offered && !entry.titles.includes(t.name) && (t.sect === null || t.sect === entry.sect));
   const matching = open.filter((t) => t.name.toLowerCase().includes(q));
   const choices = matching.map((t) => t.name);
   const exact = choices.some((t) => t.toLowerCase() === q);
@@ -333,7 +345,7 @@ function GiveTitle({ troupeId, entry, onGive }: { troupeId: string; entry: Roste
             </ul>
           </section>
         ))}
-        {titles.isPending && <Loading compact />}
+        {(npc ? npcTitles.isPending : titles.isPending) && <Loading compact />}
       </div>
       {q && !exact && (
         <Button type="submit" variant="secondary">

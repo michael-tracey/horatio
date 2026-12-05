@@ -15,6 +15,8 @@ rule sets say so for theirs, and a troupe for its own. A troupe that takes only
 some sects offers only their titles and those of no sect, and a title of a sect
 goes only to a character of that sect. One given before that rule, or held by a
 character who has since changed sect, is kept and shown to staff as out of sect.
+An NPC of a sect the troupe doesn't take is offered its own sect's titles as well
+(`offered_to`, #1243), as its catalogue has its sect's traits (sheets.rules_sects).
 
 **Players choose their characters' titles** from those their home troupe offers
 of their sect, on the character's Status & Titles tab, unless the troupe's
@@ -57,7 +59,7 @@ from horatio.models import (
 )
 from horatio.permissions import TroupeAction, may, troupe_role
 from horatio.rules.status import GENERAL, STATUS_CATEGORY, TitleData, titles_from
-from horatio.sheets import conflict, membership, unprocessable
+from horatio.sheets import conflict, membership, rules_sects, unprocessable
 
 # Titles on sheets: who chooses the titles of a troupe's characters.
 Setting = Literal["players", "staff"]
@@ -124,6 +126,19 @@ def offers(troupe: Troupe, title: TitleData) -> bool:
 def offered(db: Session, troupe: Troupe) -> dict[str, TitleData]:
     """The titles the troupe gives now: those of its allowed sects and of none."""
     return {n: t for n, t in title_data(db, troupe.id).items() if offers(troupe, t)}
+
+
+def offered_to(db: Session, troupe: Troupe, character: Character) -> dict[str, TitleData]:
+    """The titles the troupe gives the character: those it gives anyone, and for an
+    NPC of a sect the troupe doesn't take, that sect's titles too (#1243): a Sabbat
+    NPC in a Camarilla troupe can be a Bishop. A player's character has only the
+    troupe's."""
+    other = rules_sects(db, [character]).get(character.id)
+    if other is None or character.owner_troupe_id != troupe.id:
+        return offered(db, troupe)
+    return {
+        n: t for n, t in title_data(db, troupe.id).items() if offers(troupe, t) or t.sect == other
+    }
 
 
 def sect_names(db: Session) -> list[str]:
@@ -450,16 +465,16 @@ def set_titles(
     db: Session, staff: User, troupe: Troupe, character: Character, names: Sequence[str]
 ) -> list[str]:
     """Give `character` exactly these titles in `troupe`. A new one must be one the
-    troupe gives, and of the character's sect if it has a sect. One it holds
-    already stays, even out of sect. A character that held none here makes the
-    highest of its new titles active; the active one taken leaves none active."""
+    troupe gives it (`offered_to`), and of the character's sect if it has a sect. One
+    it holds already stays, even out of sect. A character that held none here makes
+    the highest of its new titles active; the active one taken leaves none active."""
     if membership(db, character, troupe.id) is None:
         raise conflict("Titles are only for characters in this troupe.")
     before = set(held(db, troupe.id, character.id))
     after = set(names)
     if character.status == "retired" and after - before:
         raise conflict(f"{character.name} is retired, and a retired character holds no titles.")
-    given = offered(db, troupe)
+    given = offered_to(db, troupe, character)
     unknown = after - before - set(given)
     if unknown:
         raise unprocessable(
@@ -636,7 +651,7 @@ def choose(
     active; another, only if `active`. A unique title another character holds is
     staff's to give."""
     troupe, acting = require_choose(db, user, character)
-    title = offered(db, troupe).get(name)
+    title = offered_to(db, troupe, character).get(name)
     if title is None:
         raise unprocessable(f"{troupe.name} does not offer the title {name}.")
     sect = character_sects(db, [character.id]).get(character.id)

@@ -130,6 +130,98 @@ def test_a_title_goes_only_to_a_character_of_its_sect(troupe: Troupe) -> None:
     }
 
 
+def tab(troupe: Troupe, character_id: str) -> dict[str, Any]:
+    """The character's titles as its Status & Titles tab has them, for staff."""
+    response = troupe.storyteller.client.get(f"/characters/{character_id}/titles")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def from_titles(troupe: Troupe, character_id: str) -> list[str]:
+    """The status the character's active title gives it."""
+    response = troupe.storyteller.client.get(f"/characters/{character_id}/status")
+    assert response.status_code == 200, response.text
+    return sorted(d["name"] for d in response.json()["derived"] if d["kind"] == "title")
+
+
+def stock_npc(troupe: Troupe, name: str) -> str:
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/npcs", json={"name": name, "npc_form": "stock"}
+    )
+    assert made.status_code == 201, made.text
+    return str(made.json()["id"])
+
+
+def test_staff_give_a_camarilla_npc_a_title_on_its_tab(troupe: Troupe) -> None:
+    """#1243: staff give a sheeted NPC of the troupe's sect a title on its Status &
+    Titles tab, as a player chooses one, and it gives the NPC its status."""
+    limit(troupe, ["Camarilla"])
+    vasquez = npc_of(troupe, "Prince Vasquez", "Camarilla")
+
+    shown = tab(troupe, vasquez)
+    assert (shown["acting"], shown["sect"]) == ("staff", "Camarilla")
+    assert "Prince" in {c["name"] for c in shown["choices"] if c["open"]}
+    took = troupe.storyteller.client.post(f"/characters/{vasquez}/titles", json={"name": "Prince"})
+
+    assert took.status_code == 200, took.text
+    assert [(h["name"], h["active"]) for h in took.json()["held"]] == [("Prince", True)]
+    assert from_titles(troupe, vasquez) == ["Authority", "Commander", "Sovereign"]
+
+
+def test_a_stock_npc_takes_a_sect_and_its_titles(troupe: Troupe) -> None:
+    """#1243: a Stock NPC has no sheet, so it had no sect, and a title of a sect
+    goes only to a character of that sect: it could hold none. Staff now choose its
+    sect, as a sheeted NPC's, and give it that sect's titles."""
+    limit(troupe, ["Camarilla"])
+    krol = stock_npc(troupe, "Doorman Krol")
+    assert give(troupe, krol, ["Sheriff"]).json()["detail"].endswith("has no sect.")
+
+    chosen = troupe.storyteller.client.put(
+        f"/characters/{krol}/npc/ratings",
+        json={"category": "sect", "name": "Camarilla", "rating": None},
+    )
+
+    assert chosen.status_code == 200, chosen.text
+    stock = troupe.storyteller.client.get(f"/characters/{krol}/npc/stock").json()
+    assert stock["sect"] == "Camarilla"
+    assert "Sheriff" in {c["name"] for c in tab(troupe, krol)["choices"]}
+    assert give(troupe, krol, ["Sheriff"]).status_code == 200
+    assert from_titles(troupe, krol) == ["Enforcer", "Privileged"]
+    # Its sect is the one trait it holds: the rest is still its rating's.
+    refused = troupe.storyteller.client.put(
+        f"/characters/{krol}/npc/ratings",
+        json={"category": "skills", "name": "Brawl", "rating": 1},
+    )
+    assert refused.status_code == 409
+
+
+def test_an_npc_of_another_sect_holds_its_sects_titles(troupe: Troupe) -> None:
+    """#1243: a Sabbat NPC in a Camarilla troupe can be a Bishop, as its catalogue has
+    the Sabbat's traits (#1238), with the status the title gives in the Sabbat. A
+    player's character of the Sabbat there still can't."""
+    rook = member(troupe, "Rook", sect="Sabbat")
+    limit(troupe, ["Camarilla"])
+    alvaro = npc_of(troupe, "Bishop Alvaro", "Sabbat")
+
+    choices = {c["name"] for c in tab(troupe, alvaro)["choices"]}
+    assert {"Bishop", "Ductus", "Soldier"} <= choices
+    assert not {"Prince", "Baron"} & choices
+    assert give(troupe, alvaro, ["Ductus"]).status_code == 200
+    took = troupe.storyteller.client.post(
+        f"/characters/{alvaro}/titles", json={"name": "Bishop", "active": True}
+    )
+    assert took.status_code == 200, took.text
+    assert not any(h["out_of_sect"] for h in took.json()["held"])
+    # Blessed or Enforcer, chosen each game, and Ordained while the Archbishop is away (p. 419).
+    assert from_titles(troupe, alvaro) == ["Blessed", "Enforcer", "Ordained"]
+    holders = listed(troupe)["Bishop"]["holders"]
+    assert [(h["character_name"], h["out_of_sect"]) for h in holders] == [("Bishop Alvaro", False)]
+
+    refused = give(troupe, rook, ["Bishop"])
+    assert refused.status_code == 422, refused.text
+    assert "Bishop" not in {c["name"] for c in tab(troupe, rook)["choices"]}
+
+
 def test_a_house_title_has_a_sect_and_gives_status(troupe: Troupe, session: Session) -> None:
     limit(troupe, ["Camarilla"])
     elena = member(troupe, "Elena")

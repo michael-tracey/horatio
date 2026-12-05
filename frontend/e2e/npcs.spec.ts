@@ -1040,3 +1040,85 @@ test("staff build a Sabbat NPC in a Camarilla troupe and give it a ritus (#1238)
   await p.goto(`/play/characters/${npcId}?tab=sheet`);
   await expect(p.getByText("Acceptance", { exact: true })).toBeVisible();
 });
+
+test("staff give Camarilla titles to a sheeted NPC and a Stock NPC in a Camarilla troupe (#1243)", async ({ browser }) => {
+  const custodian = await person(browser, "nttl-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "nttl-lead");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Brass", "Marchesa Livia");
+  const p = lead.page;
+  const headers = { "X-Horatio": "1" };
+  const limited = await p.request.patch(`/api/troupes/${troupeId}`, { headers, data: { allowed_sects: ["Camarilla"] } });
+  expect(limited.status(), await limited.text()).toBe(200);
+
+  // A sheeted NPC of the troupe's sect: a title from its Status & Titles tab, as a player takes one.
+  await p.goto(`/characters/${npcId}`);
+  await choose(p, "Sect", "Camarilla");
+  await expect(p.getByLabel("Sect", { exact: true })).toHaveValue("Camarilla");
+  await characterTab(p, "Status & Titles");
+  const titles = p.getByRole("complementary", { name: "Titles" });
+  await titles.getByRole("region", { name: "Titles to choose" }).getByRole("button", { name: "Take Prince" }).click();
+  await expect(titles.getByRole("region", { name: "Titles held" }).getByRole("listitem", { name: "Prince" }).getByText("Active", { exact: true })).toBeVisible();
+
+  // A Stock NPC had no sheet, so no sect, and a sect's titles go only to its own: it could hold none.
+  // Its sect is chosen on its page now, beside its titles.
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Doorman Krol", npc_form: "stock" } });
+  expect(made.status(), await made.text()).toBe(201);
+  await p.goto(`/troupes/${troupeId}/npcs/${(await made.json()).id}`);
+  await expect(p.getByRole("heading", { name: "Doorman Krol" })).toBeVisible();
+  const choices = p.getByRole("region", { name: "Titles to choose" });
+  await expect(choices.getByRole("button", { name: "Take Sheriff" })).toHaveCount(0);
+  await p.getByLabel("Sect", { exact: true }).selectOption("Camarilla");
+  await choices.getByRole("button", { name: "Take Sheriff" }).click();
+  await expect(p.getByRole("region", { name: "Titles held" }).getByRole("listitem", { name: "Sheriff" }).getByText("Active", { exact: true })).toBeVisible();
+  await p.screenshot(shots("stock-npc-titles"));
+});
+
+test("a Sabbat NPC in a Camarilla troupe is given Sabbat titles, and its sheet's rules link shows the Sabbat's traits (#1243)", async ({ browser }) => {
+  const custodian = await person(browser, "nbish-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "nbish-lead");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Tin", "Bishop Oriol");
+  const p = lead.page;
+  const headers = { "X-Horatio": "1" };
+  const limited = await p.request.patch(`/api/troupes/${troupeId}`, { headers, data: { allowed_sects: ["Camarilla"] } });
+  expect(limited.status(), await limited.text()).toBe(200);
+  // A Sabbat NPC, with the Sabbat's Rituals background (#1238).
+  for (const [category, name, rating] of [
+    ["sect", "Sabbat", null],
+    ["backgrounds", "Rituals", 1],
+  ] as const) {
+    const rated = await p.request.put(`/api/characters/${npcId}/npc/ratings`, { headers, data: { category, name, rating } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+
+  // The troupe gives Camarilla titles only, but an NPC of the Sabbat is offered the Sabbat's.
+  await p.goto(`/characters/${npcId}/status`);
+  const titles = p.getByRole("complementary", { name: "Titles" });
+  const choices = titles.getByRole("region", { name: "Titles to choose" });
+  await expect(choices.getByRole("heading", { name: "Sabbat titles" })).toBeVisible();
+  await expect(choices.getByRole("button", { name: "Take Prince" })).toHaveCount(0);
+  await choices.getByRole("button", { name: "Take Bishop" }).click();
+  const bishop = titles.getByRole("region", { name: "Titles held" }).getByRole("listitem", { name: "Bishop" });
+  await expect(bishop.getByText("Active", { exact: true })).toBeVisible();
+  await expect(bishop.getByText("Out of sect")).toHaveCount(0);
+  await p.screenshot(shots("npc-sabbat-title"));
+
+  // The roster's Titles dialog offers it the same.
+  await p.goto(`/troupes/${troupeId}/roster?show=npcs`);
+  await p.getByRole("button", { name: "Actions for Bishop Oriol" }).click();
+  await p.getByRole("menuitem", { name: "Titles…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Bishop Oriol's titles" });
+  await dialog.getByRole("button", { name: "Ductus", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Take the title Ductus from Bishop Oriol" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // "See all … in the rules" from its sheet shows what it can take: the Sabbat's Rituals background too.
+  await p.goto(`/characters/${npcId}/sheet`);
+  await p.getByRole("button", { name: "About Backgrounds" }).click();
+  const seeAll = p.getByRole("link", { name: "See all backgrounds in the rules" });
+  await expect(seeAll).toHaveAttribute("href", new RegExp(`troupe=${troupeId}&sect=Sabbat`));
+  await seeAll.click();
+  await expect(p.getByText("With the Sabbat's traits too, as an NPC of the Sabbat here has them.")).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Rituals", exact: true })).toBeVisible();
+});

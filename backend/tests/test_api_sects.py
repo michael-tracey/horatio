@@ -246,3 +246,31 @@ def test_an_npc_s_clan_rarity_is_its_own_sect_s(troupe: Troupe, session: Session
     tally = troupe.storyteller.client.get(f"/characters/{npc}/npc/tally").json()
     assert tally["total"] == 0
     assert not [line for line in tally["lines"] if line["category"] == "merits"]
+
+
+def test_the_rules_browser_shows_an_npc_s_sect(troupe: Troupe) -> None:
+    """#1243: the sheet's "See all … in the rules" link for an NPC of another sect
+    carries its `rules_sect`, and the rules browser then shows what the NPC can take:
+    its sect's traits, and clan rarity in its sect's setting."""
+    sabbat_npc(troupe)
+
+    def browse(sect: str | None = None) -> dict[str, Any]:
+        params = {"troupe_id": troupe.id, **({"sect": sect} if sect else {})}
+        response = troupe.player.client.get("/rules/vampire/browse", params=params)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def names(found: dict[str, Any], category: str) -> set[str]:
+        return {t["name"] for t in found["catalogue"]["traits"] if t["category"] == category}
+
+    def lasombra(found: dict[str, Any]) -> str:
+        return next(r["text"] for r in found["rarities"] if r["clan"] == "Lasombra")
+
+    npcs = browse("Sabbat")
+    assert "Acceptance" in names(npcs, "sabbat_rituals")
+    assert "Rituals" in names(npcs, "backgrounds")
+    assert lasombra(npcs) == "Common"
+    # The troupe's own, as its players' characters play by it, stays as it was.
+    plain = browse()
+    assert not names(plain, "sabbat_rituals")
+    assert lasombra(plain) == "Rare"

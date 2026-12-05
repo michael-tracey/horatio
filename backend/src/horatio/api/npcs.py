@@ -192,6 +192,8 @@ class StockNpcOut(BaseModel):
     # In a group, the member who carries each of its items, by the item's id; an item
     # not here is carried by the group as a whole.
     item_members: dict[str, int] = {}
+    # Its sect, the one trait it holds (#1243): a title of a sect goes only to one of it.
+    sect: str | None = None
 
 
 def resource_out(resource: Resource) -> ResourceOut:
@@ -250,6 +252,7 @@ def stock_out(db: DbSession, npc: Character) -> StockNpcOut:
         notes=row.notes,
         count=row.count,
         item_members=npcs.item_members(db, npc, row),
+        sect=sheets.chosen(db, npc, "sect"),
         stats=StatBlockOut(
             rating=stats.rating,
             pool=stats.pool,

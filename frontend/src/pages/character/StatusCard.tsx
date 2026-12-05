@@ -513,7 +513,7 @@ function NoStatus({ character, sect }: { character: StatusCharacter; sect: strin
     <EmptyState title={`${character.name} has no sect, so holds no status.`}>
       Status, and a sect's titles, come with a sect.{" "}
       {character.kind === "npc"
-        ? "Choose one on the Sheet."
+        ? "Choose one where the NPC is built: its Build tab, or a Stock NPC's page."
         : character.creation_complete
           ? "A sect is chosen while a character is built: ask the storytellers if this one should have one."
           : "Choose one on the Sheet, in the Concept step."}

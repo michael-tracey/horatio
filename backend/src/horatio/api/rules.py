@@ -439,20 +439,23 @@ def browse(
     db: DbSession,
     user: CurrentUser,
     troupe_id: uuid.UUID | None = None,
+    sect: Annotated[str | None, Query(max_length=100)] = None,
 ) -> RulesBrowserOut:
     """Every trait of the rule set with what the rules browser shows beside it: its
     prices, the checks about it, its powers and a clan's rarity, all read from the
     rules already loaded. Given `troupe_id`, as played there: its house prices, checks,
-    merits and flaws and clan rarities, and the traits it does not allow. Anyone
-    signed in may read it, as they may the troupe's house rules. Its ETag is the
-    rules' version, as the catalogue's: its troupe's name, rarities and default
-    bloodlines are on the troupe's row, which changes it too."""
+    merits and flaws and clan rarities, and the traits it does not allow. With `sect`,
+    as for an NPC of it (CharacterOut.rules_sect, #1243): that sect's traits too, as
+    its catalogue has them, and clan rarities in its sect's setting. Anyone signed in
+    may read it, as they may the troupe's house rules. Its ETag is the rules' version
+    and `sect`, as the catalogue's: its troupe's name, rarities and default bloodlines
+    are on the troupe's row, which changes it too."""
     version = rules_tag(db, splat, troupe_id)
     troupe = db.get(Troupe, troupe_id) if troupe_id is not None else None
     if troupe_id is not None and (troupe is None or not open_to(user, troupe)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
-    revalidate(request, response, "browse", splat, str(troupe_id), version)
-    found = catalogue_of(db, splat, troupe_id=troupe_id)
+    revalidate(request, response, "browse", splat, str(troupe_id), version, repr(sect))
+    found = catalogue_of(db, splat, troupe_id=troupe_id, sect=sect)
     rules = read_troupe_rules(db, splat, troupe_id)
     rule_set = rules.rule_set
     # Archived house merits are for the characters that hold them, not to read about.
@@ -484,7 +487,7 @@ def browse(
             for d in sorted(disciplines)
             for p in powers.get(d, [])
         ],
-        rarities=clan_rarities(rule_set, troupe),
+        rarities=clan_rarities(rule_set, troupe, sect),
         written_rules=rules_out(db, troupe.id) if troupe is not None else [],
     )
 
@@ -606,11 +609,15 @@ def not_allowed(rules: TroupeRules, traits: list[TraitOut]) -> list[NotAllowedOu
     return found
 
 
-def clan_rarities(rule_set: RuleSetData, troupe: Troupe | None) -> list[RarityOut]:
+def clan_rarities(
+    rule_set: RuleSetData, troupe: Troupe | None, sect: str | None = None
+) -> list[RarityOut]:
     """Each clan's rarity (MET: VTM pp. 403-404 and on): the troupe's own where it
-    names one; else in the troupe's setting, if it takes one sect only; else in each
-    sect's setting, as the book gives it (horatio.api.house_rules.clan_rarity_out)."""
-    setting = troupe.allowed_sects[0] if troupe and len(troupe.allowed_sects) == 1 else None
+    names one; else in `sect`'s setting, for an NPC of it (as clan_merits.setting_of
+    has it), or the troupe's, if it takes one sect only; else in each sect's setting,
+    as the book gives it (horatio.api.house_rules.clan_rarity_out)."""
+    one_sect = troupe.allowed_sects[0] if troupe and len(troupe.allowed_sects) == 1 else None
+    setting = sect or one_sect
     found: list[RarityOut] = []
     for (category, clan), trait in sorted(rule_set.traits.items()):
         if category != "clan" or ":" in clan:

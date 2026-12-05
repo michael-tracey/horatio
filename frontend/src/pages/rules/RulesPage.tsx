@@ -65,6 +65,8 @@ export function RulesPage() {
   }, [shownBy, setParams]);
   const splat = shownBy.splat || "vampire";
   const troupeId = shownBy.troupe ?? "";
+  // An NPC's sect its troupe doesn't take, from the link on its sheet: its traits too (#1243).
+  const sect = troupeId ? (shownBy.sect ?? "") : "";
   const filters: Filters = {
     section: shownBy.category ?? "",
     query: shownBy.q ?? "",
@@ -79,9 +81,9 @@ export function RulesPage() {
   // A key of its own, as the Troupes page has: a list asked for earlier lacks a troupe made since.
   const troupes = useQuery({ queryKey: ["troupes", "rules"], queryFn: () => unwrap(api.GET("/api/troupes")) });
   const rules = useQuery({
-    queryKey: ["rules-browser", splat, troupeId],
+    queryKey: ["rules-browser", splat, troupeId, sect],
     queryFn: () =>
-      unwrap(api.GET("/api/rules/{splat}/browse", { params: { path: { splat }, query: { troupe_id: troupeId || undefined } } })),
+      unwrap(api.GET("/api/rules/{splat}/browse", { params: { path: { splat }, query: { troupe_id: troupeId || undefined, sect: sect || undefined } } })),
     staleTime: STALE_MS,
     gcTime: KEPT_MS,
     placeholderData: keepPreviousData,
@@ -98,7 +100,7 @@ export function RulesPage() {
   const troupeName = troupes.data?.find((t) => t.id === troupeId)?.name ?? data?.troupe_name ?? "the troupe";
 
   // How many show: back to one page whenever the filters change.
-  const filterKey = JSON.stringify([splat, troupeId, filters]);
+  const filterKey = JSON.stringify([splat, troupeId, sect, filters]);
   const [more, setMore] = useState<{ key: string; limit: number }>({ key: filterKey, limit: PAGE });
   const limit = more.key === filterKey ? more.limit : PAGE;
 
@@ -111,7 +113,7 @@ export function RulesPage() {
         <div className="flex items-end gap-3">
           <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:max-w-72">
             <span className="text-mist">As played in</span>
-            <Select value={troupeId} onChange={(e) => set({ troupe: e.target.value, barred: "" })}>
+            <Select value={troupeId} onChange={(e) => set({ troupe: e.target.value, barred: "", sect: "" })}>
               <option value="">The book, without house rules</option>
               {ownFirst(troupes.data ?? []).map((t) => (
                 <option key={t.id} value={t.id}>
@@ -141,6 +143,8 @@ export function RulesPage() {
             </Link>
           </p>
         )}
+        {/* Choosing a troupe above shows its own alone again. */}
+        {sect && <p className="text-sm text-mist">With the {sect}'s traits too, as an NPC of the {sect} here has them.</p>}
 
         <FilterBar count={all.length} filtering={filtering}>
           <div className="flex flex-col gap-3">
