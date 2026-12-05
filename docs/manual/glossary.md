@@ -162,6 +162,10 @@ How many dots a character has in a [trait](#trait).
 
 Settling, one by one, the differences between a character's sheet and the rules of a troupe it's joining, such as a trait that costs more there. A character isn't let in until every difference is settled.
 
+## Quick NPC
+
+A Stock NPC staff make straight from a scene, by typing its name there. It's left out of the troupe's lists of NPCs, kept under **Quick NPCs** on the Characters list, until staff **Keep** it; it retires when its scene is removed.
+
 ## Remembrances
 
 Memories of a character who has left play, asked of the whole troupe in the next downtime once its storytellers open them. They're published without names, with the month's [Player Nominations](#player-nominations), and kept with the character. A troupe chooses whether to use them.
