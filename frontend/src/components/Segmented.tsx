@@ -16,7 +16,7 @@ export type SegmentedOption<T extends ChoiceValue> = {
 
 /**
  * One choice of 2 to 4 short ones, side by side in one bordered row (`role="radiogroup"`):
- * the chosen one gold on ash. Each is at least 40 px tall on a touch screen. Arrow keys
+ * the chosen one gold on ash. Where the row is too wide, they wrap to more lines. Each is at least 40 px tall on a touch screen. Arrow keys
  * move the choice, Home and End go to the first and last, and Tab leaves the row.
  *
  * Which to use: a `Segmented` for 2 to 4 options that need no explaining (Numbers or
@@ -68,7 +68,10 @@ export function Segmented<T extends ChoiceValue>({
     if (to !== chosen) onChange(options[to]!.value);
   };
   return (
-    <span role="radiogroup" aria-label={label} className={cx("inline-flex max-w-full overflow-hidden rounded-md border border-ash", className)}>
+    // Too wide for its place (Large text on a narrow phone), the options wrap to a second line
+    // rather than run off its edge (#1297). Each draws its lines left and above, a pixel out, so
+    // the row's own border hides them on the outer edge and only the lines between them show.
+    <span role="radiogroup" aria-label={label} className={cx("inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-ash", className)}>
       {options.map((o, i) => {
         const on = i === chosen;
         return (
@@ -87,7 +90,7 @@ export function Segmented<T extends ChoiceValue>({
             }}
             onKeyDown={(e) => move(e, i)}
             className={cx(
-              "min-h-9 px-3 text-sm transition-colors focus-visible:-outline-offset-2 disabled:cursor-not-allowed pointer-coarse:min-h-10 [&+&]:border-l [&+&]:border-ash",
+              "-mt-px -ml-px min-h-9 border-t border-l border-ash px-3 text-sm transition-colors focus-visible:-outline-offset-2 disabled:cursor-not-allowed pointer-coarse:min-h-10",
               on ? "bg-gold/20 text-gold" : "text-mist hover:text-parchment",
             )}
           >

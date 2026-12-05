@@ -234,6 +234,83 @@ test("no screen is wider than a phone", async ({ browser }) => {
   expect(wide, `Wider than a ${viewport.width}px phone, of ${seen.length} screens`).toEqual([]);
 });
 
+/** Each choice row (Segmented) that hides some of itself: an option past the row's edge, or its words cut. */
+function clipped(page: Page) {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    for (const row of Array.from(document.querySelectorAll<HTMLElement>("[role=radiogroup]"))) {
+      const r = row.getBoundingClientRect();
+      if (!r.width) continue;
+      const name = row.getAttribute("aria-label");
+      for (const option of Array.from(row.querySelectorAll<HTMLElement>("[role=radio]"))) {
+        const o = option.getBoundingClientRect();
+        if (o.right > r.right + 1 || o.bottom > r.bottom + 1) found.push(`${name}: "${option.innerText}" runs past the row`);
+        if (option.scrollWidth > option.clientWidth + 1) found.push(`${name}: "${option.innerText}" is cut`);
+      }
+    }
+    return found;
+  });
+}
+
+/**
+ * The narrowest phones, 320px and 360px wide (#1297): the signed-out top bar, the Play View's
+ * notes (a Stock NPC's too), and choice rows with Large text all fit, nothing cut or sideways.
+ */
+test("at 320px and 360px the signed-out top bar, the Play View's notes and choice rows at Large text fit (#1297)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only");
+  test.slow();
+  const wide: string[] = [];
+  const small = { width: 320, height: 640 };
+
+  // Signed out, the top bar's "Create account" says "Sign up" where it wouldn't fit.
+  const anon = await (await browser.newContext({ viewport: small })).newPage();
+  const bar = anon.getByRole("navigation", { name: "Main" });
+  for (const width of [320, 360]) {
+    await anon.setViewportSize({ width, height: 640 });
+    for (const url of ["/", "/sign-in", "/help", "/find-a-troupe"]) {
+      await anon.goto(url);
+      await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible();
+      await expect(bar.getByRole("link", { name: width === 320 ? "Sign up" : "Create account" })).toBeVisible();
+      const over = await overflow(anon);
+      if (over) wide.push(`signed out, ${width}px, ${url}: ${over}`);
+    }
+  }
+
+  const custodian = await person(browser, "narrowphone-cu", { viewport: small });
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "narrowphone-le", { viewport: small });
+  const l = lead.page;
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
+  const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
+  const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  for (const size of ["normal", "large"]) {
+    await send(l, "PATCH", "/api/preferences", { text_size: size });
+    for (const width of [320, 360]) {
+      await l.setViewportSize({ width, height: 640 });
+      for (const url of screens) {
+        await l.goto(url);
+        if (url.startsWith("/play/")) await expect(l.getByRole("button", { name: "Add note" })).toBeVisible();
+        else await expect(l.getByRole("radiogroup").first()).toBeVisible();
+        await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        const at = `${size} text, ${width}px, ${screen(url)}`;
+        const over = await overflow(l);
+        if (over) wide.push(`${at}: ${over}`);
+        for (const cut of await clipped(l)) wide.push(`${at}: ${cut}`);
+        if (url.startsWith("/play/")) {
+          const right = (await l.getByRole("button", { name: "Add note" }).boundingBox())!;
+          if (right.x + right.width > width + 1) wide.push(`${at}: "Add note" ends at ${Math.round(right.x + right.width)}px`);
+        }
+      }
+    }
+  }
+  await l.setViewportSize(small);
+  await l.goto(`/troupes/${troupeId}/roster`);
+  await expect(l.getByRole("radiogroup", { name: "Show" })).toBeVisible();
+  await l.screenshot(shots("roster-show-large-text-320"));
+  expect(wide, "Wider than a narrow phone, or cut").toEqual([]);
+});
+
 /**
  * The desktop top bar is one line and fits the window at its narrowest, 1024px, with Large
  * text too (#1190), and at 1280px: for the widest bar there is, a custodian with a long name

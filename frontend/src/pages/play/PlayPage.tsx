@@ -1150,7 +1150,7 @@ export function Notes({ add }: { add: (note: string) => void }) {
         setNote("");
       }}
     >
-      <Input aria-label="A note for this game" placeholder="A note for this game…" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="flex-1" />
+      <Input aria-label="A note for this game" placeholder="A note for this game…" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className="min-w-0 flex-1" />
       <Button type="submit" variant="secondary" disabled={!note.trim()}>
         Add note
       </Button>
