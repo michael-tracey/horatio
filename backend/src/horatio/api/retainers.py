@@ -113,13 +113,16 @@ class RetainersIn(BaseModel):
 
 def listed(
     db: Session,
-    entries: list[retainers.Listed],
+    character: Character,
     viewer: User | None,
     rules: retainer_upkeep.Rules | None = None,
 ) -> list[RetainerOut]:
+    """The character's Retainers, with whether each is away today, on its home
+    troupe's clock."""
     out: list[RetainerOut] = []
     rules = rules or retainer_upkeep.Rules()
-    today = date.today()
+    entries = retainers.read(db, character)
+    today = retainers.today(db, character)
     banked = retainer_upkeep.banked(db, [e.row.id for e in entries if e.row])
     for e in entries:
         r = e.row
@@ -149,7 +152,7 @@ def listed(
                 back_from=e.back.earliest if e.back else None,
                 back_games=e.back.games if e.back else 0,
                 back_on=e.back.on if e.back else None,
-                away=e.back.away(date.today()) if e.back else False,
+                away=e.back.away(today) if e.back else False,
                 given=e.given is not None,
                 kind=e.given.kind if e.given else "",
                 note=e.given.note if e.given else "",
@@ -178,7 +181,7 @@ def retainers_out(db: Session, character: Character, user: User) -> RetainersOut
         rating=retainers.rating(db, character),
         retainers=listed(
             db,
-            retainers.read(db, character),
+            character,
             user,
             retainer_upkeep.rules_of(retainer_upkeep.troupe_of(db, character)),
         ),

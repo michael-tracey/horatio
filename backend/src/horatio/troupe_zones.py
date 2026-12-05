@@ -17,6 +17,10 @@ month. A New York troupe's game at 11 pm on 31 October is still October's. They 
 the troupe's own zone only (`rule_zone`, `rule_day`, `rule_column`): a troupe that has
 none, as every troupe made before #1211, counts them in UTC, as they always were, not
 on its lead's clock, so the rules don't change under it.
+
+**Record days** (#1226) are dated on the same clock: an XP line's day, and a change to
+a troupe's XP floor and ceiling (`date_xp_lines`), a quest's ending, a Boonbreaker's
+appeal.
 """
 
 import uuid
@@ -26,11 +30,11 @@ from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, available_timezones
 
 from fastapi import HTTPException, status
-from sqlalchemy import ColumnElement, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, event, func, inspect, select
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from horatio import audit, preferences
-from horatio.models import Troupe, User
+from horatio.models import Character, Troupe, User, XpEntry, XpRangeEntry
 
 UTC_NAME = "UTC"
 
@@ -127,6 +131,49 @@ def month_began(troupe: Troupe | None, at: datetime | None = None) -> datetime:
 def rule_column() -> ColumnElement[str]:
     """The troupe's rule zone in a query over `troupes`, as `rule_zone` decides it."""
     return func.coalesce(Troupe.time_zone, UTC_NAME)
+
+
+def home_of(db: Session, character: Character) -> Troupe | None:
+    """The troupe whose clock dates the character's records: its home troupe, or the
+    troupe an NPC belongs to; None for a character in neither."""
+    troupe_id = character.home_troupe_id or character.owner_troupe_id
+    return db.get(Troupe, troupe_id) if troupe_id else None
+
+
+def home_rule_column(character_id: InstrumentedAttribute[uuid.UUID]) -> ColumnElement[str]:
+    """The rule zone of a character's troupe in a query, as `home_of` finds it: UTC for
+    a character in none."""
+    home = func.coalesce(Character.home_troupe_id, Character.owner_troupe_id)
+    found = (
+        select(rule_column())
+        .select_from(Character)
+        .join(Troupe, Troupe.id == home)
+        .where(Character.id == character_id)
+        .scalar_subquery()
+    )
+    return func.coalesce(found, UTC_NAME)
+
+
+@event.listens_for(Session, "before_flush")
+def date_xp_lines(session: Session, *_: object) -> None:
+    """Date each new XP line on its character's home troupe's clock, and each change to
+    a troupe's XP floor and ceiling on that troupe's (#1226): an award made at 11 pm on
+    31 October to a character of a New York troupe is dated the 31st. A line given its
+    day, such as one restored from a backup, keeps it. The column's own default, the
+    database's day, is for lines added without the ORM."""
+    for found in session.new:
+        if not isinstance(found, XpEntry | XpRangeEntry):
+            continue
+        # Read without loading: a flush cannot load what it is about to write.
+        kept = inspect(found).dict
+        if kept.get("entered_on") is not None:
+            continue
+        if isinstance(found, XpRangeEntry):
+            troupe = session.get(Troupe, kept["troupe_id"])
+        else:
+            character = session.get(Character, kept["character_id"])
+            troupe = home_of(session, character) if character else None
+        found.entered_on = rule_day(troupe)
 
 
 def set_zone(db: Session, user: User, troupe: Troupe, value: str | None) -> None:

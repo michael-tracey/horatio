@@ -83,10 +83,10 @@ def next_month(at: datetime, zone: tzinfo = UTC) -> datetime:
     return datetime.combine(add_months(start.date(), 1), time(), zone)
 
 
-def a_month_on(at: datetime, zone: tzinfo = UTC) -> datetime:
-    """The same time of day a calendar month later, on the clock of `zone`."""
+def a_month_on(at: datetime, zone: tzinfo = UTC, months: int = 1) -> datetime:
+    """The same time of day a calendar month (`months`) later, on the clock of `zone`."""
     at = at.astimezone(zone)
-    return datetime.combine(add_months(at.date(), 1), at.time(), zone)
+    return datetime.combine(add_months(at.date(), months), at.time(), zone)
 
 
 def zone_of(db: Session, troupe_id: uuid.UUID) -> ZoneInfo:
