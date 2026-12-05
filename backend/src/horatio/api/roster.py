@@ -17,6 +17,7 @@ from horatio import (
     character_filter,
     npc_gifts,
     pictures,
+    quick_npcs,
     social_age,
     suspensions,
     titles,
@@ -137,7 +138,11 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
             select(TroupeMembership, Character, User)
             .join(Character, TroupeMembership.character_id == Character.id)
             .join(User, Character.player_id == User.id)
-            .where(TroupeMembership.troupe_id == troupe_id, TroupeMembership.left_at.is_(None))
+            .where(
+                TroupeMembership.troupe_id == troupe_id,
+                TroupeMembership.left_at.is_(None),
+                quick_npcs.listed(),
+            )
         )
     )
     standing = social_age.standings(db, [c.id for _, c, _ in rows])
@@ -666,6 +671,8 @@ MESSAGES: dict[str, str] = {
     "scene.created": "{actor} made the scene {name}.",
     "scene.renamed": "{actor} renamed the scene {old} to {name}.",
     "scene.removed": "{actor} removed the scene {name}.",
+    "npc.quick_made": "{actor} made the Quick NPC {character} in the scene {scene}.",
+    "npc.kept": "{actor} kept the Quick NPC {character} as one of the troupe's NPCs.",
     "scene.tagged": "{actor} tagged the scene {name}: {tags}.",
     "scene.cleared": "{actor} removed the scenes not used since {since}: {count}.",
     "troupe.sects_limited": "{actor} set which sects may join: {sects}.",
