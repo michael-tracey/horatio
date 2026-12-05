@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, makeCustodian, person, run, settingsPart, troupeTab } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, creatingVampire, goToStep, makeCustodian, person, run, settingsPart, troupeTab } from "./support";
 
 /**
  * A troupe's XP through a stretch of play (#1237), as its players and staff see it: a
@@ -540,4 +540,41 @@ test("choosing the troupe in the wizard gives the character that troupe's starti
   await p.getByLabel("Which troupe will you play in?").selectOption({ label: "No troupe yet (book rules)" });
   await expect(p.getByText("Perpetua's starting XP is now 30, the rule set's, not 100.")).toBeVisible();
   expect(await starting()).toBe(30);
+});
+
+// The notice's XP left counts a merit bought after the change, on the same step, and the
+// notice is gone once the step is left (#1298).
+test("the wizard's starting-XP notice counts a merit bought after it, and goes once Concept is left", async ({ browser }) => {
+  const custodian = await person(browser, "xpj-left-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "xpj-left-lead");
+  const player = await person(browser, "xpj-left-plr");
+  const troupe = `Shunting Yard ${run}`;
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupe, lead_handle: lead.handle });
+  await send(lead.page, "PUT", `/api/troupes/${troupeId}/xp-range`, { floor: 100, ceiling: 130, reason: "Chronicle began in 2019" });
+  const p = player.page;
+  const id = await creatingVampire(p, "Vespertine", "Caitiff", ["Auspex", "Celerity", "Potence"]);
+  await p.goto(`/characters/${id}/create/concept`);
+  await p.getByLabel("Which troupe will you play in?").selectOption({ label: troupe });
+  const notice = p.getByText(/^Vespertine's starting XP is now 100/);
+  await expect(notice).toHaveText(`Vespertine's starting XP is now 100, ${troupe}'s XP floor, not 30.`);
+
+  // A merit taken on the same step, after the change: the notice says what is left now.
+  await p.getByText("Optional: in-clan disciplines from merits").click();
+  const fromMerits = p.getByRole("region", { name: "From merits" });
+  const vestiges = fromMerits.getByRole("switch", { name: /^Vestiges of Greatness/ });
+  await vestiges.click();
+  await expect(vestiges).toBeChecked();
+  await expect(fromMerits.getByText("3 of 7 points")).toBeVisible();
+  const { xp } = await send(p, "GET", `/api/characters/${id}/creation`);
+  expect(xp.left).toBeLessThan(100);
+  await expect(notice).toHaveText(`Vespertine's starting XP is now 100, ${troupe}'s XP floor, not 30. After its merits and flaws, ${xp.left} XP is left.`);
+
+  // Gone on leaving the step, and not back on returning to it.
+  await goToStep(p, /Attributes/);
+  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
+  await goToStep(p, /Concept/);
+  await expect(p.getByLabel("Which troupe will you play in?")).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
