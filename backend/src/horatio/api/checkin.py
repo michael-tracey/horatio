@@ -26,7 +26,7 @@ from horatio import (
 from horatio.api.games import member_troupe
 from horatio.api.play_status import AbidingSourceOut, source_status
 from horatio.api.troupe_profiles import ProfilePerson, someone
-from horatio.api.xp_awards import CaughtUp
+from horatio.api.xp_awards import CaughtUp, HeldBack
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.game_xp import GameXpSettings
 from horatio.models import (
@@ -157,7 +157,8 @@ class XpLine(BaseModel):
     figure: int | None
     # How often each adjustment was ticked for it this month, by key.
     used: dict[str, int]
-    # The XP it has been given, as the XP ceiling counts it: for catch-up XP.
+    # The XP it has been given, as the XP ceiling counts it: for the ceiling's cap and
+    # catch-up XP.
     given: int = 0
 
 
@@ -174,6 +175,8 @@ class GameXpGiven(BaseModel):
     override: int | None
     override_reason: str
     amount: int
+    # What the XP ceiling held back, after the monthly cap.
+    ceiling_held: int = 0
     # Catch-up XP given with it, its own entry (horatio.catch_up_xp).
     catch_up: int = 0
 
@@ -209,10 +212,11 @@ class GameNight(BaseModel):
     # Each character the award would go to, before it is made; what each got, after.
     xp_lines: list[XpLine] = []
     given: list[GameXpGiven] = []
-    # The troupe's catch-up XP (horatio.catch_up_xp) while the award is still to make,
-    # when it gives it; None when off. With it, the XP ceiling before the game adds to
-    # it (None when the troupe has set none, so there is no catch-up), and with a chart,
-    # what the game adds to the floor and ceiling (with none, the game's flat amount).
+    # While the award is still to make: the troupe's catch-up XP (horatio.catch_up_xp)
+    # when it gives it, None when off; the XP ceiling each award is held to, before the
+    # game adds to it (None when the troupe has set none, so nothing is capped); and
+    # with a chart, what the game adds to the floor and ceiling (with none, the game's
+    # flat amount).
     catch_up: catch_up_xp.CatchUp | None = None
     ceiling: int | None = None
     range_xp: int | None = None
@@ -255,6 +259,11 @@ class GameXpAwarded(BaseModel):
     past_monthly: list[str]
     # Those the cap held some back from, by name, while the troupe caps.
     capped: list[str] = []
+    # The XP ceiling the awards were held to (raised first by what the game added to
+    # it); None when the troupe has set none. Each character it held some back from.
+    ceiling: int | None = None
+    held_back: int = 0
+    held: list[HeldBack] = []
     # Those that got catch-up XP, and how much.
     caught_up: list[CaughtUp] = []
 
@@ -405,6 +414,7 @@ def given_out(db: Session, game: ScheduledGame) -> list[GameXpGiven]:
             figure=a.figure,
             adjustments=[f"{t['name']} {game_xp.signed(int(t['amount']))}" for t in a.adjustments],
             capped=a.capped,
+            ceiling_held=a.ceiling_held,
             override=a.override,
             override_reason=a.override_reason,
             amount=a.amount,
@@ -445,7 +455,8 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
         )
     }
     lines = game_xp.lines(db, troupe, to_award(db, troupe, game)) if game.xp_awarded is None else []
-    # Catch-up XP, for staff to see who gets it before they award.
+    # The ceiling and catch-up XP, for staff to see who is held back and who gets
+    # catch-up before they award.
     catching_up = bool(lines) and troupe.catch_up_xp
 
     def attendee(a: GameAttendance, c: Character, u: User) -> Attendee:
@@ -515,8 +526,8 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
         ],
         given=given_out(db, game) if game.xp_awarded is not None else [],
         catch_up=catch_up_xp.setting(troupe) if catching_up else None,
-        ceiling=xp_range.award_ceiling(db, troupe) if catching_up else None,
-        range_xp=game_xp.range_figure(db, troupe, 0) if catching_up and found.bands else None,
+        ceiling=xp_range.award_ceiling(db, troupe) if lines else None,
+        range_xp=game_xp.range_figure(db, troupe, 0) if lines and found.bands else None,
     )
 
 
@@ -687,7 +698,9 @@ def award_game_xp(
     troupe_id: uuid.UUID, game_id: uuid.UUID, body: GameXpIn, db: DbSession, user: CurrentUser
 ) -> GameXpAwarded:
     """The game's XP to every character checked in whose home is this troupe, all at
-    once, and once a game. Visitors are awarded by their own home troupes."""
+    once, and once a game. Visitors are awarded by their own home troupes. In order:
+    the chart (or flat amount), adjustments, the monthly cap or a figure set by hand,
+    the XP ceiling, then catch-up XP (horatio.game_xp)."""
     troupe, game = staff_game(db, user, troupe_id, game_id, TroupeAction.AWARD_XP)
     game = db.get_one(ScheduledGame, game.id, with_for_update=True)
     reason = body.reason.strip()
@@ -706,6 +719,10 @@ def award_game_xp(
             "Nobody checked in calls this troupe home, so there is nobody to award here.",
         )
     found = game_xp.settings(troupe)
+    # The game's XP raises the ceiling first, when it adds to it; then each award is
+    # held to it, after the monthly cap.
+    figure = game_xp.range_figure(db, troupe, body.amount)
+    ceiling = xp_range.award_ceiling(db, troupe, figure if body.to_range else 0)
     choices = {c.character_id: c for c in body.characters}
     if len(choices) != len(body.characters):
         raise HTTPException(
@@ -730,10 +747,10 @@ def award_game_xp(
             flat=body.amount,
             flat_absentee=body.absentee_amount,
             reason=reason,
+            ceiling=ceiling,
         )
         for line in game_xp.lines(db, troupe, present)
     ]
-    figure = game_xp.range_figure(db, troupe, body.amount)
     game_xp.with_catch_up(db, troupe, given, figure if body.to_range else 0)
     game_xp.give(db, user, game, given)
     if body.to_range:
@@ -778,6 +795,18 @@ def award_game_xp(
         if found.cap == "warn"
         else [],
         capped=[g.line.character.name for g in given if g.capped],
+        ceiling=ceiling,
+        held_back=sum(g.ceiling_held for g in given),
+        held=[
+            HeldBack(
+                character_id=g.line.character.id,
+                character_name=g.line.character.name,
+                asked=g.amount + g.ceiling_held,
+                held_back=g.ceiling_held,
+            )
+            for g in given
+            if g.ceiling_held
+        ],
         caught_up=[
             CaughtUp(
                 character_id=g.line.character.id,

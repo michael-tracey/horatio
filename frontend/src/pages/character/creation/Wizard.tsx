@@ -1,14 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../../api/client";
-import type { CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
+import type { BuildingTroupeOut, CatalogueOut, CharacterOut, CreationOut, SheetOut, TraitOut, TraitRefOut } from "../../../api/types";
 import { useClanName } from "../../../components/ClanNames";
 import { ClanWeakness } from "../../../components/ClanWeakness";
 import { toName, WeaknessDetailField } from "../WeaknessDetail";
 import { Dialog } from "../../../components/Dialog";
 import { Button, Card, ErrorText, Field, Input, Loading, Notice, Textarea } from "../../../components/ui";
-import { useAction, useRatingRefusals, useRefusals, useUnavailable, useRulesAction } from "../../../hooks";
+import { useAction, useRatingRefusals, useRefusals, useUnavailable } from "../../../hooks";
 import { BuildFor } from "../BuildFor";
 import { useCart } from "../cart";
 import { FinishCreation } from "../CartPanel";
@@ -1368,20 +1368,35 @@ function CheckedPicks({
   return <SlotGrid {...props} unavailable={unavailable} why={why} barredAt={bars} lost={taken} />;
 }
 
-/** Change which troupe's rules the character is built by, until a troupe accepts it. */
+/** Change which troupe's rules the character is built by, until a troupe accepts it, and
+ * say what that did to its starting XP (#1255). */
 function BuildForCharacter({ character }: { character: CharacterOut }) {
-  const change = useRulesAction((troupe_id: string | null) =>
-    unwrap(
-      api.PUT("/api/characters/{character_id}/building-troupe", {
-        params: { path: { character_id: character.id } },
-        body: { troupe_id },
-      }),
-    ),
+  const key = ["building-troupe", character.id];
+  const change = useAction(
+    (troupe_id: string | null) =>
+      unwrap(
+        api.PUT("/api/characters/{character_id}/building-troupe", {
+          params: { path: { character_id: character.id } },
+          body: { troupe_id },
+        }),
+      ),
+    [],
+    { rules: true, key },
   );
+  // The step reloads with the new troupe's rules, so the last change's answer is read
+  // from the mutation cache rather than `change`, which starts afresh.
+  const answers = useMutationState({ filters: { mutationKey: key, status: "success" }, select: (m) => m.state.data as BuildingTroupeOut | undefined });
+  const restarted = answers.at(-1)?.starting_xp;
   return (
     <div className="flex flex-col gap-1">
       <BuildFor value={character.building_troupe_id} onChange={(t) => change.mutate(t)} disabled={change.isPending || character.home_troupe_id !== null} splat={character.splat} />
       <ErrorText error={change.error} />
+      {restarted && (
+        <Notice>
+          {character.name}'s starting XP is now {restarted.now}, {restarted.source ?? "the rule set's"}, not {restarted.was}.
+          {restarted.left !== restarted.now && ` After its merits and flaws, ${restarted.left} XP is left.`}
+        </Notice>
+      )}
     </div>
   );
 }

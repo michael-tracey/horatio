@@ -1367,7 +1367,11 @@ Under **Award the game's XP**, on the game's night, everyone checked in whose ho
 4. Tick **Also add to floor and ceiling** to raise the troupe's XP floor and ceiling.
 5. Choose **Award…**, then confirm.
 
-If an award takes a character past the monthly figure, Horatio warns you (or, with a cap, stops at it). With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets it on top, worked out last, from what the character gets after the chart, any adjustments, the monthly cap or a figure set by hand: the monthly cap doesn't hold it back. Before you confirm, the card names who gets catch-up XP and how much (each row shows *+2 catch-up*). With **Also add to floor and ceiling** ticked, the ceiling goes up by the game's XP first. Afterwards the card shows what each character got; correct a mistake from the character's Experience tab (see [Correcting an award](#correcting-an-award)).
+If an award takes a character past the monthly figure, Horatio warns you (or, with a cap, stops at it).
+
+No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling), as with Award XP: one already at or above it gets nothing. What is held to it is what the character gets after the chart, any adjustments and the monthly cap, so an adjustment such as Helped can't take it past either. A figure set by hand is held to it too, though the monthly cap doesn't hold it back. With **Also add to floor and ceiling** ticked, the ceiling goes up by the game's XP first. Before you confirm, each character the ceiling holds back shows what it gets, such as *8 of 10: at the ceiling*. Afterwards Horatio says who was held back and by how much, and the character's entry says so after your note. A troupe that has never had a floor and ceiling caps nothing, and the card says so.
+
+With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets it on top, worked out last, from what the character gets after the chart, any adjustments, the monthly cap or a figure set by hand, and the ceiling: the monthly cap doesn't hold it back, and it never takes a character closer to the ceiling than the gap. Before you confirm, the card names who gets catch-up XP and how much (each row shows *+2 catch-up*). Afterwards the card shows what each character got; correct a mistake from the character's Experience tab (see [Correcting an award](#correcting-an-award)).
 
 ### The At game tab and the Play View
 
