@@ -25,7 +25,7 @@ export function GameXpChart({ settings, label = "Game XP chart" }: { settings: G
     <table aria-label={label} className="w-full text-sm">
       <thead>
         <tr className="text-left text-xs text-mist">
-          <th className="py-1 pr-3 font-normal">Earned XP</th>
+          <th className="py-1 pr-3 font-normal">XP earned in play</th>
           <th className="py-1 pr-3 font-normal">Attended</th>
           {settings.absentee && <th className="py-1 font-normal">Absentee</th>}
         </tr>
@@ -76,7 +76,7 @@ function Summary({ settings, sessionXp }: { settings: GameXpSettings; sessionXp:
 }
 
 const CAPS: { value: GameXpSettings["cap"]; label: string; meaning: string }[] = [
-  { value: "warn", label: "Warn", meaning: "Staff are warned when an award takes a character past the figure, and can still give it." },
+  { value: "warn", label: "Warn", meaning: "Staff are warned when an award takes a character's XP earned in play this month past the figure, and can still give it." },
   { value: "cap", label: "Cap", meaning: "Awards stop at the figure: the excess isn't given. A figure set by hand isn't held back." },
   { value: "off", label: "Off", meaning: "No monthly figure." },
 ];
@@ -170,7 +170,7 @@ function Editor({ troupeId, settings }: { troupeId: string; settings: GameXpSett
     <SettingForm form={form} className="gap-5">
       <section aria-labelledby="xp-bands" className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SectionLabel id="xp-bands">By earned XP</SectionLabel>
+          <SectionLabel id="xp-bands">By XP earned in play</SectionLabel>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Start from a preset">
             <span className="text-xs text-mist">Start from:</span>
             {PRESETS.map((p) => (
@@ -181,7 +181,7 @@ function Editor({ troupeId, settings }: { troupeId: string; settings: GameXpSett
           </div>
         </div>
         {rows.length === 0 ? (
-          <p className="text-mist">Flat: everyone there gets the same XP, the session XP unless changed when awarding. Add a band to taper it by earned XP.</p>
+          <p className="text-mist">Flat: everyone there gets the same XP, the session XP unless changed when awarding. Add a band to taper it by XP earned in play.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {rows.map((r, i) => {
@@ -198,7 +198,7 @@ function Editor({ troupeId, settings }: { troupeId: string; settings: GameXpSett
                       <Input
                         type="number"
                         min={0}
-                        aria-label={`Band ${i + 1}: earned XP up to`}
+                        aria-label={`Band ${i + 1}: XP earned in play up to`}
                         value={r.upTo}
                         onChange={(e) => changeRow(i, { upTo: e.target.value })}
                         className="w-20"
@@ -353,7 +353,7 @@ export function GameXpRules({ troupeId }: { troupeId: string }) {
   if (!found.data?.bands.length) return null;
   return (
     <Card title="Game XP chart">
-      <p className="mb-2 text-sm text-mist">The XP a game gives, by the XP a character has earned in all, not counting starting XP or what joining gave.</p>
+      <p className="mb-2 text-sm text-mist">The XP a game gives, by the XP a character has earned in play, not counting starting XP, what joining gave or catch-up XP.</p>
       <GameXpChart settings={found.data} />
       {found.data.adjustments.length > 0 && <p className="mt-2 text-sm text-mist">Adjustments: {found.data.adjustments.map(adjustmentText).join("; ")}.</p>}
     </Card>

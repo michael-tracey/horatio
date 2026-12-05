@@ -62391,6 +62391,11 @@
             "title": "Characters",
             "type": "array"
           },
+          "npcs_only": {
+            "default": false,
+            "title": "Npcs Only",
+            "type": "boolean"
+          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/VinculumPersonOut"

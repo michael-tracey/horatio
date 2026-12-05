@@ -468,6 +468,41 @@ def test_built_here_at_the_incentive_it_isnt_topped_up(troupe: Troupe) -> None:
 
 
 @pytest.mark.usefixtures("without_bank")
+def test_built_here_at_the_incentive_it_isnt_topped_up_after_the_troupe_is_renamed(
+    troupe: Troupe,
+) -> None:
+    with_the_incentive(troupe)
+    character_id = built_for(troupe)
+    renamed = troupe.custodian.client.patch(f"/troupes/{troupe.id}", json={"name": "Long Night"})
+    assert renamed.status_code == 200, renamed.text
+
+    # Its starting entry still has the old name; the character keeps the fact (#1263).
+    assert preview(troupe, character_id)["incentive"] is True
+    approve(troupe, ask_home(troupe, character_id, top_up=True))
+    assert balance(troupe.player, character_id) == 55
+
+
+@pytest.mark.usefixtures("without_bank")
+def test_switched_to_the_incentive_at_the_same_figure_it_isnt_topped_up(troupe: Troupe) -> None:
+    with_the_incentive(troupe)
+    elsewhere = other_troupe(troupe, "Court of Ashes")
+    staff = troupe.storyteller.client
+    assert staff.put(
+        f"/troupes/{elsewhere}/xp-range", json={"floor": 100, "ceiling": 130, "reason": "x"}
+    ).is_success
+    assert staff.patch(f"/troupes/{elsewhere}", json={"new_character_incentive": True}).is_success
+    character_id = new_character(troupe, troupe.player, finished=False)
+    assert build_for(troupe, character_id, elsewhere).json()["starting_xp"]["now"] == 55
+
+    # Both Incentives are 55: no new starting entry, so the last one names Court of Ashes.
+    assert build_for(troupe, character_id, troupe.id).json()["starting_xp"] is None
+    finish(troupe, character_id)
+    assert preview(troupe, character_id)["incentive"] is True
+    approve(troupe, ask_home(troupe, character_id, top_up=True))
+    assert balance(troupe.player, character_id) == 55
+
+
+@pytest.mark.usefixtures("without_bank")
 def test_built_here_at_the_incentive_its_topped_up_once_the_troupe_stops_using_it(
     troupe: Troupe,
 ) -> None:

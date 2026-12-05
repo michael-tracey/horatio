@@ -12,6 +12,7 @@ import {
   expectTabOpen,
   tabSettings,
   closeTabSettings,
+  characterTab,
 } from "./support";
 
 /** Blood bonds: the troupe's setting, staff recording drinks on the Bonds screen, players reporting them (#661), and who sees them. */
@@ -426,6 +427,69 @@ test("staff record a Vaulderie: ratings come from it, a false Sabbat's are one-w
 
   // Players never see the troupe's Vinculum.
   const player = await person(browser, "vaulder-player");
+  expect((await player.page.request.get(`/api/troupes/${troupe.id}/vinculum`)).status()).toBe(403);
+});
+
+test("staff keep a Vaulderie log for a Sabbat pack of NPCs in a Camarilla troupe, and see the Vinculum on an NPC's sheet and Play View (#1264)", async ({
+  browser,
+}) => {
+  const custodian = await person(browser, "npcvaul-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcvaul-lead");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT" | "PATCH", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", `/api/troupes`, { name: `Pack of Embers ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  await send(l, "PATCH", `/api/troupes/${troupe.id}`, { allowed_sects: ["Camarilla"] });
+  await send(l, "PUT", `/api/troupes/${troupe.id}/blood-bonds`, { setting: "players_report" });
+  const ductus = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Ductus Szabo" });
+  const hound = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Hound Kasia", npc_form: "stock" });
+  for (const npc of [ductus, hound]) await send(l, "PUT", `/api/characters/${npc.id}/npc/ratings`, { category: "sect", name: "Sabbat", rating: null });
+  // The pack shared a Vaulderie before, so tonight's makes it more than once in the year: a 2 (p. 434).
+  await send(l, "POST", `/api/troupes/${troupe.id}/vaulderies`, {
+    night: "2026-09-05",
+    participants: [{ character_id: ductus.id }, { character_id: hound.id }],
+    source: "game",
+  });
+
+  // The troupe doesn't take the Sabbat, but has Sabbat NPCs: its Bonds tab has their log, for staff only.
+  await l.goto(`/troupes/${troupe.id}/bonds`);
+  const section = l.getByRole("region", { name: "The Vinculum" });
+  await expect(section).toContainText("This troupe doesn't take the Sabbat, so this log is for its NPCs only");
+  await section.getByRole("button", { name: "Record a Vaulderie" }).click();
+  const form = l.getByRole("form", { name: "Record a Vaulderie" });
+  const pick = async (n: number, typed: string, option: RegExp) => {
+    await form.getByRole("combobox", { name: `Participant ${n}` }).fill(typed);
+    await form.getByRole("listbox", { name: "Characters" }).getByRole("option", { name: option }).click();
+  };
+  await pick(1, "Ductus", /Ductus Szabo/);
+  await pick(2, "Hound", /Hound Kasia/);
+  await form.getByRole("button", { name: "Add a participant" }).click();
+  await pick(3, "Brother Anselm", /name only/);
+  await l.screenshot(shots("npc-vaulderie-form"));
+  await form.getByRole("button", { name: "Record the Vaulderie" }).click();
+  await expect(form).toBeHidden();
+  const ratings = section.getByRole("table", { name: "Vinculum ratings" });
+  await expect(ratings.locator('td[aria-label="Ductus Szabo toward Hound Kasia: 2, friendship"]')).toBeVisible();
+  await expect(ratings.locator('td[aria-label="Hound Kasia toward Ductus Szabo: 2, friendship"]')).toBeVisible();
+  await expect(ratings.locator('td[aria-label="Ductus Szabo toward Brother Anselm: 1, kinship"]')).toBeVisible();
+
+  // Staff see the NPC's Vinculum on its sheet, and from 2 up what it costs in its Play View.
+  await l.goto(`/characters/${ductus.id}`);
+  await characterTab(l, "Sheet");
+  const felt = l.getByRole("list", { name: "Vinculum" });
+  await expect(felt).toContainText("Hound Kasia: 2, friendship");
+  await expect(felt).toContainText("Brother Anselm: 1, kinship");
+  await l.goto(`/play/characters/${ductus.id}?tab=sheet`);
+  await expect(l.getByText("Killing Hound Kasia costs 1 Willpower (p. 434).")).toBeVisible();
+
+  // Players never see it.
+  const player = await person(browser, "npcvaul-player");
   expect((await player.page.request.get(`/api/troupes/${troupe.id}/vinculum`)).status()).toBe(403);
 });
 

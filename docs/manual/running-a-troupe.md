@@ -176,7 +176,7 @@ With player characters, or everyone, it's a table: the character (with the title
 
 - Type a character's or player's name in the search box. It searches whatever the list shows.
 - The list opens on active characters only: the button reads **Filter: active**, and the **Is active** chip shows. Remove the chip to see retired characters too. With more conditions, the button counts them all, such as **Filter (2)**.
-- Choose **Filter** to narrow the list by what the sheets hold. Each condition is one of: status (such as home here, visiting, still in creation, or has approvals waiting), a trait and its rating, a clan, sect or other choice, a title, a player, experience, how many of something, a character, or equipment. Choose whether characters must match all of them or any.
+- Choose **Filter** to narrow the list by what the sheets hold. Each condition is one of: status (such as home here, visiting, still in creation, or has approvals waiting), a trait and its rating, a clan, sect or other choice, a title, a player, experience (total XP or unspent XP), how many of something, a character, or equipment. Choose whether characters must match all of them or any.
 - A condition that compares a number, such as a trait's rating or XP, adds a column with each character's number, so you can compare them; its heading sorts by it too.
 - Each condition shows as a chip you can remove with ×; **Clear all** clears them. The filter is kept in the page's address, so you can bookmark or share it with other staff.
 - **Show their equipment** opens the Equipment tab on the items the characters shown hold.
@@ -1167,7 +1167,7 @@ Each drink keeps the weakness it was recorded under. Changing the troupe's choic
 
 #### The Vinculum
 
-A troupe that allows the Sabbat (its allowed sects are any, or include the Sabbat) and tracks blood bonds has **The Vinculum** at the foot of **Court › Bonds** (MET: VTM pp. 433–435). A Camarilla-only troupe never sees it.
+A troupe that allows the Sabbat (its allowed sects are any, or include the Sabbat) and tracks blood bonds has **The Vinculum** at the foot of **Court › Bonds** (MET: VTM pp. 433–435). A troupe that doesn't take the Sabbat has it too once it has a Sabbat NPC, for its NPCs only: see below.
 
 - **Record a Vaulderie**: who took part (characters of the troupe, or names), anyone among them who was a **false Sabbat**, drinking but giving no blood, who officiated, and the night. It counts at once.
 - **Ratings** come from the Vaulderies two shared, each night counted once: 1 after the first, for good; 2 if more than once in the past year; 3 if more than 10 times; 4 if about weekly for three months, never missing more than two weeks in a row; 5 if every few days for three months. They thin as the history does, so a 2 returns to 1 after a year without another. Both of a pair feel the same rating, except that nobody gains one toward a false Sabbat (Errata, p. 434). The **Ratings** table shows everyone's, or pick one Vaulderie under **Show** to see just that circle, such as a pack.
@@ -1177,6 +1177,8 @@ A troupe that allows the Sabbat (its allowed sects are any, or include the Sabba
 - Where players report drinks, they can report a Vaulderie their character took part in. It waits under **Vaulderies waiting** for you to **Approve** or **Decline** with a reason, under either player mode, as it changes the other participants' ratings and bonds too.
 
 Each character's player sees the ratings their character feels, on the sheet's **Blood bonds** card and, from 2 up, with what each costs in Willpower in the Play View. Nobody else does.
+
+**A Sabbat pack of NPCs in a troupe that doesn't take the Sabbat**, such as a Camarilla game's: **The Vinculum** shows once the troupe has an NPC of the Sabbat. It works as above, for staff alone: only the troupe's vampire NPCs (Stock NPCs too) or names take part, never a player character, so a Vaulderie is never mixed. Players aren't told of it, can't report to it, and see no ratings from it. You see an NPC's ratings on its sheet's **Blood bonds** card and in its Play View. A troupe that drops the Sabbat keeps what was recorded before for you to see, and its players see their ratings again if it takes the Sabbat back.
 
 ### Approving backstories
 
@@ -1361,13 +1363,13 @@ To check someone in yourself, choose a character under **Check someone in by han
 
 Under **Award the game's XP**, on the game's night, everyone checked in whose home is this troupe gets the game's XP, once the game has started.
 
-1. Set what **Everyone here gets** (and **Absentees get**), or with a chart, check each character's figure from its band.
+1. Set what **Everyone here gets** (and **Absentees get**), or with a chart, check each character's figure from its band. Each line names the band and the XP the character has earned in play, such as *Attended, 0–200 band (35 earned in play): 5 XP*.
 2. Tick any adjustments for a character, or set one figure by hand, with a reason.
 3. Write the **Note everyone gets**, the reason on each character's XP history.
 4. Tick **Also add to floor and ceiling** to raise the troupe's XP floor and ceiling.
 5. Choose **Award…**, then confirm.
 
-If an award takes a character past the monthly figure, Horatio warns you (or, with a cap, stops at it).
+If an award takes a character's XP earned in play this month past the monthly figure, Horatio warns you (or, with a cap, stops at it).
 
 No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling), as with Award XP: one already at or above it gets nothing. What is held to it is what the character gets after the chart, any adjustments and the monthly cap, so an adjustment such as Helped can't take it past either. A figure set by hand is held to it too, though the monthly cap doesn't hold it back. With **Also add to floor and ceiling** ticked, the ceiling goes up by the game's XP first. Before you confirm, each character the ceiling holds back shows what it gets, such as *8 of 10: at the ceiling*. Afterwards Horatio says who was held back and by how much, and the character's entry says so after your note. A troupe that has never had a floor and ceiling caps nothing, and the card says so.
 
@@ -1446,13 +1448,13 @@ A character's **XP debt** card, on its Experience tab, shows what it owes, from 
 
 ### The game XP chart
 
-![Settings › XP › Game XP chart, being changed to taper by earned XP.](images/running-a-troupe/game-xp-chart.png)
+![Settings › XP › Game XP chart, being changed to taper by XP earned in play.](images/running-a-troupe/game-xp-chart.png)
 
 With nothing set, a game gives everyone there the same XP, and staff are warned past 10 a month, as the book has it. Storytellers can change that under **Setting up › Settings › XP › Game XP chart**:
 
-- **By earned XP**: bands of earned XP, each with XP for a game attended (and an absentee game). **Start from** *Flat* or *Tapering* (less XP a game as earned XP grows), **Add a band**, or remove one. Earned XP doesn't count starting XP or what joining gave.
+- **By XP earned in play**: bands of [XP earned in play](glossary.md#xp-earned-in-play), each with XP for a game attended (and an absentee game). **Start from** *Flat* or *Tapering* (less XP a game as XP earned in play grows), **Add a band**, or remove one. XP earned in play doesn't count starting XP, what joining gave, catch-up XP or self-entered XP, so it is less than the sheet's **Total XP**.
 - **Adjustments**: extras staff tick for a character when awarding, such as "Helped +1, once a month", each with an optional limit a month.
-- **Monthly XP**: **Warn** (the default), **Cap** or **Off**, at the book's 10 a month or your own figure.
+- **Monthly XP**: **Warn** (the default), **Cap** or **Off**, at the book's 10 a month or your own figure, against the XP each character has earned in play that month.
 - **Absentee games**: **Record absentee games**, whether players can mark their own characters absentee, and **Absentee downtimes**: a character can submit a cycle's downtime only if it attended a game in the last so many days before the cycle closes.
 
 Players see the chart on the House rules tab.

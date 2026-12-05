@@ -174,8 +174,8 @@ def test_storytellers_set_the_chart_and_its_checked_and_logged(troupe: Troupe) -
 
     log = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
     assert any(
-        "set the troupe's game XP: 5 XP a game up to 200 earned XP, 4 up to 300, 3 up to 400,"
-        " 2 up to 500, then 1" in m
+        "set the troupe's game XP: 5 XP a game up to 200 XP earned in play, 4 up to 300,"
+        " 3 up to 400, 2 up to 500, then 1" in m
         for m in log
     ), log
     assert any(
@@ -194,9 +194,9 @@ def test_players_see_the_chart_on_the_house_rules_tab(troupe: Troupe) -> None:
     )
     rules = troupe.player.client.get(f"/troupes/{troupe.id}/house-rules").json()
     shown = {o["name"]: o["text"] for o in rules["other"]}
-    assert shown["Game XP, by earned XP"] == (
-        "5 XP a game up to 200 earned XP, 4 up to 300, 3 up to 400, 2 up to 500, then 1;"
-        " an absentee game 4, 3, 2, 1 and 0"
+    assert shown["Game XP, by XP earned in play"] == (
+        "5 XP a game up to 200 XP earned in play, 4 up to 300, 3 up to 400, 2 up to 500,"
+        " then 1; an absentee game 4, 3, 2, 1 and 0"
     )
     assert shown["Game XP adjustment: Helped"] == "Helped +1, once a month"
     assert shown["Monthly XP"] == "Capped at 10 a month"

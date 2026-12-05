@@ -41,6 +41,11 @@ class Character(Imported, Record):
     # Until a home troupe accepts it, the troupe it is built for: its rules (house
     # rules, specialisation lists) apply. None builds by the plain rule set.
     building_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"))
+    # The troupe whose New Character Incentive gave it its starting XP, as it was built
+    # for that troupe (horatio.sheets.start_character, restart_character; #1263). None
+    # for a troupe's XP floor, the rule set's starting XP, or a character imported from a
+    # file. Joining that troupe doesn't top it up to the floor (horatio.xp_range).
+    incentive_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"))
     # Null while the player is still placing creation picks (CONTEXT.md: Character Creation).
     creation_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Its merits taken in creation cost XP and its flaws give it, as the book has it

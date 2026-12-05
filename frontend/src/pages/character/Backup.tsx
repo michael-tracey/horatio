@@ -401,7 +401,7 @@ function XpFigures({ xp, troupe, from }: { xp: BackupXpOut; troupe: string | nul
     <section aria-label="XP" className="rounded-lg border border-ash p-3 text-sm">
       <CardHeading className="mb-2">XP</CardHeading>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
-        <dt className="text-mist">Earned, in the file</dt>
+        <dt className="text-mist">Total XP, in the file</dt>
         <dd className="text-right">{xp.earned}</dd>
         <dt className="text-mist">Spent</dt>
         <dd className="text-right">{xp.spent}</dd>
@@ -420,7 +420,7 @@ function XpFigures({ xp, troupe, from }: { xp: BackupXpOut; troupe: string | nul
       </dl>
       {xp.unpriced.length > 0 && <p className="mt-2 text-xs text-mist">Not priced at {here}: {xp.unpriced.join(", ")}.</p>}
       <p className="mt-2 text-xs text-mist">
-        Nothing is repriced. The {xp.self_entered} XP earned comes in as self-entered XP: the troupe that accepts the character keeps or removes it, and settles any difference
+        Nothing is repriced. The {xp.self_entered} XP it was given there comes in as self-entered XP: the troupe that accepts the character keeps or removes it, and settles any difference
         in price when you ask it to make the character home.
       </p>
     </section>

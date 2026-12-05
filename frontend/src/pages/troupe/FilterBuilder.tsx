@@ -279,7 +279,7 @@ function ConditionEditor({ condition: c, onChange, onRemove, choices }: { condit
     fields = (
       <>
         <Select aria-label="Experience" value={c.which ?? "earned"} onChange={(e) => set({ which: e.target.value })} className={small}>
-          <option value="earned">earned</option>
+          <option value="earned">total</option>
           <option value="unspent">unspent</option>
         </Select>
         {ops(COMPARE)}

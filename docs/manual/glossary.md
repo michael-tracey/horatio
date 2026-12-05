@@ -202,6 +202,10 @@ Someone the custodian has shut out for a while. They're signed out, can't sign i
 
 A position a character holds in one troupe, such as Prince or Primogen. A title means nothing outside its troupe, and the active one gives status.
 
+## Total XP
+
+All the XP a character has been given, its starting XP included: the **Total XP** on its sheet, beside Available and Spent. Not the same as [XP earned in play](#xp-earned-in-play).
+
 ## Trait
 
 One entry on a character's sheet, such as a skill, merit, flaw, discipline or background, usually with a [rating](#rating).
@@ -237,6 +241,10 @@ Experience points, which buy traits. A character's **Experience** tab lists ever
 ## XP debt
 
 XP a character owes, put on it by its home troupe's staff or from its Embrace. All the XP it earns goes to the debt until it's paid off, and nothing that costs XP can be bought meanwhile.
+
+## XP earned in play
+
+The XP a character has been awarded in play: its games, downtimes and other awards, with their corrections, but not its starting XP, what joining a troupe gave, catch-up XP or self-entered XP. A troupe's game XP chart gives XP by it, and the monthly figure counts what was earned in play that month. The game's night shows it, such as *(35 earned in play)*.
 
 ## XP floor and ceiling
 

@@ -1,7 +1,8 @@
 """The Vinculum and the Vaulderie log (#666; MET: VTM pp. 433-435, and the Errata's p.
 434): ratings from the nights shared, once a night, a false Sabbat's one-way rating,
 the errata's lowering of blood bonds, background ties, players' reports, who sees what,
-and nothing at all outside a Sabbat troupe that tracks bonds."""
+nothing at all where the troupe doesn't track bonds, and a staff-only log for NPCs where
+it doesn't take the Sabbat (#1264)."""
 
 from collections.abc import Callable
 from datetime import date, timedelta
@@ -212,24 +213,122 @@ def test_the_play_view_shows_what_a_rating_of_2_costs(scene: Scene) -> None:
     assert lines[0]["effects"] == ["Killing Bram costs 1 Willpower (p. 434)."]
 
 
-@pytest.mark.parametrize("how", ["camarilla", "off"])
-def test_nothing_outside_a_sabbat_troupe_that_tracks_bonds(scene: Scene, how: str) -> None:
+def test_nothing_where_the_troupe_doesnt_track_bonds(scene: Scene) -> None:
     assert vaulderie(scene, scene.agnes, scene.bram).status_code == 201
-    if how == "camarilla":
-        limited = scene.troupe.lead.client.patch(
-            f"/troupes/{scene.troupe.id}", json={"allowed_sects": ["Camarilla"]}
-        )
-        assert limited.status_code == 200, limited.text
-    else:
-        assert scene.set("off").status_code == 200
+    assert scene.set("off").status_code == 200
     assert (
         scene.troupe.storyteller.client.get(f"/troupes/{scene.troupe.id}/vinculum").status_code
         == 404
     )
     assert vaulderie(scene, scene.agnes, scene.bram).status_code == 404
     assert ratings(scene, scene.agnes, scene.troupe.player) == {}
+    assert ratings(scene, scene.agnes, scene.troupe.storyteller) == {}
     reference = scene.troupe.player.client.get(f"/characters/{scene.agnes}/play/reference")
     assert reference.json()["vinculum"] == []
+
+
+# --- a troupe that doesn't take the Sabbat (#1264) ------------------------------------------
+
+
+def take_only(scene: Scene, sects: list[str]) -> None:
+    limited = scene.troupe.lead.client.patch(
+        f"/troupes/{scene.troupe.id}", json={"allowed_sects": sects}
+    )
+    assert limited.status_code == 200, limited.text
+
+
+def sabbat_npc(scene: Scene, name: str, **body: Any) -> str:
+    npc = scene.npc(name, **body)
+    rated = scene.troupe.storyteller.client.put(
+        f"/characters/{npc}/npc/ratings",
+        json={"category": "sect", "name": "Sabbat", "rating": None},
+    )
+    assert rated.status_code == 200, rated.text
+    return npc
+
+
+def shows_vinculum(scene: Scene) -> bool:
+    found = scene.troupe.storyteller.client.get(scene.path)
+    assert found.status_code == 200, found.text
+    return found.json()["vinculum"]
+
+
+def test_a_camarilla_troupe_keeps_a_staff_only_vaulderie_log_for_its_npcs(scene: Scene) -> None:
+    take_only(scene, ["Camarilla"])
+    assert scene.set("players_report").status_code == 200
+    # Its Bonds tab shows the Vinculum once it has a Sabbat NPC.
+    assert not shows_vinculum(scene)
+    marek = sabbat_npc(scene, "Marek")
+    krol = sabbat_npc(scene, "Krol", npc_form="stock")
+    assert shows_vinculum(scene)
+    shown = vinculum(scene)
+    assert shown["npcs_only"] is True
+    # Its vampire NPCs, Stock ones too, but no player character and no mortal.
+    assert {c["name"] for c in shown["characters"]} == {"Marek", "Krol", "Vidal"}
+
+    for night in ("2026-10-03", "2026-10-10"):
+        made = vaulderie(scene, marek, krol, scene.vidal, named("Old Petra"), night=night)
+        assert made.status_code == 201, made.text
+    refused = vaulderie(scene, marek, scene.agnes)
+    assert refused.status_code == 422
+    assert "Agnes is a player character" in refused.json()["detail"]
+    tie = scene.troupe.storyteller.client.post(
+        f"/troupes/{scene.troupe.id}/vinculum/ties",
+        json={
+            "one": {"character_id": marek},
+            "other": {"character_id": scene.bram},
+            "rating": 2,
+            "night": "2026-10-03",
+            "reason": "Before Horatio",
+        },
+    )
+    assert tie.status_code == 422
+
+    # Ratings follow as for the player log, and staff see them on the NPC's sheet and
+    # Play View.
+    assert ratings(scene, marek, scene.troupe.storyteller) == {
+        "Krol": 2,
+        "Old Petra": 2,
+        "Vidal": 2,
+    }
+    reference = scene.troupe.storyteller.client.get(f"/characters/{marek}/play/reference")
+    assert reference.status_code == 200, reference.text
+    assert [(v["toward"], v["rating"]) for v in reference.json()["vinculum"]] == [
+        ("Krol", 2),
+        ("Old Petra", 2),
+        ("Vidal", 2),
+    ]
+
+    # Players never see it, and can't report to it.
+    assert scene.troupe.player.client.get(f"/troupes/{scene.troupe.id}/vinculum").status_code == 403
+    assert report(scene).status_code == 409
+    card = scene.troupe.player.client.get(f"/characters/{scene.agnes}/vinculum").json()
+    assert card == {"ratings": [], "report_to": [], "reports": []}
+
+
+def test_a_troupe_that_drops_the_sabbat_keeps_its_log_for_staff_alone(scene: Scene) -> None:
+    assert scene.set("players_report").status_code == 200
+    assert vaulderie(scene, scene.agnes, scene.bram).status_code == 201
+    waiting = report(scene, others=[{"character_id": scene.cora}])
+    assert waiting.status_code == 201, waiting.text
+    take_only(scene, ["Camarilla"])
+    # Staff still see what was recorded; the players no longer do.
+    assert shows_vinculum(scene)
+    assert ratings(scene, scene.agnes, scene.troupe.storyteller) == {"Bram": 1}
+    assert ratings(scene, scene.agnes, scene.troupe.player) == {}
+    reference = scene.troupe.player.client.get(f"/characters/{scene.agnes}/play/reference")
+    assert reference.json()["vinculum"] == []
+    # A report from before can only be declined: no player character joins the NPCs' log.
+    decide = f"/troupes/{scene.troupe.id}/vaulderies/{waiting.json()['id']}/decide"
+    approved = scene.troupe.storyteller.client.post(decide, json={"approve": True})
+    assert approved.status_code == 409
+    declined = scene.troupe.storyteller.client.post(
+        decide, json={"approve": False, "reason": "No Sabbat here now"}
+    )
+    assert declined.status_code == 200, declined.text
+    # Taking the Sabbat again gives the players their ratings back.
+    take_only(scene, ["Camarilla", "Sabbat"])
+    assert ratings(scene, scene.agnes, scene.troupe.player) == {"Bram": 1}
 
 
 # --- players' reports ----------------------------------------------------------------------
