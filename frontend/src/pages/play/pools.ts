@@ -42,10 +42,13 @@ export function situations(pool: TestPool, modifiers: Modifier[]): { when: strin
 /**
  * Whether what a switch changes holds now: its switch is on, or another that gives
  * the same (the Strength focus from Horrid Form or the full moon, counted once,
- * #1284). A view kept on the phone from before has no `others`.
+ * #1284), and the switch it needs as well, if any (Celerity, for its +2 Dodge with
+ * the new moon's Dexterity focus, #1286). A view kept on the phone from before has
+ * neither.
  */
-export function holds(part: { switch: string; others?: string[] }, on: readonly string[]): boolean {
-  return on.includes(part.switch) || (part.others ?? []).some((o) => on.includes(o));
+export function holds(part: { switch: string; others?: string[]; needs?: string | null }, on: readonly string[]): boolean {
+  const given = on.includes(part.switch) || (part.others ?? []).some((o) => on.includes(o));
+  return given && (!part.needs || on.includes(part.needs));
 }
 
 /** What the forms and powers on (issue #200) change in this pool: parts they add, and attribute changes. */

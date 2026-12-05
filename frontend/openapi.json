@@ -57585,6 +57585,17 @@
             "title": "Label",
             "type": "string"
           },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
           "others": {
             "default": [],
             "items": {
@@ -57642,6 +57653,17 @@
               }
             ],
             "title": "Most"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
           },
           "others": {
             "default": [],

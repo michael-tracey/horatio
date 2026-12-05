@@ -151,6 +151,9 @@ class SwitchedPart(BaseModel):
     # Other switches it holds while any of them is on, counted once with `switch`:
     # the Strength focus from Horrid Form or the full moon (issue #1284).
     others: list[str] = []
+    # A switch that must be on as well: Celerity, for its +2 Dodge with the
+    # Dexterity focus Moon Bound's new moon gives (issue #1286).
+    needs: str | None = None
 
 
 class SwitchedDamage(BaseModel):
@@ -163,6 +166,8 @@ class SwitchedDamage(BaseModel):
     type: Literal["normal", "aggravated"] = "normal"
     # Other switches it holds while any of them is on, as SwitchedPart's (#1284).
     others: list[str] = []
+    # A switch that must be on as well, as SwitchedPart's (#1286).
+    needs: str | None = None
 
 
 class Damage(BaseModel):
@@ -822,6 +827,8 @@ class Effect:
     # Other switches it holds while on, besides `when`: each gives the focus it
     # needs (issue #1284).
     others: tuple[str, ...] = ()
+    # A switch that must be on as well as `when` (issue #1286).
+    needs: str | None = None
 
 
 @dataclass
@@ -836,8 +843,9 @@ class DamageEffect:
     when: str | None = None
     note: str | None = None
     focus: str | None = None
-    # As Effect's (#1284).
+    # As Effect's (#1284, #1286).
     others: tuple[str, ...] = ()
+    needs: str | None = None
 
 
 @dataclass
@@ -1239,6 +1247,7 @@ def damage(
                     exceptional=e.exceptional,
                     type=e.type,
                     others=list(e.others),
+                    needs=e.needs,
                 )
             )
             continue
@@ -1380,7 +1389,11 @@ def _pool(
             if e.amount:
                 switched.append(
                     SwitchedPart(
-                        switch=e.when, label=e.source, value=e.amount, others=list(e.others)
+                        switch=e.when,
+                        label=e.source,
+                        value=e.amount,
+                        others=list(e.others),
+                        needs=e.needs,
                     )
                 )
         elif e.when and e.tracks:
@@ -1656,8 +1669,10 @@ def _changes(
             continue
         if switch.key in (e.when, *e.others) and e.amount and not e.note:
             own = switch.option_of is not None or switch.name.startswith(e.source)
-            by = "" if own else f" ({e.source})"
-            lines.append(f"{_signed(e.amount)} {_pool_words(e.pool)}{by}")
+            by = "" if own and not e.needs else f" ({e.source})"
+            # "+2 Dodge with Celerity (Celerity, Dexterity focus)" (issue #1286).
+            with_ = f" with {e.needs}" if e.needs else ""
+            lines.append(f"{_signed(e.amount)} {_pool_words(e.pool)}{with_}{by}")
         if e.when == switch.key and e.pool == "frenzy" and e.beast:
             fewer = "fewer" if e.beast < 0 else "more"
             traits = "trait" if abs(e.beast) == 1 else "traits"
@@ -1684,12 +1699,13 @@ def _changes(
             continue
         words = _attack_words(d.attacks)
         upper = words[:1].upper() + words[1:]
+        with_ = f" with {d.needs}" if d.needs else ""
         if d.type == "aggravated":
-            lines.append(f"{upper} damage aggravated")
+            lines.append(f"{upper} damage aggravated{with_}")
         if d.amount:
-            lines.append(f"{_signed(d.amount)} {words} damage")
+            lines.append(f"{_signed(d.amount)} {words} damage{with_}")
         if d.exceptional:
-            lines.append(f"{upper} exceptional successes add {d.exceptional} more")
+            lines.append(f"{upper} exceptional successes add {d.exceptional} more{with_}")
     for t in tested:
         if t.entry["when"] != switch.key:
             continue
@@ -1949,9 +1965,12 @@ def focus_effects(
     """What a switch's focus gives (Horrid Form's Strength focus: Potence's +2 to
     Brawl and Melee), as effects that hold while it is on. Where several switches
     give the same focus, each effect is made once and holds while any of them is on
-    (issue #1284: Horrid Form and the full moon)."""
+    (issue #1284: Horrid Form and the full moon). One the focus gives while another
+    switch is on needs that one on too (issue #1286: Celerity's +2 Dodge with the
+    Dexterity focus of Moon Bound's new moon)."""
     pools: list[Effect] = []
     hurts: list[DamageEffect] = []
+    keys = sheet.switch_keys
     givers: dict[str, list[str]] = defaultdict(list)
     for switch in found:
         for focus in switch.focuses:
@@ -1961,16 +1980,28 @@ def focus_effects(
         plus = sheet.with_focus(focus)
         label = f"{focus} focus"
         pools += [
-            replace(e, when=first, others=tuple(others), source=f"{e.source}, {label}")
+            replace(
+                e, when=first, others=tuple(others), needs=e.when, source=f"{e.source}, {label}"
+            )
             for e in effects(plus, bases)
-            if e.focus == focus and e.when is None
+            if e.focus == focus and (e.when is None or (e.when in keys and _plain(e)))
         ]
         hurts += [
-            replace(d, when=first, others=tuple(others), source=f"{d.source}, {label}")
+            replace(
+                d, when=first, others=tuple(others), needs=d.when, source=f"{d.source}, {label}"
+            )
             for d in damage_effects(plus)
-            if d.focus == focus and d.when is None
+            if d.focus == focus and (d.when is None or d.when in keys)
         ]
     return pools, hurts
+
+
+def _plain(e: Effect) -> bool:
+    """Whether a switch's effect only adds to a pool, so another switch can need it
+    (issue #1286), not a line against someone or a note."""
+    return bool(e.amount) and not (
+        e.note or e.against or e.tracks or e.alternative or e.swap or e.attribute or e.instead_of
+    )
 
 
 def raised_effects(
@@ -2337,7 +2368,13 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
         ],
         switched=[
             *(
-                SwitchedPart(switch=e.when, label=e.source, value=e.amount, others=list(e.others))
+                SwitchedPart(
+                    switch=e.when,
+                    label=e.source,
+                    value=e.amount,
+                    others=list(e.others),
+                    needs=e.needs,
+                )
                 for e in counted
                 if e.amount and e.when is not None and e.when in switched
             ),
@@ -2356,7 +2393,9 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
         switched_beast=[
-            SwitchedPart(switch=e.when, label=e.source, value=e.beast, others=list(e.others))
+            SwitchedPart(
+                switch=e.when, label=e.source, value=e.beast, others=list(e.others), needs=e.needs
+            )
             for e in found
             if e.pool == "frenzy" and e.beast and e.when is not None and e.when in switched
         ],
