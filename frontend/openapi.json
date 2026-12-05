@@ -43154,6 +43154,39 @@
         "title": "PoolSpend",
         "type": "object"
       },
+      "PoolSwap": {
+        "description": "Another trait the character may test with in place of one of a pool's parts\n(issue #1249: Displacement Aura's Mental for Physical and Stealth for Dodge,\nVol. 2 Issue 1 p. 63). The Play View counts whichever is higher with the switches\non, and the usual one while the `unless` switch is on (Grappled).",
+        "properties": {
+          "other": {
+            "$ref": "#/components/schemas/PoolPart"
+          },
+          "part": {
+            "title": "Part",
+            "type": "integer"
+          },
+          "unless": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unless"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/PoolPart"
+          }
+        },
+        "required": [
+          "part",
+          "usual",
+          "other"
+        ],
+        "title": "PoolSwap",
+        "type": "object"
+      },
       "PoolVariant": {
         "properties": {
           "instead": {
@@ -59000,6 +59033,14 @@
               "$ref": "#/components/schemas/PoolPart"
             },
             "title": "Parts",
+            "type": "array"
+          },
+          "swaps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PoolSwap"
+            },
+            "title": "Swaps",
             "type": "array"
           },
           "switch": {

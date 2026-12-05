@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from horatio.models import CharacterTrait, TraitCategory, TraitDefinition
 from horatio.reference import (
+    ALL_BUT_DEFENCE,
+    ATTRIBUTES,
     TRACKED,
     Cost,
     Owner,
@@ -746,6 +748,164 @@ def test_defences_without_those_powers_have_no_variants(troupe: Troupe, swift: s
     for key in ("defense:Mental", "defense:Social", "defense:Physical"):
         assert pool(found, key)["variants"] == []
     assert not any("Rockheart" in n for n in found["notes"])
+    assert all(p["swaps"] == [] for p in found["pools"])
+
+
+def test_displacement_aura_dodges_with_mental_and_stealth_unless_grappled(
+    troupe: Troupe,
+) -> None:
+    """Issue #1249: defending with Physical + Dodge, Displacement Aura lets the
+    character use Mental for Physical and Stealth for Dodge, either or both, while not
+    grappled (Vol. 2 Issue 1 p. 63). Dodge counts the higher of each, labelled with
+    the technique, keeps Celerity's and Slippery Customer's bonuses, and has the usual
+    parts for while the Grappled switch is on."""
+    character_id = created(
+        troupe,
+        "Blur",
+        ("attributes", "Physical", 3),
+        ("attributes", "Mental", 6),
+        ("skills", "Dodge", 2),
+        ("skills", "Stealth", 4),
+        ("disciplines", "Celerity", 4),
+        ("disciplines", "Fortitude", 1),
+        ("disciplines", "Obfuscate", 2),
+        ("merits", "Slippery Customer", None),
+        ("techniques", "Displacement Aura", None),
+    )
+    found = reference(troupe, character_id)
+
+    dodge = pool(found, "dodge")
+    assert dodge["parts"] == [
+        {"label": "Mental (Displacement Aura)", "value": 6},
+        {"label": "Stealth (Displacement Aura)", "value": 4},
+        {"label": "Slippery Customer", "value": 3},
+    ]
+    assert dodge["total"] == 13
+    assert dodge["swaps"] == [
+        {
+            "part": 0,
+            "usual": {"label": "Physical", "value": 3},
+            "other": {"label": "Mental (Displacement Aura)", "value": 6},
+            "unless": "Grappled",
+        },
+        {
+            "part": 1,
+            "usual": {"label": "Dodge", "value": 2},
+            "other": {"label": "Stealth (Displacement Aura)", "value": 4},
+            "unless": "Grappled",
+        },
+    ]
+    assert ("Celerity", "Legerity", 2) in switched(dodge)
+    # No other pool changes: attacks are still made on Physical.
+    assert all(p["swaps"] == [] for p in found["pools"] if p["key"] != "dodge")
+    assert pool(found, "attack:Brawl")["parts"][0] == {"label": "Physical", "value": 3}
+    aura = next(o for o in found["other_powers"] if o["name"] == "Displacement Aura")
+    assert aura["switches"] == ["Grappled"]
+    assert aura["cost"] is None
+
+
+def test_displacement_aura_keeps_the_usual_part_where_it_is_higher() -> None:
+    """Either or both (Vol. 2 Issue 1 p. 63): Physical stays where it is the higher,
+    and Stealth stands in for Dodge. The Grappled switch says what it changes."""
+    sheet = Sheet(
+        ratings={
+            ("attributes", "Physical"): 5,
+            ("attributes", "Mental"): 2,
+            ("skills", "Dodge"): 1,
+            ("skills", "Stealth"): 3,
+            ("techniques", "Displacement Aura"): 1,
+        },
+        disciplines={"Fortitude": 1, "Obfuscate": 2},
+    )
+    worked = work_out(sheet, {})
+    dodge = next(
+        p for p in pools(sheet, worked.effects, worked.hurts, worked.switches) if p.key == "dodge"
+    )
+    assert [(p.label, p.value) for p in dodge.parts] == [
+        ("Physical", 5),
+        ("Stealth (Displacement Aura)", 3),
+    ]
+    assert dodge.total == 8
+    assert [(s.part, s.usual.label, s.other.label) for s in dodge.swaps] == [
+        (0, "Physical", "Mental (Displacement Aura)"),
+        (1, "Dodge", "Stealth (Displacement Aura)"),
+    ]
+    grappled = next(s for s in worked.switches if s.key == "Grappled")
+    assert (grappled.name, grappled.origin, grappled.page) == (
+        "Grappled",
+        "Displacement Aura",
+        "Vol. 2 Issue 1, p. 63",
+    )
+    assert grappled.changes == ["Dodge without Displacement Aura"]
+
+
+# What the sweep for #1249 found changing a pool with nothing behind it, as checked
+# against the books: (category, name, pool, amount, when), a note's amount as 0.
+SWEPT = [
+    ("merits", "Loremaster", "skill:Lore", 3, None),
+    ("merits", "Natural Linguist", "skill:Linguistics", 3, None),
+    ("merits", "Keeper of a Sacred Text", "skill:Lore", 5, "with the sacred text's Lore"),
+    ("merits", "Righteous Fury", "attack:Melee", 3, "declared, against demonic"),
+    ("merits", "Righteous Fury", "attack:Brawl", 1, "declared, against a diablerist"),
+    ("merits", "Brotherhood", "attack", 2, "against someone another Brujah"),
+    ("merits", "Daredevil", "dodge", 2, "against several opponents"),
+    ("merits", "Daredevil", "defense:Physical", 2, "against several opponents"),
+    ("merits", "Pack Player", "attack", 3, "against someone who hurt a packmate"),
+    ("merits", "Talisman", "discipline:Thaumaturgy", 2, "holding or touching"),
+    ("flaws", "Addiction (Sedatives)", "skill:Awareness", -5, "for an hour"),
+    ("flaws", "Cappadocian: Selective Memory", "skill:Lore", -3, None),
+    ("flaws", "Lhiannan: Deer in Headlights", "defense", -3, "in an urban area"),
+    ("flaws", "Malkavian: Overstimulated", "skill:Investigation", -2, None),
+    ("flaws", "Ravnos: Confusing Realities", "skill:Awareness", -2, "to see through"),
+    ("flaws", "Toreador: Living Art", "defense:Social", -2, "against someone with"),
+    ("flaws", "Fragile Bones", "attack:Melee", 0, None),
+    ("flaws", "Intolerance", "all_but_defense", -2, "forced to work with"),
+    ("flaws", "Ventrue: Non-Serviam", "all", -2, "on a servant's task"),
+    ("techniques", "Denial of Aphrodite's Favor", "defense:Social", 0, None),
+    ("techniques", "Warrior's Bond", "initiative", 0, None),
+    ("techniques", "Healer's Intuition", "frenzy", 0, None),
+]
+
+
+@pytest.mark.parametrize(("category", "name", "key", "amount", "when"), SWEPT)
+def test_traits_the_sweep_found_change_their_pools(
+    category: str, name: str, key: str, amount: int, when: str | None
+) -> None:
+    rule_set = load_rule_set(DATA_DIR / "bns_met_vampire.toml")
+    trait = rule_set.traits[(category, name)]
+    sheet = Sheet(
+        ratings={(category, name): 1},
+        traits=[(category, name, trait.properties)],
+        disciplines={"Fortitude": 1, "Auspex": 4, "Valeren": 1},
+    )
+    short = name.split(": ", 1)[-1] if category == "techniques" else name
+    found = [e for e in effects(sheet, {}) if e.source in (name, short) and e.pool == key]
+    assert any(
+        e.amount == amount and (e.when is None if when is None else (e.when or "").startswith(when))
+        for e in found
+    ), (name, [(e.amount, e.when, e.note) for e in found])
+
+
+def test_powers_the_sweep_found_change_their_pools() -> None:
+    """Eyes of Chaos's +5 to mundane Investigation (core p. 130), and Vigor's and
+    Swiftness's +5 in checking for an exceptional success (core pp. 150 and 122). The
+    powers file's variants are switches', so those that hold only some of the time
+    are notes."""
+    sheet = Sheet(
+        ratings={("attributes", "Mental"): 3, ("attributes", "Physical"): 2},
+        disciplines={"Dementation": 3, "Potence": 3, "Celerity": 2},
+        skills={("Investigation", ""): (2, "Mental"), ("Melee", ""): (1, "Physical")},
+    )
+    sheet.ratings[("skills", "Investigation")] = 2
+    sheet.ratings[("skills", "Melee")] = 1
+    worked = work_out(sheet, {})
+    found = {p.key: p for p in pools(sheet, worked.effects, worked.hurts, worked.switches)}
+    assert found["skill:Investigation"].notes == ["+5 wild card on mundane uses (Eyes of Chaos)"]
+    assert "+5 when checking for an exceptional success (Vigor)" in found["attack:Melee"].notes
+    assert (
+        "+5 when checking whether the attacker's success is exceptional (Swiftness)"
+        in found["dodge"].notes
+    )
 
 
 def test_frenzy_counts_mental_and_what_changes_it(troupe: Troupe) -> None:
@@ -779,6 +939,8 @@ def test_every_discipline_has_notes_for_each_dot() -> None:
     for name in disciplines:
         assert [p["level"] for p in book.powers.get(name, [])] == [1, 2, 3, 4, 5], name
     known = ("initiative", "dodge", "attack", "defense", "discipline", "skill", "frenzy", "all")
+    # Every test pool but the defences (core p. 48): Intolerance's (core p. 263, #1249).
+    known += (ALL_BUT_DEFENCE,)
     entries = [e for d in book.disciplines.values() for e in d.get("pools", [])] + [
         e for ps in book.powers.values() for p in ps for e in p.get("pools", [])
     ]
@@ -1250,6 +1412,11 @@ def test_every_when_in_the_powers_names_a_switch_and_every_switch_a_page() -> No
             # Whom a bonus holds against shows only while its switch is on (issue #613).
             if "against" in x:
                 assert when in book.switch_keys, e["name"]
+            # A swap names attributes or skills, and `unless` a switch (issue #1249).
+            if "unless" in x:
+                assert x["unless"] in book.switch_keys and "swap" in x, e["name"]
+            for usual, other in x.get("swap", {}).items():
+                assert (usual in ATTRIBUTES) == (other in ATTRIBUTES), (e["name"], usual, other)
             for q in x.get("qualities", []):
                 assert q["name"] and q["play"] and q["page"] > 0, e["name"]
         for n in e.get("notes", []):

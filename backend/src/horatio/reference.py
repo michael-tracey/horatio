@@ -23,7 +23,11 @@ pool to use in its place (Rockheart's Physical + Survival), or add what the Play
 View's trackers hold (Rampart of Faith's Morality minus Beast traits), which the
 page counts (issue #602). One a switch holds only against someone (Killer
 Instincts' hunted target, issue #613) is a variant the page shows while the switch
-is on, with the equipment qualities it gives, rather than part of the total.
+is on, with the equipment qualities it gives, rather than part of the total. An
+entry with `swap` lets the character test with other traits in place of the pool's
+(Displacement Aura's Mental + Stealth for Dodge, issue #1249): the pool counts the
+higher of each, and `swaps` lets the Play View count them again with the switches
+on, the usual ones while its `unless` switch is on.
 
 Each attack pool also carries the damage a hit does (issue #190): the base for its
 type (core p. 279) plus what the sheet's powers add through `damage` entries in the
@@ -208,10 +212,25 @@ class PoolVariant(BaseModel):
     qualities: list[VariantQuality] = []
 
 
+class PoolSwap(BaseModel):
+    """Another trait the character may test with in place of one of a pool's parts
+    (issue #1249: Displacement Aura's Mental for Physical and Stealth for Dodge,
+    Vol. 2 Issue 1 p. 63). The Play View counts whichever is higher with the switches
+    on, and the usual one while the `unless` switch is on (Grappled)."""
+
+    # Which of the pool's parts, from 0.
+    part: int
+    usual: PoolPart
+    # "Mental (Displacement Aura)".
+    other: PoolPart
+    unless: str | None = None
+
+
 class TestPool(BaseModel):
     key: str
     name: str
     group: str
+    # A part with a swap is the higher of the two, with nothing switched on.
     parts: list[PoolPart]
     total: int
     # What it is tested against, for an attack: "Mental + Willpower".
@@ -229,6 +248,8 @@ class TestPool(BaseModel):
     # challenge in words where it has no pool of its own (Scourge of Arikel).
     switch: str | None = None
     challenge: str | None = None
+    # Traits the character may test with in place of its parts (issue #1249).
+    swaps: list[PoolSwap] = []
 
 
 class Cost(BaseModel):
@@ -781,6 +802,11 @@ class Effect:
     difficulty: int = 0
     # A clan weakness's (issue #1197): its frenzy notes go in the Frenzy panel.
     weakness: bool = False
+    # Traits the character may test with in place of the pool's (issue #1249): each
+    # the trait it stands in for and the part it makes, "Mental (Displacement Aura)".
+    swap: tuple[tuple[str, PoolPart], ...] = ()
+    # A switch that rules the swap out while it is on (Grappled).
+    unless: str | None = None
 
 
 @dataclass
@@ -990,6 +1016,23 @@ def _alternative(spec: str | None, sheet: Sheet) -> tuple[PoolPart, ...]:
     )
 
 
+def _swap(
+    spec: Mapping[str, str] | None, sheet: Sheet, source: str
+) -> tuple[tuple[str, PoolPart], ...]:
+    """The parts a swap makes, from its traits: { Physical = "Mental" } gives
+    ("Physical", Mental (Displacement Aura))."""
+    return tuple(
+        (
+            usual,
+            PoolPart(
+                label=f"{other} ({source})",
+                value=sheet.rating("attributes" if other in ATTRIBUTES else "skills", other),
+            ),
+        )
+        for usual, other in (spec or {}).items()
+    )
+
+
 def _holds(entry: Mapping[str, Any], sheet: Sheet, chosen: Mapping[str, str]) -> bool:
     """Whether an entry holds for this sheet: its focus, and the purchase choice it needs."""
     if "focus" in entry and entry["focus"] not in sheet.focuses:
@@ -1107,6 +1150,8 @@ def _effects(
                     for q in e.get("qualities", [])
                 ),
                 difficulty=e.get("difficulty", 0),
+                swap=_swap(e.get("swap"), sheet, source),
+                unless=e.get("unless"),
             )
         )
     return found
@@ -1267,8 +1312,18 @@ def _pool(
     """A pool from its base parts and the effects that change it: those that
     always hold add to it, those a switch holds are kept for while it is on, and
     those with another `when` become its variants, as does another pool to use
-    in its place."""
+    in its place. A swap puts the higher of a part and the trait it may be tested
+    with in the part's place."""
     parts = list(base)
+    swaps: list[PoolSwap] = []
+    for e in found:
+        if not e.swap or not _applies(e, key):
+            continue
+        for i, part in enumerate(parts):
+            for usual, other in e.swap:
+                if _stands_for(part.label) == usual:
+                    swaps.append(PoolSwap(part=i, usual=part, other=other, unless=e.unless))
+                    parts[i] = other if other.value > part.value else part
     variants: dict[str, list[PoolPart]] = defaultdict(list)
     tracked: dict[str, list[TrackedPart]] = defaultdict(list)
     instead: list[PoolVariant] = []
@@ -1277,7 +1332,7 @@ def _pool(
     switched: list[SwitchedPart] = []
     notes: list[str] = list(extra.pop("notes", []))
     for e in found:
-        if e.pool == "all" or not _applies(e, key) or e.attribute or e.instead_of:
+        if e.pool == "all" or not _applies(e, key) or e.attribute or e.instead_of or e.swap:
             continue
         if e.alternative:
             instead.append(
@@ -1335,8 +1390,16 @@ def _pool(
         ],
         notes=notes,
         switched=switched,
+        swaps=swaps,
         **extra,
     )
+
+
+def _stands_for(label: str) -> str:
+    """The trait a part is counted as: "Physical", "Dodge" for "Awareness (for
+    Dodge)", "Mental" for "Mental (Displacement Aura)"."""
+    name, _, why = label.partition(" (")
+    return why.removeprefix("for ").removesuffix(")") if why.startswith("for ") else name
 
 
 def _when_label(when: str) -> str:
@@ -1488,10 +1551,15 @@ def pools(
         # Another test's attribute is the storyteller's call, so it carries what a
         # switch does to any of them, and the Play View counts the one in use.
         other = pool.group == "Other tests"
+        # The attribute it is made on, and one a swap may use in its place (#1249).
+        made_on = {_stands_for(pool.parts[0].label)} if pool.parts else set[str]()
+        for swap in pool.swaps:
+            if swap.part == 0:
+                made_on |= {_stands_for(swap.usual.label), _stands_for(swap.other.label)}
         for switch in switched:
             for change in switch.attributes:
                 if (other and change.pools is None) or (
-                    pool.parts[0].label == change.attribute and _covers(change.pools, pool.key)
+                    change.attribute in made_on and _covers(change.pools, pool.key)
                 ):
                     pool.switched.append(
                         SwitchedPart(
@@ -1542,6 +1610,10 @@ def _changes(
     """What a switch changes, in words, for its line on the Play View."""
     lines: list[str] = []
     for e in found:
+        if e.unless == switch.key and e.swap:
+            # "Dodge without Displacement Aura" (issue #1249).
+            lines.append(f"{_pool_words(e.pool)} without {e.source}")
+            continue
         if e.when == switch.key and e.against and not e.note:
             # "Against your hunted target: +2 attacks (Accurate), Brutal" (issue #613).
             gives = [q.name for q in e.qualities]
