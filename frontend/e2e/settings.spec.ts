@@ -1010,3 +1010,63 @@ test("the Play View opens as the settings say", async ({ browser }) => {
   await page.getByRole("button", { name: "Spend Willpower", exact: true }).last().click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("on a phone whose browser refuses the wake lock, or lets it go and refuses it again, the switch says it can't keep the screen on (#1296)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only: a computer has no switch");
+  const { page } = await person(browser, "wakeless-player");
+  // A stand-in wake lock the test refuses, or lets go of, at will.
+  await page.context().addInitScript(() => {
+    class Lock extends EventTarget {
+      released = false;
+      async release() {
+        this.released = true;
+        this.dispatchEvent(new Event("release"));
+      }
+    }
+    const w = window as unknown as { refuseLock: boolean; locks: Lock[] };
+    w.refuseLock = false;
+    w.locks = [];
+    const request = async () => {
+      if (w.refuseLock) throw new DOMException("Battery saver", "NotAllowedError");
+      const lock = new Lock();
+      w.locks.push(lock);
+      return lock;
+    };
+    Object.defineProperty(navigator, "wakeLock", { value: { request }, configurable: true });
+  });
+  type Stand = { refuseLock: boolean; locks: { release: () => Promise<void> }[] };
+  await page.getByLabel("Name").fill("Ottavia");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("heading", { name: "Concept" })).toBeVisible();
+  const characterId = new URL(page.url()).pathname.split("/")[2]!;
+
+  await page.goto(`/play/characters/${characterId}`);
+  const awake = page.getByRole("button", { name: "Keep the screen on" });
+  const asked = () => page.evaluate(() => (window as unknown as Stand).locks.length);
+  await expect(awake).toHaveText("Screen on");
+  await expect.poll(asked).toBe(1);
+
+  // Let go while the page stays shown: asked for again at once, and held.
+  await page.evaluate(() => (window as unknown as Stand).locks[0]!.release());
+  await expect.poll(asked).toBe(2);
+  await expect(awake).toHaveText("Screen on");
+
+  // Let go again, and refused this time: the switch stays on, and says the screen can't be kept on.
+  await page.evaluate(() => {
+    const w = window as unknown as Stand;
+    w.refuseLock = true;
+    return w.locks[1]!.release();
+  });
+  await expect(awake).toHaveText("Can't keep screen on");
+  await expect(awake).toHaveAttribute("aria-pressed", "true");
+
+  // Refused from the start, as with battery saver on: switched off and on again, it says so too.
+  await page.reload();
+  await expect(awake).toHaveText("Screen on");
+  await page.evaluate(() => void ((window as unknown as Stand).refuseLock = true));
+  await awake.click();
+  await expect(awake).toHaveAttribute("aria-pressed", "false");
+  await awake.click();
+  await expect(awake).toHaveText("Can't keep screen on");
+  await page.screenshot(shots("play-wake-lock-refused"));
+});

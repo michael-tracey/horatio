@@ -27,11 +27,14 @@ export type TroupeTabCounts = {
  * the characters, a game night, the court, between games, and setting up. A tab sits
  * in the same group whoever is looking, but for House rules (#782); each sees only
  * the tabs they may open, and a group with none is left out. Each tab's address is
- * its name (#1048); the old ones go to the new (`TroupePage`).
+ * its name (#1048); the old ones go to the new (`TroupePage`). The `custodian`, with
+ * custodian access on or off, reads the Settings and House rules of a troupe that isn't
+ * archived as its running staff do (#1320).
  */
-export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abilities>, counts: TroupeTabCounts = {}): TabGroup[] {
+export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abilities>, counts: TroupeTabCounts = {}, custodian = false): TabGroup[] {
   const base = `/troupes/${t.id}`;
   const live = !t.archived;
+  const settings = can.running || (custodian && live);
   const bonds = (t.blood_bonds ?? "off") !== "off";
   const houseRules = { to: `${base}/house-rules`, label: "House rules" };
   return [
@@ -53,7 +56,7 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         ...(can.running || (t.whos_who && t.chronicle_players) ? [{ to: `${base}/chronicle`, label: "Chronicle" }] : []),
         // The one tab read and edited in the same place (#782): players and narrators read it here,
         // running staff find it under Setting up, where they change it.
-        ...(!can.running ? [houseRules] : []),
+        ...(!settings ? [houseRules] : []),
         ...(can.staff ? [{ to: `${base}/staff`, label: "Staff" }] : []),
       ],
     },
@@ -110,8 +113,8 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
       // Set once a season or so.
       label: "Setting up",
       tabs: [
-        ...(can.running ? [{ to: `${base}/settings`, label: "Settings" }] : []),
-        ...(can.running ? [houseRules] : []),
+        ...(settings ? [{ to: `${base}/settings`, label: "Settings" }] : []),
+        ...(settings ? [houseRules] : []),
         ...(can.running ? [{ to: `${base}/specialisations`, label: "Specialisations" }] : []),
         ...(can.running ? [{ to: `${base}/connectors`, label: "Connectors" }] : []),
         ...(can.running ? [{ to: `${base}/export-and-import`, label: "Export and import" }] : []),

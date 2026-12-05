@@ -14,14 +14,14 @@ import { newPlayersText } from "./troupe/profile";
 import { roleLabel } from "./troupe/roles";
 import { excerpt, matches, ownFirst, SEARCH_FROM } from "./troupeList";
 import { requestStatus } from "./troupeRequests";
-import { useCustodianOn } from "../custodianAccess";
+import { useCustodian } from "../custodianAccess";
 
 export function TroupesPage() {
-  const custodianOn = useCustodianOn();
+  const custodian = useCustodian();
   // A key of its own, so the page asks afresh as it opens: the list another page
   // asked for earlier can still be on its way, and lacks a troupe made since.
   const troupes = useQuery({ queryKey: ["troupes", "page"], queryFn: () => unwrap(api.GET("/api/troupes")) });
-  const suspended = useSuspendedIds(custodianOn);
+  const suspended = useSuspendedIds(custodian);
   const [query, setQuery] = useState("");
   const all = ownFirst(troupes.data ?? []);
   const shown = all.filter((t) => matches(t, query));
@@ -71,7 +71,7 @@ export function TroupesPage() {
   return (
     <>
       <PageTitle subtitle="Troupes run games and downtimes. Your characters join them from their own pages.">Troupes</PageTitle>
-      {custodianOn ? (
+      {custodian ? (
         <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
           {list}
           <NewTroupePointer />

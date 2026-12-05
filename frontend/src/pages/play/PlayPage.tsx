@@ -429,9 +429,9 @@ export function AwakeSwitch({ awake }: { awake: KeepAwake }) {
         awake.on ? "border-gold/60 bg-gold/10 text-gold" : "border-ash text-mist",
       )}
     >
-      <PhoneIcon on={awake.on && can} />
-      {/* Switched on in a browser that can't keep the screen on, it says so. */}
-      <span className={cx(!awake.on && "line-through")}>{awake.on && !can ? "Can't keep screen on" : "Screen on"}</span>
+      <PhoneIcon on={awake.on && can && !awake.refused} />
+      {/* Switched on in a browser that can't keep the screen on, or that refuses or lets go of the lock (#1296), it says so. */}
+      <span className={cx(!awake.on && "line-through")}>{awake.on && (!can || awake.refused) ? "Can't keep screen on" : "Screen on"}</span>
     </button>
   );
 }

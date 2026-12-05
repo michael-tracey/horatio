@@ -35,7 +35,7 @@ from horatio.models import (
     TroupeStaff,
     XpRangeEntry,
 )
-from horatio.permissions import TroupeAction, require_custodian
+from horatio.permissions import TroupeAction, require_custodian_upkeep
 from horatio.rules.splats import SPLATS
 from horatio.troupe_settings_share import column_default
 
@@ -129,7 +129,7 @@ def staff_count(db: DbSession, troupe: Troupe) -> int:
 @router.get("/troupes/{troupe_id}/setup")
 def troupe_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SetupOut:
     """What a new lead sets up first, for the troupe's running staff."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     rules = house_rule_counts(db, troupe)
     return SetupOut(
         described=bool(troupe.description.strip()),
@@ -250,7 +250,7 @@ def inviting(db: DbSession, troupe: Troupe) -> bool:
 @router.get("/site/getting-ready", tags=["site"])
 def read_getting_ready_site(db: DbSession, user: CurrentUser) -> GettingReadySiteOut:
     """How long Invite players stays on every troupe's list, for the custodian."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return GettingReadySiteOut(invite_players_days=invite_players_days(db))
 
 
@@ -259,7 +259,7 @@ def change_getting_ready_site(
     body: GettingReadySiteIn, db: DbSession, user: CurrentUser
 ) -> GettingReadySiteOut:
     """The custodian chooses after how many days Invite players leaves every troupe's list."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     days = body.invite_players_days
     if not 1 <= days <= MAX_INVITE_PLAYERS_DAYS:
         raise HTTPException(
@@ -324,7 +324,7 @@ def getting_ready(db: DbSession, troupe: Troupe) -> GettingReadyOut:
 @router.get("/troupes/{troupe_id}/getting-ready")
 def read_getting_ready(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> GettingReadyOut:
     """The steps of getting the troupe ready, for its running staff."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return getting_ready(db, troupe)
 
 

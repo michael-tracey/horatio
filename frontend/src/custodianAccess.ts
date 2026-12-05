@@ -23,3 +23,10 @@ export function useCustodianOn(): boolean {
   const access = useCustodianAccess();
   return !!me.data?.is_custodian && !!access.data?.on;
 }
+
+/** Whether the signed-in person is the custodian, custodian access on or off: for the
+ * site's upkeep, which needs no switching on as it gives no edge as a player (#1320).
+ * Never whoever the custodian views Horatio as. */
+export function useCustodian(): boolean {
+  return !!useMe().data?.is_custodian;
+}

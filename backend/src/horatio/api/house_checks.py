@@ -169,7 +169,7 @@ def checks_of(db: DbSession, troupe: Troupe) -> list[OwnCheckOut]:
 
 @router.get("")
 def list_own_checks(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[OwnCheckOut]:
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return checks_of(db, troupe)
 
 
