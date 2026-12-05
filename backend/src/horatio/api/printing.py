@@ -18,7 +18,6 @@ from horatio import (
     pictures,
     play,
     reference,
-    retainers,
     sect_status,
     sheets,
     titles,
@@ -255,7 +254,7 @@ def print_sheet(db: Session, character: Character, troupe_id: uuid.UUID | None) 
         domitor=domitor.name if domitor else None,
         traits=traits,
         status=printed_status(db, character, troupe),
-        retainers=listed(db, retainers.read(db, character), None),
+        retainers=listed(db, character, None),
         identities=identities_out(db, character),
         pools=reference.reference(
             sheets.sheet_rows(db, character),

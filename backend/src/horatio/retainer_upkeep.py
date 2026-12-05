@@ -173,8 +173,7 @@ def label(listed: retainers.Listed) -> str:
 
 
 def troupe_of(db: Session, character: Character) -> Troupe | None:
-    troupe_id = character.home_troupe_id or character.owner_troupe_id
-    return db.get(Troupe, troupe_id) if troupe_id else None
+    return troupe_zones.home_of(db, character)
 
 
 def kept_row(db: Session, character: Character, listed: retainers.Listed) -> Retainer | None:
@@ -346,8 +345,8 @@ def begin(db: Session, character: Character, actor: User, game: PlayGame, *, at:
         available[pool] = max(0, available[pool] - amount)
         taken.append({"pool": pool, "amount": amount, "per": "downtime"})
     if due and upkeep is not None and upkeep.pool in available:
-        # The day as the server has it, as for when a lost Retainer's dots are back.
-        today = date.today()
+        # The home troupe's day, as for when a lost Retainer's dots are back.
+        today = retainers.today(db, character)
         judged = judge(retainers.read(db, character), upkeep, available[upkeep.pool], today)
         if judged.paid:
             facts = {"per": upkeep.per, "retainers": judged.paid}
@@ -376,7 +375,6 @@ def cycle_closed(db: Session, staff: User, cycle: DowntimeCycle) -> None:
     charges = upkeep is not None and upkeep.per == "month" and upkeep.month_at == "downtime"
     if not charges and not rules.growth:
         return
-    today = date.today()
     closed = cycle.closed_at or datetime.now(UTC)
     month = troupe_zones.rule_day(troupe, closed).replace(day=1)
     ids = db.scalars(
@@ -391,6 +389,7 @@ def cycle_closed(db: Session, staff: User, cycle: DowntimeCycle) -> None:
         listed = retainers.read(db, character)
         if not listed:
             continue
+        today = retainers.today(db, character, closed)
         if charges and upkeep is not None:
             charge(db, staff, cycle, character, listed, upkeep, month, today)
         if rules.growth:

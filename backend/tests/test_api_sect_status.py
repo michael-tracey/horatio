@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import sect_status
+from horatio import sect_status, troupe_zones
 from horatio.models import (
     AuditEvent,
     Boon,
@@ -30,6 +30,7 @@ from horatio.models import Troupe as TroupeRecord
 from horatio.renames import add_months
 from horatio.sheets import apply_grants
 from tests.api_helpers import Person, Troupe, backstory_optional, new_character, sign_up
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 
 @pytest.fixture
@@ -1035,6 +1036,45 @@ def test_a_second_warned_adds_the_same_again(troupe: Troupe) -> None:
     assert [(e["games_left"], e["not_before"]) for e in endings] == [
         (4, month_on(today, 2).isoformat())
     ] * 2
+
+
+@pytest.mark.parametrize(
+    ("zone", "given_on", "not_before"),
+    [(None, "2026-11-01", "2026-12-01"), ("America/New_York", "2026-10-31", "2026-11-30")],
+)
+def test_a_status_is_given_and_ends_on_the_home_troupes_day(
+    troupe: Troupe,
+    monkeypatch: pytest.MonkeyPatch,
+    zone: str | None,
+    given_on: str,
+    not_before: str,
+) -> None:
+    """Given at 11 pm on 31 October, Warned is given on the 31st in a New York troupe
+    (#1226) and its month is up on 30 November there; with no zone, in UTC, on 1 November
+    and 1 December. A Commander's suppression, given then, counts its month the same."""
+    agnes = member(troupe)
+    if zone:
+        in_new_york(troupe)
+    monkeypatch.setattr(troupe_zones, "now", lambda: LATE_ON_THE_31ST)
+    assert add(troupe.storyteller, agnes, "Warned", reason="Fed in Elysium").status_code == 200
+    suppressed = troupe.storyteller.client.post(
+        f"/characters/{agnes}/status/suppress",
+        json={"kind": "commander", "reason": "Defied the Prince"},
+    )
+    assert suppressed.status_code == 200, suppressed.text
+
+    [warned] = status(troupe.player, agnes)["held"]
+    assert (warned["given_on"], warned["ending"]["not_before"]) == (given_on, not_before)
+    assert suppressed.json()["suppressed"][0]["ending"]["not_before"] == not_before
+
+    # Its games played, it goes as its last day begins on the troupe's clock: 5 am UTC
+    # on 30 November in New York, with the clocks gone back.
+    play_games(troupe.session, agnes, 2)
+    last_day = datetime.fromisoformat(not_before).replace(tzinfo=UTC)
+    monkeypatch.setattr(troupe_zones, "now", lambda: last_day + timedelta(hours=3, minutes=30))
+    assert len(status(troupe.player, agnes)["held"]) == (1 if zone else 0)
+    monkeypatch.setattr(troupe_zones, "now", lambda: last_day + timedelta(hours=5, minutes=30))
+    assert status(troupe.player, agnes)["held"] == []
 
 
 def test_the_patrons_player_takes_off_the_negative_status_they_gave(

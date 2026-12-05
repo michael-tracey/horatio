@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import downtime_effects
 from horatio.models import HeldStatus
 from horatio.rules.model import AllowanceRuleData
 from horatio.rules.store import add_house_allowance_rule
@@ -40,6 +41,7 @@ from tests.test_api_play import send, tap
 from tests.test_api_play_status import entry, undo, view
 from tests.test_api_quests import give
 from tests.test_api_sect_status import add, held_id, member
+from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 pytestmark = pytest.mark.usefixtures("without_bank")
 
@@ -484,3 +486,25 @@ def test_overtaxed_resources_recover_in_half_the_time_with_three_actions(
     )
     assert answered.changes()[0]["changes"][0]["games_left"] == 6
     assert datetime.now(UTC) < starts + full
+
+
+@pytest.mark.parametrize(
+    ("zone", "ends_at"),
+    [(None, "2027-02-01T03:00:00+00:00"), ("America/New_York", "2027-02-01T04:00:00+00:00")],
+)
+def test_overtaxed_resources_three_months_are_the_troupes(
+    answered: Answered, monkeypatch: pytest.MonkeyPatch, zone: str | None, ends_at: str
+) -> None:
+    """Overtaxed at 11 pm on 31 October, Resources are back after 11 pm on 31 January in
+    a New York troupe (#1226), the same time on its clock, after the clocks go back; with
+    no zone, three months on in UTC."""
+    troupe, agnes = answered.troupe, answered.agnes
+    give(troupe.session, agnes, "backgrounds", "Resources", 3)
+    if zone:
+        in_new_york(troupe)
+    monkeypatch.setattr(downtime_effects, "now", lambda: LATE_ON_THE_31ST)
+
+    assert answered.apply("Paint and sell a portrait", "overtaxed").status_code == 200
+
+    [overtaxed] = answered.changes()[0]["changes"]
+    assert datetime.fromisoformat(overtaxed["ends_at"]) == datetime.fromisoformat(ends_at)

@@ -1,6 +1,7 @@
 """Rule days and months on the troupe's clock (#1215): a New York troupe at 11 pm on the
 last day of a month is still in that month, while UTC is already in the next. A troupe
-with no time zone of its own counts them in UTC, as it always did."""
+with no time zone of its own counts them in UTC, as it always did. The days that are
+records (#1226) are tested with each record; `in_new_york` moves a test's troupe."""
 
 from datetime import UTC, date, datetime
 
@@ -9,9 +10,18 @@ from fastapi import HTTPException
 
 from horatio import bonds, influence_effects, troupe_zones
 from horatio.models import Troupe
+from tests import api_helpers
 
 # 11 pm on 31 October in New York (EDT), 3 am on 1 November in UTC.
 LATE_ON_THE_31ST = datetime(2026, 11, 1, 3, 0, tzinfo=UTC)
+
+
+def in_new_york(troupe: api_helpers.Troupe) -> None:
+    """Give the test's troupe New York's time zone."""
+    response = troupe.storyteller.client.patch(
+        f"/troupes/{troupe.id}", json={"time_zone": "America/New_York"}
+    )
+    assert response.status_code == 200, response.text
 
 
 def new_york() -> Troupe:

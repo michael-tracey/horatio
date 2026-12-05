@@ -202,7 +202,7 @@ export const SETTINGS = {
   timeZone: card(
     "timeZone",
     "Time zone",
-    "Where the troupe plays. Games on the schedule are entered in it, the troupe directory's Day takes each game's day in it, and an NPC's item that expires on a date goes once that day is over here. The rules count their days and months in it too: a blood bond's nights, the monthly game XP and Retainer upkeep, and influence months. Left empty, it is the lead storyteller's, and the rules count in UTC.",
+    "Where the troupe plays. Games on the schedule are entered in it, the troupe directory's Day takes each game's day in it, and an NPC's item that expires on a date goes once that day is over here. The rules count their days and months in it too: a blood bond's nights, the monthly game XP and Retainer upkeep, a lost Retainer's return, how long status and influence last, and the day a record such as an XP line is dated. Left empty, it is the lead storyteller's, and the rules count in UTC.",
     "time-zone",
   ),
 
