@@ -229,6 +229,49 @@ test("the top bar is one line, on a phone too: the bell and a menu that holds th
   await page.screenshot(shots("top-bar"));
 });
 
+test("the header's mark: the bare skull, its flames lit when pointed at, still going home when clicked (#1232)", async ({ browser }) => {
+  const { page } = await person(browser, "mark-lighter");
+  await page.goto("/troupes");
+  const banner = page.getByRole("banner");
+  const home = banner.getByRole("link", { name: "Horatio", exact: true });
+  const mark = home.locator(".header-mark");
+  const fire = mark.locator(".mark-fire");
+  await expect(mark).toHaveAttribute("data-mark", "rest");
+  await expect(fire).toHaveCSS("opacity", "0");
+  // Where the name and the bar are at rest: lighting the flames moves neither.
+  const at = async () => ({ name: (await home.boundingBox())!, bar: (await banner.boundingBox())! });
+  const before = await at();
+  const phone = (page.viewportSize()?.width ?? 1280) < 1024;
+  if (!phone) {
+    // A mouse over it: the flames catch, and die down as it leaves.
+    await home.hover();
+    await expect(mark).toHaveAttribute("data-mark", "lit");
+    await expect(fire).toHaveCSS("opacity", "1");
+    expect(await at()).toEqual(before);
+    await page.mouse.move(600, 400);
+    await expect(mark).toHaveAttribute("data-mark", "rest");
+    await home.click();
+  } else {
+    // A tap lights them for a moment as it goes home.
+    await home.tap();
+    await expect(mark).toHaveAttribute("data-mark", "lit");
+    await expect(mark).toHaveAttribute("data-mark", "rest");
+  }
+  await expect(page).toHaveURL(/\/characters$/);
+
+  // Reduce motion: the flames are there at once, standing still.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  // Reached with the keyboard: on to the next control and back.
+  await home.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(home).toBeFocused();
+  await expect(mark).toHaveAttribute("data-mark", "lit");
+  await expect(fire).toHaveCSS("animation-name", "none");
+  await expect(fire).toHaveCSS("opacity", "1");
+  await expect(mark.locator(".mark-flames")).toHaveCSS("animation-name", "none");
+});
+
 test("a bell line naming a player wraps, its name opens their profile and the rest the task (#1131)", async ({ browser }) => {
   const { page } = await person(browser, "bellname-teacher");
   const pupil = await person(browser, "bellname-pupil-player");
