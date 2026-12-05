@@ -1223,7 +1223,8 @@ def died(
     sire_name: str,
     note: str,
 ) -> Embrace:
-    """The character died in the attempted Embrace: retired, with a note in its log."""
+    """The character died in the attempted Embrace: retired, with a note in its log,
+    giving up its titles."""
     refused = can_embrace(db, character)
     if refused is not None:
         raise conflict(refused)
@@ -1244,9 +1245,11 @@ def died(
     character.left_reason = "final_death"
     character.left_listed = True
     db.flush()
-    # Its bonds end, or fade where it was the regnant (#662).
-    from horatio import bonds  # imports horatio.sheets, which imports this module
+    # It gives up every title it holds, as retiring does (#1290); its bonds end, or
+    # fade where it was the regnant (#662).
+    from horatio import bonds, titles  # import horatio.sheets, which imports this module
 
+    titles.give_up_on_retiring(db, staff, character)
     bonds.final_death(db, staff, character)
     audit.record(
         db,
