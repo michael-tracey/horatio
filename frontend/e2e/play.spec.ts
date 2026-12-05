@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, settingsPart } from "./support";
 
 /** The Play View at a game: blood, feeding, the Beast and derangements. */
@@ -492,6 +492,64 @@ test("at a game, the Play View tracks blood and uses, offline too, and the story
   await expect(strip).toHaveCount(0);
   await expect(p.getByText("Undid: Celerity on")).toBeVisible();
   await expect(p.getByText("Undid: Blood 8 → 7")).toHaveCount(2);
+});
+
+test("on a narrow phone the Play View's back link keeps the character's whole name, with taps waiting too (#1256)", async ({ browser }) => {
+  const custodian = await person(browser, "backlink-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "backlink-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Long Names ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+  const name = "Ottaviano Montefeltro della Rovere";
+  const npc = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name, wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const id = (await npc.json()).id;
+
+  await p.goto(`/play/characters/${id}`);
+  const bar = p.locator("header").first();
+  const back = bar.getByRole("link", { name: `← ${name}` });
+  const undo = bar.getByRole("button", { name: "Undo", exact: true });
+  await expect(back).toBeVisible();
+  const box = async (l: Locator) => (await l.boundingBox())!;
+  // The name is all there, not cut short with "…".
+  const whole = () => back.locator("span").evaluate((e) => e.scrollWidth <= e.clientWidth);
+  if (test.info().project.name !== "phone") {
+    // A computer's top bar is one line, as before.
+    expect(await whole()).toBe(true);
+    const middle = async (l: Locator) => (await box(l)).y + (await box(l)).height / 2;
+    expect(Math.abs((await middle(back)) - (await middle(undo)))).toBeLessThan(2);
+    return;
+  }
+  const screenOn = bar.getByRole("button", { name: "Keep the screen on" });
+  for (const width of [375, 360]) {
+    await p.setViewportSize({ width, height: 667 });
+    for (const waiting of [false, true]) {
+      if (waiting) {
+        // No signal and two taps waiting: the pill at its widest, with the sheet's time under it.
+        await p.context().setOffline(true);
+        await p.getByRole("button", { name: "Spend Willpower", exact: true }).click();
+        await p.getByRole("button", { name: "Restore Willpower", exact: true }).click();
+        await expect(p.getByRole("status")).toContainText("Offline, 2 taps waiting");
+        await expect(bar.getByText(/^Your sheet as of /)).toBeVisible();
+      }
+      // The name has the line to itself, over the controls, and nothing is wider than the phone.
+      const at = `${width}px, ${waiting ? "taps waiting" : "saved"}`;
+      expect(await whole(), at).toBe(true);
+      expect((await box(back)).y + (await box(back)).height, at).toBeLessThanOrEqual((await box(undo)).y);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth), at).toBeLessThanOrEqual(width);
+      // Undo and the switch keep their 40px tap targets.
+      expect((await box(undo)).height, at).toBeGreaterThanOrEqual(40);
+      expect((await box(screenOn)).height, at).toBeGreaterThanOrEqual(40);
+      if (waiting) {
+        await p.screenshot(shots(`play-back-link-${width}`));
+        await p.context().setOffline(false);
+        await expect(p.getByRole("status")).toHaveText("Saved");
+      }
+    }
+  }
 });
 
 test("Use on an elder power whose player chooses how much to spend: Promises Like Steel's 1 to 3 Blood (#824)", async ({ browser }) => {
