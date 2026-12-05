@@ -2465,6 +2465,62 @@ test("a player brings a character they have to a troupe from its page, and is to
   await expect(p.getByRole("link", { name: `Build a new character for ${troupeName}` })).toHaveCount(0);
 });
 
+test("a troupe chosen and changed before its preview answers: the late answer never shows under the troupe chosen next, nor brings the form back with none chosen (#1295)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "desktop only: the same form on a phone");
+  const custodian = await person(browser, "latepreview-cu");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "latepreview-le");
+  const player = await person(browser, "latepreview-pl");
+  const names = [`Court of Slow Answers ${run}`, `Court of Quick Answers ${run}`];
+  const ids: string[] = [];
+  for (const name of names) {
+    const made = await custodian.page.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name, lead_handle: lead.handle } });
+    expect(made.status(), await made.text()).toBe(201);
+    ids.push((await made.json()).id);
+  }
+  const p = player.page;
+  const id = await builtVampire(p, "Belisaria", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  // The slow troupe's two previews are held until let go, its XP floor marked 987 to tell whose answer shows.
+  const held: (() => void)[] = [];
+  let answered = 0;
+  await p.route("**/api/characters/*/home-troupe/*preview", async (route) => {
+    if ((route.request().postDataJSON() as { troupe_id: string }).troupe_id !== ids[0]) return route.continue();
+    const response = await route.fetch();
+    await new Promise<void>((resolve) => held.push(resolve));
+    if (route.request().url().endsWith("xp-preview")) await route.fulfill({ response, json: { ...(await response.json()), floor: 987 } });
+    else await route.fulfill({ response });
+    answered += 1;
+  });
+  const letGo = async (total: number) => {
+    await expect.poll(() => held.length).toBe(2);
+    for (const go of held.splice(0)) go();
+    await expect.poll(() => answered).toBe(total);
+    await p.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  };
+
+  await p.goto(`/characters/${id}/troupes`);
+  const troupe = p.getByLabel("Troupe", { exact: true });
+  const home = p.locator("section").filter({ has: p.getByRole("heading", { name: "Home troupe" }) });
+  await troupe.selectOption({ label: names[0]! });
+  await troupe.selectOption({ label: names[1]! });
+  await expect(home.getByText(/This troupe's XP floor is/)).toBeVisible();
+  await letGo(2);
+  await expect(troupe).toHaveValue(ids[1]!);
+  await expect(home.getByText(/This troupe's XP floor is/)).toBeVisible();
+  await expect(home.getByText(/XP floor is 987/)).toHaveCount(0);
+
+  // Chosen, then back to "Choose…": the late answer brings no form to ask with.
+  await troupe.selectOption({ label: names[0]! });
+  await troupe.selectOption("");
+  await letGo(4);
+  await expect(home.getByRole("button", { name: "Ask to join as home troupe" })).toHaveCount(0);
+  await expect(home.getByText(/XP floor is/)).toHaveCount(0);
+});
+
 test("staff see the characters being built to their rules, read a sheet, and one leaves the list for Approvals once its player asks to join (#774)", async ({ browser }) => {
   const custodian = await person(browser, "beingbuilt-cust");
   makeCustodian(custodian.email);

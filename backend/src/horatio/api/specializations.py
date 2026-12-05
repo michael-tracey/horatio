@@ -193,7 +193,7 @@ def languages_out(db: DbSession, troupe_id: uuid.UUID) -> LanguagesOut:
 @router.get("/troupes/{troupe_id}/languages")
 def read_languages(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> LanguagesOut:
     """How many languages Linguistics gives in the troupe, and who holds more."""
-    staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return languages_out(db, troupe_id)
 
 

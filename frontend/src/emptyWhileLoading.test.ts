@@ -27,6 +27,7 @@ const CHECKED: Record<string, number> = {
   "pages/nominations/NominationsAbout.tsx": 1, // nothing shown for none
   "pages/play/OnOthers.tsx": 1, // "No one else" only once answered
   "pages/play/Others.tsx": 1, // "No one" only once answered
+  "pages/play/QuickStock.tsx": 1, // a menu's options
   "pages/rules/RulesPage.tsx": 1, // a menu's options
   "pages/settings/PreferencesPage.tsx": 1, // every tab offered until the troupes are in
   "pages/troupe/BookTraitsSection.tsx": 1, // isLoading first
@@ -40,6 +41,7 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/ProfileEditor.tsx": 1, // a menu's options
   "pages/troupe/QuestPage.tsx": 1, // menus' options
   "pages/troupe/QuestsTab.tsx": 1, // a menu's options
+  "pages/troupe/QuickNpcs.tsx": 1, // nothing shown for none
   "pages/troupe/ResponsesTab.tsx": 1, // menus' options
   "pages/troupe/RosterTab.tsx": 1, // only once the search has answered
   "pages/troupe/SettingStyle.tsx": 1, // a menu's options

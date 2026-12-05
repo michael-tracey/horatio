@@ -11,7 +11,8 @@ class Scene(Record):
     """A named scene a troupe's running staff keep for a game: which of its
     characters are on one page of the Scene view, in order (issue #231). Any of
     them can open it and pin or unpin; its maker or the lead storyteller renames
-    or removes it. Removing one never touches its characters or their play."""
+    or removes it. Removing one never touches its characters or their play, but for
+    the Quick NPCs that go with it (horatio.quick_npcs), which are retired."""
 
     __tablename__ = "scenes"
     __table_args__ = (CheckConstraint("char_length(name) between 1 and 80", name="name_length"),)

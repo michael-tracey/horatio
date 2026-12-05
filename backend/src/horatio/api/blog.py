@@ -24,7 +24,7 @@ from horatio.api.pictures import uploads
 from horatio.api.troupe_profiles import read_upload
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser
 from horatio.models import BlogPost, BlogPostPicture, Troupe, User
-from horatio.permissions import acting_as_custodian, require_custodian
+from horatio.permissions import custodian_upkeep, require_custodian_upkeep
 
 router = APIRouter(prefix="/blog", tags=["blog"])
 
@@ -187,7 +187,7 @@ def seen_article(db: Session, user: User, article_id: uuid.UUID, *, lock: bool =
     """The article, for its author or the custodian; 404 for anyone else, so nobody
     learns what is being written."""
     article = db.get(BlogPost, article_id, with_for_update=lock)
-    if article is None or not (article.author_id == user.id or acting_as_custodian(user)):
+    if article is None or not (article.author_id == user.id or custodian_upkeep(user)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such article.")
     return article
 
@@ -201,7 +201,7 @@ def own_article(db: Session, user: User, article_id: uuid.UUID) -> BlogPost:
 
 
 def custodian_article(db: Session, user: User, article_id: uuid.UUID) -> BlogPost:
-    require_custodian(user)
+    require_custodian_upkeep(user)
     return seen_article(db, user, article_id, lock=True)
 
 
@@ -383,7 +383,7 @@ def list_tags(db: DbSession, user: CurrentUser) -> list[BlogTagOut]:
 def writer(db: DbSession, user: CurrentUser) -> BlogWriterOut:
     troupes = blog.writing_troupes(db, user)
     return BlogWriterOut(
-        can_write=bool(troupes) or acting_as_custodian(user), troupes=troupes_out(db, troupes)
+        can_write=bool(troupes) or custodian_upkeep(user), troupes=troupes_out(db, troupes)
     )
 
 
@@ -603,7 +603,7 @@ def body_picture(picture_id: uuid.UUID, name: str, db: DbSession, user: MaybeUse
     allowed = public or (
         article is not None
         and user is not None
-        and (article.author_id == user.id or acting_as_custodian(user))
+        and (article.author_id == user.id or custodian_upkeep(user))
     )
     root = pictures.upload_dir()
     path = (
@@ -623,7 +623,7 @@ def body_picture(picture_id: uuid.UUID, name: str, db: DbSession, user: MaybeUse
 @router.get("/queue")
 def queue(db: DbSession, user: CurrentUser) -> BlogQueueOut:
     """Custodian › Blog: what waits, then what is published and unpublished."""
-    require_custodian(user)
+    require_custodian_upkeep(user)
     submitted = list(
         db.scalars(
             select(BlogPost).where(

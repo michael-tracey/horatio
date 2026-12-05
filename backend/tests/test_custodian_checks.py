@@ -1,6 +1,7 @@
 """Every check of the custodian's powers goes through horatio.permissions (#1213): a
 custodian has them only with custodian access switched on, which
-`acting_as_custodian` alone asks. Reading `is_custodian` itself says only that an
+`acting_as_custodian` alone asks, but for their upkeep, which `custodian_upkeep`
+alone asks (#1320). Reading `is_custodian` itself says only that an
 account is the custodian's: who may switch it on, who is told of the custodian's
 work, whom no one views as. Each such read is listed here, so a new one, which is
 most likely a check that would let a custodian through with access off, fails until
@@ -14,7 +15,7 @@ import horatio
 
 # Each file that reads `is_custodian`, how many times, and why it isn't a check.
 IDENTITY: dict[str, tuple[int, str]] = {
-    "permissions.py": (6, "acting_as_custodian itself, and its docs"),
+    "permissions.py": (7, "acting_as_custodian and custodian_upkeep themselves, and their docs"),
     "models/people.py": (1, "the column"),
     "custodian.py": (4, "the server command that makes a custodian"),
     "auth/custodian_access.py": (2, "only a custodian has access on, and while they are one"),

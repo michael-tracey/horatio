@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, DifferenceOut, XpStandingOut } from "../../api/types";
@@ -209,11 +209,15 @@ function HomeTroupe({
   const backstory = homeBackstory(character, troupes.find((t) => t.id === troupeId), backstoryStanding.data);
   const key = (d: DifferenceOut) => `${d.difference === "creation_differs"}/${d.category}/${d.name}/${d.detail}`;
 
+  // The troupe chosen now: a preview that answers after another is chosen is not shown,
+  // or the request would go out on the other troupe's terms (#1295).
+  const chosen = useRef(troupeId);
   const preview = useAction(async (troupe_id: string) => {
     const [found, xp] = await Promise.all([
       unwrap(api.POST("/api/characters/{character_id}/home-troupe/preview", { ...path, body: { troupe_id } })),
       unwrap(api.POST("/api/characters/{character_id}/home-troupe/xp-preview", { ...path, body: { troupe_id } })),
     ]);
+    if (chosen.current !== troupe_id) return;
     setStanding(xp);
     setDifferences(found);
     setSettlements(Object.fromEntries(found.map((d) => [key(d), d.allowed_settlements[0] ?? "keep_price"])));
@@ -263,8 +267,10 @@ function HomeTroupe({
         <Select
           value={troupeId}
           onChange={(e) => {
+            chosen.current = e.target.value;
             setTroupeId(e.target.value);
             setDifferences(null);
+            setStanding(null);
             if (e.target.value) preview.mutate(e.target.value);
           }}
         >

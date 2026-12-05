@@ -157,7 +157,9 @@ function SignedOutLinks({ link }: { link: LinkClass }) {
         to={withNext("/sign-up", next)}
         className={`inline-flex min-h-9 items-center rounded-md px-3 font-medium text-parchment ${ownPrimary ? "border border-ash bg-dusk hover:border-mist" : "bg-blood hover:bg-blood-bright"}`}
       >
-        Create account
+        {/* On the narrowest phones, under 22rem, the short word, so the bar fits (#1297). */}
+        <span className="min-[22rem]:hidden">Sign up</span>
+        <span className="hidden min-[22rem]:inline">Create account</span>
       </Link>
     </nav>
   );

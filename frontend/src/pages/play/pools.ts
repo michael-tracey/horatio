@@ -39,9 +39,21 @@ export function situations(pool: TestPool, modifiers: Modifier[]): { when: strin
   return [...found].map(([when, parts]) => ({ when, parts }));
 }
 
+/**
+ * Whether what a switch changes holds now: its switch is on, or another that gives
+ * the same (the Strength focus from Horrid Form or the full moon, counted once,
+ * #1284), and the switch it needs as well, if any (Celerity, for its +2 Dodge with
+ * the new moon's Dexterity focus, #1286). A view kept on the phone from before has
+ * neither.
+ */
+export function holds(part: { switch: string; others?: string[]; needs?: string | null }, on: readonly string[]): boolean {
+  const given = on.includes(part.switch) || (part.others ?? []).some((o) => on.includes(o));
+  return given && (!part.needs || on.includes(part.needs));
+}
+
 /** What the forms and powers on (issue #200) change in this pool: parts they add, and attribute changes. */
 function switchedOn(pool: TestPool, on: readonly string[]): { adds: SwitchedPart[]; attributes: SwitchedPart[] } {
-  const now = pool.switched.filter((s) => on.includes(s.switch));
+  const now = pool.switched.filter((s) => holds(s, on));
   return { adds: now.filter((s) => !s.attribute && s.value), attributes: now.filter((s) => s.attribute) };
 }
 
@@ -53,7 +65,7 @@ export function traitOf(label: string): string {
 type Part = { label: string; value: number };
 
 /** A part as it counts with the attribute changes on: "Physical (flight form) 3". */
-function changed(p: Part, attributes: SwitchedPart[]): Part {
+export function changed(p: Part, attributes: SwitchedPart[]): Part {
   const changes = attributes.filter((a) => a.attribute === traitOf(p.label));
   if (!changes.length) return p;
   let value = p.value + changes.reduce((sum, a) => sum + a.value, 0);
@@ -140,12 +152,13 @@ export function trackedValue(tracked: Variant["tracked"][number], trackers: Trac
  * A variant as it counts now. One that adds to the pool counts what the pool does
  * with what is on, and what the trackers hold (Rampart of Faith). One used instead
  * (Rockheart's Physical + Survival) is its own parts without Willpower, with the
- * modifiers and powers on that change this pool or its attribute.
+ * modifiers and powers on that change this pool or its attribute, its own attribute
+ * as the switches on change it (Flesh of the Corpse's Physical, #1287).
  */
 export function variantNow(pool: TestPool, v: Variant, willpower: number, modifiers: Modifier[] = [], on: readonly string[] = [], trackers?: Trackers): VariantNow {
   if (v.instead) {
-    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], switched: pool.switched.filter((s) => !s.attribute), swaps: [] };
-    return { when: v.when, parts: v.parts, total: total(alone, willpower, modifiers, on), instead: true };
+    const alone: TestPool = { ...pool, parts: v.parts, total: v.total, adds_willpower: false, willpower_floor: 0, variants: [], swaps: [] };
+    return { when: v.when, parts: partsOn(alone, on).slice(0, v.parts.length), total: total(alone, willpower, modifiers, on), instead: true };
   }
   const tracked = v.tracked.map((t) => ({ label: t.label, value: trackedValue(t, trackers) }));
   const more = tracked.reduce((sum, t) => sum + t.value, 0);
@@ -220,7 +233,7 @@ export type ExtraDamage = { label: string; value: number; exceptional?: number; 
 
 /** What the forms and powers on do to this attack's damage. */
 export function switchedDamage(damage: Damage, on: readonly string[]): ExtraDamage[] {
-  return damage.switched.filter((s) => on.includes(s.switch)).map((s) => ({ label: s.label, value: s.amount, exceptional: s.exceptional, type: s.type }));
+  return damage.switched.filter((s) => holds(s, on)).map((s) => ({ label: s.label, value: s.amount, exceptional: s.exceptional, type: s.type }));
 }
 
 export function damageTotal(damage: Damage, extra: ExtraDamage[] = []): number {
@@ -271,11 +284,15 @@ export const OTHER_TESTS = "Other tests";
  * attribute, so the pool's first part becomes that one. What a form does to it
  * comes with the pool for every attribute, and counts by the part's name: Horrid
  * Form's −3 Mental and Social, or Divine Image's +2 Social to these alone (#1273).
+ * A variant that adds to the pool moves with it (Keeper of a Sacred Text's +5,
+ * #1285); one used instead is a pool of its own, so stays.
  */
 export function withAttribute(pool: TestPool, attribute: string, rating: number): TestPool {
   const [first, ...rest] = pool.parts;
   if (!first || !["Physical", "Social", "Mental"].includes(first.label) || first.label === attribute) return pool;
-  return { ...pool, parts: [{ label: attribute, value: rating }, ...rest], total: pool.total - first.value + rating };
+  const shift = rating - first.value;
+  const variants = pool.variants.map((v) => (v.instead ? v : { ...v, total: v.total + shift }));
+  return { ...pool, parts: [{ label: attribute, value: rating }, ...rest], total: pool.total + shift, variants };
 }
 
 /** The groups with the fight first (Combat, whose attacks and Dodge a scene needs, then Defence), then the rest as they came. */

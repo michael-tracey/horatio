@@ -405,7 +405,8 @@ class CharacterVinculumOut(BaseModel):
     # The ratings it feels, as the reader may know of them: its player's own, and all
     # of them for the running staff of a troupe that keeps them.
     ratings: list[VinculumOut]
-    # For its player: the troupes they can report its Vaulderies to.
+    # For its player: the troupes they can report its Vaulderies to; none for a ghoul or
+    # mortal.
     report_to: list[VaulderieTroupeOut]
     # For its player: the Vaulderies they reported for it that wait, or were declined
     # in the last month.
@@ -439,6 +440,8 @@ def character_vinculum(
             ],
         )
         for t in vinculum.report_troupes(db, user, character)
+        # Only vampires take the Vaulderie (#1292).
+        if bonds.is_vampire(character)
     ]
     reported = (
         [vaulderie_out(db, v) for v in vinculum.reported_by(db, user, character)]

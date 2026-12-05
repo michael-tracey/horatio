@@ -59,7 +59,17 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, backstories, equipment, handles, npc_gifts, npc_picks, npcs
+from horatio import (
+    audit,
+    backstories,
+    equipment,
+    handles,
+    npc_gifts,
+    npc_picks,
+    npcs,
+    quick_npcs,
+    titles,
+)
 from horatio import character_backup as backup
 from horatio.models import (
     Character,
@@ -626,14 +636,18 @@ def fill_npc(
     return found
 
 
-def retire_as_it_was(db: Session, character: Character, document: backup.CharacterDocument) -> None:
-    """A character retired where it came from is retired here, not listed."""
+def retire_as_it_was(
+    db: Session, staff: User, character: Character, document: backup.CharacterDocument
+) -> None:
+    """A character retired where it came from is retired here, not listed. An NPC it
+    replaces gives up the titles it held here, as retiring does (#1290)."""
     if not document.character.retired:
         return
     character.status = "retired"
     character.left_reason = document.character.left_reason
     character.left_listed = False
     db.flush()
+    titles.give_up_on_retiring(db, staff, character)
 
 
 class TroupeImport:
@@ -674,6 +688,7 @@ class TroupeImport:
                 Character.status == "active",
                 (Character.owner_troupe_id == self.troupe.id)
                 | ((Character.home_troupe_id == self.troupe.id) & (Character.kind == "pc")),
+                quick_npcs.listed(),
             )
             .order_by(Character.name, Character.id)
         )
@@ -801,7 +816,7 @@ class TroupeImport:
                 planned.outcome = "held"
             else:
                 planned.outcome = "replaced" if into is not None else "new"
-            retire_as_it_was(self.db, character, document)
+            retire_as_it_was(self.db, self.staff, character, document)
         except HTTPException as error:
             if error.status_code >= 500:
                 raise

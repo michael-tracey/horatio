@@ -184,7 +184,7 @@ def checks_out(db: DbSession, troupe_id: uuid.UUID) -> list[CheckOut]:
 
 @router.get("/checks")
 def list_checks(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[CheckOut]:
-    staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return checks_out(db, troupe_id)
 
 
@@ -415,7 +415,7 @@ def list_costs(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser, splat: str = "vampire"
 ) -> CostsOut:
     """The prices characters of `splat` pay in this troupe."""
-    staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return costs_out(db, troupe_id, house_splat(db, troupe_id, splat))
 
 
@@ -615,7 +615,7 @@ def list_starting(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser, splat: str = "vampire"
 ) -> list[StartingCategoryOut]:
     """What new characters of `splat` start with in this troupe."""
-    staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return starting_out(db, troupe_id, house_splat(db, troupe_id, splat))
 
 
@@ -845,7 +845,7 @@ def list_allowances(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser, splat: str = "vampire"
 ) -> AllowancesOut:
     """The downtime actions characters of `splat` get in this troupe."""
-    staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return allowances_out(db, troupe_id, house_splat(db, troupe_id, splat))
 
 
@@ -1139,7 +1139,7 @@ def read_clan_weaknesses(
     """Each clan whose weakness the books differ on (the Tremere's, Vol. 2, p. 22; the
     Brujah's, Vol. 2, p. 121), with both weaknesses, the one the troupe plays and the
     one it plays until it chooses (horatio.clan_weaknesses)."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return clan_weaknesses_out(db, troupe)
 
 
@@ -1218,7 +1218,7 @@ def clan_rarity_out(db: DbSession, troupe: Troupe) -> ClanRarityOut:
 def read_clan_rarity(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> ClanRarityOut:
     """How rare each clan is in the troupe's setting: the book's for each sect, and
     the troupe's own where it names one (horatio.clan_merits)."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return clan_rarity_out(db, troupe)
 
 
@@ -1300,7 +1300,7 @@ def read_default_bloodlines(
 ) -> DefaultBloodlinesOut:
     """The bloodline each clan plays as by default here: the book's for each sect, and
     the troupe's own where it names one (horatio.clan_merits)."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return default_bloodlines_out(db, troupe)
 
 
@@ -1394,7 +1394,7 @@ def clan_bans_out(db: DbSession, troupe: Troupe) -> ClanBansOut:
 def read_clan_bans(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> ClanBansOut:
     """The clans each sect's status bans on clans name here: the Camarilla's pillar
     clans, its known Caitiff, and the Sabbat's antitribu under a ban."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.READ_SETTINGS)
     return clan_bans_out(db, troupe)
 
 
