@@ -19,11 +19,12 @@ import { attackGlance, bloodNote, defenceGlance, fightFirst, grouped, showing, t
 import { PowersList } from "./Powers";
 import { asShown, switchesShown } from "./lifted";
 import { formsOn, healthMost, onKeys } from "./powers";
-import { PoolRow } from "./ReferenceTabs";
-import { byInitiative, findPins, loadOpen, loadSorted, quickName, saveOpen, saveSorted, toggleOpen, unpin, type Rank, type Section } from "./scene";
+import { FOCUSES, PoolRow } from "./ReferenceTabs";
+import { byInitiative, findPins, loadOpen, loadSorted, quickName, saveOpen, saveSorted, stockRank, toggleOpen, unpin, type Rank, type Section } from "./scene";
 import { QuickStock } from "./QuickStock";
 import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
+import { hasStockPowers, StockPowers } from "./StockPowers";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
 import { usePlay } from "./usePlay";
@@ -33,7 +34,6 @@ import { PhoneIcon } from "./PlayIcons";
 import { useOnline } from "../../offline/connection";
 import { NeedsSignal, ScenesStrip } from "../../offline/KeepScenes";
 import { MotifTags } from "../troupe/MotifTags";
-import { expandPower } from "../troupe/stockNpcs";
 import { abilities } from "../troupe/roles";
 import { useCustodianOn } from "../../custodianAccess";
 import { useTitle } from "../../title";
@@ -238,7 +238,7 @@ export function ScenePage() {
                   const stocked = stock.get(id);
                   return (
                     <li key={id} className="min-w-0">
-                      {stocked ? <StockCard pin={stocked} back={back} onRemove={remove} /> : <SceneCard characterId={id} back={back} onRemove={remove} onRank={ranked} />}
+                      {stocked ? <StockCard pin={stocked} back={back} onRemove={remove} onRank={ranked} /> : <SceneCard characterId={id} back={back} onRemove={remove} onRank={ranked} />}
                     </li>
                   );
                 })}
@@ -549,19 +549,52 @@ function PoolsGlance({ pools, willpower, modifiers, on }: { pools: TestPool[]; w
 }
 
 /**
- * A Stock NPC in the scene (issue #215): its name, kind and rating, its test pool
- * and specializations at a glance, and its kind's resource and health levels to
- * tap. It has the same `usePlay` as its full Play View, the Stock one, so its taps,
- * Undo and log are everyone's. A group of them (#1056) is one card, with a row for
- * each member's resource, health and items, and the stat block they share.
+ * A Stock NPC's initiative and pools, a line each (#1326): its initiative, which is
+ * its test pool by the troupe's ruling (the book gives it none), the test pool, and
+ * the pool for each skill it specialises in.
  */
-function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; back: string; onRemove?: () => void }) {
+function StockGlance({ stats }: { stats: NonNullable<Shown["stock"]>["stats"] }) {
+  return (
+    <div className="flex flex-col gap-0.5 text-sm">
+      <p>
+        <span className="text-gold">Initiative </span>
+        {stats.pool}
+        <span className="text-xs text-mist"> · its test pool, the troupe's ruling for Stock NPCs</span>
+      </p>
+      <p>
+        <span className="text-gold">Test pool </span>
+        {stats.pool} in most challenges
+      </p>
+      {stats.skill_pools.length > 0 && (
+        <p>
+          <span className="text-gold">Specialised </span>
+          {stats.skill_pools.map((p) => `${p.name} ${p.pool}`).join(" · ")}
+        </p>
+      )}
+      <p className="text-xs text-mist">No Willpower: no retests unless it overbids</p>
+    </div>
+  );
+}
+
+/**
+ * A Stock NPC in the scene (issue #215): its name, kind and rating, its initiative
+ * and pools at a glance, its powers to read (#1326), and its kind's resource and
+ * health levels to tap. It has the same `usePlay` as its full Play View, the Stock
+ * one, so its taps, Undo and log are everyone's. A group of them (#1056) is one
+ * card, with a block for each member's resource, health and items, and the stat
+ * block they share.
+ */
+function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][number]; back: string; onRemove?: () => void; onRank: (id: string, rank: Rank | undefined) => void }) {
   const characterId = pin.character_id;
   const { view, shown, tap, sync, accept } = usePlay(characterId);
   const [open, setOpen] = useState(() => loadOpen(characterId));
   useEffect(() => saveOpen(characterId, open), [characterId, open]);
   const toggle = (next: Section) => setOpen((now) => toggleOpen(now, next));
   const stock = shown?.stock;
+  // Its turn order, by the troupe's ruling: its test pool.
+  const pool = stock?.stats.pool;
+  useEffect(() => onRank(characterId, pool === undefined ? undefined : stockRank(pool)), [characterId, pool, onRank]);
+  useEffect(() => () => onRank(characterId, undefined), [characterId, onRank]);
 
   if (!shown || !stock) {
     return (
@@ -584,9 +617,8 @@ function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; ba
   const change = (tracker: string, amount: number, damage?: Damage) => tap({ kind: "change", tracker, amount, damage: damage ?? null });
   const last = latestUndoable(shown.log);
   const name = shown.character_name;
-  const stats = stock.stats;
-  const specializations = [...stats.skill_pools.map((p) => `${p.name} ${p.pool}`), ...stats.powers.map((p) => expandPower(p.name, p.dots))];
   const group = (shown.stock_members ?? []).length > 0;
+  const sections = SECTIONS.filter(([section]) => section === "log" || section === "reset" || (section === "powers" && hasStockPowers(stock)));
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-3" aria-label={name}>
       <header className="flex items-start justify-between gap-2">
@@ -599,6 +631,8 @@ function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; ba
         </div>
         <SyncStatus sync={sync} />
       </header>
+      {/* Above a group's members, which run long on a phone. */}
+      <StockGlance stats={stock.stats} />
       {group ? (
         <StockMembers view={shown} change={change} />
       ) : (
@@ -607,23 +641,12 @@ function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; ba
           <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
         </>
       )}
-      <div className="flex flex-col gap-0.5 text-sm">
-        <p>
-          <span className="text-gold">Test pool </span>
-          {stats.pool} in most challenges
-        </p>
-        <p>
-          <span className="text-gold">Specialisations </span>
-          {specializations.length > 0 ? specializations.join(" · ") : <span className="text-mist">none</span>}
-        </p>
-        <p className="text-xs text-mist">No Willpower: no retests unless it overbids</p>
-      </div>
       {!group && <CarriedItems items={shown.stock_items} />}
       <div className="flex flex-wrap items-center gap-1.5 border-t border-ash pt-2">
         <Button variant="secondary" className="min-h-10 px-3" disabled={!last} aria-label={last ? `Undo ${last.text}` : "Undo"} onClick={() => last && tap({ kind: "undo", undoes: last.id })}>
           Undo
         </Button>
-        {SECTIONS.filter(([section]) => section === "log" || section === "reset").map(([section, label]) => (
+        {sections.map(([section, label]) => (
           <Button key={section} variant="ghost" className="min-h-10 px-3" aria-expanded={open.includes(section)} onClick={() => toggle(section)}>
             {label} {open.includes(section) ? "▴" : "▾"}
           </Button>
@@ -632,6 +655,11 @@ function StockCard({ pin, back, onRemove }: { pin: SceneOut["stock"][number]; ba
           Full view
         </Link>
       </div>
+      {open.includes("powers") && hasStockPowers(stock) && (
+        <div className="max-h-96 overflow-y-auto">
+          <StockPowers stock={stock} splat={shown.splat} />
+        </div>
+      )}
       {open.includes("log") && (
         <div className="max-h-56 overflow-y-auto">
           <LogEntries log={shown.log} />
@@ -658,14 +686,20 @@ function RemoveNeedsSignal({ onRemove }: { onRemove?: () => void }) {
   return onRemove ? null : <p className="text-xs text-mist">Removing needs a connection.</p>;
 }
 
-/** A card's initiative now, with what the Pools tab counts, and the attributes that break a tie. */
+/**
+ * A card's initiative now, with what the Pools tab counts, the attributes that break a
+ * tie, and whether it has a focus in the attribute its initiative comes from, which wins
+ * a tie with a Stock NPC (#1326).
+ */
 function rankOf(reference: PlayReference, shown: Shown, own: Modifier[]): Rank | undefined {
   const initiative = reference.pools.find((p) => p.key === "initiative");
   if (!initiative) return undefined;
   const on = onKeys(shown);
   const counting = [...own, ...equipmentModifiers(shown.equipment, shown.equipped, shown.powers)];
   const rating = (name: string) => reference.traits.find((t) => t.category === "attributes" && t.name === name)?.rating ?? 0;
-  return { initiative: total(initiative, shown.willpower.value, counting, on), mental: rating("Mental"), physical: rating("Physical"), social: rating("Social") };
+  const focuses = FOCUSES[initiative.parts[0]?.label ?? ""];
+  const focus = !!focuses && reference.traits.some((t) => t.category === focuses);
+  return { initiative: total(initiative, shown.willpower.value, counting, on), mental: rating("Mental"), physical: rating("Physical"), social: rating("Social"), focus };
 }
 
 /**
@@ -681,11 +715,11 @@ function SceneCard({ characterId, back, onRemove, onRank }: { characterId: strin
   const modifiers = useModifiers(characterId);
   const named = useClanName();
   const rank = shown && reference ? rankOf(reference, shown, modifiers.modifiers) : undefined;
-  const [initiative, mental, physical, social] = rank ? [rank.initiative, rank.mental, rank.physical, rank.social] : [];
+  const [initiative, mental, physical, social, focus] = rank ? [rank.initiative, rank.mental, rank.physical, rank.social, rank.focus] : [];
   // Its turn order, for the scene to sort by; said again only when it changes.
   useEffect(
-    () => onRank(characterId, initiative === undefined ? undefined : { initiative, mental: mental ?? 0, physical: physical ?? 0, social: social ?? 0 }),
-    [characterId, initiative, mental, physical, social, onRank],
+    () => onRank(characterId, initiative === undefined ? undefined : { initiative, mental: mental ?? 0, physical: physical ?? 0, social: social ?? 0, focus: !!focus }),
+    [characterId, initiative, mental, physical, social, focus, onRank],
   );
   useEffect(() => () => onRank(characterId, undefined), [characterId, onRank]);
   // Which sections are open is kept on this device, per card: it is about one screen.

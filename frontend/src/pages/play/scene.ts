@@ -86,26 +86,58 @@ export function toggleOpen(open: Section[], section: Section): Section[] {
   return open.includes(section) ? open.filter((s) => s !== section) : [...open, section];
 }
 
-/** What a card's turn order is worked out from: its initiative now, then the attributes that break a tie. */
-export type Rank = { initiative: number; mental: number; physical: number; social: number };
+/**
+ * What a card's turn order is worked out from: its initiative now, then the
+ * attributes that break a tie. `focus` is whether a character has a focus in the
+ * attribute its initiative comes from; `stock` marks a Stock NPC, which has none.
+ */
+export type Rank = { initiative: number; mental: number; physical: number; social: number; focus?: boolean; stock?: boolean };
+
+/**
+ * A Stock NPC's turn order (#1326). The book gives it no initiative (core pp. 276,
+ * 489–490), so this is the troupe's ruling: its initiative is its test pool, rating × 2,
+ * and its Physical, Social and Mental all count as that pool too.
+ */
+export function stockRank(pool: number): Rank {
+  return { initiative: pool, mental: pool, physical: pool, social: pool, focus: false, stock: true };
+}
+
+type Placed = { id: string; at: number; rank: Rank };
+
+/** Which of two goes first by initiative, then Mental, Physical and Social, then who was put in the scene first: negative for `a`. */
+function before(a: Placed, b: Placed): number {
+  const order = (r: Rank) => [r.initiative, r.mental, r.physical, r.social];
+  const [x, y] = [order(a.rank), order(b.rank)];
+  const first = x.findIndex((v, i) => v !== y[i]);
+  return first < 0 ? a.at - b.at : y[first]! - x[first]!;
+}
 
 /**
  * The pins in turn order (MET: VtM core p. 276; issue #371): the highest initiative
  * first, a tie going to the higher Mental, then Physical, then Social, and then to
- * whoever was put in the scene first. A card with no initiative yet, still loading
- * or a Stock NPC, which the book gives none, goes after them in the order they were added.
+ * whoever was put in the scene first. A Stock NPC (#1326) ranks by `stockRank`, but
+ * with no attribute focuses it loses a tie to every character with a focus in the
+ * attribute their initiative comes from, and otherwise takes the same tie-breaks;
+ * Stock NPCs tied with each other go in the order they were added. A card with no
+ * initiative yet, still loading, goes after them all in the order they were added.
  */
 export function byInitiative(ids: string[], ranks: Record<string, Rank | undefined>): string[] {
-  const order = (r: Rank) => [r.initiative, r.mental, r.physical, r.social];
-  return ids
-    .map((id, at) => ({ id, at, rank: ranks[id] }))
-    .sort((a, b) => {
-      if (!a.rank || !b.rank) return Number(!a.rank) - Number(!b.rank) || a.at - b.at;
-      const [x, y] = [order(a.rank), order(b.rank)];
-      const first = x.findIndex((v, i) => v !== y[i]);
-      return first < 0 ? a.at - b.at : y[first]! - x[first]!;
-    })
-    .map((p) => p.id);
+  const cards = ids.map((id, at) => ({ id, at, rank: ranks[id] }));
+  const ranked = cards.filter((c): c is Placed => !!c.rank);
+  const totals = [...new Set(ranked.map((c) => c.rank.initiative))].sort((a, b) => b - a);
+  const order = totals.flatMap((total) => {
+    const tied = ranked.filter((c) => c.rank.initiative === total);
+    const sheeted = tied.filter((c) => !c.rank.stock).sort(before);
+    const stock = tied.filter((c) => c.rank.stock);
+    if (stock.length === 0) return sheeted;
+    // After the last with a focus, then past any the tie-breaks put first: the tie-breaks
+    // alone can't rank a Stock NPC against both. Its attributes are all its initiative,
+    // so it seldom loses one.
+    let at = sheeted.findLastIndex((c) => c.rank.focus) + 1;
+    while (at < sheeted.length && before(sheeted[at]!, stock[0]!) < 0) at++;
+    return [...sheeted.slice(0, at), ...stock, ...sheeted.slice(at)];
+  });
+  return [...order, ...cards.filter((c) => !c.rank)].map((c) => c.id);
 }
 
 const sortKey = "horatio.scene.sort";

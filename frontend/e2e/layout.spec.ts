@@ -183,7 +183,9 @@ test("no screen is wider than a phone", async ({ browser }) => {
   const question = (form.questions as { id: string; prompt: string }[]).find((q) => q.prompt === "Downtime action")!;
   await send(p, "PUT", `/api/characters/${pc}/downtime/answers`, { answers: [{ question_id: question.id, slot: 1, body: "Host a salon for the Harpies and listen for talk of the Prince's health." }] });
   await send(p, "POST", `/api/characters/${pc}/downtime/submit`);
-  const scene = await send(l, "POST", `/api${base}/scenes`, { name: "Elysium" });
+  // In the scene, a group of Stock NPCs with a power: its members a block each (#1326).
+  const watch = await send(l, "POST", `/api${base}/npcs`, { name: "Harbour Watch", npc_form: "stock", stock: { rating: 3, count: 3, specializations: [{ type: "power", name: "Celerity" }, { type: "skill", name: "Brawl" }] } });
+  const scene = await send(l, "POST", `/api${base}/scenes`, { name: "Elysium", characters: [watch.id] });
 
   // A blog article with a long title and every tag, which the lead, the custodian too, publishes (#1158).
   const tagIds = ((await send(l, "GET", "/api/blog/tags")) as { id: string }[]).map((t) => t.id);
