@@ -92,7 +92,7 @@ test("a player exports a character as a backup and imports it again as a new cha
   const comes = p.getByRole("group", { name: "What comes in" });
   await expect(comes.getByRole("listitem").filter({ hasText: "Disciplines: Celerity" })).toContainText("New");
   const xp = p.getByRole("region", { name: "XP" });
-  await expect(xp).toContainText("Earned, in the file");
+  await expect(xp).toContainText("Total XP, in the file");
   await expect(xp).toContainText("The sheet costs at the book's prices");
   await expect(p.getByText(/^\d+ new\.$/)).toBeVisible();
   await p.screenshot(shots("import-character"));

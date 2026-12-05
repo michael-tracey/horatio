@@ -4,7 +4,7 @@ import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, makeCusto
 /**
  * A troupe's XP through a stretch of play (#1237), as its players and staff see it: a
  * troupe starting characters at 40 XP, with a game XP chart (8 XP a game up to 20
- * earned, 5 after; an absentee game 4, then 2), a Helped +2 adjustment once a month, a
+ * earned in play, 5 after; an absentee game 4, then 2), a Helped +2 adjustment once a month, a
  * monthly cap of 20, and 5 XP for completing a downtime.
  *
  * 1. Ada, Bram and Cora are built for the troupe and start at its floor, 40.
@@ -25,7 +25,7 @@ import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, makeCusto
  * 9. Staff see everyone's XP side by side on the roster.
  *
  * After each step every character's XP is checked as its player sees it (the sheet's
- * Available and Earned, and its XP history with each entry's reason), with the troupe's
+ * Available and Total XP, and its XP history with each entry's reason), with the troupe's
  * floor and ceiling as staff see them. The monthly cap across a month boundary is in
  * backend/tests/test_xp_journey.py, on a fixed clock.
  */
@@ -80,15 +80,15 @@ async function madeOnThePage(p: Page, name: string, troupe: string, startsWith: 
 type History = [reason: string, amount: number][];
 
 /**
- * What a character's XP looks like to `p`: the sheet's Available and Earned, and its XP
- * history, newest first, each entry's reason and amount. Earned is all the XP it has
- * been given, starting XP included.
+ * What a character's XP looks like to `p`: the sheet's Available and Total XP, and its
+ * XP history, newest first, each entry's reason and amount. Total XP is all the XP it
+ * has been given, starting XP included.
  */
-async function expectXp(p: Page, id: string, available: number, earned: number, history: History) {
+async function expectXp(p: Page, id: string, available: number, total: number, history: History) {
   await p.goto(`/characters/${id}`);
   const card = p.locator("#experience");
   await expect(card.locator("div").filter({ has: p.getByText("Available", { exact: true }) }).locator("dd").first()).toHaveText(String(available));
-  await expect(card.locator("div").filter({ has: p.getByText("Earned", { exact: true }) }).locator("dd")).toHaveText(String(earned));
+  await expect(card.locator("div").filter({ has: p.getByText("Total XP", { exact: true }) }).locator("dd")).toHaveText(String(total));
   await characterTab(p, "Experience");
   const rows = p.getByRole("table", { name: "Experience history" }).locator("tbody tr");
   await expect(rows).toHaveCount(history.length);
@@ -182,9 +182,9 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     await l.getByLabel("Check someone in by hand, or mark them absentee").selectOption({ label: "Cora (xpj-cora)" });
     await l.getByRole("button", { name: "Mark absentee" }).click();
     await expect(l.getByText("Marked absentee: Cora")).toBeVisible();
-    await expect(lineOf("Ada")).toContainText("Attended, 0–20 band (0 earned): 8 XP");
-    await expect(lineOf("Bram")).toContainText("Attended, 0–20 band (0 earned): 8 XP");
-    await expect(lineOf("Cora")).toContainText("Absentee, 0–20 band (0 earned): 4 XP");
+    await expect(lineOf("Ada")).toContainText("Attended, 0–20 band (0 earned in play): 8 XP");
+    await expect(lineOf("Bram")).toContainText("Attended, 0–20 band (0 earned in play): 8 XP");
+    await expect(lineOf("Cora")).toContainText("Absentee, 0–20 band (0 earned in play): 4 XP");
     await lineOf("Ada").getByLabel("Helped +2").check();
     await expect(l.getByLabel("Ada gets 10 XP")).toBeVisible();
     await l.getByLabel("Note everyone gets").fill("Game, first night");
@@ -252,9 +252,9 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     await checkIn("Ada", "xpj-ada");
     await checkIn("Bram", "xpj-bram");
     await checkIn("Cora", "xpj-cora");
-    await expect(lineOf("Ada")).toContainText("Attended, 0–20 band (15 earned): 8 XP");
-    await expect(lineOf("Bram")).toContainText("Attended, 0–20 band (13 earned): 8 XP");
-    await expect(lineOf("Cora")).toContainText("Attended, 0–20 band (4 earned): 8 XP");
+    await expect(lineOf("Ada")).toContainText("Attended, 0–20 band (15 earned in play): 8 XP");
+    await expect(lineOf("Bram")).toContainText("Attended, 0–20 band (13 earned in play): 8 XP");
+    await expect(lineOf("Cora")).toContainText("Attended, 0–20 band (4 earned in play): 8 XP");
     await expect(l.getByLabel("Ada gets 5 XP")).toContainText("(3 held back by the cap)");
     await expect(l.getByLabel("Bram gets 7 XP")).toContainText("(1 held back by the cap)");
     await expect(l.getByLabel("Cora gets 8 XP")).not.toContainText("held back");
@@ -396,8 +396,8 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     await checkIn("Ada", "xpj-ada");
     await checkIn("Nell", "xpj-nell");
     // Neither starting XP nor catch-up XP is earned in play: Nell has earned only the feast's 4.
-    await expect(lineOf("Nell")).toContainText("Attended, 0–20 band (4 earned): 8 XP");
-    await expect(lineOf("Ada")).toContainText("Attended, 21+ band (35 earned): 5 XP");
+    await expect(lineOf("Nell")).toContainText("Attended, 0–20 band (4 earned in play): 8 XP");
+    await expect(lineOf("Ada")).toContainText("Attended, 21+ band (35 earned in play): 5 XP");
     await expect(l.getByLabel("Nell gets 8 XP")).toContainText("(+3 catch-up)");
     await expect(l.getByLabel("Ada gets 0 XP")).toContainText("(5 held back by the cap)");
     await expect(l.getByLabel("Ada gets 0 XP")).not.toContainText("catch-up");
@@ -448,7 +448,7 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
   await test.step("8d. A fourth game this month: Dora's XP set by hand to 12 is held to 10 by the XP ceiling of 80 (#1258)", async () => {
     await night(fourth);
     await checkIn("Dora", "xpj-dora");
-    await expect(lineOf("Dora")).toContainText("Attended, 0–20 band (4 earned): 8 XP");
+    await expect(lineOf("Dora")).toContainText("Attended, 0–20 band (4 earned in play): 8 XP");
     // The floor's month is full, so the game adds nothing to the ceiling.
     await expect(l.getByText("No character's award takes it past the troupe's XP ceiling of 80.")).toBeVisible();
     await expect(l.getByLabel("Dora gets 8 XP")).not.toContainText("at the ceiling");
@@ -471,16 +471,16 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
     await expectXp(dora.page, ids.dora!, 55, 80, [["Game, fourth night: attended, 0–20 band; set by hand to 12: Ran the masquerade; 2 held back by the XP ceiling of 80", 10], ["Midwinter feast", 4], [`Top-up to ${troupe}'s XP floor of 66`, 36], lost("Dora", 25, elsewhere), [`Starting experience: ${elsewhere}'s XP floor`, 30]]);
   });
 
-  await test.step("9. Staff see every character's XP side by side, filtering the roster by XP earned", async () => {
+  await test.step("9. Staff see every character's XP side by side, filtering the roster by total XP", async () => {
     await l.goto(`/troupes/${troupeId}/roster`);
     await l.getByRole("button", { name: "Filter" }).click();
     await l.getByRole("button", { name: "+ Condition", exact: true }).click();
     await l.getByRole("group", { name: "Condition" }).nth(1).getByLabel("What").selectOption({ label: "Experience" });
     await expect(l.getByText("5 of 5 player characters")).toBeVisible();
     const list = l.getByRole("table", { name: "Characters" });
-    await expect(list.getByRole("columnheader", { name: "XP earned" })).toBeVisible();
-    const earnedOf = (name: string) => list.locator("tbody tr").filter({ hasText: name }).getByText(/^(XP earned )?\d+$/).filter({ visible: true });
-    for (const [name, earned] of [["Ada", 80], ["Bram", 74], ["Cora", 69], ["Dora", 80], ["Nell", 73]] as const) await expect(earnedOf(name)).toHaveText(new RegExp(`${earned}$`));
+    await expect(list.getByRole("columnheader", { name: "Total XP" })).toBeVisible();
+    const totalOf = (name: string) => list.locator("tbody tr").filter({ hasText: name }).getByText(/^(Total XP )?\d+$/).filter({ visible: true });
+    for (const [name, total] of [["Ada", 80], ["Bram", 74], ["Cora", 69], ["Dora", 80], ["Nell", 73]] as const) await expect(totalOf(name)).toHaveText(new RegExp(`${total}$`));
   });
 });
 

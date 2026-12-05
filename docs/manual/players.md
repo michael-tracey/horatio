@@ -130,7 +130,7 @@ The **Sheet** tab is the character's record, laid out in the rule set's parts: A
 On the right:
 
 - **Print** (see [Printing your sheet](#printing-your-sheet)).
-- **Experience**: XP **Available**, **Earned** and **Spent**, and the limits that apply, such as *Merits: 3 of 7 points used*. Any XP debt shows here in red: XP the character earns pays it off first, and nothing new can be bought until it has.
+- **Experience**: XP **Available**, **Total XP** (all the XP the character has been given, its starting XP included) and **Spent**, and the limits that apply, such as *Merits: 3 of 7 points used*. Any XP debt shows here in red: XP the character earns pays it off first, and nothing new can be bought until it has.
 - The **Cart** (see [Spending XP](#spending-xp)).
 - **Troupes**: the character's home troupe and the troupes it visits, its titles there, and anything waiting for the home troupe to approve.
 
@@ -248,7 +248,7 @@ The **Experience** tab lists every XP entry: **Date**, **What**, **XP** and the 
 XP comes from:
 
 - **Starting XP**: 30, or the XP floor of the troupe the character was built for. Merits taken in creation cost from it and flaws add to it, each a line of its own, such as *Iron Will 0 → 3, taken in creation*.
-- **Games**: after a game, the storytellers award XP to the characters who came, recorded at check-in. A troupe may give different amounts by how much XP a character has earned, or allow absentee games (see [Calendar and RSVPs](#calendar-and-rsvps)). The tab also lists the **Games attended**.
+- **Games**: after a game, the storytellers award XP to the characters who came, recorded at check-in. A troupe may give different amounts by how much XP a character has [earned in play](glossary.md#xp-earned-in-play), or allow absentee games (see [Calendar and RSVPs](#calendar-and-rsvps)). The tab also lists the **Games attended**.
 - **Downtimes**: a cycle may give XP for completing it, once, when you submit it. The downtime form says how much.
 - **Awards**: the home troupe's storytellers can award XP at any time, with a reason.
 - **Joining a troupe**: a character below the troupe's XP floor can be topped up to it when accepted.
@@ -260,7 +260,7 @@ A character with no home troupe has **Add XP yourself** on this tab, for a chara
 
 The **Plan** card on the Experience tab lists what you mean to buy next, in order, each priced as the cart would price it now. A line you can't afford yet says roughly how many games away it is, such as *About 3 games away, counting downtime XP*. That goes by what a game usually brings from the home troupe:
 
-- **The game's XP**: the troupe's session XP, or its chart's figure for the character's band of earned XP.
+- **The game's XP**: the troupe's session XP, or its chart's figure for the character's band of XP earned in play.
 - **Downtime XP**: the XP for completing every downtime cycle the troupe has run, shared over every game it has held, however long the chronicle has gone on. A troupe with no games in Horatio yet counts its Downtime XP setting, one cycle a game. Where the troupe caps XP at a monthly limit, the downtime XP counts toward it.
 
 The card says where its figure comes from, such as *6 XP from 3 downtime cycles over the troupe's 4 games so far*.
@@ -377,7 +377,7 @@ An action only for one thing, such as a Science action, says so on its question:
 
 The questions follow. A question marked with a red asterisk must be answered.
 
-![The downtime form: the Feeding section, an action, and on the right the cycle's due date and the actions left](images/players/downtime.png)
+![The downtime form: the Feeding section, a Feed and an Investigate action, and on the right the cycle's due date and the actions left](images/players/downtime.png)
 
 ### Feeding
 
@@ -473,7 +473,7 @@ The card says when the downtime is **Due** and when it is **Accepted until** (th
 
 When the storytellers deliver the cycle's results, the **Results** tab shows how many are new, and the Characters page says **New results**. Each cycle's results are under its name and date, newest first and open: each answer sits under the action it answers. If the storytellers gave your character equipment with an answer, it says **You received**, and the item, or its new quality, is on the Equipment tab. Older cycles fold away. A cycle re-delivered after a change says **Updated**. Your troupe may also send results by email or Discord.
 
-![The Results tab: a cycle's results, with the storytellers' answer under the action](images/players/results.png)
+![The Results tab: a cycle's results, with the storytellers' answer under each action](images/players/results.png)
 
 A result can also change a background for a while. Two actions of Crafts (making something and selling it) raise Resources by 1, and two of Performance raise Fame by 1, until the troupe's next cycle opens. Overtaxed Resources are 2 lower for six games or three months, whichever is later, and three actions spent recovering halve that. The sheet's **Backgrounds changed for now** card and the Play View's Sheet tab show it, such as "Resources 3 (+1 this month, Crafts)".
 

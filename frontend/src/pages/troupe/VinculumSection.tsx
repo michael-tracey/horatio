@@ -17,7 +17,9 @@ import { WhoPicker } from "./WhoPicker";
  * A Sabbat troupe's Vinculum (#666), on its Bonds screen for its running staff: record
  * Vaulderies, decide those players report, enter background ties, and see every rating
  * as a matrix, for everyone or one Vaulderie's circle, to see a pack. Recording a
- * Vaulderie lowers each participant's blood bonds a step (the Errata's p. 434).
+ * Vaulderie lowers each participant's blood bonds a step (the Errata's p. 434). A
+ * troupe that doesn't take the Sabbat keeps it for its NPCs only, such as a Sabbat
+ * pack, and for its staff alone (#1264).
  */
 export function VinculumSection({ troupeId }: { troupeId: string }) {
   const [adding, setAdding] = useState<"vaulderie" | "tie" | null>(null);
@@ -54,12 +56,18 @@ export function VinculumSection({ troupeId }: { troupeId: string }) {
           Ratings come from the Vaulderies two shared, each night counted once ({VINCULUM_PAGE}). Both feel the same rating, except toward a false Sabbat, who
           drank but gave no blood. Taking part in a Vaulderie lowers all of a character&apos;s blood bonds this troupe keeps a step, once a night.
         </p>
+        {v.npcs_only && (
+          <p className="mb-2 text-sm text-mist">
+            This troupe doesn&apos;t take the Sabbat, so this log is for its NPCs only, such as a Sabbat pack, and only staff see it. Players aren&apos;t
+            told of it, can&apos;t report to it, and see no ratings from it.
+          </p>
+        )}
         <ul className="mb-3 list-disc pl-5 text-xs text-mist">
           {RATING_RULES.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
-        {adding === "vaulderie" && <VaulderieForm troupeId={troupeId} characters={v.characters} onDone={() => setAdding(null)} />}
+        {adding === "vaulderie" && <VaulderieForm troupeId={troupeId} characters={v.characters} npcsOnly={v.npcs_only ?? false} onDone={() => setAdding(null)} />}
         {adding === "tie" && <TieForm troupeId={troupeId} characters={v.characters} onDone={() => setAdding(null)} />}
       </Card>
       {waiting.length > 0 && (
@@ -159,7 +167,17 @@ function Matrix({ data, circle, setCircle }: { data: TroupeVinculumOut; circle: 
   );
 }
 
-function VaulderieForm({ troupeId, characters, onDone }: { troupeId: string; characters: CharacterChoice[]; onDone: () => void }) {
+function VaulderieForm({
+  troupeId,
+  characters,
+  npcsOnly,
+  onDone,
+}: {
+  troupeId: string;
+  characters: CharacterChoice[];
+  npcsOnly: boolean;
+  onDone: () => void;
+}) {
   const dates = useDates();
   const toast = useToast();
   const [rows, setRows] = useState<ParticipantRow[]>([emptyRow(), emptyRow()]);
@@ -187,8 +205,8 @@ function VaulderieForm({ troupeId, characters, onDone }: { troupeId: string; cha
         save.mutate(undefined);
       }}
     >
-      <ParticipantsPicker characters={characters} rows={rows} onChange={setRows} />
-      <Field label="Officiant (optional)" hint="A character in the troupe, or type a name.">
+      <ParticipantsPicker characters={characters} rows={rows} onChange={setRows} label={npcsOnly ? "Participants: the troupe's NPCs, or names" : undefined} />
+      <Field label="Officiant (optional)" hint={npcsOnly ? "An NPC of the troupe, or type a name." : "A character in the troupe, or type a name."}>
         <WhoPicker characters={characters} who={officiant.who} name={officiant.name} onChange={(who, name) => setOfficiant({ who, name })} />
       </Field>
       <div className="flex flex-wrap gap-3">

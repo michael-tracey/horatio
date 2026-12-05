@@ -216,7 +216,7 @@ test("screenshots for Running a troupe", async ({ browser }) => {
 
   // House rules › Checks, on the troupe's house rules.
   await l.goto(`${base}/house-rules/checks`);
-  await expect(l.getByRole("button", { name: /^House rules \(2\)/ })).toBeVisible();
+  await expect(l.getByRole("radio", { name: /^House rules \(2\)/ })).toBeVisible();
   await shot(l, "rules-checks", undefined, 1200);
 
   // A check of the troupe's own being built.

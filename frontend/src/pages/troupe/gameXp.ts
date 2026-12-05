@@ -89,7 +89,7 @@ export function fromRows(rows: BandRow[]): { bands: Band[]; error: null } | { ba
       continue;
     }
     const top = whole(row.upTo);
-    if (top === null) return { bands: null, error: `Give band ${i + 1} the earned XP it goes up to.` };
+    if (top === null) return { bands: null, error: `Give band ${i + 1} the XP earned in play it goes up to.` };
     const before = bands[i - 1]?.up_to;
     if (before != null && top <= before) return { bands: null, error: `Band ${i + 1} must go higher than the one before.` };
     bands.push({ up_to: top, attended, absentee });

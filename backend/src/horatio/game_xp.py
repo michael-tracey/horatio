@@ -181,8 +181,8 @@ def adjustment_text(a: Adjustment) -> str:
 
 
 def chart_text(found: GameXpSettings) -> str:
-    """The chart in a sentence: "5 XP a game up to 200 earned XP, 4 up to 300, then 1;
-    an absentee game 4, 3 and 0"."""
+    """The chart in a sentence: "5 XP a game up to 200 XP earned in play, 4 up to 300,
+    then 1; an absentee game 4, 3 and 0"."""
     bands = found.bands
     if not bands:
         return "Flat: the troupe's session XP for each game"
@@ -190,7 +190,7 @@ def chart_text(found: GameXpSettings) -> str:
         text = f"{bands[0].attended} XP a game"
     else:
         text = ", ".join(
-            f"{b.attended} XP a game up to {b.up_to} earned XP"
+            f"{b.attended} XP a game up to {b.up_to} XP earned in play"
             if n == 0
             else f"then {b.attended}"
             if b.up_to is None
@@ -231,7 +231,7 @@ def house_settings(troupe: Troupe) -> list[tuple[str, str, str]]:
     rows: list[tuple[str, str, str]] = []
     book_game = f"{checkin.GAME_XP[0]} to {checkin.GAME_XP[1]} XP a game (MET: VtM core, p. 108)"
     if found.bands:
-        rows.append(("Game XP, by earned XP", chart_text(found), book_game))
+        rows.append(("Game XP, by XP earned in play", chart_text(found), book_game))
     for a in found.adjustments:
         rows.append((f"Game XP adjustment: {a.name}", adjustment_text(a), "None"))
     if found.cap != "warn" or found.monthly_xp is not None:

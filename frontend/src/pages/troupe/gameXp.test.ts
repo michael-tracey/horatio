@@ -40,7 +40,7 @@ describe("the chart editor", () => {
   it("refuses bands that don't rise, or figures that aren't whole numbers", () => {
     const rows = toRows(tapering);
     expect(fromRows(rows.map((r, i) => (i === 1 ? { ...r, upTo: "150" } : r))).error).toBe("Band 2 must go higher than the one before.");
-    expect(fromRows(rows.map((r, i) => (i === 0 ? { ...r, upTo: "" } : r))).error).toBe("Give band 1 the earned XP it goes up to.");
+    expect(fromRows(rows.map((r, i) => (i === 0 ? { ...r, upTo: "" } : r))).error).toBe("Give band 1 the XP earned in play it goes up to.");
     expect(fromRows(rows.map((r, i) => (i === 2 ? { ...r, attended: "2.5" } : r))).error).toBe("Give band 3 its XP as whole numbers.");
     // The last band never needs a top.
     expect(fromRows([{ upTo: "", attended: "3", absentee: "2" }]).bands).toEqual([{ up_to: null, attended: 3, absentee: 2 }]);
