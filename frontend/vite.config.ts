@@ -94,6 +94,13 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // Each file still gets a context of its own, but in a worker whose jsdom is made
+    // once, not once per file: making it was over two-thirds of the run (#1336).
+    // Four workers, each started afresh past 300 MB, keep the whole run to about
+    // 1.5 GB, no more than the default pool took, on a machine shared with others.
+    pool: "vmThreads",
+    maxWorkers: 4,
+    vmMemoryLimit: "300MB",
     include: ["src/**/*.test.{ts,tsx}"],
   },
 });
