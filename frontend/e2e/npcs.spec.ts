@@ -447,7 +447,7 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await expect(dialog).toBeHidden();
   const assignedTo = p.getByRole("list", { name: "Corvin Hale is assigned to" }).filter({ visible: true });
   await expect(assignedTo.getByText(`@${narrator.handle}`)).toBeVisible();
-  await expect(assignedTo.getByText("Narrator")).toBeVisible();
+  await expect(assignedTo.getByText("· Narrator", { exact: true })).toBeVisible();
 
   // The narrator's Roster shows that NPC alone, and its page its sheet to read and Play.
   const n = narrator.page;
