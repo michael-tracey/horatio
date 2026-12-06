@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { api, unwrap } from "../api/client";
 import { useDates } from "../dates";
 import { useAction } from "../hooks";
+import { page } from "../navigate";
 
 /** On every page while the custodian views Horatio as someone: whom, that it is
  * read-only, and Stop. The page reloads when the viewing ends by itself. */
@@ -11,7 +12,7 @@ export function ViewingBanner() {
   const dates = useDates();
   const stop = useAction(async () => {
     await unwrap(api.POST("/api/view-as/stop"));
-    window.location.assign("/custodian/people");
+    page.load("/custodian/people");
   });
   const endsAt = viewing.data?.ends_at;
 

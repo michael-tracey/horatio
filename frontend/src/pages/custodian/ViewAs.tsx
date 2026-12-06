@@ -5,6 +5,7 @@ import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { page } from "../../navigate";
 
 /** "View as" on People: see Horatio as the person sees it, read-only, for up to 30
  * minutes, saying why. Never another custodian: People offers it only for others. It
@@ -24,7 +25,7 @@ function StartViewing({ person }: { person: PlayerSummary }) {
   const start = useAction(async () => {
     await unwrap(api.POST("/api/players/{user_id}/view-as", { params: { path: { user_id: person.id } }, body: { reason } }));
     // A fresh start, so nothing of the custodian's own stays on screen.
-    window.location.assign("/characters");
+    page.load("/characters");
   });
   return (
     <form
