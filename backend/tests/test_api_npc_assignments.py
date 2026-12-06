@@ -104,7 +104,7 @@ def test_a_storyteller_assigns_an_npc_to_a_narrator_who_sees_and_plays_it(
         f"/characters/{lucien}/play/taps", json={"taps": [note("Spoke to the Prince")]}
     )
     assert played.status_code == 200, played.text
-    assert "Spoke to the Prince" in [e["text"] for e in played.json()["log"]]
+    assert "Spoke to the Prince" in [e["note"] for e in played.json()["log"]]
     assert holds(troupe, lucien) == [troupe.narrator.handle]
     assert (
         f"storyteller assigned the NPC Lucien to the narrator @{troupe.narrator.handle}, to"
@@ -116,6 +116,7 @@ def test_a_storyteller_assigns_an_npc_to_a_narrator_who_sees_and_plays_it(
     )
 
 
+@pytest.mark.usefixtures("ghoul_rules")
 def test_any_kind_and_form_of_npc_can_be_assigned(troupe: Troupe) -> None:
     bites = npc(troupe, "Bites", npc_kind="werewolf", npc_form="stock")
     mortal = npc(troupe, "Gloria", npc_kind="mortal")

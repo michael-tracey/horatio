@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { AssigneeOut, RosterEntry } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
+import { Checkbox } from "../../components/Checkbox";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { Dialog } from "../../components/Dialog";
 import { AtHandle } from "../../components/PersonPicker";
@@ -147,20 +148,21 @@ export function TakeBackAssignments({ troupeId, entries, onDone }: { troupeId: s
       <ul className="flex flex-col gap-1">
         {all.map(({ entry, a }) => (
           <li key={a.id}>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={!kept.has(a.id)}
-                onChange={() => {
-                  const next = new Set(kept);
-                  if (!next.delete(a.id)) next.add(a.id);
-                  setKept(next);
-                }}
-              />
-              <span>
-                {entry.character_name} from <AtHandle handle={a.handle} className="text-parchment" /> <span className="text-mist">({asRoleName(a.as_role).toLowerCase()})</span>
-              </span>
-            </label>
+            <Checkbox
+              label={
+                <span>
+                  {entry.character_name} from <AtHandle handle={a.handle} className="text-parchment" /> <span className="text-mist">({asRoleName(a.as_role).toLowerCase()})</span>
+                </span>
+              }
+              aria-label={`${entry.character_name} from @${a.handle}`}
+              className="text-sm"
+              checked={!kept.has(a.id)}
+              onChange={() => {
+                const next = new Set(kept);
+                if (!next.delete(a.id)) next.add(a.id);
+                setKept(next);
+              }}
+            />
           </li>
         ))}
       </ul>

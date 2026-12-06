@@ -1,0 +1,30 @@
+........................................................................ [ 11%]
+........................................................................ [ 22%]
+........................................................................ [ 34%]
+........................................................................ [ 45%]
+........................................................................ [ 57%]
+........................................................................ [ 68%]
+..............................................F......................... [ 79%]
+........................................................................ [ 91%]
+.......................................................                  [100%]
+=================================== FAILURES ===================================
+_____________________ test_every_kind_sent_is_on_the_page ______________________
+
+    def test_every_kind_sent_is_on_the_page() -> None:
+        """A kind of notification no topic covers fails here, and is refused by `notify`."""
+        found, dynamic = scan()
+        assert len(found) > 70
+        assert sorted(k for k in found if not covered(k)) == []
+        # A kind made where it is sent, not named there, is listed here once checked.
+>       assert dynamic == PASSED_ON
+E       AssertionError: assert {('equipment.... 'tell'), ...} == {('equipment.... 'tell'), ...}
+E         
+E         Extra items in the left set:
+E         ('npc_assignments.py', 'end')
+E         ('npc_assignments.py', 'assign')
+E         Use -v to get more diff
+
+tests/test_notification_choices.py:131: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_notification_choices.py::test_every_kind_sent_is_on_the_page
+1 failed, 630 passed in 346.64s (0:05:46)
