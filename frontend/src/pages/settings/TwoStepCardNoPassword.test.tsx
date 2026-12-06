@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 import { api } from "../../api/client";
+import { page } from "../../navigate";
 import { TwoStepCard } from "./TwoStepCard";
 
 vi.mock("@simplewebauthn/browser", () => ({ browserSupportsWebAuthn: () => true, startRegistration: vi.fn() }));
@@ -10,7 +11,6 @@ vi.mock("@simplewebauthn/browser", () => ({ browserSupportsWebAuthn: () => true,
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 const state = {
@@ -135,8 +135,7 @@ describe("confirming it's you with Discord in place of a password (#1140)", () =
   it("offers Confirm with Discord in place of the password for adding a passkey, keeping its name", async () => {
     answers(linked);
     const post = posts();
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
+    const load = vi.spyOn(page, "load").mockImplementation(() => {});
     show("/two-step?next=%2Ftroupes");
 
     fireEvent.change(await screen.findByLabelText(/Passkey name/), { target: { value: "Phone" } });
@@ -144,7 +143,7 @@ describe("confirming it's you with Discord in place of a password (#1140)", () =
     expect(screen.queryByText(/you have none yet/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Confirm with Discord" }));
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://discord.com/oauth2/authorize?state=confirm.x"));
+    await waitFor(() => expect(load).toHaveBeenCalledWith("https://discord.com/oauth2/authorize?state=confirm.x"));
     expect(post).toHaveBeenCalledWith("/api/auth/discord/confirm", { body: { next: "/two-step?next=%2Ftroupes&confirming=add&name=Phone" } });
   });
 
@@ -152,7 +151,7 @@ describe("confirming it's you with Discord in place of a password (#1140)", () =
     const passkeys = [{ id: "p1", name: "Laptop", created_at: "2026-11-01T00:00:00Z", last_used_at: null, discoverable: true }];
     answers({ ...linked, app: true, passkeys, recovery_codes_left: 10, needed: false });
     const post = posts();
-    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    vi.spyOn(page, "load").mockImplementation(() => {});
     show();
 
     fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
@@ -181,7 +180,7 @@ describe("confirming it's you with Discord in place of a password (#1140)", () =
   it("offers it for setting up an authenticator app, and back from Discord shows the QR code with no password (#1148)", async () => {
     answers(linked);
     const post = posts();
-    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    vi.spyOn(page, "load").mockImplementation(() => {});
     show("/two-step?next=%2Ftroupes");
     fireEvent.click(await screen.findByRole("button", { name: "Set up an authenticator app" }));
     const app = within(screen.getByRole("region", { name: "Authenticator app" }));
