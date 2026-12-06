@@ -638,8 +638,11 @@ test("two-step sign-in with a passkey: added from Account, then signed in with a
 
   // Signed out (to the landing page, #1180), the password then the passkey: the same
   // device, so the same passkey. The passkey the login box offers isn't picked.
+  // The landing page first: going to sign in while the sign-out is on its way would
+  // cancel it, and the sign-in page, still signed in, would send them on (#1324).
   await device.present(false);
   await (await topBar(page)).getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome to Horatio", level: 1 })).toBeVisible();
   await page.goto("/sign-in?next=%2Faccount%2Fsign-in");
   await page.getByLabel("Email or handle").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
