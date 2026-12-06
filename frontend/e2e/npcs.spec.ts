@@ -469,7 +469,8 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await n.goto("/characters");
   const yours = n.getByRole("region", { name: "NPCs you play" });
   await expect(yours.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
-  await expect(yours.getByRole("link", { name: `Court of Borrowed Masks ${run}` })).toBeVisible();
+  const masks = `Court of Borrowed Masks ${run}`;
+  await expect(yours.getByRole("link", { name: masks })).toBeVisible();
 
   // Taken back from the Roster, asked first: the narrator is told, and it's gone.
   await p.reload();
@@ -479,7 +480,7 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await n.reload();
   await expect(n.getByRole("region", { name: "NPCs you play" })).toHaveCount(0);
   const notes = await (await n.request.get("/api/notifications")).json();
-  expect(notes.items.map((i: { summary: string }) => i.summary)).toContain(`npca-lead took back Corvin Hale in Court of Borrowed Masks ${run}. You can no longer see or play it.`);
+  expect(notes.items.map((i: { summary: string }) => i.summary)).toContain(`npca-lead took back Corvin Hale in ${masks}. You can no longer see or play it.`);
 });
 
 test("a storyteller makes an NPC of a retired character, and its player keeps the original (#764)", async ({ browser }) => {
