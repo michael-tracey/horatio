@@ -622,6 +622,30 @@ MESSAGES: dict[str, str] = {
     "npc.claim_link_remade": "{actor} made a new claim link for the NPC {character}, replacing"
     " the old one.",
     "npc.claim_link_cancelled": "{actor} cancelled the claim link for the NPC {character}.",
+    # NPCs assigned to narrators and players to view and play (horatio.npc_assignments).
+    "npc.assigned": "{actor} assigned the NPC {character} to @{handle}, to view and play.",
+    "npc.assigned.narrator": "{actor} assigned the NPC {character} to the narrator @{handle},"
+    " to view and play.",
+    "npc.assigned.player": "{actor} assigned the NPC {character} to the player @{handle}, to"
+    " view and play.",
+    "npc.unassigned": "The NPC {character} is no longer assigned to @{handle}.",
+    "npc.unassigned.taken_back": "{actor} took back the NPC {character} from @{handle}.",
+    "npc.unassigned.role": "The NPC {character} is no longer assigned to @{handle}, who is no"
+    " longer a narrator here.",
+    "npc.unassigned.member": "The NPC {character} is no longer assigned to @{handle}, who is no"
+    " longer a member of the troupe.",
+    "npc.unassigned.suspended": "The NPC {character} is no longer assigned to @{handle}, whose"
+    " account is suspended.",
+    "npc.unassigned.merged": "The NPC {character} is no longer assigned to @{handle}, whose"
+    " account was merged into another.",
+    "npc.unassigned.retired": "The NPC {character} is no longer assigned to @{handle}, as it was"
+    " retired.",
+    "npc.unassigned.deleted": "The NPC {character} is no longer assigned to @{handle}, as it was"
+    " deleted.",
+    "npc.unassigned.given": "The NPC {character} is no longer assigned to @{handle}, as it was"
+    " given to a player.",
+    "npc.unassigned.archived": "The NPC {character} is no longer assigned to @{handle}, as the"
+    " troupe was archived.",
     "title.given": "{actor} gave {character} the title {title}.",
     "title.taken": "{actor} took the title {title} from {character}.",
     "title.chosen": "{actor} chose the title {title} for {character} ({what}).",

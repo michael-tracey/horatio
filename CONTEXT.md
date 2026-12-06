@@ -80,7 +80,7 @@ A staff member who can do everything a storyteller can except manage staff, hous
 _Avoid_: AST (in names), sub-ST
 
 **Narrator**:
-A staff member who can do whatever a player in the troupe can, and also answer downtime actions assigned to them or to any narrator. A narrator never sees character sheets, not even for the actions they answer.
+A staff member who can do whatever a player in the troupe can, and also answer downtime actions assigned to them or to any narrator. A narrator never sees character sheets, not even for the actions they answer, but for the NPCs assigned to them (**Assigned NPC**).
 _Avoid_: Helper, volunteer
 
 ### Characters
@@ -96,6 +96,10 @@ _Avoid_: Primary, player character (in names)
 **NPC**:
 A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
 _Avoid_: Secondary, antecedence
+
+**Assigned NPC**:
+One of a troupe's NPCs its storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
+_Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 
 **Scene**:
 Several characters of one troupe put on one page of the Play View, side by side, by staff running a scene. Each card has the same taps, Undo and log as the character's own Play View. A troupe has as many named scenes as its staff make, kept on the server: every storyteller and assistant storyteller sees them all and can pin in any, and a scene's maker or the lead storyteller renames or removes it. Removing a scene leaves its characters as they are, but for its **Quick NPCs**, which are retired with it.

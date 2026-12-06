@@ -13,6 +13,7 @@ from horatio import (
     catch_up_xp,
     closing,
     handles,
+    npc_assignments,
     pictures,
     play_status,
     play_tabs,
@@ -839,6 +840,8 @@ def appoint_lead(
         member=lead.display_name,
         **replacing,
     )
+    # A narrator made lead holds no NPC as a narrator any longer (#1341).
+    npc_assignments.settle(db, user, [lead.id, former.id], [troupe.id])
     db.commit()
     return troupe_out(db, user, troupe)
 
@@ -892,6 +895,8 @@ def assign_staff(
         member=member.display_name,
         role=body.role.value.replace("_", " "),
     )
+    # A narrator given another role holds no NPC as a narrator any longer (#1341).
+    npc_assignments.settle(db, user, [member.id], [troupe.id])
     db.commit()
     return staff_member(member, body.role)
 
@@ -912,4 +917,6 @@ def remove_staff(
     member = db.get_one(User, user_id)
     db.delete(row)
     audit.record(db, user, "staff.removed", troupe_id=troupe.id, member=member.display_name)
+    # Nor one removed from the staff (#1341).
+    npc_assignments.settle(db, user, [member.id], [troupe.id])
     db.commit()

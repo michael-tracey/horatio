@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -77,3 +77,27 @@ class InCharacterMessage(Record):
     body: Mapped[str]
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     edited_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class NpcAssignment(Record):
+    """An NPC staff assigned to a narrator, or a player, to view and play
+    (horatio.npc_assignments, #1341). It stays the troupe's NPC. The row goes when a
+    storyteller takes it back, or the moment the person stops being what it was made
+    for: a narrator in the troupe (`as_role` "narrator"), or a member of it ("player").
+    Getting that back restores nothing. The audit log keeps what happened."""
+
+    __tablename__ = "npc_assignments"
+    __table_args__ = (
+        UniqueConstraint("character_id", "user_id"),
+        CheckConstraint("as_role in ('narrator', 'player')", name="as_role"),
+    )
+
+    # The troupe the NPC belongs to (Character.owner_troupe_id).
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    # What the person was in the troupe when it was assigned: "narrator" or "player".
+    as_role: Mapped[str]
+    assigned_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

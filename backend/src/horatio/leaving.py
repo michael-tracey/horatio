@@ -65,6 +65,9 @@ def retire(
     titles.give_up_on_retiring(db, user, character)
     if reason == "final_death":
         bonds.final_death(db, user, character)
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.character_retired(db, user, character)
 
 
 def change(

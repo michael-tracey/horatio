@@ -12,6 +12,13 @@ Roles come from CONTEXT.md:
   actions assigned to them or to any narrator, but never see character sheets;
 - players see only their own characters' sheets.
 
+The one exception to the last two is an NPC a storyteller assigns to a narrator or a
+player (#1341, horatio.npc_assignments): `plays_npc` is the one place that says so, and
+`playable_character` the one way an endpoint lets them in, for its sheet as a player
+sees one and its Play View. Nothing else opens to them: not its log, notes, backstory
+or any change to it. The check asks again that they are still a narrator, or still a
+member, as a backstop to the assignment being deleted the moment they stop.
+
 `TROUPE_POLICY` is the whole of that as data, so it can be read and tested in
 one place.
 
@@ -43,7 +50,15 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, and_, exists, or_, select, true
 from sqlalchemy.orm import Session
 
-from horatio.models import Approval, Character, Troupe, TroupeMembership, TroupeStaff, User
+from horatio.models import (
+    Approval,
+    Character,
+    NpcAssignment,
+    Troupe,
+    TroupeMembership,
+    TroupeStaff,
+    User,
+)
 
 
 class Role(StrEnum):
@@ -74,6 +89,7 @@ class TroupeAction(StrEnum):
     VIEW_LOG = "view_log"
     MANAGE_NPCS = "manage_npcs"
     GIVE_NPCS = "give_npcs"
+    ASSIGN_NPCS = "assign_npcs"
     MANAGE_TITLES = "manage_titles"
     CHANGE_STATUS = "change_status"
     RESET_GAMES = "reset_games"
@@ -124,6 +140,9 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     TroupeAction.MANAGE_NPCS: frozenset(_RUNNING),
     # Giving a sheeted NPC to a player, directly or by a claim link (horatio.npc_gifts).
     TroupeAction.GIVE_NPCS: frozenset(_STORYTELLERS),
+    # Assigning an NPC to a narrator or a player to view and play, and taking it back
+    # (horatio.npc_assignments). Running staff see who holds each.
+    TroupeAction.ASSIGN_NPCS: frozenset(_STORYTELLERS),
     TroupeAction.MANAGE_TITLES: frozenset(_RUNNING),
     # Adding and removing a character's fleeting and negative status, and marking
     # its status bans, whatever the troupe's Status on sheets setting says
@@ -361,6 +380,61 @@ def viewable_characters(user: User, *where: Troupe | uuid.UUID | None) -> Column
         and_(Character.kind == "pc", Character.player_id == user.id),
         Character.id.in_(in_their_troupes),
     )
+
+
+# --- NPCs assigned to narrators and players (#1341) ------------------------------------------
+
+# What an NPC can be assigned to someone as (NpcAssignment.as_role).
+AS_NARRATOR = "narrator"
+AS_PLAYER = "player"
+
+
+def still_assignable(db: Session, user: User, troupe: Troupe, as_role: str) -> bool:
+    """Whether `user` is still what an NPC of `troupe` was assigned to them as: a narrator
+    there, or, for a player, a member of it (`is_member`). Never in an archived troupe."""
+    if troupe.archived_at is not None:
+        return False
+    role = troupe_role(db, user, troupe)
+    if as_role == AS_NARRATOR:
+        return role == Role.NARRATOR
+    return role is not None or troupe.id in _plays_in(db, user.id)
+
+
+def plays_npc(db: Session, user: User, character: Character) -> bool:
+    """Whether the character is an NPC assigned to `user` (horatio.npc_assignments) who is
+    still what it was assigned to them as: the one place the assignment opens anything."""
+    if character.kind != "npc" or character.owner_troupe_id is None:
+        return False
+    as_role = db.scalar(
+        select(NpcAssignment.as_role).where(
+            NpcAssignment.character_id == character.id, NpcAssignment.user_id == user.id
+        )
+    )
+    if as_role is None:
+        return False
+    troupe = db.get(Troupe, character.owner_troupe_id)
+    return troupe is not None and still_assignable(db, user, troupe, as_role)
+
+
+def can_play_character(db: Session, user: User, character: Character) -> bool:
+    """Whoever sees the character (`can_view_character`), and the person an NPC is
+    assigned to (`plays_npc`): to see its sheet and play it."""
+    return can_view_character(db, user, character) or plays_npc(db, user, character)
+
+
+def playable_character(db: Session, user: User, character_id: uuid.UUID) -> Character:
+    """As `visible_character`, letting in the person the NPC is assigned to as well: for
+    its sheet as a player sees one, and its Play View. 404 for anyone else."""
+    character = db.get(Character, character_id)
+    if character is None or not can_play_character(db, user, character):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character.")
+    return character
+
+
+def assigned_only(db: Session, user: User, character: Character) -> bool:
+    """Whether `user` sees the character only as the person it is assigned to, not as
+    its player, staff or the custodian: they're shown what a player is, no more."""
+    return not can_view_character(db, user, character) and plays_npc(db, user, character)
 
 
 def is_staff_for(db: Session, user: User, character: Character) -> bool:
