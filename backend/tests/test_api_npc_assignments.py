@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from horatio.models import NpcAssignment, TroupeStaff
 from tests.api_helpers import Person, Troupe, new_character, sign_up
+from tests.test_api_boon_status import Court
 from tests.test_api_npc_gifts import built, given
 from tests.test_api_npc_kinds import made, stock
 from tests.test_api_renames import character_log, other_troupe, summaries, troupe_log, visit
@@ -237,18 +238,6 @@ def test_no_other_sheet_opens_to_them(troupe: Troupe) -> None:
 
     assert not sees(troupe.narrator, marcel)
     assert not sees(troupe.narrator, agnes)
-
-
-def test_the_play_view_shows_them_no_boons_tab(troupe: Troupe, session: Session) -> None:
-    from horatio.models import Troupe as TroupeRecord
-
-    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).boons = True
-    session.flush()
-    lucien = npc(troupe)
-    assigned(troupe, lucien, troupe.narrator)
-
-    assert "boons" in troupe.storyteller.client.get(f"/characters/{lucien}/play").json()["tabs"]
-    assert "boons" not in troupe.narrator.client.get(f"/characters/{lucien}/play").json()["tabs"]
 
 
 def test_the_roster_shows_them_only_their_npcs(troupe: Troupe) -> None:
@@ -517,3 +506,78 @@ def test_leaving_another_troupe_leaves_it_alone(troupe: Troupe) -> None:
 
     assert left.status_code == 204, left.text
     assert holds(troupe, lucien) == [troupe.player.handle]
+
+
+# --- the NPC's boons on the Play View ---------------------------------------------------------
+
+
+def test_the_person_sees_and_plays_the_npcs_own_boons(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    court = Court(Troupe(client_for, session))
+    troupe = court.troupe
+    court.boon(court.vidal, court.agnes)
+    court.boon(court.bram, court.cosima)
+    assert troupe.narrator.client.get(f"/characters/{court.vidal}/play-boons").status_code == 404
+    assigned(troupe, court.vidal, troupe.narrator)
+
+    assert "boons" in troupe.narrator.client.get(f"/characters/{court.vidal}/play").json()["tabs"]
+    shown = troupe.narrator.client.get(f"/characters/{court.vidal}/play-boons")
+    assert shown.status_code == 200, shown.text
+    # Its own boons, as staff see them on it: what it owes and is owed, nothing else.
+    assert [b["other"] for b in shown.json()["owes"]] == ["Agnes"]
+    assert shown.json()["owed"] == []
+    assert shown.json()["harpy"] == []
+    # Audits given to it are of others' boons: none shows to them.
+    audits = troupe.narrator.client.get(f"/characters/{court.vidal}/boon-audits")
+    assert (audits.status_code, audits.json()) == (200, [])
+    # A report goes in as the NPC's, for review as a player's does.
+    reported = troupe.narrator.client.post(
+        f"/characters/{court.vidal}/play-boons",
+        json={
+            "other": {"character_id": court.bram},
+            "direction": "owed",
+            "kind": "trivial",
+            "made_on": "2026-10-03",
+            "reason": "A favour at Elysium",
+        },
+    )
+    assert reported.status_code == 201, reported.text
+    # Praised is spent from the player characters of its sect, as a player's is.
+    claims = troupe.narrator.client.get(f"/characters/{court.vidal}/praised-claims")
+    assert claims.status_code == 200, claims.text
+    assert {c["kind"] for c in claims.json()["characters"]} <= {"pc"}
+
+
+def test_the_rest_of_the_ledger_stays_closed_to_them(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    court = Court(Troupe(client_for, session))
+    troupe = court.troupe
+    boon = court.boon(court.bram, court.cosima)
+    assigned(troupe, court.vidal, troupe.narrator)
+    client = troupe.narrator.client
+
+    assert client.get(f"/troupes/{troupe.id}/boons").status_code == 403
+    assert client.get(f"/troupes/{troupe.id}/boons/{boon['id']}").status_code == 403
+    assert client.get(f"/troupes/{troupe.id}/boon-characters").status_code == 403
+    settled = client.post(
+        f"/troupes/{troupe.id}/boons/{boon['id']}/settle", json={"how": "called_in"}
+    )
+    assert settled.status_code == 403
+    assert client.get(f"/characters/{court.vidal}/apology-boon").status_code == 404
+    assert client.get(f"/characters/{court.vidal}/harpy-ledgers").status_code == 404
+    for other in (court.agnes, court.bram):
+        assert client.get(f"/characters/{other}/play-boons").status_code == 404
+        assert client.get(f"/characters/{other}/praised-claims").status_code == 404
+
+    take_back(troupe.storyteller, troupe, holds_id(troupe, court.vidal))
+    assert client.get(f"/characters/{court.vidal}/play-boons").status_code == 404
+
+
+def holds_id(troupe: Troupe, npc_id: str) -> str:
+    found = troupe.storyteller.client.get(
+        f"/troupes/{troupe.id}/npc-assignments", params={"character_id": npc_id}
+    ).json()
+    assignment_id: str = found[0]["id"]
+    return assignment_id

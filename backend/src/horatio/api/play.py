@@ -1197,7 +1197,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         status=play_status_out(db, character, game, events),
         game=game_out(db, game, events) if game else None,
         log=log_out(db, character, limits, events),
-        tabs=play_tabs.character_tabs(db, character, viewer),
+        tabs=play_tabs.character_tabs(db, character),
     )
 
 

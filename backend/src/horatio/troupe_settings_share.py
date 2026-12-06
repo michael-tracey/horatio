@@ -1041,6 +1041,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "influence_entries": "the influence log is the troupe's own",
     "locations": "its locations are its world, not settings",
     "notifications": "people's own notifications",
+    "npc_assignments": "who plays its NPCs names its own narrators and players",
     "owed_actions": PLAY,
     "posts": "news stories and announcements are never carried",
     "projects": PLAY,
