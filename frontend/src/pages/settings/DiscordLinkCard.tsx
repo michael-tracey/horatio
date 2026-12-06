@@ -6,6 +6,7 @@ import type { DiscordAccount } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { page } from "../../navigate";
 
 /** What Discord's callback said (`?discord=` on /account/sign-in), in plain words. */
 export function outcome(said: string | null): { ok: boolean; text: string } | null {
@@ -31,7 +32,7 @@ export function DiscordLinkSection() {
   });
   const link = useAction(async () => {
     const { url } = await unwrap(api.POST("/api/account/discord/link"));
-    window.location.assign(url);
+    page.load(url);
   });
   const unlink = useAction(() => unwrap(api.DELETE("/api/account/discord")), [["account-discord"], ["player"]]);
   const said = outcome(params.get("discord"));

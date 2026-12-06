@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Avatar } from "../../components/Avatar";
+import { HeadingName } from "../../components/HeadingName";
 import { NotOpenHere } from "../../components/NotOpenHere";
 import { Badge, ErrorText, GroupedTabs, Loading, PageTitle } from "../../components/ui";
 import { ApprovalsPages } from "./ApprovalsTab";
@@ -134,7 +135,7 @@ export function TroupePage() {
       <PageTitle actions={t.my_role && <Badge tone="gold">{roleLabel(t.my_role)}</Badge>} subtitle={t.archived ? "Archived" : undefined}>
         <span className="inline-flex items-center gap-3">
           {t.portrait && <Avatar name={t.name} picture={t.portrait} size="sm" />}
-          {t.name}
+          <HeadingName short={t.abbreviation}>{t.name}</HeadingName>
         </span>
       </PageTitle>
       <GroupedTabs label="Troupe sections" groups={groups} recent={recent} />
