@@ -104,6 +104,10 @@ def settle(db: Session, actor: User, troupe: Troupe, reason: str) -> Affected:
     """Settle what the troupe holds, as archiving it does: see the module's notes.
     Returns what was settled."""
     found = affected(db, troupe)
+    # NPCs assigned to its narrators and players end, each person told (#1341).
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.end_in_troupe(db, actor, troupe, "archived")
     for character in found.games:
         play.reset(db, lock_character(db, character.id), actor, troupe_id=troupe.id)
 

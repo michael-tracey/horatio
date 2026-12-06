@@ -39,6 +39,7 @@ from horatio.permissions import (
     TroupeAction,
     acting_as_custodian,
     can_view_character,
+    playable_character,
     visible_character,
 )
 from horatio.rules.equipment import EquipmentRules, item_qualities
@@ -776,8 +777,9 @@ def character_equipment(
     character_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> CharacterEquipmentOut:
     """What the character holds, for whoever sees its sheet; the staff note only for
-    its home troupe's staff."""
-    character = visible_character(db, user, character_id)
+    its home troupe's staff. On the Play View, so for the person an NPC is assigned to
+    as well (#1341), who isn't its staff."""
+    character = playable_character(db, user, character_id)
     reader = Reader(db, user)
     home = equipment.home_of(character)
     manages = home is not None and reader.manages(character)

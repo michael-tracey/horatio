@@ -41,6 +41,8 @@ import { useCharacterTrail } from "./characterTrail";
 import { ChoiceInfo } from "./Info";
 import { useClanName } from "../../components/ClanNames";
 import { SheetTab } from "./SheetTab";
+import { NpcAssignmentsCard } from "../troupe/NpcAssignments";
+import { StatBlock } from "../troupe/StockNpcBuilder";
 import { NextForCharacter } from "./NextSteps";
 import { NominationsAbout } from "../nominations/NominationsAbout";
 import { RemembrancesCard } from "../nominations/Remembrances";
@@ -140,8 +142,13 @@ export function CharacterPage() {
     </>
   );
 
+  // An NPC assigned to them to view and play (#1341): its sheet and Play, nothing to change.
+  if (c.kind === "npc" && c.assigned_to_you) return <AssignedNpc character={c} play={play} trail={trail} />;
+
   if (c.kind === "npc") {
-    // Only the troupe's running staff can see an NPC at all, and they can all edit it.
+    // Only the troupe's running staff can see an NPC at all, and they can all edit it, but
+    // for those it is assigned to (above).
+    const owner = c.owner_troupe_id;
     return (
       <>
         {crumbs}
@@ -173,6 +180,14 @@ export function CharacterPage() {
             {name}
           </PageTitle>
         </Header>
+        {owner && (
+          <NpcAssignmentsCard
+            troupeId={owner}
+            npcId={c.id}
+            npcName={c.name}
+            canAssign={c.status === "active" && !!npcTroupe.data && abilities(npcTroupe.data.my_role, custodian).running && !npcTroupe.data.archived}
+          />
+        )}
         {rename}
         {c.status === "retired" && <LeavingCard character={c} canChange />}
         {pronouns}
@@ -318,6 +333,54 @@ export function CharacterPage() {
         {/* A tab not open to them, or no such tab (#907); not before the tabs that wait on an answer are known. */}
         <Route path="*" element={backstory.isLoading || quests.isLoading || home.isLoading ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
       </Routes>
+    </>
+  );
+}
+
+/**
+ * An NPC as the person it is assigned to sees it (#1341): its name and kind, Play, and its
+ * sheet to read, or a Stock NPC's stat block, without staff's notes. It stays the troupe's:
+ * they change nothing, and its other tabs (log, notes, IC chat) are staff's.
+ */
+function AssignedNpc({ character: c, play, trail }: { character: CharacterOut; play: ReactNode; trail: Crumb[] | null | undefined }) {
+  const stock = useQuery({
+    queryKey: ["stock-npc", c.id],
+    queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/stock", { params: { path: { character_id: c.id } } })),
+    enabled: c.npc_form === "stock",
+  });
+  return (
+    <>
+      {/* The trail to its troupe's NPCs, which shows them theirs (#1345); else back to their characters. */}
+      {trail ? <Breadcrumb crumbs={trail} className="mb-1" /> : trail === null && <BackLink label="Your characters" to="/characters" />}
+      <Header character={c}>
+        <PageTitle
+          subtitle={<Identity character={c} lead="NPC" />}
+          actions={
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone="gold">NPC</Badge>
+              <KindBadge kind={c.npc_kind} name={c.npc_kind_name} />
+              {play}
+            </div>
+          }
+        >
+          {c.name}
+          <Pronouns pronouns={c.pronouns} className="text-base text-mist" />
+        </PageTitle>
+      </Header>
+      <p role="note" className="mb-4 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm text-mist">
+        Assigned to you by its troupe&apos;s staff to view and play. It stays their NPC: only they change it.
+      </p>
+      {c.npc_form === "stock" ? (
+        stock.data ? (
+          <StatBlock stock={stock.data} />
+        ) : stock.error ? (
+          <ErrorText error={stock.error} />
+        ) : (
+          <Loading />
+        )
+      ) : (
+        <SheetTab character={c} mine={false} readOnly />
+      )}
     </>
   );
 }

@@ -26,6 +26,7 @@ Every troupe has exactly one **lead storyteller**, and as many **storytellers**,
 | Run downtime cycles: open, assign, deliver, close | Yes | Yes | Yes | No |
 | Make and play NPCs, run scenes, reset the Play Views | Yes | Yes | Yes | No |
 | Give an NPC to a player, or make a claim link for it | Yes | Yes | No | No |
+| Assign an NPC to a narrator or player to play, and take it back | Yes | Yes | Yes | No |
 | Give titles, status and equipment; keep locations, quests, shared backgrounds and the influence log | Yes | Yes | Yes | No |
 | Read the troupe log | Yes | Yes | Yes | No |
 | Write, schedule, publish and edit the troupe's news; keep its news agencies | Yes | Yes | Yes | No (can propose a story) |
@@ -34,7 +35,7 @@ Every troupe has exactly one **lead storyteller**, and as many **storytellers**,
 | See the staff list, the players' lines and veils, and who is coming to each game | Yes | Yes | Yes | Yes |
 | Keep the troupe's fill tables | Yes | Yes | Yes | No (can use them) |
 
-A narrator can do whatever a player in the troupe can, and also answers the downtime actions given to them. A narrator never sees character sheets, not even for the actions they answer.
+A narrator can do whatever a player in the troupe can, and also answers the downtime actions given to them. A narrator never sees character sheets, not even for the actions they answer. The one exception is an NPC a storyteller assigns them to play: see [Assigning an NPC to play](#assigning-an-npc-to-play).
 
 The Staff tab lists each role in a line, under **Roles**, if you need a reminder.
 
@@ -168,13 +169,15 @@ Narrators see the player's answer and the question, never the character's sheet.
 
 Each has its own address, so you can bookmark it or share it with other staff, and **Back** returns to the one you came from. The filters you set (kind, form, the sheet filter) go with you from one to another. Above each, the trail leads back to the Roster and the troupe; on a phone, a **← Roster** button. An old link that chose the list with `?show=` opens the same list at its new address.
 
-A character's page has the trail to where it lives above its name, however you opened it (from the Roster, the Who's Who, a scene or a search): *Troupe* › Roster › Characters for a player character whose home troupe this is, *Troupe* › Roster › NPCs for an NPC. Its printed sheet, badge and Jyhad card go one level deeper, under the character (*Troupe* › Roster › NPCs › *Name* ›). On a phone it's one button back to the level above, such as **← NPCs**. A character only visiting the troupe has none, as its home troupe's Roster isn't yours to open.
+A character's page has the trail to where it lives above its name, however you opened it (from the Roster, the Who's Who, a scene or a search): *Troupe* › Roster › Characters for a player character whose home troupe this is, *Troupe* › Roster › NPCs for an NPC. Its printed sheet, badge and Jyhad card go one level deeper, under the character (*Troupe* › Roster › NPCs › *Name* ›). On a phone it's one button back to the level above, such as **← NPCs**. A character only visiting the troupe has none, as its home troupe's Roster isn't yours to open. A narrator or player with an NPC [assigned to them](#assigning-an-npc-to-play) sees the same trail on it, to the Roster's NPCs, which shows them theirs.
 
 With player characters, or everyone, it's a table: the character (with the titles it holds here), its player, its clan, its social age, whether it is **Home**, **Visiting** or an **NPC**, and its flags. Red flags show what needs you: **Asking to make this home**, **Backstory to read**, disciplines to approve, or **Player suspended**. Each player's lines and veils show under their character. On a phone, each character folds into a card, with the same details under its name, each with what it is: **Player**, **Clan**, **Age** and so on.
 
 - A clan without a seat at court shows who represents it, under the clan.
 - An NPC that isn't a vampire, such as a mortal or a werewolf, shows its kind where a social age would be, and no clan. A ghoul shows its domitor's clan and **Ghoul**.
 - Choose a heading (Character, Player, Clan or Age) to sort by it; choose it again to reverse the order, and a third time to go back to home characters first. Only the columns shown sort the list.
+
+Under **NPCs**, the table has each NPC's kind, form, Stock rating and whether it's on the Who's Who, and **Assigned to**: who it is assigned to play, each **@handle** marked **Narrator** or **Player** (see [Assigning an NPC to play](#assigning-an-npc-to-play)). **Assigned or not** beside the kind and form narrows the list to NPCs assigned to anyone, or to one person.
 
 ### Searching and filtering
 
@@ -224,6 +227,7 @@ Each character's **⋯**, at the end of its row, holds what you can do for it, p
 - **Status…** (the same): its status here.
 - **Titles…**: the titles it holds here, each with × to take it away, and the troupe's titles to give it another, or a new one you type.
 - **List on the Who's Who** or **Take off the Who's Who** (NPCs): for an NPC without a title (one with a title is listed anyway).
+- **Assign to someone…** (NPCs not retired): to a narrator or player, to view and play (see [Assigning an NPC to play](#assigning-an-npc-to-play)).
 - **Give to a player…** and **Claim link…** (NPCs, for storytellers): on a finished sheeted vampire or ghoul (see [Giving an NPC to a player](#giving-an-npc-to-a-player)).
 - **Make an NPC…** (retired player characters whose home troupe this is): copies it as an NPC (see [Making an NPC of a retired character](#making-an-npc-of-a-retired-character)).
 - **Print sheet**: its sheet, in a new tab. A Stock NPC has no sheet to print.
@@ -301,6 +305,24 @@ For someone who hasn't signed up yet, send a **claim link** instead:
 While a link is out, the NPC's row says **Claim link out**. **Claim link…** shows when it expires and who made it; **Cancel the link** stops it working, and **Make a new link** replaces it. Giving the NPC directly also ends its link.
 
 A character given to the wrong person is put right by the custodian [moving it to the right player](custodian.md#moving-a-character-to-another-player). It can't be turned back into an NPC.
+
+### Assigning an NPC to play
+
+A troupe's running staff can hand an NPC to one of the troupe's **narrators**, or to one of its **players**, to view and play: a narrator running a minor character at a game, say. It stays the troupe's NPC; this isn't [giving it to a player](#giving-an-npc-to-a-player), which makes it theirs for good. Any NPC can be assigned, sheeted, Stock or Quick, of any kind. An NPC can be assigned to several people, and a person can hold several. The lead storyteller, storytellers and assistant storytellers assign them and take them back (the custodian can too). They already see every NPC, so none of them is assigned one.
+
+To assign one:
+
+1. Choose **⋯ › Assign to someone…** on its row of the Roster, or **Assign…** beside **Assigned to** at the top of its own page.
+2. Under **Assign to**, choose someone: the troupe's narrators come first, then its players, each under a heading.
+3. Choose **Assign**. Choosing a player first says what that could mean: *"@handle is a player, not a narrator. They'll see this NPC's sheet and can play it, which could give their own character an edge."* It still goes ahead once you choose **Assign to a player**.
+
+The person is told, and finds it on their Characters page under **NPCs you play**, and on the troupe's **Roster**, which shows them their assigned NPCs and nothing else. They see its sheet as a player sees their own, without staff's notes, and play it on the Play View: taps, Blood, Willpower, health, its pools and powers, as a player does with their own character. Its **Boons** tab, while the troupe keeps a ledger, shows them the NPC's own boons, what it owes and is owed, as you see them on it, and they report boons and spend Praised as the NPC; the rest of the ledger, and any audit given to it, stays yours. They can't change its sheet, spend its XP, rename it, retire it or delete it, nor read its log, backstory or IC chat. No other NPC, and no player's character, opens to them.
+
+**Taking it back.** Choose **×** beside the person's handle in **Assigned to**, on the Roster or the NPC's page. To take back several at once, tick the NPCs on the Roster under **NPCs** and choose **Take back…**: each of their assignments is listed, ticked, so you can keep some.
+
+**When it ends by itself.** A narrator holds an NPC only while they're a narrator in your troupe; a player only while they're a member (on its staff, or with an active character in it, at home or visiting). The moment that ends, the assignment goes: their role changed or removed, made lead, their last character leaving or retiring here or moved to someone else, their account suspended or merged, or the troupe archived. So it does when the NPC is retired, deleted or given to a player. **Getting the role back doesn't bring it back**: assign it again.
+
+Every assignment and every removal, whatever caused it, is in the NPC's log and the troupe log, and the person losing it is told: *"Storyteller took back NPC in Troupe. You can no longer see or play it."*, or why it ended.
 
 ### Making an NPC of a retired character
 

@@ -1251,6 +1251,9 @@ def died(
 
     titles.give_up_on_retiring(db, staff, character)
     bonds.final_death(db, staff, character)
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.character_retired(db, staff, character)
     audit.record(
         db,
         staff,

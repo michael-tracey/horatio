@@ -274,9 +274,10 @@ GROUPS = (
             ),
             Topic(
                 "npcs",
-                "NPCs given to you",
-                "A troupe giving you an NPC, and someone claiming one with your claim link.",
-                ("npc.given", "npc.claimed"),
+                "NPCs given or assigned to you",
+                "A troupe giving you an NPC, someone claiming one with your claim link, and"
+                " an NPC assigned to you to play, or taken back.",
+                ("npc.given", "npc.claimed", "npc.assigned", "npc.unassigned"),
             ),
             Topic(
                 "discord_channels",

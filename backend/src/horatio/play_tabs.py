@@ -80,8 +80,9 @@ def troupe_id_of(character: Character) -> uuid.UUID | None:
 
 def character_tabs(db: Session, character: Character) -> list[PlayTab]:
     """The tabs the character's Play View has: every one on an NPC (Boons only while
-    its troupe keeps a ledger), else those its troupe has on, none when it doesn't use
-    the Play View for players."""
+    its troupe keeps a ledger), for its staff and the person it is assigned to (#1341)
+    alike, else those its troupe has on, none when it doesn't use the Play View for
+    players."""
     troupe_id = troupe_id_of(character)
     troupe = db.get(Troupe, troupe_id) if troupe_id else None
     if troupe is not None:

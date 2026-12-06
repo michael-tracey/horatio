@@ -652,6 +652,9 @@ def retire_as_it_was(
     character.left_listed = False
     db.flush()
     titles.give_up_on_retiring(db, staff, character)
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.character_retired(db, staff, character)
 
 
 class TroupeImport:

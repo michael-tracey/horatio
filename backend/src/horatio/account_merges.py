@@ -22,6 +22,9 @@ accounts. The custodian picks which one stays, and merges the other into it:
   account's former handles, its own held for good, so links and searches still
   find the person.
 
+NPCs assigned to it to play (horatio.npc_assignments) don't move: they end, and the
+person is told at the staying account.
+
 A suspension it is under carries to the staying account, unless that is
 suspended already (#304). A change of email it has waiting is cancelled, and the
 custodian's viewing as it, if any, ends.
@@ -458,6 +461,11 @@ def merge(db: Session, actor: User, keep: User, other: User, reason: str) -> Pre
     if found.refusals:
         raise conflict(" ".join(found.refusals))
     name, now = other.display_name, datetime.now(UTC)
+    # NPCs assigned to the merged account end, the person told at the staying one; none
+    # moves to it, so its storytellers assign them again (#1341).
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.end_for_person(db, actor, other, "merged", tell=keep.id)
 
     for character, _ in found.characters:
         character_moves.move(db, actor, character, keep, f"accounts merged ({reason})", tell=False)
@@ -533,6 +541,12 @@ def merge(db: Session, actor: User, keep: User, other: User, reason: str) -> Pre
         db.execute(update(BlogAuthor).where(BlogAuthor.user_id == other.id).values(user_id=keep.id))
 
     _suspension(db, actor, keep, other, found)
+    # The staying account's roles may have changed (a narrator made storyteller), or it
+    # may be suspended now: its own assignments end where it no longer holds them.
+    if found.suspension is not None and found.suspension_carries:
+        npc_assignments.end_for_person(db, actor, keep, "suspended")
+    else:
+        npc_assignments.settle(db, actor, [keep.id])
     # Its change of email waiting is cancelled, so its link no longer works; the
     # address it was to is free for the staying account to change to.
     if found.email_change is not None:

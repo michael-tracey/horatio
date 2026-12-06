@@ -60,6 +60,7 @@ function view(powers: PowerSwitch[], marks: string[] = [], forms = 1): PlayView 
     character_name: "Ursula",
     player_name: "Jane",
     kind: "pc",
+    assigned_to_you: false,
     blood_name: "Blood",
     panels: { beast: true, frenzy: true, morality: true, generation: true, feed: true },
     splat: "vampire",

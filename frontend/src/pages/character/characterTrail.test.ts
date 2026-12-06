@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { characterCrumbs, characterPageCrumbs, homeOf, trailViewer, type TrailViewer } from "./characterTrail";
 
-const npc = { id: "n1", name: "Ottaviano", kind: "npc", player_id: "st1", home_troupe_id: "t1", owner_troupe_id: "t1" };
-const pc = { id: "c1", name: "Hollis", kind: "pc", player_id: "p1", home_troupe_id: "t1", owner_troupe_id: null };
+const npc = { id: "n1", name: "Ottaviano", kind: "npc", player_id: "st1", home_troupe_id: "t1", owner_troupe_id: "t1", assigned_to_you: false };
+const pc = { id: "c1", name: "Hollis", kind: "pc", player_id: "p1", home_troupe_id: "t1", owner_troupe_id: null, assigned_to_you: false };
 const staff: TrailViewer = { mine: false, running: true, assigned: false };
 const owner: TrailViewer = { mine: true, running: false, assigned: false };
 const visitor: TrailViewer = { mine: false, running: false, assigned: false };
@@ -71,6 +71,10 @@ describe("trailViewer", () => {
   it("is its player's own only for a PC: an NPC's player_id is the storyteller who made it", () => {
     expect(trailViewer(pc, "p1", undefined, false).mine).toBe(true);
     expect(trailViewer(npc, "st1", { my_role: "storyteller" }, false)).toEqual({ mine: false, running: true, assigned: false });
+  });
+
+  it("knows an NPC assigned to them from its record, a narrator in its troupe (#1341)", () => {
+    expect(trailViewer({ ...npc, assigned_to_you: true }, "n9", { my_role: "narrator" }, false)).toEqual({ mine: false, running: false, assigned: true });
   });
 
   it("opens the Roster for the troupe's running staff and the custodian, not its narrators or anyone else", () => {

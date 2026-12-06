@@ -14,7 +14,7 @@ from horatio.api.boons import Kind, choices_for, ledger_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper, keeper
 from horatio.models import BoonAudit, Character, Troupe, User
-from horatio.permissions import visible_character
+from horatio.permissions import playable_character
 
 router = APIRouter(tags=["boons"])
 
@@ -243,8 +243,9 @@ def character_audits(
     character_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[BoonAuditSummaryOut]:
     """The audits given to the character, newest first: for its player, and the staff
-    of the troupe each was made in."""
-    character = visible_character(db, user, character_id)
+    of the troupe each was made in. The person an NPC is assigned to (#1341) gets none:
+    an audit is of others' boons, not the NPC's own."""
+    character = playable_character(db, user, character_id)
     out: list[BoonAuditSummaryOut] = []
     for found in boon_audits.given_to(db, character):
         troupe = db.get(Troupe, found.troupe_id)

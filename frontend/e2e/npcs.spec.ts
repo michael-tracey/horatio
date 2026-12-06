@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { characterTab, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -420,6 +420,81 @@ test("a storyteller gives an NPC to a player, who finds it among their character
   expect([character.kind, character.home_troupe_id]).toEqual(["pc", troupeId]);
   const notes = await (await h.request.get("/api/notifications")).json();
   expect(notes.items.map((n: { summary: string }) => n.summary)).toContain(`Odette Lamarr is yours now: Court of Gifts ${run} gave it to you, at home there and accepted`);
+});
+
+test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, then takes it back (#1341)", async ({ browser }) => {
+  const custodian = await person(browser, "npca-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npca-lead");
+  const narrator = await person(browser, "npca-narrator");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Borrowed Masks", "Corvin Hale");
+  const headers = { "X-Horatio": "1" };
+  const other = await custodian.page.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Mirela Voss", wizard: false } });
+  expect(other.status(), await other.text()).toBe(201);
+  const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: narrator.handle, role: "narrator" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+
+  // From the NPC's ⋯ on the Roster: narrators first, then players, under headings.
+  const p = lead.page;
+  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.getByRole("button", { name: "Actions for Corvin Hale" }).click();
+  await p.getByRole("menuitem", { name: "Assign to someone…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Assign Corvin Hale" });
+  await dialog.getByLabel("Assign to").selectOption({ label: `npca-narrator (@${narrator.handle})` });
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await p.screenshot(shots("assign-npc"));
+  await dialog.getByRole("button", { name: "Assign", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const assignedTo = p.getByRole("list", { name: "Corvin Hale is assigned to" }).filter({ visible: true });
+  await expect(assignedTo.getByText(`@${narrator.handle}`)).toBeVisible();
+  await expect(assignedTo.getByText("· Narrator", { exact: true })).toBeVisible();
+
+  // The narrator's Roster shows that NPC alone, and its page its sheet to read and Play.
+  const n = narrator.page;
+  await n.goto(`/troupes/${troupeId}/roster`);
+  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+  await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  await expect(n.getByRole("link", { name: "Mirela Voss" })).toHaveCount(0);
+  await expect(n.getByRole("button", { name: "New NPC" })).toHaveCount(0);
+  await n.getByRole("link", { name: "Corvin Hale" }).click();
+  await expect(n).toHaveURL(new RegExp(`/characters/${npcId}$`));
+  await expect(n.getByText("Assigned to you by its troupe's staff to view and play.")).toBeVisible();
+  // Its picture is the troupe's to change.
+  await expect(n.getByRole("button", { name: /picture/ })).toHaveCount(0);
+  await n.screenshot(shots("assigned-npc"));
+  // Its trail leads to where it lives, the Roster's NPCs, which shows them theirs (#1345); each crumb opens for them.
+  const masks = `Court of Borrowed Masks ${run}`;
+  await expectTrail(n, [masks, "Roster", "NPCs"]);
+  const trail = n.getByRole("navigation", { name: "Breadcrumb" });
+  await trail.getByRole("link", { name: isPhone(n) ? "← NPCs" : "NPCs", exact: true }).click();
+  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+  await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  if (!isPhone(n)) {
+    await n.goBack();
+    // The Roster, for them its NPCs.
+    await trail.getByRole("link", { name: "Roster", exact: true }).click();
+    await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+    await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  }
+  await n.goto(`/characters/${npcId}`);
+  await n.getByRole("link", { name: "Play", exact: true }).first().click();
+  await expect(n).toHaveURL(new RegExp(`/play/characters/${npcId}`));
+  await expect(n.getByRole("heading", { name: "Corvin Hale" })).toBeVisible();
+  // Their Characters page lists it apart from their own, with its troupe.
+  await n.goto("/characters");
+  const yours = n.getByRole("region", { name: "NPCs you play" });
+  await expect(yours.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  await expect(yours.getByRole("link", { name: masks })).toBeVisible();
+
+  // Taken back from the Roster, asked first: the narrator is told, and it's gone.
+  await p.reload();
+  await assignedTo.getByRole("button", { name: `Take back Corvin Hale from @${narrator.handle}` }).click();
+  await p.getByRole("dialog", { name: "Take back Corvin Hale?" }).getByRole("button", { name: "Take back" }).click();
+  await expect(p.getByRole("list", { name: "Corvin Hale is assigned to" }).filter({ visible: true })).toHaveCount(0);
+  await n.reload();
+  await expect(n.getByRole("region", { name: "NPCs you play" })).toHaveCount(0);
+  const notes = await (await n.request.get("/api/notifications")).json();
+  expect(notes.items.map((i: { summary: string }) => i.summary)).toContain(`npca-lead took back Corvin Hale in ${masks}. You can no longer see or play it.`);
 });
 
 test("a storyteller makes an NPC of a retired character, and its player keeps the original (#764)", async ({ browser }) => {

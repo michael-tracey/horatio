@@ -32,9 +32,11 @@ from horatio.models import Approval, Character, RuleSet, Troupe, User
 from horatio.permissions import (
     TroupeAction,
     acting_as_custodian,
+    assigned_only,
     can_change_leaving,
     can_edit_character,
     may,
+    playable_character,
     troupe_role,
     visible_character,
 )
@@ -95,6 +97,9 @@ class CharacterOut(BaseModel):
     # For an NPC of a sect its troupe does not take, that sect: its catalogue asks for
     # the sect's traits beside the troupe's (horatio.sheets.rules_sects). None for a PC.
     rules_sect: str | None = None
+    # The caller sees it only as an NPC assigned to them to view and play (#1341), not
+    # as its player or staff: its sheet and Play View, nothing else.
+    assigned_to_you: bool = False
 
 
 class CharacterListOut(CharacterOut):
@@ -431,7 +436,11 @@ def my_next_steps(db: DbSession, user: CurrentUser) -> list[CharacterNextOut]:
 
 @router.get("/{character_id}")
 def read_character(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CharacterOut:
-    return character_out(db, visible_character(db, user, character_id))
+    """The character, for whoever sees it, and the person an NPC is assigned to (#1341)."""
+    character = playable_character(db, user, character_id)
+    found = character_out(db, character)
+    found.assigned_to_you = assigned_only(db, user, character)
+    return found
 
 
 @router.get("/{character_id}/next")

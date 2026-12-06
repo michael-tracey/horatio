@@ -13,6 +13,7 @@ from horatio import (
     catch_up_xp,
     closing,
     handles,
+    npc_assignments,
     pictures,
     play_status,
     play_tabs,
@@ -29,6 +30,7 @@ from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Character,
+    NpcAssignment,
     Troupe,
     TroupeStaff,
     User,
@@ -201,6 +203,9 @@ class TroupeOut(BaseModel):
     my_role: Role | None
     # The caller's own active characters at home here, by name.
     my_characters: list[str]
+    # How many of its NPCs are assigned to the caller to view and play (#1341): its
+    # Roster shows them those alone.
+    my_npcs: int = 0
 
 
 class NewTroupe(BaseModel):
@@ -350,6 +355,7 @@ def troupes_out(db: DbSession, user: User, troupes: Sequence[Troupe]) -> list[Tr
     roles = troupe_roles(db, user, troupes)
     whos_who = whos_who_troupes(db, user, troupes, roles)
     mine = home_characters(db, user, troupes)
+    assigned = assigned_npcs(db, user, troupes)
     abbreviations = troupe_abbreviations.effective(db)
     zones = troupe_zones.names(db, troupes)
     return [
@@ -361,6 +367,7 @@ def troupes_out(db: DbSession, user: User, troupes: Sequence[Troupe]) -> list[Tr
             roles[t.id],
             t.id in whos_who,
             mine.get(t.id, []),
+            my_npcs=assigned.get(t.id, 0),
             reads_nominations=(t.player_nominations or t.remembrances)
             and (
                 (t.archived_at is None and (roles[t.id] is not None or bool(mine.get(t.id))))
@@ -369,6 +376,20 @@ def troupes_out(db: DbSession, user: User, troupes: Sequence[Troupe]) -> list[Tr
         )
         for t in troupes
     ]
+
+
+def assigned_npcs(db: DbSession, user: User, troupes: Sequence[Troupe]) -> dict[uuid.UUID, int]:
+    """How many NPCs of each troupe are assigned to the user and still theirs (#1341),
+    asked of the database once but for the troupes where they hold any."""
+    holding = set(
+        db.scalars(
+            select(NpcAssignment.troupe_id).where(
+                NpcAssignment.user_id == user.id,
+                NpcAssignment.troupe_id.in_([t.id for t in troupes]),
+            )
+        )
+    )
+    return {t.id: len(npc_assignments.held_in(db, user, t)) for t in troupes if t.id in holding}
 
 
 def home_characters(
@@ -401,6 +422,7 @@ def one_out(
     whos_who: bool,
     my_characters: list[str],
     *,
+    my_npcs: int = 0,
     reads_nominations: bool = False,
 ) -> TroupeOut:
     profile = Profile.model_validate(troupe.profile)
@@ -475,6 +497,7 @@ def one_out(
         place=profile.venue.region or profile.setting.city,
         my_role=role,
         my_characters=my_characters,
+        my_npcs=my_npcs,
     )
 
 
@@ -839,6 +862,8 @@ def appoint_lead(
         member=lead.display_name,
         **replacing,
     )
+    # A narrator made lead holds no NPC as a narrator any longer (#1341).
+    npc_assignments.settle(db, user, [lead.id, former.id], [troupe.id])
     db.commit()
     return troupe_out(db, user, troupe)
 
@@ -892,6 +917,8 @@ def assign_staff(
         member=member.display_name,
         role=body.role.value.replace("_", " "),
     )
+    # A narrator given another role holds no NPC as a narrator any longer (#1341).
+    npc_assignments.settle(db, user, [member.id], [troupe.id])
     db.commit()
     return staff_member(member, body.role)
 
@@ -912,4 +939,6 @@ def remove_staff(
     member = db.get_one(User, user_id)
     db.delete(row)
     audit.record(db, user, "staff.removed", troupe_id=troupe.id, member=member.display_name)
+    # Nor one removed from the staff (#1341).
+    npc_assignments.settle(db, user, [member.id], [troupe.id])
     db.commit()

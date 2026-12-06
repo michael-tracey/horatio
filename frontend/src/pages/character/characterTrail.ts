@@ -7,7 +7,7 @@ import { useMe } from "../../hooks";
 import { abilities } from "../troupe/roles";
 import { rosterLevelCrumbs } from "../troupe/roster";
 
-type TrailCharacter = Pick<CharacterOut, "id" | "name" | "kind" | "player_id" | "home_troupe_id" | "owner_troupe_id">;
+type TrailCharacter = Pick<CharacterOut, "id" | "name" | "kind" | "player_id" | "home_troupe_id" | "owner_troupe_id" | "assigned_to_you">;
 
 /** The troupe a character lives in: a PC's home troupe, the troupe that keeps an NPC.
  * Null for a PC with no home troupe yet. */
@@ -33,12 +33,11 @@ export type TrailViewer = {
 
 /** Who `me` is to the character, from `home`, the troupe it lives in, as `me` sees it
  * (its `my_role`). */
-export function trailViewer(c: Pick<CharacterOut, "kind" | "player_id">, meId: string | undefined, home: Pick<TroupeOut, "my_role"> | undefined, custodianOn: boolean): TrailViewer {
+export function trailViewer(c: Pick<CharacterOut, "kind" | "player_id" | "assigned_to_you">, meId: string | undefined, home: Pick<TroupeOut, "my_role"> | undefined, custodianOn: boolean): TrailViewer {
   return {
     mine: c.kind === "pc" && c.player_id === meId,
     running: !!home && abilities(home.my_role, custodianOn).running,
-    // Until NPCs can be assigned (#1341), whose character record says `assigned_to_you`.
-    assigned: false,
+    assigned: !!c.assigned_to_you,
   };
 }
 

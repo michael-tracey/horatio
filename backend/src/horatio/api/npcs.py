@@ -16,7 +16,7 @@ from horatio.api.downtimes import staff_troupe
 from horatio.api.sheets import players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe
-from horatio.permissions import TroupeAction, visible_character
+from horatio.permissions import TroupeAction, assigned_only, playable_character, visible_character
 from horatio.rules import stock
 from horatio.rules.npc_kinds import BuiltInPower, NpcKind, Resource, kind_name, npc_kinds
 
@@ -455,7 +455,11 @@ def set_stock_fields(
 
 @router.get("/characters/{character_id}/npc/stock")
 def read_stock(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> StockNpcOut:
-    """A Stock NPC's rating, specializations and notes, and the stat block they make."""
+    """A Stock NPC's rating, specializations and notes, and the stat block they make. The
+    person it is assigned to (#1341) sees it all but staff's notes."""
+    npc = playable_character(db, user, character_id)
+    if assigned_only(db, user, npc):
+        return stock_out(db, npc).model_copy(update={"notes": ""})
     return stock_out(db, players_character(db, user, character_id))
 
 

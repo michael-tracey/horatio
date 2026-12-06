@@ -61,10 +61,11 @@ class Preferences(BaseModel):
     throw_images: str | None = None
     # Normal or larger text, everywhere but on paper (#107).
     text_size: Literal["normal", "large"] = "normal"
-    # Dark, Ultra goth: deep red on matte black (#635), or Raven: cream and blood
-    # red on dusky purple, with the raven for its logo (#1338). Light isn't kept: it
-    # only ever signs the person out (the frontend's Sunrise).
-    theme: Literal["dark", "ultragoth", "raven"] = "dark"
+    # Dark, Ultra goth: deep red on matte black (#635), Raven: cream and blood red
+    # on dusky purple, with the raven for its logo (#1338), or Goblet: sepia ink on
+    # tan parchment by candlelight, with the goblet for its logo (#1339). Light
+    # isn't kept: it only ever signs the person out (the frontend's Sunrise).
+    theme: Literal["dark", "ultragoth", "raven", "goblet"] = "dark"
     # Where each kind of notification comes, the bell or email, is kept here too, as
     # `email_downtime`, `bell_news` and so on, but isn't one of these: the topics of
     # horatio.notification_choices name them (#1053). `change` takes them, and `read`

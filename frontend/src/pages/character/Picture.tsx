@@ -15,11 +15,12 @@ const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.hei
 /**
  * The character's picture at the top of its page. Whoever can see the character
  * (its player, its troupes' staff, the custodian) can change it: a click opens
- * a dialog to upload one, move its crop or remove it.
+ * a dialog to upload one, move its crop or remove it. The person an NPC is assigned to
+ * only sees it (#1341).
  */
 export function CharacterPicture({ character }: { character: CharacterOut }) {
   const [open, setOpen] = useState(false);
-  const changeable = character.status !== "retired";
+  const changeable = character.status !== "retired" && !character.assigned_to_you;
   // Smaller on a phone. The sizes are marked important to win over the avatar's own, set inline.
   const avatar = <Avatar name={character.name} picture={character.picture} clan={character.clan} size="lg" className="size-14! max-sm:text-xl! sm:size-28!" />;
   if (!changeable) return avatar;

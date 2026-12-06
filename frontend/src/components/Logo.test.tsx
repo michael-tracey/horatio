@@ -89,6 +89,16 @@ describe("the header's mark in each theme (#1338)", () => {
     expect(mark()).toBe("lit");
   });
 
+  it("is the goblet in Goblet, and the candles stand lit beside it (#1339)", async () => {
+    await showTheme("goblet");
+    const { link, mark } = show();
+    expect(pictures(link)).toEqual(["/goblet-mark-lit.png", "/goblet-mark-rest.png"]);
+    expect(link.querySelector(".header-mark")!.getAttribute("data-logo")).toBe("goblet");
+    expect(mark()).toBe("rest");
+    fireEvent.pointerEnter(link, { pointerType: "mouse" });
+    expect(mark()).toBe("lit");
+  });
+
   it("is Dark's skull for a theme it doesn't know, such as the sunrise's", async () => {
     await showTheme("light");
     const { link } = show();
@@ -116,5 +126,16 @@ describe("the sign-in page's logo", () => {
     expect(raven.getAttribute("src")).toBe("/raven-logo-still.webp");
     await showTheme(null);
     expect(container.querySelector("img")!.getAttribute("src")).toBe("/logo-flames.webp");
+  });
+
+  it("is the goblet in Goblet, its flames behind it (#1339)", async () => {
+    await showTheme("goblet");
+    const { container } = render(<FlickeringLogo className="w-24" />);
+    expect(container.querySelector(".flickering-logo")!.getAttribute("data-logo")).toBe("goblet");
+    const [flames, goblet] = [...container.querySelectorAll("img")] as [HTMLImageElement, HTMLImageElement];
+    expect(flames.getAttribute("src")).toBe("/goblet-logo-flames.webp");
+    expect(flames.className).toBe("logo-flames");
+    expect(goblet.getAttribute("src")).toBe("/goblet-logo-still.webp");
+    for (const img of [flames, goblet]) expect(img.getAttribute("alt")).toBe("");
   });
 });

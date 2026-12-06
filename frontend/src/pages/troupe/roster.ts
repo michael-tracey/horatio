@@ -64,11 +64,18 @@ export function rosterHome(troupeId: string, search = ""): string {
 
 /**
  * The levels, in the order the Roster's Show offers them: all of them, for the troupe's
- * running staff, who are the only ones to see the Roster today. The NPCs level is where
- * narrators and players will see the NPCs assigned to them (#1341), offered that one alone
- * and shown only theirs.
+ * running staff. A narrator or player with NPCs assigned to them (#1341) is offered the
+ * NPCs level alone (`ASSIGNED_SHOWS`), shown only theirs, and the Roster's own address
+ * leads them there.
  */
 export const SHOWS: Show[] = ["pcs", "npcs", "everyone"];
+export const ASSIGNED_SHOWS: Show[] = ["npcs"];
+
+/** Whether someone sees the Roster: the troupe's running staff, and a narrator or player
+ * with any of its NPCs assigned to them (`myNpcs`, TroupeOut.my_npcs). */
+export function seesRoster(running: boolean, myNpcs: number | undefined): boolean {
+  return running || (myNpcs ?? 0) > 0;
+}
 
 /** A level's address, with `search` (from "?", or "") after it. */
 export function rosterLink(troupeId: string, show: Show, search = ""): string {
