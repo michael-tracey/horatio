@@ -3,6 +3,7 @@ workbook in the sheet's own shape: every name, row and email here is invented.""
 
 import io
 import uuid
+import zipfile
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
@@ -413,6 +414,29 @@ def test_what_cannot_be_imported_says_why(domain: Domain) -> None:
     no_master = domain.upload(out.getvalue(), dry_run=True)
     assert no_master.status_code == 422
     assert no_master.json()["detail"] == "The spreadsheet has no Master tab."
+
+
+def test_a_cell_holding_the_nul_character_is_refused(domain: Domain) -> None:
+    """XML can't hold one, so a sheet with one isn't well-formed: refused as one that
+    can't be read, not a 500 (#1334)."""
+    out = io.BytesIO()
+    sheet = workbook([boon_row("Agnes", "Bram", reason="For safe passage", unique="U1")])
+    with (
+        zipfile.ZipFile(io.BytesIO(sheet)) as source,
+        zipfile.ZipFile(out, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b"For safe passage" in data
+                data = data.replace(b"For safe passage", b"For safe\x00 passage")
+            target.writestr(name, data)
+
+    for dry_run in (True, False):
+        refused = domain.upload(out.getvalue(), dry_run)
+        assert refused.status_code == 422, refused.text
+        assert "isn't a spreadsheet Horatio can read" in refused.json()["detail"]
+    assert domain.boons() == {}
 
 
 def test_dates_that_look_wrong_are_reported_and_imported_as_they_are(domain: Domain) -> None:
