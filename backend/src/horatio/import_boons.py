@@ -46,6 +46,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from typing import Any
+from xml.etree.ElementTree import ParseError
 from zoneinfo import ZoneInfo
 
 import openpyxl
@@ -174,6 +175,10 @@ def read_workbook(data: bytes) -> Workbook:
             characters=rows(CHARACTERS, {CANONICAL}),
             flagged=rows(FLAGGED, {REVIEW_COMMENTS}),
         )
+    except ParseError as error:
+        # Read-only, a tab is read as its rows are: one that isn't well-formed XML, such
+        # as a cell holding the NUL character, which XML can't (#1334), fails here.
+        raise CannotImport(f"That isn't a spreadsheet Horatio can read (.xlsx): {error}") from None
     finally:
         book.close()
 

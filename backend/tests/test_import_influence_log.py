@@ -153,6 +153,18 @@ def test_a_logged_n_times_note_sets_the_times_taken(details: str, purpose: str, 
     assert times_taken(details) == (purpose, times)
 
 
+def test_a_nul_in_a_downloaded_tab_is_left_out(tmp_path: Path) -> None:
+    """A CSV may hold the NUL character; nobody sees it, and PostgreSQL text can't hold
+    it (#1334)."""
+    agnes = ["June 7 2025", 16, "Agnes\x00 Wren", "Finance", "Attack", "To\x00 strike", "", ""]
+    write_csv(tmp_path, "Elite Infl.csv", [agnes])
+    write_csv(tmp_path, "UW Infl.csv", [])
+
+    [row] = read_source(tmp_path)["elite"]
+
+    assert (row.text("character"), row.text("details")) == ("Agnes Wren", "To strike")
+
+
 def test_a_date_with_no_year_takes_it_from_the_rows_around_it() -> None:
     choices = []
     table = [
