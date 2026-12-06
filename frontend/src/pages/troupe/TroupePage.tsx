@@ -33,7 +33,7 @@ import { JoinTroupe, PlayHere } from "./PlayHere";
 import { PlayTab } from "./PlayTab";
 import { abilities, roleLabel } from "./roles";
 import { RosterPage } from "./RosterTab";
-import { ASSIGNED_SHOWS, ROSTER_LEVELS, rosterLink, seesRoster, SHOWS } from "./roster";
+import { ASSIGNED_SHOWS, ROSTER_LEVELS, rosterLink, seesRoster, SHOWS, type Show } from "./roster";
 import { TroupeImportPage } from "./TroupeImport";
 import { OldRulesLink, RulesTab } from "./RulesTab";
 import { SettingsTab } from "./SettingsTab";
@@ -118,6 +118,17 @@ export function TroupePage() {
   // as its storytellers see them: saving a change asks to switch it on (#1320).
   const readsSettings = can.running || (custodian && !t.archived);
   const changesSettings = can.storyteller || (custodian && !t.archived);
+  // The Roster, or one of its levels (#1342), with its Settings button.
+  const roster = (show: Show, home: boolean) => (
+    <RosterPage
+      troupeId={t.id}
+      troupeName={t.name}
+      show={show}
+      home={home}
+      settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />}
+      canEmail={can.storyteller}
+    />
+  );
   // On any Setting up tab, Find a setting is at the top (#1047).
   const settingUp = groups.some((g) => g.label === "Setting up" && g.tabs.some((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`)));
 
@@ -193,23 +204,8 @@ export function TroupePage() {
           />
         )}
         {/* The Roster, on its player characters, and its Characters, NPCs and Everyone each a level below it (#1342). */}
-        {can.running &&
-          [null, ...SHOWS].map((show) => (
-            <Route
-              key={show ?? "home"}
-              path={show ? `roster${ROSTER_LEVELS[show].path}` : "roster"}
-              element={
-                <RosterPage
-                  troupeId={t.id}
-                  troupeName={t.name}
-                  show={show ?? "pcs"}
-                  home={!show}
-                  settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />}
-                  canEmail={can.storyteller}
-                />
-              }
-            />
-          ))}
+        {can.running && <Route path="roster" element={roster("pcs", true)} />}
+        {can.running && SHOWS.map((show) => <Route key={show} path={`roster${ROSTER_LEVELS[show].path}`} element={roster(show, false)} />)}
         {/* A narrator or player with NPCs assigned to them sees those alone, under NPCs (#1341). */}
         {!can.running && !t.archived && seesRoster(false, t.my_npcs) && (
           <>
