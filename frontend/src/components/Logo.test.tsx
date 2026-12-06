@@ -7,7 +7,16 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  document.documentElement.removeAttribute("data-theme");
 });
+
+/** Show a theme as index.html or useTheme would, and let the logos see it (they watch <html>). */
+const showTheme = (theme: string | null) =>
+  act(async () => {
+    if (theme) document.documentElement.setAttribute("data-theme", theme);
+    else document.documentElement.removeAttribute("data-theme");
+    await Promise.resolve();
+  });
 
 function show() {
   render(
@@ -55,6 +64,38 @@ describe("the header's mark (#1232)", () => {
   });
 });
 
+describe("the header's mark in each theme (#1338)", () => {
+  const pictures = (link: HTMLElement) => [...link.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+
+  it("is the theme's logo, and follows a change of theme as it shows", async () => {
+    const { link } = show();
+    expect(pictures(link)).toEqual(["/mark-flames.png", "/mark-skull.png"]);
+    await showTheme("raven");
+    expect(pictures(link)).toEqual(["/raven-mark-lit.png", "/raven-mark-rest.png"]);
+    expect(link.querySelector(".header-mark")!.getAttribute("data-logo")).toBe("raven");
+    await showTheme("ultragoth");
+    expect(pictures(link)).toEqual(["/mark-flames.png", "/mark-skull.png"]);
+    expect(link.querySelector(".header-mark")!.getAttribute("data-logo")).toBe("skull");
+    await showTheme(null);
+    expect(pictures(link)).toEqual(["/mark-flames.png", "/mark-skull.png"]);
+  });
+
+  it("is the theme's from the start, as index.html set it", async () => {
+    await showTheme("raven");
+    const { link, mark } = show();
+    expect(pictures(link)).toEqual(["/raven-mark-lit.png", "/raven-mark-rest.png"]);
+    // Its stars come out as the flames do.
+    fireEvent.pointerEnter(link, { pointerType: "mouse" });
+    expect(mark()).toBe("lit");
+  });
+
+  it("is Dark's skull for a theme it doesn't know, such as the sunrise's", async () => {
+    await showTheme("light");
+    const { link } = show();
+    expect(pictures(link)).toEqual(["/mark-flames.png", "/mark-skull.png"]);
+  });
+});
+
 describe("the sign-in page's logo", () => {
   it("is the skull over its flames, a picture only", () => {
     const { container } = render(<FlickeringLogo className="w-24" />);
@@ -63,5 +104,17 @@ describe("the sign-in page's logo", () => {
     expect(flames.className).toBe("logo-flames");
     expect(skull.getAttribute("src")).toBe("/logo-skull.webp");
     for (const img of [flames, skull]) expect(img.getAttribute("alt")).toBe("");
+  });
+
+  it("is the raven in Raven, its glints behind it (#1338)", async () => {
+    await showTheme("raven");
+    const { container } = render(<FlickeringLogo className="w-24" />);
+    expect(container.querySelector(".flickering-logo")!.getAttribute("data-logo")).toBe("raven");
+    const [glints, raven] = [...container.querySelectorAll("img")] as [HTMLImageElement, HTMLImageElement];
+    expect(glints.getAttribute("src")).toBe("/raven-logo-glints.webp");
+    expect(glints.className).toBe("logo-flames");
+    expect(raven.getAttribute("src")).toBe("/raven-logo-still.webp");
+    await showTheme(null);
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("/logo-flames.webp");
   });
 });

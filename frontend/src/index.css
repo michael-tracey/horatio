@@ -41,14 +41,42 @@ html[data-theme="ultragoth"] {
   --color-blood-bright: #ff6b6b;
   --color-gold: #f95a63;
 }
+/* Raven (#1338): the raven logo's colours. Its dusky purple (#80718a) deepened
+   for the night and panels and as it is for lines, its cream for text, and the
+   red of its blood drop, lifted to read on the night, in gold's place, with a
+   deeper red for buttons, Blood and borders. By theme.test.ts: cream 15.6:1 on
+   night, 14.2 on dusk, 10.9 on ash; mist 9.0 / 8.2 / 6.3; gold 7.3 / 6.6 / 5.1,
+   and 4.6 on its own 20% fill; blood-bright 7.9 / 7.2 / 5.5; cream on blood 4.6;
+   line 3.8 on night, 3.5 on dusk; a box filled with blood 3.4 on night, 3.1 on
+   dusk. The night stays this deep so that a Blood box still stands out on it. */
+html[data-theme="raven"] {
+  --color-night: #1c1427;
+  --color-dusk: #261c33;
+  --color-ash: #3a2f4a;
+  --color-line: #7b6f8a;
+  --color-mist: #c0b3cf;
+  --color-parchment: #f8efe0;
+  --color-blood: #cc2b3f;
+  --color-blood-bright: #ff8a93;
+  --color-gold: #f7838d;
+  /* The curtains drawn as Raven comes in (#1337): the logo's dusky lavender
+     velvet, trimmed in its cream. */
+  --curtain-shadow: #140e1b;
+  --curtain-velvet: #5a4d68;
+  --curtain-sheen: #a99bb8;
+  --curtain-trim: #eadcc3;
+}
 /* Blood-bright is bright enough to read on black, so too bright for parchment
    on it: a blood button goes deeper as it's pointed at instead (parchment 5.77:1
-   in Dark, bone 7.1:1 in Ultra goth). */
+   in Dark, bone 7.1:1 in Ultra goth, cream 7.2:1 in Raven). */
 .hover\:bg-blood-bright:hover:not(:disabled) {
   background-color: #a3253a;
 }
 html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
   background-color: #96101f;
+}
+html[data-theme="raven"] .hover\:bg-blood-bright:hover:not(:disabled) {
+  background-color: #9a1b2a;
 }
 
 /* The sign-in pages' two columns (#1247): the logo beside the card rather than above
@@ -537,12 +565,71 @@ html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
   }
 }
 
-/* Reduce motion: the mark's flames are there at once, and stand still, as do the
-   sign-in page's. */
+/* Raven's logo (#1338, logos.ts), in the skull's frame. The mark at rest is the
+   raven on its moon; pointed at, its stars come out from the moon and twinkle
+   while it stays, and go back in when it goes. On the sign-in page the glints
+   round its stars and drop brighten and fade, slowly. Only transforms and
+   opacity move. */
+.header-mark[data-logo="raven"] .mark-fire {
+  transform-origin: 50% 50%;
+  transform: scale(0.55);
+}
+.header-mark[data-logo="raven"][data-mark="lit"] .mark-fire {
+  transform: none;
+  animation: stars-out 0.5s ease-out;
+}
+.header-mark[data-logo="raven"][data-mark="lit"] .mark-flames {
+  /* The middle of the moon, in the frame. */
+  transform-origin: 52.4% 66.5%;
+  animation: stars-twinkle 2.8s ease-in-out 0.5s infinite;
+}
+@keyframes stars-out {
+  0% {
+    opacity: 0;
+    transform: scale(0.55) rotate(-10deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes stars-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  40% {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+  70% {
+    opacity: 0.95;
+    transform: scale(1.02);
+  }
+}
+.flickering-logo[data-logo="raven"] .logo-flames {
+  animation: glints 4.2s ease-in-out infinite;
+}
+@keyframes glints {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Reduce motion: the mark's light is there at once, and stands still, as does the
+   sign-in page's, whichever the logo. */
 @media (prefers-reduced-motion: reduce) {
-  .header-mark .mark-fire,
-  .header-mark[data-mark="lit"] :is(.mark-fire, .mark-flames),
-  .flickering-logo .logo-flames {
+  .header-mark[data-logo] .mark-fire,
+  .header-mark[data-logo][data-mark="lit"] :is(.mark-fire, .mark-flames),
+  .flickering-logo[data-logo] .logo-flames {
     transition: none;
     animation: none;
   }

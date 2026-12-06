@@ -13,7 +13,7 @@ import { SETTINGS } from "./settingsIndex";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
-const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth" };
+const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth", raven: "Raven" };
 
 export function throwImagesKey(troupeId: string) {
   return ["throw-images", troupeId];
@@ -160,7 +160,7 @@ function Slot({ troupeId, which, url }: { troupeId: string; which: Throw; url: s
 
 /**
  * The pictures uploaded so far at the size the Throws tab shows them, on its panel
- * in Dark or Ultra goth, so staff can see they read at arm's length in either.
+ * in any of the themes, so staff can see they read at arm's length in each.
  */
 function Preview({ images }: { images: ThrowImagesOut }) {
   const [theme, setTheme] = useState<Theme>("dark");

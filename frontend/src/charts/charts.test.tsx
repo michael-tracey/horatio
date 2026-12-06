@@ -78,7 +78,7 @@ describe("colours", () => {
     CATEGORICAL_PRINT.forEach((hex, i) => expect(printCss).toContain(`--chart-series-${i + 1}: ${hex};`));
   });
 
-  it("stand out at least 3:1 from every surface a chart sits on in Dark and Ultra goth", () => {
+  it("stand out at least 3:1 from every surface a chart sits on in Dark, Ultra goth and Raven", () => {
     const luminance = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -87,8 +87,8 @@ describe("colours", () => {
       const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
       return (hi! + 0.05) / (lo! + 0.05);
     };
-    // index.css: Dark's night and dusk, Ultra goth's night and dusk.
-    for (const surface of ["#141016", "#1e1922", "#0a0909", "#131011"]) {
+    // index.css: Dark's night and dusk, Ultra goth's, and Raven's.
+    for (const surface of ["#141016", "#1e1922", "#0a0909", "#131011", "#1c1427", "#261c33"]) {
       for (const hex of CATEGORICAL_DARK) expect(contrast(hex, surface)).toBeGreaterThanOrEqual(3);
     }
   });

@@ -24,6 +24,9 @@ describe("a theme", () => {
     applyTheme("ultragoth");
     expect(theme()).toBe("ultragoth");
     expect(bar()).toBe(BAR_COLOUR.ultragoth);
+    applyTheme("raven");
+    expect(theme()).toBe("raven");
+    expect(bar()).toBe("#1c1427");
     applyTheme("dark");
     expect(theme()).toBeNull();
     expect(bar()).toBe("#141016");
@@ -52,6 +55,11 @@ describe("index.html", () => {
     load();
     expect(theme()).toBe("ultragoth");
     expect(bar()).toBe(BAR_COLOUR.ultragoth);
+    // Raven (#1338) too, so a reload doesn't flash Dark.
+    rememberTheme("raven");
+    load();
+    expect(theme()).toBe("raven");
+    expect(bar()).toBe(BAR_COLOUR.raven);
     document.documentElement.removeAttribute("data-theme");
     localStorage.setItem(THEME_KEY, '"><script>');
     load();
@@ -115,9 +123,10 @@ const pointedAt = (scope: string) => new RegExp(`^${scope}\\.hover\\\\:bg-blood-
 const THEMES = {
   Dark: palette(/@theme \{([^}]*)\}/, pointedAt("")),
   "Ultra goth": palette(/html\[data-theme="ultragoth"\] \{([^}]*)\}/, pointedAt('html\\[data-theme="ultragoth"\\] ')),
+  Raven: palette(/html\[data-theme="raven"\] \{([^}]*)\}/, pointedAt('html\\[data-theme="raven"\\] ')),
 };
-const BAR = { Dark: BAR_COLOUR.dark, "Ultra goth": BAR_COLOUR.ultragoth };
-const PANEL = { Dark: THROW_PANEL.dark, "Ultra goth": THROW_PANEL.ultragoth };
+const BAR = { Dark: BAR_COLOUR.dark, "Ultra goth": BAR_COLOUR.ultragoth, Raven: BAR_COLOUR.raven };
+const PANEL = { Dark: THROW_PANEL.dark, "Ultra goth": THROW_PANEL.ultragoth, Raven: THROW_PANEL.raven };
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const hex = (c: number[]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;

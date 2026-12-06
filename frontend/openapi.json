@@ -44382,7 +44382,8 @@
             "default": "dark",
             "enum": [
               "dark",
-              "ultragoth"
+              "ultragoth",
+              "raven"
             ],
             "title": "Theme",
             "type": "string"

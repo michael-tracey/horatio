@@ -68,10 +68,16 @@ function Theme() {
     if (!online) toast({ message: "Changing the theme needs a connection." });
     else drawCurtains(() => save({ theme: "ultragoth" }, "Theme: Ultra goth"));
   };
+  // Raven (#1338), cream and blood red on dusky purple, comes in as Ultra goth does.
+  const raven = () => {
+    if (theme === "raven") return;
+    if (!online) toast({ message: "Changing the theme needs a connection." });
+    else drawCurtains(() => save({ theme: "raven" }, "Theme: Raven"));
+  };
   const dark = () => {
     if (theme !== "dark") save({ theme: "dark" }, "Theme: Dark");
   };
-  const choose = { dark, light: dawn, ultragoth: goth };
+  const choose = { dark, light: dawn, ultragoth: goth, raven };
   return (
     <Segmented<keyof typeof choose>
       label="Theme"
@@ -81,6 +87,7 @@ function Theme() {
         // Never shown as chosen: the sun rises, and whoever is at the screen is signed out.
         { value: "light", label: "Light" },
         { value: "ultragoth", label: "Ultra goth" },
+        { value: "raven", label: "Raven" },
       ]}
       onChange={(value) => choose[value]()}
     />
