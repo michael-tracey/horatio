@@ -942,7 +942,11 @@ test("Raven: picked behind the curtains, kept across a reload, and the logo foll
       seen.splashAtLoad = logo ? getComputedStyle(logo).backgroundImage : "";
     });
   });
-  const atLoad = () => page.evaluate(() => window as unknown as { themeAtLoad: string | null; splashAtLoad: string }).then((w) => ({ theme: w.themeAtLoad, splash: w.splashAtLoad }));
+  const atLoad = () =>
+    page.evaluate(() => {
+      const seen = window as unknown as { themeAtLoad: string | null; splashAtLoad: string };
+      return { theme: seen.themeAtLoad, splash: seen.splashAtLoad };
+    });
   await page.goto("/account/preferences");
   const theme = page.getByRole("radiogroup", { name: "Theme" });
   const html = page.locator("html");
