@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { rosterLevelCrumbs } from "../pages/troupe/roster";
 import { atGameCrumbs, Breadcrumb } from "./Breadcrumb";
 
 afterEach(cleanup);
@@ -34,6 +35,21 @@ describe("Breadcrumb", () => {
     expect(chip.closest("ol")).toBeNull();
     expect(nav.getByRole("list").className.split(" ")).toContain("max-sm:hidden");
     expect(nav.getAllByRole("link").filter((l) => !l.closest("ol"))).toEqual([chip]);
+  });
+
+  it("takes a trail of any depth, each level built on the one above, the chip going one level up (#1342)", () => {
+    render(
+      <MemoryRouter>
+        <Breadcrumb crumbs={rosterLevelCrumbs("t1", "The Night Court", "npcs")} />
+      </MemoryRouter>,
+    );
+    const nav = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    expect(within(nav.getByRole("list")).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["The Night Court", "/troupes/t1"],
+      ["Roster", "/troupes/t1/roster"],
+      ["NPCs", "/troupes/t1/roster/npcs"],
+    ]);
+    expect(nav.getByRole("link", { name: "← NPCs" }).getAttribute("href")).toBe("/troupes/t1/roster/npcs");
   });
 
   it("names the troupe plainly until its name has loaded", () => {

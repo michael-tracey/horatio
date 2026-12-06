@@ -288,7 +288,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
-  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/roster/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
   for (const size of ["normal", "large"]) {
     await send(l, "PATCH", "/api/preferences", { text_size: size });
     for (const width of [320, 360]) {
@@ -296,6 +296,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
       for (const url of screens) {
         await l.goto(url);
         if (url.startsWith("/play/")) await expect(l.getByRole("button", { name: "Add note" })).toBeVisible();
+        else if (url.includes("/roster")) await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
         else await expect(l.getByRole("radiogroup").first()).toBeVisible();
         await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         const at = `${size} text, ${width}px, ${screen(url)}`;
@@ -311,7 +312,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   }
   await l.setViewportSize(small);
   await l.goto(`/troupes/${troupeId}/roster`);
-  await expect(l.getByRole("radiogroup", { name: "Show" })).toBeVisible();
+  await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
   await l.screenshot(shots("roster-show-large-text-320"));
   expect(wide, "Wider than a narrow phone, or cut").toEqual([]);
 });
@@ -341,6 +342,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   const game = await send(l, "POST", `/api/troupes/${troupeId}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 5 * 3600e3).toISOString() });
   const location = await send(l, "POST", `/api/troupes/${troupeId}/locations`, { name: "Grove Arcade", rating: 3 });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano", wizard: false });
+  const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman", npc_form: "stock" });
   // A player's character asking to join: the lead sees it with the way back to the troupe.
   const pc = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Hollis" });
   await send(player.page, "POST", `/api/characters/${pc.id}/troupes`, { troupe_id: troupeId });
@@ -348,11 +350,14 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await send(custodian.page, "POST", `/api/blog/articles/${article.id}/submit`);
   const { slug } = await send(custodian.page, "POST", `/api/blog/articles/${article.id}/publish`);
 
-  // Each page, its way back's words and where it goes; the first three a breadcrumb.
+  // Each page, its way back's words and where it goes; those with `crumb` a breadcrumb.
   const pages = [
     { name: "scene", url: `/play/troupes/${troupeId}/scenes/${scene.id}`, back: "← Scenes", to: `/play/troupes/${troupeId}/scenes`, crumb: true },
     { name: "scenes", url: `/play/troupes/${troupeId}/scenes`, back: "← At game", to: `${base}/at-game`, crumb: true },
     { name: "game-night", url: `${base}/games/${game.id}`, back: "← At game", to: `${base}/at-game`, crumb: true },
+    // A level of the Roster, and a page under one of them (#1342).
+    { name: "roster-npcs", url: `${base}/roster/npcs`, back: "← Roster", to: `${base}/roster`, crumb: true },
+    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
     { name: "location", url: `${base}/locations/${location.id}`, back: "← All locations", to: `${base}/locations` },
@@ -421,6 +426,17 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.goto(pages[0]!.url);
   await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
   await desk.screenshot({ ...shots("back-chip-scene-desktop"), fullPage: false });
+  // The Roster's trail, a level deeper under NPCs (#1342): at sm with Large text, the long
+  // troupe name wraps onto lines of its own, nothing wider than the window.
+  await desk.goto(`${base}/npcs/${stock.id}`);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await send(l, "PATCH", "/api/preferences", { text_size: "large" });
+  await desk.setViewportSize({ width: 640, height: 900 });
+  await desk.reload();
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  expect(await overflow(desk), "The Roster's trail at sm with Large text").toBeFalsy();
+  await desk.screenshot({ ...shots("roster-trail-sm-large"), fullPage: false });
 });
 
 /**

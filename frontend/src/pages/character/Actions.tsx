@@ -12,6 +12,7 @@ import { useAction } from "../../hooks";
 import { MoveCharacter } from "../custodian/MoveCharacter";
 import { ClaimLink, GiveToPlayer } from "../troupe/GiveNpc";
 import { MakeNpc } from "../troupe/MakeNpc";
+import { rosterLink } from "../troupe/roster";
 import { ExportBackup } from "./Backup";
 import { PostAsNpc } from "./InCharacter";
 import { DiablerieForm, diablerieAction, useDiablerie } from "./Diablerie";
@@ -212,7 +213,7 @@ function DeleteCharacter({ character, onCancel }: { character: CharacterOut; onC
   const npc = character.kind === "npc";
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/characters/{character_id}", { params: { path: { character_id: character.id } } }));
-    navigate(npc ? `/troupes/${character.owner_troupe_id}/roster?show=npcs` : "/characters");
+    navigate(npc && character.owner_troupe_id ? rosterLink(character.owner_troupe_id, "npcs") : "/characters");
   });
   return (
     <div className="flex flex-col gap-3">

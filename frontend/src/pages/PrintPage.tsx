@@ -106,7 +106,7 @@ export function TroupePrintPage() {
   if (sheets.error) return <p className="p-8 text-black">{sheets.error.message}</p>;
   return (
     <AsPips.Provider value={pips}>
-      <PrintShell back={{ label: "Characters", to: `/troupes/${troupeId}/roster` }} count={sheets.data.length}>
+      <PrintShell back={{ label: "Roster", to: `/troupes/${troupeId}/roster` }} count={sheets.data.length}>
         {sheets.data.map((sheet, i) => (
           <div key={i} className={i > 0 ? "mt-6 break-before-page print:mt-0" : ""}>
             <Sheet sheet={sheet} />

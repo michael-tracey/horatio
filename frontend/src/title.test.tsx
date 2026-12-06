@@ -61,6 +61,17 @@ describe("openTab", () => {
     expect(tabOpens(overview, "/troupes/1/log")).toBe(true);
     expect(tabOpens(overview, "/troupes/1/approvals")).toBe(false);
   });
+
+  it("finds a tab that carries a query open by its path alone, as the Roster's levels carry its filters (#1342)", () => {
+    const levels = [
+      { to: "/troupes/1/roster/characters?kind=mage", label: "Player characters" },
+      { to: "/troupes/1/roster/npcs?kind=mage", label: "NPCs" },
+      { to: "/troupes/1/roster?kind=mage", label: "Everyone", end: true },
+    ];
+    expect(openTab(levels, "/troupes/1/roster/npcs")?.label).toBe("NPCs");
+    expect(openTab(levels, "/troupes/1/roster")?.label).toBe("Everyone");
+    expect(openTab(levels, "/troupes/1/roster/characters")?.label).toBe("Player characters");
+  });
 });
 
 describe("one group of tabs (#1048)", () => {

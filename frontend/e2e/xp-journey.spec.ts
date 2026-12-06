@@ -472,7 +472,7 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
   });
 
   await test.step("9. Staff see every character's XP side by side, filtering the roster by total XP", async () => {
-    await l.goto(`/troupes/${troupeId}/roster`);
+    await l.goto(`/troupes/${troupeId}/roster/characters`);
     await l.getByRole("button", { name: "Filter" }).click();
     await l.getByRole("button", { name: "+ Condition", exact: true }).click();
     await l.getByRole("group", { name: "Condition" }).nth(1).getByLabel("What").selectOption({ label: "Experience" });

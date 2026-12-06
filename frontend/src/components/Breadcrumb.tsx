@@ -6,6 +6,9 @@ export type Crumb = { label: string; to: string };
 /**
  * Where a page sits, as one quiet line of links back up (#777): "‹Troupe› › At
  * game ›" above a scene or a game night, the page's own heading following it.
+ * As many levels as the page sits under (#1342), each area's from its own helper
+ * (`atGameCrumbs`, `rosterCrumbs`) built on its parent's, so a page further down
+ * adds its level to the trail above it rather than writing that trail out again.
  * Only the way back: the page names itself, so this adds nothing to the tab's
  * title. On a phone, only the way to the page just above, as `BackLink`'s chip
  * ("← At game"), so the whole trail doesn't crowd the line (#1325).
@@ -29,10 +32,12 @@ export function Breadcrumb({ crumbs, className = "" }: { crumbs: Crumb[]; classN
   );
 }
 
+/** The way back to a troupe from a page inside it: the troupe, named plainly until its name has loaded. */
+export function troupeCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return [{ label: troupeName ?? "Troupe", to: `/troupes/${troupeId}` }];
+}
+
 /** The way back from a troupe's scenes and game nights: the troupe, then its At game tab. */
 export function atGameCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
-  return [
-    { label: troupeName ?? "Troupe", to: `/troupes/${troupeId}` },
-    { label: "At game", to: `/troupes/${troupeId}/at-game` },
-  ];
+  return [...troupeCrumbs(troupeId, troupeName), { label: "At game", to: `/troupes/${troupeId}/at-game` }];
 }

@@ -1,6 +1,8 @@
+import { troupeCrumbs, type Crumb } from "../../components/Breadcrumb";
+
 /**
- * The troupe Characters list's table, kept apart from the screen so it can be
- * tested: what its Clan cell says, and the order its headings sort it in.
+ * The troupe's Roster, kept apart from the screen so it can be tested: its levels, their
+ * addresses and trails, what its Clan cell says, and the order its headings sort it in.
  */
 
 /** The social ages, youngest first: the order Age sorts in. */
@@ -43,13 +45,59 @@ export function sortRows<T>(rows: T[], key: ((row: T) => string | number | null)
   return keyed.map((k) => k.row);
 }
 
-/** Which characters the list shows: player characters (the default), NPCs, or
- * everyone. Kept in the address as `?show=npcs` or `?show=everyone`. */
+/** Which characters the Roster shows, each a level of it with an address of its own
+ * (#1342): everyone at the Roster itself, its player characters under Characters, its
+ * NPCs under NPCs. */
 export type Show = "pcs" | "npcs" | "everyone";
 
-/** The choice the address holds; anything else is player characters. */
+/** Each level's address under the Roster's, and its name in a trail and as its heading. */
+export const ROSTER_LEVELS: Record<Show, { path: string; name: string }> = {
+  everyone: { path: "", name: "Roster" },
+  pcs: { path: "/characters", name: "Characters" },
+  npcs: { path: "/npcs", name: "NPCs" },
+};
+
+/**
+ * The levels, in the order the Roster's Show offers them: all of them, for the troupe's
+ * running staff, who are the only ones to see the Roster today. The NPCs level is where
+ * narrators and players will see the NPCs assigned to them (#1341), offered that one alone
+ * and shown only theirs.
+ */
+export const SHOWS: Show[] = ["pcs", "npcs", "everyone"];
+
+/** A level's address, with `search` (from "?", or "") after it. */
+export function rosterLink(troupeId: string, show: Show, search = ""): string {
+  return `/troupes/${troupeId}/roster${ROSTER_LEVELS[show].path}${search}`;
+}
+
+/** The trail to the Roster, for a level or a page under it: the troupe, then the Roster. */
+export function rosterCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return [...troupeCrumbs(troupeId, troupeName), { label: ROSTER_LEVELS.everyone.name, to: rosterLink(troupeId, "everyone") }];
+}
+
+/** The trail to a level, for a page under it, such as the NPCs assigned to someone under
+ * NPCs (#1341): the Roster's, then the level's own. The Roster's alone for Everyone, which is the Roster. */
+export function rosterLevelCrumbs(troupeId: string, troupeName: string | undefined, show: Show): Crumb[] {
+  const roster = rosterCrumbs(troupeId, troupeName);
+  return show === "everyone" ? roster : [...roster, { label: ROSTER_LEVELS[show].name, to: rosterLink(troupeId, show) }];
+}
+
+/** The level an old `?show=` named: `npcs`, `everyone`, and anything else player
+ * characters, as the list once opened on them. */
 export function showOf(param: string | null): Show {
   return param === "npcs" || param === "everyone" ? param : "pcs";
+}
+
+/** Where an old address of the Roster's, its level in `?show=`, goes now (#1342): to the
+ * level's own address, the rest of its query kept (kind, form, filter...). Null for an
+ * address without one. */
+export function movedRosterLink(troupeId: string, search: string): string | null {
+  const params = new URLSearchParams(search);
+  if (!params.has("show")) return null;
+  const show = showOf(params.get("show"));
+  params.delete("show");
+  const rest = params.toString();
+  return rosterLink(troupeId, show, rest ? `?${rest}` : "");
 }
 
 /** Whether the choice shows a character of this kind (pc or npc). */

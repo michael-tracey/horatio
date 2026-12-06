@@ -5,13 +5,14 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Dialog } from "../../components/Dialog";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
-import { BackLink } from "../../components/BackLink";
+import { Breadcrumb } from "../../components/Breadcrumb";
 import { useAction } from "../../hooks";
 import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
 import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
 import { TitlesCard } from "../character/StatusTitlesTab";
 import { type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
+import { rosterLevelCrumbs } from "./roster";
 import { allowedPowers, expandPower, GROUP_MAX, INFERNAL_INVESTMENT } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
 
@@ -22,9 +23,10 @@ type Specialization = components["schemas"]["Specialization"];
  * A Stock NPC's builder (MET: VTM pp. 489–490): name, kind, rating, specializations,
  * notes and picture, with the book's stat block as the server works it out. Every
  * change is saved as it is made, so the stat block is always the saved NPC's. It
- * can stand for a group of identical ones (#1056), played on one card.
+ * can stand for a group of identical ones (#1056), played on one card. It sits under the
+ * Roster's NPCs, and its trail leads back there (#1342).
  */
-export function StockNpcBuilder({ troupeId }: { troupeId: string }) {
+export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; troupeName: string }) {
   const { characterId = "" } = useParams();
   const queryClient = useQueryClient();
   const path = { params: { path: { character_id: characterId } } };
@@ -32,7 +34,7 @@ export function StockNpcBuilder({ troupeId }: { troupeId: string }) {
   const stock = useQuery({ queryKey: ["stock-npc", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/stock", path)) });
   const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
   const catalogue = useCatalogue("vampire", troupeId);
-  const back = <BackLink label="NPCs" to={`/troupes/${troupeId}/roster?show=npcs`} className="self-start" />;
+  const back = <Breadcrumb crumbs={rosterLevelCrumbs(troupeId, troupeName, "npcs")} />;
   if (character.isPending || stock.isPending || kinds.isPending || catalogue.isPending) return <Loading />;
   const error = character.error ?? stock.error ?? kinds.error ?? catalogue.error;
   if (error || !character.data || !stock.data || !kinds.data || !catalogue.data) {

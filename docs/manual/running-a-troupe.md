@@ -158,13 +158,13 @@ Narrators see the player's answer and the question, never the character's sheet.
 
 ![Characters › Roster with two characters ticked and the Print choices open.](images/running-a-troupe/characters.png)
 
-**Characters › Roster** lists the troupe's characters, those whose home it is first, for storytellers and assistant storytellers. Choose what it shows at the top:
+**Characters › Roster** lists the troupe's characters, those whose home it is first, for storytellers and assistant storytellers. Choose what it shows under **Show** at the top:
 
-- **Player characters**, which it opens on;
-- **NPCs**, the troupe's own characters (see [NPCs](#npcs));
-- **Everyone**, both together.
+- **Everyone**, player characters and NPCs together, which it opens on;
+- **Player characters**, a level below the Roster: *Troupe* › Roster › Characters;
+- **NPCs**, the troupe's own characters (see [NPCs](#npcs)): *Troupe* › Roster › NPCs.
 
-Your choice is kept in the page's address, so you can bookmark it or share it with other staff.
+Each has its own address, so you can bookmark it or share it with other staff, and **Back** returns to the one you came from. The filters you set (kind, form, the sheet filter) go with you from one to another. Above Characters and NPCs, the trail leads back to the Roster and the troupe; on a phone, a **← Roster** button. An old link that chose the list with `?show=` opens the same list at its new address.
 
 With player characters, or everyone, it's a table: the character (with the titles it holds here), its player, its clan, its social age, whether it is **Home**, **Visiting** or an **NPC**, and its flags. Red flags show what needs you: **Asking to make this home**, **Backstory to read**, disciplines to approve, or **Player suspended**. Each player's lines and veils show under their character. On a phone, each character folds into a card, with the same details under its name, each with what it is: **Player**, **Clan**, **Age** and so on.
 
@@ -234,7 +234,7 @@ Each character's **⋯**, at the end of its row, holds what you can do for it, p
 
 ## NPCs
 
-NPCs belong to the troupe, need no approval and take no part in downtimes. Choose **NPCs** on the [Roster](#the-roster) to see them; the old **NPCs** tab's address opens it there. Each row shows the NPC's kind, its form (sheeted or stock, and how many in a group), a Stock NPC's rating, and whether it is listed on the Who's Who; choose a heading to sort by it. On a phone these fold in under the name. Filter the NPCs by kind and by form, or open an NPC by its name. The search, the filter, printing and each NPC's [**⋯**](#each-characters-actions) work as for player characters.
+NPCs belong to the troupe, need no approval and take no part in downtimes. Choose **NPCs** on the [Roster](#the-roster) to see them, at *Troupe* › Roster › NPCs; the old **NPCs** tab's address opens it there. Each row shows the NPC's kind, its form (sheeted or stock, and how many in a group), a Stock NPC's rating, and whether it is listed on the Who's Who; choose a heading to sort by it. On a phone these fold in under the name. Filter the NPCs by kind and by form, or open an NPC by its name. The search, the filter, printing and each NPC's [**⋯**](#each-characters-actions) work as for player characters.
 
 ![The Roster showing NPCs, with the New NPC form open.](images/running-a-troupe/npcs.png)
 
