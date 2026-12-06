@@ -5,6 +5,7 @@ import { tabAddress } from "./recentTabs";
 import { abilities } from "./roles";
 import { rosterHome, rosterLink, SHOWS } from "./roster";
 import { troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
+import { WHOS_WHO_VIEWS, whosWhoHome, whosWhoLink } from "./whosWho";
 
 // Every optional part switched on, so each role's whole set shows.
 const troupe: TroupeTabsTroupe = {
@@ -205,6 +206,15 @@ describe("troupeTabGroups (#779, #1048)", () => {
       const open = openTab(tabs, at);
       expect(open?.label, at).toBe("Roster");
       expect(tabAddress(open!, "/troupes/t1")).toBe("/roster");
+    }
+  });
+
+  it("keeps the Who's Who tab open on each of its levels, and remembers it as the Who's Who among the tabs opened last (#1344)", () => {
+    const tabs = troupeTabGroups(troupe, abilities(null, false)).flatMap((g) => g.tabs);
+    for (const at of [whosWhoHome("t1"), ...WHOS_WHO_VIEWS.map((view) => whosWhoLink("t1", view))]) {
+      const open = openTab(tabs, at);
+      expect(open?.label, at).toBe("Who's Who");
+      expect(tabAddress(open!, "/troupes/t1")).toBe("/whos-who");
     }
   });
 });

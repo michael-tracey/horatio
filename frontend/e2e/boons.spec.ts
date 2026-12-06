@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, shots, troupeTab, tabSettings } from "./support";
+import { expectTrail, closeContextsAfterEach, run, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, shots, troupeTab, tabSettings } from "./support";
 
 /** Boons: the troupe's ledger, for its running staff: registering a game's boons at once, settling, editing and trading them, each with its own log; the boon standings; the Play View's Boons tab, where players report boons and see what the troupe lets them (#686); review, where reports wait for staff to accept them (#687); the Harpy keeping the ledger as their character (#688); and Lesser Harpies the Harpy gives access (#689). */
 
@@ -1056,7 +1056,8 @@ test("staff see the boon standings: each character's net by the troupe's weights
     return response.json();
   };
   await custodian.page.reload();
-  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Standing of Debts ${run}`, lead_handle: lead.handle });
+  const troupeName = `Standing of Debts ${run}`;
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
   const l = lead.page;
   const isolde = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Isolde Fenwright" });
   const casimir = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Casimir Wode" });
@@ -1068,6 +1069,13 @@ test("staff see the boon standings: each character's net by the troupe's weights
   await l.goto(`/troupes/${troupe.id}`);
   await troupeTab(l, "Boons");
   await l.getByRole("navigation", { name: "Boons", exact: true }).getByRole("link", { name: "Standings", exact: true }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/boons/standings$`));
+  // Above a part after the ledger, the trail back to Boons; Back returns to the ledger, which has none (#1344).
+  await expectTrail(l, [troupeName, "Boons"]);
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/boons$`));
+  await expectTrail(l, []);
+  await l.goForward();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/boons/standings$`));
   const standing = l.getByRole("table", { name: "Standing by character" });
   await expect(standing.getByRole("row", { name: /Casimir Wode/ })).toContainText("+2");

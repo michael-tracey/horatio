@@ -23,9 +23,12 @@ html[data-theme="ultragoth"] .splash {
   background: #0a0909;
   color: #bba3a6;
 }
-.splash img {
+/* The theme's logo: the picture is the theme's (logos.ts, splashLogoCss, in a style
+   of its own after this). */
+.splash .splash-logo {
   width: min(224px, 55vw);
-  height: auto;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
   filter: drop-shadow(0 0 28px rgba(163, 37, 58, 0.35));
   animation: splash-breathe 2.4s ease-in-out infinite;
 }
@@ -42,6 +45,14 @@ html[data-theme="ultragoth"] .splash {
 }
 html[data-theme="ultragoth"] .splash .splash-name {
   color: #efe6dc;
+}
+/* Raven's (#1338): night, mist and cream. */
+html[data-theme="raven"] .splash {
+  background: #1c1427;
+  color: #c0b3cf;
+}
+html[data-theme="raven"] .splash .splash-name {
+  color: #f8efe0;
 }
 @keyframes splash-breathe {
   0%,
@@ -398,7 +409,7 @@ html[data-theme="ultragoth"] .splash .splash-name {
   }
 }
 /* Full screen, the candle lights the logo. */
-.splash[data-motif="candle"] img {
+.splash[data-motif="candle"] .splash-logo {
   animation: candle-lit 1.9s ease-in-out infinite;
 }
 @keyframes candle-lit {
@@ -451,7 +462,7 @@ html[data-theme="ultragoth"] .splash .splash-name {
   }
 }
 /* Full screen, the logo beats with it: two beats as the trace spikes, then a pause. */
-.splash[data-motif="heartbeat"] img {
+.splash[data-motif="heartbeat"] .splash-logo {
   animation: heart-logo 1.5s infinite;
 }
 @keyframes heart-logo {
@@ -485,8 +496,8 @@ html[data-theme="ultragoth"] .splash .splash-name {
 
 /* Reduce motion ------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  .splash img,
-  .splash[data-motif] img {
+  .splash .splash-logo,
+  .splash[data-motif] .splash-logo {
     animation: none;
   }
   .loader-appear {

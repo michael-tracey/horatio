@@ -47,9 +47,9 @@ function OpeningTab() {
 /**
  * Dark, light, or one of the other themes. Horatio is only ever dark: choosing light
  * lets the sun rise on whoever is at the screen, who is signed out as they turn to
- * ash (Sunrise). The themes (theme.ts), Dark and Ultra goth (#635), are kept on the
- * account, and every change between them goes through chooseTheme: velvet curtains
- * close, it is saved behind them, and they open on it (#1337).
+ * ash (Sunrise). The themes (theme.ts), Dark, Ultra goth (#635) and Raven (#1338),
+ * are kept on the account, and every change between them goes through chooseTheme:
+ * velvet curtains close, it is saved behind them, and they open on it (#1337).
  */
 function Theme() {
   // A person's settings kept on this device before there were themes have none.
@@ -72,6 +72,7 @@ function Theme() {
         // Never shown as chosen: the sun rises, and whoever is at the screen is signed out.
         { value: "light", label: "Light" },
         { value: "ultragoth", label: "Ultra goth" },
+        { value: "raven", label: "Raven" },
       ]}
       onChange={(value) => (value === "light" ? dawn() : choose(value))}
     />

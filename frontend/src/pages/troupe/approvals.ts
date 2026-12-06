@@ -1,5 +1,11 @@
 import type { QueuedApproval } from "../../api/types";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
 import { timeAgo } from "../../components/NotificationBell";
+
+/** The trail to Approvals, above its Being built (#1344): the troupe, then Approvals. */
+export function approvalsCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Approvals", "approvals");
+}
 
 /** Who is asking, for an approval card: "Brujah neonate · tour-joiner · asked 2 days ago". */
 export function askedLine(a: Pick<QueuedApproval, "clan" | "age" | "player_name" | "asked_at">, now = Date.now()): string {

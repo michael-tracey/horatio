@@ -1,3 +1,5 @@
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
+
 /** Running a downtime cycle: chasing submissions, and the lines in the lists of cycles. */
 
 const DAY = 86_400_000;
@@ -16,6 +18,22 @@ const CYCLE_STATUS: Record<string, string> = { draft: "Draft", open: "Open", clo
  * one of its tabs ("responses") when given. */
 export function cyclePath(troupeId: string, cycleId: string, page = ""): string {
   return `/troupes/${troupeId}/downtimes/${cycleId}${page ? `/${page}` : ""}`;
+}
+
+/** The trail to Downtimes, above a cycle's own page (#1344): the troupe, then Downtimes. */
+export function downtimesCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Downtimes", "downtimes");
+}
+
+/** The trail to a cycle, above one of its parts (#1344): Downtimes', then the cycle by its name. */
+export function cycleCrumbs(troupeId: string, troupeName: string | undefined, cycle: { id: string; name: string }): Crumb[] {
+  return [...downtimesCrumbs(troupeId, troupeName), { label: cycle.name, to: cyclePath(troupeId, cycle.id) }];
+}
+
+/** The trail above a narrator's cycle (#1344): the troupe, then My work, where they open it.
+ * Narrators don't run cycles, so Downtimes isn't theirs to open. */
+export function myWorkCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "My work", "my-work");
 }
 
 /** A cycle's status as a badge says it: "Open". */

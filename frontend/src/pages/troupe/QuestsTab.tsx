@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Route, Routes, useNavigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { QuestIn, QuestRequestOut, QueuedApproval } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTabs, Select, Textarea } from "../../components/ui";
 import { WebLink } from "../../components/WebLink";
+import { SubPageTrail } from "../../components/Breadcrumb";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { buildsFromLocation, changeFromRequest, requestKindText } from "../quests/locationQuests";
-import { guidanceText, offerText, outcomeText, questStatus, questType, requestStatus } from "../quests/quests";
+import { guidanceText, offerText, outcomeText, questsCrumbs, questStatus, questType, requestStatus } from "../quests/quests";
 import { LocationQuestBuilder } from "./LocationQuestBuilder";
 import { QuestPage } from "./QuestPage";
 import { RemoveNegative } from "./RemoveNegative";
@@ -25,13 +26,17 @@ const SHOWS: { value: Show; label: string }[] = [
 
 /**
  * The troupe's quests, for its staff: the queue of quest requests, the quests
- * themselves, and building one. Narrators see what is assigned to them.
+ * themselves, and building one. Narrators see what is assigned to them. Every page of it
+ * but the requests has the trail back to Quests above it (#1344); `settings` is the tab's
+ * Settings button, under it.
  */
-export function QuestsTab({ troupeId, running }: { troupeId: string; running: boolean }) {
+export function QuestsTab({ troupeId, troupeName, running, settings }: { troupeId: string; troupeName: string; running: boolean; settings?: ReactNode }) {
   const base = `/troupes/${troupeId}/quests`;
   const navigate = useNavigate();
   return (
     <>
+      <SubPageTrail crumbs={questsCrumbs(troupeId, troupeName)} />
+      {settings}
       {/* New quest is something to do, so a button beside the parts of the page, not one of them. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <PageTabs

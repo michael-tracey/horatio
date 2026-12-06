@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { BackLink } from "./BackLink";
 
 export type Crumb = { label: string; to: string };
@@ -35,6 +35,25 @@ export function Breadcrumb({ crumbs, className = "" }: { crumbs: Crumb[]; classN
 /** The way back to a troupe from a page inside it: the troupe, named plainly until its name has loaded. */
 export function troupeCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
   return [{ label: troupeName ?? "Troupe", to: `/troupes/${troupeId}` }];
+}
+
+/** The way back to one of a troupe's tabs from a page under it (#1344): the troupe, then the
+ * tab, named `label`, at `path` under the troupe's address ("bonds"). Each area's own helper
+ * (`bondsCrumbs`, `approvalsCrumbs`...) is built on this. */
+export function tabCrumbs(troupeId: string, troupeName: string | undefined, label: string, path: string): Crumb[] {
+  return [...troupeCrumbs(troupeId, troupeName), { label, to: `/troupes/${troupeId}/${path}` }];
+}
+
+/**
+ * The trail on a tab's sub-pages (#1344), from the tab's crumbs: shown under the tab's own
+ * address, the last crumb's, and not at it. The tab's landing page, where it opens, needs
+ * none, as the Roster's own doesn't (#1342): the troupe's heading and its open tab say where it is.
+ */
+export function SubPageTrail({ crumbs, className = "mb-1" }: { crumbs: Crumb[]; className?: string }) {
+  const { pathname } = useLocation();
+  const tab = crumbs.at(-1)?.to;
+  if (tab === undefined || pathname.replace(/\/$/, "") === tab) return null;
+  return <Breadcrumb crumbs={crumbs} className={className} />;
 }
 
 /** The way back from a troupe's scenes and game nights: the troupe, then its At game tab. */

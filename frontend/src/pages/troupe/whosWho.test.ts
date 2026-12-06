@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WhosWhoEntry, WhosWhoOut } from "../../api/types";
-import { clanText, filterChoices, matches, sections } from "./whosWho";
+import { clanText, filterChoices, matches, sections, WHOS_WHO_VIEWS, whosWhoCrumbs, whosWhoHome, whosWhoLevel, whosWhoLink } from "./whosWho";
 
 function entry(id: string, name: string, clan: string | null, more: Partial<WhosWhoEntry> = {}): WhosWhoEntry {
   return {
@@ -99,5 +99,30 @@ describe("clanText", () => {
 describe("filterChoices", () => {
   it("offers each clan family and sect once", () => {
     expect(filterChoices(DATA)).toEqual({ clans: ["Brujah", "Gangrel", "Ventrue"], sects: ["Anarch", "Camarilla"] });
+  });
+});
+
+describe("the Who's Who's levels (#1344)", () => {
+  it("gives each level an address of its own under the tab's", () => {
+    expect(whosWhoHome("t1")).toBe("/troupes/t1/whos-who");
+    expect(whosWhoHome("t1", "?clan=Brujah")).toBe("/troupes/t1/whos-who?clan=Brujah");
+    expect(whosWhoLink("t1", "characters")).toBe("/troupes/t1/whos-who/characters");
+    expect(whosWhoLink("t1", "sire-lines", "?clan=Brujah&sect=Camarilla")).toBe("/troupes/t1/whos-who/sire-lines?clan=Brujah&sect=Camarilla");
+  });
+
+  it("offers Characters, then Sire lines", () => {
+    expect(WHOS_WHO_VIEWS).toEqual(["characters", "sire-lines"]);
+  });
+
+  it("reads the level from the address under the tab's, the tab's own being its characters", () => {
+    expect(whosWhoLevel("")).toBe("");
+    expect(whosWhoLevel("characters")).toBe("characters");
+    expect(whosWhoLevel("sire-lines/")).toBe("sire-lines");
+    expect(whosWhoLevel("ghosts")).toBeNull();
+    expect(whosWhoLevel("characters/more")).toBeNull();
+  });
+
+  it("leads back to the troupe, then the Who's Who, from a level", () => {
+    expect(whosWhoCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Who's Who", to: "/troupes/t1/whos-who" }]);
   });
 });

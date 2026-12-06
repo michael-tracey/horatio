@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useMe } from "./hooks";
-import { applyTheme, isTheme, rememberTheme } from "./theme";
+import { applyTheme, isTheme, rememberTheme, type Theme } from "./theme";
 
 /**
  * Shows the signed-in person's theme, and keeps it on this device for index.html
@@ -15,4 +15,24 @@ export function useTheme() {
     applyTheme(theme);
     rememberTheme(theme);
   }, [theme]);
+}
+
+function shown(): Theme {
+  const theme = document.documentElement.getAttribute("data-theme");
+  return isTheme(theme) ? theme : "dark";
+}
+
+function watch(changed: () => void) {
+  const watcher = new MutationObserver(changed);
+  watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => watcher.disconnect();
+}
+
+/**
+ * The theme the page is showing, from <html>'s data-theme, whoever set it: index.html
+ * as the page loads, the account's (useTheme), or a change behind the curtains. For
+ * what follows the theme beyond its colours, such as the logo (logos.ts).
+ */
+export function useShownTheme(): Theme {
+  return useSyncExternalStore(watch, shown, () => "dark");
 }

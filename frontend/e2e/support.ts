@@ -125,6 +125,18 @@ export async function characterTab(page: Page, name: string) {
 }
 
 /**
+ * The trail above a page under a troupe's tab (#1342, #1344): from sm up, its links in order,
+ * `crumbs` (the troupe's name first); on a phone, only the chip back to the last of them.
+ * With no `crumbs`, that there is none, as on a tab's landing page.
+ */
+export async function expectTrail(page: Page, crumbs: string[]) {
+  const trail = page.getByRole("navigation", { name: "Breadcrumb" });
+  if (crumbs.length === 0) return expect(trail).toHaveCount(0);
+  if (isPhone(page)) return expect(trail.getByRole("link", { name: `← ${crumbs.at(-1)}` })).toBeVisible();
+  await expect(trail.getByRole("list").getByRole("link")).toHaveText(crumbs);
+}
+
+/**
  * That `tab` of `group` is the one open: marked in the group's own row on a wide
  * screen; on a phone, named on the section picker ("Court, Bonds").
  */

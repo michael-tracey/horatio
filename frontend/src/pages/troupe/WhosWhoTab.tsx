@@ -1,47 +1,97 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { WhosWhoEntry } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { Dialog } from "../../components/Dialog";
 import { useClanName } from "../../components/ClanNames";
 import { LinesVeilsNote } from "../../components/LinesVeils";
-import { Segmented } from "../../components/Segmented";
-import { Badge, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { SubPageTrail } from "../../components/Breadcrumb";
+import { Badge, Empty, ErrorText, Input, Loading, PageTabs, Select } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { RemembrancesPanel } from "../nominations/Remembrances";
 import { RepresentedBy } from "./RepresentedBy";
-import { NO_FILTER, clanText, filterChoices, sections, type Section, type WhosWhoFilter } from "./whosWho";
+import {
+  clanText,
+  filterChoices,
+  sections,
+  WHOS_WHO_NAMES,
+  WHOS_WHO_VIEWS,
+  whosWhoCrumbs,
+  whosWhoHome,
+  whosWhoLevel,
+  whosWhoLink,
+  type Section,
+  type WhosWhoFilter,
+  type WhosWhoView,
+} from "./whosWho";
 
 // The sire lines draw with d3, which only they load (#706, #707).
 const SireLines = lazy(() => import("./SireLines").then((m) => ({ default: m.SireLines })));
 
 /**
+ * The troupe's Who's Who, or a level of it (#1344): Characters and Sire lines each at an
+ * address of its own under the tab's, with the trail back to the Who's Who ("‹Troupe› ›
+ * Who's Who ›") above them. The tab's own address shows its characters with no trail, as the
+ * Roster's does (#1342). `settings` is the tab's Settings button, under the trail. One the tab
+ * doesn't have goes to the tab's own.
+ */
+export function WhosWhoPage({ troupeId, troupeName, settings }: { troupeId: string; troupeName: string; settings?: ReactNode }) {
+  const { "*": rest = "" } = useParams();
+  const { search } = useLocation();
+  const level = whosWhoLevel(rest);
+  if (level === null) return <Navigate to={whosWhoHome(troupeId, search)} replace />;
+  return (
+    <>
+      <SubPageTrail crumbs={whosWhoCrumbs(troupeId, troupeName)} />
+      {settings}
+      <WhosWhoTab troupeId={troupeId} view={level || "characters"} home={level === ""} />
+    </>
+  );
+}
+
+/**
  * The troupe's Who's Who (issue #264): its active characters for its players and
  * staff, as cards. The court in rank order, one section per clan with a seat, Other
  * for the clans without one, and who is no longer with us, with a jump list, a
- * search by character, player or title, and filters by clan and sect.
+ * search by character, player or title, and filters by clan and sect, kept in the
+ * address. Or, where the troupe shows them, its sire lines (`view`), a level of its own
+ * (#1344): the View links between them keep the filters, and Back returns to the one before.
  */
-export function WhosWhoTab({ troupeId }: { troupeId: string }) {
+export function WhosWhoTab({ troupeId, view = "characters", home = true }: { troupeId: string; view?: WhosWhoView; home?: boolean }) {
   const whosWho = useQuery({
     queryKey: ["whos-who", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/whos-who", { params: { path: { troupe_id: troupeId } } })),
   });
-  const [filter, setFilter] = useState<WhosWhoFilter>(NO_FILTER);
-  const [view, setView] = useState<"list" | "lines">("list");
+  // The clan and sect are in the address, so they go with the View links; the search is typed, so it stays here.
+  const [params, setParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const filter: WhosWhoFilter = { query, clan: params.get("clan") ?? "", sect: params.get("sect") ?? "" };
+  const setParam = (key: "clan" | "sect", value: string) =>
+    setParams(
+      (p) => {
+        if (value) p.set(key, value);
+        else p.delete(key);
+        return p;
+      },
+      { replace: true },
+    );
+  const kept = params.toString() ? `?${params.toString()}` : "";
   const navigate = useNavigate();
   const { hash } = useLocation();
   const named = useClanName();
   const loaded = !!whosWho.data;
   // A link to one character's entry (from the Play View) scrolls to it once it is there.
   useEffect(() => {
-    if (loaded && hash && view === "list") document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
+    if (loaded && hash && view === "characters") document.getElementById(hash.slice(1))?.scrollIntoView({ block: "center" });
   }, [loaded, hash, view]);
 
   if (whosWho.isPending) return <Loading />;
   if (whosWho.error) return <ErrorText error={whosWho.error} />;
   const data = whosWho.data;
+  // The sire lines, where the troupe doesn't show them to this person: its characters instead.
+  if (view === "sire-lines" && !data.sire_lines) return <Navigate to={whosWhoHome(troupeId, kept)} replace />;
   const shown = sections(data, filter);
   const choices = filterChoices(data);
   const filtered = filter.query.trim() !== "" || !!filter.clan || !!filter.sect;
@@ -50,41 +100,36 @@ export function WhosWhoTab({ troupeId }: { troupeId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-mist">The troupe’s characters, for its players and staff. It is never public.</p>
         <div className="flex flex-wrap items-center gap-2">
-          {data.sire_lines && (
-            <Segmented label="View" value={view} options={VIEWS.map(([key, label]) => ({ value: key, label }))} onChange={setView} />
-          )}
+          {data.sire_lines && <ViewChoice troupeId={troupeId} home={home} search={kept} />}
           <LinkButton variant="secondary" href={`/print/troupes/${troupeId}/whos-who`} target="_blank" rel="noopener">
             Print
           </LinkButton>
         </div>
       </div>
-      {view === "lines" && (
+      {view === "sire-lines" && (
         <Suspense fallback={<Loading />}>
           <SireLines
             troupeId={troupeId}
             open={(node, staff) => {
               if (!node.character_id) return;
-              // Staff open the sheet; a player goes back to the entry on the Who's Who.
+              // Staff open the sheet; a player goes back to the entry among the Who's Who's characters.
               if (staff) navigate(`/characters/${node.character_id}`);
-              else {
-                setView("list");
-                navigate({ hash: `c-${node.character_id}` });
-              }
+              else navigate(`${whosWhoLink(troupeId, "characters", kept)}#c-${node.character_id}`);
             }}
           />
         </Suspense>
       )}
-      {view === "list" && (
+      {view === "characters" && (
         <>
           <div className="flex flex-wrap gap-3">
             <Input
               aria-label="Search the Who's Who"
               placeholder="Character, player or title"
               className="min-w-0 flex-1 basis-56"
-              value={filter.query}
-              onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
-            <Select aria-label="Clan" className="w-auto" value={filter.clan} onChange={(e) => setFilter({ ...filter, clan: e.target.value })}>
+            <Select aria-label="Clan" className="w-auto" value={filter.clan} onChange={(e) => setParam("clan", e.target.value)}>
               <option value="">Every clan</option>
               {choices.clans.map((c) => (
                 <option key={c} value={c}>
@@ -93,7 +138,7 @@ export function WhosWhoTab({ troupeId }: { troupeId: string }) {
               ))}
             </Select>
             {choices.sects.length > 1 && (
-              <Select aria-label="Sect" className="w-auto" value={filter.sect} onChange={(e) => setFilter({ ...filter, sect: e.target.value })}>
+              <Select aria-label="Sect" className="w-auto" value={filter.sect} onChange={(e) => setParam("sect", e.target.value)}>
                 <option value="">Every sect</option>
                 {choices.sects.map((s) => (
                   <option key={s} value={s}>
@@ -122,10 +167,17 @@ export function WhosWhoTab({ troupeId }: { troupeId: string }) {
   );
 }
 
-const VIEWS = [
-  ["list", "Characters"],
-  ["lines", "Sire lines"],
-] as const;
+/** Characters or Sire lines, side by side, each a link to its level (#1344), so Back returns to
+ * the one before. Each keeps the filters set (`search`). On the tab's own address, which shows
+ * its characters, Characters is this page. */
+function ViewChoice({ troupeId, home, search }: { troupeId: string; home: boolean; search: string }) {
+  const tabs = WHOS_WHO_VIEWS.map((v) =>
+    home && v === "characters"
+      ? { to: whosWhoHome(troupeId, search), label: WHOS_WHO_NAMES[v], end: true }
+      : { to: whosWhoLink(troupeId, v, search), label: WHOS_WHO_NAMES[v] },
+  );
+  return <PageTabs label="View" tabs={tabs} className="" />;
+}
 
 /** Where an entry in Other says who represents it, and whose the caller may set. */
 type Represent = { troupeId: string; canSet: string[] };

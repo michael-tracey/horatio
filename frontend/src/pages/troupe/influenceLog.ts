@@ -1,6 +1,12 @@
 /** The influence log page's words and filters (backend: horatio.influence_log). */
 import type { InfluenceEntryOut } from "../../api/types";
 import type { Dates } from "../../dates";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
+
+/** The trail to the Influence log, above its effects and blocks and its charts (#1344). */
+export function influenceLogCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Influence log", "influence-log");
+}
 
 export type LogFilters = {
   type: "" | "elite" | "underworld";

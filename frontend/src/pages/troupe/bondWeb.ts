@@ -1,5 +1,11 @@
 import type { BondWebOut, WebBondOut, WebPersonOut } from "../../api/types";
 import { clanKey } from "../../charts/clans";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
+
+/** The trail to Bonds, above its web (#1344): the troupe, then Bonds. */
+export function bondsCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Bonds", "bonds");
+}
 
 /*
  * The troupe's blood bonds as a web (#708): who is shown, which bonds link them,

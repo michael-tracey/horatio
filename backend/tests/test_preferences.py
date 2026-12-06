@@ -39,7 +39,7 @@ def test_changing_a_setting_keeps_the_rest(
     assert user.preferences == {"time_zone": "America/New_York"}
 
 
-def test_ultra_goth_is_kept_on_the_account(
+def test_ultra_goth_and_raven_are_kept_on_the_account(
     client_for: Callable[[], TestClient], session: Session
 ) -> None:
     person = sign_up(client_for, "settler")
@@ -49,6 +49,11 @@ def test_ultra_goth_is_kept_on_the_account(
     user = session.scalars(select(User).where(User.email == person.email)).one()
     session.refresh(user)
     assert user.preferences == {"theme": "ultragoth"}
+
+    # Raven (#1338) is kept too.
+    assert person.client.patch("/preferences", json={"theme": "raven"}).status_code == 200
+    session.refresh(user)
+    assert user.preferences == {"theme": "raven"}
 
     # Light is never kept: it signs the person out.
     assert person.client.patch("/preferences", json={"theme": "light"}).status_code == 422

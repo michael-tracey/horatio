@@ -1,4 +1,10 @@
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
 import { gameDate, placed, type ChronicleEvent } from "./chronicle";
+
+/** The trail to The setting, above its story bible (#1344): the troupe, then The setting. */
+export function settingCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "The setting", "setting");
+}
 
 /**
  * The story bible's chronology (#879): the chronicle's events (#711) as a list, those

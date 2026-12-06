@@ -159,7 +159,7 @@ function Slot({ troupeId, which, url }: { troupeId: string; which: Throw; url: s
 
 /**
  * The pictures uploaded so far at the size the Throws tab shows them, on its panel
- * in Dark or Ultra goth, so staff can see they read at arm's length in either.
+ * in any of the themes, so staff can see they read at arm's length in each.
  */
 function Preview({ images }: { images: ThrowImagesOut }) {
   const [theme, setTheme] = useState<Theme>("dark");
