@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, troupeTab } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, troupeTab } from "./support";
 
 /** Scenes: storytellers pinning NPCs and tapping for them. */
 
@@ -347,14 +347,23 @@ test("two storytellers share a troupe's named scenes: each pins, taps and sees t
   await p.getByLabel("Name of the scene").fill("Elysium, gallery");
   await p.getByRole("button", { name: "Save", exact: true }).click();
   await expect(p.getByRole("heading", { name: "Elysium, gallery", exact: true })).toBeVisible();
-  // A breadcrumb leads back up: the troupe, its At game tab, then its scenes (#777).
+  // A breadcrumb leads back up: the troupe, its At game tab, then its scenes (#777). On a
+  // phone, only the page just above, as a chip (#1325).
   const crumbs = p.getByRole("navigation", { name: "Breadcrumb" });
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
-  await expect(crumbs.getByRole("link", { name: "At game" })).toHaveAttribute("href", `/troupes/${troupeId}/at-game`);
-  await crumbs.getByRole("link", { name: "Scenes" }).click();
-  await expect(p.getByRole("heading", { name: "Scenes", exact: true })).toBeVisible();
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game"]);
-  await expect(crumbs.getByRole("link", { name: troupeName })).toHaveAttribute("href", `/troupes/${troupeId}`);
+  if (isPhone(p)) {
+    await expect(crumbs.getByRole("link")).toHaveText(["← Scenes"]);
+    await crumbs.getByRole("link", { name: "← Scenes" }).click();
+    await expect(p.getByRole("heading", { name: "Scenes", exact: true })).toBeVisible();
+    await expect(crumbs.getByRole("link")).toHaveText(["← At game"]);
+    await expect(crumbs.getByRole("link", { name: "← At game" })).toHaveAttribute("href", `/troupes/${troupeId}/at-game`);
+  } else {
+    await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
+    await expect(crumbs.getByRole("link", { name: "At game" })).toHaveAttribute("href", `/troupes/${troupeId}/at-game`);
+    await crumbs.getByRole("link", { name: "Scenes" }).click();
+    await expect(p.getByRole("heading", { name: "Scenes", exact: true })).toBeVisible();
+    await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game"]);
+    await expect(crumbs.getByRole("link", { name: troupeName })).toHaveAttribute("href", `/troupes/${troupeId}`);
+  }
   const doomed = p.getByRole("listitem", { name: "Warehouse ambush" });
   await doomed.getByRole("button", { name: "Remove Warehouse ambush" }).click();
   await doomed.getByRole("button", { name: "Remove the scene" }).click();

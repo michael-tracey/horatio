@@ -317,6 +317,113 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
 });
 
 /**
+ * The way back at the top of a page is a chip on a phone (#1325): a seen edge, a fill,
+ * parchment at full size, naming the page it goes to. On a scene and a game night, only the
+ * page just above, not the whole trail. At 320px and 375px, Normal and Large text, it is one
+ * line, a long troupe name cut with an ellipsis, and nothing is wider than the screen. From
+ * sm up the breadcrumb is the whole quiet trail it was, and BackLink the grey words.
+ */
+test("on a phone the way back is a chip naming the page above, one line at 320px with Large text; from sm up the trail is as it was (#1325)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only");
+  test.slow();
+  const small = { width: 320, height: 640 };
+  const custodian = await person(browser, "backchip-cu", { viewport: small });
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "backchip-le", { viewport: small });
+  const player = await person(browser, "backchip-pl", { viewport: small });
+  const l = lead.page;
+  // Longer than any phone is wide, in words short enough for the troupe's own heading at 320px.
+  const troupeName = `The Most Serene Court of the Lantern Gate by the Old River Wall ${run}`;
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  const base = `/troupes/${troupeId}`;
+  const scene = await send(l, "POST", `/api/troupes/${troupeId}/scenes`, { name: "Warehouse ambush" });
+  const start = new Date(Date.now() + 2 * 86400e3);
+  const game = await send(l, "POST", `/api/troupes/${troupeId}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 5 * 3600e3).toISOString() });
+  const location = await send(l, "POST", `/api/troupes/${troupeId}/locations`, { name: "Grove Arcade", rating: 3 });
+  const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano", wizard: false });
+  // A player's character asking to join: the lead sees it with the way back to the troupe.
+  const pc = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Hollis" });
+  await send(player.page, "POST", `/api/characters/${pc.id}/troupes`, { troupe_id: troupeId });
+  const article = await send(custodian.page, "POST", "/api/blog/articles", { title: `Minding the chip at Elysium ${run}`, summary: "Mind the way back.", body: "Tap it.", troupe_id: null });
+  await send(custodian.page, "POST", `/api/blog/articles/${article.id}/submit`);
+  const { slug } = await send(custodian.page, "POST", `/api/blog/articles/${article.id}/publish`);
+
+  // Each page, its way back's words and where it goes; the first three a breadcrumb.
+  const pages = [
+    { name: "scene", url: `/play/troupes/${troupeId}/scenes/${scene.id}`, back: "← Scenes", to: `/play/troupes/${troupeId}/scenes`, crumb: true },
+    { name: "scenes", url: `/play/troupes/${troupeId}/scenes`, back: "← At game", to: `${base}/at-game`, crumb: true },
+    { name: "game-night", url: `${base}/games/${game.id}`, back: "← At game", to: `${base}/at-game`, crumb: true },
+    // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
+    { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
+    { name: "location", url: `${base}/locations/${location.id}`, back: "← All locations", to: `${base}/locations` },
+    { name: "play-view", url: `/play/characters/${npc.id}`, back: "← Ottaviano", to: `/characters/${npc.id}` },
+    { name: "article", url: `/blog/${slug}`, back: "← Blog", to: "/blog" },
+  ];
+  const wrong: string[] = [];
+  for (const size of ["normal", "large"]) {
+    await send(l, "PATCH", "/api/preferences", { text_size: size });
+    for (const width of [320, 375]) {
+      await l.setViewportSize({ width, height: 640 });
+      for (const page of pages) {
+        await l.goto(page.url);
+        const chip = l.getByRole("link", { name: page.back, exact: true });
+        await expect(chip).toBeVisible();
+        await expect(chip).toHaveAttribute("href", page.to);
+        await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        const at = `${size} text, ${width}px, ${page.name}`;
+        if (page.crumb) {
+          const crumbs = l.getByRole("navigation", { name: "Breadcrumb" });
+          await expect(crumbs.getByRole("link")).toHaveText([page.back]);
+        }
+        const look = await chip.evaluate((a) => {
+          const style = getComputedStyle(a);
+          const words = a.querySelector("span")!;
+          const r = a.getBoundingClientRect();
+          return {
+            edge: style.borderTopWidth !== "0px" && style.borderTopStyle !== "none",
+            fill: style.backgroundColor !== "rgba(0, 0, 0, 0)" && style.backgroundColor !== "transparent",
+            full: style.fontSize === getComputedStyle(document.documentElement).fontSize,
+            parchment: style.color === "rgb(237, 228, 211)",
+            tall: r.height >= 40,
+            oneLine: words.getBoundingClientRect().height < parseFloat(getComputedStyle(words).lineHeight) * 1.5,
+            cut: words.scrollWidth > words.clientWidth + 1,
+            ellipsis: getComputedStyle(words).textOverflow === "ellipsis",
+            right: r.right,
+          };
+        });
+        if (!look.edge || !look.fill) wrong.push(`${at}: no chip's edge and fill`);
+        if (!look.full) wrong.push(`${at}: not full-size type`);
+        if (!look.parchment) wrong.push(`${at}: not parchment`);
+        if (!look.tall) wrong.push(`${at}: under 40px tall`);
+        if (!look.oneLine) wrong.push(`${at}: more than one line`);
+        if (!look.ellipsis) wrong.push(`${at}: not cut with an ellipsis`);
+        if (look.right > width + 1) wrong.push(`${at}: ends at ${Math.round(look.right)}px`);
+        // The troupe's name is longer than any phone is wide.
+        if (page.name === "character" && !look.cut) wrong.push(`${at}: the long troupe name isn't cut short`);
+        const over = await overflow(l);
+        if (over) wrong.push(`${at}: ${over}`);
+        if (width === 320 || page.crumb) await l.screenshot({ ...shots(`back-chip-${page.name}-${size}-${width}`), fullPage: false });
+      }
+    }
+  }
+  expect(wrong, "The way back on a phone").toEqual([]);
+
+  // From sm up, the breadcrumb is the whole trail of quiet links, and BackLink grey words with no edge.
+  await send(l, "PATCH", "/api/preferences", { text_size: "normal" });
+  const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
+  await desk.goto(pages[0]!.url);
+  const crumbs = desk.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
+  await desk.goto(pages.find((p) => p.name === "location")!.url);
+  const back = desk.getByRole("link", { name: "← All locations", exact: true });
+  await expect(back).toBeVisible();
+  expect(await back.evaluate((a) => [getComputedStyle(a).borderTopWidth, getComputedStyle(a).fontSize, getComputedStyle(a).backgroundColor])).toEqual(["0px", "14px", "rgba(0, 0, 0, 0)"]);
+  await desk.goto(pages[0]!.url);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
+  await desk.screenshot({ ...shots("back-chip-scene-desktop"), fullPage: false });
+});
+
+/**
  * The desktop top bar is one line and fits the window at its narrowest, 1024px, with Large
  * text too (#1190), and at 1280px: for the widest bar there is, a custodian with a long name
  * (#746). Large text cuts the name shorter, and at 1024px drops "(custodian)" so the name keeps

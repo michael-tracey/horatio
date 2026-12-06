@@ -48,7 +48,8 @@ export function GameNightPage({ troupeId }: { troupeId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Breadcrumb crumbs={atGameCrumbs(troupeId, troupe.data?.name)} />
+        {/* On a phone the way back is a chip, kept a little apart from the heading under it (#1325). */}
+        <Breadcrumb crumbs={atGameCrumbs(troupeId, troupe.data?.name)} className="max-sm:mb-1" />
         <h2 ref={named} className="font-display text-xl text-gold">
           Game night
         </h2>
