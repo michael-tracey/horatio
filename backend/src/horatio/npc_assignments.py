@@ -43,9 +43,6 @@ from horatio.permissions import (
     troupe_role,
 )
 
-ASSIGNED = "npc.assigned"
-ENDED = "npc.unassigned"
-
 # Why an assignment ended, as the log's `kind` and the person's message say it.
 TAKEN_BACK = "taken_back"
 WHY: dict[str, str] = {
@@ -177,7 +174,7 @@ def assign(db: Session, actor: User, npc: Character, person: User) -> NpcAssignm
     notify(
         db,
         [person.id],
-        ASSIGNED,
+        "npc.assigned",
         f"{actor.display_name} assigned you {npc.name} in {troupe.name}, to view and play.",
         f"/characters/{npc.id}",
         troupe_id=troupe.id,
@@ -222,7 +219,7 @@ def end(
             f"{npc.name} in {troupe.name} is no longer assigned to you, as {WHY[why]}. You"
             " can no longer see or play it."
         )
-    notify(db, [tell or person.id], ENDED, summary, "/characters", troupe_id=troupe.id)
+    notify(db, [tell or person.id], "npc.unassigned", summary, "/characters", troupe_id=troupe.id)
 
 
 def rows(
