@@ -458,7 +458,7 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await expect(n.getByRole("button", { name: "New NPC" })).toHaveCount(0);
   await n.getByRole("link", { name: "Corvin Hale" }).click();
   await expect(n).toHaveURL(new RegExp(`/characters/${npcId}$`));
-  await expect(n.getByText("Assigned to you by its troupe's storytellers to view and play.")).toBeVisible();
+  await expect(n.getByText("Assigned to you by its troupe's staff to view and play.")).toBeVisible();
   // Its picture is the troupe's to change.
   await expect(n.getByRole("button", { name: /picture/ })).toHaveCount(0);
   await n.screenshot(shots("assigned-npc"));

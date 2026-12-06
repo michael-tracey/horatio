@@ -98,7 +98,7 @@ A character a troupe's storytellers or assistant storytellers make and keep for 
 _Avoid_: Secondary, antecedence
 
 **Assigned NPC**:
-One of a troupe's NPCs its storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
+One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
 _Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 
 **Scene**:

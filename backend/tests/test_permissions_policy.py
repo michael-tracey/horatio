@@ -18,8 +18,6 @@ STORYTELLERS_ONLY = {
     TroupeAction.EDIT_PROFILE,
     # Giving an NPC to a player, which makes it theirs (issue #481).
     TroupeAction.GIVE_NPCS,
-    # Assigning an NPC to a narrator or a player, and taking it back (issue #1341).
-    TroupeAction.ASSIGN_NPCS,
 }
 NARRATOR_CAN = {
     TroupeAction.VIEW_STAFF,

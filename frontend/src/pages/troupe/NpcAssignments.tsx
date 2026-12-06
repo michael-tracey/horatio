@@ -15,7 +15,8 @@ import { asRoleName, playerWarning } from "./npcAssignments";
 
 /**
  * NPCs assigned to narrators and players to view and play (#1341): the troupe's
- * storytellers assign them and take them back, here and on the Roster, and the
+ * storytellers and assistant storytellers assign them and take them back, here and on
+ * the Roster, and the
  * person finds theirs under "NPCs you play".
  */
 
@@ -51,7 +52,7 @@ export function AssignNpc({ troupeId, npcId, npcName, holding = [], onDone }: { 
         if (chosen) assign.mutate(undefined);
       }}
     >
-      <p className="text-sm text-mist">They see {npcName}&apos;s sheet, but not staff&apos;s notes, and play it on the Play View. It stays the troupe&apos;s NPC: only storytellers change it.</p>
+      <p className="text-sm text-mist">They see {npcName}&apos;s sheet, but not staff&apos;s notes, and play it on the Play View. It stays the troupe&apos;s NPC: only its staff change it.</p>
       <Field label="Assign to">
         <Select value={chosen} onChange={(e) => setChosen(e.target.value)}>
           <option value="">Choose someone…</option>
@@ -90,7 +91,7 @@ export function AssignNpc({ troupeId, npcId, npcName, holding = [], onDone }: { 
   );
 }
 
-/** Who an NPC is assigned to, each telling narrators from players; storytellers
+/** Who an NPC is assigned to, each telling narrators from players; running staff
  * (`canTakeBack`) take one back with its ×, asked first. */
 export function Assignees({ troupeId, npcName, assignees, canTakeBack }: { troupeId: string; npcName: string; assignees: AssigneeOut[]; canTakeBack: boolean }) {
   const toast = useToast();
@@ -177,7 +178,7 @@ export function TakeBackAssignments({ troupeId, entries, onDone }: { troupeId: s
 }
 
 /** On an NPC's own page, for its troupe's running staff: who it is assigned to, and for
- * storytellers (`canAssign`) Assign… and taking each back. Nothing while it's assigned to
+ * those who may (`canAssign`) Assign… and taking each back. Nothing while it's assigned to
  * no one and they can't assign it. */
 export function NpcAssignmentsCard({ troupeId, npcId, npcName, canAssign }: { troupeId: string; npcId: string; npcName: string; canAssign: boolean }) {
   const [assigning, setAssigning] = useState(false);
@@ -215,7 +216,7 @@ export function NpcsYouPlay() {
   return (
     <div role="region" aria-label="NPCs you play">
     <Card title="NPCs you play">
-      <p className="mb-3 text-sm text-mist">Assigned to you by their troupes&apos; storytellers. They stay the troupe&apos;s NPCs: you see their sheets and play them.</p>
+      <p className="mb-3 text-sm text-mist">Assigned to you by their troupes&apos; staff. They stay the troupe&apos;s NPCs: you see their sheets and play them.</p>
       <ul className="flex flex-col gap-2">
         {mine.data.map((n) => (
           <li key={n.character_id} className="flex flex-wrap items-center gap-x-3 gap-y-1">

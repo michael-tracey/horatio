@@ -1,6 +1,7 @@
 """NPCs assigned to narrators and players to view and play (issue #1341).
 
-A troupe's storytellers (the lead, its storytellers, and the custodian) assign any of
+A troupe's running staff (the lead, its storytellers and assistant storytellers, and the
+custodian) assign any of
 its NPCs, of any kind and form, to one of its narrators, or, with a warning, one of
 its players. It stays the troupe's NPC: this is not giving it to a player
 (horatio.npc_gifts), which makes it theirs for good. An NPC can be assigned to several

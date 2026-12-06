@@ -241,7 +241,7 @@ export function RosterTab({
       actions={
         !assigned && (
         <span className="flex flex-wrap justify-end gap-2">
-          {staffing.storyteller && !staffing.archived && tickedAssigned.length > 0 && (
+          {staffing.running && !staffing.archived && tickedAssigned.length > 0 && (
             <Button variant="secondary" onClick={() => setTakingBack(true)}>
               Take back… ({tickedAssigned.length})
             </Button>
@@ -565,9 +565,9 @@ function rosterColumns({
                   header: "Assigned to",
                   phone: "shown",
                   bare: true,
-                  cell: (e: RosterEntry) => <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.storyteller && !staffing.archived} />,
+                  cell: (e: RosterEntry) => <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.running && !staffing.archived} />,
                   folded: (e: RosterEntry) =>
-                    e.assigned_to.length ? <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.storyteller && !staffing.archived} /> : null,
+                    e.assigned_to.length ? <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.running && !staffing.archived} /> : null,
                 } satisfies Column<RosterEntry>,
               ]),
         ] satisfies Column<RosterEntry>[])

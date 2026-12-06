@@ -70,10 +70,10 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
   );
 }
 
-/** Who the Stock NPC is assigned to, and for storytellers Assign… (#1341). */
+/** Who the Stock NPC is assigned to, and Assign… (#1341). */
 function StockAssignments({ troupeId, npcId, npcName, active }: { troupeId: string; npcId: string; npcName: string; active: boolean }) {
   const staffing = useStaffing(troupeId);
-  return <NpcAssignmentsCard troupeId={troupeId} npcId={npcId} npcName={npcName} canAssign={active && staffing.storyteller && !staffing.archived} />;
+  return <NpcAssignmentsCard troupeId={troupeId} npcId={npcId} npcName={npcName} canAssign={active && staffing.running && !staffing.archived} />;
 }
 
 function Builder({

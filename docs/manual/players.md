@@ -33,7 +33,7 @@ Beside the character's name, the **⋯** button (**More for** the character) hol
 
 ### NPCs you play
 
-A troupe's storytellers can assign you one of its NPCs to view and play, if you're one of its narrators or players. You're told when they do, and it shows on your Characters page under **NPCs you play**, apart from your own characters, with the troupe it comes from, and on that troupe's **Roster**, which shows you only those NPCs. It's still the troupe's NPC: it never counts among your characters.
+A troupe's storytellers and assistant storytellers can assign you one of its NPCs to view and play, if you're one of its narrators or players. You're told when they do, and it shows on your Characters page under **NPCs you play**, apart from your own characters, with the troupe it comes from, and on that troupe's **Roster**, which shows you only those NPCs. It's still the troupe's NPC: it never counts among your characters.
 
 Open it to read its sheet (or a Stock NPC's stat block), and choose **Play** to play it on the Play View as you would your own character. Its **Boons** tab (while the troupe keeps a ledger) shows the NPC's own boons, what it owes and is owed; you report boons and spend Praised there as the NPC, as for your own character. You can't change it, spend its XP, rename, retire or delete it. You hold it while you're a narrator in that troupe (for a narrator) or a member of it (for a player): when that ends, or a storyteller takes it back, it's gone, and you're told. Becoming a narrator or member again doesn't bring it back.
 

@@ -26,7 +26,7 @@ Every troupe has exactly one **lead storyteller**, and as many **storytellers**,
 | Run downtime cycles: open, assign, deliver, close | Yes | Yes | Yes | No |
 | Make and play NPCs, run scenes, reset the Play Views | Yes | Yes | Yes | No |
 | Give an NPC to a player, or make a claim link for it | Yes | Yes | No | No |
-| Assign an NPC to a narrator or player to play, and take it back | Yes | Yes | No (sees who holds each) | No |
+| Assign an NPC to a narrator or player to play, and take it back | Yes | Yes | Yes | No |
 | Give titles, status and equipment; keep locations, quests, shared backgrounds and the influence log | Yes | Yes | Yes | No |
 | Read the troupe log | Yes | Yes | Yes | No |
 | Write, schedule, publish and edit the troupe's news; keep its news agencies | Yes | Yes | Yes | No (can propose a story) |
@@ -225,7 +225,7 @@ Each character's **⋯**, at the end of its row, holds what you can do for it, p
 - **Status…** (the same): its status here.
 - **Titles…**: the titles it holds here, each with × to take it away, and the troupe's titles to give it another, or a new one you type.
 - **List on the Who's Who** or **Take off the Who's Who** (NPCs): for an NPC without a title (one with a title is listed anyway).
-- **Assign to someone…** (NPCs not retired, for storytellers): to a narrator or player, to view and play (see [Assigning an NPC to play](#assigning-an-npc-to-play)).
+- **Assign to someone…** (NPCs not retired): to a narrator or player, to view and play (see [Assigning an NPC to play](#assigning-an-npc-to-play)).
 - **Give to a player…** and **Claim link…** (NPCs, for storytellers): on a finished sheeted vampire or ghoul (see [Giving an NPC to a player](#giving-an-npc-to-a-player)).
 - **Make an NPC…** (retired player characters whose home troupe this is): copies it as an NPC (see [Making an NPC of a retired character](#making-an-npc-of-a-retired-character)).
 - **Print sheet**: its sheet, in a new tab. A Stock NPC has no sheet to print.
@@ -306,7 +306,7 @@ A character given to the wrong person is put right by the custodian [moving it t
 
 ### Assigning an NPC to play
 
-A storyteller can hand an NPC to one of the troupe's **narrators**, or to one of its **players**, to view and play: a narrator running a minor character at a game, say. It stays the troupe's NPC; this isn't [giving it to a player](#giving-an-npc-to-a-player), which makes it theirs for good. Any NPC can be assigned, sheeted, Stock or Quick, of any kind. An NPC can be assigned to several people, and a person can hold several. The lead storyteller and storytellers assign them and take them back (the custodian can too); assistant storytellers see who holds each.
+A troupe's running staff can hand an NPC to one of the troupe's **narrators**, or to one of its **players**, to view and play: a narrator running a minor character at a game, say. It stays the troupe's NPC; this isn't [giving it to a player](#giving-an-npc-to-a-player), which makes it theirs for good. Any NPC can be assigned, sheeted, Stock or Quick, of any kind. An NPC can be assigned to several people, and a person can hold several. The lead storyteller, storytellers and assistant storytellers assign them and take them back (the custodian can too). They already see every NPC, so none of them is assigned one.
 
 To assign one:
 

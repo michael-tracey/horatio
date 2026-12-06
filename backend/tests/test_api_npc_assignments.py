@@ -167,16 +167,22 @@ def test_the_picker_lists_narrators_then_players(troupe: Troupe) -> None:
     assert [p["handle"] for p in people["players"]] == [troupe.player.handle]
 
 
-def test_only_storytellers_assign_and_take_back(troupe: Troupe) -> None:
+def test_running_staff_assign_and_take_back_and_no_one_else(troupe: Troupe) -> None:
     lucien = npc(troupe)
-    for person in (troupe.assistant, troupe.narrator, troupe.player):
+    for person in (troupe.narrator, troupe.player, troupe.stranger):
         assert assign(person, troupe, lucien, troupe.narrator).status_code == 403
-    assignment = assigned(troupe, lucien, troupe.narrator, by=troupe.lead)
-    for person in (troupe.assistant, troupe.narrator):
+        assert person.client.get(f"/troupes/{troupe.id}/npc-assignments/people").status_code == 403
+    # An assistant storyteller assigns and takes back, as storytellers do.
+    assignment = assigned(troupe, lucien, troupe.narrator, by=troupe.assistant)
+    for person in (troupe.narrator, troupe.player):
         assert take_back(person, troupe, assignment).status_code == 403
-    # Running staff see who holds each.
     assert troupe.assistant.client.get(f"/troupes/{troupe.id}/npc-assignments").status_code == 200
     assert troupe.narrator.client.get(f"/troupes/{troupe.id}/npc-assignments").status_code == 403
+    assert take_back(troupe.assistant, troupe, assignment).status_code == 204
+    assert holds(troupe, lucien) == []
+    assert f"assistant took back the NPC Lucien from @{troupe.narrator.handle}." in troupe_log(
+        troupe.lead, troupe.id
+    )
 
 
 def test_it_goes_only_to_the_troupes_narrators_and_players(troupe: Troupe) -> None:

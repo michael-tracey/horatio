@@ -179,7 +179,7 @@ export function CharacterPage() {
             troupeId={owner}
             npcId={c.id}
             npcName={c.name}
-            canAssign={c.status === "active" && !!npcTroupe.data && abilities(npcTroupe.data.my_role, custodian).storyteller && !npcTroupe.data.archived}
+            canAssign={c.status === "active" && !!npcTroupe.data && abilities(npcTroupe.data.my_role, custodian).running && !npcTroupe.data.archived}
           />
         )}
         {rename}
@@ -360,7 +360,7 @@ function AssignedNpc({ character: c, play }: { character: CharacterOut; play: Re
         </PageTitle>
       </Header>
       <p role="note" className="mb-4 rounded-md border border-gold/40 bg-gold/5 px-3 py-2 text-sm text-mist">
-        Assigned to you by its troupe&apos;s storytellers to view and play. It stays their NPC: only they change it.
+        Assigned to you by its troupe&apos;s staff to view and play. It stays their NPC: only they change it.
       </p>
       {c.npc_form === "stock" ? (
         stock.data ? (

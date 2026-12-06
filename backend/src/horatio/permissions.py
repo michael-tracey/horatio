@@ -141,8 +141,8 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # Giving a sheeted NPC to a player, directly or by a claim link (horatio.npc_gifts).
     TroupeAction.GIVE_NPCS: frozenset(_STORYTELLERS),
     # Assigning an NPC to a narrator or a player to view and play, and taking it back
-    # (horatio.npc_assignments). Running staff see who holds each.
-    TroupeAction.ASSIGN_NPCS: frozenset(_STORYTELLERS),
+    # (horatio.npc_assignments): running staff, who see every NPC themselves.
+    TroupeAction.ASSIGN_NPCS: frozenset(_RUNNING),
     TroupeAction.MANAGE_TITLES: frozenset(_RUNNING),
     # Adding and removing a character's fleeting and negative status, and marking
     # its status bans, whatever the troupe's Status on sheets setting says
