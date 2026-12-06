@@ -205,6 +205,18 @@ def test_the_page_alone_comes_without_portraits(troupe: Troupe) -> None:
     assert by_name(report(troupe))["Agnes Wren"]["portrait"].startswith("not attached")
 
 
+@pytest.mark.usefixtures("kept")
+def test_a_nul_in_the_page_is_left_out(troupe: Troupe) -> None:
+    """As a browser leaves it out of the page's text; PostgreSQL text can't hold one
+    (#1334)."""
+    page = FIXTURE.read_bytes().replace(b"Agnes Wren", b"Agnes\x00 Wren")
+
+    response = upload(troupe.custodian, troupe, page, PAGE)
+
+    assert response.status_code == 200, response.text
+    assert "Agnes Wren" in by_name(report(troupe))
+
+
 @pytest.mark.parametrize(
     ("name", "data", "message"),
     [
@@ -346,6 +358,23 @@ def test_a_table_written_for_the_command_line_can_be_added(troupe: Troupe) -> No
         files={"file": ("ours.toml", b"[names", "application/toml")},
     )
     assert bad.status_code == 422
+
+
+@pytest.mark.usefixtures("kept")
+def test_a_table_with_a_nul_in_it_is_refused(troupe: Troupe) -> None:
+    """TOML can write one escaped, but PostgreSQL text can't hold it (#1334)."""
+    table = b'[names.rituals]\n"Whispers\\u0000of the Moon" = "Thaumaturgy: Scry"\n'
+
+    response = troupe.custodian.client.post(
+        f"/yorick-imports/{troupe.id}/names/file",
+        files={"file": ("ours.toml", table, "application/toml")},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "That table holds the NUL character (U+0000), which Horatio can't store."
+    )
+    assert troupe.custodian.client.get(f"/yorick-imports/{troupe.id}").json()["names"] == []
 
 
 # --- the import ---------------------------------------------------------------------------

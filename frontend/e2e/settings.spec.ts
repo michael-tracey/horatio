@@ -881,7 +881,7 @@ test("light mode lets the sun rise, and the person at the screen goes to ash, si
   await expect(keeper.page.getByRole("list", { name: "Audit log" }).getByRole("listitem").filter({ hasText: "light mode" })).toContainText("sun-at-dawn tried light mode and met the sun.");
 });
 
-test("Ultra goth: velvet curtains close, it is saved behind them, and they open on deep red; Dark switches straight back", async ({ browser }) => {
+test("every change of theme draws the curtains, in the new theme's velvet, and saves it behind them (#1337)", async ({ browser }) => {
   const { page } = await person(browser, "goth-curtains");
   // What the page shows as it is read, before the app starts: no flash of Dark on a reload.
   await page.context().addInitScript(() => {
@@ -903,6 +903,11 @@ test("Ultra goth: velvet curtains close, it is saved behind them, and they open 
   await theme.getByRole("radio", { name: "Ultra goth" }).click();
   const curtains = page.getByTestId("curtains");
   await expect(curtains).toHaveAttribute("data-phase", "closing");
+  // The velvet is the new theme's own, from its colours in index.css: Ultra goth's red.
+  const velvet = () => curtains.evaluate((el) => getComputedStyle(el).getPropertyValue("--curtain-velvet").trim());
+  expect(await velvet()).toBe("#9a1528");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-ultragoth"));
   await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
@@ -918,16 +923,31 @@ test("Ultra goth: velvet curtains close, it is saved behind them, and they open 
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   await page.screenshot(shots("ultragoth-settings"));
 
-  // Back to Dark at once, with no curtains.
+  // Back to Dark through the curtains too, in Dark's plum velvet while the page is still Ultra goth.
   const dark = saved();
   await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect(curtains).toHaveAttribute("data-phase", "closing");
+  await expect(html).toHaveAttribute("data-theme", "ultragoth");
+  expect(await velvet()).toBe("#46244f");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-dark"));
+  await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).not.toHaveAttribute("data-theme");
-  await expect(curtains).toHaveCount(0);
+  await expect(curtains).toHaveCount(0, { timeout: 10_000 });
   await expect(bar).toHaveAttribute("content", "#141016");
   await dark;
   await page.reload();
   await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
   expect(await page.evaluate(() => (window as unknown as { themeAtLoad: string | null }).themeAtLoad)).toBeNull();
+
+  // With no connection, no change: it couldn't be saved.
+  await page.context().setOffline(true);
+  await theme.getByRole("radio", { name: "Ultra goth" }).click();
+  await expect(page.getByText("Changing the theme needs a connection.")).toBeVisible();
+  await expect(curtains).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-theme");
+  await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  await page.context().setOffline(false);
 });
 
 test("Raven: picked behind the curtains, kept across a reload, and the logo follows it (#1338)", async ({ browser }) => {
@@ -1017,6 +1037,8 @@ test("Goblet: parchment sheets on a sepia desk by candlelight, picked behind the
   await theme.getByRole("radio", { name: "Goblet" }).click();
   const curtains = page.getByTestId("curtains");
   await expect(curtains).toBeAttached();
+  // In Goblet's sepia velvet.
+  expect(await curtains.evaluate((el) => getComputedStyle(el).getPropertyValue("--curtain-velvet").trim())).toBe("#6b3a1f");
   await expect(html).toHaveAttribute("data-theme", "goblet", { timeout: 10_000 });
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
   await saved;

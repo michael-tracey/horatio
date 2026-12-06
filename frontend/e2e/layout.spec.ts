@@ -288,7 +288,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
-  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/roster/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
   for (const size of ["normal", "large"]) {
     await send(l, "PATCH", "/api/preferences", { text_size: size });
     for (const width of [320, 360]) {
@@ -296,6 +296,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
       for (const url of screens) {
         await l.goto(url);
         if (url.startsWith("/play/")) await expect(l.getByRole("button", { name: "Add note" })).toBeVisible();
+        else if (url.includes("/roster")) await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
         else await expect(l.getByRole("radiogroup").first()).toBeVisible();
         await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         const at = `${size} text, ${width}px, ${screen(url)}`;
@@ -311,7 +312,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   }
   await l.setViewportSize(small);
   await l.goto(`/troupes/${troupeId}/roster`);
-  await expect(l.getByRole("radiogroup", { name: "Show" })).toBeVisible();
+  await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
   await l.screenshot(shots("roster-show-large-text-320"));
   expect(wide, "Wider than a narrow phone, or cut").toEqual([]);
 });
@@ -341,6 +342,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   const game = await send(l, "POST", `/api/troupes/${troupeId}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 5 * 3600e3).toISOString() });
   const location = await send(l, "POST", `/api/troupes/${troupeId}/locations`, { name: "Grove Arcade", rating: 3 });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano", wizard: false });
+  const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman", npc_form: "stock" });
   // A player's character asking to join: the lead sees it with the way back to the troupe.
   const pc = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Hollis" });
   await send(player.page, "POST", `/api/characters/${pc.id}/troupes`, { troupe_id: troupeId });
@@ -348,11 +350,14 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await send(custodian.page, "POST", `/api/blog/articles/${article.id}/submit`);
   const { slug } = await send(custodian.page, "POST", `/api/blog/articles/${article.id}/publish`);
 
-  // Each page, its way back's words and where it goes; the first three a breadcrumb.
+  // Each page, its way back's words and where it goes; those with `crumb` a breadcrumb.
   const pages = [
     { name: "scene", url: `/play/troupes/${troupeId}/scenes/${scene.id}`, back: "← Scenes", to: `/play/troupes/${troupeId}/scenes`, crumb: true },
     { name: "scenes", url: `/play/troupes/${troupeId}/scenes`, back: "← At game", to: `${base}/at-game`, crumb: true },
     { name: "game-night", url: `${base}/games/${game.id}`, back: "← At game", to: `${base}/at-game`, crumb: true },
+    // A level of the Roster, and a page under one of them (#1342).
+    { name: "roster-npcs", url: `${base}/roster/npcs`, back: "← Roster", to: `${base}/roster`, crumb: true },
+    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
     { name: "location", url: `${base}/locations/${location.id}`, back: "← All locations", to: `${base}/locations` },
@@ -421,6 +426,83 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.goto(pages[0]!.url);
   await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
   await desk.screenshot({ ...shots("back-chip-scene-desktop"), fullPage: false });
+  // The Roster's trail, a level deeper under NPCs (#1342): at sm with Large text, the long
+  // troupe name wraps onto lines of its own, nothing wider than the window.
+  await desk.goto(`${base}/npcs/${stock.id}`);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await send(l, "PATCH", "/api/preferences", { text_size: "large" });
+  await desk.setViewportSize({ width: 640, height: 900 });
+  await desk.reload();
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  expect(await overflow(desk), "The Roster's trail at sm with Large text").toBeFalsy();
+  await desk.screenshot({ ...shots("roster-trail-sm-large"), fullPage: false });
+});
+
+/**
+ * A troupe's heading on a narrow phone (#1335). Where a word of its name is wider than the
+ * screen, as "Featherstonehaugh-" is at 320px with Large text, the heading shows the
+ * abbreviation the troupe goes by; its full name is still the heading's name and in the
+ * page's title. Where what it goes by is its full name (a made abbreviation another troupe
+ * makes too), the name breaks inside the word rather than widen the page. On a desktop, the
+ * full name.
+ */
+test("a troupe's heading shows its abbreviation where a word of its name won't fit a 320px phone with Large text, and never widens the page (#1335)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only");
+  test.slow();
+  const small = { width: 320, height: 640 };
+  const custodian = await person(browser, "longtroupe-cu", { viewport: small });
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "longtroupe-le", { viewport: small });
+  const l = lead.page;
+  const troupeName = `Featherstonehaugh-Cholmondeley ${run}`;
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // Both make "FC" and the first digit of `run`, so each goes by its full name.
+  await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue-Cholmondeley ${run}`, lead_handle: custodian.handle });
+  expect((await send(l, "GET", `/api/troupes/${troupeId}`)).abbreviation).toBe(troupeName);
+  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/house-rules/checks`, `/t/${troupeId}`];
+  await send(l, "PATCH", "/api/preferences", { text_size: "large" });
+
+  const wrong: string[] = [];
+  // Each of the troupe's pages at 320px with Large text: its heading shows `shown`, and nothing is wider than the screen.
+  const check = async (state: string, shown: string) => {
+    for (const url of urls) {
+      await l.goto(url);
+      const heading = l.getByRole("heading", { level: 1, name: troupeName, exact: true });
+      await expect(heading).toBeVisible();
+      if (shown === troupeName) await expect(heading.getByText(troupeName, { exact: true })).not.toHaveClass(/sr-only/);
+      else await expect(heading.getByText(shown, { exact: true })).toHaveAttribute("aria-hidden", "true");
+      await expect(l).toHaveTitle(new RegExp(troupeName));
+      await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      const at = `${state}, ${screen(url)}`;
+      const box = (await heading.boundingBox())!;
+      if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
+      const over = await overflow(l);
+      if (over) wrong.push(`${at}: ${over}`);
+    }
+  };
+
+  // Going by its full name, the name breaks to fit.
+  await check("full name", troupeName);
+  await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
+  await l.screenshot({ ...shots("long-troupe-name-large-320"), fullPage: false });
+  // With an abbreviation of its own, the heading shows that.
+  const abbreviation = `FC${run.slice(-8)}`;
+  await send(l, "PATCH", `/api/troupes/${troupeId}`, { abbreviation });
+  await check("abbreviation", abbreviation);
+  await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
+  await l.screenshot({ ...shots("troupe-abbreviation-large-320"), fullPage: false });
+  expect(wrong, "A long troupe name on a narrow phone").toEqual([]);
+
+  // On a desktop, the full name, not the abbreviation.
+  await send(l, "PATCH", "/api/preferences", { text_size: "normal" });
+  const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
+  await desk.goto(urls[0]!);
+  const heading = desk.getByRole("heading", { level: 1, name: troupeName, exact: true });
+  await expect(heading.getByText(troupeName, { exact: true })).not.toHaveClass(/sr-only/);
+  await expect(heading.getByText(abbreviation, { exact: true })).toHaveCount(0);
 });
 
 /**

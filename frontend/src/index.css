@@ -59,12 +59,6 @@ html[data-theme="raven"] {
   --color-blood: #cc2b3f;
   --color-blood-bright: #ff8a93;
   --color-gold: #f7838d;
-  /* The curtains drawn as Raven comes in (#1337): the logo's dusky lavender
-     velvet, trimmed in its cream. */
-  --curtain-shadow: #140e1b;
-  --curtain-velvet: #5a4d68;
-  --curtain-sheen: #a99bb8;
-  --curtain-trim: #eadcc3;
 }
 /* Goblet (#1339): the goblet sketch's parchment by candlelight, on a desk. Not
    a light theme (Light is the sunrise, #1340). The page is the desk, a deep sepia
@@ -88,12 +82,6 @@ html[data-theme="goblet"] {
   --color-blood-bright: #f39478;
   --color-gold: #eaa652;
   --on-blood: #fbf2e0;
-  /* The curtains drawn as Goblet comes in (#1337): sepia velvet, trimmed in the
-     candles' gold. */
-  --curtain-shadow: #2a170c;
-  --curtain-velvet: #6b3a1f;
-  --curtain-sheen: #b07a4c;
-  --curtain-trim: #e0a94e;
 }
 /* Goblet's sheets: every panel (bg-dusk, at any opacity, not as it is pointed
    at), and everything on it, takes the parchment's colours, in a layer under the
@@ -383,10 +371,42 @@ html[data-theme="goblet"] .backdrop-blur {
   }
 }
 
-/* The curtains (components/Curtains.tsx), as Ultra goth comes in: red velvet closes
-   over the page, and opens on the new theme. Only transforms and opacity move, so
-   a phone keeps up. Each panel's folds are gradients a fold wide; a grain drawn in
-   SVG gives the velvet its pile, and the hem a gold fringe. */
+/* The curtains (components/Curtains.tsx), as any theme comes in (#1337): velvet
+   closes over the page, and opens on the new theme. Only transforms and opacity
+   move, so a phone keeps up. Each panel's folds are gradients a fold wide; a grain
+   drawn in SVG gives the velvet its pile, and the hem a fringe of the trim.
+
+   The velvet is the new theme's: four colours under its html[data-theme] (Dark's
+   on :root), which Curtains.tsx reads and sets on .curtains as they close. Shadow
+   is the depth of a fold, velvet its body, sheen the light along its ridge, and
+   trim the braid, rope and tassels. Every theme in theme.ts's THEMES gives all
+   four (Curtains.test.tsx checks); the shades below are mixed from them. */
+:root {
+  --curtain-shadow: #120914;
+  --curtain-velvet: #46244f;
+  --curtain-sheen: #74428a;
+  --curtain-trim: #c9a24a;
+}
+html[data-theme="ultragoth"] {
+  --curtain-shadow: #2b0308;
+  --curtain-velvet: #9a1528;
+  --curtain-sheen: #c8253d;
+  --curtain-trim: #d4a43c;
+}
+/* Raven's (#1338): the logo's dusky lavender, trimmed in its cream. */
+html[data-theme="raven"] {
+  --curtain-shadow: #140e1b;
+  --curtain-velvet: #5a4d68;
+  --curtain-sheen: #a99bb8;
+  --curtain-trim: #eadcc3;
+}
+/* Goblet's (#1339): sepia velvet, trimmed in the candles' gold. */
+html[data-theme="goblet"] {
+  --curtain-shadow: #2a170c;
+  --curtain-velvet: #6b3a1f;
+  --curtain-sheen: #b07a4c;
+  --curtain-trim: #e0a94e;
+}
 .curtains {
   position: fixed;
   inset: 0;
@@ -394,6 +414,15 @@ html[data-theme="goblet"] .backdrop-blur {
   overflow: hidden;
   touch-action: none;
   --fold: clamp(34px, 9vw, 96px);
+  --curtain-deep: color-mix(in srgb, var(--curtain-shadow) 70%, var(--curtain-velvet));
+  --curtain-mid: color-mix(in srgb, var(--curtain-shadow) 50%, var(--curtain-velvet));
+  --curtain-fold: color-mix(in srgb, var(--curtain-velvet) 80%, var(--curtain-shadow));
+  --curtain-glint: color-mix(in srgb, var(--curtain-sheen) 60%, #fff);
+  --curtain-light: color-mix(in srgb, var(--curtain-sheen) 25%, #fff);
+  --curtain-trim-pale: color-mix(in srgb, var(--curtain-trim) 25%, #fff);
+  --curtain-trim-light: color-mix(in srgb, var(--curtain-trim) 65%, #fff);
+  --curtain-trim-dim: color-mix(in srgb, var(--curtain-trim) 65%, #000);
+  --curtain-trim-dark: color-mix(in srgb, var(--curtain-trim) 50%, #000);
 }
 .curtain {
   position: absolute;
@@ -402,20 +431,20 @@ html[data-theme="goblet"] .backdrop-blur {
   width: 51%;
   transform-origin: top;
   will-change: transform;
-  background-color: #5a0a14;
+  background-color: var(--curtain-mid);
   background-image:
     linear-gradient(to bottom, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0) 24%, rgb(0 0 0 / 0) 66%, rgb(0 0 0 / 0.6)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .05' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
     repeating-linear-gradient(90deg, rgb(0 0 0 / 0) 0, rgb(0 0 0 / 0.3) calc(var(--fold) * 0.85), rgb(0 0 0 / 0) calc(var(--fold) * 1.7)),
     repeating-linear-gradient(
       90deg,
-      #2b0308 0,
-      #5a0a15 calc(var(--fold) * 0.2),
-      #9a1528 calc(var(--fold) * 0.42),
-      #c8253d calc(var(--fold) * 0.52),
-      #8c1223 calc(var(--fold) * 0.64),
-      #4a0710 calc(var(--fold) * 0.84),
-      #2b0308 var(--fold)
+      var(--curtain-shadow) 0,
+      var(--curtain-mid) calc(var(--fold) * 0.2),
+      var(--curtain-velvet) calc(var(--fold) * 0.42),
+      var(--curtain-sheen) calc(var(--fold) * 0.52),
+      var(--curtain-fold) calc(var(--fold) * 0.64),
+      var(--curtain-deep) calc(var(--fold) * 0.84),
+      var(--curtain-shadow) var(--fold)
     );
   background-size: auto, 180px 180px, auto, auto;
 }
@@ -429,7 +458,7 @@ html[data-theme="goblet"] .backdrop-blur {
   /* The folds run the other way, as they would on the other half. */
   background-position: 0 0, 0 0, right 0 top 0, right 0 top 0;
 }
-/* The hem: a gold braid and its fringe. */
+/* The hem: a braid of the trim and its fringe. */
 .curtain::after {
   content: "";
   position: absolute;
@@ -438,8 +467,8 @@ html[data-theme="goblet"] .backdrop-blur {
   bottom: 0;
   height: clamp(14px, 2.8vh, 28px);
   background:
-    linear-gradient(to bottom, #f2d57e, #b8862b 22%, #6b4a12 30%, transparent 30%),
-    repeating-linear-gradient(90deg, #e2b54e 0 2px, #8a6418 2px 3px, #c99a36 3px 5px);
+    linear-gradient(to bottom, var(--curtain-trim-light), var(--curtain-trim) 22%, var(--curtain-trim-dark) 30%, transparent 30%),
+    repeating-linear-gradient(90deg, var(--curtain-trim-light) 0 2px, var(--curtain-trim-dim) 2px 3px, var(--curtain-trim) 3px 5px);
   -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
   mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
@@ -448,7 +477,7 @@ html[data-theme="goblet"] .backdrop-blur {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(ellipse 55% 60% at 50% 58%, rgb(255 190 170 / 0.16), rgb(255 190 170 / 0) 70%);
+  background: radial-gradient(ellipse 55% 60% at 50% 58%, color-mix(in srgb, var(--curtain-light) 16%, transparent), transparent 70%);
 }
 .curtain-valance {
   position: absolute;
@@ -464,7 +493,7 @@ html[data-theme="goblet"] .backdrop-blur {
 .curtain-fade {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 45%, #6a0c19, #2b0308 75%);
+  background: radial-gradient(ellipse at 50% 45%, var(--curtain-mid), var(--curtain-shadow) 75%);
 }
 
 .curtains-closing .curtain-left {
