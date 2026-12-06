@@ -211,6 +211,7 @@ export function NpcsYouPlay() {
   const mine = useQuery({ queryKey: ["npc-assignments-mine"], queryFn: () => unwrap(api.GET("/api/npc-assignments/mine")) });
   if (!mine.data?.length) return mine.error ? <ErrorText error={mine.error} /> : null;
   return (
+    <div role="region" aria-label="NPCs you play">
     <Card title="NPCs you play">
       <p className="mb-3 text-sm text-mist">Assigned to you by their troupes&apos; storytellers. They stay the troupe&apos;s NPCs: you see their sheets and play them.</p>
       <ul className="flex flex-col gap-2">
@@ -234,5 +235,6 @@ export function NpcsYouPlay() {
         ))}
       </ul>
     </Card>
+    </div>
   );
 }
