@@ -844,17 +844,26 @@ test("large text makes the app bigger, but not printed sheets and badges", async
 
 test("light mode lets the sun rise, and the person at the screen goes to ash, signed out", async ({ browser }) => {
   test.slow();
-  const { page } = await person(browser, "sun-at-dawn");
+  const { page, handle } = await person(browser, "sun-at-dawn");
   await page.goto("/account/preferences");
   const theme = page.getByRole("radiogroup", { name: "Theme" });
   await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  // The log is told as the sun starts to rise (#1340).
+  const told = page.waitForResponse((r) => r.url().endsWith("/api/preferences/sunrise") && r.request().method() === "POST");
   await theme.getByRole("radio", { name: "Light" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "The sun rises" })).toBeAttached();
+  expect((await told).status()).toBe(204);
+  const joke = "You're a vampire. What did you think light mode would do?";
+  await expect(page.getByRole("status").filter({ hasText: "The sun rises" })).toContainText(joke);
   const shot = (name: string) => ({ path: shots(name).path });
   await page.waitForTimeout(2500);
   await page.screenshot(shot("sunrise-night"));
   await page.waitForTimeout(2500);
   await page.screenshot(shot("sunrise-dawn"));
+  // The joke, spelt out on the white as it comes, before the ash.
+  const line = page.getByTestId("sunrise-joke");
+  await expect(line).toHaveText(joke);
+  await expect.poll(() => line.evaluate((el) => Number(getComputedStyle(el).opacity)), { intervals: [100] }).toBeGreaterThan(0.5);
+  await page.screenshot(shot("sunrise-joke"));
   // Signed out as the screen goes white, and the ash blows away to the landing page (#1180).
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "", { timeout: 15_000 });
   await page.waitForTimeout(3600);
@@ -864,9 +873,15 @@ test("light mode lets the sun rise, and the person at the screen goes to ash, si
   // Truly signed out: the account is behind sign-in again, which comes back to it.
   await page.goto("/account/preferences");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Fpreferences$/);
+
+  // And the custodian's audit log has it, in their name.
+  const keeper = await person(browser, "sun-keeper");
+  makeCustodian(keeper.email);
+  await keeper.page.goto(`/custodian/audit?person=${handle}`);
+  await expect(keeper.page.getByRole("list", { name: "Audit log" }).getByRole("listitem").filter({ hasText: "light mode" })).toContainText("sun-at-dawn tried light mode and met the sun.");
 });
 
-test("Ultra goth: velvet curtains close, it is saved behind them, and they open on deep red; Dark switches straight back", async ({ browser }) => {
+test("every change of theme draws the curtains, in the new theme's velvet, and saves it behind them (#1337)", async ({ browser }) => {
   const { page } = await person(browser, "goth-curtains");
   // What the page shows as it is read, before the app starts: no flash of Dark on a reload.
   await page.context().addInitScript(() => {
@@ -888,6 +903,11 @@ test("Ultra goth: velvet curtains close, it is saved behind them, and they open 
   await theme.getByRole("radio", { name: "Ultra goth" }).click();
   const curtains = page.getByTestId("curtains");
   await expect(curtains).toHaveAttribute("data-phase", "closing");
+  // The velvet is the new theme's own, from its colours in index.css: Ultra goth's red.
+  const velvet = () => curtains.evaluate((el) => getComputedStyle(el).getPropertyValue("--curtain-velvet").trim());
+  expect(await velvet()).toBe("#9a1528");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-ultragoth"));
   await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
@@ -903,16 +923,31 @@ test("Ultra goth: velvet curtains close, it is saved behind them, and they open 
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   await page.screenshot(shots("ultragoth-settings"));
 
-  // Back to Dark at once, with no curtains.
+  // Back to Dark through the curtains too, in Dark's plum velvet while the page is still Ultra goth.
   const dark = saved();
   await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect(curtains).toHaveAttribute("data-phase", "closing");
+  await expect(html).toHaveAttribute("data-theme", "ultragoth");
+  expect(await velvet()).toBe("#46244f");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-dark"));
+  await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).not.toHaveAttribute("data-theme");
-  await expect(curtains).toHaveCount(0);
+  await expect(curtains).toHaveCount(0, { timeout: 10_000 });
   await expect(bar).toHaveAttribute("content", "#141016");
   await dark;
   await page.reload();
   await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
   expect(await page.evaluate(() => (window as unknown as { themeAtLoad: string | null }).themeAtLoad)).toBeNull();
+
+  // With no connection, no change: it couldn't be saved.
+  await page.context().setOffline(true);
+  await theme.getByRole("radio", { name: "Ultra goth" }).click();
+  await expect(page.getByText("Changing the theme needs a connection.")).toBeVisible();
+  await expect(curtains).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-theme");
+  await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  await page.context().setOffline(false);
 });
 
 test("Ultra goth fades in with reduced motion, and reads on the sheet, the Play View and a troupe's page", async ({ browser }) => {

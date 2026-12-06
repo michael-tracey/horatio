@@ -440,6 +440,72 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
 });
 
 /**
+ * A troupe's heading on a narrow phone (#1335). Where a word of its name is wider than the
+ * screen, as "Featherstonehaugh-" is at 320px with Large text, the heading shows the
+ * abbreviation the troupe goes by; its full name is still the heading's name and in the
+ * page's title. Where what it goes by is its full name (a made abbreviation another troupe
+ * makes too), the name breaks inside the word rather than widen the page. On a desktop, the
+ * full name.
+ */
+test("a troupe's heading shows its abbreviation where a word of its name won't fit a 320px phone with Large text, and never widens the page (#1335)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only");
+  test.slow();
+  const small = { width: 320, height: 640 };
+  const custodian = await person(browser, "longtroupe-cu", { viewport: small });
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "longtroupe-le", { viewport: small });
+  const l = lead.page;
+  const troupeName = `Featherstonehaugh-Cholmondeley ${run}`;
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // Both make "FC" and the first digit of `run`, so each goes by its full name.
+  await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue-Cholmondeley ${run}`, lead_handle: custodian.handle });
+  expect((await send(l, "GET", `/api/troupes/${troupeId}`)).abbreviation).toBe(troupeName);
+  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/house-rules/checks`, `/t/${troupeId}`];
+  await send(l, "PATCH", "/api/preferences", { text_size: "large" });
+
+  const wrong: string[] = [];
+  // Each of the troupe's pages at 320px with Large text: its heading shows `shown`, and nothing is wider than the screen.
+  const check = async (state: string, shown: string) => {
+    for (const url of urls) {
+      await l.goto(url);
+      const heading = l.getByRole("heading", { level: 1, name: troupeName, exact: true });
+      await expect(heading).toBeVisible();
+      if (shown === troupeName) await expect(heading.getByText(troupeName, { exact: true })).not.toHaveClass(/sr-only/);
+      else await expect(heading.getByText(shown, { exact: true })).toHaveAttribute("aria-hidden", "true");
+      await expect(l).toHaveTitle(new RegExp(troupeName));
+      await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      const at = `${state}, ${screen(url)}`;
+      const box = (await heading.boundingBox())!;
+      if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
+      const over = await overflow(l);
+      if (over) wrong.push(`${at}: ${over}`);
+    }
+  };
+
+  // Going by its full name, the name breaks to fit.
+  await check("full name", troupeName);
+  await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
+  await l.screenshot({ ...shots("long-troupe-name-large-320"), fullPage: false });
+  // With an abbreviation of its own, the heading shows that.
+  const abbreviation = `FC${run.slice(-8)}`;
+  await send(l, "PATCH", `/api/troupes/${troupeId}`, { abbreviation });
+  await check("abbreviation", abbreviation);
+  await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
+  await l.screenshot({ ...shots("troupe-abbreviation-large-320"), fullPage: false });
+  expect(wrong, "A long troupe name on a narrow phone").toEqual([]);
+
+  // On a desktop, the full name, not the abbreviation.
+  await send(l, "PATCH", "/api/preferences", { text_size: "normal" });
+  const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
+  await desk.goto(urls[0]!);
+  const heading = desk.getByRole("heading", { level: 1, name: troupeName, exact: true });
+  await expect(heading.getByText(troupeName, { exact: true })).not.toHaveClass(/sr-only/);
+  await expect(heading.getByText(abbreviation, { exact: true })).toHaveCount(0);
+});
+
+/**
  * The desktop top bar is one line and fits the window at its narrowest, 1024px, with Large
  * text too (#1190), and at 1280px: for the widest bar there is, a custodian with a long name
  * (#746). Large text cuts the name shorter, and at 1024px drops "(custodian)" so the name keeps

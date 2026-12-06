@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -8,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from horatio import delivery, link_previews, secret_links
+from horatio import delivery, link_previews, nul_text, secret_links
 from horatio.api import (
     account_merges,
     account_security,
@@ -188,21 +187,6 @@ async def require_csrf_header(
     return await call_next(request)
 
 
-NUL = "\x00"
-NUL_REFUSED = "Text can't contain the NUL character (U+0000)."
-
-
-def holds_nul(value: object) -> bool:
-    """Whether a value read from JSON has a NUL in any of its text, keys included."""
-    if isinstance(value, str):
-        return NUL in value
-    if isinstance(value, dict):
-        return any(holds_nul(k) or holds_nul(v) for k, v in value.items())
-    if isinstance(value, list):
-        return any(holds_nul(v) for v in value)
-    return False
-
-
 @app.middleware("http")
 async def refuse_nul(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
@@ -211,24 +195,22 @@ async def refuse_nul(
 
     PostgreSQL text can't hold one, so it would otherwise fail with a 500 wherever the
     text was saved. A JSON string can only carry it escaped, as `\\u0000`, so the body
-    is read for that only when the escape is in it. A file's bytes may hold anything,
-    so an upload isn't looked at.
+    is read for that only when the escape is in it. A form's text is refused by a
+    dependency of every API route (horatio.nul_text.refuse_in_form), which reads the
+    form FastAPI has read; a file's bytes may hold anything, so an upload isn't looked
+    at here.
     """
-    refused = JSONResponse({"detail": NUL_REFUSED}, status_code=422)
-    if NUL in request.scope["path"] or any(
-        NUL in key or NUL in value for key, value in request.query_params.multi_items()
+    refused = JSONResponse({"detail": nul_text.REFUSED}, status_code=422)
+    if nul_text.NUL in request.scope["path"] or any(
+        nul_text.NUL in key or nul_text.NUL in value
+        for key, value in request.query_params.multi_items()
     ):
         return refused
     content_type = request.headers.get("content-type", "")
-    if request.method not in SAFE_METHODS and (not content_type or "json" in content_type):
-        body = await request.body()
-        if b"\\u0000" in body:
-            try:
-                found = holds_nul(json.loads(body))
-            except (ValueError, RecursionError):
-                found = False  # FastAPI refuses it as it reads it.
-            if found:
-                return refused
+    json_body = request.method not in SAFE_METHODS and (not content_type or "json" in content_type)
+    # JSON that can't be read is FastAPI's to refuse as it reads it.
+    if json_body and nul_text.json_holds_nul(await request.body()):
+        return refused
     return await call_next(request)
 
 
@@ -281,10 +263,12 @@ logging.getLogger("uvicorn.access").addFilter(secret_links.RedactSecrets())
 
 # While the custodian views as someone, nothing changes (horatio.auth.viewing). Someone
 # who must set up two-step sign-in does that first (horatio.auth.two_step). A use of
-# custodian access moves its end on once answered (horatio.auth.custodian_access).
+# custodian access moves its end on once answered (horatio.auth.custodian_access). A
+# form with a NUL in its text is refused (horatio.nul_text).
 api = APIRouter(
     prefix="/api",
     dependencies=[
+        Depends(nul_text.refuse_in_form),
         Depends(read_only_while_viewing),
         Depends(two_step_first),
         Depends(access_on.kept, scope="function"),
