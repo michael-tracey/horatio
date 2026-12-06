@@ -135,6 +135,7 @@ describe("index.html's loading screen", () => {
     expect(page).not.toContain("<img");
     expect(page).toContain('.splash .splash-logo{background-image:url("/logo.webp")}');
     expect(page).toContain('html[data-theme="raven"] .splash .splash-logo{background-image:url("/raven-logo.webp")}');
+    expect(page).toContain('html[data-theme="goblet"] .splash .splash-logo{background-image:url("/goblet-logo.webp")}');
     // Ultra goth's logo is Dark's skull: nothing more to say for it.
     expect(page).not.toContain('data-theme="ultragoth"');
   });

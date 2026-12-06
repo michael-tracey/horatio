@@ -54,6 +54,14 @@ html[data-theme="raven"] .splash {
 html[data-theme="raven"] .splash .splash-name {
   color: #f8efe0;
 }
+/* Goblet's (#1339): its desk's night, mist and cream. */
+html[data-theme="goblet"] .splash {
+  background: #2a1c11;
+  color: #c9b190;
+}
+html[data-theme="goblet"] .splash .splash-name {
+  color: #f6ead3;
+}
 @keyframes splash-breathe {
   0%,
   100% {

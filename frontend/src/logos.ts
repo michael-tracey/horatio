@@ -36,11 +36,22 @@ const RAVEN: Logo = {
 };
 
 /**
+ * The goblet between its two candles, from the sketch (branding/make_goblet.py):
+ * the mark is the goblet, and the candles stand lit beside it; their flames flicker.
+ */
+const GOBLET: Logo = {
+  name: "goblet",
+  splash: "/goblet-logo.webp",
+  signIn: { still: "/goblet-logo-still.webp", light: "/goblet-logo-flames.webp" },
+  mark: { rest: "/goblet-mark-rest.png", light: "/goblet-mark-lit.png" },
+};
+
+/**
  * Each theme's logo: every place a logo shows takes it from here. The favicons,
  * app icons and link previews are the skull whatever the theme: they are the
  * site's, not a setting.
  */
-export const LOGOS: Record<Theme, Logo> = { dark: SKULL, ultragoth: SKULL, raven: RAVEN };
+export const LOGOS: Record<Theme, Logo> = { dark: SKULL, ultragoth: SKULL, raven: RAVEN, goblet: GOBLET };
 
 /**
  * The loading screen's logo in each theme, as CSS: index.html shows the screen

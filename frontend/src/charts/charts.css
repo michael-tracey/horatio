@@ -1,7 +1,8 @@
 /* The chart kit's colours (#706), as custom properties on a chart's figure, so
    the marks are written against roles and each theme sets them once. Values from
-   palette.ts (keep the two in step). Every theme shares the categorical
-   hues, which pass on each; the furniture follows each theme's own tokens. */
+   palette.ts (keep the two in step). The dark themes share the categorical
+   hues, which pass on each; Goblet's parchment sheets have their own, below. The furniture
+   follows each theme's own tokens. */
 .chart {
   --chart-series-1: #3987e5;
   --chart-series-2: #d95926;
@@ -18,6 +19,22 @@
   --chart-grid: var(--color-ash);
   --chart-axis: var(--color-line);
   --chart-surface: var(--color-dusk);
+}
+
+/* Goblet (#1339): hues deep enough for its parchment sheets, which a chart always
+   is (ChartFrame's bg-dusk), on the screen only (paper has its own). */
+@media screen {
+  html[data-theme="goblet"] .chart {
+    --chart-series-1: #1359ad;
+    --chart-series-2: #006c00;
+    --chart-series-3: #8400e4;
+    --chart-series-4: #b40024;
+    --chart-series-5: #a80090;
+    --chart-series-6: #3030fc;
+    --chart-series-7: #844818;
+    --chart-series-8: #784884;
+    --chart-other: #5e5348;
+  }
 }
 
 /* On paper: the same hues stepped for white, and black ink. */

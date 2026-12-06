@@ -33312,7 +33312,7 @@ export interface components {
              * @default dark
              * @enum {string}
              */
-            theme: "dark" | "ultragoth" | "raven";
+            theme: "dark" | "ultragoth" | "raven" | "goblet";
             /** Throw Images */
             throw_images?: string | null;
             /** Time Zone */
