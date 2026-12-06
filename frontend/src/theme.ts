@@ -11,6 +11,9 @@ export type Theme = Preferences["theme"];
 
 export const THEMES: readonly Theme[] = ["dark", "ultragoth", "raven"];
 
+/** Each theme's name, as Settings › Appearance and the curtains (Curtains.tsx) say it. */
+export const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth", raven: "Raven" };
+
 /**
  * Where the theme last shown is kept on this device, for index.html, which sets
  * it before anything shows: no flash of Dark on a reload, or with no signal.
