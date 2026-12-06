@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut, SheetTraitOut } from "../../api/types";
-import { groupTraits, limitText, swapOptions } from "./SheetTab";
+import { canRaise, groupTraits, limitText, swapOptions } from "./SheetTab";
 
 const trait = (category: string, category_name: string, group: string, name: string): SheetTraitOut => ({
   id: name,
@@ -75,5 +75,27 @@ describe("limitText", () => {
 
   it("counts flaws only up to the XP they can pay out", () => {
     expect(limitText({ category: "flaws", name: "Flaws", used: 9, limit: 7 })).toBe("Flaws: 7 of 7 XP paid out");
+  });
+});
+
+describe("canRaise", () => {
+  const celerity = { ...trait("disciplines", "Disciplines", "Disciplines", "Celerity"), rating: 3 };
+  const sheet = { npc: false, retired: false, locked: false, fixed: false };
+  it("is the player's own sheet, unlocked", () => {
+    expect(canRaise(celerity, sheet)).toBe(true);
+  });
+  it("is not a locked, retired or someone else's sheet", () => {
+    // Someone else's sheet and a retired one are both locked for a PC.
+    expect(canRaise(celerity, { ...sheet, locked: true })).toBe(false);
+    expect(canRaise(celerity, { ...sheet, locked: true, retired: true })).toBe(false);
+  });
+  it("is not a trait worked out from others, or one awaiting approval", () => {
+    expect(canRaise(celerity, { ...sheet, fixed: true })).toBe(false);
+    expect(canRaise({ ...celerity, pending_from: 2 }, sheet)).toBe(false);
+  });
+  it("is staff running an NPC, until it retires", () => {
+    // An NPC's sheet tab has no player, so it is locked, but its staff raise it on Build.
+    expect(canRaise(celerity, { ...sheet, npc: true, locked: true })).toBe(true);
+    expect(canRaise(celerity, { ...sheet, npc: true, locked: true, retired: true })).toBe(false);
   });
 });

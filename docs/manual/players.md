@@ -159,7 +159,7 @@ In a Sabbat troupe the same card shows your character's **Vinculum** ratings, to
 
 ### Trait details
 
-Tap a trait's name to open a short panel under it: what the trait does, in Horatio's own summary, and the book page. A discipline also lists its powers by dot, and the power its next dot would give. Several can be open at once. A ⓘ beside a part or category heading explains that part.
+Tap a trait's name to open a short panel under it: what the trait does, in Horatio's own summary, and the book page. A discipline also lists the powers its dots give. While you can raise it, the power its next dot would give follows, set apart under **Not yet held**, so it doesn't read as a dot you have. Several can be open at once. A ⓘ beside a part or category heading explains that part.
 
 Marks you may see beside a trait:
 

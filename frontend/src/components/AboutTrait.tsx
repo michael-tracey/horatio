@@ -112,30 +112,58 @@ function usePowerNotes(splat: string) {
 
 /**
  * A discipline's test pool (unless `test` is false), and the power each of the dots
- * `from` to `to` gives, as the Play View's Pools tab words them.
+ * `from` to `to` gives, as the Play View's Pools tab words them. In a list to choose
+ * from, "Dot N gives:". `notHeld` is the sheet's preview under the powers a character
+ * holds (#1329): set apart by a rule, dimmed, and headed "Not yet held: dot N would
+ * give", so it doesn't read as one more dot held.
  */
-export function DisciplineDots({ splat, discipline, from, to = from, test: withTest = true }: { splat: string; discipline: string; from: number; to?: number; test?: boolean }) {
+export function DisciplineDots({
+  splat,
+  discipline,
+  from,
+  to = from,
+  test: withTest = true,
+  notHeld = false,
+}: {
+  splat: string;
+  discipline: string;
+  from: number;
+  to?: number;
+  test?: boolean;
+  notHeld?: boolean;
+}) {
   const notes = usePowerNotes(splat);
   if (notes.isPending) return <p className="mt-1">Loading its powers…</p>;
   if (!notes.data) return null;
   const test = notes.data.disciplines.find((d) => d.name === discipline);
   const pool = test?.pool ? `${test.pool} against ${test.versus}.` : null;
   const powers = notes.data.powers.filter((p) => p.discipline === discipline && p.level >= from && p.level <= to);
+  const dots = from === to ? `dot ${from}` : `dots ${from} to ${to}`;
+  const list = (
+    <ol className="flex flex-col gap-1">
+      {powers.map((p) => (
+        <li key={p.level}>
+          <Rating value={p.level} of={p.level} className={`min-w-5 ${notHeld ? "text-mist" : "text-gold"}`} />{" "}
+          <span className={notHeld ? "text-mist" : "text-parchment"}>{p.name}</span> {p.note}
+        </li>
+      ))}
+    </ol>
+  );
   return (
     <>
       {withTest && (pool || test?.note) && <p className="mt-1">{[pool && `Test: ${pool}`, test?.note].filter(Boolean).join(" ")}</p>}
-      {powers.length > 0 && (
-        <>
-          <p className="mt-1 text-gold">{from === to ? `Dot ${from} gives:` : `Dots ${from} to ${to} give:`}</p>
-          <ol className="flex flex-col gap-1">
-            {powers.map((p) => (
-              <li key={p.level}>
-                <Rating value={p.level} of={p.level} className="min-w-5 text-gold" /> <span className="text-parchment">{p.name}</span> {p.note}
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
+      {powers.length > 0 &&
+        (notHeld ? (
+          <div data-testid="not-yet-held" className="mt-2 border-t border-ash pt-2 text-mist">
+            <p className="italic">Not yet held: {dots} would give</p>
+            {list}
+          </div>
+        ) : (
+          <>
+            <p className="mt-1 text-gold">{from === to ? `Dot ${from} gives:` : `Dots ${from} to ${to} give:`}</p>
+            {list}
+          </>
+        ))}
     </>
   );
 }
