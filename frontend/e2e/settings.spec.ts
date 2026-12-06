@@ -844,17 +844,26 @@ test("large text makes the app bigger, but not printed sheets and badges", async
 
 test("light mode lets the sun rise, and the person at the screen goes to ash, signed out", async ({ browser }) => {
   test.slow();
-  const { page } = await person(browser, "sun-at-dawn");
+  const { page, handle } = await person(browser, "sun-at-dawn");
   await page.goto("/account/preferences");
   const theme = page.getByRole("radiogroup", { name: "Theme" });
   await expect(theme.getByRole("radio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+  // The log is told as the sun starts to rise (#1340).
+  const told = page.waitForResponse((r) => r.url().endsWith("/api/preferences/sunrise") && r.request().method() === "POST");
   await theme.getByRole("radio", { name: "Light" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "The sun rises" })).toBeAttached();
+  expect((await told).status()).toBe(204);
+  const joke = "You're a vampire. What did you think light mode would do?";
+  await expect(page.getByRole("status").filter({ hasText: "The sun rises" })).toContainText(joke);
   const shot = (name: string) => ({ path: shots(name).path });
   await page.waitForTimeout(2500);
   await page.screenshot(shot("sunrise-night"));
   await page.waitForTimeout(2500);
   await page.screenshot(shot("sunrise-dawn"));
+  // The joke, spelt out on the white as it comes, before the ash.
+  const line = page.getByTestId("sunrise-joke");
+  await expect(line).toHaveText(joke);
+  await expect.poll(() => line.evaluate((el) => Number(getComputedStyle(el).opacity)), { intervals: [100] }).toBeGreaterThan(0.5);
+  await page.screenshot(shot("sunrise-joke"));
   // Signed out as the screen goes white, and the ash blows away to the landing page (#1180).
   await expect(page).toHaveURL((url) => url.pathname === "/" && url.search === "", { timeout: 15_000 });
   await page.waitForTimeout(3600);
@@ -864,6 +873,12 @@ test("light mode lets the sun rise, and the person at the screen goes to ash, si
   // Truly signed out: the account is behind sign-in again, which comes back to it.
   await page.goto("/account/preferences");
   await expect(page).toHaveURL(/\/sign-in\?next=%2Faccount%2Fpreferences$/);
+
+  // And the custodian's audit log has it, in their name.
+  const keeper = await person(browser, "sun-keeper");
+  makeCustodian(keeper.email);
+  await keeper.page.goto(`/custodian/audit?person=${handle}`);
+  await expect(keeper.page.getByRole("list", { name: "Audit log" }).getByRole("listitem").filter({ hasText: "light mode" })).toContainText("sun-at-dawn tried light mode and met the sun.");
 });
 
 test("Ultra goth: velvet curtains close, it is saved behind them, and they open on deep red; Dark switches straight back", async ({ browser }) => {

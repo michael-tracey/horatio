@@ -7,6 +7,7 @@ import { Button, ErrorText, Field, Input, Loading } from "../components/ui";
 import { useAction, useMe } from "../hooks";
 import { useNext, withNext } from "../next";
 import { Shell } from "./SignIn";
+import { page } from "../navigate";
 
 type SignUpFor = components["schemas"]["DiscordSignUpFor"];
 
@@ -47,7 +48,7 @@ export function DiscordSignIn({ verb }: { verb: "in" | "up" }) {
   const help = useQuery({ queryKey: ["auth-discord"], queryFn: () => unwrap(api.GET("/api/auth/discord")) });
   const go = useAction(async () => {
     const { url } = await unwrap(api.POST("/api/auth/discord/start", { body: { next } }));
-    window.location.assign(url);
+    page.load(url);
   });
   const said = discordOutcome(params.get("discord"));
 

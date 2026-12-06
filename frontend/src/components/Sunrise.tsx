@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { api } from "../api/client";
 import { useSignOut } from "../offline/Offline";
 import { useToast } from "./Toast";
 
@@ -8,6 +9,10 @@ import { useToast } from "./Toast";
  *
  * It runs at the root of the app, over everything, so it carries on while the
  * page under it changes to the landing page.
+ *
+ * As the white comes, the joke is spelt out on it, and the ash takes it with the
+ * rest (#1340). The audit log is told they met the sun as it starts to rise, long
+ * before they are signed out, and the sunrise never waits on it.
  */
 
 let running = false;
@@ -45,13 +50,24 @@ export function SunriseHost() {
   );
 }
 
+/** Said on the white, and to screen readers (#1340). */
+const JOKE_LINES = ["You're a vampire.", "What did you think light mode would do?"];
+export const JOKE = JOKE_LINES.join(" ");
+
 // The timeline, in ms from the start.
 const FADE_IN = 1400;
 const RISE = 6800;
-const WHITE_FROM = 5600;
-const WHITE_TO = 7400;
+/** The white, and the joke on it, fade in between these. */
+export const WHITE_FROM = 5600;
+export const WHITE_TO = 7400;
 /** Longest the white waits on signing out before the ash goes anyway. */
 const SIGN_OUT_WAIT = 6000;
+/** Longest signing out waits on the log being told, which it has had since the start. */
+export const TOLD_WAIT = 1000;
+// With no motion: the white, with the joke, fades in, and is held long enough to read.
+export const STILL_IN = 1500;
+export const STILL_HOLD = 2500;
+const STILL_OUT = 1200;
 // The ash: how long the burn takes to cross the screen, and how long a fleck lives.
 const SPREAD = 2000;
 const LIFE_MIN = 1800;
@@ -355,11 +371,16 @@ function Sunrise({ onDone }: { onDone: () => void }) {
   const lightEls = useRef<(SVGPathElement | null)[]>([]);
   const batEls = useRef<(HTMLDivElement | null)[]>([]);
   const white = useRef<HTMLDivElement>(null);
+  const joke = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   /** Once asked, the sign-out: resolves to its error, or null. */
   const signingOut = useRef<Promise<unknown> | null>(null);
+  /** The audit log told they met the sun: settles, whatever the answer. */
+  const told = useRef<Promise<unknown> | null>(null);
 
   useEffect(() => {
+    // Asked once (strict mode runs this twice), at once, and not waited on here.
+    told.current ??= api.POST("/api/preferences/sunrise").catch(() => null);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -385,17 +406,41 @@ function Sunrise({ onDone }: { onDone: () => void }) {
     };
     const askSignOut = () => {
       if (signingOut.current) return;
-      signingOut.current = now.current().then((error) => {
-        signedOut = true;
-        if (error) tell.current({ message: `You weren't signed out: ${error instanceof Error ? error.message : "something went wrong"}`, duration: 12_000 });
-        return error;
-      });
+      // Once the log has it, as it can't be told once they're signed out; but not
+      // held up long by it, as it has had the whole sunrise to get there.
+      const toldOrNot = Promise.race([told.current, new Promise((r) => setTimeout(r, TOLD_WAIT))]);
+      signingOut.current = toldOrNot
+        .then(() => now.current())
+        .then((error) => {
+          signedOut = true;
+          if (error) tell.current({ message: `You weren't signed out: ${error instanceof Error ? error.message : "something went wrong"}`, duration: 12_000 });
+          return error;
+        });
     };
 
     const radius = sunR(w, h);
     const sunFrom = h * 0.8 + radius + 30;
     const sunTo = h * 0.25;
     const scale = h / 900;
+
+    /** The joke as it shows, drawn where each word is, for the ash to take too. */
+    const inkJoke = (): HTMLCanvasElement | null => {
+      const words = [...joke.current!.querySelectorAll<HTMLElement>("[data-word]")];
+      const ink = document.createElement("canvas");
+      ink.width = w;
+      ink.height = h;
+      const ctx = ink.getContext("2d");
+      if (!ctx || !words.length) return null;
+      const style = getComputedStyle(words[0]!);
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      ctx.fillStyle = style.color;
+      ctx.textBaseline = "middle";
+      for (const word of words) {
+        const box = word.getBoundingClientRect();
+        ctx.fillText(word.textContent ?? "", box.left, box.top + box.height / 2);
+      }
+      return ink;
+    };
 
     // The ash: one fleck per cell of the screen.
     let ash: ReturnType<typeof makeAsh> | null = null;
@@ -430,7 +475,7 @@ function Sunrise({ onDone }: { onDone: () => void }) {
         vx[i] = 0.02 + rand() * 0.05;
         vy[i] = -(0.015 + rand() * 0.06);
       }
-      return { ctx, cell, cols, n, lit, life, phase, vx, vy };
+      return { ctx, cell, cols, n, lit, life, phase, vx, vy, ink: inkJoke() };
     };
 
     // Ash cools from white to ember to grey: colours by age, and alpha by share of its life.
@@ -448,7 +493,7 @@ function Sunrise({ onDone }: { onDone: () => void }) {
 
     const drawAsh = (t: number) => {
       const a = ash!;
-      const { ctx, cell, cols, n, lit, life, phase, vx, vy } = a;
+      const { ctx, cell, cols, n, lit, life, phase, vx, vy, ink } = a;
       ctx.clearRect(0, 0, w, h);
       const whole = new Path2D();
       const buckets: (Path2D | null)[] = new Array(HUES * ALPHAS).fill(null);
@@ -478,6 +523,12 @@ function Sunrise({ onDone }: { onDone: () => void }) {
       ctx.globalAlpha = 1;
       ctx.fillStyle = WHITE;
       ctx.fill(whole);
+      if (ink) {
+        // The joke, only on the white not yet burnt: it crumbles with it.
+        ctx.globalCompositeOperation = "source-atop";
+        ctx.drawImage(ink, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+      }
       for (let k = 0; k < buckets.length; k++) {
         const path = buckets[k];
         if (!path) continue;
@@ -493,17 +544,19 @@ function Sunrise({ onDone }: { onDone: () => void }) {
       const t = stamp - start;
 
       if (still) {
-        // No motion: the light comes, then goes, and they are signed out.
+        // No motion: the light comes with the joke, held to be read, then goes, and
+        // they are signed out.
         const r = root.current!;
         r.style.background = WHITE;
         skyline.current!.style.display = "none";
-        if (t < 1500) r.style.opacity = String(smooth(t / 1500));
+        joke.current!.style.opacity = "1";
+        if (t < STILL_IN) r.style.opacity = String(smooth(t / STILL_IN));
         else {
           askSignOut();
-          if (!signedOut && t < 1500 + SIGN_OUT_WAIT) r.style.opacity = "1";
+          if (t < STILL_IN + STILL_HOLD || (!signedOut && t < STILL_IN + SIGN_OUT_WAIT)) r.style.opacity = "1";
           else {
             ashFrom ||= t;
-            const k = (t - ashFrom) / 1200;
+            const k = (t - ashFrom) / STILL_OUT;
             r.style.opacity = String(1 - smooth(clamp(k)));
             if (k >= 1) return leave();
           }
@@ -554,7 +607,7 @@ function Sunrise({ onDone }: { onDone: () => void }) {
         });
 
         const k = clamp((t - WHITE_FROM) / (WHITE_TO - WHITE_FROM));
-        white.current!.style.opacity = String(smooth(k));
+        white.current!.style.opacity = joke.current!.style.opacity = String(smooth(k));
         if (t >= WHITE_FROM) askSignOut();
 
         if (t >= WHITE_TO && (signedOut || t >= WHITE_TO + SIGN_OUT_WAIT)) {
@@ -564,6 +617,7 @@ function Sunrise({ onDone }: { onDone: () => void }) {
           // The canvas now holds the white; under it, the page (signed out, by now).
           skyline.current!.style.display = "none";
           white.current!.style.display = "none";
+          joke.current!.style.display = "none";
           root.current!.style.pointerEvents = "none";
         }
       } else {
@@ -662,10 +716,28 @@ function Sunrise({ onDone }: { onDone: () => void }) {
           })}
         </div>
         <div ref={white} className="absolute inset-0" style={{ background: WHITE, opacity: 0 }} />
+        {/* Each word apart, so the ash can find where each one is (inkJoke). */}
+        <div ref={joke} data-testid="sunrise-joke" className="absolute inset-0 flex items-center justify-center p-6" style={{ opacity: 0 }}>
+          <p className="max-w-4xl text-center font-display leading-tight font-bold text-night" style={{ fontSize: "clamp(1.75rem, 5.5vw, 4rem)" }}>
+            {JOKE_LINES.map((line, i) => (
+              <Fragment key={line}>
+                {i > 0 && " "}
+                <span className="block">
+                  {line.split(" ").map((word, j) => (
+                    <Fragment key={j}>
+                      {j > 0 && " "}
+                      <span data-word>{word}</span>
+                    </Fragment>
+                  ))}
+                </span>
+              </Fragment>
+            ))}
+          </p>
+        </div>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" />
       </div>
       <p role="status" className="sr-only">
-        The sun rises. You crumble to ash, and drift away.
+        The sun rises. {JOKE} You crumble to ash, and drift away.
       </p>
     </>
   );

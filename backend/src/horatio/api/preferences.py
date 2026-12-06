@@ -1,12 +1,14 @@
-"""The signed-in person's own settings (horatio.preferences)."""
+"""The signed-in person's own settings (horatio.preferences), and light mode's sunrise
+(#1340), which is never kept as one."""
 
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
-from horatio import notification_emails, preferences, web_push
+from horatio import audit, notification_emails, preferences, web_push
 from horatio.api.throw_images import may_choose
+from horatio.auth import attempts
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import email
 from horatio.preferences import Preferences
@@ -49,3 +51,15 @@ def change_preferences(changes: dict[str, Any], db: DbSession, user: CurrentUser
 def email_help(user: CurrentUser) -> EmailHelp:
     """Whether notifications can come by email here (horatio.notification_emails)."""
     return EmailHelp(available=email.configured())
+
+
+@router.post("/sunrise", status_code=status.HTTP_204_NO_CONTENT)
+def met_the_sun(db: DbSession, user: CurrentUser) -> None:
+    """Choosing light mode: the sun rises, and they turn to ash, signed out
+    (components/Sunrise.tsx). Logged at info, at most once a minute at an account."""
+    if attempts.sunrise_held_back(db, user.id):
+        db.rollback()
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "The sun rose on you a moment ago.")
+    name = user.display_name.strip() or f"@{user.handle}"
+    audit.record(db, user, "account.met_the_sun", member=name, user_id=user.id)
+    db.commit()
