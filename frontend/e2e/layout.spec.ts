@@ -469,12 +469,14 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
   // Going by its full name, the name breaks to fit.
   await check("full name", troupeName);
   await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
   await l.screenshot({ ...shots("long-troupe-name-large-320"), fullPage: false });
   // With an abbreviation of its own, the heading shows that.
   const abbreviation = `FC${run.slice(-8)}`;
   await send(l, "PATCH", `/api/troupes/${troupeId}`, { abbreviation });
   await check("abbreviation", abbreviation);
   await l.goto(urls[0]!);
+  await expect(l.getByRole("heading", { level: 1, name: troupeName, exact: true })).toBeVisible();
   await l.screenshot({ ...shots("troupe-abbreviation-large-320"), fullPage: false });
   expect(wrong, "A long troupe name on a narrow phone").toEqual([]);
 
