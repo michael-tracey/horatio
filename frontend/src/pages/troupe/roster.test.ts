@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { atGameCrumbs, troupeCrumbs } from "../../components/Breadcrumb";
-import { ageRank, clanText, movedRosterLink, nextSort, rosterCrumbs, rosterLevelCrumbs, rosterLink, showOf, shows, SHOWS, sortRows } from "./roster";
+import { ageRank, clanText, movedRosterLink, nextSort, rosterCrumbs, rosterHome, rosterLevelCrumbs, rosterLink, showOf, shows, SHOWS, sortRows } from "./roster";
 
 describe("clanText", () => {
   it("names the clan, or says a vampire has none yet", () => {
@@ -70,10 +70,11 @@ describe("showing player characters, NPCs or everyone", () => {
 });
 
 describe("the Roster's levels (#1342)", () => {
-  it("gives each level an address of its own, Everyone at the Roster's", () => {
-    expect(rosterLink("t1", "everyone")).toBe("/troupes/t1/roster");
+  it("gives each level an address of its own under the Roster's", () => {
+    expect(rosterHome("t1")).toBe("/troupes/t1/roster");
     expect(rosterLink("t1", "pcs")).toBe("/troupes/t1/roster/characters");
     expect(rosterLink("t1", "npcs", "?kind=mage")).toBe("/troupes/t1/roster/npcs?kind=mage");
+    expect(rosterLink("t1", "everyone")).toBe("/troupes/t1/roster/everyone");
   });
 
   it("offers player characters, NPCs and everyone, in that order", () => {
@@ -92,8 +93,7 @@ describe("the Roster's levels (#1342)", () => {
     const roster = rosterCrumbs("t1", "The Night Court");
     expect(rosterLevelCrumbs("t1", "The Night Court", "npcs")).toEqual([...roster, { label: "NPCs", to: "/troupes/t1/roster/npcs" }]);
     expect(rosterLevelCrumbs("t1", "The Night Court", "pcs")).toEqual([...roster, { label: "Characters", to: "/troupes/t1/roster/characters" }]);
-    // Everyone is the Roster itself.
-    expect(rosterLevelCrumbs("t1", "The Night Court", "everyone")).toEqual(roster);
+    expect(rosterLevelCrumbs("t1", "The Night Court", "everyone")).toEqual([...roster, { label: "Everyone", to: "/troupes/t1/roster/everyone" }]);
   });
 
   it("builds on the troupe's trail, as At game's does", () => {
@@ -105,8 +105,8 @@ describe("the Roster's levels (#1342)", () => {
     expect(movedRosterLink("t1", "?show=npcs")).toBe("/troupes/t1/roster/npcs");
     expect(movedRosterLink("t1", "?show=npcs&kind=mage&form=stock")).toBe("/troupes/t1/roster/npcs?kind=mage&form=stock");
     expect(movedRosterLink("t1", "?show=pcs&filter=abc")).toBe("/troupes/t1/roster/characters?filter=abc");
-    expect(movedRosterLink("t1", "?filter=abc&show=everyone")).toBe("/troupes/t1/roster?filter=abc");
-    // An empty or unknown one was player characters, as the list once opened on them.
+    expect(movedRosterLink("t1", "?filter=abc&show=everyone")).toBe("/troupes/t1/roster/everyone?filter=abc");
+    // An empty or unknown one is player characters, as the list opens on them.
     expect(movedRosterLink("t1", "?show=")).toBe("/troupes/t1/roster/characters");
     expect(movedRosterLink("t1", "?show=ghosts")).toBe("/troupes/t1/roster/characters");
   });

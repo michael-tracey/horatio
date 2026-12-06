@@ -1838,8 +1838,11 @@ test("storytellers filter the troupe's characters and print what they find", asy
     if (occult) expect((await rate("skills", "Occult", occult)).status()).toBe(200);
   }
 
-  // The Roster opens on Everyone, its NPCs among them (#1342).
+  // The list opens on player characters; Everyone shows the NPCs too, at an address of its own (#1342).
   await troupeTab(p, "Roster");
+  await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
+  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Everyone" }).click();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone$`));
   await expect(p.getByText("3 of 3 characters")).toBeVisible();
   // Retired characters are hidden by default, and the Filter button says so rather than counting it.
   await expect(p.getByRole("button", { name: "Remove “Is active”" })).toBeVisible();
@@ -1916,7 +1919,7 @@ test("the troupe's characters show a loader while the list and its filter load, 
   };
   const releaseList = hold(`**/api/troupes/${troupeId}/characters`, "GET");
   const releaseSearch = hold(`**/api/troupes/${troupeId}/characters/search`, "POST");
-  await p.goto(`/troupes/${troupeId}/roster`);
+  await p.goto(`/troupes/${troupeId}/roster/everyone`);
   const main = p.locator("main");
   const none = main.getByText(/^No (characters|NPCs|player characters)/);
 
@@ -1967,7 +1970,7 @@ test("on a phone the troupe's characters and a character's experience fold into 
   const sideways = async () => (await l.evaluate(() => document.documentElement.scrollWidth)) - l.viewportSize()!.width;
 
   for (const show of ["everyone", "npcs"]) {
-    await l.goto(`/troupes/${troupe.id}/roster${show === "npcs" ? "/npcs" : ""}`);
+    await l.goto(`/troupes/${troupe.id}/roster/${show}`);
     const list = l.getByRole("table", { name: show === "npcs" ? "NPCs" : "Characters" });
     await expect(list.locator("tbody tr")).toHaveCount(20);
     await expect(list.getByRole("link", { name: names[0] })).toBeVisible();

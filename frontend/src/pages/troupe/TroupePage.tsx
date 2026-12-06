@@ -191,17 +191,18 @@ export function TroupePage() {
             }
           />
         )}
-        {/* The Roster, and its Characters and NPCs each a level below it (#1342). */}
+        {/* The Roster, on its player characters, and its Characters, NPCs and Everyone each a level below it (#1342). */}
         {can.running &&
-          SHOWS.map((show) => (
+          [null, ...SHOWS].map((show) => (
             <Route
-              key={show}
-              path={`roster${ROSTER_LEVELS[show].path}`}
+              key={show ?? "home"}
+              path={show ? `roster${ROSTER_LEVELS[show].path}` : "roster"}
               element={
                 <RosterPage
                   troupeId={t.id}
                   troupeName={t.name}
-                  show={show}
+                  show={show ?? "pcs"}
+                  home={!show}
                   settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />}
                   canEmail={can.storyteller}
                 />
