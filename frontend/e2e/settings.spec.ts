@@ -881,6 +881,40 @@ test("light mode lets the sun rise, and the person at the screen goes to ash, si
   await expect(keeper.page.getByRole("list", { name: "Audit log" }).getByRole("listitem").filter({ hasText: "light mode" })).toContainText("sun-at-dawn tried light mode and met the sun.");
 });
 
+/**
+ * Watches the curtains from now until they have gone, as the page draws them: each
+ * phase they pass through, the theme on <html> as they close and as they open, and
+ * their velvet. A phase lasts well under a second, so a test that waits for one in
+ * turn misses it on a slow phone, after a screenshot that takes longer (#1355).
+ */
+async function watchCurtains(page: Page) {
+  type Seen = { phase: string; theme: string | null; velvet: string };
+  await page.evaluate(() => {
+    const seen: Seen[] = [];
+    const watcher = new MutationObserver(() => {
+      const curtains = document.querySelector<HTMLElement>('[data-testid="curtains"]');
+      if (!curtains) {
+        if (seen.length) watcher.disconnect();
+        return;
+      }
+      const now = { phase: curtains.dataset.phase ?? "", theme: document.documentElement.getAttribute("data-theme"), velvet: getComputedStyle(curtains).getPropertyValue("--curtain-velvet").trim() };
+      const last = seen.at(-1);
+      if (!last || last.phase !== now.phase || last.theme !== now.theme || last.velvet !== now.velvet) seen.push(now);
+    });
+    watcher.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-phase", "data-theme"] });
+    (window as unknown as { curtainsSeen: Seen[] }).curtainsSeen = seen;
+  });
+  return async () => {
+    const seen = await page.evaluate(() => (window as unknown as { curtainsSeen: Seen[] }).curtainsSeen);
+    return {
+      phases: seen.map((s) => s.phase).filter((phase, i, all) => phase !== all[i - 1]),
+      closedOn: seen.find((s) => s.phase === "closing")?.theme,
+      openedOn: seen.find((s) => s.phase === "opening")?.theme,
+      velvets: [...new Set(seen.map((s) => s.velvet))],
+    };
+  };
+}
+
 test("every change of theme draws the curtains, in the new theme's velvet, and saves it behind them (#1337)", async ({ browser }) => {
   const { page } = await person(browser, "goth-curtains");
   // What the page shows as it is read, before the app starts: no flash of Dark on a reload.
@@ -900,17 +934,16 @@ test("every change of theme draws the curtains, in the new theme's velvet, and s
 
   const saved = () => page.waitForResponse((r) => r.url().endsWith("/api/preferences") && r.ok());
   const goth = saved();
+  const watched = await watchCurtains(page);
   await theme.getByRole("radio", { name: "Ultra goth" }).click();
   const curtains = page.getByTestId("curtains");
-  await expect(curtains).toHaveAttribute("data-phase", "closing");
-  // The velvet is the new theme's own, from its colours in index.css: Ultra goth's red.
-  const velvet = () => curtains.evaluate((el) => getComputedStyle(el).getPropertyValue("--curtain-velvet").trim());
-  expect(await velvet()).toBe("#9a1528");
   await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
-  await page.screenshot(shots("curtains-ultragoth"));
-  await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
-  await expect(html).toHaveAttribute("data-theme", "ultragoth");
+  // Only a picture: on a phone it can take as long as the rest of the curtains (#1355).
+  await page.screenshot({ ...shots("curtains-ultragoth"), fullPage: false });
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
+  // They closed on Dark, it changed behind them, and they opened on Ultra goth; the
+  // velvet was the new theme's own throughout, from its colours in index.css: Ultra goth's red.
+  expect(await watched()).toEqual({ phases: ["closing", "closed", "opening"], closedOn: null, openedOn: "ultragoth", velvets: ["#9a1528"] });
   await goth;
   await expect(theme.getByRole("radio", { name: "Ultra goth" })).toHaveAttribute("aria-checked", "true");
   await expect(bar).toHaveAttribute("content", "#0a0909");
@@ -925,15 +958,13 @@ test("every change of theme draws the curtains, in the new theme's velvet, and s
 
   // Back to Dark through the curtains too, in Dark's plum velvet while the page is still Ultra goth.
   const dark = saved();
+  const back = await watchCurtains(page);
   await theme.getByRole("radio", { name: "Dark" }).click();
-  await expect(curtains).toHaveAttribute("data-phase", "closing");
-  await expect(html).toHaveAttribute("data-theme", "ultragoth");
-  expect(await velvet()).toBe("#46244f");
   await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
-  await page.screenshot(shots("curtains-dark"));
-  await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
-  await expect(html).not.toHaveAttribute("data-theme");
+  await page.screenshot({ ...shots("curtains-dark"), fullPage: false });
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
+  expect(await back()).toEqual({ phases: ["closing", "closed", "opening"], closedOn: "ultragoth", openedOn: null, velvets: ["#46244f"] });
+  await expect(html).not.toHaveAttribute("data-theme");
   await expect(bar).toHaveAttribute("content", "#141016");
   await dark;
   await page.reload();
