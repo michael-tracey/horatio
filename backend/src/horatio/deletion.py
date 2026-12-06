@@ -78,6 +78,11 @@ def delete_character(db: Session, player: User, character: Character) -> None:
         raise conflict("Remove the character from every troupe before deleting it.")
 
     name = character.name
+    if character.kind == "npc":
+        # Whoever it was assigned to loses it, and is told (#1341).
+        from horatio import npc_assignments  # imports horatio.notifications
+
+        npc_assignments.end_for_npc(db, player, character, "deleted")
     troupe_ids: list[uuid.UUID | None] = list(
         db.scalars(
             select(TroupeMembership.troupe_id)

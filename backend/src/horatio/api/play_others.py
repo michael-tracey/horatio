@@ -13,7 +13,7 @@ from horatio import play_others, play_status, sheets
 from horatio.api.sect_status import EndingOut, ending_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
-from horatio.permissions import sees_home_court, visible_character
+from horatio.permissions import playable_character, sees_home_court, visible_character
 
 router = APIRouter(tags=["play"])
 
@@ -136,8 +136,9 @@ def viewer_of(db: Session, user: User, character_id: uuid.UUID) -> play_others.V
 @router.get("/characters/{character_id}/play/others")
 def list_others(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[OtherOut]:
     """The others at the character's game: its troupe's PCs and titled NPCs. None for
-    the staff of a troupe it visits (#1289)."""
-    character = visible_character(db, user, character_id)
+    the staff of a troupe it visits (#1289), nor for the person an NPC is assigned to
+    (#1341), who plays it, not the troupe's court."""
+    character = playable_character(db, user, character_id)
     if not sees_home_court(db, user, character):
         return []
     return [other_out(o) for o in play_others.others(db, play_others.viewing(db, character))]

@@ -1,13 +1,14 @@
 import type { GroupedTabs } from "../../components/ui";
 import type { TroupeOut } from "../../api/types";
 import type { abilities } from "./roles";
+import { rosterLink, seesRoster } from "./roster";
 
 export type TabGroup = Parameters<typeof GroupedTabs>[0]["groups"][number];
 
 /** What of the troupe decides which tabs show. */
 export type TroupeTabsTroupe = Pick<
   TroupeOut,
-  "id" | "archived" | "whos_who" | "nominations" | "player_nominations" | "court_history_players" | "chronicle_players" | "blood_bonds" | "boons" | "quests_enabled"
+  "id" | "archived" | "my_npcs" | "whos_who" | "nominations" | "player_nominations" | "court_history_players" | "chronicle_players" | "blood_bonds" | "boons" | "quests_enabled"
 >;
 
 /** The counts on the tabs: what waits on the staff member, and what's unread. */
@@ -64,10 +65,12 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
       // The people and their records, any time. Approvals first, as what most often waits,
       // with what is being built as a part of it (#774); the group still opens on the roster.
       label: "Characters",
-      to: `${base}/roster`,
+      to: can.running ? `${base}/roster` : rosterLink(t.id, "npcs"),
       tabs: [
         ...(can.running ? [{ to: `${base}/approvals`, label: "Approvals", count: counts.approvals }] : []),
         ...(can.running ? [{ to: `${base}/roster`, label: "Roster", count: counts.characters }] : []),
+        // A narrator or player sees there only the NPCs assigned to them (#1341).
+        ...(!can.running && live && seesRoster(false, t.my_npcs) ? [{ to: rosterLink(t.id, "npcs"), label: "Roster" }] : []),
         ...(can.running ? [{ to: `${base}/players`, label: "Players" }] : []),
         ...(can.staff ? [{ to: `${base}/lines-and-veils`, label: "Lines and veils" }] : []),
         ...(can.running ? [{ to: `${base}/equipment`, label: "Equipment" }] : []),

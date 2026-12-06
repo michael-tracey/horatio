@@ -22,7 +22,7 @@ from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
 from horatio.notifications import notify
-from horatio.permissions import visible_character
+from horatio.permissions import playable_character, visible_character
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["pictures"])
 
@@ -109,7 +109,7 @@ def save(
 
 @router.get("/picture")
 def read_picture(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PictureOut:
-    return picture_out(db, visible_character(db, user, character_id))
+    return picture_out(db, playable_character(db, user, character_id))
 
 
 @router.post("/picture")
@@ -197,8 +197,9 @@ def picture_file(
     character_id: uuid.UUID, picture_id: uuid.UUID, name: str, db: DbSession, user: CurrentUser
 ) -> FileResponse:
     """One of the picture's files. A picture's files never change (a new one has a
-    new id), so browsers may keep them; privately, as only some people see them."""
-    character = visible_character(db, user, character_id)
+    new id), so browsers may keep them; privately, as only some people see them: those
+    who see the character, and the person an NPC is assigned to (#1341)."""
+    character = playable_character(db, user, character_id)
     root = pictures.upload_dir()
     path = (
         pictures.picture_file(root, character.id, picture_id, name)

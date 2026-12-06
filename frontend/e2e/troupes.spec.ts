@@ -2087,7 +2087,8 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   await badge.getByRole("button", { name: "Close" }).click();
 
   // Casimir shows among the NPCs, with the same ⋯ (#556): Play, no XP, its Who's Who
-  // listing, and only a storyteller can give it to a player or make a claim link.
+  // listing, assigning it to someone to play (#1341), and only a storyteller can give it
+  // to a player or make a claim link.
   await l.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
   await expect(l.getByRole("link", { name: "Odalys" })).toHaveCount(0);
   menu = await actions(l, "Casimir");
@@ -2097,6 +2098,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
     "Status…",
     "Titles…",
     "List on the Who’s Who",
+    "Assign to someone…",
     "Give to a player…",
     "Claim link…",
     "Print sheet",
@@ -2108,9 +2110,9 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   const a = assistant.page;
   await a.goto(`/troupes/${troupe.id}/roster/npcs`);
   menu = await actions(a, "Casimir");
-  await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Give equipment…", "Status…", "Titles…", "List on the Who’s Who", "Print sheet", "Badge…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Give equipment…", "Status…", "Titles…", "List on the Who’s Who", "Assign to someone…", "Print sheet", "Badge…"]);
 
-  // A narrator never sees character sheets, so has no Characters list at all: their
+  // A narrator never sees character sheets, so (with no NPCs assigned to them) has no Characters list at all: their
   // Characters group holds only the troupe's lines and veils, and opens on them (#779).
   const n = narrator.page;
   await n.goto(`/troupes/${troupe.id}`);

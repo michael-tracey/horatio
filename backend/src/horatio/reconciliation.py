@@ -286,6 +286,11 @@ def end_membership(
         approval.decided_at = datetime.now(UTC)
     bonds.left_troupe(db, character, troupe)
     db.flush()
+    if character.kind == "pc":
+        # Its player may be a member no longer: NPCs assigned to them as one end (#1341).
+        from horatio import npc_assignments  # imports horatio.notifications
+
+        npc_assignments.settle(db, actor, [character.player_id], [troupe.id])
 
 
 @dataclass(frozen=True)

@@ -137,6 +137,11 @@ def move(
             to_handle=to_player.handle,
             reason=reason,
         )
+    # Its old player may be a member of its troupes no longer: NPCs assigned to them as
+    # one end (#1341).
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.settle(db, actor, [from_player.id], [t.id for t in troupes])
     if not tell:
         return
 

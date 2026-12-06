@@ -1957,7 +1957,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Character */
+        /**
+         * Read Character
+         * @description The character, for whoever sees it, and the person an NPC is assigned to (#1341).
+         */
         get: operations["read_character_api_characters__character_id__get"];
         put?: never;
         post?: never;
@@ -2407,7 +2410,8 @@ export interface paths {
         /**
          * Character Audits
          * @description The audits given to the character, newest first: for its player, and the staff
-         *     of the troupe each was made in.
+         *     of the troupe each was made in. The person an NPC is assigned to (#1341) gets none:
+         *     an audit is of others' boons, not the NPC's own.
          */
         get: operations["character_audits_api_characters__character_id__boon_audits_get"];
         put?: never;
@@ -3074,7 +3078,8 @@ export interface paths {
         /**
          * Character Equipment
          * @description What the character holds, for whoever sees its sheet; the staff note only for
-         *     its home troupe's staff.
+         *     its home troupe's staff. On the Play View, so for the person an NPC is assigned to
+         *     as well (#1341), who isn't its staff.
          */
         get: operations["character_equipment_api_characters__character_id__equipment_get"];
         put?: never;
@@ -3916,7 +3921,8 @@ export interface paths {
         };
         /**
          * Read Stock
-         * @description A Stock NPC's rating, specializations and notes, and the stat block they make.
+         * @description A Stock NPC's rating, specializations and notes, and the stat block they make. The
+         *     person it is assigned to (#1341) sees it all but staff's notes.
          */
         get: operations["read_stock_api_characters__character_id__npc_stock_get"];
         /**
@@ -4051,7 +4057,8 @@ export interface paths {
         /**
          * Picture File
          * @description One of the picture's files. A picture's files never change (a new one has a
-         *     new id), so browsers may keep them; privately, as only some people see them.
+         *     new id), so browsers may keep them; privately, as only some people see them: those
+         *     who see the character, and the person an NPC is assigned to (#1341).
          */
         get: operations["picture_file_api_characters__character_id__pictures__picture_id___name__get"];
         put?: never;
@@ -4371,7 +4378,8 @@ export interface paths {
         /**
          * List Others
          * @description The others at the character's game: its troupe's PCs and titled NPCs. None for
-         *     the staff of a troupe it visits (#1289).
+         *     the staff of a troupe it visits (#1289), nor for the person an NPC is assigned to
+         *     (#1341), who plays it, not the troupe's court.
          */
         get: operations["list_others_api_characters__character_id__play_others_get"];
         put?: never;
@@ -5058,7 +5066,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Sheet */
+        /**
+         * Read Sheet
+         * @description The sheet, for whoever sees the character, and the person an NPC is assigned to
+         *     (#1341), who sees it as a player sees their own.
+         */
         get: operations["read_sheet_api_characters__character_id__sheet_get"];
         put?: never;
         post?: never;
@@ -5120,7 +5132,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Character Kinds */
+        /**
+         * Character Kinds
+         * @description The specializations on the character's sheet, for whoever reads it: the person an
+         *     NPC is assigned to as well (#1341).
+         */
         get: operations["character_kinds_api_characters__character_id__specializations_get"];
         put?: never;
         post?: never;
@@ -5335,7 +5351,8 @@ export interface paths {
         };
         /**
          * Character Teaching
-         * @description What the character is asked to teach, and its Willpower out teaching.
+         * @description What the character is asked to teach, and its Willpower out teaching. On the Play
+         *     View, so for the person an NPC is assigned to as well (#1341).
          */
         get: operations["character_teaching_api_characters__character_id__teaching_get"];
         put?: never;
@@ -7164,6 +7181,27 @@ export interface paths {
         put?: never;
         /** Mark Read */
         post: operations["mark_read_api_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/npc-assignments/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Npcs
+         * @description The NPCs assigned to the caller that they still hold, each with the troupe it
+         *     comes from: never among their own characters.
+         */
+        get: operations["my_npcs_api_npc_assignments_mine_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11080,7 +11118,8 @@ export interface paths {
         /**
          * Roster
          * @description Every character in the troupe now, its NPCs among them: those whose home it is
-         *     first, then visitors.
+         *     first, then visitors. For a narrator or player with NPCs assigned to them here
+         *     (#1341), those NPCs alone, and nothing that is staff's.
          */
         get: operations["roster_api_troupes__troupe_id__characters_get"];
         put?: never;
@@ -13152,6 +13191,73 @@ export interface paths {
         get: operations["starred_nominations_api_troupes__troupe_id__nominations_starred_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/npc-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assignments
+         * @description The troupe's NPCs assigned to someone, or one NPC's, oldest first: for its
+         *     running staff.
+         */
+        get: operations["list_assignments_api_troupes__troupe_id__npc_assignments_get"];
+        put?: never;
+        /**
+         * Assign
+         * @description Assign one of the troupe's NPCs, of any kind and form, to one of its narrators or
+         *     players. The page warns before a player; the server takes either.
+         */
+        post: operations["assign_api_troupes__troupe_id__npc_assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/npc-assignments/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assignable People
+         * @description Who the troupe's NPCs can be assigned to: narrators first, then players.
+         */
+        get: operations["assignable_people_api_troupes__troupe_id__npc_assignments_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/npc-assignments/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Back
+         * @description Take back assignments, one or several at once: each logged, and each person
+         *     told they can no longer see or play the NPC.
+         */
+        post: operations["take_back_api_troupes__troupe_id__npc_assignments_take_back_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16477,6 +16583,92 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** AssignIn */
+        AssignIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * AssignablePeople
+         * @description Who an NPC of the troupe can be assigned to: its narrators, then its players,
+         *     whom choosing asks to confirm.
+         */
+        AssignablePeople: {
+            /** Narrators */
+            narrators: components["schemas"]["AssignablePerson"][];
+            /** Players */
+            players: components["schemas"]["AssignablePerson"][];
+        };
+        /** AssignablePerson */
+        AssignablePerson: {
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /**
+         * AssignedNpcOut
+         * @description An NPC assigned to the caller, for "NPCs you play" on their Characters page.
+         */
+        AssignedNpcOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Clan */
+            clan: string | null;
+            /** Name */
+            name: string;
+            /** Npc Form */
+            npc_form: string | null;
+            /** Npc Kind Name */
+            npc_kind_name: string | null;
+            /** Picture */
+            picture: string | null;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+        };
+        /**
+         * AssigneeOut
+         * @description Someone an NPC is assigned to, to view and play (horatio.npc_assignments).
+         */
+        AssigneeOut: {
+            /** As Role */
+            as_role: string;
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** Assignment */
         Assignment: {
             /**
@@ -16496,6 +16688,39 @@ export interface components {
             any_narrator: boolean;
             /** User Id */
             user_id?: string | null;
+        };
+        /** AssignmentOut */
+        AssignmentOut: {
+            /** As Role */
+            as_role: string;
+            /**
+             * Assigned At
+             * Format: date-time
+             */
+            assigned_at: string;
+            /** Assigned By */
+            assigned_by: string;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** AttendedGame */
         AttendedGame: {
@@ -19944,6 +20169,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             /** Building Troupe Id */
             building_troupe_id: string | null;
             /** Clan */
@@ -20802,6 +21032,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             /** Building Troupe Id */
             building_troupe_id: string | null;
             /** Building Troupe Name */
@@ -20886,6 +21121,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             /** Building Troupe Id */
             building_troupe_id: string | null;
             /** Clan */
@@ -30262,6 +30502,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             /** Building Troupe Id */
             building_troupe_id: string | null;
             /** Claim Expires At */
@@ -31967,6 +32212,11 @@ export interface components {
         };
         /** PlayView */
         PlayView: {
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             beast: components["schemas"]["Tracker"];
             blood: components["schemas"]["Tracker"];
             /**
@@ -35405,6 +35655,11 @@ export interface components {
             /** Active Title */
             active_title?: string | null;
             /**
+             * Assigned To
+             * @default []
+             */
+            assigned_to: components["schemas"]["AssigneeOut"][];
+            /**
              * Backstory Waiting
              * @default false
              */
@@ -38236,6 +38491,11 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** TakeBackIn */
+        TakeBackIn: {
+            /** Ids */
+            ids: string[];
+        };
         /** TaleIn */
         TaleIn: {
             /**
@@ -39774,6 +40034,11 @@ export interface components {
             lead_user_id: string;
             /** My Characters */
             my_characters: string[];
+            /**
+             * My Npcs
+             * @default 0
+             */
+            my_npcs: number;
             my_role: components["schemas"]["Role"] | null;
             /** Name */
             name: string;
@@ -55012,6 +55277,26 @@ export interface operations {
             };
         };
     };
+    my_npcs_api_npc_assignments_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignedNpcOut"][];
+                };
+            };
+        };
+    };
     list_npc_kinds_api_npc_kinds_get: {
         parameters: {
             query?: never;
@@ -66600,6 +66885,138 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StarredOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assignments_api_troupes__troupe_id__npc_assignments_get: {
+        parameters: {
+            query?: {
+                character_id?: string | null;
+            };
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_api_troupes__troupe_id__npc_assignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assignable_people_api_troupes__troupe_id__npc_assignments_people_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignablePeople"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_back_api_troupes__troupe_id__npc_assignments_take_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeBackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

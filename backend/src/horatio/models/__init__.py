@@ -78,7 +78,7 @@ from horatio.models.notifications import (
     PushDevice,
     PushNotice,
 )
-from horatio.models.npcs import InCharacterMessage, NpcClaim, StockNpc
+from horatio.models.npcs import InCharacterMessage, NpcAssignment, NpcClaim, StockNpc
 from horatio.models.people import (
     AuthIdentity,
     DiscordSignIn,
@@ -296,6 +296,7 @@ __all__ = [
     "SheetVersion",
     "StartingTrait",
     "InCharacterMessage",
+    "NpcAssignment",
     "NpcClaim",
     "StockNpc",
     "TraitCategory",

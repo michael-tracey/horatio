@@ -15,7 +15,8 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // `\b` so that `<ButtonGroup` and the like don't count; JSX is case-sensitive anyway.
   // 162: the boon ledger's totals strip (#977), a number with a small label, not a Button's shape.
   // 148: the hand-made segmented rows moved to `Segmented` (#1221).
-  { what: "<button", pattern: /<button\b/g, max: 148, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
+  // 149: the × on an NPC's "Assigned to" chip (#1341), as a title pill's ×.
+  { what: "<button", pattern: /<button\b/g, max: 149, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
   // 162: the blog article's hidden picture input (#1156), opened by a Button, as a post's is.
   // 163: the slider sizing a blog article's hero picture (#1157), as the crop dialog's does.
   // 164: the file chooser for a picture in a blog article's words (#1163), which `Input` doesn't take.

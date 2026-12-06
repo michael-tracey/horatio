@@ -14,7 +14,7 @@ from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import house_splat
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, TeacherRule, Teaching, Troupe
-from horatio.permissions import TroupeAction, visible_character
+from horatio.permissions import TroupeAction, playable_character, visible_character
 from horatio.rules.model import SheetTrait
 from horatio.rules.teachers import TeacherRuleData, TeacherRuleProblem, check_rule, describe
 
@@ -297,8 +297,9 @@ def ask_out(db: DbSession, t: Teaching) -> TeachingAskOut:
 
 @router.get("/characters/{character_id}/teaching")
 def character_teaching(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TeachingOut:
-    """What the character is asked to teach, and its Willpower out teaching."""
-    character = visible_character(db, user, character_id)
+    """What the character is asked to teach, and its Willpower out teaching. On the Play
+    View, so for the person an NPC is assigned to as well (#1341)."""
+    character = playable_character(db, user, character_id)
     asked = [t for t in teaching.asked_of(db, character) if teaching.can_answer(db, user, t)]
     return TeachingOut(
         asked=[ask_out(db, t) for t in asked], lent=teaching.lent_text(db, character)

@@ -39,7 +39,13 @@ from horatio.models import (
     TroupeMembership,
     User,
 )
-from horatio.permissions import TroupeAction, can_view_character, visible_character
+from horatio.permissions import (
+    TroupeAction,
+    can_view_character,
+    playable_character,
+    plays_npc,
+    visible_character,
+)
 
 router = APIRouter(tags=["boons"])
 
@@ -1187,13 +1193,19 @@ class PlayBoonsOut(BaseModel):
 
 
 def play_ledger(db: DbSession, user: User, character_id: uuid.UUID) -> tuple[Character, Troupe]:
-    """The character and the troupe whose ledger its Play View shows, for its player
-    or the troupe's running staff."""
-    character = visible_character(db, user, character_id)
+    """The character and the troupe whose ledger its Play View shows, for its player,
+    the troupe's running staff, or the person an NPC is assigned to (#1341). The Boons
+    tab shows the character's own boons alone, never the rest of the ledger, and what
+    the person does there is done as the character, as a player does for theirs."""
+    character = playable_character(db, user, character_id)
     troupe = boons.ledger_of(db, character)
     if troupe is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Its troupe doesn't keep a boon ledger.")
-    if character.player_id != user.id and not boons.can_manage(db, user, troupe):
+    if (
+        character.player_id != user.id
+        and not boons.can_manage(db, user, troupe)
+        and not plays_npc(db, user, character)
+    ):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only its player and its troupe's staff see its boons."
         )
