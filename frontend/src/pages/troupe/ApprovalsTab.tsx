@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { HouseMark } from "../../components/HouseMark";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { QueuedApproval, XpReviewOut } from "../../api/types";
 import { Avatar } from "../../components/Avatar";
 import { useClanName } from "../../components/ClanNames";
+import { SubPageTrail } from "../../components/Breadcrumb";
 import { SectionLabel } from "../../components/Headings";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, PageTabs, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -15,7 +16,7 @@ import { describeDifference, settlementLabel } from "../../settlements";
 import { joining, type XpChoice } from "./xpRange";
 import { useBackstoryStanding } from "../character/BackstoryTab";
 import { ApprovalBackstory } from "./ApprovalBackstory";
-import { askedLine, teachingText } from "./approvals";
+import { approvalsCrumbs, askedLine, teachingText } from "./approvals";
 import { generationText } from "../../generation";
 import { BeingBuiltTab } from "./BeingBuiltTab";
 import { ClanDerangements } from "./ClanDerangements";
@@ -37,12 +38,27 @@ const KINDS: Record<Kind, string> = {
 /**
  * Approvals in two parts (#1048): what waits to be decided, and in a troupe still open,
  * the characters being built to its rules whose players haven't asked to join yet (#774),
- * counted on their part. One queue, before and after the player asks.
+ * counted on their part. One queue, before and after the player asks. Being built has the
+ * trail back to Approvals above it (#1344); `settings` is the tab's Settings button, under it.
  */
-export function ApprovalsPages({ troupeId, live, building }: { troupeId: string; live: boolean; building: number | undefined }) {
+export function ApprovalsPages({
+  troupeId,
+  troupeName,
+  live,
+  building,
+  settings,
+}: {
+  troupeId: string;
+  troupeName: string;
+  live: boolean;
+  building: number | undefined;
+  settings?: ReactNode;
+}) {
   const base = `/troupes/${troupeId}/approvals`;
   return (
     <>
+      <SubPageTrail crumbs={approvalsCrumbs(troupeId, troupeName)} />
+      {settings}
       {live && (
         <PageTabs
           label="Approvals"

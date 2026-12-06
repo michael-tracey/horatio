@@ -1,16 +1,21 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router";
+import { SubPageTrail } from "../../components/Breadcrumb";
 import { Loading, PageTabs } from "../../components/ui";
+import { bondsCrumbs } from "./bondWeb";
 import { BondsTab } from "./BondsTab";
 
 // The web draws with d3, which only it loads (#706, #708).
 const BondWeb = lazy(() => import("./BondWeb").then((m) => ({ default: m.BondWeb })));
 
-/** The troupe's blood bonds, for its running staff: the list, and the same bonds as a web (#708). */
-export function BondsPages({ troupeId }: { troupeId: string }) {
+/** The troupe's blood bonds, for its running staff: the list, and the same bonds as a web
+ * (#708), with the trail back to Bonds above it (#1344). `settings` is the tab's Settings button. */
+export function BondsPages({ troupeId, troupeName, settings }: { troupeId: string; troupeName: string; settings?: ReactNode }) {
   const base = `/troupes/${troupeId}/bonds`;
   return (
     <>
+      <SubPageTrail crumbs={bondsCrumbs(troupeId, troupeName)} />
+      {settings}
       <PageTabs
         label="Blood bonds"
         tabs={[

@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link, Route, Routes, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { InfluenceChoicesOut, InfluenceEntryIn, InfluenceEntryOut } from "../../api/types";
+import { SubPageTrail } from "../../components/Breadcrumb";
 import { DateInput } from "../../components/DateInput";
 import { EmptyState, FilterBar } from "../../components/EmptyState";
 import { InfoButton } from "../../components/InfoButton";
@@ -15,7 +16,7 @@ import { TYPE_NAMES } from "../../influence";
 import { BlockSources } from "./BlockSources";
 import { cyclePath } from "./cycles";
 import { EffectsCard, ResolveButton, TargetFields, targetBody, targetForm } from "./InfluenceEffects";
-import { logQuery, NO_FILTERS, sourceText, whoText, type LogFilters } from "./influenceLog";
+import { influenceLogCrumbs, logQuery, NO_FILTERS, sourceText, whoText, type LogFilters } from "./influenceLog";
 import { allowanceWarning, another, cycleDate, specializationGroups, type EntryFields } from "./logInfluence";
 import { WhoPicker } from "./WhoPicker";
 
@@ -26,13 +27,15 @@ const InfluenceCharts = lazy(() => import("./InfluenceCharts").then((m) => ({ de
 
 /**
  * Every influence action taken in the troupe, for its storytellers and
- * assistants, and the effects targeted actions have made. Players never see it.
+ * assistants, and the effects targeted actions have made. Players never see it. Its
+ * effects and charts have the trail back to the log above them (#1344).
  */
-export function InfluenceLogTab({ troupeId }: { troupeId: string }) {
+export function InfluenceLogTab({ troupeId, troupeName }: { troupeId: string; troupeName: string }) {
   useWidePage();
   const base = `/troupes/${troupeId}/influence-log`;
   return (
     <>
+      <SubPageTrail crumbs={influenceLogCrumbs(troupeId, troupeName)} />
       <PageTabs
         label="Influence log"
         tabs={[

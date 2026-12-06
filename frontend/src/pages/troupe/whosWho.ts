@@ -1,4 +1,38 @@
 import type { WhosWhoEntry, WhosWhoOut } from "../../api/types";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
+
+/** The Who's Who's levels (#1344), each with an address of its own under the tab's: its
+ * characters, as cards, and its sire lines. The tab itself opens on its characters. */
+export type WhosWhoView = "characters" | "sire-lines";
+
+/** The levels in the order its View offers them, the path of each under the tab's being its key. */
+export const WHOS_WHO_VIEWS: WhosWhoView[] = ["characters", "sire-lines"];
+
+/** Each level's name, on its View link. */
+export const WHOS_WHO_NAMES: Record<WhosWhoView, string> = { characters: "Characters", "sire-lines": "Sire lines" };
+
+/** The Who's Who's own address, with `search` (from "?", or "") after it: its characters, with no trail. */
+export function whosWhoHome(troupeId: string, search = ""): string {
+  return `/troupes/${troupeId}/whos-who${search}`;
+}
+
+/** A level's address, with `search` (from "?", or "") after it. */
+export function whosWhoLink(troupeId: string, view: WhosWhoView, search = ""): string {
+  return whosWhoHome(troupeId, `/${view}${search}`);
+}
+
+/** The trail to the Who's Who, above its levels (#1344): the troupe, then the Who's Who. */
+export function whosWhoCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Who's Who", "whos-who");
+}
+
+/** Which level the address under the Who's Who's own names: "" for the tab's own, which shows
+ * its characters; null for one it doesn't have, to be sent to the tab's own. */
+export function whosWhoLevel(rest: string): WhosWhoView | "" | null {
+  const path = rest.replace(/\/$/, "");
+  if (path === "") return "";
+  return WHOS_WHO_VIEWS.find((v) => v === path) ?? null;
+}
 
 /** What the Who's Who is narrowed to: a search, and a clan and sect ("" for any). */
 export type WhosWhoFilter = { query: string; clan: string; sect: string };

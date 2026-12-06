@@ -1,19 +1,23 @@
 import { Link, Navigate, Route, Routes } from "react-router";
+import { SubPageTrail } from "../../components/Breadcrumb";
 import { Card, PageTabs } from "../../components/ui";
 import { troupeSettings } from "./features";
 import { MotifsTouched } from "./MotifTags";
 import { SettingDocumentFor } from "./SettingDocument";
 import { StoryBibleTab } from "./StoryBible";
+import { settingCrumbs } from "./storyBible";
 
 /**
  * The setting tab's two parts for running staff of a troupe still open (#1048): the
  * Setting Style Document, as everyone reads it, and its staff-only companion, the story
- * bible (#879). Everyone else has the document alone.
+ * bible (#879). Everyone else has the document alone. The story bible has the trail back to
+ * The setting above it (#1344).
  */
-export function SettingPages({ troupeId, staff, bible }: { troupeId: string; staff: boolean; bible: boolean }) {
+export function SettingPages({ troupeId, troupeName, staff, bible }: { troupeId: string; troupeName: string; staff: boolean; bible: boolean }) {
   const base = `/troupes/${troupeId}/setting`;
   return (
     <>
+      <SubPageTrail crumbs={settingCrumbs(troupeId, troupeName)} />
       {bible && (
         <PageTabs
           label="The setting"
