@@ -3,6 +3,12 @@
  * them, and the alternatives a quest requirement is built from.
  */
 import type { RequirementIn } from "../../api/types";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
+
+/** The trail to a troupe's Quests, above its list of quests, a quest and a new one (#1344). */
+export function questsCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Quests", "quests");
+}
 
 export type Option = RequirementIn["options"][number];
 export type OptionKind = Option["kind"];

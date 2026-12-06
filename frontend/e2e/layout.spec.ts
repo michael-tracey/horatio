@@ -343,6 +343,13 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   const location = await send(l, "POST", `/api/troupes/${troupeId}/locations`, { name: "Grove Arcade", rating: 3 });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman", npc_form: "stock" });
+  // A downtime cycle with a long name, for a trail three levels deep (#1344).
+  const cycleName = "The Long Night of the Lantern Gate Before the Feast of Saint Elmo";
+  const cycle = await send(l, "POST", `/api/troupes/${troupeId}/cycles`, {
+    name: cycleName,
+    closes_at: new Date(Date.now() + 14 * 86400e3).toISOString(),
+    grace_ends_at: new Date(Date.now() + 16 * 86400e3).toISOString(),
+  });
   // A player's character asking to join: the lead sees it with the way back to the troupe.
   const pc = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Hollis" });
   await send(player.page, "POST", `/api/characters/${pc.id}/troupes`, { troupe_id: troupeId });
@@ -358,6 +365,10 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     // A level of the Roster, and a page under one of them (#1342).
     { name: "roster-npcs", url: `${base}/roster/npcs`, back: "← Roster", to: `${base}/roster`, crumb: true },
     { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
+    // A tab's sub-page, a level of the Who's Who, and a cycle's part three levels down (#1344).
+    { name: "influence-effects", url: `${base}/influence-log/effects`, back: "← Influence log", to: `${base}/influence-log`, crumb: true },
+    { name: "whos-who-characters", url: `${base}/whos-who/characters`, back: "← Who's Who", to: `${base}/whos-who`, crumb: true },
+    { name: "cycle-part", url: `${base}/downtimes/${cycle.id}/form`, back: `← ${cycleName}`, to: `${base}/downtimes/${cycle.id}`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
     { name: "location", url: `${base}/locations/${location.id}`, back: "← All locations", to: `${base}/locations` },
@@ -404,7 +415,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
         if (!look.ellipsis) wrong.push(`${at}: not cut with an ellipsis`);
         if (look.right > width + 1) wrong.push(`${at}: ends at ${Math.round(look.right)}px`);
         // The troupe's name is longer than any phone is wide.
-        if (page.name === "character" && !look.cut) wrong.push(`${at}: the long troupe name isn't cut short`);
+        if ((page.name === "character" || page.name === "cycle-part") && !look.cut) wrong.push(`${at}: the long name isn't cut short`);
         const over = await overflow(l);
         if (over) wrong.push(`${at}: ${over}`);
         if (width === 320 || page.crumb) await l.screenshot({ ...shots(`back-chip-${page.name}-${size}-${width}`), fullPage: false });
@@ -437,6 +448,12 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   expect(await overflow(desk), "The Roster's trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("roster-trail-sm-large"), fullPage: false });
+  // A cycle's part, three levels down (#1344): the long troupe and cycle names wrap, at sm with Large text.
+  await desk.goto(`${base}/downtimes/${cycle.id}/form`);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Downtimes", cycleName]);
+  await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  expect(await overflow(desk), "A cycle's trail at sm with Large text").toBeFalsy();
+  await desk.screenshot({ ...shots("cycle-trail-sm-large"), fullPage: false });
 });
 
 /**

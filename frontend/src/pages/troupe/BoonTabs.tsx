@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
+import { tabCrumbs, type Crumb } from "../../components/Breadcrumb";
 import { PageTabs, type Tab } from "../../components/ui";
 
 /** The parts of the boons screen (#780, #982), in the order its tabs go. */
@@ -23,6 +24,11 @@ const LABELS: Record<BoonPart, string> = {
  */
 export function partPath(parts: BoonPart[], part: BoonPart): string {
   return parts[0] === part ? "" : part;
+}
+
+/** The trail to a troupe's Boons, above its parts after the first (#1344): the troupe, then Boons. */
+export function boonsCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
+  return tabCrumbs(troupeId, troupeName, "Boons", "boons");
 }
 
 /** A part's address, under the boons screen's `base`. */

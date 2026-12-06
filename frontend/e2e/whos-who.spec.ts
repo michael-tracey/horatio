@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, troupeTab, expectTabOpen, tabSettings, weaknessDetail } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, troupeTab, expectTabOpen, tabSettings, weaknessDetail, isPhone } from "./support";
 
 /** The Who's Who, and what a player says about their character and themselves. */
 
@@ -282,7 +282,8 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   const lead = await person(browser, "sireline-lead");
   const ana = await person(browser, "sireline-ana");
   const headers = { "X-Horatio": "1" };
-  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Blood Lines ${run}`, lead_handle: lead.handle } });
+  const troupeName = `Blood Lines ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
   expect(made.status(), await made.text()).toBe(201);
   const troupeId = (await made.json()).id;
   await backstoryOptional(custodian.page, troupeId);
@@ -329,10 +330,19 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   // Bertrand's through the API, the same way.
   await send(p, "PUT", `/api/characters/${bertrand}/sire`, { character_id: mother, name: "", clan: "", secret: false });
 
-  // Staff see the line: Mother Aldegonde, with both childer under her.
+  // Staff see the line: Mother Aldegonde, with both childer under her. The Who's Who opens on
+  // its characters, with no trail; Sire lines is a level of its own, with an address and the
+  // trail back to the Who's Who (#1344).
   const l = lead.page;
   await l.goto(`/troupes/${troupeId}/whos-who`);
-  await l.getByRole("radio", { name: "Sire lines" }).click();
+  const view = l.getByRole("navigation", { name: "View" });
+  await expect(view.getByRole("link", { name: "Characters" })).toHaveAttribute("aria-current", "page");
+  await expect(l.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
+  await view.getByRole("link", { name: "Sire lines" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines$`));
+  const trail = l.getByRole("navigation", { name: "Breadcrumb" });
+  if (isPhone(l)) await expect(trail.getByRole("link", { name: "← Who's Who" })).toHaveAttribute("href", `/troupes/${troupeId}/whos-who`);
+  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([troupeName, "Who's Who"]);
   const chart = l.getByRole("figure", { name: "Sire lines" });
   await expect(chart.getByRole("img", { name: /^Aurelie: .*sire Mother Aldegonde/ })).toBeAttached();
   await expect(chart.getByRole("img", { name: /^Bertrand: .*sire Mother Aldegonde/ })).toBeAttached();
@@ -342,11 +352,38 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   await chart.getByRole("button", { name: "Show as table" }).click();
   await expect(chart.getByRole("row", { name: /Aurelie Mother Aldegonde/ })).toBeVisible();
   await expect(chart.getByRole("row", { name: /Bertrand Mother Aldegonde/ })).toBeVisible();
+  // Back returns to the characters.
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who$`));
+  await expect(l.getByRole("article", { name: "Aurelie" })).toBeVisible();
 
-  // Players don't, until the troupe shows them.
+  // A clan chosen goes with the View links, and comes back with Back.
+  await l.getByLabel("Clan", { exact: true }).selectOption("Toreador");
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who\\?clan=Toreador$`));
+  await view.getByRole("link", { name: "Sire lines" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines\\?clan=Toreador$`));
+  await expect(chart).toBeVisible();
+  await view.getByRole("link", { name: "Characters" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/characters\\?clan=Toreador$`));
+  await expect(view.getByRole("link", { name: "Characters" })).toHaveAttribute("aria-current", "page");
+  await expect(l.getByLabel("Clan", { exact: true })).toHaveValue("Toreador");
+  await expect(trail).toBeVisible();
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines\\?clan=Toreador$`));
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who\\?clan=Toreador$`));
+  await expect(l.getByLabel("Clan", { exact: true })).toHaveValue("Toreador");
+  // An address under the Who's Who that names none of its levels goes to its own.
+  await l.goto(`/troupes/${troupeId}/whos-who/lines`);
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who$`));
+
+  // Players don't, until the troupe shows them; the address of the sire lines opens the characters for them.
   await p.goto(`/troupes/${troupeId}/whos-who`);
   await expect(p.getByText("The troupe’s characters, for its players and staff. It is never public.")).toBeVisible();
-  await expect(p.getByRole("radio", { name: "Sire lines" })).toHaveCount(0);
+  await expect(p.getByRole("navigation", { name: "View" })).toHaveCount(0);
+  await p.goto(`/troupes/${troupeId}/whos-who/sire-lines`);
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who$`));
+  await expect(p.getByText("The troupe’s characters, for its players and staff. It is never public.")).toBeVisible();
   // The Who's Who's own settings, behind its tab's Settings button (#784, #909).
   await l.goto(`/troupes/${troupeId}/whos-who#settings`);
   const settings = await tabSettings(l, "Who's Who");
@@ -354,7 +391,7 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   await settings.getByRole("switch", { name: /Show the sire lines to players/ }).click();
   await expect(settings.getByRole("switch", { name: /Show the sire lines to players/ })).toBeChecked();
   await p.reload();
-  await p.getByRole("radio", { name: "Sire lines" }).click();
+  await p.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Sire lines" }).click();
   await expect(p.getByRole("figure", { name: "Sire lines" }).getByRole("img", { name: /^Aurelie: .*sire Mother Aldegonde/ })).toBeAttached();
 });
 

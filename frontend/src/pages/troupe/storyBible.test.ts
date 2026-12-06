@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChronicleEvent } from "./chronicle";
-import { chronology } from "./storyBible";
+import { chronology, settingCrumbs } from "./storyBible";
 
 const event = (over: Partial<ChronicleEvent>): ChronicleEvent => ({
   key: over.key ?? "k",
@@ -43,5 +43,11 @@ describe("the story bible's chronology (#879)", () => {
       }),
     ]);
     expect(dated[0]!.when).toBe("1 Jan 1950 to now");
+  });
+});
+
+describe("the trail to The setting (#1344)", () => {
+  it("leads back to the troupe, then The setting, from the story bible", () => {
+    expect(settingCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "The setting", to: "/troupes/t1/setting" }]);
   });
 });

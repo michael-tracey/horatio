@@ -116,6 +116,8 @@ A troupe's page has its tabs in groups, one for each job. Which tabs you see dep
 
 **Characters** opens on its **Roster**. Some tabs have parts of their own: **The setting** has the [Story bible](#the-story-bible), **News** its [Agencies](#news-agencies), **Approvals** what is [Being built](#being-built), and **Settings** [Getting ready](#getting-ready). The [troupe log](#the-troupe-log) opens from the Overview.
 
+Each part has its own address, so **Back** returns to the part you came from. Past the part a tab opens on, a trail above the page leads back up: *Troupe* › Bonds › above **Bonds › Web**, for instance, and the same above Approvals' **Being built**, The setting's **Story bible**, the Influence log's **Effects and blocks** and **Charts**, every part of Quests but **Requests**, and every part of Boons but the ledger. On a phone it's one button back to the tab, such as **← Bonds**. The [Roster](#the-roster), the [Who's Who](#the-whos-who) and a [downtime cycle](#downtime-cycles) have trails of their own.
+
 A number on a tab is how much waits on you there, such as approvals to decide.
 
 If you see only one group, as most players do, there is no row of groups: the tabs are the only row.
@@ -366,6 +368,8 @@ Switched off, the ledger and its entries in the log are hidden; what was registe
 ## The Who's Who
 
 The **Who's Who** tab shows the troupe's active characters as cards, for its players and staff. It is never public. The court comes first, in rank order, then a section for each clan with a seat, then **Other** for the clans without one, then those no longer with us. Search it by character, player or title, or filter it by clan and sect.
+
+Where you can see its sire lines, choose under **View** at the top between **Characters**, which it opens on, and **Sire lines**. Each has its own address (*Troupe* › Who's Who › Characters, *Troupe* › Who's Who › Sire lines), so **Back** returns to the one you came from, and the clan and sect you filter by go with you from one to the other. Above each, the trail leads back to the Who's Who and the troupe; on a phone, a **← Who's Who** button.
 
 What it shows of sect status is set in its **Settings** (see [A feature's own settings](#a-features-own-settings)).
 
@@ -1200,7 +1204,7 @@ A player can leave the home troupe for none, from the character's Home troupe ca
 
 ![A downtime cycle's Overview: where it stands, its dates, completion XP and progress.](images/running-a-troupe/cycle.png)
 
-A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects** and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
+A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects** and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. Above the cycle's name, the trail leads back to **Downtimes** (*Troupe* › Downtimes ›), and from any of its tabs but **Overview**, to the cycle too (*Troupe* › Downtimes › *Cycle* ›); on a phone, one button back to the level above. Narrators, who open a cycle from **My work**, have the trail back to **My work** instead. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
 
 ### Creating a cycle
 

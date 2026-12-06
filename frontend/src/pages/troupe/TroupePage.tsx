@@ -49,7 +49,7 @@ import { useRecentTabs } from "./recentTabs";
 import { troupeTabGroups } from "./troupeTabs";
 import { useWaiting } from "./WaitingList";
 import { tabCounts } from "./waiting";
-import { WhosWhoTab } from "./WhosWhoTab";
+import { WhosWhoPage } from "./WhosWhoTab";
 import { XpAwardsTab } from "./XpAwardsTab";
 import { useCustodian, useCustodianOn } from "../../custodianAccess";
 
@@ -160,22 +160,18 @@ export function TroupePage() {
         <Route path="profile" element={<Navigate to={base} replace />} />
         {/* One House rules tab (#782): players read it; running staff also find each kind of rule in its own part. */}
         <Route path="house-rules/*" element={readsSettings ? <RulesTab troupe={t} canEdit={changesSettings} /> : <HouseRulesTab troupe={t} staff={false} />} />
-        <Route path="setting/*" element={<SettingPages troupeId={t.id} staff={can.running} bible={can.running && !t.archived} />} />
+        <Route path="setting/*" element={<SettingPages troupeId={t.id} troupeName={t.name} staff={can.running} bible={can.running && !t.archived} />} />
         {/* The status reference moved into the Rulebook, with this troupe chosen (#787). */}
         <Route path="status" element={<Navigate to={statusLink(t.id)} replace />} />
         {t.whos_who && !t.archived && <Route path="news/*" element={<PostsSection troupeId={t.id} kind="news" writes={can.running} proposes={can.staff && !can.running} />} />}
         {/* Announcements are written by storytellers and assistant storytellers only: narrators read them, as players do. */}
         {t.whos_who && !t.archived && <Route path="announcements/*" element={<PostsSection troupeId={t.id} kind="announcement" writes={can.running} proposes={false} />} />}
         {can.staff && <Route path="staff" element={<StaffTab troupe={t} canManage={can.storyteller} />} />}
+        {/* Its characters, and its Characters and Sire lines each a level below it (#1344). */}
         {t.whos_who && (
           <Route
-            path="whos-who"
-            element={
-              <>
-                {settings && <TabSettings troupe={t} feature="whos_who" canEdit={changes} />}
-                <WhosWhoTab troupeId={t.id} />
-              </>
-            }
+            path="whos-who/*"
+            element={<WhosWhoPage troupeId={t.id} troupeName={t.name} settings={settings && <TabSettings troupe={t} feature="whos_who" canEdit={changes} />} />}
           />
         )}
         {t.nominations && (
@@ -196,10 +192,13 @@ export function TroupePage() {
           <Route
             path="approvals/*"
             element={
-              <>
-                <PartSettings troupeId={t.id} place="approvals" canEdit={can.storyteller} />
-                <ApprovalsPages troupeId={t.id} live={!t.archived} building={building.data?.count} />
-              </>
+              <ApprovalsPages
+                troupeId={t.id}
+                troupeName={t.name}
+                live={!t.archived}
+                building={building.data?.count}
+                settings={<PartSettings troupeId={t.id} place="approvals" canEdit={can.storyteller} />}
+              />
             }
           />
         )}
@@ -240,22 +239,19 @@ export function TroupePage() {
           <Route
             path="boons/*"
             element={
-              <>
-                {settings && <TabSettings troupe={t} feature="boons" canEdit={changes} />}
-                <BoonsPages troupeId={t.id} holdsReview={t.boon_review} />
-              </>
+              <BoonsPages
+                troupeId={t.id}
+                troupeName={t.name}
+                holdsReview={t.boon_review}
+                settings={settings && <TabSettings troupe={t} feature="boons" canEdit={changes} />}
+              />
             }
           />
         )}
         {can.running && (t.blood_bonds ?? "off") !== "off" && (
           <Route
             path="bonds/*"
-            element={
-              <>
-                {settings && <TabSettings troupe={t} feature="blood_bonds" canEdit={changes} />}
-                <BondsPages troupeId={t.id} />
-              </>
-            }
+            element={<BondsPages troupeId={t.id} troupeName={t.name} settings={settings && <TabSettings troupe={t} feature="blood_bonds" canEdit={changes} />} />}
           />
         )}
         {/* The standings and statistics were tabs of their own until they joined Boons (#780). */}
@@ -277,14 +273,14 @@ export function TroupePage() {
             path="downtimes/:cycleId/*"
             element={
               <Suspense fallback={<Loading />}>
-                <CyclePage troupeId={t.id} clanName={t.assamite_name} running={can.running} />
+                <CyclePage troupeId={t.id} troupeName={t.name} clanName={t.assamite_name} running={can.running} />
               </Suspense>
             }
           />
         )}
         {can.staff && <Route path="my-work" element={<WorkTab troupeId={t.id} />} />}
         {can.staff && <Route path="fill-tables" element={<TablesTab troupeId={t.id} canEdit={can.running} />} />}
-        {can.running && <Route path="influence-log/*" element={<InfluenceLogTab troupeId={t.id} />} />}
+        {can.running && <Route path="influence-log/*" element={<InfluenceLogTab troupeId={t.id} troupeName={t.name} />} />}
         {can.running && (
           <Route
             path="locations/*"
@@ -300,10 +296,12 @@ export function TroupePage() {
           <Route
             path="quests/*"
             element={
-              <>
-                {can.running && <PartSettings troupeId={t.id} place="quests" canEdit={can.storyteller} />}
-                <QuestsTab troupeId={t.id} running={can.running} />
-              </>
+              <QuestsTab
+                troupeId={t.id}
+                troupeName={t.name}
+                running={can.running}
+                settings={can.running && <PartSettings troupeId={t.id} place="quests" canEdit={can.storyteller} />}
+              />
             }
           />
         )}

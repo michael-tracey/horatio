@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
+import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
 
 /** Downtime: a troupe's whole month, and feeding in a downtime. */
 
@@ -457,6 +457,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await lead.page.getByLabel("Name").fill("November");
   await lead.page.getByRole("button", { name: "Create draft" }).click();
   await lead.page.getByRole("link", { name: "November" }).click();
+  // Above the cycle, the trail back to Downtimes (#1344).
+  await expectTrail(lead.page, [troupeName, "Downtimes"]);
   await lead.page.getByRole("button", { name: "Open for submissions" }).click();
   await expect(lead.page.getByText("0 of 1 submitted")).toBeVisible();
 
@@ -482,6 +484,13 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // The lead hands the action to the narrator, who writes it. Staff see the influence action by name.
   await pagePart(lead.page, "Responses", "Cycle");
   await expect(lead.page.getByText("2: Gossip and Insider Trading (Police)")).toBeVisible();
+  // Above a part of the cycle, the cycle too; Back returns to its overview (#1344).
+  await expectTrail(lead.page, [troupeName, "Downtimes", "November"]);
+  await lead.page.goBack();
+  await expect(lead.page).toHaveURL(/\/troupes\/[^/]+\/downtimes\/[^/]+$/);
+  await expectTrail(lead.page, [troupeName, "Downtimes"]);
+  await lead.page.goForward();
+  await expect(lead.page.getByText("2: Gossip and Insider Trading (Police)")).toBeVisible();
   // The lead logs it in the troupe's influence log, its purpose trimmed from the answer.
   await lead.page.getByRole("button", { name: "Log it" }).click();
   await expect(lead.page.getByLabel("Purpose")).toHaveValue("Ask around the precinct about the missing ledger.");
@@ -500,6 +509,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await expect(narrator.page).toHaveURL(/\/troupes\/[^/]+\/downtimes\/[^/]+\/work$/);
   await expect(narrator.page.getByRole("heading", { name: "November" })).toBeVisible();
   await expectTabOpen(narrator.page, "Between games", "My work");
+  // Their trail leads back to My work, where they opened it: Downtimes isn't theirs (#1344).
+  await expectTrail(narrator.page, [troupeName, "My work"]);
   await expect(narrator.page.getByRole("link", { name: "Fill tables" }).last()).toBeVisible();
   await narrator.page.getByLabel("Response to Agnes").fill("The docks are crowded tonight; you feed well and unseen.");
   await narrator.page.getByRole("button", { name: "Save response" }).click();

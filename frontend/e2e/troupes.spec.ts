@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, settingsPart, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
+import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, settingsPart, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
 
@@ -1251,6 +1251,13 @@ test("staff keep a story bible beside the setting: their notes with the chronicl
   const a = assistant.page;
   await a.goto(`/troupes/${troupeId}/setting`);
   await a.getByRole("link", { name: "story bible", exact: true }).click();
+  await expect(a).toHaveURL(new RegExp(`/troupes/${troupeId}/setting/story-bible$`));
+  // Above it, the trail back to The setting, which has none itself; Back returns to it (#1344).
+  await expectTrail(a, [troupeName, "The setting"]);
+  await a.goBack();
+  await expect(a).toHaveURL(new RegExp(`/troupes/${troupeId}/setting$`));
+  await expectTrail(a, []);
+  await a.goForward();
   await expect(a).toHaveURL(new RegExp(`/troupes/${troupeId}/setting/story-bible$`));
   // A part of The setting for running staff (#1048), where its old address lands too.
   await expect(a.locator("main").getByRole("navigation", { name: "The setting", exact: true }).getByRole("link", { name: "Story bible" })).toHaveAttribute("aria-current", "page");
@@ -2553,7 +2560,15 @@ test("staff see the characters being built to their rules, read a sheet, and one
   await l.goto(`/troupes/${troupeId}/approvals`);
   const building = l.locator("main").getByRole("navigation", { name: "Approvals", exact: true }).getByRole("link", { name: /^Being built/ });
   await expect(building.getByLabel("2 being built")).toBeVisible();
+  await expectTrail(l, []);
   await building.click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/approvals/being-built$`));
+  // Above it, the trail back to Approvals; Back returns there (#1344).
+  await expectTrail(l, [troupeName, "Approvals"]);
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/approvals$`));
+  await expectTrail(l, []);
+  await l.goForward();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/approvals/being-built$`));
   const ysolde = l.locator("section").filter({ has: l.getByRole("link", { name: "Ysolde", exact: true }) });
   await expect(ysolde.getByText("In creation")).toBeVisible();

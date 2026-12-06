@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { ClanName } from "../../clanNames";
+import { Breadcrumb } from "../../components/Breadcrumb";
 import { ClanNames } from "../../components/ClanNames";
 import type { CycleOut, QuestionIn } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
@@ -12,7 +13,7 @@ import { PartPicker } from "../../components/PartPicker";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
-import { cyclePath, cycleStatus, kindLabels, pastDue, timeLeft } from "./cycles";
+import { cycleCrumbs, cyclePath, cycleStatus, downtimesCrumbs, kindLabels, myWorkCrumbs, pastDue, timeLeft } from "./cycles";
 import { AimedTab } from "./AimedTab";
 import { CycleProjectsTab } from "./CycleProjectsTab";
 import { closeFacts, completeFacts, projectFacts } from "./delivery";
@@ -24,12 +25,13 @@ import { ResponsesTab } from "./ResponsesTab";
 import { MyWork, useWorkCycles } from "./WorkTab";
 
 /** A downtime cycle, inside its troupe's Between games › Downtimes (#776). Narrators, who
- * don't run cycles, see only their own work in it (#789). */
-export function CyclePage({ troupeId, clanName, running = true }: { troupeId: string; clanName?: ClanName | null; running?: boolean }) {
-  return running ? <RunCycle troupeId={troupeId} clanName={clanName} /> : <NarratorCycle troupeId={troupeId} />;
+ * don't run cycles, see only their own work in it (#789). Above its name, the trail back
+ * (#1344): "‹Troupe› › Downtimes ›" on its overview, and the cycle too on its other parts. */
+export function CyclePage({ troupeId, troupeName, clanName, running = true }: { troupeId: string; troupeName: string; clanName?: ClanName | null; running?: boolean }) {
+  return running ? <RunCycle troupeId={troupeId} troupeName={troupeName} clanName={clanName} /> : <NarratorCycle troupeId={troupeId} troupeName={troupeName} />;
 }
 
-function RunCycle({ troupeId, clanName }: { troupeId: string; clanName?: ClanName | null }) {
+function RunCycle({ troupeId, troupeName, clanName }: { troupeId: string; troupeName: string; clanName?: ClanName | null }) {
   const { cycleId = "", "*": rest = "" } = useParams();
   const { search, hash } = useLocation();
   const cycle = useCycle(cycleId);
@@ -48,6 +50,8 @@ function RunCycle({ troupeId, clanName }: { troupeId: string; clanName?: ClanNam
     <ClanNames name={clanName}>
       {/* A region rather than a <section>, so the cards inside stay the nearest sections to their headings. */}
       <div role="region" aria-labelledby={heading}>
+        {/* On a phone the way back is a chip, kept a little apart from the heading under it (#1325). */}
+        <Breadcrumb crumbs={rest ? cycleCrumbs(troupeId, troupeName, c) : downtimesCrumbs(troupeId, troupeName)} className="mb-1" />
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 id={heading} ref={named} className="font-display text-xl text-parchment">
             {c.name}
@@ -91,8 +95,9 @@ function RunCycle({ troupeId, clanName }: { troupeId: string; clanName?: ClanNam
 }
 
 /** A narrator's cycle: their own work in it and nothing else (#789). Narrators don't
- * run cycles, so its name and status come from their list of cycles to answer. */
-function NarratorCycle({ troupeId }: { troupeId: string }) {
+ * run cycles, so its name and status come from their list of cycles to answer, and its
+ * trail leads back to My work, where they open it, not to Downtimes (#1344). */
+function NarratorCycle({ troupeId, troupeName }: { troupeId: string; troupeName: string }) {
   const { cycleId = "", "*": rest = "" } = useParams();
   const { search, hash } = useLocation();
   const heading = useId();
@@ -107,6 +112,7 @@ function NarratorCycle({ troupeId }: { troupeId: string }) {
   if (rest !== "work") return <Navigate to={`${cyclePath(troupeId, c.id, "work")}${search}${hash}`} replace />;
   return (
     <div role="region" aria-labelledby={heading}>
+      <Breadcrumb crumbs={myWorkCrumbs(troupeId, troupeName)} className="mb-1" />
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id={heading} ref={named} className="font-display text-xl text-parchment">
           {c.name}

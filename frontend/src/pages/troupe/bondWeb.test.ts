@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WebBondOut, WebPersonOut } from "../../api/types";
-import { bondWeb, chains, DEFAULT_FILTERS, mostThralls, standingText, webClans } from "./bondWeb";
+import { bondsCrumbs, bondWeb, chains, DEFAULT_FILTERS, mostThralls, standingText, webClans } from "./bondWeb";
 
 const person = (key: string, more: Partial<WebPersonOut> = {}): WebPersonOut => ({
   key,
@@ -86,5 +86,11 @@ describe("the web of blood bonds", () => {
     expect(webClans(people)).toEqual(["Gangrel", "No clan", "Toreador", "Ventrue"]);
     expect(standingText("off_field")).toBe("Off-field");
     expect(standingText("retired")).toBe("Retired");
+  });
+});
+
+describe("the trail to Bonds (#1344)", () => {
+  it("leads back to the troupe, then Bonds, from the web", () => {
+    expect(bondsCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Bonds", to: "/troupes/t1/bonds" }]);
   });
 });

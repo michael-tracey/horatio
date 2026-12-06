@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, guidanceText, meetsNow, optionFrom, optionsFrom, questChoiceText, questType, requestStatus, requirementsMetText, resultText } from "./quests";
+import { emptyDraft, guidanceText, questsCrumbs, meetsNow, optionFrom, optionsFrom, questChoiceText, questType, requestStatus, requirementsMetText, resultText } from "./quests";
 
 describe("quest requirements", () => {
   it("builds a trait with a specialisation, and influence to expend", () => {
@@ -63,5 +63,11 @@ describe("requirements met, at a glance", () => {
     expect(requirementsMetText([{ met: true }, { met: false }, { met: false }, { met: true }])).toBe("2 of 4 requirements met");
     expect(requirementsMetText([{ met: false }])).toBe("0 of 1 requirement met");
     expect(requirementsMetText([])).toBe("No requirements yet");
+  });
+});
+
+describe("the trail to Quests (#1344)", () => {
+  it("leads back to the troupe, then its Quests, from the list of quests, a quest or a new one", () => {
+    expect(questsCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Quests", to: "/troupes/t1/quests" }]);
   });
 });

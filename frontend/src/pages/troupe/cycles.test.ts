@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { datesFor } from "../../dates";
-import { chaseSummary, cycleLine, kindLabels, nameList, notSubmitted, pastDue, playersToRemind, standing, timeLeft, workLine } from "./cycles";
+import { chaseSummary, cycleCrumbs, cycleLine, downtimesCrumbs, myWorkCrumbs, kindLabels, nameList, notSubmitted, pastDue, playersToRemind, standing, timeLeft, workLine } from "./cycles";
 
 const taking = (character_name: string, player_id: string, submission_status: string | null, removed = false) => ({
   character_name,
@@ -93,5 +93,21 @@ describe("the progress by kind", () => {
       custom: "Custom question",
       old_kind: "Old kind",
     });
+  });
+});
+
+describe("the trail above a cycle (#1344)", () => {
+  const downtimes = [{ label: "The Night Court", to: "/troupes/t1" }, { label: "Downtimes", to: "/troupes/t1/downtimes" }];
+
+  it("leads back to the troupe, then Downtimes, from a cycle's overview", () => {
+    expect(downtimesCrumbs("t1", "The Night Court")).toEqual(downtimes);
+  });
+
+  it("adds the cycle, by its name, above its other parts", () => {
+    expect(cycleCrumbs("t1", "The Night Court", { id: "c1", name: "Harvest Moon" })).toEqual([...downtimes, { label: "Harvest Moon", to: "/troupes/t1/downtimes/c1" }]);
+  });
+
+  it("leads a narrator back to My work, where they open it, not to Downtimes, which isn't theirs", () => {
+    expect(myWorkCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "My work", to: "/troupes/t1/my-work" }]);
   });
 });
