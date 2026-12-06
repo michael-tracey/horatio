@@ -124,10 +124,12 @@ export function EquipmentTab({
 }
 
 /**
- * What a Stock NPC carries, at a glance on its Scene card (#1043): weapons first,
- * each with its facts and what each quality does at the table. Nothing for none.
+ * What an NPC carries, at a glance on its Scene card (#1043): weapons first, each
+ * with its facts and what each quality does at the table, and under it the pools to
+ * use it (`uses`, #1326): a weapon's attack with it, or what other gear changes.
+ * Nothing for none.
  */
-export function CarriedItems({ items, title = "Carries" }: { items: EquipmentItemOut[]; title?: string }) {
+export function CarriedItems({ items, title = "Carries", uses }: { items: EquipmentItemOut[]; title?: string; uses?: (item: EquipmentItemOut) => string[] }) {
   if (items.length === 0) return null;
   return (
     <div className="text-sm">
@@ -139,10 +141,17 @@ export function CarriedItems({ items, title = "Carries" }: { items: EquipmentIte
             ...item.qualities.map(playText),
             ...item.effects.map((e) => `★ ${e.name}`),
           ].filter(Boolean);
+          const pools = uses?.(item) ?? [];
           return (
             <li key={item.id} aria-label={item.name}>
               {item.name}
               {does.length > 0 && <span className="text-mist"> · {does.join(" · ")}</span>}
+              {pools.length > 0 && (
+                <span className="block pl-3">
+                  <span className="text-gold">{item.attacks?.length ? "Attack " : "Changes "}</span>
+                  {pools.join(" · ")}
+                </span>
+              )}
             </li>
           );
         })}

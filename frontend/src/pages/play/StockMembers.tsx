@@ -21,13 +21,13 @@ export function itemsByMember(view: Pick<PlayView, "stock" | "stock_items">): { 
 }
 
 /**
- * A group of Stock NPCs' members (#1056) on its Scene card or Play View: a row
- * each, with its kind's resource and its health levels to tap, and what it
+ * A group of Stock NPCs' members (#1056) on its Scene card or Play View: a block
+ * each, headed by its name, with its kind's resource and its health levels to tap, and what it
  * carries. A member with every level marked is struck off: out of the fight
  * (MET: VTM p. 490). Staff strike one off by hand too, fled or surrendered with
  * levels left, and bring it back (#1075). They share the stat block shown beside them.
  */
-export function StockMembers({ view, change, big }: { view: PlayView; change: Change; big?: boolean }) {
+export function StockMembers({ view, change, big, uses }: { view: PlayView; change: Change; big?: boolean; uses?: (item: EquipmentItemOut) => string[] }) {
   const members = view.stock_members ?? [];
   const standing = members.filter((m) => !memberDown(view, m)).length;
   const items = itemsByMember(view);
@@ -39,17 +39,31 @@ export function StockMembers({ view, change, big }: { view: PlayView; change: Ch
           {standing} of {members.length} standing
         </span>
       </p>
-      <ul className={cx("grid gap-2", big && "md:grid-cols-2")}>
+      <ul className={cx("grid gap-3", big && "md:grid-cols-2")}>
         {members.map((m) => (
-          <MemberRow key={m.number} view={view} member={m} change={change} big={big} carries={items.of(m.number)} />
+          <MemberRow key={m.number} view={view} member={m} change={change} big={big} carries={items.of(m.number)} uses={uses} />
         ))}
       </ul>
-      <CarriedItems items={items.group} title="The group carries" />
+      <CarriedItems items={items.group} title="The group carries" uses={uses} />
     </section>
   );
 }
 
-function MemberRow({ view, member, change, big, carries }: { view: PlayView; member: Member; change: Change; big?: boolean; carries: EquipmentItemOut[] }) {
+function MemberRow({
+  view,
+  member,
+  change,
+  big,
+  carries,
+  uses,
+}: {
+  view: PlayView;
+  member: Member;
+  change: Change;
+  big?: boolean;
+  carries: EquipmentItemOut[];
+  uses?: (item: EquipmentItemOut) => string[];
+}) {
   const health = `${MEMBER}${member.number}/health`;
   const blood = `${MEMBER}${member.number}/blood`;
   const struck = `${MEMBER}${member.number}/struck`;
@@ -59,15 +73,20 @@ function MemberRow({ view, member, change, big, carries }: { view: PlayView; mem
   const has = (kind: Damage) => marks.includes(kind);
   const size = big ? "min-h-12" : "min-h-10 px-2";
   return (
-    <li aria-label={member.name} className={cx("flex flex-col gap-1.5 rounded-md border p-2", down ? "border-blood/60 bg-night/40" : "border-ash")}>
-      <p className="flex items-baseline justify-between gap-2 text-sm">
-        <span className={cx(down ? "text-mist line-through" : "text-parchment")}>{member.name}</span>
-        {down && <span className="text-xs text-blood-bright">Out of the fight</span>}
-        <span className="ml-auto font-display text-lg" aria-label={`Health: ${marks.length} of ${total} marked`}>
+    // A block of its own (#1326): a darker ground and a bar down its side set it apart
+    // from the card and from the next member, and its name heads it.
+    <li
+      aria-label={member.name}
+      className={cx("flex flex-col gap-1.5 rounded-md border border-l-4 bg-night/70 p-2.5", down ? "border-blood/60 border-l-blood" : "border-ash border-l-gold/70")}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h3 className={cx("font-display leading-tight", big ? "text-xl" : "text-lg", down ? "text-mist line-through" : "text-gold")}>{member.name}</h3>
+        <span className="font-display text-lg whitespace-nowrap" aria-label={`Health: ${marks.length} of ${total} marked`}>
           {marks.length}
           <span className="text-sm text-mist"> / {total} marked</span>
         </span>
-      </p>
+      </div>
+      {down && <p className="-mt-1 text-xs text-blood-bright">Out of the fight</p>}
       <div className="flex flex-wrap gap-1" aria-hidden="true">
         {Array.from({ length: total }, (_, i) => (
           <span
@@ -111,7 +130,7 @@ function MemberRow({ view, member, change, big, carries }: { view: PlayView; mem
           +
         </Step>
       </div>
-      <CarriedItems items={carries} />
+      <CarriedItems items={carries} uses={uses} />
     </li>
   );
 }

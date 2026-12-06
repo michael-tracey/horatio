@@ -24145,6 +24145,11 @@ export interface components {
         EquipmentItemDetailOut: {
             /** Archaic */
             archaic: boolean;
+            /**
+             * Attacks
+             * @default []
+             */
+            attacks: string[];
             /** Can Change */
             can_change: boolean;
             /**
@@ -24217,6 +24222,11 @@ export interface components {
         EquipmentItemOut: {
             /** Archaic */
             archaic: boolean;
+            /**
+             * Attacks
+             * @default []
+             */
+            attacks: string[];
             /** Can Change */
             can_change: boolean;
             /**

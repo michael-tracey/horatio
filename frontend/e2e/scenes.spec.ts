@@ -762,3 +762,91 @@ test("a group of four Stock NPCs made from New NPC is one Scene card: two damage
   await expect(member(4).getByLabel("Blood: 10 of 10")).toBeVisible();
   await expect(card).toContainText("4 of 4 standing");
 });
+
+test("a group of Stock NPCs with Celerity shows its initiative, pools, powers and a member's weapon with its attack, its members apart on a phone, and Sort by initiative places it among sheeted NPCs (#1326)", async ({ browser }) => {
+  const custodian = await person(browser, "stockturn-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "stockturn-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Swift Hands ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+
+  // Two sheeted NPCs, initiative 7 and 3, and three runners rated 2, with Celerity and Brawl.
+  const ids: string[] = [];
+  for (const [name, rating] of [["Hale", 7], ["Moss", 3]] as const) {
+    const npc = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name, wizard: false } });
+    expect(npc.status(), await npc.text()).toBe(201);
+    ids.push((await npc.json()).id);
+    const rated = await p.request.put(`/api/characters/${ids.at(-1)}/npc/ratings`, { headers, data: { category: "attributes", name: "Physical", rating, detail: "" } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+  const runners = await p.request.post(`/api/troupes/${troupeId}/npcs`, {
+    headers,
+    data: { name: "Runners", npc_form: "stock", stock: { rating: 2, count: 3, specializations: [{ type: "power", name: "Celerity" }, { type: "skill", name: "Brawl" }] } },
+  });
+  expect(runners.status(), await runners.text()).toBe(201);
+  const runnersId = (await runners.json()).id;
+  // A cleaver for the second runner, and a knife for Hale, who has no Melee.
+  const give = async (to: string, name: string, qualities: string[]) => {
+    const item = await p.request.post(`/api/troupes/${troupeId}/equipment`, { headers, data: { character_id: to, name, kind: "melee", grade: "standard", qualities: qualities.map((q) => ({ name: q })) } });
+    expect(item.status(), await item.text()).toBe(201);
+    return (await item.json()).id as string;
+  };
+  const cleaver = await give(runnersId, "Cleaver", ["Accurate", "Deadly"]);
+  const carried = await p.request.put(`/api/characters/${runnersId}/npc/stock/items/${cleaver}`, { headers, data: { member: 2 } });
+  expect(carried.status(), await carried.text()).toBe(200);
+  await give(ids[0]!, "Kitchen knife", ["Accurate"]);
+  const scene = await p.request.post(`/api/troupes/${troupeId}/scenes`, { headers, data: { name: "Rooftop chase", characters: [ids[1], runnersId, ids[0]] } });
+  expect(scene.status(), await scene.text()).toBe(201);
+  const sceneUrl = `/play/troupes/${troupeId}/scenes/${(await scene.json()).id}`;
+  await p.goto(sceneUrl);
+
+  // Its glance: initiative is its test pool, by the troupe's ruling, and its Brawl pool; Celerity isn't among them.
+  const card = p.getByRole("article", { name: "Runners" });
+  await expect(card).toContainText("Stock NPC · Vampire · rating 2 · a group of 3");
+  await expect(card).toContainText("Initiative 4 · its test pool, the troupe's ruling for Stock NPCs");
+  await expect(card).toContainText("Test pool 4 in most challenges");
+  await expect(card).toContainText("Specialised Brawl 9");
+  await expect(card).not.toContainText("Celerity up to");
+
+  // The second runner's cleaver, with its attack: the test pool, as it has no Melee specialisation, and Accurate's +2;
+  // Deadly's +5 counts only for an exceptional success. Hale's knife is his Physical and Accurate's +2.
+  const member = (n: number) => card.getByRole("listitem", { name: `Member ${n}`, exact: true });
+  await expect(member(2).getByRole("listitem", { name: "Cleaver" })).toContainText("Attack Melee 6 (11 for an exceptional success with it)");
+  await expect(member(1).getByRole("listitem", { name: "Cleaver" })).toHaveCount(0);
+  await expect(p.getByRole("article", { name: "Hale" }).getByRole("listitem", { name: "Kitchen knife" })).toContainText("Attack Melee 9");
+
+  // Its powers open to read: Celerity's two dots and what each gives, and how it acts in Celerity rounds.
+  await card.getByRole("button", { name: /^Powers/ }).click();
+  const celerity = card.getByRole("listitem", { name: "Celerity", exact: true });
+  await expect(celerity).toContainText("Dots 1 to 2 give:");
+  await expect(celerity.getByRole("listitem")).toHaveCount(2);
+  await expect(celerity).toContainText("Acts in Celerity rounds as usual");
+  await expect(card).toContainText("No attribute focuses, so none of its powers' focus effects");
+
+  // Sorted by initiative, it goes between Hale's 7 and Moss's 3.
+  const order = () => p.getByRole("article").evaluateAll((cards) => cards.map((c) => c.getAttribute("aria-label")));
+  await expect.poll(order).toEqual(["Moss", "Runners", "Hale"]);
+  await p.getByRole("button", { name: "Sort by initiative" }).click();
+  await expect.poll(order).toEqual(["Hale", "Runners", "Moss"]);
+  await p.screenshot(shots("stock-initiative-scene"));
+
+  // On a phone each member is a block headed by its name, and nothing is wider than the narrowest phone, at Normal and Large text.
+  if (test.info().project.name !== "phone") return;
+  await expect(member(1).getByRole("heading", { name: "Member 1" })).toBeVisible();
+  const [one, two] = [await member(1).boundingBox(), await member(2).boundingBox()];
+  expect(two!.y).toBeGreaterThan(one!.y + one!.height);
+  for (const size of ["normal", "large"]) {
+    const set = await p.request.patch("/api/preferences", { headers, data: { text_size: size } });
+    expect(set.status(), await set.text()).toBe(200);
+    for (const width of [320, 375]) {
+      await p.setViewportSize({ width, height: 800 });
+      await p.goto(sceneUrl);
+      await expect(member(3).getByLabel("Health: 0 of 2 marked")).toBeVisible();
+      expect(await p.evaluate((w) => document.documentElement.scrollWidth <= w, width), `${size} text at ${width}px`).toBe(true);
+    }
+  }
+  await p.screenshot(shots("stock-group-members-phone"));
+});

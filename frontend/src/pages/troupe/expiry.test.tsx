@@ -66,6 +66,7 @@ const ITEM: EquipmentItemOut = {
   staff_note: null,
   facts: { hands: null, damage: null, shots: null, range: null, aggravated_against: [] },
   modifiers: [],
+  attacks: [],
   status: "held",
   troupe_id: "t",
   troupe_name: "Lords of the Night",

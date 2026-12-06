@@ -36,7 +36,7 @@ function Panel({ title, aside, children }: { title: ReactNode; aside?: ReactNode
 }
 
 // Each attribute's focuses, shown beside it rather than as parts of their own.
-const FOCUSES: Record<string, string> = { Physical: "focus_physicals", Social: "focus_socials", Mental: "focus_mentals" };
+export const FOCUSES: Record<string, string> = { Physical: "focus_physicals", Social: "focus_socials", Mental: "focus_mentals" };
 
 /** The brackets after a trait: an attribute's focuses, a skill's specialties. */
 function brackets(t: Trait, traits: Trait[]): string[] {

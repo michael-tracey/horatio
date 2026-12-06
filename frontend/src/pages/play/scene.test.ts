@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byInitiative, deviceScene, findPins, forgetDeviceScene, loadOpen, loadSorted, pin, quickName, saveOpen, saveSorted, toggleOpen, unpin, type Rank } from "./scene";
+import { byInitiative, deviceScene, findPins, forgetDeviceScene, loadOpen, loadSorted, pin, quickName, saveOpen, saveSorted, stockRank, toggleOpen, unpin, type Rank } from "./scene";
 
 function memory(): Storage {
   const data = new Map<string, string>();
@@ -84,8 +84,29 @@ describe("sorting the scene by initiative", () => {
     expect(byInitiative(["a", "b", "c", "d", "e", "f"], ranks)).toEqual(["b", "e", "f", "d", "c", "a"]);
   });
 
-  it("puts cards with no initiative, loading or Stock NPCs, last in the order they were added", () => {
-    expect(byInitiative(["stock", "a", "loading", "b"], { a: rank(4), b: rank(8) })).toEqual(["b", "a", "stock", "loading"]);
+  it("puts cards with no initiative yet, still loading, last in the order they were added", () => {
+    expect(byInitiative(["late", "a", "loading", "b"], { a: rank(4), b: rank(8) })).toEqual(["b", "a", "late", "loading"]);
+  });
+
+  it("ranks a Stock NPC by its test pool, every attribute counting as that pool (#1326)", () => {
+    expect(stockRank(6)).toEqual({ initiative: 6, mental: 6, physical: 6, social: 6, focus: false, stock: true });
+    expect(byInitiative(["a", "thugs", "b"], { a: rank(4), thugs: stockRank(6), b: rank(8) })).toEqual(["b", "thugs", "a"]);
+  });
+
+  it("puts a Stock NPC after a tied character with a focus, before one without, and tied Stock NPCs in the order added", () => {
+    const ranks = {
+      focused: { ...rank(6, 4, 6), focus: true },
+      plain: rank(6, 4, 6),
+      first: stockRank(6),
+      second: stockRank(6),
+    };
+    expect(byInitiative(["second", "focused", "plain", "first"], ranks)).toEqual(["focused", "second", "first", "plain"]);
+  });
+
+  it("lets the tie-breaks put a character without a focus before a Stock NPC, as they would anyone", () => {
+    // Initiative 6 from a weapon's bonus, but Mental 7 beats the Stock NPC's 6.
+    const ranks = { sharp: rank(6, 7), focused: { ...rank(6, 5), focus: true }, thugs: stockRank(6) };
+    expect(byInitiative(["thugs", "focused", "sharp"], ranks)).toEqual(["sharp", "focused", "thugs"]);
   });
 
   it("keeps the choice on the device, and nothing when storage throws", () => {

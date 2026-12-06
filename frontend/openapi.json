@@ -22497,6 +22497,14 @@
             "title": "Archaic",
             "type": "boolean"
           },
+          "attacks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Attacks",
+            "type": "array"
+          },
           "can_change": {
             "title": "Can Change",
             "type": "boolean"
@@ -22733,6 +22741,14 @@
           "archaic": {
             "title": "Archaic",
             "type": "boolean"
+          },
+          "attacks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Attacks",
+            "type": "array"
           },
           "can_change": {
             "title": "Can Change",
