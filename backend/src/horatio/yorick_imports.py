@@ -54,6 +54,7 @@ from horatio.import_yorick_print import (
     summary,
 )
 from horatio.models import Troupe, TroupeStaff, User, YorickImport
+from horatio.nul_text import cannot_store, holds_nul
 from horatio.yorick_names import Catalogue, Mapper, Table, read_table, spelling_renames
 from horatio.yorick_print import CannotRead, PrintedCharacter, read_file
 
@@ -299,6 +300,9 @@ def add_table(record: YorickImport, text: str) -> int:
         raw = tomllib.loads(text)
     except tomllib.TOMLDecodeError as error:
         raise CannotUpload(f"That table can't be read: {error}") from error
+    if holds_nul(raw):
+        # TOML can write one escaped, but PostgreSQL text can't hold it (#1334).
+        raise CannotUpload(cannot_store("That table"))
     count = 0
     for part in TABLE_PARTS:
         section = raw.get(part, {})

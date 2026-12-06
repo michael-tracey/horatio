@@ -81,6 +81,7 @@ from horatio.models import (
     TroupeMembership,
     User,
 )
+from horatio.nul_text import cannot_store, holds_nul
 from horatio.rules import stock
 from horatio.rules.equipment import item_qualities
 from horatio.rules.store import read_troupe_rules
@@ -137,6 +138,9 @@ def entry_of(key: str, data: bytes) -> Entry:
         return Entry(
             key, problem="That file isn't a Horatio character: it isn't a .json file Horatio wrote."
         )
+    if holds_nul(raw):
+        # Refused as a JSON body would be: PostgreSQL text can't hold one (#1334).
+        return Entry(key, problem=cannot_store("That file"))
     try:
         return Entry(key, document=backup.read(raw))
     except HTTPException as error:

@@ -1,28 +1,60 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { THEME_NAMES, type Theme } from "../theme";
 
 /*
- * Ultra goth's entrance (#635): red velvet stage curtains close over the page,
- * the theme changes behind them, and they open on it. With "reduce motion" set,
- * a short fade to velvet and back instead.
+ * The entrance of every theme (#635, #1337): velvet stage curtains close over the
+ * page, the theme changes behind them, and they open on it. With "reduce motion"
+ * set, a short fade to velvet and back instead.
+ *
+ * The velvet is the colours of the theme coming in, from its own CSS variables
+ * (index.css, "The curtains"): Ultra goth's is red, Dark's plum.
  *
  * Like the sunrise (Sunrise.tsx) it runs at the root of the app, over everything.
  * It moves only with CSS transforms (index.css, "The curtains"), so it stays
  * smooth on a phone; the velvet is gradients and inline SVG, no pictures.
  */
 
-type Run = { id: number; change: () => void };
+type Run = { id: number; to: Theme; velvet: Velvet; change: () => void };
 
 let run: Run | null = null;
 let runs = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Close the curtains, make `change` while they are closed, and open them again. */
-export function drawCurtains(change: () => void) {
+/** Close the curtains, in `to`'s velvet, make `change` while they are closed, and open them again on `to`. */
+export function drawCurtains(to: Theme, change: () => void) {
   if (run) return;
   runs += 1;
-  run = { id: runs, change };
+  run = { id: runs, to, velvet: velvetOf(to), change };
   emit();
+}
+
+/** The colours a theme's velvet is made from: each theme gives all four in index.css. */
+export const VELVET = ["--curtain-shadow", "--curtain-velvet", "--curtain-sheen", "--curtain-trim"] as const;
+
+type Velvet = Partial<Record<(typeof VELVET)[number], string>>;
+
+/**
+ * A theme's velvet, as its own CSS variables have it: <html> is given the theme just
+ * long enough to read them, then put back as it was, before anything is drawn.
+ */
+export function velvetOf(theme: Theme, doc: Document = document): Velvet {
+  const root = doc.documentElement;
+  const was = root.getAttribute("data-theme");
+  if (theme === "dark") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", theme);
+  try {
+    const style = (doc.defaultView ?? window).getComputedStyle(root);
+    return Object.fromEntries(
+      VELVET.flatMap((name) => {
+        const colour = style.getPropertyValue(name).trim();
+        return colour ? [[name, colour]] : [];
+      }),
+    );
+  } finally {
+    if (was === null) root.removeAttribute("data-theme");
+    else root.setAttribute("data-theme", was);
+  }
 }
 
 function useRun() {
@@ -42,6 +74,8 @@ export function CurtainsHost() {
   return (
     <Curtains
       key={now.id}
+      to={now.to}
+      velvet={now.velvet}
       change={now.change}
       onDone={() => {
         run = null;
@@ -67,7 +101,7 @@ function useWindowSize(): [number, number] {
   return size;
 }
 
-function Curtains({ change, onDone }: { change: () => void; onDone: () => void }) {
+function Curtains({ to, velvet, change, onDone }: { to: Theme; velvet: Velvet; change: () => void; onDone: () => void }) {
   const still = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
   const [phase, setPhase] = useState<Phase>("closing");
   const [w, h] = useWindowSize();
@@ -102,7 +136,8 @@ function Curtains({ change, onDone }: { change: () => void; onDone: () => void }
 
   return (
     <>
-      <div className={`curtains curtains-${phase}`} data-testid="curtains" data-phase={phase} aria-hidden="true">
+      {/* The velvet is set here, so it stays the new theme's as the page changes under it. */}
+      <div className={`curtains curtains-${phase}`} style={velvet as CSSProperties} data-testid="curtains" data-phase={phase} aria-hidden="true">
         {still ? (
           <div className="curtain-fade" />
         ) : (
@@ -115,15 +150,22 @@ function Curtains({ change, onDone }: { change: () => void; onDone: () => void }
         )}
       </div>
       <p role="status" className="sr-only">
-        The curtains close, and open on Ultra goth.
+        {`The curtains close, and open on ${THEME_NAMES[to]}.`}
       </p>
     </>
   );
 }
 
-const GOLD_DARK = "#6b4a12";
+/** One of the velvet's colours or their shades, as index.css's .curtains has them. */
+const shade = (name: string) => `var(--curtain-${name})`;
+const TRIM_DARK = shade("trim-dark");
 
-/** The valance across the top: velvet swags edged with gold rope, a tassel between each. */
+/** A gradient's stop, in one of the velvet's colours. */
+function Stop({ at, colour }: { at: number; colour: string }) {
+  return <stop offset={at} style={{ stopColor: colour }} />;
+}
+
+/** The valance across the top: velvet swags edged with a rope of the trim, a tassel between each. */
 function Valance({ w, h }: { w: number; h: number }) {
   const v = Math.round(Math.min(150, Math.max(56, h * 0.15)));
   const n = Math.min(7, Math.max(3, Math.round(w / 240)));
@@ -153,11 +195,11 @@ function Valance({ w, h }: { w: number; h: number }) {
     <svg className="curtain-valance" width={w} height={v + tassel} viewBox={`0 0 ${w} ${v + tassel}`}>
       <defs>
         <linearGradient id="ug-pleat" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#2b0308" />
-          <stop offset="0.25" stopColor="#6a0c19" />
-          <stop offset="0.5" stopColor="#b51f35" />
-          <stop offset="0.72" stopColor="#7a0f1e" />
-          <stop offset="1" stopColor="#2b0308" />
+          <Stop at={0} colour={shade("shadow")} />
+          <Stop at={0.25} colour={shade("mid")} />
+          <Stop at={0.5} colour={shade("sheen")} />
+          <Stop at={0.72} colour={shade("fold")} />
+          <Stop at={1} colour={shade("shadow")} />
         </linearGradient>
         <pattern id="ug-velvet" width={pleat} height={v} patternUnits="userSpaceOnUse">
           <rect width={pleat} height={v} fill="url(#ug-pleat)" />
@@ -168,21 +210,21 @@ function Valance({ w, h }: { w: number; h: number }) {
           <stop offset="1" stopColor="#000" stopOpacity="0.35" />
         </linearGradient>
         <linearGradient id="ug-gold" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#f7e08f" />
-          <stop offset="0.4" stopColor="#d4a43c" />
-          <stop offset="0.75" stopColor="#8a6418" />
-          <stop offset="1" stopColor="#c99a36" />
+          <Stop at={0} colour={shade("trim-light")} />
+          <Stop at={0.4} colour={shade("trim")} />
+          <Stop at={0.75} colour={shade("trim-dim")} />
+          <Stop at={1} colour={shade("trim")} />
         </linearGradient>
         <linearGradient id="ug-gold-side" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#7a5514" />
-          <stop offset="0.35" stopColor="#f0d27a" />
-          <stop offset="0.6" stopColor="#c99a36" />
-          <stop offset="1" stopColor="#5e400c" />
+          <Stop at={0} colour={shade("trim-dim")} />
+          <Stop at={0.35} colour={shade("trim-light")} />
+          <Stop at={0.6} colour={shade("trim")} />
+          <Stop at={1} colour={TRIM_DARK} />
         </linearGradient>
         <radialGradient id="ug-gold-ball" cx="0.35" cy="0.3" r="0.75">
-          <stop offset="0" stopColor="#fff2b8" />
-          <stop offset="0.45" stopColor="#d4a43c" />
-          <stop offset="1" stopColor="#5e400c" />
+          <Stop at={0} colour={shade("trim-pale")} />
+          <Stop at={0.45} colour={shade("trim")} />
+          <Stop at={1} colour={TRIM_DARK} />
         </radialGradient>
       </defs>
       <path d={body} fill="url(#ug-velvet)" />
@@ -190,13 +232,13 @@ function Valance({ w, h }: { w: number; h: number }) {
       {folds.map((d, i) => (
         <g key={i}>
           <path d={d} fill="none" stroke="#000" strokeOpacity="0.38" strokeWidth={Math.max(2, v * 0.035)} strokeLinecap="round" />
-          <path d={d} fill="none" stroke="#ff7a88" strokeOpacity="0.14" strokeWidth={Math.max(1, v * 0.015)} strokeLinecap="round" transform="translate(0 -2.5)" />
+          <path d={d} fill="none" style={{ stroke: shade("glint") }} strokeOpacity="0.14" strokeWidth={Math.max(1, v * 0.015)} strokeLinecap="round" transform="translate(0 -2.5)" />
         </g>
       ))}
       {/* A braid along the top and a rope along the swags, twisted. */}
       <rect y={0} width={w} height={rope * 1.6} fill="url(#ug-gold)" />
       <path d={edge} fill="none" stroke="url(#ug-gold)" strokeWidth={rope} strokeLinecap="round" />
-      <path d={edge} fill="none" stroke={GOLD_DARK} strokeOpacity="0.55" strokeWidth={rope * 0.5} strokeDasharray={`${rope} ${rope}`} />
+      <path d={edge} fill="none" style={{ stroke: TRIM_DARK }} strokeOpacity="0.55" strokeWidth={rope * 0.5} strokeDasharray={`${rope} ${rope}`} />
       {swags.slice(1).map(([x0], i) => (
         <g key={i} transform={`translate(${x0} ${join - rope})`}>
           <g className="curtain-tassel" style={{ animationDelay: `${(i % 3) * 90}ms` }}>
@@ -208,7 +250,7 @@ function Valance({ w, h }: { w: number; h: number }) {
   );
 }
 
-/** A gold tassel hanging from (0, 0), `size` long. */
+/** A tassel of the trim hanging from (0, 0), `size` long. */
 function Tassel({ size: s }: { size: number }) {
   const strands = [-0.11, -0.055, 0, 0.055, 0.11];
   return (
@@ -218,7 +260,7 @@ function Tassel({ size: s }: { size: number }) {
       <rect x={-s * 0.08} y={s * 0.38} width={s * 0.16} height={s * 0.07} rx={s * 0.02} fill="url(#ug-gold-side)" />
       <path d={`M${-s * 0.07} ${s * 0.45}L${-s * 0.17} ${s * 0.96}Q0 ${s * 1.03} ${s * 0.17} ${s * 0.96}L${s * 0.07} ${s * 0.45}Z`} fill="url(#ug-gold-side)" />
       {strands.map((x) => (
-        <path key={x} d={`M${x * s * 0.6} ${s * 0.48}L${x * s * 1.45} ${s * 0.97}`} stroke={GOLD_DARK} strokeOpacity="0.55" strokeWidth={Math.max(0.8, s * 0.018)} />
+        <path key={x} d={`M${x * s * 0.6} ${s * 0.48}L${x * s * 1.45} ${s * 0.97}`} style={{ stroke: TRIM_DARK }} strokeOpacity="0.55" strokeWidth={Math.max(0.8, s * 0.018)} />
       ))}
     </>
   );

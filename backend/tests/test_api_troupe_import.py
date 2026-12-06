@@ -524,6 +524,40 @@ def test_a_file_that_cant_be_read_is_listed_and_the_rest_come_in(
     assert "outside its folder" in response.json()["detail"]
 
 
+def test_a_file_with_a_nul_in_its_text_is_listed_and_the_rest_come_in(
+    troupe: Troupe, other: str
+) -> None:
+    """PostgreSQL text can't hold the NUL character, so a file with one is refused as a
+    JSON body with one is (#1334)."""
+    npc(troupe, "Lucien")
+    npc(troupe, "Marguerite")
+
+    def change(name: str, document: dict[str, Any]) -> None:
+        if document["character"]["name"] == "Marguerite":
+            document["character"]["name"] = "Margue\u0000rite"
+
+    content = rezip(troupe_zip(troupe), change)
+    found = review(troupe.storyteller, other, content)
+
+    assert [e["problem"] for e in found["entries"] if e["outcome"] == "cannot"] == [
+        "That file holds the NUL character (U+0000), which Horatio can't store."
+    ]
+    assert [e["outcome"] for e in found["entries"] if e["name"] == "Lucien"] == ["new"]
+    done = run(troupe.storyteller, other, content)
+    assert done.status_code == 201, done.text
+    assert ("Lucien", "npc") in characters_of(troupe.storyteller, other)
+
+    # What staff chose is the form's text, as JSON: a NUL in it is refused.
+    response = post(
+        troupe.storyteller,
+        f"/troupes/{other}/character-imports/review",
+        content,
+        decisions={"npcs/Lucien.horatio-character.json": {"carried_reason": "Kept\u0000"}},
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Text can't contain the NUL character (U+0000)."}
+
+
 # --- a player's .zip ----------------------------------------------------------------------
 
 
