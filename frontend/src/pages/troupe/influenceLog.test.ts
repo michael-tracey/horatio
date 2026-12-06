@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { datesFor } from "../../dates";
-import { logQuery, NO_FILTERS, nextDay, sourceText, whoText } from "./influenceLog";
+import { influenceLogCrumbs, logQuery, NO_FILTERS, nextDay, sourceText, whoText } from "./influenceLog";
 
 const dates = datesFor({ time_zone: "America/New_York", date_format: "day_month", clock: "12" });
 
@@ -32,5 +32,11 @@ describe("the influence log page", () => {
     expect(sourceText({ source: "downtime", cycle_name: "November", reference: null })).toBe("Downtime: November");
     expect(sourceText({ source: "import", cycle_name: null, reference: "E334" })).toBe("Imported (E334)");
     expect(sourceText({ source: "hand", cycle_name: null, reference: null })).toBe("By hand");
+  });
+});
+
+describe("the trail to the Influence log (#1344)", () => {
+  it("leads back to the troupe, then the log, from its effects and charts", () => {
+    expect(influenceLogCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Influence log", to: "/troupes/t1/influence-log" }]);
   });
 });

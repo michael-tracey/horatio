@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { askedLine, teachingText } from "./approvals";
+import { troupeCrumbs } from "../../components/Breadcrumb";
+import { approvalsCrumbs, askedLine, teachingText } from "./approvals";
 
 const now = Date.parse("2026-10-31T12:00:00Z");
 
@@ -30,5 +31,12 @@ describe("teachingText", () => {
     expect(teachingText({ teacher: "Old Mother Grey", in_troupe: false, actions: 1, willpower: 0, games: 0, status: "not_needed" })).toBe(
       "Taught by Old Mother Grey, an NPC named by the player. Learning takes 1 downtime action, owed when approved.",
     );
+  });
+});
+
+describe("the trail to Approvals (#1344)", () => {
+  it("leads back to the troupe, then Approvals, built on the troupe's trail", () => {
+    expect(approvalsCrumbs("t1", "The Night Court")).toEqual([...troupeCrumbs("t1", "The Night Court"), { label: "Approvals", to: "/troupes/t1/approvals" }]);
+    expect(approvalsCrumbs("t1", undefined)[0]).toEqual({ label: "Troupe", to: "/troupes/t1" });
   });
 });

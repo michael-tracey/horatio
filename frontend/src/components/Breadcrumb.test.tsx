@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { rosterLevelCrumbs } from "../pages/troupe/roster";
-import { atGameCrumbs, Breadcrumb } from "./Breadcrumb";
+import { atGameCrumbs, Breadcrumb, SubPageTrail, tabCrumbs, troupeCrumbs } from "./Breadcrumb";
 
 afterEach(cleanup);
 
@@ -59,5 +59,35 @@ describe("Breadcrumb", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("link", { name: "Troupe" }).getAttribute("href")).toBe("/troupes/t1");
+  });
+});
+
+describe("a tab's sub-pages (#1344)", () => {
+  it("lead back to the troupe, then the tab, built on the troupe's trail", () => {
+    expect(tabCrumbs("t1", "The Night Court", "Bonds", "bonds")).toEqual([...troupeCrumbs("t1", "The Night Court"), { label: "Bonds", to: "/troupes/t1/bonds" }]);
+  });
+
+  const trailAt = (at: string) => {
+    render(
+      <MemoryRouter initialEntries={[at]}>
+        <SubPageTrail crumbs={tabCrumbs("t1", "The Night Court", "Bonds", "bonds")} />
+      </MemoryRouter>,
+    );
+    return screen.queryByRole("navigation", { name: "Breadcrumb" });
+  };
+
+  it("show the trail below the tab's own address, the chip going back to the tab", () => {
+    const nav = within(trailAt("/troupes/t1/bonds/web")!);
+    expect(within(nav.getByRole("list")).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["The Night Court", "/troupes/t1"],
+      ["Bonds", "/troupes/t1/bonds"],
+    ]);
+    expect(nav.getByRole("link", { name: "← Bonds" }).getAttribute("href")).toBe("/troupes/t1/bonds");
+  });
+
+  it("show none on the tab's landing page, where it opens, with or without a closing slash", () => {
+    expect(trailAt("/troupes/t1/bonds")).toBeNull();
+    cleanup();
+    expect(trailAt("/troupes/t1/bonds/")).toBeNull();
   });
 });

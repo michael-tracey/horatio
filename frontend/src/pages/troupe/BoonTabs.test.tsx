@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import { BoonTabs, partTo, type BoonPart } from "./BoonTabs";
+import { boonsCrumbs, BoonTabs, partTo, type BoonPart } from "./BoonTabs";
 
 afterEach(cleanup);
 
@@ -49,5 +49,11 @@ describe("BoonTabs (#982)", () => {
     expect(partTo(base, queue, "review")).toBe(base);
     expect(tabsAt(base, { parts: queue })).toEqual([`To review ${base}`, `Standings ${base}/standings`, `Statistics ${base}/statistics`]);
     expect(tabsAt(base, { parts: ["review"], waiting: 2 })).toBeNull();
+  });
+});
+
+describe("the trail to Boons (#1344)", () => {
+  it("leads back to the troupe, then Boons, from its parts after the ledger", () => {
+    expect(boonsCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Boons", to: base }]);
   });
 });
