@@ -6,14 +6,13 @@ import { Segmented } from "../../components/Segmented";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Button, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { THROW_PANEL, THEMES, type Theme } from "../../theme";
+import { THEME_NAMES, THROW_PANEL, THEMES, type Theme } from "../../theme";
 import { ThrowFace, troupeImages } from "../play/throwImages";
 import { THROW_NAMES, THROWS, type Throw } from "../play/throws";
 import { SETTINGS } from "./settingsIndex";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
-const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth" };
 
 export function throwImagesKey(troupeId: string) {
   return ["throw-images", troupeId];

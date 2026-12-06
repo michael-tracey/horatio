@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { Preferences } from "../../api/types";
-import { drawCurtains } from "../../components/Curtains";
 import { Segmented } from "../../components/Segmented";
 import { SettingCard } from "../../components/SettingCard";
 import { SettingRow } from "../../components/SettingRow";
@@ -13,9 +12,11 @@ import { deviceZone, useDates } from "../../dates";
 import { usePreferences } from "../../hooks";
 import { useOnline } from "../../offline/connection";
 import { tapsWaiting } from "../../offline/keep";
+import type { Theme } from "../../theme";
 import { openingChoices, TABS } from "../play/tabs";
 import { loadFlipping, saveFlipping } from "../play/flip";
 import { saveAwake } from "../play/wakeLock";
+import { useChooseTheme } from "./chooseTheme";
 import { Choice, PreferenceCards, useSaveSetting } from "./PreferenceControls";
 import { ThrowPictures } from "./ThrowPictures";
 
@@ -44,16 +45,16 @@ function OpeningTab() {
 }
 
 /**
- * Dark, light or Ultra goth. Horatio is only ever dark: choosing light lets the
- * sun rise on whoever is at the screen, who is signed out as they turn to ash
- * (Sunrise). Ultra goth, deep red on matte black, is kept on the account (#635):
- * velvet curtains close, it is saved behind them, and they open on it. Back to
- * Dark is a plain switch.
+ * Dark, light, or one of the other themes. Horatio is only ever dark: choosing light
+ * lets the sun rise on whoever is at the screen, who is signed out as they turn to
+ * ash (Sunrise). The themes (theme.ts), Dark and Ultra goth (#635), are kept on the
+ * account, and every change between them goes through chooseTheme: velvet curtains
+ * close, it is saved behind them, and they open on it (#1337).
  */
 function Theme() {
   // A person's settings kept on this device before there were themes have none.
   const theme = usePreferences().theme ?? "dark";
-  const save = useSaveSetting();
+  const choose = useChooseTheme();
   const toast = useToast();
   const online = useOnline();
   const dawn = () => {
@@ -62,18 +63,8 @@ function Theme() {
     else if (!online) toast({ message: "Light mode needs a connection." });
     else startSunrise();
   };
-  const goth = () => {
-    if (theme === "ultragoth") return;
-    // Saving needs the server: offline, the curtains would open on Dark again.
-    if (!online) toast({ message: "Changing the theme needs a connection." });
-    else drawCurtains(() => save({ theme: "ultragoth" }, "Theme: Ultra goth"));
-  };
-  const dark = () => {
-    if (theme !== "dark") save({ theme: "dark" }, "Theme: Dark");
-  };
-  const choose = { dark, light: dawn, ultragoth: goth };
   return (
-    <Segmented<keyof typeof choose>
+    <Segmented<Theme | "light">
       label="Theme"
       value={theme}
       options={[
@@ -82,7 +73,7 @@ function Theme() {
         { value: "light", label: "Light" },
         { value: "ultragoth", label: "Ultra goth" },
       ]}
-      onChange={(value) => choose[value]()}
+      onChange={(value) => (value === "light" ? dawn() : choose(value))}
     />
   );
 }
