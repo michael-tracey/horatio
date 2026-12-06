@@ -7714,6 +7714,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preferences/sunrise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Met The Sun
+         * @description Choosing light mode: the sun rises, and they turn to ash, signed out
+         *     (components/Sunrise.tsx). Logged at info, at most once a minute at an account.
+         */
+        post: operations["met_the_sun_api_preferences_sunrise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -55982,6 +56003,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EmailHelp"];
                 };
+            };
+        };
+    };
+    met_the_sun_api_preferences_sunrise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

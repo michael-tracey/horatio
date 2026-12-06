@@ -822,6 +822,8 @@ MESSAGES: dict[str, str] = {
     "account.two_step_email_failed.recovery_code": "Horatio could not email {member} that a"
     " recovery code was used to sign in as them: {error}",
     "account.signed_out": "{actor} signed out.",
+    # Light mode's sunrise (#1340), named as they were then.
+    "account.met_the_sun": "{member} tried light mode and met the sun.",
     "account.session_ended": "{actor} signed out their sign-in on {device}.",
     "account.other_sessions_ended": "{actor} signed out everywhere else, ending {ended}.",
     "account.sign_in_failed": "Someone failed to sign in as {member}: wrong password.",
