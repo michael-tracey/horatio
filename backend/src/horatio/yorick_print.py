@@ -27,6 +27,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote
 
+from horatio.nul_text import without_nul
+
 # The page (one of Yorick's single-page app's pages) holding the printed sheets.
 PRINT_PAGE = "troupe-print-characters-all"
 # Each printed sheet starts a new page when printed.
@@ -345,8 +347,12 @@ def in_clan_of(extended_text: str) -> list[str]:
 
 
 def read_page(text: str) -> list[PrintedCharacter]:
-    """Every character printed on the page, in the page's order."""
-    root = parse_html(text)
+    """Every character printed on the page, in the page's order.
+
+    A NUL character in it is left out, as a browser leaves it out of the page's text:
+    the page is the browser's saved copy, not anything typed, and PostgreSQL text
+    can't hold one (#1334)."""
+    root = parse_html(without_nul(text))
     page = root.find(id=PRINT_PAGE)
     if page is None:
         raise CannotRead("This is not Yorick's Print Characters page: it has no printed sheets.")

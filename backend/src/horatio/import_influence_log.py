@@ -60,6 +60,7 @@ from horatio.models import (
     Troupe,
     TroupeMembership,
 )
+from horatio.nul_text import without_nul
 
 TABS: dict[InfluenceType, str] = {"elite": "Elite Infl.", "underworld": "UW Infl."}
 DEFAULT_TIMEZONE = "America/New_York"  # LotsLarp's
@@ -97,6 +98,12 @@ class Row:
         return " ".join(str(value).split())
 
 
+def clean(value: Cell) -> Cell:
+    """A cell without any NUL character: a CSV download may hold one, nobody sees it,
+    and PostgreSQL text can't hold it (#1334)."""
+    return without_nul(value) if isinstance(value, str) else value
+
+
 def rows_of(name: str, table: Iterable[Sequence[Cell]]) -> list[Row]:
     """The rows under the tab's heading row, which names at least Date, Character
     and Action."""
@@ -110,7 +117,7 @@ def rows_of(name: str, table: Iterable[Sequence[Cell]]) -> list[Row]:
             elif number >= 10:
                 break
             continue
-        cells = {h: v for h, v in zip(headings, values, strict=False) if h}
+        cells = {h: clean(v) for h, v in zip(headings, values, strict=False) if h}
         rows.append(Row(number, cells))
     if headings is None:
         raise CannotImport(f"The {name} tab has no heading row with Date, Character and Action.")
