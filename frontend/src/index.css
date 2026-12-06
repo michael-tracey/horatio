@@ -95,10 +95,11 @@ html[data-theme="goblet"] {
   --curtain-sheen: #b07a4c;
   --curtain-trim: #e0a94e;
 }
-/* Goblet's sheets: every panel (bg-dusk or bg-ash, at any opacity, not as it is
-   pointed at), and everything on it, takes the parchment's colours, in a layer
-   under the utilities so a panel's own text colour still wins. The header isn't
-   a sheet: it is the desk's. Night on a sheet is a well, such as a field, a
+/* Goblet's sheets: every panel (bg-dusk, at any opacity, not as it is pointed
+   at), and everything on it, takes the parchment's colours, in a layer under the
+   utilities so a panel's own text colour still wins. The header isn't a sheet:
+   it is the desk's. Ash isn't a panel: on the desk it is the desk's own, such as
+   the chosen tab of a row of them, or a tint as it is pointed at. Night on a sheet is a well, such as a field, a
    paler parchment; dusk the sheet; ash a deeper one, for lines and fills. The
    ink is a dark sepia, the blood's red, deep enough to read on parchment, is in
    gold's place, and the flames' orange lights what is selected. By
@@ -107,7 +108,7 @@ html[data-theme="goblet"] {
    / 4.5; line 3.5 on night, 3.1 on dusk; a box filled with blood 3.4 on night,
    3.0 on dusk. */
 @layer base {
-  html[data-theme="goblet"] :is([class^="bg-dusk"], [class*=" bg-dusk"], [class^="bg-ash"], [class*=" bg-ash"]):not(header) {
+  html[data-theme="goblet"] :is(.bg-dusk, [class^="bg-dusk/"], [class*=" bg-dusk/"]):not(header) {
     --color-night: #e3cda7;
     --color-dusk: #d9c19a;
     --color-ash: #cbb086;

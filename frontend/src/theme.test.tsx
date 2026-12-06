@@ -134,7 +134,7 @@ function palette(tokens: RegExp, hover: RegExp): Record<string, string> {
  * own, over the desk's (its blood is the desk's).
  */
 function sheets(desk: Record<string, string>): Record<string, string> {
-  const block = /html\[data-theme="goblet"\] :is\(\[class[^{]*\{([^}]*)\}/.exec(CSS)![1]!;
+  const block = /html\[data-theme="goblet"\] :is\(\.bg-dusk[^{]*\{([^}]*)\}/.exec(CSS)![1]!;
   const own = Object.fromEntries([...block.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
   return { ...desk, ...own };
 }

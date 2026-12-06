@@ -1001,7 +1001,11 @@ test("Goblet: parchment sheets on a sepia desk by candlelight, picked behind the
       seen.splashAtLoad = logo ? getComputedStyle(logo).backgroundImage : "";
     });
   });
-  const atLoad = () => page.evaluate(() => window as unknown as { themeAtLoad: string | null; splashAtLoad: string }).then((w) => ({ theme: w.themeAtLoad, splash: w.splashAtLoad }));
+  const atLoad = () =>
+    page.evaluate(() => {
+      const seen = window as unknown as { themeAtLoad: string | null; splashAtLoad: string };
+      return { theme: seen.themeAtLoad, splash: seen.splashAtLoad };
+    });
   await page.goto("/account/preferences");
   const theme = page.getByRole("radiogroup", { name: "Theme" });
   const html = page.locator("html");
@@ -1035,6 +1039,16 @@ test("Goblet: parchment sheets on a sepia desk by candlelight, picked behind the
     return { ground, ink, mist, button };
   });
   expect(colours).toEqual({ ground: "rgb(217, 193, 154)", ink: "rgb(36, 22, 11)", mist: "rgb(86, 62, 40)", button: "rgb(251, 242, 224)" });
+  // Ash on the desk is the desk's, not a sheet: the chosen tab of a row of them keeps the candles' gold.
+  const chosenTab = await page.evaluate(() => {
+    const tab = document.createElement("span");
+    tab.className = "rounded bg-ash px-2 text-gold";
+    document.body.append(tab);
+    const seen = [getComputedStyle(tab).backgroundColor, getComputedStyle(tab).color];
+    tab.remove();
+    return seen;
+  });
+  expect(chosenTab).toEqual(["rgb(70, 50, 31)", "rgb(234, 166, 82)"]);
   // The candle's light flickers on the page, behind everything.
   expect(await candle()).toBe("candlelight");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").zIndex)).toBe("-1");
@@ -1047,6 +1061,13 @@ test("Goblet: parchment sheets on a sepia desk by candlelight, picked behind the
   await page.locator("header").getByRole("link", { name: "Horatio", exact: true }).hover();
   await expect(mark).toHaveAttribute("data-mark", "lit");
   await page.screenshot(shots("goblet-settings"));
+  // On a phone, the menu drops from the desk's header as a sheet.
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) {
+    await menu.click();
+    await page.screenshot({ ...shots("goblet-menu"), fullPage: false });
+    await menu.click();
+  }
 
   // Kept on the account, and on the device: set before the app starts, the loading screen's logo with it.
   await page.reload();
