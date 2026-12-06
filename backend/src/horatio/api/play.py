@@ -486,10 +486,11 @@ class PlayView(BaseModel):
     npc_form: Literal["sheeted", "stock"] | None = None
     # A Stock NPC's stat block, with its kind's rules; None for anyone else.
     stock: StockNpcOut | None = None
-    # What a Stock NPC carries, each item with what it does (#1043), for its Scene
-    # card and Play View: kept with the Play View, so a scene kept on a phone has
-    # them with no signal. Its test pool stays rating × 2 whatever it holds. Empty
-    # for anyone else, whose items are the Equipment tab's.
+    # What an NPC carries, each item with what it does, for its Scene card: a Stock
+    # NPC's (#1043), for its Play View too, and a sheeted NPC's (#1326). Kept with the
+    # Play View, so a scene kept on a phone has them with no signal. A Stock NPC's test
+    # pool stays rating × 2 whatever it holds. Empty for a PC, whose items are the
+    # Equipment tab's.
     stock_items: list[EquipmentItemOut] = []
     # A group of Stock NPCs' members (issue #1056), each with its own health and
     # resource, which its `health` and `blood` are not; empty for anyone else, and
@@ -979,9 +980,9 @@ def summons_out(limits: play.Limits, state: Mapping[str, Any]) -> list[SummonOut
 
 
 def stock_items(db: Session, character: Character) -> list[EquipmentItemOut]:
-    """A Stock NPC's items, weapons and the rest alike, as a printed sheet has them:
-    no staff note, and no changes from here."""
-    if character.npc_form != "stock":
+    """An NPC's items, Stock or sheeted, weapons and the rest alike, as a printed
+    sheet has them: no staff note, and no changes from here."""
+    if character.kind != "npc":
         return []
     reader = Reader(db, None)
     return [reader.item(item, character) for item in equipment.items_of(db, character)]

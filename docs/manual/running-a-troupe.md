@@ -262,11 +262,11 @@ A sheeted NPC's tabs are **Build** (the quick build), **Sheet**, **Status & Titl
 
 A Stock NPC's page shows its **Stat block** worked out from its kind and rating, and a rules card for its kind. Change its name, kind or rating, add up to as many **Specialisations** as its rating, and keep **Notes**; each change saves as you make it. **Make this a full sheet…** turns it into a sheeted NPC. That cannot be undone.
 
-Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same.
+Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same, and the card [works out the pool](#scenes) to use each item.
 
 #### A group of Stock NPCs
 
-A Stock NPC can stand for a group of identical ones: set **How many** on New NPC or on its page, up to 20. They share the one stat block, and each member has its own health levels and its kind's resource. In a scene and in its Play View the group is one card, with a row for each member: tap its damage, healing and resource there. A member with every health level marked is struck off, out of the fight (MET: VTM p. 490), and the card says how many are still standing. **Strike off** on a member's row takes it out of the fight with levels left, when it flees, surrenders or is otherwise gone, and **Bring back** returns it; both go in the log, and work offline like any tap. **Reset** brings every member back.
+A Stock NPC can stand for a group of identical ones: set **How many** on New NPC or on its page, up to 20. They share the one stat block, and each member has its own health levels and its kind's resource. In a scene and in its Play View the group is one card, with a block for each member: tap its damage, healing and resource there. A member with every health level marked is struck off, out of the fight (MET: VTM p. 490), and the card says how many are still standing. **Strike off** on a member's block takes it out of the fight with levels left, when it flees, surrenders or is otherwise gone, and **Bring back** returns it; both go in the log, and work offline like any tap. **Reset** brings every member back.
 
 In a group, **Who carries what** on its Equipment card gives each item to one member or leaves it with the whole group; the card in play lists each member's under that member. A troupe's export with equipment keeps who carries what. The book has no rule for groups: each member is simply a Stock NPC, like the Blood Brother who is one of four with an identical sheet (p. 504). A Blood Brothers' gestalt (p. 504) is a different thing, one Stock NPC rated for all of them. A group can't be made a full sheet: set **How many** to 1 first.
 
@@ -1384,7 +1384,19 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 
 ### Scenes
 
-**Game night › Scenes** (or **Open the scenes** on the At game tab) puts several characters on one page, side by side, to run a scene: tap Blood, Willpower, health and Beast traits for each, with Undo and the log. Stock NPCs show their pool and resource to tap, and what they carry; a group of them shows a row for each member.
+**Game night › Scenes** (or **Open the scenes** on the At game tab) puts several characters on one page, side by side, to run a scene: tap Blood, Willpower, health and Beast traits for each, with Undo and the log. Each card shows its initiative, its best attacks and its defences at a glance, with **Pools** and **Powers** to open. **Sort by initiative** puts the cards in turn order: highest first, a tie going to the higher Mental, then Physical, then Social (MET: VTM p. 276). This device remembers the choice.
+
+![A scene sorted by initiative: a player's character, a group of three Stock NPCs with its powers open and a cleaver with its attack, and a Stock informant.](images/running-a-troupe/scene.png)
+
+A Stock NPC's card shows:
+
+- **Initiative**: its test pool, twice its rating. The book gives Stock NPCs no initiative, so this is the troupe's ruling, and its Physical, Social and Mental count as its test pool too. With no attribute focuses, it loses a tie to a character with a focus in the attribute their initiative comes from.
+- **Test pool** in most challenges, and **Specialised**: the pool for each skill it specialises in, such as Brawl 9.
+- **Powers**, to open: each discipline, path or numina with its dots and what each dot gives, and the single powers its kind gives it. They're there to read, not to switch on. It gets none of its powers' focus effects. One with Celerity acts in Celerity rounds as usual.
+- Its resource and health levels to tap, and what it carries. A [group](#a-group-of-stock-npcs) shows a block for each member, headed by its name, with its health, resource and items.
+- Under each item, the pool to use it. A weapon shows its attack: the test pool, or the specialised pool for its skill, plus what the weapon's qualities add, such as **Attack Melee 6 (11 for an exceptional success with it)**. Other gear shows the pool it changes, such as **+2 Dodge, against firearms**. The book doesn't say how a weapon adds to a Stock NPC's pool, so Horatio adds it as it does for a sheeted character.
+
+A sheeted NPC's card lists what it carries the same way, each weapon's attack counted with that weapon in hand and the rest of what it has equipped.
 
 - A line at the top of the Scenes page and of each scene leads back: the troupe, its **At game** tab, then **Scenes**.
 - Make a scene with **Name of a new scene**, then find characters and NPCs by name to put them in it.

@@ -136,6 +136,9 @@ class EquipmentItemOut(BaseModel):
     facts: EquipmentFactsOut
     # What its qualities do to the holder's test pools while it is equipped.
     modifiers: list[EquipmentModifierOut]
+    # The attacks it makes, as the Pools tab keys them (MET: VTM p. 279): "attack:Melee",
+    # and "attack:Athletics" too for one thrown or a bow. Empty for gear (#1326).
+    attacks: list[str] = []
     status: Status
     # The troupe that gave it, who gave it and when. For a Vampiric Text moved from
     # the sheet (from_sheet), the holder's home troupe then, if it had one, and
@@ -434,6 +437,7 @@ class Reader:
             staff_note=item.staff_note if manages else None,
             facts=facts_out(found.facts),
             modifiers=[modifier_out(m) for m in equipment.item_modifiers(rules, item)],
+            attacks=[a.removeprefix("pool:") for a in equipment.weapon_attacks(rules, item)],
             status=item.status,  # type: ignore[arg-type]  # checked by the database
             troupe_id=item.troupe_id,
             troupe_name=self.troupe(item.troupe_id).name if item.troupe_id else None,

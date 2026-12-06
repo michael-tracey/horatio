@@ -1,7 +1,8 @@
 """Stock NPCs carry equipment (issue #1043): their home troupe's staff give them
 items, take them back and move them to other characters, as for any NPC; a player
 can't. A Stock NPC has no traits for an item to act on, so its test pool (rating
-× 2, MET: VTM p. 490) stays as it is, and its Play View lists what it carries."""
+× 2, MET: VTM p. 490) stays as it is, and its Play View lists what it carries, as a
+sheeted NPC's does for its Scene card (#1326)."""
 
 import uuid
 from collections.abc import Callable
@@ -12,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from tests.api_helpers import Troupe
 from tests.test_api_downtimes import member_character
-from tests.test_api_equipment_passing import discard, equipment_of, give_to, history, names
+from tests.test_api_equipment_passing import discard, equipment_of, give_to, history, names, npc
 from tests.test_api_play import send, tap, view
 from tests.test_api_play_stock import stock_npc
 from tests.test_api_renames import character_log
@@ -113,10 +114,18 @@ def test_its_play_view_lists_what_it_carries_and_its_pool_stays(troupe: Troupe) 
     ]
     # Kept on phones with the Play View: no staff note.
     assert carried["Silver Dagger"]["staff_note"] is None
-    # A sheeted character's items are its Equipment tab's, not here.
+    # Each weapon says the attacks it makes, for its Scene card (#1326); gear makes none.
+    assert carried["Silver Dagger"]["attacks"] == ["attack:Melee"]
+    assert carried["Hunting rifle"]["attacks"] == ["attack:Firearms"]
+    # A PC's items are its Equipment tab's, not here.
     agnes = member_character(troupe, troupe.player, "Agnes")
     given(troupe, agnes, **DAGGER)
     assert view(troupe.player, agnes)["stock_items"] == []
+    # A sheeted NPC's are, for its Scene card (#1326).
+    sheeted = npc(troupe, "Odile")
+    given(troupe, sheeted, **RIFLE)
+    held = view(troupe.storyteller, sheeted)["stock_items"]
+    assert [i["name"] for i in held] == ["Hunting rifle"]
 
 
 def test_a_stock_npc_discards_an_item_from_its_play_view_with_undo(troupe: Troupe) -> None:
