@@ -4,6 +4,7 @@ import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
 import { listed } from "./botPermissions";
+import { page } from "../../navigate";
 
 /**
  * What the Horatio bot lacks on the connected server of all that adding it asks for
@@ -14,7 +15,7 @@ import { listed } from "./botPermissions";
 export function UpdateBotPermissions({ troupeId, lacks, canEdit }: { troupeId: string; lacks: string[] | null | undefined; canEdit: boolean }) {
   const update = useAction(async () => {
     const { url } = await unwrap(api.POST("/api/troupes/{troupe_id}/discord/invite", { params: { path: { troupe_id: troupeId } } }));
-    window.location.assign(url);
+    page.load(url);
   });
   if (!lacks?.length) return null;
   return (
