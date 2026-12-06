@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { api, ApiError, unwrap } from "../api/client";
+import { HeadingName } from "../components/HeadingName";
 import { LinkButton } from "../components/LinkButton";
 import { Loading, PageTitle, SessionCheckFailed } from "../components/ui";
 import { useMe } from "../hooks";
@@ -101,7 +102,7 @@ export function PublicTroupePage() {
           )
         }
       >
-        {p.name}
+        <HeadingName short={p.abbreviation}>{p.name}</HeadingName>
       </PageTitle>
       <TroupeProfileView profile={p} signedIn={signedIn} />
       {p.public && (
