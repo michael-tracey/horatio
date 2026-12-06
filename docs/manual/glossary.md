@@ -120,7 +120,7 @@ Adding or removing a merit or flaw once a character has a home troupe. The playe
 
 ## Narrator
 
-A member of a troupe's [staff](#staff) who can do whatever a player there can, and also answer downtime actions given to them. A narrator never sees character sheets.
+A member of a troupe's [staff](#staff) who can do whatever a player there can, and also answer downtime actions given to them. A narrator never sees character sheets, but for the [NPCs](#npc) a storyteller assigns them to play.
 
 ## Notification
 
@@ -128,7 +128,7 @@ Something in your bell. A task is work waiting on you, and goes once it's done; 
 
 ## NPC
 
-A character the troupe's storytellers or assistant storytellers make and keep for the troupe. It needs no approval and takes no part in downtimes.
+A character the troupe's storytellers or assistant storytellers make and keep for the troupe. It needs no approval and takes no part in downtimes. Storytellers can assign one to a narrator or a player to view and play; it stays the troupe's ([Assigning an NPC to play](running-a-troupe.md#assigning-an-npc-to-play)).
 
 ## Play View
 
