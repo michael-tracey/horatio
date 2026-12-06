@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { datesFor, deviceZone, type DateSettings } from "./dates";
 
 const newYork: DateSettings = { time_zone: "America/New_York", date_format: "day_month", clock: "12" };
@@ -29,13 +29,20 @@ describe("dates", () => {
   });
 
   describe("with no zone chosen", () => {
-    const before = process.env.TZ;
+    // The device's zone is the one Intl reports, so the test has Intl report Tokyo.
+    // Setting process.env.TZ instead changed the zone of the whole test worker: Node
+    // re-reads the zone file from disk and V8 and ICU drop what they keep, all on the
+    // test's thread, and once that stalled this test past its 5 s in CI (#1328). Nor
+    // could it put an unset TZ back: it left the string "undefined".
     afterEach(() => {
-      process.env.TZ = before;
+      vi.restoreAllMocks();
     });
 
     it("follows the device's", () => {
-      process.env.TZ = "Asia/Tokyo";
+      const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+      vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+        return { ...resolvedOptions.call(this), timeZone: "Asia/Tokyo" };
+      });
       expect(deviceZone()).toBe("Asia/Tokyo");
       const device = datesFor({ ...newYork, time_zone: null });
       expect(device.zone).toBe("Asia/Tokyo");
