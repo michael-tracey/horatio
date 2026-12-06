@@ -5,6 +5,7 @@ import type { RosterEntry } from "../../api/types";
 import { ActionMenu, MenuGroup, MenuItem, MenuLink } from "../../components/ActionMenu";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
+import { AssignNpc } from "./NpcAssignments";
 import { useToast } from "../../components/Toast";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
 import { useAction } from "../../hooks";
@@ -40,6 +41,7 @@ const LABELS: Record<Exclude<StaffAction, "listing">, string> = {
   equipment: "Give equipment…",
   status: "Status…",
   titles: "Titles…",
+  assign: "Assign to someone…",
   give: "Give to a player…",
   claim: "Claim link…",
   npc: "Make an NPC…",
@@ -109,6 +111,9 @@ export function StaffActions({ troupeId, entry, staffing }: { troupeId: string; 
       </Dialog>
       <Dialog title={`${name}'s titles`} open={open === "titles"} onClose={close} phoneFull>
         <Titles troupeId={troupeId} entry={entry} />
+      </Dialog>
+      <Dialog title={`Assign ${name}`} open={open === "assign"} onClose={close} phoneFull>
+        {open === "assign" && <AssignNpc troupeId={troupeId} npcId={entry.character_id} npcName={name} holding={entry.assigned_to.map((a) => a.user_id)} onDone={close} />}
       </Dialog>
       <Dialog title={`Give ${name} to a player`} open={open === "give"} onClose={close} phoneFull>
         <GiveToPlayer npcId={entry.character_id} npcName={name} troupeId={troupeId} onDone={close} />

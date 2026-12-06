@@ -12,7 +12,7 @@ from horatio.api.downtimes import staff_troupe
 from horatio.api.sheets import SheetOut, players_character, sheet_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
-from horatio.permissions import TroupeAction, visible_character
+from horatio.permissions import TroupeAction, playable_character
 from horatio.rules import languages as language_rules
 from horatio.rules.store import read_troupe_rules
 
@@ -62,7 +62,9 @@ class DetailChange(BaseModel):
 
 @router.get("/characters/{character_id}/specializations")
 def character_kinds(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[KindOut]:
-    character = visible_character(db, user, character_id)
+    """The specializations on the character's sheet, for whoever reads it: the person an
+    NPC is assigned to as well (#1341)."""
+    character = playable_character(db, user, character_id)
     return [
         KindOut(
             category=k.category,

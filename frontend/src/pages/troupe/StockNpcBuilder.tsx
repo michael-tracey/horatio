@@ -12,7 +12,9 @@ import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
 import { TitlesCard } from "../character/StatusTitlesTab";
 import { type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
+import { NpcAssignmentsCard } from "./NpcAssignments";
 import { rosterLevelCrumbs } from "./roster";
+import { useStaffing } from "./StaffActions";
 import { allowedPowers, expandPower, GROUP_MAX, INFERNAL_INVESTMENT } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
 
@@ -52,6 +54,7 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
   return (
     <div className="flex flex-col gap-4">
       {back}
+      <StockAssignments troupeId={troupeId} npcId={character.data.id} npcName={character.data.name} active={character.data.status === "active"} />
       <Builder
         key={stock.data.character_id}
         stock={stock.data}
@@ -65,6 +68,12 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
       />
     </div>
   );
+}
+
+/** Who the Stock NPC is assigned to, and for storytellers Assign… (#1341). */
+function StockAssignments({ troupeId, npcId, npcName, active }: { troupeId: string; npcId: string; npcName: string; active: boolean }) {
+  const staffing = useStaffing(troupeId);
+  return <NpcAssignmentsCard troupeId={troupeId} npcId={npcId} npcName={npcName} canAssign={active && staffing.storyteller && !staffing.archived} />;
 }
 
 function Builder({

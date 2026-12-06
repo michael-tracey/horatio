@@ -21,6 +21,7 @@ const entry = (over: Partial<RosterEntry>): RosterEntry => ({
   stock_rating: null,
   on_whos_who: false,
   claim_expires_at: null,
+  assigned_to: [],
   retired: false,
   titles: [],
   out_of_sect_titles: [],

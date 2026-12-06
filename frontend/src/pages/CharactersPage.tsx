@@ -18,6 +18,7 @@ import { splatsFor, useSplats } from "./character/splats";
 import { roleLabel } from "./troupe/roles";
 import { useWaiting, WaitingList } from "./troupe/WaitingList";
 import { waitingTotal } from "./troupe/waiting";
+import { NpcsYouPlay } from "./troupe/NpcAssignments";
 import { useCustodianOn } from "../custodianAccess";
 
 export function CharactersPage() {
@@ -142,6 +143,8 @@ export function CharactersPage() {
             )}
             <ErrorText error={characters.error} />
           </Card>
+          {/* NPCs their troupes assigned them to play (#1341), apart from their own. */}
+          <NpcsYouPlay />
           {!troupesFirst && yourTroupes}
         </div>
         <div id="new-character" className="scroll-mt-4">

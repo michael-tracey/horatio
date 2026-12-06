@@ -20,6 +20,8 @@ import { asksEquipment, columnLabel, columnOf, columns, decode, DEFAULT_FILTER, 
 import { TroupeExport } from "../character/Backup";
 import { NewNpc } from "./NewNpc";
 import { QuickNpcs } from "./QuickNpcs";
+import { Assignees, TakeBackAssignments } from "./NpcAssignments";
+import { assigneesIn, filterAssigned } from "./npcAssignments";
 import { FORM_NAMES, filterNpcs, kindsIn, type NpcFilter, type NpcForm } from "./npcKinds";
 import { ageRank, clanText, movedRosterLink, nextSort, ROSTER_LEVELS, rosterCrumbs, rosterHome, rosterLink, shows, SHOWS, sortRows, type Show, type Sort } from "./roster";
 import { StaffActions, TitlePill, useStaffing } from "./StaffActions";
@@ -51,6 +53,7 @@ export function RosterPage({
   levels = SHOWS,
   settings,
   canEmail = false,
+  assigned = false,
 }: {
   troupeId: string;
   troupeName: string;
@@ -59,6 +62,8 @@ export function RosterPage({
   levels?: Show[];
   settings?: ReactNode;
   canEmail?: boolean;
+  /** For a narrator or player shown only the NPCs assigned to them (#1341). */
+  assigned?: boolean;
 }) {
   const { search, hash } = useLocation();
   const moved = movedRosterLink(troupeId, search);
@@ -67,7 +72,7 @@ export function RosterPage({
     <>
       {!home && <Breadcrumb crumbs={rosterCrumbs(troupeId, troupeName)} className="mb-1" />}
       {settings}
-      <RosterTab troupeId={troupeId} show={show} home={home} levels={levels} canEmail={canEmail} />
+      <RosterTab troupeId={troupeId} show={show} home={home} levels={levels} canEmail={canEmail} assigned={assigned} />
     </>
   );
 }
@@ -79,7 +84,10 @@ export function RosterPage({
  * narrowed by a filter on their sheets (kept in the URL), ticked and printed. With
  * NPCs shown come their kind, form and Stock rating, and the way to make another. Its ⋯
  * exports them as a backup (#567); storytellers (`canEmail`) may add players' emails.
- * It also imports a troupe's export (TroupeImportPage).
+ * It also imports a troupe's export (TroupeImportPage). Among NPCs, staff see who each is
+ * assigned to (#1341), narrow the list to those, and its storytellers assign and take
+ * back. A narrator or player with NPCs assigned to them (`assigned`) sees those alone, in
+ * the same layout, with none of the staff's tools.
  */
 export function RosterTab({
   troupeId,
@@ -87,6 +95,7 @@ export function RosterTab({
   home = false,
   levels = SHOWS,
   canEmail = false,
+  assigned = false,
 }: {
   troupeId: string;
   show: Show;
@@ -94,13 +103,14 @@ export function RosterTab({
   home?: boolean;
   levels?: Show[];
   canEmail?: boolean;
+  assigned?: boolean;
 }) {
   useWidePage();
   const path = { params: { path: { troupe_id: troupeId } } };
   const named = useClanName();
   const roster = useQuery({ queryKey: ["roster", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", path)) });
   const catalogue = useCatalogue("vampire", troupeId);
-  const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)) });
+  const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)), enabled: !assigned });
   const equipment = useEquipmentRules("vampire");
   const [params, setParams] = useSearchParams();
   const filter = decode(params.get("filter"));
@@ -117,11 +127,14 @@ export function RosterTab({
   const setFilter = (group: Group) => setParam("filter", encode(group));
   const withNpcs = show !== "pcs";
   const npcFilter: NpcFilter = { kind: params.get("kind") ?? "", form: (params.get("form") ?? "") as NpcFilter["form"] };
-  const sent = ready(filter);
+  // Their assigned NPCs are never retired, and the sheet filter is staff's.
+  const sent = assigned ? { match: "all" as const, items: [] } : ready(filter);
+  // Among NPCs, staff narrow the list to those assigned to anyone, or to one person (#1341).
+  const assignedFilter = !assigned && show === "npcs" ? (params.get("assigned") ?? "") : "";
   const search = useQuery({
     queryKey: ["roster-search", troupeId, encode(sent)],
     queryFn: () => unwrap(api.POST("/api/troupes/{troupe_id}/characters/search", { ...path, body: sent })),
-    enabled: sent.items.length > 0,
+    enabled: sent.items.length > 0 && !assigned,
     placeholderData: (previous) => previous,
   });
   const [query, setQuery] = useState("");
@@ -131,6 +144,7 @@ export function RosterTab({
   const [printing, setPrinting] = useState(false);
   const [making, setMaking] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [takingBack, setTakingBack] = useState(false);
   const [sort, setSort] = useState<Sort>(null);
   const staffing = useStaffing(troupeId);
   const navigate = useNavigate();
@@ -141,7 +155,7 @@ export function RosterTab({
   // Player characters, NPCs or both; then the NPCs' kind and form; then the sheet filter and the search.
   const inShow = everyone.filter((e) => shows(show, e.kind));
   const npcsInShow = inShow.filter((e) => e.kind === "npc");
-  const byKind = withNpcs ? filterNpcs(inShow, npcFilter) : inShow;
+  const byKind = filterAssigned(withNpcs ? filterNpcs(inShow, npcFilter) : inShow, assignedFilter);
   // Until the filter's first answer, the list stays as it is (but the retired, which
   // the opening filter hides) under a loader, never "No characters match" (#568). A
   // later change of filter keeps the last answer, dimmed, until the next comes.
@@ -217,11 +231,24 @@ export function RosterTab({
   const badges = (ids?: string[]) =>
     window.open(`/print/troupes/${troupeId}/badges${ids ? `?characters=${ids.join(",")}` : ""}`, "_blank", "noopener");
 
+  // Storytellers take back the assignments of the NPCs ticked, several at once (#1341).
+  const tickedAssigned = ticked.filter((e) => e.kind === "npc" && e.assigned_to.length > 0);
+  const assignees = show === "npcs" && !assigned ? assigneesIn(npcsInShow) : [];
+
   return (
     <Card
       title={ROSTER_LEVELS[show].name}
       actions={
+        !assigned && (
         <span className="flex flex-wrap justify-end gap-2">
+          {staffing.storyteller && !staffing.archived && tickedAssigned.length > 0 && (
+            <Button variant="secondary" onClick={() => setTakingBack(true)}>
+              Take back… ({tickedAssigned.length})
+            </Button>
+          )}
+          <Dialog title="Take back assignments" open={takingBack} onClose={() => setTakingBack(false)} phoneFull>
+            {takingBack && <TakeBackAssignments troupeId={troupeId} entries={tickedAssigned} onDone={() => setTakingBack(false)} />}
+          </Dialog>
           {withNpcs && (
             <Button variant={making ? "primary" : "secondary"} aria-expanded={making} onClick={() => setMaking(!making)}>
               New NPC
@@ -238,6 +265,7 @@ export function RosterTab({
             {exporting && <TroupeExport troupeId={troupeId} selected={ticked.filter((e) => e.home || e.kind === "npc").map((e) => e.character_id)} canEmail={canEmail} />}
           </Dialog>
         </span>
+        )
       }
     >
       {withNpcs && making && (
@@ -293,6 +321,17 @@ export function RosterTab({
                 <option value="sheeted">Sheeted only</option>
                 <option value="stock">Stock only</option>
               </Select>
+              {assignees.length > 0 && (
+                <Select aria-label="Show assigned" className="w-auto text-sm" value={assignedFilter} onChange={(e) => setParam("assigned", e.target.value)}>
+                  <option value="">Assigned or not</option>
+                  <option value="any">Assigned to anyone</option>
+                  {assignees.map((a) => (
+                    <option key={a.user_id} value={a.user_id}>
+                      Assigned to @{a.handle}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </>
           )}
         </div>
@@ -305,9 +344,11 @@ export function RosterTab({
             onChange={(e) => setQuery(e.target.value)}
             className="min-w-40 flex-1"
           />
-          <Button variant={building ? "primary" : "secondary"} aria-expanded={building} onClick={() => setBuilding(!building)}>
-            {filterLabel(sent)}
-          </Button>
+          {!assigned && (
+            <Button variant={building ? "primary" : "secondary"} aria-expanded={building} onClick={() => setBuilding(!building)}>
+              {filterLabel(sent)}
+            </Button>
+          )}
         </div>
         {building && catalogue.data && (
           <div className="rounded-md border border-ash p-3">
@@ -323,12 +364,12 @@ export function RosterTab({
             {shown.length} of {inShow.length} {showNoun}
           </span>
           {search.isFetching && <Loading compact label="Searching…" />}
-          {holding.length > 0 && (
+          {holding.length > 0 && !assigned && (
             <Link to={equipmentLink} className="text-xs text-gold underline hover:text-parchment">
               Show their equipment
             </Link>
           )}
-          {filter.items.map((item, i) => (
+          {!assigned && filter.items.map((item, i) => (
             <span key={i} className="inline-flex items-center gap-1 rounded-full border border-ash px-2 py-0.5 text-xs">
               {named(sentence({ match: filter.match, items: [item] }, names))}
               <button
@@ -341,8 +382,8 @@ export function RosterTab({
               </button>
             </span>
           ))}
-          {filter.items.length > 1 && <span className="text-xs text-mist">({filter.match === "all" ? "all of these" : "any of these"})</span>}
-          {filter.items.length > 0 && (
+          {!assigned && filter.items.length > 1 && <span className="text-xs text-mist">({filter.match === "all" ? "all of these" : "any of these"})</span>}
+          {!assigned && filter.items.length > 0 && (
             <button type="button" className="text-xs text-mist underline hover:text-parchment" onClick={() => setFilter({ match: "all", items: [] })}>
               Clear all
             </button>
@@ -350,7 +391,7 @@ export function RosterTab({
         </div>
         <ErrorText error={search.error} />
       </div>
-      {inShow.length > 0 && (
+      {inShow.length > 0 && !assigned && (
         <label className="flex items-center gap-2 border-b border-ash pb-2 text-sm text-mist lg:border-0">
           <input
             type="checkbox"
@@ -372,11 +413,11 @@ export function RosterTab({
         </label>
       )}
       {inShow.length === 0 ? (
-        <Empty>{show === "npcs" ? "No NPCs yet." : show === "pcs" ? "No player characters have joined this troupe yet." : "No characters have joined this troupe yet."}</Empty>
+        <Empty>{assigned ? "No NPCs are assigned to you here." : show === "npcs" ? "No NPCs yet." : show === "pcs" ? "No player characters have joined this troupe yet." : "No characters have joined this troupe yet."}</Empty>
       ) : shown.length === 0 && waiting ? (
         <Loading label="Searching…" />
       ) : shown.length === 0 ? (
-        <Empty>{byKind.length === 0 ? "No NPCs of that kind." : "No characters match."}</Empty>
+        <Empty>{byKind.length === 0 ? (assignedFilter ? "No NPCs match." : "No NPCs of that kind.") : "No characters match."}</Empty>
       ) : (
         <DataTable
           label={show === "npcs" ? "NPCs" : "Characters"}
@@ -390,6 +431,7 @@ export function RosterTab({
           columns={rosterColumns({
             troupeId,
             npcColumns,
+            assigned,
             named,
             staffing,
             sort,
@@ -403,8 +445,8 @@ export function RosterTab({
         />
       )}
       <TitleKey entries={rows} />
-      {show === "npcs" && npcsInShow.length > 0 && <p className="mt-3 text-xs text-mist">NPCs with a title here are on the Who’s Who. List one without from its ⋯.</p>}
-      {show === "npcs" && <QuickNpcs troupeId={troupeId} />}
+      {show === "npcs" && !assigned && npcsInShow.length > 0 && <p className="mt-3 text-xs text-mist">NPCs with a title here are on the Who’s Who. List one without from its ⋯.</p>}
+      {show === "npcs" && !assigned && <QuickNpcs troupeId={troupeId} />}
     </Card>
   );
 }
@@ -434,6 +476,7 @@ function titleList(titles: TitlesOut | undefined): string[] {
 function rosterColumns({
   troupeId,
   npcColumns,
+  assigned,
   named,
   staffing,
   sort,
@@ -447,6 +490,8 @@ function rosterColumns({
   troupeId: string;
   /** The NPCs' own columns in place of the player, clan, age and flags. */
   npcColumns: boolean;
+  /** For the person the NPCs are assigned to: no ticks, no staff's ⋯, but Play. */
+  assigned: boolean;
   named: ReturnType<typeof useClanName>;
   staffing: Staffing;
   sort: Sort;
@@ -478,15 +523,19 @@ function rosterColumns({
   // A group of Stock NPCs (#1056) says how many.
   const form = (e: RosterEntry) => FORM_NAMES[(e.npc_form ?? "sheeted") as NpcForm] + ((e.stock_count ?? 1) > 1 ? `, a group of ${e.stock_count}` : "");
   return [
-    {
-      key: "select",
-      header: <span className="sr-only">Selected</span>,
-      label: "Selected",
-      phone: "always",
-      className: "pr-2",
-      cell: (e) => <input type="checkbox" aria-label={`Select ${e.character_name}`} checked={selected.has(e.character_id)} onChange={() => onSelect(e.character_id)} className="mt-2.5" />,
-    },
-    { key: "character", ...sorted(npcColumns ? "NPC" : "Character", "character"), phone: "title", cell: (e) => <CharacterCell troupeId={troupeId} entry={e} /> },
+    ...(assigned
+      ? []
+      : [
+          {
+            key: "select",
+            header: <span className="sr-only">Selected</span>,
+            label: "Selected",
+            phone: "always",
+            className: "pr-2",
+            cell: (e) => <input type="checkbox" aria-label={`Select ${e.character_name}`} checked={selected.has(e.character_id)} onChange={() => onSelect(e.character_id)} className="mt-2.5" />,
+          } satisfies Column<RosterEntry>,
+        ]),
+    { key: "character", ...sorted(npcColumns ? "NPC" : "Character", "character"), phone: "title", cell: (e) => <CharacterCell troupeId={troupeId} entry={e} assigned={assigned} /> },
     ...(npcColumns
       ? ([
           { key: "kind", ...sorted("Kind", "kind"), phone: "shown", bare: true, cell: (e) => <Badge tone="gold">{kind(e)}</Badge> },
@@ -507,6 +556,20 @@ function rosterColumns({
             cell: (e) => (e.on_whos_who ? "Yes" : "No"),
             folded: (e) => (e.on_whos_who ? "Yes" : null),
           },
+          // Who each is assigned to, to view and play (#1341): staff's alone.
+          ...(assigned
+            ? []
+            : [
+                {
+                  key: "assigned",
+                  header: "Assigned to",
+                  phone: "shown",
+                  bare: true,
+                  cell: (e: RosterEntry) => <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.storyteller && !staffing.archived} />,
+                  folded: (e: RosterEntry) =>
+                    e.assigned_to.length ? <Assignees troupeId={troupeId} npcName={e.character_name} assignees={e.assigned_to} canTakeBack={staffing.storyteller && !staffing.archived} /> : null,
+                } satisfies Column<RosterEntry>,
+              ]),
         ] satisfies Column<RosterEntry>[])
       : ([
           { key: "player", ...sorted("Player", "player"), phone: "shown", cell: (e) => e.player_id && <PlayerLink entry={e} /> },
@@ -537,16 +600,24 @@ function rosterColumns({
       phone: "always",
       className: "text-right",
       // Its dialogs sit here too, as nothing but cells may sit in a row (Dialog sets its own text-left).
-      cell: (e) => <StaffActions troupeId={troupeId} entry={e} staffing={staffing} />,
+      cell: (e) =>
+        assigned ? (
+          <Link to={`/play/characters/${e.character_id}`} className="text-sm text-gold underline hover:text-parchment">
+            Play
+          </Link>
+        ) : (
+          <StaffActions troupeId={troupeId} entry={e} staffing={staffing} />
+        ),
     },
   ];
 }
 
 /** The character's picture and name, linking to its sheet, with its pronouns, the titles it holds here and its lines and veils. */
-function CharacterCell({ troupeId, entry }: { troupeId: string; entry: RosterEntry }) {
+function CharacterCell({ troupeId, entry, assigned = false }: { troupeId: string; entry: RosterEntry; assigned?: boolean }) {
   const name = entry.character_name;
-  // A Stock NPC's builder stands in for a sheet (issue #215).
-  const to = entry.npc_form === "stock" ? `/troupes/${troupeId}/npcs/${entry.character_id}` : `/characters/${entry.character_id}`;
+  // A Stock NPC's builder stands in for a sheet (issue #215), for staff; the person it is
+  // assigned to reads it on its own page (#1341).
+  const to = entry.npc_form === "stock" && !assigned ? `/troupes/${troupeId}/npcs/${entry.character_id}` : `/characters/${entry.character_id}`;
   return (
     <div className="flex items-start gap-2">
       <Avatar name={name} picture={entry.picture} clan={entry.clan} />

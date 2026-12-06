@@ -8,7 +8,7 @@
 import { hasCard } from "../jyhad/taps";
 
 /** The items, by what they open. */
-export type StaffAction = "play" | "xp" | "equipment" | "status" | "titles" | "listing" | "give" | "claim" | "npc" | "sheet" | "badge" | "jyhad";
+export type StaffAction = "play" | "xp" | "equipment" | "status" | "titles" | "listing" | "assign" | "give" | "claim" | "npc" | "sheet" | "badge" | "jyhad";
 
 /** What decides the items, from the character's roster entry. */
 export type ActionTarget = {
@@ -39,8 +39,9 @@ export type Staffing = {
  * The items, most used first, then the printouts after a line. An NPC opens with
  * its Play View; Award XP is for a PC whose home this is; equipment and status are
  * given by the home troupe, and equipment only to an active character; an NPC is
- * listed on the Who's Who by hand; only storytellers give an NPC to a player or
- * make a claim link for it, and not from an archived troupe. A retired PC whose home
+ * listed on the Who's Who by hand; only storytellers assign an active NPC to a narrator
+ * or player to play (#1341), give one to a player or make a claim link for it, and not
+ * from an archived troupe. A retired PC whose home
  * this is can be copied as an NPC (#764), however it left. A Stock NPC has no
  * sheet to print; Badge… shows what the badge says, takes a note and prints it.
  */
@@ -55,6 +56,7 @@ export function staffActions(c: ActionTarget, who: Staffing): { doing: StaffActi
   if (home) doing.push("status");
   doing.push("titles");
   if (npc) doing.push("listing");
+  if (npc && !c.retired && who.storyteller && !who.archived) doing.push("assign");
   if (c.givable && who.storyteller && !who.archived) doing.push("give", "claim");
   if (c.kind === "pc" && c.home && c.retired && !who.archived) doing.push("npc");
   const printing: StaffAction[] = c.npc_form === "stock" ? ["badge"] : ["sheet", "badge"];

@@ -32,7 +32,7 @@ import { JoinTroupe, PlayHere } from "./PlayHere";
 import { PlayTab } from "./PlayTab";
 import { abilities, roleLabel } from "./roles";
 import { RosterPage } from "./RosterTab";
-import { ROSTER_LEVELS, rosterLink, SHOWS } from "./roster";
+import { ASSIGNED_SHOWS, ROSTER_LEVELS, rosterLink, seesRoster, SHOWS } from "./roster";
 import { TroupeImportPage } from "./TroupeImport";
 import { OldRulesLink, RulesTab } from "./RulesTab";
 import { SettingsTab } from "./SettingsTab";
@@ -209,6 +209,13 @@ export function TroupePage() {
               }
             />
           ))}
+        {/* A narrator or player with NPCs assigned to them sees those alone, under NPCs (#1341). */}
+        {!can.running && !t.archived && seesRoster(false, t.my_npcs) && (
+          <>
+            <Route path="roster" element={<Navigate to={rosterLink(t.id, "npcs")} replace />} />
+            <Route path={`roster${ROSTER_LEVELS.npcs.path}`} element={<RosterPage troupeId={t.id} troupeName={t.name} show="npcs" levels={ASSIGNED_SHOWS} assigned />} />
+          </>
+        )}
         {can.running && !t.archived && <Route path="roster/import" element={<TroupeImportPage troupeId={t.id} />} />}
         {can.running && <Route path="players" element={<PlayersTab troupeId={t.id} />} />}
         {can.staff && <Route path="lines-and-veils" element={<LinesVeilsTab troupeId={t.id} />} />}

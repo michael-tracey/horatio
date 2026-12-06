@@ -10,6 +10,7 @@ import { troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
 const troupe: TroupeTabsTroupe = {
   id: "t1",
   archived: false,
+  my_npcs: 0,
   whos_who: true,
   nominations: true,
   player_nominations: true,
@@ -81,6 +82,17 @@ describe("troupeTabGroups (#779, #1048)", () => {
       Court: ["Court over time"],
       "Between games": ["My work", "Fill tables", "Quests"],
     });
+  });
+
+  it("gives a narrator or player with NPCs assigned to them the Roster, open on its NPCs (#1341)", () => {
+    const holding = { ...troupe, my_npcs: 2 };
+    expect(layout(abilities("narrator", false), holding).Characters).toEqual(["Roster", "Lines and veils"]);
+    expect(layout(abilities(null, false), holding).Characters).toEqual(["Roster"]);
+    const roster = troupeTabGroups(holding, abilities(null, false)).find((g) => g.label === "Characters");
+    expect(roster?.to).toBe(rosterLink("t1", "npcs"));
+    expect(roster?.tabs[0]?.to).toBe(rosterLink("t1", "npcs"));
+    // Not in an archived troupe, which is closed to them.
+    expect(layout(abilities(null, false), { ...holding, archived: true }).Characters).toBeUndefined();
   });
 
   it("puts the chronicle under Troupe and the court over time under Court for a player, as for staff", () => {

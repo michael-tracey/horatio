@@ -5131,7 +5131,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Character Kinds */
+        /**
+         * Character Kinds
+         * @description The specializations on the character's sheet, for whoever reads it: the person an
+         *     NPC is assigned to as well (#1341).
+         */
         get: operations["character_kinds_api_characters__character_id__specializations_get"];
         put?: never;
         post?: never;
@@ -32186,6 +32190,11 @@ export interface components {
         };
         /** PlayView */
         PlayView: {
+            /**
+             * Assigned To You
+             * @default false
+             */
+            assigned_to_you: boolean;
             beast: components["schemas"]["Tracker"];
             blood: components["schemas"]["Tracker"];
             /**

@@ -188,9 +188,12 @@ export function SheetTab({
   mine,
   badge = false,
   give = false,
+  readOnly = false,
 }: {
   character: CharacterOut;
   mine: boolean;
+  /** Read alone, with nothing to change: an NPC assigned to the viewer to play (#1341). */
+  readOnly?: boolean;
   /** Whether this viewer prints badges: the troupe's staff and the custodian. */
   badge?: boolean;
   /** Whether this viewer gives traits by exception: the home troupe's storytellers and assistants. */
@@ -387,8 +390,10 @@ export function SheetTab({
   const derived = new Set(
     catalogue.data?.categories.filter((c) => c.derived).map((c) => c.key),
   );
+  // An NPC's running staff change it; the person it is assigned to only reads it (#1341).
+  const npcEdits = character.kind === "npc" && !readOnly;
   const raisable = (t: SheetTraitOut) =>
-    canRaise(t, { npc: character.kind === "npc", retired: s.status === "retired", locked, fixed: derived.has(t.category) || !!askedOf(t) });
+    canRaise(t, { npc: npcEdits, retired: s.status === "retired", locked, fixed: derived.has(t.category) || !!askedOf(t) });
   // Health sits after the part its category belongs to (with willpower), or last.
   const health = s.traits.some((t) => t.category === "health_levels") ? (
     <HealthLevels key="health_levels" traits={s.traits} play={character.play_view ? `/play/characters/${character.id}` : undefined} />
@@ -595,7 +600,7 @@ export function SheetTab({
                                   character={character}
                                   trait={t}
                                   // Only an NPC's running staff see it, and they choose for it (#577).
-                                  editable={(character.kind === "npc" || (mine && !locked)) && s.status !== "retired"}
+                                  editable={(npcEdits || (mine && !locked)) && s.status !== "retired"}
                                 />
                               ),
                               !inCart(t) && (retainersUnder.has(t) || addsRetainerTo(t)) && (

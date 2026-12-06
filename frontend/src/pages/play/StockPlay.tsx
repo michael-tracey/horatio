@@ -32,7 +32,8 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
   const sceneTroupe = params.get("troupe");
   const back = scene && sceneTroupe ? `/play/troupes/${sceneTroupe}/scenes/${scene}` : null;
   const stock = shown?.stock;
-  const builder = stock?.troupe_id ? `/troupes/${stock.troupe_id}/npcs/${characterId}` : "/";
+  // Its builder for staff; its own page for the person it is assigned to (#1341).
+  const builder = shown?.assigned_to_you ? `/characters/${characterId}` : stock?.troupe_id ? `/troupes/${stock.troupe_id}/npcs/${characterId}` : "/";
 
   if (!shown || !stock) {
     return (

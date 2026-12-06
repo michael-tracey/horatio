@@ -62,6 +62,7 @@ from horatio.models import (
 )
 from horatio.permissions import (
     TroupeAction,
+    assigned_only,
     can_see_lines_veils,
     playable_character,
     require_troupe_action,
@@ -484,8 +485,11 @@ class PlayView(BaseModel):
     # An NPC's form: "sheeted", or "stock" for a Stock NPC, whose Play View is its
     # own, simpler one (issue #215). None for a PC.
     npc_form: Literal["sheeted", "stock"] | None = None
-    # A Stock NPC's stat block, with its kind's rules; None for anyone else.
+    # A Stock NPC's stat block, with its kind's rules; None for anyone else. Staff's
+    # notes are left out for the person it is assigned to.
     stock: StockNpcOut | None = None
+    # The caller plays it as an NPC assigned to them (#1341), not as its staff.
+    assigned_to_you: bool = False
     # What an NPC carries, each item with what it does, for its Scene card: a Stock
     # NPC's (#1043), for its Play View too, and a sheeted NPC's (#1326). Kept with the
     # Play View, so a scene kept on a phone has them with no signal. A Stock NPC's test
@@ -1000,6 +1004,11 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
     def one(category: str) -> str | None:
         return next((r.definition.name for r in rows if r.category.key == category), None)
 
+    assigned = viewer is not None and assigned_only(db, viewer, character)
+    stock = stock_out(db, character) if character.npc_form == "stock" else None
+    if stock is not None and assigned:
+        stock = stock.model_copy(update={"notes": ""})
+
     return PlayView(
         character_id=character.id,
         character_name=character.name,
@@ -1008,7 +1017,8 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         ),
         kind=character.kind,
         npc_form=character.npc_form,  # type: ignore[arg-type]  # checked by the database
-        stock=stock_out(db, character) if character.npc_form == "stock" else None,
+        stock=stock,
+        assigned_to_you=assigned,
         stock_items=stock_items(db, character),
         stock_members=[
             StockMemberOut(

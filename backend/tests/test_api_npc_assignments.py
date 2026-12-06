@@ -138,6 +138,11 @@ def test_the_person_never_sees_staffs_notes_on_a_stock_npc(troupe: Troupe) -> No
     assert (theirs.json()["notes"], theirs.json()["rating"]) == ("", 2)
     staffs = troupe.storyteller.client.get(f"/characters/{bites}/npc/stock").json()
     assert staffs["notes"] == "A traitor."
+    # Nor on its Play View, which carries its stat block.
+    played = troupe.narrator.client.get(f"/characters/{bites}/play").json()
+    assert (played["stock"]["notes"], played["assigned_to_you"]) == ("", True)
+    run = troupe.storyteller.client.get(f"/characters/{bites}/play").json()
+    assert (run["stock"]["notes"], run["assigned_to_you"]) == ("A traitor.", False)
 
 
 def test_a_player_can_be_assigned_one_too(troupe: Troupe) -> None:

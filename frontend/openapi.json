@@ -42157,6 +42157,11 @@
       },
       "PlayView": {
         "properties": {
+          "assigned_to_you": {
+            "default": false,
+            "title": "Assigned To You",
+            "type": "boolean"
+          },
           "beast": {
             "$ref": "#/components/schemas/Tracker"
           },
@@ -81446,6 +81451,7 @@
     },
     "/api/characters/{character_id}/specializations": {
       "get": {
+        "description": "The specializations on the character's sheet, for whoever reads it: the person an\nNPC is assigned to as well (#1341).",
         "operationId": "character_kinds_api_characters__character_id__specializations_get",
         "parameters": [
           {
