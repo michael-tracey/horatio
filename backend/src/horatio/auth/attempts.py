@@ -27,6 +27,9 @@ cannot all slip under a limit; signing in stops that login's tries from there
 counting as failed. Nothing typed is kept, only a hash of the login, and nothing
 for more than a day.
 
+Light mode's sunrise (#1340) is counted here too, so it is logged at most once a
+minute at an account.
+
 Where a request comes from is the address uvicorn gives it. Behind nginx that is
 the forwarded one, but only from the proxies `FORWARDED_ALLOW_IPS` names
 (deploy/playbook.yml): any other peer's X-Forwarded-For is ignored.
@@ -402,6 +405,31 @@ def password_change_held_back(db: Session, user_id: UUID) -> Held | None:
         db.add(AuthAttempt(action=PASSWORD_CHANGE, identity_hash=identity))
         db.commit()
     return held
+
+
+# Light mode (#1340): meeting the sun is logged at most once a minute at an account, so
+# it can't be used to flood the log. Not one of LIMITS: it holds back only a line in
+# the log, and for a minute, so the custodian has nothing to see or unblock.
+SUNRISE = "sunrise"
+SUNRISE_EVERY = timedelta(minutes=1)
+
+
+def sunrise_held_back(db: Session, user_id: UUID) -> bool:
+    """Whether the account `user_id` met the sun less than a minute ago. If not, this
+    one is counted, and the lock held until the caller commits."""
+    if not get_settings().auth_limits:
+        return False
+    lock(db)
+    identity = account_key(user_id)
+    lately = exists().where(
+        AuthAttempt.action == SUNRISE,
+        by(identity),
+        AuthAttempt.created_at > func.now() - SUNRISE_EVERY,
+    )
+    if db.scalar(select(lately)):
+        return True
+    db.add(AuthAttempt(action=SUNRISE, identity_hash=identity))
+    return False
 
 
 def sign_up_held_back(db: Session, ip: str | None) -> Held | None:

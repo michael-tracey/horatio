@@ -11,6 +11,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, Loaded, Notice } from "..
 import { useDates } from "../../dates";
 import { useAction, useMe } from "../../hooks";
 import { replaceProblem } from "../../passkeys";
+import { page } from "../../navigate";
 
 type AppSetup = components["schemas"]["AppSetup"];
 type TwoStep = components["schemas"]["TwoStepOut"];
@@ -118,7 +119,7 @@ function ConfirmWithDiscord({ confirming, passkey, name, children }: { confirmin
   const go = useAction(async () => {
     const next = confirmNext(location.pathname, location.search, confirming, { passkey, name });
     const { url } = await unwrap(api.POST("/api/auth/discord/confirm", { body: { next } }));
-    window.location.assign(url);
+    page.load(url);
   });
   return (
     <div className="flex flex-col gap-2">

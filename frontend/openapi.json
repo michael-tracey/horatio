@@ -88852,6 +88852,21 @@
         ]
       }
     },
+    "/api/preferences/sunrise": {
+      "post": {
+        "description": "Choosing light mode: the sun rises, and they turn to ash, signed out\n(components/Sunrise.tsx). Logged at info, at most once a minute at an account.",
+        "operationId": "met_the_sun_api_preferences_sunrise_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Met The Sun",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
     "/api/profile": {
       "put": {
         "description": "The signed-in player's own profile.",
