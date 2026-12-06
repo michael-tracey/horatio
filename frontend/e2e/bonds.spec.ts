@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  expectTrail,
   closeContextsAfterEach,
   run,
   person,
@@ -291,6 +292,14 @@ test("staff see the troupe's bonds as a web: a full bond is a heavy link, and a 
   await l.goto(`/troupes/${troupe.id}/bonds`);
   await l.getByRole("navigation", { name: "Blood bonds" }).getByRole("link", { name: "Web" }).click();
   const chart = l.getByRole("figure", { name: "The web of blood bonds" });
+  await expect(chart).toBeVisible();
+  // Above the web, the trail back to Bonds, which has none itself; Back returns to it (#1344).
+  await expectTrail(l, [`Web of Blood ${run}`, "Bonds"]);
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/bonds$`));
+  await expectTrail(l, []);
+  await l.goForward();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/bonds/web$`));
   await expect(chart).toBeVisible();
   // The full bond is drawn heaviest; the single drink lightest.
   const full = chart.locator('[data-bond="Wren Ashdown → Tavish Morrow"] line[data-level="3"]');

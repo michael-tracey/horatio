@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, troupeTab, expectTabCount, tabSettings, closeTabSettings } from "./support";
+import { expectTrail, closeContextsAfterEach, run, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, troupeTab, expectTabCount, tabSettings, closeTabSettings } from "./support";
 
 /** Quests, the troupe's locations, and shared backgrounds. */
 
@@ -236,6 +236,22 @@ test("a character's quests for staff: the lead storyteller opens Morgan, sees th
   await l.getByRole("link", { name: "Manage it in the troupe's Quests" }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests/${quest.id}$`));
   await expect(l.getByRole("button", { name: "Send scenario 1's result" })).toBeVisible();
+
+  // Under the troupe's Quests, the trail back to them (#1344): above a quest and the list of
+  // quests, but not the requests, where the tab opens. Back returns to the page before.
+  const sky = `Land of the Sky ${run}`;
+  await expectTrail(l, [sky, "Quests"]);
+  const parts = l.locator("main").getByRole("navigation", { name: "Quests", exact: true });
+  await parts.getByRole("link", { name: "Quests", exact: true }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests/all$`));
+  await expect(l.getByRole("link", { name: "Dude, Where's My Warlord?" })).toBeVisible();
+  await expectTrail(l, [sky, "Quests"]);
+  await parts.getByRole("link", { name: "Requests" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests$`));
+  await expectTrail(l, []);
+  await l.goBack();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests/all$`));
+  await expectTrail(l, [sky, "Quests"]);
 });
 
 test("staff tag a quest with the setting's themes and moods, The setting tab lists it under each, and removing a theme takes its tag off (#880)", async ({ browser }) => {

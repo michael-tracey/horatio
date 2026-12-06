@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
+import { expectTrail, backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
 
 /** Influence: the troupe's log, Gossip, and attacks. */
 
@@ -575,7 +575,15 @@ test("staff chart the influence log: a heatmap cell opens its entries, and an At
   expect(attack.status(), await attack.text()).toBe(201);
 
   await p.goto(`/troupes/${troupeId}/influence-log`);
+  await expectTrail(p, []);
   await p.getByRole("link", { name: "Charts" }).click();
+  await expect(p.getByRole("heading", { name: "Actions by specialisation and month" })).toBeVisible();
+  // Above the charts, the trail back to the log; Back returns to it (#1344).
+  await expectTrail(p, [troupeName, "Influence log"]);
+  await p.goBack();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/influence-log$`));
+  await expectTrail(p, []);
+  await p.goForward();
   await expect(p.getByRole("heading", { name: "Actions by specialisation and month" })).toBeVisible();
 
   // A cell of the heatmap opens the entries behind it. With both types shown, a row says which.
