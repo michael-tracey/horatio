@@ -971,6 +971,84 @@ test("Raven: picked behind the curtains, kept across a reload, and the logo foll
   await expect(mark).toHaveAttribute("data-logo", "skull");
 });
 
+test("Goblet: parchment sheets on a sepia desk by candlelight, picked behind the curtains, kept across a reload, with the goblet for its logo (#1339)", async ({ browser }) => {
+  const { page } = await person(browser, "goblet-candlelit");
+  await page.context().addInitScript(() => {
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState !== "interactive") return;
+      const seen = window as unknown as { themeAtLoad: string | null; splashAtLoad: string };
+      seen.themeAtLoad = document.documentElement.getAttribute("data-theme");
+      const logo = document.querySelector(".splash-logo");
+      seen.splashAtLoad = logo ? getComputedStyle(logo).backgroundImage : "";
+    });
+  });
+  const atLoad = () => page.evaluate(() => window as unknown as { themeAtLoad: string | null; splashAtLoad: string }).then((w) => ({ theme: w.themeAtLoad, splash: w.splashAtLoad }));
+  await page.goto("/account/preferences");
+  const theme = page.getByRole("radiogroup", { name: "Theme" });
+  const html = page.locator("html");
+  const mark = page.locator(".header-mark");
+  const markPicture = mark.locator("img.mark-skull");
+  const candle = () => page.evaluate(() => getComputedStyle(document.body, "::before").animationName);
+
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/preferences") && r.ok());
+  await theme.getByRole("radio", { name: "Goblet" }).click();
+  const curtains = page.getByTestId("curtains");
+  await expect(curtains).toBeAttached();
+  await expect(html).toHaveAttribute("data-theme", "goblet", { timeout: 10_000 });
+  await expect(curtains).toHaveCount(0, { timeout: 10_000 });
+  await saved;
+  await expect(theme.getByRole("radio", { name: "Goblet" })).toHaveAttribute("aria-checked", "true");
+  // The page is the desk, a deep sepia, and the bar and the header with it, in cream words.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#2a1c11");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(42, 28, 17)");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).color)).toBe("rgb(246, 234, 211)");
+  await expect(page.locator("header").first()).toHaveCSS("color", "rgb(246, 234, 211)");
+  // A panel is a sheet of parchment, its words the dark sepia ink, and words on a
+  // blood fill are a cream on either.
+  const colours = await page.evaluate(() => {
+    const sheet = document.createElement("div");
+    sheet.className = "rounded-lg bg-dusk p-4";
+    sheet.innerHTML = '<p>Ink</p><p class="text-mist">Mist</p><button class="bg-blood text-parchment">Save</button>';
+    document.body.append(sheet);
+    const [ink, mist, button] = [...sheet.children].map((el) => getComputedStyle(el).color);
+    const ground = getComputedStyle(sheet).backgroundColor;
+    sheet.remove();
+    return { ground, ink, mist, button };
+  });
+  expect(colours).toEqual({ ground: "rgb(217, 193, 154)", ink: "rgb(36, 22, 11)", mist: "rgb(86, 62, 40)", button: "rgb(251, 242, 224)" });
+  // The candle's light flickers on the page, behind everything.
+  expect(await candle()).toBe("candlelight");
+  expect(await page.evaluate(() => getComputedStyle(document.body, "::before").zIndex)).toBe("-1");
+
+  // The header's mark is the goblet, and the candles stand lit beside it when pointed at.
+  await expect(mark).toHaveAttribute("data-logo", "goblet");
+  await expect(markPicture).toHaveAttribute("src", "/goblet-mark-rest.png");
+  await expect(mark.locator("img.mark-flames")).toHaveAttribute("src", "/goblet-mark-lit.png");
+  await expect.poll(() => markPicture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
+  await page.locator("header").getByRole("link", { name: "Horatio", exact: true }).hover();
+  await expect(mark).toHaveAttribute("data-mark", "lit");
+  await page.screenshot(shots("goblet-settings"));
+
+  // Kept on the account, and on the device: set before the app starts, the loading screen's logo with it.
+  await page.reload();
+  await expect(theme.getByRole("radio", { name: "Goblet" })).toHaveAttribute("aria-checked", "true");
+  const loaded = await atLoad();
+  expect(loaded.theme).toBe("goblet");
+  expect(loaded.splash).toContain("/goblet-logo.webp");
+  await expect(markPicture).toHaveAttribute("src", "/goblet-mark-rest.png");
+
+  // With reduce motion the candle's light holds still.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await candle()).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // Back to Dark: the skull, and no candle.
+  await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect(html).not.toHaveAttribute("data-theme", { timeout: 10_000 });
+  await expect(markPicture).toHaveAttribute("src", "/mark-skull.png");
+  expect(await candle()).toBe("none");
+});
+
 test("Ultra goth fades in with reduced motion, and reads on the sheet, the Play View and a troupe's page", async ({ browser }) => {
   const { page, email, handle } = await person(browser, "goth-screens", { reducedMotion: "reduce" });
   makeCustodian(email);

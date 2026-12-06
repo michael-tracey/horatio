@@ -66,9 +66,62 @@ html[data-theme="raven"] {
   --curtain-sheen: #a99bb8;
   --curtain-trim: #eadcc3;
 }
+/* Goblet (#1339): the goblet sketch's parchment by candlelight, on a desk. Not
+   a light theme (Light is the sunrise, #1340). The page is the desk, a deep sepia
+   brown, and so is the header: there the words are a cream ink, the light tan
+   mist, the candles' gold the accent, and red text a light red. Every panel is a
+   sheet of parchment on the desk: its own colours, below, with the dark sepia
+   ink. Blood, the red that fills buttons and Blood boxes, is the same on both,
+   with cream words on it (--on-blood). By theme.test.ts, on the desk: cream
+   13.9:1 on night, 13.5 on dusk, 10.2 on ash; mist 8.0 / 7.8 / 5.9; gold 7.9 /
+   7.7 / 5.8, and 5.1 on its own 20% fill; blood-bright 7.3 / 7.1 / 5.4; cream on
+   blood 4.7, and 9.4 pointed at; line 3.8 on night, 3.7 on dusk; a box filled
+   with blood 3.2 on night, 3.1 on dusk. The sheets' numbers are with them. */
+html[data-theme="goblet"] {
+  --color-night: #2a1c11;
+  --color-dusk: #2d1e13;
+  --color-ash: #46321f;
+  --color-line: #8f7457;
+  --color-mist: #c9b190;
+  --color-parchment: #f6ead3;
+  --color-blood: #c8361f;
+  --color-blood-bright: #f39478;
+  --color-gold: #eaa652;
+  --on-blood: #fbf2e0;
+  /* The curtains drawn as Goblet comes in (#1337): sepia velvet, trimmed in the
+     candles' gold. */
+  --curtain-shadow: #2a170c;
+  --curtain-velvet: #6b3a1f;
+  --curtain-sheen: #b07a4c;
+  --curtain-trim: #e0a94e;
+}
+/* Goblet's sheets: every panel (bg-dusk or bg-ash, at any opacity, not as it is
+   pointed at), and everything on it, takes the parchment's colours, in a layer
+   under the utilities so a panel's own text colour still wins. The header isn't
+   a sheet: it is the desk's. Night on a sheet is a well, such as a field, a
+   paler parchment; dusk the sheet; ash a deeper one, for lines and fills. The
+   ink is a dark sepia, the blood's red, deep enough to read on parchment, is in
+   gold's place, and the flames' orange lights what is selected. By
+   theme.test.ts: ink 11.4:1 on night, 10.1 on dusk, 8.5 on ash; mist 6.4 / 5.7 /
+   4.8; gold 7.1 / 6.3 / 5.3, and 4.5 on its own 20% fill; blood-bright 6.1 / 5.4
+   / 4.5; line 3.5 on night, 3.1 on dusk; a box filled with blood 3.4 on night,
+   3.0 on dusk. */
+@layer base {
+  html[data-theme="goblet"] :is([class^="bg-dusk"], [class*=" bg-dusk"], [class^="bg-ash"], [class*=" bg-ash"]):not(header) {
+    --color-night: #e3cda7;
+    --color-dusk: #d9c19a;
+    --color-ash: #cbb086;
+    --color-line: #846545;
+    --color-mist: #563e28;
+    --color-parchment: #24160b;
+    --color-blood-bright: #891c11;
+    --color-gold: #78160e;
+    color: var(--color-parchment);
+  }
+}
 /* Blood-bright is bright enough to read on black, so too bright for parchment
    on it: a blood button goes deeper as it's pointed at instead (parchment 5.77:1
-   in Dark, bone 7.1:1 in Ultra goth, cream 7.2:1 in Raven). */
+   in Dark, bone 7.1:1 in Ultra goth, cream 7.2:1 in Raven, 9.4:1 in Goblet). */
 .hover\:bg-blood-bright:hover:not(:disabled) {
   background-color: #a3253a;
 }
@@ -77,6 +130,73 @@ html[data-theme="ultragoth"] .hover\:bg-blood-bright:hover:not(:disabled) {
 }
 html[data-theme="raven"] .hover\:bg-blood-bright:hover:not(:disabled) {
   background-color: #9a1b2a;
+}
+html[data-theme="goblet"] .hover\:bg-blood-bright:hover:not(:disabled) {
+  background-color: #7a1c10;
+}
+/* Goblet's words on a blood fill, a button or a badge, are its cream, on a
+   sheet too, where the ink is too dark to read on blood. */
+html[data-theme="goblet"] :is(.bg-blood, .hover\:bg-blood:hover, .hover\:bg-blood-bright:hover:not(:disabled)) {
+  color: var(--on-blood);
+}
+/* What is selected is lit by the flames' orange (the ink on it 7.2:1). */
+html[data-theme="goblet"] ::selection {
+  background-color: #e8913a;
+  color: #24160b;
+}
+
+/* Goblet's candle (#1339): a warm light on the desk from a candle off to the
+   left, which flickers, slowly and a little, with a faint grain and the far
+   corners in shade. It is one layer, fixed behind everything, that only changes
+   its opacity and scale, so the browser composites it and it costs next to
+   nothing; the text sits above it and never moves. The sheets hide it, as does
+   the Play View's ground. At its brightest the desk keeps lines at 3:1 and text
+   at 4.5:1 (line 3.2:1, mist 6.8:1). Still for reduce motion. The bars that blur
+   what is behind them stop blurring in Goblet, so as not to blur the light again
+   on every frame: they are near solid anyway. */
+html[data-theme="goblet"] body::before {
+  content: "";
+  position: fixed;
+  inset: -6%;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 50% 60% at 10% 30%, rgb(255 178 92 / 0.08), rgb(255 178 92 / 0) 70%),
+    radial-gradient(ellipse 110% 90% at 35% 40%, rgb(12 7 3 / 0) 55%, rgb(12 7 3 / 0.2)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .72 0 0 0 0 .55 0 0 0 .04 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: auto, auto, 160px 160px;
+  transform-origin: 10% 30%;
+  will-change: opacity, transform;
+  animation: candlelight 7.3s ease-in-out infinite;
+}
+@keyframes candlelight {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  17% {
+    opacity: 0.84;
+    transform: scale(0.985);
+  }
+  31% {
+    opacity: 0.96;
+    transform: scale(1.01);
+  }
+  52% {
+    opacity: 0.8;
+    transform: scale(0.98) translate(0.3%, 0.2%);
+  }
+  69% {
+    opacity: 0.94;
+    transform: scale(1.005);
+  }
+  86% {
+    opacity: 0.87;
+  }
+}
+html[data-theme="goblet"] .backdrop-blur {
+  backdrop-filter: none;
 }
 
 /* The sign-in pages' two columns (#1247): the logo beside the card rather than above
@@ -624,12 +744,108 @@ html[data-theme="raven"] .hover\:bg-blood-bright:hover:not(:disabled) {
   }
 }
 
+/* Goblet's logo (#1339, logos.ts), in the skull's frame. The mark at rest is
+   the goblet alone, narrower than the skull, so its box is too: 0.504 skull
+   heights across, from 0.568 in (branding/make_goblet.py). Pointed at, the two
+   candles come up beside it, lit, and while it stays their flames flicker: a
+   glow on each, where make_goblet.py says the flames are in the frame, that
+   brightens and dims. On the sign-in page the flames and their glow flicker,
+   slowly. Only transforms and opacity move. */
+.header-mark[data-logo="goblet"] {
+  width: 0.555em;
+}
+.header-mark[data-logo="goblet"] img {
+  left: -0.625em;
+}
+.header-mark[data-logo="goblet"] .mark-fire {
+  transform: translateY(0.25em);
+}
+.header-mark[data-logo="goblet"][data-mark="lit"] .mark-fire {
+  transform: none;
+  animation: none;
+}
+.header-mark[data-logo="goblet"][data-mark="lit"] .mark-flames {
+  animation: none;
+}
+/* Each flame's glow: a flame's middle is at 33.4% 31.9% of the frame, and the
+   other's at 69.1% 63.6%; the frame is 1.715em by 2.215em, from -0.625em and
+   -0.924em. */
+.header-mark[data-logo="goblet"] .mark-fire::before,
+.header-mark[data-logo="goblet"] .mark-fire::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 0.4em;
+  height: 0.4em;
+  margin: -0.2em 0 0 -0.2em;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 214 120 / 0.8), rgb(230 106 24 / 0.3) 45%, rgb(230 106 24 / 0) 70%);
+  pointer-events: none;
+}
+.header-mark[data-logo="goblet"] .mark-fire::before {
+  left: -0.052em;
+  top: -0.217em;
+}
+.header-mark[data-logo="goblet"] .mark-fire::after {
+  left: 0.56em;
+  top: 0.485em;
+}
+.header-mark[data-logo="goblet"][data-mark="lit"] .mark-fire::before {
+  animation: flame-flicker 1.9s ease-in-out 0.4s infinite;
+}
+.header-mark[data-logo="goblet"][data-mark="lit"] .mark-fire::after {
+  animation: flame-flicker 2.3s ease-in-out 0.6s infinite reverse;
+}
+@keyframes flame-flicker {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  30% {
+    opacity: 0.55;
+    transform: scale(0.85, 0.95);
+  }
+  55% {
+    opacity: 0.95;
+    transform: scale(1.1);
+  }
+  80% {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+}
+.flickering-logo[data-logo="goblet"] .logo-flames {
+  animation: flames-flicker 3.1s ease-in-out infinite;
+}
+@keyframes flames-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.7;
+  }
+  40% {
+    opacity: 0.95;
+  }
+  63% {
+    opacity: 0.65;
+  }
+  81% {
+    opacity: 0.9;
+  }
+}
+
 /* Reduce motion: the mark's light is there at once, and stands still, as does the
-   sign-in page's, whichever the logo. */
+   sign-in page's, whichever the logo; and Goblet's candle doesn't flicker. */
 @media (prefers-reduced-motion: reduce) {
   .header-mark[data-logo] .mark-fire,
   .header-mark[data-logo][data-mark="lit"] :is(.mark-fire, .mark-flames),
-  .flickering-logo[data-logo] .logo-flames {
+  .header-mark[data-logo][data-mark="lit"] .mark-fire::before,
+  .header-mark[data-logo][data-mark="lit"] .mark-fire::after,
+  .flickering-logo[data-logo] .logo-flames,
+  html[data-theme="goblet"] body::before {
     transition: none;
     animation: none;
   }

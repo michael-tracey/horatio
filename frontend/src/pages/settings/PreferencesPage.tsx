@@ -44,11 +44,12 @@ function OpeningTab() {
 }
 
 /**
- * Dark, light or Ultra goth. Horatio is only ever dark: choosing light lets the
- * sun rise on whoever is at the screen, who is signed out as they turn to ash
- * (Sunrise). Ultra goth, deep red on matte black, is kept on the account (#635):
- * velvet curtains close, it is saved behind them, and they open on it. Back to
- * Dark is a plain switch.
+ * Dark, light, Ultra goth, Raven or Goblet. Horatio is only ever dark: choosing
+ * light lets the sun rise on whoever is at the screen, who is signed out as they
+ * turn to ash (Sunrise). Ultra goth, deep red on matte black, is kept on the
+ * account (#635): velvet curtains close, it is saved behind them, and they open on
+ * it; Raven and Goblet come in the same way. Goblet is parchment sheets on a
+ * sepia desk by candlelight, never light. Back to Dark is a plain switch.
  */
 function Theme() {
   // A person's settings kept on this device before there were themes have none.
@@ -74,10 +75,16 @@ function Theme() {
     if (!online) toast({ message: "Changing the theme needs a connection." });
     else drawCurtains(() => save({ theme: "raven" }, "Theme: Raven"));
   };
+  // Goblet (#1339), parchment sheets on a sepia desk by candlelight, too.
+  const goblet = () => {
+    if (theme === "goblet") return;
+    if (!online) toast({ message: "Changing the theme needs a connection." });
+    else drawCurtains(() => save({ theme: "goblet" }, "Theme: Goblet"));
+  };
   const dark = () => {
     if (theme !== "dark") save({ theme: "dark" }, "Theme: Dark");
   };
-  const choose = { dark, light: dawn, ultragoth: goth, raven };
+  const choose = { dark, light: dawn, ultragoth: goth, raven, goblet };
   return (
     <Segmented<keyof typeof choose>
       label="Theme"
@@ -88,6 +95,7 @@ function Theme() {
         { value: "light", label: "Light" },
         { value: "ultragoth", label: "Ultra goth" },
         { value: "raven", label: "Raven" },
+        { value: "goblet", label: "Goblet" },
       ]}
       onChange={(value) => choose[value]()}
     />

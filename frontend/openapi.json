@@ -44383,7 +44383,8 @@
             "enum": [
               "dark",
               "ultragoth",
-              "raven"
+              "raven",
+              "goblet"
             ],
             "title": "Theme",
             "type": "string"

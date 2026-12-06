@@ -13,7 +13,7 @@ import { SETTINGS } from "./settingsIndex";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
-const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth", raven: "Raven" };
+const THEME_NAMES: Record<Theme, string> = { dark: "Dark", ultragoth: "Ultra goth", raven: "Raven", goblet: "Goblet" };
 
 export function throwImagesKey(troupeId: string) {
   return ["throw-images", troupeId];

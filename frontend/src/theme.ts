@@ -2,14 +2,15 @@ import type { Preferences } from "./api/types";
 
 /**
  * Horatio's themes (#635): Dark, the default; Ultra goth, deep red on matte
- * black; and Raven (#1338), cream and blood red on dusky purple, with the raven
- * for its logo (logos.ts). Chosen in Settings › Appearance and kept on the
- * account. (Light is the Easter egg in components/Sunrise.tsx, and never kept.)
+ * black; Raven (#1338), cream and blood red on dusky purple, with the raven for
+ * its logo (logos.ts); and Goblet (#1339), parchment sheets on a sepia desk by
+ * candlelight, with the goblet for its logo. Chosen in Settings › Appearance and
+ * kept on the account. (Light is the Easter egg in components/Sunrise.tsx, and never kept.)
  * Each theme's colours are index.css's, under html[data-theme="..."].
  */
 export type Theme = Preferences["theme"];
 
-export const THEMES: readonly Theme[] = ["dark", "ultragoth", "raven"];
+export const THEMES: readonly Theme[] = ["dark", "ultragoth", "raven", "goblet"];
 
 /**
  * Where the theme last shown is kept on this device, for index.html, which sets
@@ -17,18 +18,20 @@ export const THEMES: readonly Theme[] = ["dark", "ultragoth", "raven"];
  */
 export const THEME_KEY = "horatio.theme";
 
-/** The browser's bar, in each theme's night. */
-export const BAR_COLOUR: Record<Theme, string> = { dark: "#141016", ultragoth: "#0a0909", raven: "#1c1427" };
+/** The browser's bar, in each theme's night: Goblet's is its desk's deep sepia. */
+export const BAR_COLOUR: Record<Theme, string> = { dark: "#141016", ultragoth: "#0a0909", raven: "#1c1427", goblet: "#2a1c11" };
 
 /**
  * What the Throws tab is drawn in, in each theme: its panel (dusk) and the word under
  * a throw (gold), as index.css has them; theme.test.tsx checks they match. For showing
- * a troupe's throw pictures in each theme (#670), whichever is on.
+ * a troupe's throw pictures in each theme (#670), whichever is on. Goblet's Throws
+ * tab is one of its parchment sheets, so it is the sheet's dusk and gold.
  */
 export const THROW_PANEL: Record<Theme, { dusk: string; gold: string }> = {
   dark: { dusk: "#1e1922", gold: "#c9a24a" },
   ultragoth: { dusk: "#131011", gold: "#f95a63" },
   raven: { dusk: "#261c33", gold: "#f7838d" },
+  goblet: { dusk: "#d9c19a", gold: "#78160e" },
 };
 
 export function isTheme(value: unknown): value is Theme {

@@ -27,6 +27,9 @@ describe("a theme", () => {
     applyTheme("raven");
     expect(theme()).toBe("raven");
     expect(bar()).toBe("#1c1427");
+    applyTheme("goblet");
+    expect(theme()).toBe("goblet");
+    expect(bar()).toBe("#2a1c11");
     applyTheme("dark");
     expect(theme()).toBeNull();
     expect(bar()).toBe("#141016");
@@ -60,6 +63,11 @@ describe("index.html", () => {
     load();
     expect(theme()).toBe("raven");
     expect(bar()).toBe(BAR_COLOUR.raven);
+    // And Goblet (#1339).
+    rememberTheme("goblet");
+    load();
+    expect(theme()).toBe("goblet");
+    expect(bar()).toBe(BAR_COLOUR.goblet);
     document.documentElement.removeAttribute("data-theme");
     localStorage.setItem(THEME_KEY, '"><script>');
     load();
@@ -108,25 +116,55 @@ describe("the signed-in person's theme", () => {
   });
 });
 
+const CSS = readFileSync(join(__dirname, "index.css"), "utf8");
+
 /**
  * A theme's colours, as index.css has them: its tokens, and the colour a blood
  * button turns as it is pointed at (`hover:bg-blood-bright`, held darker by a rule).
  */
 function palette(tokens: RegExp, hover: RegExp): Record<string, string> {
-  const css = readFileSync(join(__dirname, "index.css"), "utf8");
-  const block = tokens.exec(css)![1]!;
+  const block = tokens.exec(CSS)![1]!;
   const colours = Object.fromEntries([...block.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
-  colours["blood-hover"] = hover.exec(css)![1]!;
+  colours["blood-hover"] = hover.exec(CSS)![1]!;
   return colours;
 }
+
+/**
+ * Goblet's parchment sheets (#1339): every panel on its desk takes colours of its
+ * own, over the desk's (its blood is the desk's).
+ */
+function sheets(desk: Record<string, string>): Record<string, string> {
+  const block = /html\[data-theme="goblet"\] :is\(\[class[^{]*\{([^}]*)\}/.exec(CSS)![1]!;
+  const own = Object.fromEntries([...block.matchAll(/--color-([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1]!, m[2]!]));
+  return { ...desk, ...own };
+}
+
+/** The words on a blood fill: parchment, unless the theme names its own, as Goblet does (#1339). */
+const onBlood = (tokens: RegExp) => /--on-blood:\s*(#[0-9a-f]{6})/.exec(tokens.exec(CSS)![1]!)?.[1];
+const GOBLET = /html\[data-theme="goblet"\] \{([^}]*)\}/;
 const pointedAt = (scope: string) => new RegExp(`^${scope}\\.hover\\\\:bg-blood-bright:hover[^{]*\\{\\s*background-color:\\s*(#[0-9a-f]{6})`, "m");
 const THEMES = {
   Dark: palette(/@theme \{([^}]*)\}/, pointedAt("")),
   "Ultra goth": palette(/html\[data-theme="ultragoth"\] \{([^}]*)\}/, pointedAt('html\\[data-theme="ultragoth"\\] ')),
   Raven: palette(/html\[data-theme="raven"\] \{([^}]*)\}/, pointedAt('html\\[data-theme="raven"\\] ')),
+  Goblet: palette(GOBLET, pointedAt('html\\[data-theme="goblet"\\] ')),
+  "Goblet's sheets": sheets(palette(GOBLET, pointedAt('html\\[data-theme="goblet"\\] '))),
 };
-const BAR = { Dark: BAR_COLOUR.dark, "Ultra goth": BAR_COLOUR.ultragoth, Raven: BAR_COLOUR.raven };
-const PANEL = { Dark: THROW_PANEL.dark, "Ultra goth": THROW_PANEL.ultragoth, Raven: THROW_PANEL.raven };
+type Palette = keyof typeof THEMES;
+/** Each theme's own words on a blood fill, and the rule that puts them there. */
+const ON_BLOOD: Partial<Record<Palette, { words: string; scope: string }>> = {
+  Goblet: { words: onBlood(GOBLET)!, scope: 'html[data-theme="goblet"]' },
+  "Goblet's sheets": { words: onBlood(GOBLET)!, scope: 'html[data-theme="goblet"]' },
+};
+/** The browser's bar, in the page's own night: a theme's sheets have none of their own. */
+const BAR: Partial<Record<Palette, string>> = { Dark: BAR_COLOUR.dark, "Ultra goth": BAR_COLOUR.ultragoth, Raven: BAR_COLOUR.raven, Goblet: BAR_COLOUR.goblet };
+/** Where the Throws tab is drawn: in Goblet, on a sheet. */
+const PANEL: Partial<Record<Palette, { dusk: string; gold: string }>> = {
+  Dark: THROW_PANEL.dark,
+  "Ultra goth": THROW_PANEL.ultragoth,
+  Raven: THROW_PANEL.raven,
+  "Goblet's sheets": THROW_PANEL.goblet,
+};
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const hex = (c: number[]) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
@@ -163,8 +201,9 @@ describe.each(Object.entries(THEMES))("%s's colours", (theme, c) => {
     // A removed line in a backstory's changes.
     expect(contrast(c.mist!, over(c.blood!, 0.2, c.dusk!)), "mist on blood/20 over dusk").toBeGreaterThanOrEqual(4.5);
     // A button on blood, and pointed at.
-    expect(contrast(c.parchment!, c.blood!), "parchment on blood").toBeGreaterThanOrEqual(4.5);
-    expect(contrast(c.parchment!, c["blood-hover"]!), "parchment on a blood button pointed at").toBeGreaterThanOrEqual(4.5);
+    const words = ON_BLOOD[theme as Palette]?.words ?? c.parchment!;
+    expect(contrast(words, c.blood!), "words on blood").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(words, c["blood-hover"]!), "words on a blood button pointed at").toBeGreaterThanOrEqual(4.5);
   });
 
   it("turns a blood button darker as it is pointed at, not brighter", () => {
@@ -181,11 +220,28 @@ describe.each(Object.entries(THEMES))("%s's colours", (theme, c) => {
     }
   });
 
-  it("paints the browser's bar in its night", () => {
-    expect(BAR[theme as keyof typeof BAR]).toBe(c.night);
+  it("puts its own words for a blood fill on every one, as it is pointed at too", () => {
+    const own = ON_BLOOD[theme as Palette];
+    if (!own) return;
+    expect(CSS).toContain(`${own.scope} :is(.bg-blood, .hover\\:bg-blood:hover, .hover\\:bg-blood-bright:hover:not(:disabled)) {\n  color: var(--on-blood);`);
+  });
+
+  it("is never a light theme: no ground anywhere is paper white (#1339)", () => {
+    // Light is the sunrise's alone (#1340). Goblet's parchment sheets are the palest
+    // grounds Horatio has, and still a long way from white.
+    for (const ground of [c.night!, c.dusk!, c.ash!]) expect(luminance(ground)).toBeLessThan(0.7);
+  });
+
+  it("paints the browser's bar in the page's night, a dark one", () => {
+    const bar = BAR[theme as Palette];
+    if (!bar) return;
+    expect(bar).toBe(c.night);
+    expect(luminance(bar)).toBeLessThan(luminance("#d2b48c"));
   });
 
   it("previews throw pictures in its own dusk and gold", () => {
-    expect(PANEL[theme as keyof typeof PANEL]).toEqual({ dusk: c.dusk, gold: c.gold });
+    const panel = PANEL[theme as Palette];
+    if (!panel) return;
+    expect(panel).toEqual({ dusk: c.dusk, gold: c.gold });
   });
 });
