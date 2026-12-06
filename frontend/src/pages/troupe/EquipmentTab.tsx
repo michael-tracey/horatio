@@ -17,6 +17,7 @@ import { DiscardForm, GiveForm } from "../character/ItemActions";
 import { cyclePath } from "./cycles";
 import { EquipmentEditor, useEquipmentRules, useTroupeTemplates } from "./EquipmentEditor";
 import { factsText, givenText, kindText, qualityText, type Kind } from "./equipment";
+import { rosterLink } from "./roster";
 import { itemsCsv, readSearch, searchQuery, STATUS_NAMES, writeSearch, type ItemSearch, type Sort, type Status } from "./equipmentSearch";
 import { charactersFilter, encode } from "./filters";
 
@@ -343,7 +344,7 @@ function Results({
             <Button variant="secondary" className="min-h-8" onClick={exportCsv}>
               Export CSV
             </Button>
-            <Link to={`/troupes/${troupeId}/roster?${new URLSearchParams({ show: "everyone", filter: encode(charactersFilter(owners)) })}`} className="text-gold underline hover:text-parchment">
+            <Link to={rosterLink(troupeId, "everyone", `?${new URLSearchParams({ filter: encode(charactersFilter(owners)) })}`)} className="text-gold underline hover:text-parchment">
               Find these characters
             </Link>
           </>

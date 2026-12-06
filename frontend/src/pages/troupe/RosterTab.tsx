@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { RosterEntry, TitlesOut } from "../../api/types";
 import { ActionMenu, MenuItem } from "../../components/ActionMenu";
@@ -11,8 +11,7 @@ import { Dialog } from "../../components/Dialog";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { AtHandle } from "../../components/PersonPicker";
 import { Pronouns } from "../../components/PronounsInput";
-import { Segmented } from "../../components/Segmented";
-import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Input, Loading, PageTabs, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useEquipmentRules } from "./EquipmentEditor";
 import { holdersLink } from "./equipmentSearch";
@@ -22,14 +21,15 @@ import { TroupeExport } from "../character/Backup";
 import { NewNpc } from "./NewNpc";
 import { QuickNpcs } from "./QuickNpcs";
 import { FORM_NAMES, filterNpcs, kindsIn, type NpcFilter, type NpcForm } from "./npcKinds";
-import { ageRank, clanText, nextSort, showOf, shows, sortRows, type Show, type Sort } from "./roster";
+import { ageRank, clanText, movedRosterLink, nextSort, ROSTER_LEVELS, rosterCrumbs, rosterHome, rosterLink, shows, SHOWS, sortRows, type Show, type Sort } from "./roster";
 import { StaffActions, TitlePill, useStaffing } from "./StaffActions";
 import type { Staffing } from "./staffActions";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
 import { SortHeading } from "../../components/SortHeading";
+import { Breadcrumb } from "../../components/Breadcrumb";
 
-/** What the list is called, in its count, for each choice of Show. */
+/** What each level is called on its Show link, and in the list's count. */
 const SHOW_NAMES: Record<Show, [string, string]> = {
   pcs: ["Player characters", "player characters"],
   npcs: ["NPCs", "NPCs"],
@@ -37,14 +37,64 @@ const SHOW_NAMES: Record<Show, [string, string]> = {
 };
 
 /**
+ * The troupe's Roster, or a level of it (#1342): an old `?show=` address sent on to the
+ * level's own, and on a level, the trail back to the Roster ("‹Troupe› › Roster ›") above
+ * the list. The Roster itself (`home`), on its player characters, needs none: the troupe's
+ * heading and its open tab say where it is. `settings` is the Roster's Settings button,
+ * under the trail. `levels` are those the person is offered (see `SHOWS`).
+ */
+export function RosterPage({
+  troupeId,
+  troupeName,
+  show,
+  home = false,
+  levels = SHOWS,
+  settings,
+  canEmail = false,
+}: {
+  troupeId: string;
+  troupeName: string;
+  show: Show;
+  home?: boolean;
+  levels?: Show[];
+  settings?: ReactNode;
+  canEmail?: boolean;
+}) {
+  const { search, hash } = useLocation();
+  const moved = movedRosterLink(troupeId, search);
+  if (moved) return <Navigate to={`${moved}${hash}`} replace />;
+  return (
+    <>
+      {!home && <Breadcrumb crumbs={rosterCrumbs(troupeId, troupeName)} className="mb-1" />}
+      {settings}
+      <RosterTab troupeId={troupeId} show={show} home={home} levels={levels} canEmail={canEmail} />
+    </>
+  );
+}
+
+/**
  * The troupe's characters, those whose home it is first, for its storytellers and
- * assistants: its player characters, its NPCs or both (#556), searched by name,
+ * assistants: its player characters, its NPCs or both (#556), each a level with its
+ * own address (#1342), searched by name,
  * narrowed by a filter on their sheets (kept in the URL), ticked and printed. With
  * NPCs shown come their kind, form and Stock rating, and the way to make another. Its ⋯
  * exports them as a backup (#567); storytellers (`canEmail`) may add players' emails.
  * It also imports a troupe's export (TroupeImportPage).
  */
-export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; canEmail?: boolean }) {
+export function RosterTab({
+  troupeId,
+  show,
+  home = false,
+  levels = SHOWS,
+  canEmail = false,
+}: {
+  troupeId: string;
+  show: Show;
+  /** On the Roster's own address rather than a level's. */
+  home?: boolean;
+  levels?: Show[];
+  canEmail?: boolean;
+}) {
   useWidePage();
   const path = { params: { path: { troupe_id: troupeId } } };
   const named = useClanName();
@@ -65,7 +115,6 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
       { replace: true },
     );
   const setFilter = (group: Group) => setParam("filter", encode(group));
-  const show = showOf(params.get("show"));
   const withNpcs = show !== "pcs";
   const npcFilter: NpcFilter = { kind: params.get("kind") ?? "", form: (params.get("form") ?? "") as NpcFilter["form"] };
   const sent = ready(filter);
@@ -170,7 +219,7 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
 
   return (
     <Card
-      title="Characters"
+      title={ROSTER_LEVELS[show].name}
       actions={
         <span className="flex flex-wrap justify-end gap-2">
           {withNpcs && (
@@ -228,7 +277,7 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
       )}
       <div className="mb-3 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <ShowChoice show={show} onChange={(next) => setParam("show", next === "pcs" ? "" : next)} />
+          {levels.length > 1 && <ShowChoice troupeId={troupeId} levels={levels} home={home} search={params.toString()} />}
           {withNpcs && npcsInShow.length > 0 && (
             <>
               <Select aria-label="Show kind" className="w-auto text-sm" value={npcFilter.kind} onChange={(e) => setParam("kind", e.target.value)}>
@@ -360,9 +409,15 @@ export function RosterTab({ troupeId, canEmail = false }: { troupeId: string; ca
   );
 }
 
-/** Player characters, NPCs or everyone, side by side: the list's first choice. */
-function ShowChoice({ show, onChange }: { show: Show; onChange: (show: Show) => void }) {
-  return <Segmented label="Show" value={show} options={(["pcs", "npcs", "everyone"] as const).map((s) => ({ value: s, label: SHOW_NAMES[s][0] }))} onChange={onChange} />;
+/** Player characters, NPCs or everyone, side by side: the list's first choice, each a link
+ * to its level (#1342), so Back returns to the one before. Each keeps the filters set. On
+ * the Roster's own address, which shows its player characters, Player characters is this page. */
+function ShowChoice({ troupeId, levels, home, search }: { troupeId: string; levels: Show[]; home: boolean; search: string }) {
+  const query = search ? `?${search}` : "";
+  const tabs = levels.map((s) =>
+    home && s === "pcs" ? { to: rosterHome(troupeId, query), label: SHOW_NAMES[s][0], end: true } : { to: rosterLink(troupeId, s, query), label: SHOW_NAMES[s][0] },
+  );
+  return <PageTabs label="Show" tabs={tabs} className="" />;
 }
 
 function titleList(titles: TitlesOut | undefined): string[] {

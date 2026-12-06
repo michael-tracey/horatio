@@ -841,7 +841,7 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
 
   // Every old address lands on its new one, with what followed it and its query.
   const moved: [string, string][] = [
-    ["characters?show=npcs", "roster\\?show=npcs"],
+    ["characters?show=npcs", "roster/npcs"],
     ["lines-veils", "lines-and-veils"],
     ["shared", "shared-backgrounds"],
     ["play", "at-game"],
@@ -1838,10 +1838,11 @@ test("storytellers filter the troupe's characters and print what they find", asy
     if (occult) expect((await rate("skills", "Occult", occult)).status()).toBe(200);
   }
 
-  // The list opens on player characters; Everyone shows the NPCs too, and stays in the URL.
+  // The list opens on player characters; Everyone shows the NPCs too, at an address of its own (#1342).
   await troupeTab(p, "Roster");
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await p.locator("main").getByRole("radio", { name: "Everyone" }).click();
+  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Everyone" }).click();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone$`));
   await expect(p.getByText("3 of 3 characters")).toBeVisible();
   // Retired characters are hidden by default, and the Filter button says so rather than counting it.
   await expect(p.getByRole("button", { name: "Remove “Is active”" })).toBeVisible();
@@ -1918,7 +1919,7 @@ test("the troupe's characters show a loader while the list and its filter load, 
   };
   const releaseList = hold(`**/api/troupes/${troupeId}/characters`, "GET");
   const releaseSearch = hold(`**/api/troupes/${troupeId}/characters/search`, "POST");
-  await p.goto(`/troupes/${troupeId}/roster?show=everyone`);
+  await p.goto(`/troupes/${troupeId}/roster/everyone`);
   const main = p.locator("main");
   const none = main.getByText(/^No (characters|NPCs|player characters)/);
 
@@ -1969,7 +1970,7 @@ test("on a phone the troupe's characters and a character's experience fold into 
   const sideways = async () => (await l.evaluate(() => document.documentElement.scrollWidth)) - l.viewportSize()!.width;
 
   for (const show of ["everyone", "npcs"]) {
-    await l.goto(`/troupes/${troupe.id}/roster?show=${show}`);
+    await l.goto(`/troupes/${troupe.id}/roster/${show}`);
     const list = l.getByRole("table", { name: show === "npcs" ? "NPCs" : "Characters" });
     await expect(list.locator("tbody tr")).toHaveCount(20);
     await expect(list.getByRole("link", { name: names[0] })).toBeVisible();
@@ -2080,7 +2081,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
 
   // Casimir shows among the NPCs, with the same ⋯ (#556): Play, no XP, its Who's Who
   // listing, and only a storyteller can give it to a player or make a claim link.
-  await l.locator("main").getByRole("radio", { name: "NPCs" }).click();
+  await l.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
   await expect(l.getByRole("link", { name: "Odalys" })).toHaveCount(0);
   menu = await actions(l, "Casimir");
   await expect(menu.getByRole("menuitem")).toHaveText([
@@ -2098,7 +2099,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   await expect(l.getByRole("dialog", { name: "Give Casimir to a player" }).getByLabel("Player")).toBeVisible();
   await l.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   const a = assistant.page;
-  await a.goto(`/troupes/${troupe.id}/roster?show=npcs`);
+  await a.goto(`/troupes/${troupe.id}/roster/npcs`);
   menu = await actions(a, "Casimir");
   await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Give equipment…", "Status…", "Titles…", "List on the Who’s Who", "Print sheet", "Badge…"]);
 

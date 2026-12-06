@@ -43,15 +43,17 @@ export function textOf(node: ReactNode): string {
  * Overview, open on the troupe's log (#1048). */
 type Openable = { to: string; end?: boolean; also?: string };
 
-/** Whether a tab is open at `pathname`: as NavLink marks it, or under its `also`. */
+/** Whether a tab is open at `pathname`: as NavLink marks it, or under its `also`. A tab
+ * that carries a query, as the Roster's levels carry its filters (#1342), is open by its path alone. */
 export function tabOpens(t: Openable, pathname: string): boolean {
   const here = pathname.replace(/\/$/, "");
+  const path = (to: string) => to.replace(/[?#].*$/, "").replace(/\/$/, "");
   const under = (to: string) => {
-    const at = to.replace(/\/$/, "");
+    const at = path(to);
     return here === at || here.startsWith(`${at}/`);
   };
   const also = t.also !== undefined && under(t.also);
-  if (t.end) return here === t.to.replace(/\/$/, "") || also;
+  if (t.end) return here === path(t.to) || also;
   return under(t.to) || also;
 }
 

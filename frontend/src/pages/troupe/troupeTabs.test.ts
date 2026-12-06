@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { repeatedLabels } from "../character/characterTabs";
+import { openTab } from "../../title";
+import { tabAddress } from "./recentTabs";
 import { abilities } from "./roles";
+import { rosterHome, rosterLink, SHOWS } from "./roster";
 import { troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
 
 // Every optional part switched on, so each role's whole set shows.
@@ -182,5 +185,14 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(groups.find((g) => g.label === "Characters")?.to).toBe("/troupes/t1/roster");
     const scenes = groups.find((g) => g.label === "Game night")?.tabs.find((tab) => tab.to === "/play/troupes/t1/scenes");
     expect(scenes).toMatchObject({ label: "Scenes ↗", ariaLabel: "Scenes (opens the scenes page)" });
+  });
+
+  it("keeps the Roster tab open on each of its levels, and remembers it as the Roster among the tabs opened last (#1342)", () => {
+    const tabs = troupeTabGroups(troupe, abilities("storyteller", false)).flatMap((g) => g.tabs);
+    for (const at of [rosterHome("t1"), ...SHOWS.map((show) => rosterLink("t1", show))]) {
+      const open = openTab(tabs, at);
+      expect(open?.label, at).toBe("Roster");
+      expect(tabAddress(open!, "/troupes/t1")).toBe("/roster");
+    }
   });
 });
