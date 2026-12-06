@@ -634,7 +634,8 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   makeCustodian(custodian.email);
   const lead = await person(browser, "kinds-lead");
   const headers = { "X-Horatio": "1" };
-  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Antlers ${run}`, lead_handle: lead.handle } });
+  const antlers = `Court of Antlers ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: antlers, lead_handle: lead.handle } });
   expect(made.status(), await made.text()).toBe(201);
   const troupeId = (await made.json()).id;
 
@@ -724,7 +725,7 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   // Below the Roster, the way back up: on a phone a chip to the Roster, from sm up the whole trail.
   const trail = p.getByRole("navigation", { name: "Breadcrumb" });
   if (isPhone(p)) await expect(trail.getByRole("link", { name: "← Roster" })).toHaveAttribute("href", `/troupes/${troupeId}/roster`);
-  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([`Court of Antlers ${run}`, "Roster"]);
+  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([antlers, "Roster"]);
   await p.screenshot(shots("roster-npcs-level"));
   await p.goBack();
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone\\?kind=mage$`));
