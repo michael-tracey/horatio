@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { TraitOut } from "../api/types";
-import { AboutButton, AboutTrait, hasAbout } from "./AboutTrait";
+import { AboutButton, AboutTrait, DisciplineDots, hasAbout } from "./AboutTrait";
 
 afterEach(cleanup);
 
@@ -95,6 +95,21 @@ describe("AboutTrait", () => {
     fireEvent.click(screen.getByRole("button", { name: "About Mytherceria: Steal the Mind" }));
     fireEvent.click(screen.getByRole("button", { name: "About Auspex" }));
     expect(screen.getAllByTestId("about-trait")).toHaveLength(2);
+  });
+
+  it("on the sheet, heads the dots a character doesn't hold as not held (#1329)", () => {
+    render(
+      <QueryClientProvider client={client()}>
+        <DisciplineDots splat="vampire" discipline="Auspex" from={2} test={false} notHeld />
+        <DisciplineDots splat="vampire" discipline="Auspex" from={2} to={3} test={false} notHeld />
+      </QueryClientProvider>,
+    );
+    const [one, range] = screen.getAllByTestId("not-yet-held");
+    expect(one!.textContent).toContain("Not yet held: dot 2 would give");
+    expect(one!.textContent).toContain("Aura Perception");
+    expect(range!.textContent).toContain("Not yet held: dots 2 to 3 would give");
+    expect(document.body.textContent).not.toContain("gives:");
+    expect(document.body.textContent).not.toContain("Test:");
   });
 
   it("has nothing to say for a trait with no summary, wording or page", () => {

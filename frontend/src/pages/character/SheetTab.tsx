@@ -387,6 +387,8 @@ export function SheetTab({
   const derived = new Set(
     catalogue.data?.categories.filter((c) => c.derived).map((c) => c.key),
   );
+  const raisable = (t: SheetTraitOut) =>
+    canRaise(t, { npc: character.kind === "npc", retired: s.status === "retired", locked, fixed: derived.has(t.category) || !!askedOf(t) });
   // Health sits after the part its category belongs to (with willpower), or last.
   const health = s.traits.some((t) => t.category === "health_levels") ? (
     <HealthLevels key="health_levels" traits={s.traits} play={character.play_view ? `/play/characters/${character.id}` : undefined} />
@@ -567,7 +569,8 @@ export function SheetTab({
                                       characterId={character.id}
                                       splat={character.splat}
                                       discipline={t.name}
-                                      next={Math.max(t.rating ?? 0, plannedRating(lines, t) ?? 0) + 1}
+                                      // The power the next dot would give, only while it can be raised.
+                                      next={raisable(t) ? Math.max(t.rating ?? 0, plannedRating(lines, t) ?? 0) + 1 : null}
                                     />
                                   ) : undefined
                                 }
@@ -1076,11 +1079,23 @@ function TraitRow({
 }
 
 /**
- * A discipline's powers, by dot, as the Play View lists them, and the power its
- * `next` dot would give (#1000). Asked for only once the discipline is opened, from
- * the Play View's reference of the saved sheet.
+ * Whether the viewer can raise a trait on the sheet (#1329): as its + shows and is
+ * enabled: on a sheet that isn't `locked` (the player's own, not retired, no home
+ * troupe request waiting), not `fixed` (in a category worked out from others, or a
+ * merit asked of staff), with no change awaiting approval. Staff running an NPC (none
+ * else open it) can while it isn't retired, on its Build tab beside the sheet.
  */
-function SheetPowers({ characterId, splat, discipline, next }: { characterId: string; splat: string; discipline: string; next: number }) {
+export function canRaise(trait: SheetTraitOut, sheet: { npc: boolean; retired: boolean; locked: boolean; fixed: boolean }): boolean {
+  return (sheet.npc ? !sheet.retired : !sheet.locked) && !sheet.fixed && trait.pending_from === null;
+}
+
+/**
+ * A discipline's powers, by dot, as the Play View lists them, and the power its
+ * `next` dot would give (#1000): set apart and headed "Not yet held", so it doesn't
+ * read as held, and left out (`null`) where the viewer can't raise it (#1329). Asked
+ * for only once the discipline is opened, from the Play View's reference of the saved sheet.
+ */
+export function SheetPowers({ characterId, splat, discipline, next }: { characterId: string; splat: string; discipline: string; next: number | null }) {
   const { reference, loading, error } = useReference(characterId);
   if (loading) return <p>Loading its powers…</p>;
   if (!reference) return <ErrorText error={error} />;
@@ -1088,7 +1103,7 @@ function SheetPowers({ characterId, splat, discipline, next }: { characterId: st
   return (
     <>
       {found?.powers.length ? <PowerList discipline={found} /> : null}
-      <DisciplineDots splat={splat} discipline={discipline} from={next} test={false} />
+      {next !== null && <DisciplineDots splat={splat} discipline={discipline} from={next} test={false} notHeld />}
     </>
   );
 }

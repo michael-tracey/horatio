@@ -831,7 +831,7 @@ test("in the picker, a technique, an elder power and a discipline open to say wh
   // A held one says, under its name on the sheet, what its next dot would give.
   await disciplines.getByRole("button", { name: "Close" }).click();
   await disciplines.getByRole("button", { name: "Potence", exact: true }).click();
-  await expect(disciplines.getByText("Dot 3 gives:")).toBeVisible();
+  await expect(disciplines.getByText("Not yet held: dot 3 would give")).toBeVisible();
 });
 
 test("in the cart, a second Retainer and a second Alternate Identity are each bought on their own, by name", async ({ browser }) => {

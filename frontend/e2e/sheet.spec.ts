@@ -293,12 +293,12 @@ test("the sheet shows XP first on a phone, lists a discipline's powers, counts h
   await p.screenshot(shots("sheet-xp-first"));
 
   // Opening Auspex lists the powers its two dots give, as the Play View does, then the
-  // power its next dot would give (#1000), and none past it.
+  // power its next dot would give (#1000), set apart as not held (#1329), and none past it.
   const disciplines = part("Disciplines");
   await disciplines.getByRole("button", { name: "Auspex", exact: true }).click();
   await expect(disciplines.getByText("Heightened Senses")).toBeVisible();
   await expect(disciplines.getByText("Aura Perception")).toBeVisible();
-  await expect(disciplines.getByText("Dot 3 gives:")).toBeVisible();
+  await expect(disciplines.getByText("Not yet held: dot 3 would give")).toBeVisible();
   await expect(disciplines.getByText("Spirit's Touch")).toBeVisible();
   await expect(disciplines.getByText("Telepathy", { exact: true })).toHaveCount(0);
   await p.screenshot(shots("sheet-powers"));
@@ -327,6 +327,50 @@ test("the sheet shows XP first on a phone, lists a discipline's powers, counts h
   await expect(p.getByText(/^Costs \d+ XP\.$/)).not.toHaveText(one!);
   await expect(p.getByRole("button", { name: "Price it" })).toHaveCount(0);
   await p.screenshot(shots("sheet-add-priced"));
+});
+
+test("the power a discipline's next dot would give is set apart as not held, and only while the sheet can be changed (#1329)", async ({ browser }) => {
+  const { page: p } = await person(browser, "next-dot");
+  const id = await builtVampire(
+    p,
+    "Corvin Ash",
+    "Brujah",
+    {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+      disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+    },
+    [["disciplines", "Celerity", 3]],
+  );
+  await p.goto(`/characters/${id}`);
+  const disciplines = p.locator("section").filter({ has: p.getByRole("heading", { name: "Disciplines", exact: true }) });
+  const celerity = disciplines.locator('[data-trait="Celerity"]');
+  const held = ["Alacrity", "Swiftness", "Rapidity"];
+
+  // The player's own sheet: the three powers held, then a rule and dot 4, headed as not held.
+  await celerity.getByRole("button", { name: "Celerity", exact: true }).click();
+  for (const power of held) await expect(celerity.getByText(power, { exact: true })).toBeVisible();
+  const preview = celerity.getByTestId("not-yet-held");
+  await expect(preview.getByText("Not yet held: dot 4 would give")).toBeVisible();
+  await expect(preview.getByText("Legerity", { exact: true })).toBeVisible();
+  await expect(celerity.getByText("Legerity", { exact: true })).toHaveCount(1);
+  await expect(celerity.getByText("Fleetness", { exact: true })).toHaveCount(0);
+  await expect(celerity.getByText("Dot 4 gives:")).toHaveCount(0);
+  // Below the powers held, not among them.
+  const rapidity = (await celerity.getByText("Rapidity", { exact: true }).boundingBox())!;
+  expect((await preview.boundingBox())!.y).toBeGreaterThan(rapidity.y);
+  // Nothing runs off the side of a phone.
+  if (test.info().project.name === "phone") expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await p.evaluate(() => innerWidth));
+  await p.screenshot(shots("sheet-next-dot"));
+
+  // Retired, the sheet can't be changed: the powers held still list, dot 4 doesn't.
+  const retired = await p.request.post(`/api/characters/${id}/retire`, { headers: { "X-Horatio": "1" }, data: { reason: "inactive", note: "", listed: false } });
+  expect(retired.status(), await retired.text()).toBeLessThan(300);
+  await p.goto(`/characters/${id}`);
+  await celerity.getByRole("button", { name: "Celerity", exact: true }).click();
+  for (const power of held) await expect(celerity.getByText(power, { exact: true })).toBeVisible();
+  await expect(celerity.getByText(/Not yet held/)).toHaveCount(0);
+  await expect(celerity.getByText("Legerity", { exact: true })).toHaveCount(0);
 });
 
 test("a player renames their character once in three months, and the custodian any time", async ({ browser }) => {
