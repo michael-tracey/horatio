@@ -891,6 +891,8 @@ test("every change of theme draws the curtains, in the new theme's velvet, and s
   // The velvet is the new theme's own, from its colours in index.css: Ultra goth's red.
   const velvet = () => curtains.evaluate((el) => getComputedStyle(el).getPropertyValue("--curtain-velvet").trim());
   expect(await velvet()).toBe("#9a1528");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-ultragoth"));
   await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
@@ -912,6 +914,8 @@ test("every change of theme draws the curtains, in the new theme's velvet, and s
   await expect(curtains).toHaveAttribute("data-phase", "closing");
   await expect(html).toHaveAttribute("data-theme", "ultragoth");
   expect(await velvet()).toBe("#46244f");
+  await expect(curtains).toHaveAttribute("data-phase", /closed|opening/, { timeout: 10_000 });
+  await page.screenshot(shots("curtains-dark"));
   await expect(curtains).toHaveAttribute("data-phase", "opening", { timeout: 10_000 });
   await expect(html).not.toHaveAttribute("data-theme");
   await expect(curtains).toHaveCount(0, { timeout: 10_000 });
