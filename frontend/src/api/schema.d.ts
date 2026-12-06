@@ -2410,7 +2410,8 @@ export interface paths {
         /**
          * Character Audits
          * @description The audits given to the character, newest first: for its player, and the staff
-         *     of the troupe each was made in.
+         *     of the troupe each was made in. The person an NPC is assigned to (#1341) gets none:
+         *     an audit is of others' boons, not the NPC's own.
          */
         get: operations["character_audits_api_characters__character_id__boon_audits_get"];
         put?: never;

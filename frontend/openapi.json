@@ -73274,7 +73274,7 @@
     },
     "/api/characters/{character_id}/boon-audits": {
       "get": {
-        "description": "The audits given to the character, newest first: for its player, and the staff\nof the troupe each was made in.",
+        "description": "The audits given to the character, newest first: for its player, and the staff\nof the troupe each was made in. The person an NPC is assigned to (#1341) gets none:\nan audit is of others' boons, not the NPC's own.",
         "operationId": "character_audits_api_characters__character_id__boon_audits_get",
         "parameters": [
           {
