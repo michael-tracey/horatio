@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, makeCustodian, person, run, shots } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, expectTrail, builtVampire, closeContextsAfterEach, makeCustodian, person, run, shots } from "./support";
 
 /** A character's Jyhad card (#537): a hidden, just-for-fun card in the style of a VTES crypt card. */
 
@@ -77,7 +77,8 @@ test("a player taps their clan seven times and finds a Jyhad card, and staff ope
   await expect(staffCard.getByText("Beauty is a knife.", { exact: true })).toBeAttached();
   // The text is the player's to write, not staff's.
   await expect(shown.getByLabel("Card text")).toHaveCount(0);
-  await expect(shown.getByRole("link", { name: "← Characters" })).toHaveAttribute("href", `/troupes/${troupeId}/roster`);
+  // Its way back is the trail through where Celestine lives, then Celestine (#1345), not the list it was opened from.
+  await expectTrail(shown, [troupeName, "Roster", "Characters", "Celestine"]);
 });
 
 test("a Jyhad card on its clan's crypt card template, which the custodian uploads in Tools (#850)", async ({ browser }) => {

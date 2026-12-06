@@ -350,6 +350,17 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     closes_at: new Date(Date.now() + 14 * 86400e3).toISOString(),
     grace_ends_at: new Date(Date.now() + 16 * 86400e3).toISOString(),
   });
+  // An NPC and a player's character at home in the troupe, each with a long name, under the Roster's levels (#1345).
+  const longName = "Ottaviano Benedetto Castellucci della Rovere di Montefeltro";
+  const longNpc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: longName, wizard: false });
+  await backstoryOptional(l, troupeId);
+  const home = await builtVampire(player.page, "Bartholomew Aldous Fenwick-Carrington", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const joining = await send(player.page, "POST", `/api/characters/${home}/home-troupe`, { troupe_id: troupeId });
+  await send(l, "POST", `/api/approvals/${joining.id}/approve`, {});
   // A player's character asking to join: the lead sees it with the way back to the troupe.
   const pc = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Hollis" });
   await send(player.page, "POST", `/api/characters/${pc.id}/troupes`, { troupe_id: troupeId });
@@ -369,6 +380,10 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     { name: "influence-effects", url: `${base}/influence-log/effects`, back: "← Influence log", to: `${base}/influence-log`, crumb: true },
     { name: "whos-who-characters", url: `${base}/whos-who/characters`, back: "← Who's Who", to: `${base}/whos-who`, crumb: true },
     { name: "cycle-part", url: `${base}/downtimes/${cycle.id}/form`, back: `← ${cycleName}`, to: `${base}/downtimes/${cycle.id}`, crumb: true },
+    // A character, under the Roster's level it lives in, and its Jyhad card a level deeper, under it (#1345).
+    { name: "npc", url: `/characters/${longNpc.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
+    { name: "pc-home", url: `/characters/${home}`, back: "← Characters", to: `${base}/roster/characters`, crumb: true },
+    { name: "jyhad-npc", url: `/print/characters/${longNpc.id}/jyhad`, back: `← ${longName}`, to: `/characters/${longNpc.id}`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
     { name: "location", url: `${base}/locations/${location.id}`, back: "← All locations", to: `${base}/locations` },
@@ -415,7 +430,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
         if (!look.ellipsis) wrong.push(`${at}: not cut with an ellipsis`);
         if (look.right > width + 1) wrong.push(`${at}: ends at ${Math.round(look.right)}px`);
         // The troupe's name is longer than any phone is wide.
-        if ((page.name === "character" || page.name === "cycle-part") && !look.cut) wrong.push(`${at}: the long name isn't cut short`);
+        if (["character", "cycle-part", "jyhad-npc"].includes(page.name) && !look.cut) wrong.push(`${at}: the long name isn't cut short`);
         const over = await overflow(l);
         if (over) wrong.push(`${at}: ${over}`);
         if (width === 320 || page.crumb) await l.screenshot({ ...shots(`back-chip-${page.name}-${size}-${width}`), fullPage: false });
@@ -454,6 +469,12 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   expect(await overflow(desk), "A cycle's trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("cycle-trail-sm-large"), fullPage: false });
+  // A character's sub-page, four levels down (#1345): the long troupe and character names wrap, at sm with Large text.
+  await desk.goto(`/print/characters/${longNpc.id}/jyhad`);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs", longName]);
+  await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  expect(await overflow(desk), "A character's sub-page trail at sm with Large text").toBeFalsy();
+  await desk.screenshot({ ...shots("character-trail-sm-large"), fullPage: false });
 });
 
 /**

@@ -11,17 +11,19 @@ export type Crumb = { label: string; to: string };
  * adds its level to the trail above it rather than writing that trail out again.
  * Only the way back: the page names itself, so this adds nothing to the tab's
  * title. On a phone, only the way to the page just above, as `BackLink`'s chip
- * ("← At game"), so the whole trail doesn't crowd the line (#1325).
+ * ("← At game"), so the whole trail doesn't crowd the line (#1325). `print` for a print
+ * page's bar, as `BackLink`'s `print`.
  */
-export function Breadcrumb({ crumbs, className = "" }: { crumbs: Crumb[]; className?: string }) {
+export function Breadcrumb({ crumbs, print = false, className = "" }: { crumbs: Crumb[]; print?: boolean; className?: string }) {
   const parent = crumbs.at(-1);
   return (
     <nav aria-label="Breadcrumb" className={`min-w-0 ${className}`}>
-      {parent && <BackLink label={parent.label} to={parent.to} className="sm:hidden" />}
-      <ol className="flex flex-wrap items-center gap-x-1.5 text-sm text-mist max-sm:hidden">
+      {parent && <BackLink print={print} label={parent.label} to={parent.to} className="sm:hidden" />}
+      {/* On a print page, black on grey whatever the theme, its links underlined, as `BackLink`'s there. */}
+      <ol className={`flex flex-wrap items-center gap-x-1.5 text-sm max-sm:hidden ${print ? "" : "text-mist"}`}>
         {crumbs.map((c) => (
           <li key={c.to} className="flex min-w-0 items-center gap-x-1.5">
-            <Link to={c.to} className="inline-flex min-h-10 min-w-0 items-center hover:text-parchment">
+            <Link to={c.to} className={`inline-flex min-h-10 min-w-0 items-center ${print ? "underline" : "hover:text-parchment"}`}>
               <span className="truncate">{c.label}</span>
             </Link>
             <span aria-hidden="true">›</span>

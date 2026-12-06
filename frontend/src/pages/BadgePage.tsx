@@ -11,6 +11,7 @@ import { useSevenTaps } from "./jyhad/taps";
 import { BADGE_SIZES, grid, nameSize, pages, perPageText, SQUEEZE, standing, type BadgeSize } from "./badgeLayout";
 import { useTitle } from "../title";
 import { BackLink } from "../components/BackLink";
+import { CharacterWayBack } from "./character/CharacterWayBack";
 
 /** White with Horatio's colours as accents, or black on white for a printer without colour. */
 type Look = "horatio" | "plain";
@@ -54,6 +55,7 @@ export function CharacterBadgePage() {
   return (
     <Sheets
       back={{ label: badges.data.badges[0]?.name ?? "The character", to: `/characters/${characterId}` }}
+      characterId={characterId}
       troupe={badges.data.troupe_name}
       printStatus={badges.data.print_status}
       items={badges.data.badges.map((b) => ({ key: b.character_id, badge: b }))}
@@ -80,9 +82,22 @@ type Item = { key: string; badge?: BadgeOut; staff?: StaffBadgeOut };
 /**
  * The badges on paper: on screen, side by side with Back, the size, the look and
  * Print above; printed, as many to a page as the person's paper holds, touching,
- * with cut marks in the margin along every cut line.
+ * with cut marks in the margin along every cut line. One character's badge has the trail
+ * through where the character lives instead of Back, for those who have one (#1345).
  */
-function Sheets({ items, back, troupe, printStatus = "all" }: { items: Item[]; back: { label: string; to: string }; troupe: string | null; printStatus?: string }) {
+function Sheets({
+  items,
+  back,
+  characterId,
+  troupe,
+  printStatus = "all",
+}: {
+  items: Item[];
+  back: { label: string; to: string };
+  characterId?: string;
+  troupe: string | null;
+  printStatus?: string;
+}) {
   // One character's badge by its name; a troupe's by the troupe's.
   const only = items.length === 1 ? (items[0]!.badge?.name ?? items[0]!.staff?.name) : undefined;
   useTitle(`Print · ${only ?? troupe ?? "Badges"}`);
@@ -99,7 +114,7 @@ function Sheets({ items, back, troupe, printStatus = "all" }: { items: Item[]; b
       <style>{pageRule(prefs.paper, "0")}</style>
       <div className="mx-auto mb-4 flex max-w-[8.5in] flex-wrap items-center justify-between gap-3 px-4 print:hidden">
         {/* A link, not history: badges open in a tab of their own. */}
-        <BackLink print label={back.label} to={back.to} />
+        {characterId ? <CharacterWayBack print characterId={characterId} back={back} /> : <BackLink print label={back.label} to={back.to} />}
         <span className="text-sm">
           {items.length === 1 ? "1 badge" : `${items.length} badges`} · {perPageText(perPage, prefs.paper)}
         </span>

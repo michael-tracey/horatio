@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { characterTab, closeContextsAfterEach, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -462,6 +462,21 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   // Its picture is the troupe's to change.
   await expect(n.getByRole("button", { name: /picture/ })).toHaveCount(0);
   await n.screenshot(shots("assigned-npc"));
+  // Its trail leads to where it lives, the Roster's NPCs, which shows them theirs (#1345); each crumb opens for them.
+  const masks = `Court of Borrowed Masks ${run}`;
+  await expectTrail(n, [masks, "Roster", "NPCs"]);
+  const trail = n.getByRole("navigation", { name: "Breadcrumb" });
+  await trail.getByRole("link", { name: isPhone(n) ? "← NPCs" : "NPCs", exact: true }).click();
+  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+  await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  if (!isPhone(n)) {
+    await n.goBack();
+    // The Roster, for them its NPCs.
+    await trail.getByRole("link", { name: "Roster", exact: true }).click();
+    await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+    await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
+  }
+  await n.goto(`/characters/${npcId}`);
   await n.getByRole("link", { name: "Play", exact: true }).first().click();
   await expect(n).toHaveURL(new RegExp(`/play/characters/${npcId}`));
   await expect(n.getByRole("heading", { name: "Corvin Hale" })).toBeVisible();
@@ -469,7 +484,6 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await n.goto("/characters");
   const yours = n.getByRole("region", { name: "NPCs you play" });
   await expect(yours.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
-  const masks = `Court of Borrowed Masks ${run}`;
   await expect(yours.getByRole("link", { name: masks })).toBeVisible();
 
   // Taken back from the Roster, asked first: the narrator is told, and it's gone.

@@ -12,7 +12,7 @@ const PAGE = [
   "max-sm:rounded-md max-sm:border max-sm:border-line max-sm:bg-dusk max-sm:px-3 max-sm:text-base max-sm:text-parchment max-sm:active:bg-ash",
 ].join(" ");
 /** A print page's own bar is black on grey whatever the theme, like the paper under it. */
-const PRINT = "inline-flex min-h-10 items-center text-sm underline";
+const PRINT = "inline-flex min-h-10 min-w-0 max-w-full items-center text-sm underline";
 
 /**
  * The way back, as "← {label}" (#902). The label names the place it goes to ("All
