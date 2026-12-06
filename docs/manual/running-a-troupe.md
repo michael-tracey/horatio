@@ -160,11 +160,11 @@ Narrators see the player's answer and the question, never the character's sheet.
 
 **Characters › Roster** lists the troupe's characters, those whose home it is first, for storytellers and assistant storytellers. Choose what it shows under **Show** at the top:
 
-- **Everyone**, player characters and NPCs together, which it opens on;
-- **Player characters**, a level below the Roster: *Troupe* › Roster › Characters;
-- **NPCs**, the troupe's own characters (see [NPCs](#npcs)): *Troupe* › Roster › NPCs.
+- **Player characters**, which it opens on (*Troupe* › Roster › Characters, when chosen);
+- **NPCs**, the troupe's own characters (see [NPCs](#npcs)): *Troupe* › Roster › NPCs;
+- **Everyone**, both together: *Troupe* › Roster › Everyone.
 
-Each has its own address, so you can bookmark it or share it with other staff, and **Back** returns to the one you came from. The filters you set (kind, form, the sheet filter) go with you from one to another. Above Characters and NPCs, the trail leads back to the Roster and the troupe; on a phone, a **← Roster** button. An old link that chose the list with `?show=` opens the same list at its new address.
+Each has its own address, so you can bookmark it or share it with other staff, and **Back** returns to the one you came from. The filters you set (kind, form, the sheet filter) go with you from one to another. Above each, the trail leads back to the Roster and the troupe; on a phone, a **← Roster** button. An old link that chose the list with `?show=` opens the same list at its new address.
 
 With player characters, or everyone, it's a table: the character (with the titles it holds here), its player, its clan, its social age, whether it is **Home**, **Visiting** or an **NPC**, and its flags. Red flags show what needs you: **Asking to make this home**, **Backstory to read**, disciplines to approve, or **Player suspended**. Each player's lines and veils show under their character. On a phone, each character folds into a card, with the same details under its name, each with what it is: **Player**, **Clan**, **Age** and so on.
 

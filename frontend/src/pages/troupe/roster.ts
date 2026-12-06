@@ -46,16 +46,21 @@ export function sortRows<T>(rows: T[], key: ((row: T) => string | number | null)
 }
 
 /** Which characters the Roster shows, each a level of it with an address of its own
- * (#1342): everyone at the Roster itself, its player characters under Characters, its
- * NPCs under NPCs. */
+ * (#1342): its player characters under Characters, its NPCs under NPCs, and both under
+ * Everyone. The Roster itself opens on its player characters, as it always has. */
 export type Show = "pcs" | "npcs" | "everyone";
 
 /** Each level's address under the Roster's, and its name in a trail and as its heading. */
 export const ROSTER_LEVELS: Record<Show, { path: string; name: string }> = {
-  everyone: { path: "", name: "Roster" },
   pcs: { path: "/characters", name: "Characters" },
   npcs: { path: "/npcs", name: "NPCs" },
+  everyone: { path: "/everyone", name: "Everyone" },
 };
+
+/** The Roster's own address, with `search` (from "?", or "") after it: its player characters, with no trail. */
+export function rosterHome(troupeId: string, search = ""): string {
+  return `/troupes/${troupeId}/roster${search}`;
+}
 
 /**
  * The levels, in the order the Roster's Show offers them: all of them, for the troupe's
@@ -67,23 +72,22 @@ export const SHOWS: Show[] = ["pcs", "npcs", "everyone"];
 
 /** A level's address, with `search` (from "?", or "") after it. */
 export function rosterLink(troupeId: string, show: Show, search = ""): string {
-  return `/troupes/${troupeId}/roster${ROSTER_LEVELS[show].path}${search}`;
+  return rosterHome(troupeId, `${ROSTER_LEVELS[show].path}${search}`);
 }
 
 /** The trail to the Roster, for a level or a page under it: the troupe, then the Roster. */
 export function rosterCrumbs(troupeId: string, troupeName: string | undefined): Crumb[] {
-  return [...troupeCrumbs(troupeId, troupeName), { label: ROSTER_LEVELS.everyone.name, to: rosterLink(troupeId, "everyone") }];
+  return [...troupeCrumbs(troupeId, troupeName), { label: "Roster", to: rosterHome(troupeId) }];
 }
 
 /** The trail to a level, for a page under it, such as the NPCs assigned to someone under
- * NPCs (#1341): the Roster's, then the level's own. The Roster's alone for Everyone, which is the Roster. */
+ * NPCs (#1341): the Roster's, then the level's own. */
 export function rosterLevelCrumbs(troupeId: string, troupeName: string | undefined, show: Show): Crumb[] {
-  const roster = rosterCrumbs(troupeId, troupeName);
-  return show === "everyone" ? roster : [...roster, { label: ROSTER_LEVELS[show].name, to: rosterLink(troupeId, show) }];
+  return [...rosterCrumbs(troupeId, troupeName), { label: ROSTER_LEVELS[show].name, to: rosterLink(troupeId, show) }];
 }
 
 /** The level an old `?show=` named: `npcs`, `everyone`, and anything else player
- * characters, as the list once opened on them. */
+ * characters, as the list opens on them. */
 export function showOf(param: string | null): Show {
   return param === "npcs" || param === "everyone" ? param : "pcs";
 }

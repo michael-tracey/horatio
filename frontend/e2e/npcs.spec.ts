@@ -25,7 +25,7 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
   await p.getByRole("link", { name: troupeName }).click();
   await troupeTab(p, "Roster");
-  // NPCs share the Roster (#556), a level of it with an address of its own (#1342).
+  // NPCs share the Roster (#556): it opens on player characters, and NPCs are a level of it with an address of its own (#1342).
   await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
   await expect(p).toHaveURL(/\/roster\/npcs$/);
   await p.getByRole("button", { name: "New NPC" }).click();
@@ -83,11 +83,13 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   await npcBadge.close();
   await p.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
-  // Titles are given on the troupe's Roster tab, which opens on Everyone: NPCs beside player characters (#1342).
+  // Titles are given on the troupe's Roster tab, where Everyone shows NPCs beside player characters.
   await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
   await p.getByRole("link", { name: troupeName }).click();
   await troupeTab(p, "Roster");
-  await expect(p).toHaveURL(/\/roster$/);
+  await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
+  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Everyone" }).click();
+  await expect(p).toHaveURL(/\/roster\/everyone$/);
   await p.getByRole("button", { name: "Actions for Prince Vasquez" }).click();
   await p.getByRole("menuitem", { name: "Titles…" }).click();
   const titles = p.getByRole("dialog", { name: "Prince Vasquez's titles" });
@@ -712,25 +714,28 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage$`));
   const show = p.getByRole("navigation", { name: "Show" });
   await show.getByRole("link", { name: "Everyone" }).click();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?kind=mage$`));
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone\\?kind=mage$`));
   await expect(p.getByLabel("Show kind")).toHaveValue("mage");
   await expect(mage).toBeVisible();
   await expect(wolf).toHaveCount(0);
-  // The Roster itself needs no trail: the troupe's heading and its open tab say where it is.
-  await expect(p.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   await show.getByRole("link", { name: "NPCs" }).click();
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage$`));
   await expect(p.getByRole("heading", { name: "NPCs", exact: true })).toBeVisible();
-  // Below it, the way back up: on a phone a chip to the Roster, from sm up the whole trail.
+  // Below the Roster, the way back up: on a phone a chip to the Roster, from sm up the whole trail.
   const trail = p.getByRole("navigation", { name: "Breadcrumb" });
   if (isPhone(p)) await expect(trail.getByRole("link", { name: "← Roster" })).toHaveAttribute("href", `/troupes/${troupeId}/roster`);
   else await expect(trail.getByRole("list").getByRole("link")).toHaveText([`Court of Antlers ${run}`, "Roster"]);
   await p.screenshot(shots("roster-npcs-level"));
   await p.goBack();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?kind=mage$`));
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone\\?kind=mage$`));
   await expect(p.getByLabel("Show kind")).toHaveValue("mage");
   await expect(mage).toBeVisible();
   await expect(wolf).toHaveCount(0);
+  // The Roster itself opens on player characters, with no trail: the troupe's heading and its open tab say where it is.
+  await p.goto(`/troupes/${troupeId}/roster`);
+  await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
+  await expect(show.getByRole("link", { name: "Player characters" })).toHaveAttribute("aria-current", "page");
+  await expect(p.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   // An old ?show= link goes to its level's own address, keeping its other filters.
   await p.goto(`/troupes/${troupeId}/roster?show=npcs&kind=mage&form=stock`);
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage&form=stock$`));

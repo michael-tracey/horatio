@@ -70,7 +70,7 @@ export function JyhadCardPage() {
       <style>{SIZING + pageRule(prefs.paper, "12mm")}</style>
       <div className="mx-auto flex max-w-xl flex-col items-center gap-5">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 print:hidden">
-          <BackLink label={troupeId ? "Roster" : c.name} to={back} />
+          <BackLink label={troupeId ? "Characters" : c.name} to={back} />
           {!c.missing && (
             <span className="flex gap-2">
               <button type="button" onClick={() => window.print()} className="rounded-md border border-ash bg-dusk px-4 py-1.5 text-sm hover:border-mist">

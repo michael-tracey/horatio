@@ -28,6 +28,11 @@ describe("an old ?show= address of the Roster (#1342)", () => {
     expect(screen.getByText("/troupes/t1/roster/npcs?kind=mage&form=stock#settings-retainers")).toBeTruthy();
   });
 
+  it("goes to the Everyone level", () => {
+    open("/troupes/t1/roster?show=everyone");
+    expect(screen.getByText("/troupes/t1/roster/everyone")).toBeTruthy();
+  });
+
   it("goes to the Characters level for player characters", () => {
     open("/troupes/t1/roster?show=pcs&filter=abc");
     expect(screen.getByText("/troupes/t1/roster/characters?filter=abc")).toBeTruthy();
