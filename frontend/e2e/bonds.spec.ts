@@ -279,7 +279,8 @@ test("staff see the troupe's bonds as a web: a full bond is a heavy link, and a 
     return response.json();
   };
   await custodian.page.reload();
-  const troupe = await send(custodian.page, "POST", `/api/troupes`, { name: `Web of Blood ${run}`, lead_handle: lead.handle });
+  const troupeName = `Web of Blood ${run}`;
+  const troupe = await send(custodian.page, "POST", `/api/troupes`, { name: troupeName, lead_handle: lead.handle });
   const l = lead.page;
   await send(l, "PUT", `/api/troupes/${troupe.id}/blood-bonds`, { setting: "staff" });
   const tavish = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Tavish Morrow" });
@@ -294,7 +295,7 @@ test("staff see the troupe's bonds as a web: a full bond is a heavy link, and a 
   const chart = l.getByRole("figure", { name: "The web of blood bonds" });
   await expect(chart).toBeVisible();
   // Above the web, the trail back to Bonds, which has none itself; Back returns to it (#1344).
-  await expectTrail(l, [`Web of Blood ${run}`, "Bonds"]);
+  await expectTrail(l, [troupeName, "Bonds"]);
   await l.goBack();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/bonds$`));
   await expectTrail(l, []);

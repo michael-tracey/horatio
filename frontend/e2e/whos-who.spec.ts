@@ -282,7 +282,8 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   const lead = await person(browser, "sireline-lead");
   const ana = await person(browser, "sireline-ana");
   const headers = { "X-Horatio": "1" };
-  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Blood Lines ${run}`, lead_handle: lead.handle } });
+  const troupeName = `Blood Lines ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
   expect(made.status(), await made.text()).toBe(201);
   const troupeId = (await made.json()).id;
   await backstoryOptional(custodian.page, troupeId);
@@ -341,7 +342,7 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who/sire-lines$`));
   const trail = l.getByRole("navigation", { name: "Breadcrumb" });
   if (isPhone(l)) await expect(trail.getByRole("link", { name: "← Who's Who" })).toHaveAttribute("href", `/troupes/${troupeId}/whos-who`);
-  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([`Blood Lines ${run}`, "Who's Who"]);
+  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([troupeName, "Who's Who"]);
   const chart = l.getByRole("figure", { name: "Sire lines" });
   await expect(chart.getByRole("img", { name: /^Aurelie: .*sire Mother Aldegonde/ })).toBeAttached();
   await expect(chart.getByRole("img", { name: /^Bertrand: .*sire Mother Aldegonde/ })).toBeAttached();
