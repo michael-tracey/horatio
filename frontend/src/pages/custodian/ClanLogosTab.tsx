@@ -71,8 +71,9 @@ function ClanRow({ clan }: { clan: ClanLogoOut }) {
           {clan.logo ? <img src={`${clan.logo}/128.webp`} alt={`${clan.clan} logo`} className="h-12 w-12 object-contain" /> : <span className="text-xs text-mist">none</span>}
         </span>
       ) : (
-        // The Dark Pack's symbols are black, for paper: shown on parchment.
-        <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded bg-parchment">
+        // The Dark Pack's symbols are black, for paper: shown on Dark's parchment in
+        // every theme, as Goblet's parchment is its dark ink (#1339).
+        <span className="relative grid h-14 w-14 shrink-0 place-items-center rounded bg-[#ede4d3]">
           <img src={`${clan.dark_pack}/128.webp`} alt={`${clan.clan} Dark Pack symbol`} className="h-11 w-11 object-contain" />
           <span className="absolute -bottom-1.5 rounded bg-night px-1 text-[9px] leading-tight text-mist">Dark Pack</span>
         </span>

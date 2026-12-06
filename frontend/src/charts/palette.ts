@@ -8,6 +8,8 @@ import { interpolateLab } from "d3-interpolate";
  * Dark's night (#141016) and dusk (#1e1922), Ultra goth's (#0a0909, #131011)
  * and Raven's (#1c1427, #261c33, at least 3.3:1),
  * worst neighbouring pair ΔE 8.4 for colour blindness and 19.3 for full colour.
+ * Goblet's charts sit on its parchment sheets, no dark surface: they have hues of
+ * their own (CATEGORICAL_GOBLET).
  * Print is the one light surface: there three slots sit under 3:1 on white, so
  * every chart has its table.
  *
@@ -21,6 +23,16 @@ export const SLOTS = 8;
 
 /** Categorical hues on Horatio's dark surfaces (Dark, Ultra goth and Raven alike). */
 export const CATEGORICAL_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"] as const;
+
+/**
+ * Goblet's (#1339): a chart there is one of its parchment sheets (dusk #d9c19a, and
+ * night #e3cda7 for a well in one), so its hues are deep ones, each at least 3.8:1
+ * on both. Checked with the same validator: every check passes, worst neighbouring pair ΔE 15.2 for colour blindness and 15.6
+ * for full colour, and the first three apart as all pairs (8.5). Few hues are both
+ * deep and strong, so two blues and two purples sit apart in the order; every chart
+ * has its legend and table.
+ */
+export const CATEGORICAL_GOBLET = ["#1359ad", "#006c00", "#8400e4", "#b40024", "#a80090", "#3030fc", "#844818", "#784884"] as const;
 
 /** The same hues, stepped for white paper, when a chart is printed. */
 export const CATEGORICAL_PRINT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"] as const;

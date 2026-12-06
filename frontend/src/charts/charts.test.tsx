@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { assignSlots, ChartFrame, clanKey, clanSlots, diverging, formatValue, Legend, sequential, series, tickFormat, ticksOf, useMarks } from ".";
-import { CATEGORICAL_DARK, CATEGORICAL_PRINT, SEQUENTIAL } from "./palette";
+import { CATEGORICAL_DARK, CATEGORICAL_GOBLET, CATEGORICAL_PRINT, SEQUENTIAL } from "./palette";
 
 afterEach(cleanup);
 
@@ -76,9 +76,12 @@ describe("colours", () => {
     const [screenCss, printCss] = css.split("@media print");
     CATEGORICAL_DARK.forEach((hex, i) => expect(screenCss).toContain(`--chart-series-${i + 1}: ${hex};`));
     CATEGORICAL_PRINT.forEach((hex, i) => expect(printCss).toContain(`--chart-series-${i + 1}: ${hex};`));
+    // Goblet's (#1339), on the screen only.
+    const goblet = /@media screen \{\s*html\[data-theme="goblet"\] \.chart \{([^}]*)\}/.exec(screenCss!)![1]!;
+    CATEGORICAL_GOBLET.forEach((hex, i) => expect(goblet).toContain(`--chart-series-${i + 1}: ${hex};`));
   });
 
-  it("stand out at least 3:1 from every surface a chart sits on in Dark, Ultra goth and Raven", () => {
+  it("stand out at least 3:1 from every surface a chart sits on in Dark, Ultra goth, Raven and Goblet", () => {
     const luminance = (hex: string) => {
       const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -90,6 +93,10 @@ describe("colours", () => {
     // index.css: Dark's night and dusk, Ultra goth's, and Raven's.
     for (const surface of ["#141016", "#1e1922", "#0a0909", "#131011", "#1c1427", "#261c33"]) {
       for (const hex of CATEGORICAL_DARK) expect(contrast(hex, surface)).toBeGreaterThanOrEqual(3);
+    }
+    // A chart in Goblet is one of its parchment sheets (index.css): their dusk and night, with its own hues and its Other.
+    for (const surface of ["#d9c19a", "#e3cda7"]) {
+      for (const hex of [...CATEGORICAL_GOBLET, "#5e5348"]) expect(contrast(hex, surface)).toBeGreaterThanOrEqual(3);
     }
   });
 

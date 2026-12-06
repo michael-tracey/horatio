@@ -6,7 +6,7 @@ import { useShownTheme } from "../useTheme";
 /** How long a tap keeps the flames lit, as it goes home: long enough to see them catch. */
 export const TAP_LIT_MS = 900;
 
-/** What the header's mark shows: the logo at rest (the bare skull), or lit (its flames; the raven's stars). */
+/** What the header's mark shows: the logo at rest (the bare skull), or lit (its flames; the raven's stars; the goblet's candles). */
 export type MarkState = "rest" | "lit";
 
 /**
@@ -16,7 +16,8 @@ export type MarkState = "rest" | "lit";
  * the skull, then flicker while it stays, and die down when it goes; a tap lights
  * them for a moment as it goes home. index.css draws each by the mark's data-mark,
  * and keeps them still for reduce motion. The mark is the theme's logo (logos.ts):
- * in Raven, the raven on its moon, and its stars come out round it.
+ * in Raven, the raven on its moon, and its stars come out round it; in Goblet,
+ * the goblet, and its two candles stand lit beside it.
  */
 export function HomeLink({ className }: { className: string }) {
   const logo = LOGOS[useShownTheme()];
@@ -67,7 +68,8 @@ export function HomeLink({ className }: { className: string }) {
  * The logo on the sign-in page and the pages on its shell: the still skull, its
  * flames flickering gently round it (#1232); still for reduce motion. The logo has
  * no lettering, and the name is right under it, so the picture says nothing more.
- * The theme's logo (logos.ts): in Raven, the raven, its stars glinting.
+ * The theme's logo (logos.ts): in Raven, the raven, its stars glinting; in
+ * Goblet, the goblet between its candles, their flames flickering.
  */
 export function FlickeringLogo({ className }: { className: string }) {
   const logo = LOGOS[useShownTheme()];
