@@ -79,7 +79,8 @@ export function ScenesPage() {
   return (
     <div className="min-h-screen bg-night pb-16 text-parchment">
       <header className="play-header">
-        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-1.5 px-4 py-1">
+        {/* On a phone the way back is a chip, a little apart from the heading (#1325); from sm up the trail's "›" leads into it. */}
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-1.5 px-4 py-1 max-sm:gap-x-3">
           <Breadcrumb crumbs={atGameCrumbs(troupeId, troupe.data?.name)} />
           <h1 className="text-lg">Scenes</h1>
         </div>

@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { BackLink } from "./BackLink";
 
 export type Crumb = { label: string; to: string };
 
@@ -6,12 +7,15 @@ export type Crumb = { label: string; to: string };
  * Where a page sits, as one quiet line of links back up (#777): "‹Troupe› › At
  * game ›" above a scene or a game night, the page's own heading following it.
  * Only the way back: the page names itself, so this adds nothing to the tab's
- * title.
+ * title. On a phone, only the way to the page just above, as `BackLink`'s chip
+ * ("← At game"), so the whole trail doesn't crowd the line (#1325).
  */
 export function Breadcrumb({ crumbs, className = "" }: { crumbs: Crumb[]; className?: string }) {
+  const parent = crumbs.at(-1);
   return (
     <nav aria-label="Breadcrumb" className={`min-w-0 ${className}`}>
-      <ol className="flex flex-wrap items-center gap-x-1.5 text-sm text-mist">
+      {parent && <BackLink label={parent.label} to={parent.to} className="sm:hidden" />}
+      <ol className="flex flex-wrap items-center gap-x-1.5 text-sm text-mist max-sm:hidden">
         {crumbs.map((c) => (
           <li key={c.to} className="flex min-w-0 items-center gap-x-1.5">
             <Link to={c.to} className="inline-flex min-h-10 min-w-0 items-center hover:text-parchment">
