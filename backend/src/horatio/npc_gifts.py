@@ -268,6 +268,10 @@ def give(
     npc.building_troupe_id = None
     db.execute(delete(NpcClaim).where(NpcClaim.character_id == npc.id))
     db.flush()
+    # It's a player's own now: whoever it was assigned to loses it, and is told (#1341).
+    from horatio import npc_assignments  # imports horatio.notifications
+
+    npc_assignments.end_for_npc(db, actor, npc, "given")
     # The sheet as its home troupe accepts it: the floor for lowering ratings, and
     # the start of its free changes, if the troupe gives them.
     freeze_sheet(db, actor, npc, troupe.id)

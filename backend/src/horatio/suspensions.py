@@ -7,7 +7,8 @@ reset links (horatio.api.auth) all refuse them, with `message`. They get no
 notification emails (horatio.notification_emails), and no downtime results by
 email (horatio.delivery). Their characters stay as they are, in their troupes,
 but take no new actions: no downtime answers and no Play View taps
-(`refuse_character`). Staff roles stay, but do nothing while they cannot sign in.
+(`refuse_character`). Staff roles stay, but do nothing while they cannot sign in. NPCs
+assigned to them to play end (horatio.npc_assignments), and lifting it restores none.
 
 A suspension ends when the custodian lifts it, or when its end date passes: it
 stops counting at once (`live`), and the delivery worker records it as lifted
@@ -156,6 +157,10 @@ def suspend(
     db.add(suspension)
     db.execute(delete(SignInSession).where(SignInSession.user_id == user.id))
     db.flush()
+    # NPCs assigned to them end, and lifting it brings none back (#1341).
+    from horatio import npc_assignments  # imports this module
+
+    npc_assignments.end_for_person(db, by, user, "suspended")
     about = {"member": user.display_name, "user_id": user.id, "reason": reason}
     if ends_at is None:
         record(db, by, SUSPENDED, **about)

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from horatio import audit
 from horatio.models import Character, Troupe, User
+from horatio.permissions import assigned_only
 
 # The Play View's tabs, as the frontend's TABS names them (pages/play/PlayPage.tsx),
 # in their order there. A tab added there is added here.
@@ -78,16 +79,20 @@ def troupe_id_of(character: Character) -> uuid.UUID | None:
     return character.home_troupe_id or character.building_troupe_id
 
 
-def character_tabs(db: Session, character: Character) -> list[PlayTab]:
+def character_tabs(db: Session, character: Character, viewer: User | None = None) -> list[PlayTab]:
     """The tabs the character's Play View has: every one on an NPC (Boons only while
     its troupe keeps a ledger), else those its troupe has on, none when it doesn't use
-    the Play View for players."""
+    the Play View for players. For the person an NPC is assigned to (`viewer`,
+    horatio.npc_assignments), never Boons: on an NPC it shows staff the whole ledger."""
     troupe_id = troupe_id_of(character)
     troupe = db.get(Troupe, troupe_id) if troupe_id else None
     if troupe is not None:
         return troupe_tabs(troupe)
     owner = db.get(Troupe, character.owner_troupe_id) if character.owner_troupe_id else None
-    return [t for t in PLAY_TABS if t != LEDGER_TAB or (owner is not None and owner.boons)]
+    ledger = owner is not None and owner.boons
+    if ledger and viewer is not None:
+        ledger = not assigned_only(db, viewer, character)
+    return [t for t in PLAY_TABS if t != LEDGER_TAB or ledger]
 
 
 def without_play_view(db: Session, characters: Iterable[Character]) -> set[uuid.UUID]:

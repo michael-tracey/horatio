@@ -38,6 +38,7 @@ from horatio.permissions import (
     can_edit_character,
     may,
     open_to,
+    playable_character,
     require_troupe_action,
     troupe_role,
     visible_character,
@@ -773,7 +774,9 @@ def players_character(db: DbSession, user: User, character_id: uuid.UUID) -> Cha
 
 @router.get("/sheet")
 def read_sheet(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SheetOut:
-    return sheet_out(db, visible_character(db, user, character_id))
+    """The sheet, for whoever sees the character, and the person an NPC is assigned to
+    (#1341), who sees it as a player sees their own."""
+    return sheet_out(db, playable_character(db, user, character_id))
 
 
 @router.post("/quote")

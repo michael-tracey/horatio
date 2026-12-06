@@ -97,9 +97,7 @@ def assignable(db: Session, troupe: Troupe) -> Assignable:
     suspended = suspensions.suspended_ids(db, wanted)
     people = [
         u
-        for u in db.scalars(
-            select(User).where(User.id.in_(wanted), User.merged_into_id.is_(None))
-        )
+        for u in db.scalars(select(User).where(User.id.in_(wanted), User.merged_into_id.is_(None)))
         if u.id not in suspended
     ]
     people.sort(key=lambda u: (u.display_name.lower(), u.handle))

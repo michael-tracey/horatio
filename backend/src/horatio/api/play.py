@@ -63,9 +63,9 @@ from horatio.models import (
 from horatio.permissions import (
     TroupeAction,
     can_see_lines_veils,
+    playable_character,
     require_troupe_action,
     sees_home_court,
-    visible_character,
 )
 from horatio.pool_modifiers import ModifierOut, modifiers_out
 from horatio.rules.feeding import clan_family
@@ -988,7 +988,7 @@ def stock_items(db: Session, character: Character) -> list[EquipmentItemOut]:
     return [reader.item(item, character) for item in equipment.items_of(db, character)]
 
 
-def play_view(db: Session, character: Character) -> PlayView:
+def play_view(db: Session, character: Character, viewer: User | None = None) -> PlayView:
     game = play.current_game(db, character)
     limits = play.limits(db, character, game)
     events = play.game_events(db, game) if game else []
@@ -1187,14 +1187,15 @@ def play_view(db: Session, character: Character) -> PlayView:
         status=play_status_out(db, character, game, events),
         game=game_out(db, game, events) if game else None,
         log=log_out(db, character, limits, events),
-        tabs=play_tabs.character_tabs(db, character),
+        tabs=play_tabs.character_tabs(db, character, viewer),
     )
 
 
 @router.get("/characters/{character_id}/play")
 def read_play(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PlayView:
     """The character's trackers and limited uses at the game now, and its log."""
-    return play_view(db, visible_character(db, user, character_id))
+    character = playable_character(db, user, character_id)
+    return play_view(db, character, user)
 
 
 class DomitorLine(BaseModel):
@@ -1260,7 +1261,7 @@ def domitor_line(db: Session, character: Character) -> DomitorLine | None:
 
 @router.get("/characters/{character_id}/play/reference")
 def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PlayReference:
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     limits = play.limits(db, character)
     found = reference.reference(
         sheets.sheet_rows(db, character),
@@ -1299,7 +1300,7 @@ def staff_lines_veils(db: Session, user: User, character: Character) -> LinesVei
 @router.get("/characters/{character_id}/play/modifiers")
 def read_modifiers(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[ModifierOut]:
     """The player's own modifiers to the character's test pools, on or off."""
-    return modifiers_out(db, visible_character(db, user, character_id))
+    return modifiers_out(db, playable_character(db, user, character_id))
 
 
 @router.post("/characters/{character_id}/play/modifiers")
@@ -1307,7 +1308,7 @@ def add_modifier(
     character_id: uuid.UUID, body: ModifierIn, db: DbSession, user: CurrentUser
 ) -> list[ModifierOut]:
     """Note a modifier. The player and the staff who can see the sheet may, as for taps."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     db.add(
         PoolModifier(
             character_id=character.id,
@@ -1348,7 +1349,7 @@ def change_modifier(
     user: CurrentUser,
 ) -> list[ModifierOut]:
     """Switch a modifier on or off, or edit it."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     modifier = own_modifier(db, character, modifier_id)
     changes = body.model_dump(exclude_none=True)
     for field, value in changes.items():
@@ -1369,7 +1370,7 @@ def change_modifier(
 def remove_modifier(
     character_id: uuid.UUID, modifier_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> list[ModifierOut]:
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     modifier = own_modifier(db, character, modifier_id)
     audit.record(db, user, "play.modifier_removed", character_id=character.id, label=modifier.label)
     db.delete(modifier)
@@ -1380,7 +1381,7 @@ def remove_modifier(
 @router.post("/characters/{character_id}/play/taps")
 def record_taps(character_id: uuid.UUID, body: Taps, db: DbSession, user: CurrentUser) -> PlayView:
     """Record taps, perhaps made offline a while ago, in the order they happened."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     play.record(
         db,
         character,
@@ -1405,7 +1406,7 @@ def record_taps(character_id: uuid.UUID, body: Taps, db: DbSession, user: Curren
         ],
     )
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.put("/characters/{character_id}/play/status/choice")
@@ -1415,7 +1416,7 @@ def choose_status(
     """The character's choices for its game (horatio.play_status): its source of
     abiding status, a title's status, a title's holder absent. Its player makes each
     once, and it is locked for the game; staff change them."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     staff = sect_status.staff_in(db, user, character, play_status.troupe_of(db, character))
     if not (staff or sect_status.is_player(user, character)):
         raise HTTPException(
@@ -1433,7 +1434,7 @@ def choose_status(
         reason=body.reason,
     )
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/status")
@@ -1443,7 +1444,7 @@ def add_status_at_game(
     """Give the character a fleeting or negative status at its game, naming its
     patron, as the game's troupe's Status on sheets setting allows. It is logged
     against the game."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     game = play.start_game(db, character)
     play_status.begin(db, character, game)
     sect_status.add(
@@ -1463,7 +1464,7 @@ def add_status_at_game(
         game_id=game.id,
     )
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/reset")
@@ -1472,18 +1473,18 @@ def reset_play(
 ) -> PlayView:
     """Reset for the next game: the game ends, kept with its log, and every tracker
     goes back where the sheet starts it, but for Derangement traits, which stay."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     game = play.current_game(db, character)
     if game is not None and (body.game_id is None or body.game_id == game.id):
         play.reset(db, character, user, troupe_id=None)
         db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.get("/characters/{character_id}/play/games")
 def list_games(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[GameOut]:
     """Games already over, newest first."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     games = db.scalars(
         select(PlayGame)
         .where(PlayGame.character_id == character.id, PlayGame.ended_at.is_not(None))
@@ -1502,7 +1503,7 @@ def read_game(
     character_id: uuid.UUID, game_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> GameLog:
     """One game's log, newest first, such as a past game's for the next downtime."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     game = db.get(PlayGame, game_id)
     if game is None or game.character_id != character.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such game.")
@@ -1524,7 +1525,7 @@ def give_influence_details(
     """Add or change what an influence spend was for, from the game's log. Anyone
     who can see the sheet can until the game ends; after that, only the staff who
     keep the troupe's influence log."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     found = db.execute(
         select(PlayEvent, PlayGame)
         .join(PlayGame, PlayEvent.game_id == PlayGame.id)
@@ -1539,7 +1540,7 @@ def give_influence_details(
         )
     play_influence.give_details(db, user, character, entry, body.details())
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/counters")
@@ -1547,7 +1548,7 @@ def add_counter(
     character_id: uuid.UUID, body: CounterIn, db: DbSession, user: CurrentUser
 ) -> PlayView:
     """A counter of the player's own, such as "Fetish charges: 3"."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     db.add(
         PlayCounter(
             character_id=character.id, name=body.name.strip(), uses=body.uses, created_by_id=user.id
@@ -1557,7 +1558,7 @@ def add_counter(
         db, user, "play.counter_added", character_id=character.id, name=body.name, uses=body.uses
     )
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.delete("/characters/{character_id}/play/counters/{counter_id}")
@@ -1565,7 +1566,7 @@ def remove_counter(
     character_id: uuid.UUID, counter_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> PlayView:
     """Take a counter off the Play View; old logs still name it."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     counter = db.get(PlayCounter, counter_id)
     if counter is None or counter.character_id != character.id or counter.removed_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such counter.")
@@ -1573,7 +1574,7 @@ def remove_counter(
     counter.removed_by_id = user.id
     audit.record(db, user, "play.counter_removed", character_id=character.id, name=counter.name)
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/effects/{effect_id}/end")
@@ -1583,7 +1584,7 @@ def end_effect(
     """End an effect that lasts until undone (issue #822), for those who can't make
     the Play View tap: staff, or the character who used the power on another. A
     player turns their own off with the switch, which works offline."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     effect = play_effects.one(db, character, effect_id)
     if effect.state != "active":
         raise HTTPException(status.HTTP_409_CONFLICT, "That effect has ended already.")
@@ -1598,7 +1599,7 @@ def end_effect(
     if game is not None:
         play.refresh(db, game, play.limits(db, character, game))
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.get("/characters/{character_id}/play/targets")
@@ -1606,7 +1607,7 @@ def read_targets(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> l
     """The characters this one can use a power on (issue #823): its home troupe's
     player characters at home there and its titled NPCs. Only for its player and its
     home troupe's staff: none for a troupe it visits (#1289)."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     if not sees_home_court(db, user, character):
         return []
     return [
@@ -1624,10 +1625,10 @@ def acknowledge_effect(
     character_id: uuid.UUID, effect_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> PlayView:
     """Its target acknowledges an effect another character's power left on it."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     play_on_others.acknowledge(db, character, user, effect_id)
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/effects/{effect_id}/dispute")
@@ -1640,10 +1641,10 @@ def dispute_effect(
 ) -> PlayView:
     """Its target disputes an effect another character's power left on it, to the
     troupe's staff with a note. It stays on until whoever used it, or staff, end it."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     play_on_others.dispute(db, character, user, effect_id, body.note)
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.post("/characters/{character_id}/play/effects-made/{effect_id}/end")
@@ -1651,10 +1652,10 @@ def end_effect_made(
     character_id: uuid.UUID, effect_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> PlayView:
     """End an effect this character's power left on another (issue #823)."""
-    character = sheets.lock_character(db, visible_character(db, user, character_id).id)
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
     play_on_others.end_made(db, character, user, effect_id)
     db.commit()
-    return play_view(db, character)
+    return play_view(db, character, user)
 
 
 @router.get("/troupes/{troupe_id}/play")

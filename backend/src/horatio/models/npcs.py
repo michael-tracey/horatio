@@ -94,9 +94,7 @@ class NpcAssignment(Record):
 
     # The troupe the NPC belongs to (Character.owner_troupe_id).
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
-    character_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("characters.id", ondelete="CASCADE")
-    )
+    character_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     # What the person was in the troupe when it was assigned: "narrator" or "player".
     as_role: Mapped[str]

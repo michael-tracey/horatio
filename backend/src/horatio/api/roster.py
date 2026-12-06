@@ -15,6 +15,7 @@ from horatio import (
     bonds,
     boons,
     character_filter,
+    npc_assignments,
     npc_gifts,
     pictures,
     quick_npcs,
@@ -31,20 +32,40 @@ from horatio.models import (
     Approval,
     AuditEvent,
     Character,
+    NpcAssignment,
     NpcClaim,
     RuleSet,
     StockNpc,
     TraitCategory,
+    Troupe,
     TroupeMembership,
     User,
 )
-from horatio.permissions import TroupeAction, may, troupe_role
+from horatio.permissions import (
+    TroupeAction,
+    may,
+    open_to,
+    require_troupe_action,
+    troupe_role,
+)
 from horatio.rules.model import RuleSetData
 from horatio.rules.npc_kinds import kind_name
 from horatio.rules.store import read_troupe_rules
 from horatio.titles import and_list
 
 router = APIRouter(prefix="/troupes/{troupe_id}", tags=["roster"])
+
+
+class AssigneeOut(BaseModel):
+    """Someone an NPC is assigned to, to view and play (horatio.npc_assignments)."""
+
+    # The assignment, to take it back by.
+    id: uuid.UUID
+    user_id: uuid.UUID
+    handle: str
+    display_name: str
+    # What it was assigned to them as: "narrator" or "player".
+    as_role: str
 
 
 class RosterEntry(BaseModel):
@@ -108,6 +129,9 @@ class RosterEntry(BaseModel):
     joined_at: datetime
     # The player's lines and veils, on an active PC (horatio.lines_veils).
     lines_veils: LinesVeils | None
+    # Those an NPC is assigned to, to view and play (#1341), for the troupe's running
+    # staff; empty for anyone else, and for a PC.
+    assigned_to: list[AssigneeOut] = []
 
 
 class LogEntry(BaseModel):
@@ -128,23 +152,26 @@ class LogEntry(BaseModel):
 @router.get("/characters")
 def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[RosterEntry]:
     """Every character in the troupe now, its NPCs among them: those whose home it is
-    first, then visitors."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
-    shows_lines_veils = may(
-        user, troupe_role(db, user, troupe), TroupeAction.VIEW_LINES_VEILS, troupe
+    first, then visitors. For a narrator or player with NPCs assigned to them here
+    (#1341), those NPCs alone, and nothing that is staff's."""
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    role = troupe_role(db, user, troupe)
+    staff = open_to(user, troupe) and may(user, role, TroupeAction.VIEW_MEMBER_CHARACTERS, troupe)
+    held = npc_assignments.held_in(db, user, troupe) if not staff else set()
+    if not staff and not held:
+        require_troupe_action(db, user, troupe, TroupeAction.VIEW_MEMBER_CHARACTERS)
+    shows_lines_veils = staff and may(user, role, TroupeAction.VIEW_LINES_VEILS, troupe)
+    query = (
+        select(TroupeMembership, Character, User)
+        .join(Character, TroupeMembership.character_id == Character.id)
+        .join(User, Character.player_id == User.id)
+        .where(TroupeMembership.troupe_id == troupe_id, TroupeMembership.left_at.is_(None))
     )
-    rows = list(
-        db.execute(
-            select(TroupeMembership, Character, User)
-            .join(Character, TroupeMembership.character_id == Character.id)
-            .join(User, Character.player_id == User.id)
-            .where(
-                TroupeMembership.troupe_id == troupe_id,
-                TroupeMembership.left_at.is_(None),
-                quick_npcs.listed(),
-            )
-        )
-    )
+    # A Quick NPC assigned to someone is among theirs; staff find theirs under Quick NPCs.
+    query = query.where(Character.id.in_(held) if not staff else quick_npcs.listed())
+    rows = list(db.execute(query))
     standing = social_age.standings(db, [c.id for _, c, _ in rows])
     suspended = suspensions.suspended_ids(db, [c.player_id for _, c, _ in rows if c.kind == "pc"])
     sects = titles.character_sects(db, [c.id for _, c, _ in rows])
@@ -173,6 +200,25 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
             )
         )
     }
+    if not staff:
+        claims = {}
+    assigned: dict[uuid.UUID, list[AssigneeOut]] = {}
+    if staff:
+        for a, person in db.execute(
+            select(NpcAssignment, User)
+            .join(User, User.id == NpcAssignment.user_id)
+            .where(NpcAssignment.troupe_id == troupe.id)
+            .order_by(User.display_name, User.handle)
+        ):
+            assigned.setdefault(a.character_id, []).append(
+                AssigneeOut(
+                    id=a.id,
+                    user_id=person.id,
+                    handle=person.handle,
+                    display_name=person.display_name,
+                    as_role=a.as_role,
+                )
+            )
     entries = [
         RosterEntry(
             character_id=c.id,
@@ -187,7 +233,7 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
             splat=c.splat,
             creation_complete=c.creation_completed_at is not None,
             retired=c.status == "retired",
-            givable=c.kind == "npc" and npc_gifts.npc_refusal(c) is None,
+            givable=staff and c.kind == "npc" and npc_gifts.npc_refusal(c) is None,
             npc_kind=c.npc_kind if c.kind == "npc" else None,
             npc_kind_name=kind_name(c.npc_kind, c.npc_custom_kind) if c.kind == "npc" else None,
             npc_form=c.npc_form if c.kind == "npc" else None,
@@ -216,6 +262,7 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
             lines_veils=lines_veils_of(player)
             if shows_lines_veils and c.kind == "pc" and c.status == "active"
             else None,
+            assigned_to=assigned.get(c.id, []),
         )
         for m, c, player in rows
     ]
