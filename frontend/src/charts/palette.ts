@@ -5,7 +5,8 @@ import { interpolateLab } from "d3-interpolate";
  * (categorical), how much (sequential), which side of nothing (diverging). The
  * values are the dataviz method's validated reference palette, checked against
  * Horatio's own surfaces with its validator: every categorical slot passes on
- * Dark's night (#141016) and dusk (#1e1922) and Ultra goth's (#0a0909, #131011),
+ * Dark's night (#141016) and dusk (#1e1922), Ultra goth's (#0a0909, #131011)
+ * and Raven's (#1c1427, #261c33, at least 3.3:1),
  * worst neighbouring pair ΔE 8.4 for colour blindness and 19.3 for full colour.
  * Print is the one light surface: there three slots sit under 3:1 on white, so
  * every chart has its table.
@@ -18,7 +19,7 @@ import { interpolateLab } from "d3-interpolate";
 /** The categorical slots, in their fixed order: the order is what keeps neighbours apart. */
 export const SLOTS = 8;
 
-/** Categorical hues on Horatio's dark surfaces (Dark and Ultra goth alike). */
+/** Categorical hues on Horatio's dark surfaces (Dark, Ultra goth and Raven alike). */
 export const CATEGORICAL_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"] as const;
 
 /** The same hues, stepped for white paper, when a chart is printed. */

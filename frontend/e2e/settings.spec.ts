@@ -950,6 +950,66 @@ test("every change of theme draws the curtains, in the new theme's velvet, and s
   await page.context().setOffline(false);
 });
 
+test("Raven: picked behind the curtains, kept across a reload, and the logo follows it (#1338)", async ({ browser }) => {
+  const { page } = await person(browser, "raven-moonlit");
+  // What the page shows as it is read, before the app starts: Raven's colours and its logo, no flash of Dark.
+  await page.context().addInitScript(() => {
+    document.addEventListener("readystatechange", () => {
+      if (document.readyState !== "interactive") return;
+      const seen = window as unknown as { themeAtLoad: string | null; splashAtLoad: string };
+      seen.themeAtLoad = document.documentElement.getAttribute("data-theme");
+      const logo = document.querySelector(".splash-logo");
+      seen.splashAtLoad = logo ? getComputedStyle(logo).backgroundImage : "";
+    });
+  });
+  const atLoad = () =>
+    page.evaluate(() => {
+      const seen = window as unknown as { themeAtLoad: string | null; splashAtLoad: string };
+      return { theme: seen.themeAtLoad, splash: seen.splashAtLoad };
+    });
+  await page.goto("/account/preferences");
+  const theme = page.getByRole("radiogroup", { name: "Theme" });
+  const html = page.locator("html");
+  const mark = page.locator(".header-mark");
+  const markPicture = mark.locator("img.mark-skull");
+  await expect(markPicture).toHaveAttribute("src", "/mark-skull.png");
+  expect((await atLoad()).splash).toContain("/logo.webp");
+
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/preferences") && r.ok());
+  await theme.getByRole("radio", { name: "Raven" }).click();
+  const curtains = page.getByTestId("curtains");
+  await expect(curtains).toBeAttached();
+  await expect(html).toHaveAttribute("data-theme", "raven", { timeout: 10_000 });
+  await expect(curtains).toHaveCount(0, { timeout: 10_000 });
+  await saved;
+  await expect(theme.getByRole("radio", { name: "Raven" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#1c1427");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(28, 20, 39)");
+
+  // The header's mark is the raven on its moon, and its stars come out round it when pointed at.
+  await expect(mark).toHaveAttribute("data-logo", "raven");
+  await expect(markPicture).toHaveAttribute("src", "/raven-mark-rest.png");
+  await expect(mark.locator("img.mark-flames")).toHaveAttribute("src", "/raven-mark-lit.png");
+  await expect.poll(() => markPicture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(96);
+  await page.locator("header").getByRole("link", { name: "Horatio", exact: true }).hover();
+  await expect(mark).toHaveAttribute("data-mark", "lit");
+  await page.screenshot(shots("raven-settings"));
+
+  // Kept on the account, and on the device: set before the app starts, the loading screen's logo with it.
+  await page.reload();
+  await expect(theme.getByRole("radio", { name: "Raven" })).toHaveAttribute("aria-checked", "true");
+  const loaded = await atLoad();
+  expect(loaded.theme).toBe("raven");
+  expect(loaded.splash).toContain("/raven-logo.webp");
+  await expect(markPicture).toHaveAttribute("src", "/raven-mark-rest.png");
+
+  // Back to Dark: the skull again.
+  await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect(html).not.toHaveAttribute("data-theme", { timeout: 10_000 });
+  await expect(markPicture).toHaveAttribute("src", "/mark-skull.png");
+  await expect(mark).toHaveAttribute("data-logo", "skull");
+});
+
 test("Ultra goth fades in with reduced motion, and reads on the sheet, the Play View and a troupe's page", async ({ browser }) => {
   const { page, email, handle } = await person(browser, "goth-screens", { reducedMotion: "reduce" });
   makeCustodian(email);

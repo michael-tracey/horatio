@@ -11,8 +11,10 @@ import type { Motif } from "./motifs";
 export function SplashScreen({ motif, motifs = motif ? [motif] : [] }: { motif?: Motif; motifs?: readonly Motif[] }) {
   return (
     <div className="splash" role="status" aria-label="Loading" data-motif={motif}>
-      {/* The logo has no lettering: the name is under it, so the picture says nothing more. */}
-      <img src="/logo.webp" alt="" width={224} height={224} />
+      {/* The theme's logo (logos.ts), drawn by the theme's CSS (splashLogoCss), as index.html
+          shows this before the app knows the theme. It has no lettering: the name is under it,
+          so the picture says nothing more. */}
+      <div className="splash-logo" />
       <p className="splash-name">Horatio</p>
       {motifs.map((m) => (
         <LoaderMark key={m} motif={m} size="full" />

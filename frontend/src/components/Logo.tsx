@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { Link } from "react-router";
+import { LOGOS } from "../logos";
+import { useShownTheme } from "../useTheme";
 
 /** How long a tap keeps the flames lit, as it goes home: long enough to see them catch. */
 export const TAP_LIT_MS = 900;
 
-/** What the header's mark shows: the bare skull, or the skull with its flames lit. */
+/** What the header's mark shows: the logo at rest (the bare skull), or lit (its flames; the raven's stars). */
 export type MarkState = "rest" | "lit";
 
 /**
@@ -13,9 +15,11 @@ export type MarkState = "rest" | "lit";
  * mouse points at it, or keyboard focus reaches it, the logo's flames catch round
  * the skull, then flicker while it stays, and die down when it goes; a tap lights
  * them for a moment as it goes home. index.css draws each by the mark's data-mark,
- * and keeps them still for reduce motion.
+ * and keeps them still for reduce motion. The mark is the theme's logo (logos.ts):
+ * in Raven, the raven on its moon, and its stars come out round it.
  */
 export function HomeLink({ className }: { className: string }) {
+  const logo = LOGOS[useShownTheme()];
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tapped, setTapped] = useState(false);
@@ -48,11 +52,11 @@ export function HomeLink({ className }: { className: string }) {
       onBlur={() => setFocused(false)}
       onClick={click}
     >
-      <span className="header-mark" data-mark={state}>
+      <span className="header-mark" data-mark={state} data-logo={logo.name}>
         <span className="mark-fire">
-          <img className="mark-flames" src="/mark-flames.png" alt="" width={96} height={124} />
+          <img className="mark-flames" src={logo.mark.light} alt="" width={96} height={124} />
         </span>
-        <img className="mark-skull" src="/mark-skull.png" alt="" width={96} height={124} />
+        <img className="mark-skull" src={logo.mark.rest} alt="" width={96} height={124} />
       </span>
       Horatio
     </Link>
@@ -63,12 +67,14 @@ export function HomeLink({ className }: { className: string }) {
  * The logo on the sign-in page and the pages on its shell: the still skull, its
  * flames flickering gently round it (#1232); still for reduce motion. The logo has
  * no lettering, and the name is right under it, so the picture says nothing more.
+ * The theme's logo (logos.ts): in Raven, the raven, its stars glinting.
  */
 export function FlickeringLogo({ className }: { className: string }) {
+  const logo = LOGOS[useShownTheme()];
   return (
-    <div className={`flickering-logo ${className}`}>
-      <img className="logo-flames" src="/logo-flames.webp" alt="" width={384} height={384} />
-      <img src="/logo-skull.webp" alt="" width={384} height={384} />
+    <div className={`flickering-logo ${className}`} data-logo={logo.name}>
+      <img className="logo-flames" src={logo.signIn.light} alt="" width={384} height={384} />
+      <img src={logo.signIn.still} alt="" width={384} height={384} />
     </div>
   );
 }
