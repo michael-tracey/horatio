@@ -1897,6 +1897,67 @@ test("storytellers filter the troupe's characters and print what they find", asy
   await printed.close();
 });
 
+test("a character's page shows where it lives: staff see an NPC under the Roster's NPCs and a player character under Characters, its player none (#1345)", async ({ browser }) => {
+  const custodian = await person(browser, "chartrail-cu");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "chartrail-le");
+  const player = await person(browser, "chartrail-pl");
+  const l = lead.page;
+  const p = player.page;
+  const send = async (page: Page, url: string, data: object) => {
+    const response = await page.request.post(url, { headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const troupeName = `Lantern Hall ${run}`;
+  const { id: troupeId } = await send(custodian.page, "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(l, troupeId);
+  const base = `/troupes/${troupeId}`;
+  const npc = await send(l, `/api${base}/npcs`, { name: "Ottaline", wizard: false });
+  const pc = await builtVampire(p, "Corwen", "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]], disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]] });
+  const asked = await send(p, `/api/characters/${pc}/home-troupe`, { troupe_id: troupeId });
+  await send(l, `/api/approvals/${asked.id}/approve`, {});
+  // The trail's last crumb on a wide screen, the chip on a phone.
+  const up = (page: Page, label: string) =>
+    page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: isPhone(page) ? `← ${label}` : label, exact: true });
+
+  // The NPC, opened from Everyone: its trail is where it lives, under NPCs, not the way the lead came.
+  await l.goto(`${base}/roster/everyone`);
+  await l.getByRole("table", { name: "Characters" }).getByRole("link", { name: "Ottaline" }).filter({ visible: true }).click();
+  await expect(l).toHaveURL(new RegExp(`/characters/${npc.id}$`));
+  await expect(l.getByRole("heading", { name: "Ottaline" })).toBeVisible();
+  await expectTrail(l, [troupeName, "Roster", "NPCs"]);
+  await l.screenshot(shots("character-trail-npc"));
+  await up(l, "NPCs").click();
+  await expect(l).toHaveURL(new RegExp(`${base}/roster/npcs$`));
+
+  // The player character, to its home troupe's staff: under Characters, whatever troupe the
+  // link named. The trail is the way back, so the note says only whose it is and as whom.
+  await l.goto(`/characters/${pc}?troupe=${troupeId}`);
+  await expect(l.getByRole("heading", { name: "Corwen" })).toBeVisible();
+  await expectTrail(l, [troupeName, "Roster", "Characters"]);
+  const viewing = l.getByLabel("Viewing as staff");
+  await expect(viewing).toContainText("Viewing as lead storyteller");
+  await expect(viewing.getByRole("link", { name: `← ${troupeName}` })).toHaveCount(0);
+  await l.screenshot(shots("character-trail-pc"));
+  // Its printed sheet goes a level deeper, under the character.
+  await l.goto(`/print/characters/${pc}`);
+  await expectTrail(l, [troupeName, "Roster", "Characters", "Corwen"]);
+  await up(l, "Corwen").click();
+  await expect(l).toHaveURL(new RegExp(`/characters/${pc}$`));
+  await up(l, "Characters").click();
+  await expect(l).toHaveURL(new RegExp(`${base}/roster/characters$`));
+
+  // Its player sees no trail into a Roster they can't open, on the sheet or its printed sheet,
+  // which keeps its way back to the sheet.
+  await p.goto(`/characters/${pc}`);
+  await expect(p.getByRole("heading", { name: "Corwen" })).toBeVisible();
+  await expectTrail(p, []);
+  await p.goto(`/print/characters/${pc}`);
+  await expect(p.getByRole("link", { name: "← Corwen" })).toHaveAttribute("href", `/characters/${pc}`);
+  await expectTrail(p, []);
+});
+
 test("the troupe's characters show a loader while the list and its filter load, never that there are none", async ({ browser }) => {
   const custodian = await person(browser, "loader-cust");
   makeCustodian(custodian.email);

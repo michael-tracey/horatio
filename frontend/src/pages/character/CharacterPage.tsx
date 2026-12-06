@@ -7,6 +7,7 @@ import { NotOpenHere } from "../../components/NotOpenHere";
 import { Badge, ErrorText, Loading, PageTitle, Tabs } from "../../components/ui";
 import { LinkButton } from "../../components/LinkButton";
 import { BackLink } from "../../components/BackLink";
+import { Breadcrumb, type Crumb } from "../../components/Breadcrumb";
 import { useMe } from "../../hooks";
 import { BackstoryTab, useBackstoryStanding } from "./BackstoryTab";
 import { characterTabGroups, type TabGroup } from "./characterTabs";
@@ -36,6 +37,7 @@ import { ResultsTab } from "./ResultsTab";
 import { ProjectsCard } from "./Projects";
 import { newResults, useSeenUpTo } from "./resultsSeen";
 import { CharacterShared } from "../troupe/SharedBackground";
+import { useCharacterTrail } from "./characterTrail";
 import { ChoiceInfo } from "./Info";
 import { useClanName } from "../../components/ClanNames";
 import { SheetTab } from "./SheetTab";
@@ -111,6 +113,9 @@ export function CharacterPage() {
     enabled: character.data?.kind === "pc" && character.data.player_id === me.data?.id && character.data.creation_complete,
   });
   const seen = useSeenUpTo(characterId);
+  // Where it lives, above its name, for those who can open the way there (#1345).
+  const trail = useCharacterTrail(character.data);
+  const crumbs = trail && <Breadcrumb crumbs={trail} className="mb-1" />;
 
   if (character.isPending) return <Loading />;
   if (character.error) return <ErrorText error={character.error} />;
@@ -139,6 +144,7 @@ export function CharacterPage() {
     // Only the troupe's running staff can see an NPC at all, and they can all edit it.
     return (
       <>
+        {crumbs}
         <Header character={c}>
           <PageTitle
             subtitle={<Identity character={c} lead="NPC" />}
@@ -235,7 +241,8 @@ export function CharacterPage() {
 
   return (
     <>
-      {!mine && <StaffView character={c} />}
+      {!mine && <StaffView character={c} trail={trail} />}
+      {crumbs}
       <Header character={c}>
         <PageTitle
           subtitle={<Identity character={c} lead={c.splat} />}
@@ -316,14 +323,16 @@ export function CharacterPage() {
 }
 
 /**
- * For staff on another player's character: whose it is, as whom they are looking,
- * and the way back to the troupe they came from (named by `?troupe=`, as the log
- * links), or else to its home troupe, or the troupe it is asking to join.
+ * For staff on another player's character: whose it is, and as whom they are looking. Where
+ * the page has a trail (`trail`, #1345), as whom in its home troupe, the trail being the way
+ * back. Where it has none, as whom in the troupe they came from (named by `?troupe=`, as the
+ * log links), or else its home troupe, or the troupe it is asking to join, with the way back
+ * there. Undefined while the trail is being worked out: no way back yet.
  */
-function StaffView({ character: c }: { character: CharacterOut }) {
+function StaffView({ character: c, trail }: { character: CharacterOut; trail: Crumb[] | null | undefined }) {
   const [params] = useSearchParams();
   const custodianOn = useCustodianOn();
-  const troupeId = params.get("troupe") ?? c.home_troupe_id ?? c.asking_troupe_id;
+  const troupeId = (trail ? c.home_troupe_id : params.get("troupe")) ?? c.home_troupe_id ?? c.asking_troupe_id;
   const troupe = useQuery({
     queryKey: ["troupe", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupeId! } } })),
@@ -357,7 +366,7 @@ function StaffView({ character: c }: { character: CharacterOut }) {
           </>
         )}
       </span>
-      <BackLink label={t.name} to={`/troupes/${t.id}/${back}`} />
+      {trail === null && <BackLink label={t.name} to={`/troupes/${t.id}/${back}`} />}
     </div>
   );
 }

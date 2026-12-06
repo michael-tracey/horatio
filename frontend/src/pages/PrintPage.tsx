@@ -6,6 +6,7 @@ import type { PrintedSheet, TestPool } from "../api/types";
 import { useClanName } from "../components/ClanNames";
 import { Pips } from "../components/ui";
 import { BackLink } from "../components/BackLink";
+import { CharacterWayBack } from "./character/CharacterWayBack";
 import { useDates } from "../dates";
 import { HEALTH_RULE, healthRows } from "../health";
 import { DEFAULT_PREFERENCES, useMe, usePreferences } from "../hooks";
@@ -53,7 +54,7 @@ export function PrintPage() {
   if (sheet.error) return <p className="p-8 text-black">{sheet.error.message}</p>;
   return (
     <AsPips.Provider value={pips}>
-      <PrintShell back={{ label: sheet.data.character_name, to: `/characters/${characterId}` }}>
+      <PrintShell back={{ label: sheet.data.character_name, to: `/characters/${characterId}` }} characterId={characterId}>
         <Sheet sheet={sheet.data} />
       </PrintShell>
     </AsPips.Provider>
@@ -140,15 +141,16 @@ function useFitScale(paperInches: number): number {
  * from, since they often open in a tab of their own, with no history to go back
  * through. On a screen narrower than the paper (a phone), the paper is shown
  * whole, scaled down to fit, as it will print; printing isn't scaled. The paper
- * size links to the setting that changes it. */
-function PrintShell({ back, count, children }: { back: { label: string; to: string }; count?: number; children: ReactNode }) {
+ * size links to the setting that changes it. A character's own sheet has the trail through
+ * where the character lives instead, for those who have one (#1345). */
+function PrintShell({ back, characterId, count, children }: { back: { label: string; to: string }; characterId?: string; count?: number; children: ReactNode }) {
   const paper = usePreferences().paper;
   const scale = useFitScale(PAPERS[paper].width);
   return (
     <div className="min-h-screen bg-neutral-200 py-6 text-black print:min-h-0 print:bg-white print:py-0">
       <style>{pageRule(paper, "0.45in")}</style>
       <div className="mx-auto mb-4 flex items-center justify-between gap-4 px-4 print:hidden" style={{ maxWidth: `${PAPERS[paper].width}in` }}>
-        <BackLink print label={back.label} to={back.to} />
+        {characterId ? <CharacterWayBack print characterId={characterId} back={back} /> : <BackLink print label={back.label} to={back.to} />}
         {count !== undefined && <span className="text-sm">{count === 1 ? "1 sheet" : `${count} sheets`}</span>}
         <span className="flex items-center gap-3">
           <Link to="/account/preferences" className="text-sm text-neutral-600 underline">

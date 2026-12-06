@@ -52,6 +52,21 @@ describe("Breadcrumb", () => {
     expect(nav.getByRole("link", { name: "← NPCs" }).getAttribute("href")).toBe("/troupes/t1/roster/npcs");
   });
 
+  it("on a print page, black on grey with underlined links and no chip, as BackLink's there (#1345)", () => {
+    render(
+      <MemoryRouter>
+        <Breadcrumb print crumbs={[...rosterLevelCrumbs("t1", "The Night Court", "npcs"), { label: "Ottaviano", to: "/characters/n1" }]} />
+      </MemoryRouter>,
+    );
+    const nav = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+    const back = nav.getByRole("link", { name: "← Ottaviano" });
+    expect(back.className.split(" ")).toEqual(expect.arrayContaining(["sm:hidden", "underline"]));
+    expect(back.className).not.toContain("max-sm:border");
+    const list = nav.getByRole("list");
+    expect(list.className.split(" ")).not.toContain("text-mist");
+    expect(within(list).getAllByRole("link").map((l) => l.className.split(" ").includes("underline"))).toEqual([true, true, true, true]);
+  });
+
   it("names the troupe plainly until its name has loaded", () => {
     render(
       <MemoryRouter>
