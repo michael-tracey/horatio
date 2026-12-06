@@ -130,6 +130,15 @@ describe("index.html's loading screen", () => {
     expect(page).not.toContain('rel="preload"');
   });
 
+  it("draws the theme's logo, which the theme set in its head picks (#1338)", () => {
+    expect(page).toContain('<div class="splash-logo"></div>');
+    expect(page).not.toContain("<img");
+    expect(page).toContain('.splash .splash-logo{background-image:url("/logo.webp")}');
+    expect(page).toContain('html[data-theme="raven"] .splash .splash-logo{background-image:url("/raven-logo.webp")}');
+    // Ultra goth's logo is Dark's skull: nothing more to say for it.
+    expect(page).not.toContain('data-theme="ultragoth"');
+  });
+
   it("shows the motif last seen on this device", () => {
     const run = () => {
       document.body.innerHTML = renderToStaticMarkup(<div id="root" />);

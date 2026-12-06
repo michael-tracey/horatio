@@ -1,7 +1,7 @@
 /* The chart kit's colours (#706), as custom properties on a chart's figure, so
    the marks are written against roles and each theme sets them once. Values from
-   palette.ts (keep the two in step). Dark and Ultra goth share the categorical
-   hues, which pass on both; the furniture follows each theme's own tokens. */
+   palette.ts (keep the two in step). Every theme shares the categorical
+   hues, which pass on each; the furniture follows each theme's own tokens. */
 .chart {
   --chart-series-1: #3987e5;
   --chart-series-2: #d95926;

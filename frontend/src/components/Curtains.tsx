@@ -7,7 +7,7 @@ import { THEME_NAMES, type Theme } from "../theme";
  * set, a short fade to velvet and back instead.
  *
  * The velvet is the colours of the theme coming in, from its own CSS variables
- * (index.css, "The curtains"): Ultra goth's is red, Dark's plum.
+ * (index.css, "The curtains"): Ultra goth's is red, Dark's plum, Raven's lavender.
  *
  * Like the sunrise (Sunrise.tsx) it runs at the root of the app, over everything.
  * It moves only with CSS transforms (index.css, "The curtains"), so it stays
