@@ -1868,6 +1868,190 @@
         "title": "AspectNeed",
         "type": "object"
       },
+      "AssignIn": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "user_id"
+        ],
+        "title": "AssignIn",
+        "type": "object"
+      },
+      "AssignablePeople": {
+        "description": "Who an NPC of the troupe can be assigned to: its narrators, then its players,\nwhom choosing asks to confirm.",
+        "properties": {
+          "narrators": {
+            "items": {
+              "$ref": "#/components/schemas/AssignablePerson"
+            },
+            "title": "Narrators",
+            "type": "array"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/AssignablePerson"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "narrators",
+          "players"
+        ],
+        "title": "AssignablePeople",
+        "type": "object"
+      },
+      "AssignablePerson": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "handle",
+          "display_name"
+        ],
+        "title": "AssignablePerson",
+        "type": "object"
+      },
+      "AssignedNpcOut": {
+        "description": "An NPC assigned to the caller, for \"NPCs you play\" on their Characters page.",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "clan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clan"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc_form": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Form"
+          },
+          "npc_kind_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Kind Name"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "picture",
+          "clan",
+          "npc_kind_name",
+          "npc_form",
+          "troupe_id",
+          "troupe_name"
+        ],
+        "title": "AssignedNpcOut",
+        "type": "object"
+      },
+      "AssigneeOut": {
+        "description": "Someone an NPC is assigned to, to view and play (horatio.npc_assignments).",
+        "properties": {
+          "as_role": {
+            "title": "As Role",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "handle",
+          "display_name",
+          "as_role"
+        ],
+        "title": "AssigneeOut",
+        "type": "object"
+      },
       "Assignment": {
         "properties": {
           "any_narrator": {
@@ -1912,6 +2096,63 @@
           }
         },
         "title": "AssignmentIn",
+        "type": "object"
+      },
+      "AssignmentOut": {
+        "properties": {
+          "as_role": {
+            "title": "As Role",
+            "type": "string"
+          },
+          "assigned_at": {
+            "format": "date-time",
+            "title": "Assigned At",
+            "type": "string"
+          },
+          "assigned_by": {
+            "title": "Assigned By",
+            "type": "string"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "character_name",
+          "user_id",
+          "handle",
+          "display_name",
+          "as_role",
+          "assigned_by",
+          "assigned_at"
+        ],
+        "title": "AssignmentOut",
         "type": "object"
       },
       "AttendedGame": {
@@ -10970,6 +11211,11 @@
             "title": "Assamite Name",
             "type": "string"
           },
+          "assigned_to_you": {
+            "default": false,
+            "title": "Assigned To You",
+            "type": "boolean"
+          },
           "building_troupe_id": {
             "anyOf": [
               {
@@ -13298,6 +13544,11 @@
             "title": "Assamite Name",
             "type": "string"
           },
+          "assigned_to_you": {
+            "default": false,
+            "title": "Assigned To You",
+            "type": "boolean"
+          },
           "building_troupe_id": {
             "anyOf": [
               {
@@ -13590,6 +13841,11 @@
             ],
             "title": "Assamite Name",
             "type": "string"
+          },
+          "assigned_to_you": {
+            "default": false,
+            "title": "Assigned To You",
+            "type": "boolean"
           },
           "building_troupe_id": {
             "anyOf": [
@@ -37659,6 +37915,11 @@
             "title": "Assamite Name",
             "type": "string"
           },
+          "assigned_to_you": {
+            "default": false,
+            "title": "Assigned To You",
+            "type": "boolean"
+          },
           "building_troupe_id": {
             "anyOf": [
               {
@@ -50541,6 +50802,14 @@
             ],
             "title": "Active Title"
           },
+          "assigned_to": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AssigneeOut"
+            },
+            "title": "Assigned To",
+            "type": "array"
+          },
           "backstory_waiting": {
             "default": false,
             "title": "Backstory Waiting",
@@ -57946,6 +58215,25 @@
         "title": "TakeBackEquipmentIn",
         "type": "object"
       },
+      "TakeBackIn": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "TakeBackIn",
+        "type": "object"
+      },
       "TaleIn": {
         "properties": {
           "approve": {
@@ -61844,6 +62132,11 @@
             },
             "title": "My Characters",
             "type": "array"
+          },
+          "my_npcs": {
+            "default": 0,
+            "title": "My Npcs",
+            "type": "integer"
           },
           "my_role": {
             "anyOf": [
@@ -71674,6 +71967,7 @@
         ]
       },
       "get": {
+        "description": "The character, for whoever sees it, and the person an NPC is assigned to (#1341).",
         "operationId": "read_character_api_characters__character_id__get",
         "parameters": [
           {
@@ -75048,7 +75342,7 @@
     },
     "/api/characters/{character_id}/equipment": {
       "get": {
-        "description": "What the character holds, for whoever sees its sheet; the staff note only for\nits home troupe's staff.",
+        "description": "What the character holds, for whoever sees its sheet; the staff note only for\nits home troupe's staff. On the Play View, so for the person an NPC is assigned to\nas well (#1341), who isn't its staff.",
         "operationId": "character_equipment_api_characters__character_id__equipment_get",
         "parameters": [
           {
@@ -77500,7 +77794,7 @@
     },
     "/api/characters/{character_id}/npc/stock": {
       "get": {
-        "description": "A Stock NPC's rating, specializations and notes, and the stat block they make.",
+        "description": "A Stock NPC's rating, specializations and notes, and the stat block they make. The\nperson it is assigned to (#1341) sees it all but staff's notes.",
         "operationId": "read_stock_api_characters__character_id__npc_stock_get",
         "parameters": [
           {
@@ -77949,7 +78243,7 @@
     },
     "/api/characters/{character_id}/pictures/{picture_id}/{name}": {
       "get": {
-        "description": "One of the picture's files. A picture's files never change (a new one has a\nnew id), so browsers may keep them; privately, as only some people see them.",
+        "description": "One of the picture's files. A picture's files never change (a new one has a\nnew id), so browsers may keep them; privately, as only some people see them: those\nwho see the character, and the person an NPC is assigned to (#1341).",
         "operationId": "picture_file_api_characters__character_id__pictures__picture_id___name__get",
         "parameters": [
           {
@@ -78936,7 +79230,7 @@
     },
     "/api/characters/{character_id}/play/others": {
       "get": {
-        "description": "The others at the character's game: its troupe's PCs and titled NPCs. None for\nthe staff of a troupe it visits (#1289).",
+        "description": "The others at the character's game: its troupe's PCs and titled NPCs. None for\nthe staff of a troupe it visits (#1289), nor for the person an NPC is assigned to\n(#1341), who plays it, not the troupe's court.",
         "operationId": "list_others_api_characters__character_id__play_others_get",
         "parameters": [
           {
@@ -80954,6 +81248,7 @@
     },
     "/api/characters/{character_id}/sheet": {
       "get": {
+        "description": "The sheet, for whoever sees the character, and the person an NPC is assigned to\n(#1341), who sees it as a player sees their own.",
         "operationId": "read_sheet_api_characters__character_id__sheet_get",
         "parameters": [
           {
@@ -81780,7 +82075,7 @@
     },
     "/api/characters/{character_id}/teaching": {
       "get": {
-        "description": "What the character is asked to teach, and its Willpower out teaching.",
+        "description": "What the character is asked to teach, and its Willpower out teaching. On the Play\nView, so for the person an NPC is assigned to as well (#1341).",
         "operationId": "character_teaching_api_characters__character_id__teaching_get",
         "parameters": [
           {
@@ -87100,6 +87395,32 @@
         "summary": "Mark Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/npc-assignments/mine": {
+      "get": {
+        "description": "The NPCs assigned to the caller that they still hold, each with the troupe it\ncomes from: never among their own characters.",
+        "operationId": "my_npcs_api_npc_assignments_mine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssignedNpcOut"
+                  },
+                  "title": "Response My Npcs Api Npc Assignments Mine Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Npcs",
+        "tags": [
+          "npcs"
         ]
       }
     },
@@ -98627,7 +98948,7 @@
     },
     "/api/troupes/{troupe_id}/characters": {
       "get": {
-        "description": "Every character in the troupe now, its NPCs among them: those whose home it is\nfirst, then visitors.",
+        "description": "Every character in the troupe now, its NPCs among them: those whose home it is\nfirst, then visitors. For a narrator or player with NPCs assigned to them here\n(#1341), those NPCs alone, and nothing that is staff's.",
         "operationId": "roster_api_troupes__troupe_id__characters_get",
         "parameters": [
           {
@@ -105826,6 +106147,214 @@
         "summary": "Starred Nominations",
         "tags": [
           "nominations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npc-assignments": {
+      "get": {
+        "description": "The troupe's NPCs assigned to someone, or one NPC's, oldest first: for its\nrunning staff.",
+        "operationId": "list_assignments_api_troupes__troupe_id__npc_assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "character_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentOut"
+                  },
+                  "title": "Response List Assignments Api Troupes  Troupe Id  Npc Assignments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assignments",
+        "tags": [
+          "npcs"
+        ]
+      },
+      "post": {
+        "description": "Assign one of the troupe's NPCs, of any kind and form, to one of its narrators or\nplayers. The page warns before a player; the server takes either.",
+        "operationId": "assign_api_troupes__troupe_id__npc_assignments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npc-assignments/people": {
+      "get": {
+        "description": "Who the troupe's NPCs can be assigned to: narrators first, then players.",
+        "operationId": "assignable_people_api_troupes__troupe_id__npc_assignments_people_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignablePeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assignable People",
+        "tags": [
+          "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npc-assignments/take-back": {
+      "post": {
+        "description": "Take back assignments, one or several at once: each logged, and each person\ntold they can no longer see or play the NPC.",
+        "operationId": "take_back_api_troupes__troupe_id__npc_assignments_take_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeBackIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Back",
+        "tags": [
+          "npcs"
         ]
       }
     },
