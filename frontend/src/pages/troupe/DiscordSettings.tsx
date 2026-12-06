@@ -20,6 +20,7 @@ import { InCharacterChannel } from "./InCharacterChannel";
 import { ManagedCharacterRow, ManagedChannels } from "./ManagedChannels";
 import { UpdateBotPermissions } from "./UpdateBotPermissions";
 import { SectionLabel } from "../../components/Headings";
+import { page } from "../../navigate";
 
 type Settings = Record<string, unknown>;
 
@@ -65,7 +66,7 @@ export function DiscordSettings({
         params: { path: { troupe_id: troupeId } },
       }),
     );
-    window.location.assign(url);
+    page.load(url);
   });
   const disconnect = useAction(() =>
     unwrap(
