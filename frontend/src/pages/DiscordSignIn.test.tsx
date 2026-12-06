@@ -3,12 +3,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import { api } from "../api/client";
+import { page } from "../navigate";
 import { DiscordSignIn, discordOutcome } from "./DiscordSignIn";
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 /** Whether the server says Discord is set up; anything else it's asked is a 404. */
@@ -50,13 +50,12 @@ describe("DiscordSignIn", () => {
   it("goes to Discord's page, keeping where they were going", async () => {
     discordSetUp(true);
     const post = vi.spyOn(api, "POST").mockResolvedValue({ data: { url: "https://discord.com/oauth2/authorize?state=x" }, response: new Response(null, { status: 200 }) } as never);
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
+    const load = vi.spyOn(page, "load").mockImplementation(() => {});
     show("in", "/sign-in?next=%2Ftroupes");
 
     fireEvent.click(await screen.findByRole("button", { name: "Sign in with Discord" }));
 
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://discord.com/oauth2/authorize?state=x"));
+    await waitFor(() => expect(load).toHaveBeenCalledWith("https://discord.com/oauth2/authorize?state=x"));
     expect(post).toHaveBeenCalledWith("/api/auth/discord/start", { body: { next: "/troupes" } });
   });
 
