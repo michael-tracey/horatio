@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { closeContextsAfterEach, PASSWORD, run, shots, person, makeCustodian, topBar, expectPartOpen } from "./support";
 
 /** The app itself: About, the Help pages, signing in on the way to a link, and reloading after a deploy. */
@@ -16,6 +16,32 @@ test("anyone can read About, with the Dark Pack Agreement's notices", async ({ b
   await expect(page.getByText(/not official World of Darkness material/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Dark Pack Agreement" })).toBeVisible();
   await page.screenshot(shots("about"));
+});
+
+test("the console has a skull and the source's address, once, as the app starts; not in a browser a test drives (#929)", async ({ browser }) => {
+  const heard = (page: Page) => {
+    const lines: string[] = [];
+    page.on("console", (m) => void lines.push(m.text()));
+    return () => lines.filter((t) => t.includes("Curious, childe? The source is AGPL."));
+  };
+  // Playwright sets navigator.webdriver, which keeps it quiet; this browser hides it, as a person's would.
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
+  const theirs = heard(visitor);
+  await visitor.goto("/sign-in");
+  await expect.poll(() => theirs().length).toBe(1);
+  expect(theirs()[0]).toContain("| () () |");
+  expect(theirs()[0]).toContain("https://github.com/michael-tracey/horatio");
+  // Going about the app prints it no more.
+  await visitor.getByRole("link", { name: "About Horatio" }).click();
+  await expect(visitor.getByRole("heading", { name: "About Horatio" })).toBeVisible();
+  expect(theirs()).toHaveLength(1);
+
+  const driven = await (await browser.newContext()).newPage();
+  const ours = heard(driven);
+  await driven.goto("/sign-in");
+  await expect(driven.getByRole("link", { name: "About Horatio" })).toBeVisible();
+  expect(ours()).toEqual([]);
 });
 
 test("Help opens the user manual from the top menu, signed out or in, with links to sections and search", async ({ browser }) => {
