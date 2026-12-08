@@ -139,14 +139,16 @@ export function CharacterPage() {
   const onSire = sireOf.data?.can_change && !siring ? () => setSiring(true) : undefined;
   const due = waiting.data?.due ? 1 : 0;
   const fresh = waiting.data ? newResults(waiting.data.delivered, seen) : 0;
-  // A sheeted NPC's downtime, for its running staff and those it is assigned to (#1361).
-  const downtimeTabs = sheetedNpc
+  // A sheeted NPC's downtime, for its running staff and those it is assigned to (#1361):
+  // while it takes part, being assigned, or has results from when it did.
+  const npcDowntime = sheetedNpc && !!waiting.data && (waiting.data.takes_part || waiting.data.delivered.length > 0);
+  const downtimeTabs = npcDowntime
     ? [
         { to: `${base}/downtime`, label: "Downtime", count: due, countLabel: "due" },
         { to: `${base}/results`, label: "Results", count: fresh, countLabel: "new" },
       ]
     : [];
-  const downtimeRoutes = sheetedNpc && (
+  const downtimeRoutes = npcDowntime && (
     <>
       <Route path="downtime" element={<DowntimeTab characterId={c.id} npc />} />
       <Route path="results" element={<ResultsTab characterId={c.id} />} />
@@ -161,7 +163,7 @@ export function CharacterPage() {
 
   // An NPC assigned to them to view and play (#1341): its sheet and Play, nothing to change.
   if (c.kind === "npc" && c.assigned_to_you)
-    return <AssignedNpc character={c} play={play} trail={trail} downtimeTabs={downtimeTabs} downtimeRoutes={downtimeRoutes} />;
+    return <AssignedNpc character={c} play={play} trail={trail} downtimeTabs={downtimeTabs} downtimeRoutes={downtimeRoutes} loading={waiting.isLoading} />;
 
   if (c.kind === "npc") {
     // Only the troupe's running staff can see an NPC at all, and they can all edit it, but
@@ -243,7 +245,7 @@ export function CharacterPage() {
           {/* Once it's made, the wizard's address leads to the NPC (as finishing it does). */}
           <Route path="create/:step?" element={c.creation_complete ? <Navigate to={base} replace /> : <CreationWizard character={c} />} />
           {/* A tab not open to them, or no such tab (#907); not before Backstory is known. */}
-          <Route path="*" element={backstory.isLoading ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
+          <Route path="*" element={backstory.isLoading || (sheetedNpc && waiting.isLoading) ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
         </Routes>
       </>
     );
@@ -369,12 +371,15 @@ function AssignedNpc({
   trail,
   downtimeTabs,
   downtimeRoutes,
+  loading,
 }: {
   character: CharacterOut;
   play: ReactNode;
   trail: Crumb[] | null | undefined;
   downtimeTabs: TabGroup["tabs"];
   downtimeRoutes: ReactNode;
+  /** Whether its tabs are still being worked out. */
+  loading: boolean;
 }) {
   const stock = useQuery({
     queryKey: ["stock-npc", c.id],
@@ -417,7 +422,7 @@ function AssignedNpc({
           <Routes>
             <Route index element={<SheetTab character={c} mine={false} readOnly />} />
             {downtimeRoutes}
-            <Route path="*" element={<NotOpenHere name={c.name} to={`/characters/${c.id}`} />} />
+            <Route path="*" element={loading ? <Loading /> : <NotOpenHere name={c.name} to={`/characters/${c.id}`} />} />
           </Routes>
         </>
       )}

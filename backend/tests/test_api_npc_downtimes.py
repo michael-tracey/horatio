@@ -99,6 +99,11 @@ def test_the_person_it_is_assigned_to_fills_in_and_submits_its_whole_form(
     # The counts on its tabs, for the person it is assigned to.
     waiting = troupe.player.client.get(f"/characters/{lucien}/downtime/waiting")
     assert waiting.status_code == 200, waiting.text
+    assert waiting.json()["takes_part"] is True
+    # Staff's page shows its Downtime tab only for one that takes part.
+    marcel = influential(troupe, "Marcel")
+    unassigned = troupe.storyteller.client.get(f"/characters/{marcel}/downtime/waiting")
+    assert unassigned.json() == {"due": False, "delivered": [], "takes_part": False}
 
 
 def test_no_one_else_fills_it_in_but_its_running_staff(troupe: Troupe) -> None:

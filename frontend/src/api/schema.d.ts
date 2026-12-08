@@ -23529,6 +23529,11 @@ export interface components {
             delivered: string[];
             /** Due */
             due: boolean;
+            /**
+             * Takes Part
+             * @default true
+             */
+            takes_part: boolean;
         };
         /** DrinkIn */
         DrinkIn: {

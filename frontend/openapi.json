@@ -20403,6 +20403,11 @@
           "due": {
             "title": "Due",
             "type": "boolean"
+          },
+          "takes_part": {
+            "default": true,
+            "title": "Takes Part",
+            "type": "boolean"
           }
         },
         "required": [

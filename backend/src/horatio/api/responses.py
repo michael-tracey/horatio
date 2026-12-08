@@ -337,6 +337,9 @@ class DowntimeWaiting(BaseModel):
     due: bool
     # When each cycle's results last reached the player, newest first.
     delivered: list[datetime]
+    # Whether it takes part in its troupe's downtimes now: a PC does; an NPC while it is
+    # sheeted and assigned to someone (#1361), when its page shows Downtime and Results.
+    takes_part: bool = True
 
 
 def entry_ref(db: DbSession, response: Response) -> InfluenceEntryRef | None:
@@ -981,4 +984,8 @@ def my_waiting(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Dow
     if not plays_downtime(db, user, character):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player sees this.")
     found = downtimes.waiting(db, [character.id]).get(character.id, downtimes.Waiting())
-    return DowntimeWaiting(due=found.due is not None, delivered=list(found.delivered))
+    return DowntimeWaiting(
+        due=found.due is not None,
+        delivered=list(found.delivered),
+        takes_part=downtime_players.takes_part(db, character),
+    )
