@@ -6066,6 +6066,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/aimed/linkable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aimed Linkable
+         * @description Whom staff can link someone not listed to: every character in the troupe now,
+         *     listed or not.
+         */
+        get: operations["aimed_linkable_api_cycles__cycle_id__aimed_linkable_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cycles/{cycle_id}/aimed/unlinked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aimed Unlinked
+         * @description The cycle's submitted actions aimed at someone not listed whom staff haven't
+         *     linked to a character yet.
+         */
+        get: operations["aimed_unlinked_api_cycles__cycle_id__aimed_unlinked_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/close": {
         parameters: {
             query?: never;
@@ -8572,6 +8614,27 @@ export interface paths {
          */
         get: operations["lookup_api_responses__response_id__lookup_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/named-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Named Link
+         * @description Link someone not listed an action is aimed at to the character they are. Its
+         *     player never learns of it.
+         */
+        put: operations["set_named_link_api_responses__response_id__named_link_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16007,6 +16070,11 @@ export interface components {
             counter: string | null;
             /** Located */
             located: boolean;
+            /**
+             * Named
+             * @default []
+             */
+            named: components["schemas"]["NamedOut"][];
             /** Not Against */
             not_against: boolean;
             paired: components["schemas"]["PairOut"] | null;
@@ -28088,29 +28156,6 @@ export interface components {
             /** Url */
             url: string;
         };
-        /** LinkIn */
-        LinkIn: {
-            /**
-             * Character Id
-             * Format: uuid
-             */
-            character_id: string;
-            /**
-             * Everywhere
-             * @default false
-             */
-            everywhere: boolean;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-            /**
-             * Side
-             * @enum {string}
-             */
-            side: "debtor" | "creditor";
-        };
         /** LinkOut */
         LinkOut: {
             /** Linked */
@@ -28122,6 +28167,21 @@ export interface components {
         LinkStart: {
             /** Url */
             url: string;
+        };
+        /**
+         * LinkableOut
+         * @description A character of the troupe staff can link someone not listed to.
+         */
+        LinkableOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Npc */
+            npc: boolean;
         };
         /** LinkedRetainer */
         LinkedRetainer: {
@@ -29867,6 +29927,19 @@ export interface components {
             part: "names" | "values" | "paths";
             /** Yorick */
             yorick: string;
+        };
+        /**
+         * NamedOut
+         * @description Someone not listed an action is aimed at, in its player's words, and the
+         *     character staff linked them to, if any (#1362).
+         */
+        NamedOut: {
+            /** Character Id */
+            character_id: string | null;
+            /** Character Name */
+            character_name: string | null;
+            /** Words */
+            words: string;
         };
         /**
          * NeedLineOut
@@ -40381,6 +40454,33 @@ export interface components {
             /** Id */
             id: string;
         };
+        /**
+         * UnlinkedOut
+         * @description An action aimed at someone not listed, in its player's words, whom staff
+         *     haven't linked to a character yet (#1362).
+         */
+        UnlinkedOut: {
+            /** Answer */
+            answer: string;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Question */
+            question: string;
+            /**
+             * Response Id
+             * Format: uuid
+             */
+            response_id: string;
+            /** Status */
+            status: string;
+            /** Words */
+            words: string;
+        };
         /** UnmatchedOut */
         UnmatchedOut: {
             /** Category */
@@ -41797,6 +41897,29 @@ export interface components {
              */
             note: string;
         };
+        /** LinkIn */
+        horatio__api__boon_reviews__LinkIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /**
+             * Everywhere
+             * @default false
+             */
+            everywhere: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "debtor" | "creditor";
+        };
         /**
          * MatchOut
          * @description The member a player's typed Discord username found, for a storyteller to
@@ -41950,6 +42073,13 @@ export interface components {
             detail: string;
             /** Name */
             name: string;
+        };
+        /** LinkIn */
+        horatio__api__targets__LinkIn: {
+            /** Character Id */
+            character_id: string | null;
+            /** Words */
+            words: string;
         };
         /** TeachingOut */
         horatio__api__teachers__TeachingOut: {
@@ -53174,6 +53304,68 @@ export interface operations {
             };
         };
     };
+    aimed_linkable_api_cycles__cycle_id__aimed_linkable_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkableOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    aimed_unlinked_api_cycles__cycle_id__aimed_unlinked_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlinkedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     close_cycle_api_cycles__cycle_id__close_post: {
         parameters: {
             query?: never;
@@ -57969,6 +58161,41 @@ export interface operations {
             };
         };
     };
+    set_named_link_api_responses__response_id__named_link_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["horatio__api__targets__LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_not_against_api_responses__response_id__not_against_put: {
         parameters: {
             query?: never;
@@ -62104,7 +62331,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LinkIn"];
+                "application/json": components["schemas"]["horatio__api__boon_reviews__LinkIn"];
             };
         };
         responses: {

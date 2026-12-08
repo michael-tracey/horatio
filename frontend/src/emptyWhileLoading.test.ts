@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 // prop), or what it feeds says nothing about there being none (a menu's options, a
 // count). A new one fails this test until it has been checked the same way.
 const CHECKED: Record<string, number> = {
+  "components/NamedLink.tsx": 1, // a menu's options, disabled until they're in
   "components/PatronPicker.tsx": 1, // the picker's `loading`
   "components/SiteSearch.tsx": 1, // "Searching…" until both have answered
   "pages/CharactersPage.tsx": 2, // shown once the troupes are in

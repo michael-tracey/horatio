@@ -433,7 +433,9 @@ The Quest action is the form's own **Quest** question. Your troupe may rename th
 
 ### Aiming an action at someone
 
-Under an action, **Aimed at…** names a character of the troupe it's aimed at, such as one you're spying on, investigating or working against. Choose more than one if the action names several, and **×** takes one off. It's optional, and the characters aimed at never learn who aimed at them: only the storytellers and assistant storytellers see it.
+Under an action, **Aimed at…** names a character of the troupe it's aimed at: the player characters, and the NPCs on the troupe's Who's Who, such as one you're spying on, investigating or working against. Choose more than one if the action names several, and **×** takes one off. It's optional, and the characters aimed at never learn who aimed at them: only the storytellers and assistant storytellers see it.
+
+To aim at someone the list doesn't offer, choose **Someone not listed…**, write who you mean, such as "the new Harpy's ghoul" or "whoever runs the docks", and **Add**. The storytellers work out who that is. The list never shows NPCs you haven't been shown on the Who's Who, so it gives none away.
 
 - **This costs 2 actions.** Some characters are harder to act against: aimed at one of them, the action costs two of your actions, and **Your actions** counts it so. The storytellers can count it as one if it isn't against them, such as a friendly visit.
 - **Cancel or observe.** A character with the Computer skill can cancel or observe one action of another character's each month (MET: VTM p. 93): choose the **Cancel** or **Observe** keyword, and the one character it's aimed at. A Cancel stops one of their actions; they learn it was cancelled, but not by whom. An Observe tells you of one of their actions, and they never learn of it. The storytellers decide which of their actions it works on, and whether it works.
