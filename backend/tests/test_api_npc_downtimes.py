@@ -243,3 +243,31 @@ def test_staff_see_it_on_responses_and_its_results_reach_the_person(troupe: Trou
     results = troupe.player.client.get(f"/characters/{lucien}/downtime/results")
     assert results.status_code == 200, results.text
     assert "The docks are quiet." in results.json()[0]["message"]
+
+
+def test_its_own_form_shows_nothing_aimed_at_it_and_never_offers_itself(troupe: Troupe) -> None:
+    """With #1362: the person an NPC is assigned to, filling in its downtime, learns no
+    more of what is aimed at it than a target's player does."""
+    agnes = member_character(troupe, troupe.stranger, "Agnes")
+    playing(troupe)
+    lucien = influential(troupe)
+    listed = troupe.storyteller.client.put(
+        f"/troupes/{troupe.id}/npcs/{lucien}/whos-who", json={"listed": True}
+    )
+    assert listed.status_code == 200, listed.text
+    cycle = open_cycle(troupe, new_cycle(troupe))
+    action = question_id(my_downtime(troupe.stranger, agnes).json(), "Downtime action")
+    spying = {"question_id": action, "body": "Spy on Lucien", "structured": {"aimed_at": [lucien]}}
+    assert save(troupe.stranger, agnes, [spying]).status_code == 200
+    assert submit(troupe.stranger, agnes).status_code == 200
+
+    assigned(troupe, lucien, troupe.player)
+    form = my_downtime(troupe.player, lucien)
+    assert form.status_code == 200, form.text
+    # Its own answers only, and its targets the troupe's, but never itself.
+    assert "Spy on Lucien" not in form.text
+    assert form.json()["answers"] == []
+    names = [t["name"] for t in form.json()["targets"]]
+    assert "Agnes" in names and "Lucien" not in names
+    # Nor is the cycle's Aimed at open to them.
+    assert troupe.player.client.get(f"/cycles/{cycle['id']}/aimed").status_code == 403

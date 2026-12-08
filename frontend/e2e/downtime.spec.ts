@@ -1832,10 +1832,10 @@ test("staff add a character to an open cycle, filter to those not submitted, and
 });
 
 test("an NPC assigned to a narrator joins the open cycle, and the narrator fills in its downtime (#1361)", async ({ browser }) => {
-  const custodian = await person(browser, "dtnpc-custodian");
+  const custodian = await person(browser, "dtassign-cust");
   makeCustodian(custodian.email);
-  const lead = await person(browser, "dtnpc-lead");
-  const nadia = await person(browser, "dtnpc-nadia");
+  const lead = await person(browser, "dtassign-lead");
+  const nadia = await person(browser, "dtassign-nadia");
   const headers = { "X-Horatio": "1" };
   const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
     const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
