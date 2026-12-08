@@ -1803,7 +1803,7 @@ test("an NPC assigned to a narrator joins the open cycle, and the narrator fills
   });
   await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
   // No one takes part yet. Assigned while the cycle is open, Corin joins it at once.
-  const me = await send(nadia.page, "GET", "/api/me");
+  const me = await send(nadia.page, "GET", "/api/auth/me");
   await send(lead.page, "POST", `/api/troupes/${troupe.id}/npc-assignments`, { character_id: npc.id, user_id: me.id });
 
   // The narrator finds its downtime due beside its sheet, and fills in the whole form.
