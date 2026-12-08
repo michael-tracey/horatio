@@ -117,11 +117,23 @@ class PairOut(BaseModel):
     counter: str | None = None
 
 
+class NamedOut(BaseModel):
+    """Someone not listed an action is aimed at, in its player's words, and the
+    character staff linked them to, if any (#1362)."""
+
+    words: str
+    character_id: uuid.UUID | None
+    character_name: str | None
+
+
 class AimOut(BaseModel):
     """Who an action is aimed at, for storytellers and assistant storytellers only
     (horatio.targets)."""
 
+    # The characters its player chose, by name.
     targets: list[str]
+    # Those not listed it is aimed at.
+    named: list[NamedOut] = []
     # cancel | observe
     counter: str | None
     # Aimed at someone whose Haven has Location, so it costs two actions...
@@ -402,12 +414,22 @@ def pair_out(item: responses.WorkItem) -> PairOut:
 
 def aim_out(db: DbSession, item: responses.WorkItem) -> AimOut | None:
     aimed = targets.aimed_at(item.answer.structured)
-    if not aimed:
+    words = targets.named(item.answer.structured)
+    if not aimed and not words:
         return None
     names = targets.names_of(db, [item.answer.structured])
+    linked = targets.links(item.answer.structured)
     paired = targets.paired_item(db, item)
     return AimOut(
         targets=[names.get(t, "?") for t in aimed],
+        named=[
+            NamedOut(
+                words=w,
+                character_id=linked.get(w),
+                character_name=names.get(linked[w], "?") if w in linked else None,
+            )
+            for w in words
+        ],
         counter=targets.counter_of(item.answer.structured),
         located=bool(targets.with_location(db, item.cycle.troupe_id, aimed)),
         not_against=item.answer.not_against,

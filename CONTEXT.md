@@ -524,7 +524,7 @@ The order staff resolve a cycle's actions in, by step: influence conflicts first
 _Avoid_: Priority, initiative
 
 **Target**:
-A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired. Only the troupe's storytellers and assistant storytellers see it; the target's player and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
+A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
 _Avoid_: Victim, subject, mark
 
 **Project**:

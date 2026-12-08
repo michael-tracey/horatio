@@ -12,6 +12,21 @@ export function aimedAt(fields: Fields): string[] {
   return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === "string") : [];
 }
 
+/** Those not listed an action is aimed at, in the player's words (#1362). */
+export function namedOf(fields: Fields): string[] {
+  const raw = fields?.aimed_at_named;
+  return Array.isArray(raw) ? raw.filter((w): w is string => typeof w === "string" && w !== "") : [];
+}
+
+/** How many an action is aimed at, listed or not. */
+export function aimCount(fields: Fields): number {
+  return aimedAt(fields).length + namedOf(fields).length;
+}
+
+/** The most an action names people not listed, and the longest name (backend: horatio.targets). */
+export const MOST_NAMED = 5;
+export const NAMED_LENGTH = 200;
+
 export function counterOf(fields: Fields): Counter | null {
   const raw = fields?.counter;
   return raw === "cancel" || raw === "observe" ? raw : null;
@@ -30,11 +45,24 @@ function withField(fields: Fields, key: string, value: unknown): Record<string, 
 
 /**
  * The fields aimed at `ids`. A Cancel or Observe is aimed at one character, so it goes
- * when there is any other number of them.
+ * when there is any other number of them, listed or not.
  */
 export function withTargets(fields: Fields, ids: string[]): Record<string, unknown> {
   const aimed = withField(fields, "aimed_at", ids);
-  return ids.length === 1 ? aimed : withField(aimed, "counter", null);
+  return aimCount(aimed) === 1 ? aimed : withField(aimed, "counter", null);
+}
+
+/**
+ * The fields aimed at someone not listed, in `words`: trimmed, each once whatever its
+ * case. As with characters, a Cancel or Observe goes unless it is aimed at one.
+ */
+export function withNamed(fields: Fields, words: string[]): Record<string, unknown> {
+  const kept: string[] = [];
+  for (const w of words.map((w) => w.split(/\s+/).filter(Boolean).join(" "))) {
+    if (w && !kept.some((k) => k.toLowerCase() === w.toLowerCase())) kept.push(w);
+  }
+  const aimed = withField(fields, "aimed_at_named", kept);
+  return aimCount(aimed) === 1 ? aimed : withField(aimed, "counter", null);
 }
 
 export function withCounter(fields: Fields, counter: Counter | null): Record<string, unknown> {

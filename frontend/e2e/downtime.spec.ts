@@ -1540,6 +1540,60 @@ test("a player aims an action at another character, and only staff see who", asy
 });
 
 /**
+ * NPCs as targets (#1362): the list offers those the Who's Who shows players, never a
+ * secret one, and someone not listed is named in words for staff to link to whom they
+ * mean. The player never learns whom.
+ */
+test("a player aims at a listed NPC and someone not listed, and staff link the words", async ({ browser }) => {
+  const custodian = await person(browser, "dtnpc-cust");
+  const lead = await person(browser, "dtnpc-lead");
+  const bramPlayer = await person(browser, "dtnpc-bram");
+  const agnesPlayer = await person(browser, "dtnpc-agnes");
+  const { troupe, bram, cycle, open, send } = await feedingTroupe(custodian, lead, bramPlayer, `Masked Court ${run}`, agnesPlayer);
+  await open();
+  const l = lead.page;
+  const harpy = await send(l, "POST", `/api/troupes/${troupe}/npcs`, { name: "Harpy Lisette", wizard: false });
+  await send(l, "PUT", `/api/troupes/${troupe}/npcs/${harpy.id}/whos-who`, { listed: true });
+  await send(l, "POST", `/api/troupes/${troupe}/npcs`, { name: "Secret Ghoul", wizard: false });
+
+  const b = bramPlayer.page;
+  await b.goto(`/characters/${bram}/downtime`);
+  const actions = b.locator("section").filter({ has: b.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Investigate/ }).click();
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Ask after the Harpy's new friend.");
+  const aimedAt = actions.getByLabel("Aimed at", { exact: true });
+  await expect(aimedAt.locator("option", { hasText: "Secret Ghoul" })).toHaveCount(0);
+  await aimedAt.selectOption({ label: "Harpy Lisette" });
+  await aimedAt.selectOption({ label: "Someone not listed…" });
+  await actions.getByLabel("Who you mean").fill("  the man from the docks ");
+  await actions.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(actions.getByRole("button", { name: "No longer aimed at “the man from the docks”" })).toBeVisible();
+  await expect(actions.getByText("Your storytellers work out who you mean", { exact: false })).toBeVisible();
+  await b.screenshot(shots("downtime-aimed-not-listed"));
+  await b.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(b.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // Staff see the words first, and say whom they mean: any character, listed or not.
+  await l.goto(`/troupes/${troupe}/downtimes/${cycle}/aimed`);
+  await expect(l.getByRole("region", { name: "Aimed at Harpy Lisette" }).getByText("Ask after the Harpy's new friend.")).toBeVisible();
+  const notListed = l.getByRole("region", { name: "Someone not listed" });
+  await expect(notListed.getByText("aimed at “the man from the docks”", { exact: false })).toBeVisible();
+  await l.screenshot(shots("cycle-aimed-not-listed"));
+  await notListed.getByLabel("Who they mean by “the man from the docks”").selectOption({ label: "Secret Ghoul (NPC)" });
+  const atGhoul = l.getByRole("region", { name: "Aimed at Secret Ghoul" });
+  await expect(atGhoul.getByText("Ask after the Harpy's new friend.")).toBeVisible();
+  await expect(notListed).toHaveCount(0);
+  await atGhoul.getByRole("link", { name: /^Response/ }).click();
+  await expect(l.getByRole("note").filter({ hasText: "“the man from the docks” (Secret Ghoul)" })).toBeVisible();
+
+  // Bram still sees only his own words.
+  await b.reload();
+  await expect(b.getByText("the man from the docks", { exact: false }).first()).toBeVisible();
+  await expect(b.getByText("Secret Ghoul")).toHaveCount(0);
+});
+
+/**
  * A project over two cycles (#507): the player proposes it, staff confirm it, and
  * each completed cycle counts the actions spent on it until it finishes.
  */

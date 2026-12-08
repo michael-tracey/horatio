@@ -9,7 +9,7 @@ import { useAction } from "../../hooks";
 import { chosenAction, offered, reachable, reachNote } from "../../influence";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL, LOOKUP_NOTE } from "../../influenceLookups";
 import { questChoiceText } from "../quests/quests";
-import { actionCost, aimedAt, COUNTER_NAMES, counterOf, projectOf, withCounter, withProject, withTargets, type Counter } from "./aim";
+import { actionCost, aimedAt, COUNTER_NAMES, counterOf, MOST_NAMED, NAMED_LENGTH, namedOf, projectOf, withCounter, withNamed, withProject, withTargets, type Counter } from "./aim";
 import { BlockTarget } from "./BlockTarget";
 import { useLeaveWarning } from "./CartPanel";
 import { type Answers, EMPTY_FORM, type Form, formReducer, toAnswers, unsaved } from "./downtimeForm";
@@ -565,9 +565,13 @@ function QuestionCard({
   );
 }
 
+/** The aimed-at choice that names someone not listed, in words (#1362). */
+const NOT_LISTED = "not-listed";
+
 /**
  * Who an action is aimed at, whether it cancels or observes, and the project it
- * counts toward (#507). Those it is aimed at never learn of it.
+ * counts toward (#507). Those it is aimed at never learn of it. The list offers only
+ * the characters players are shown, so someone else is named in words (#1362).
  */
 function ActionFields({
   targets,
@@ -590,63 +594,121 @@ function ActionFields({
   fields: Record<string, unknown> | undefined;
   onChange: (fields: Record<string, unknown>) => void;
 }) {
+  const [naming, setNaming] = useState(false);
+  const [words, setWords] = useState("");
   const aimed = aimedAt(fields);
+  const named = namedOf(fields);
+  const count = aimed.length + named.length;
   const counter = counterOf(fields);
   const project = projectOf(fields);
   const name = (id: string) => targets.find((t) => t.id === id)?.name ?? "Someone";
   const others = targets.filter((t) => !aimed.includes(t.id));
+  const canName = named.length < MOST_NAMED;
   // A project it counted toward stays a choice, though it has finished since.
   const counted = project && !projects.some((p) => p.id === project) ? [{ id: project, name: "A finished project" }] : [];
-  if (!targets.length && !projects.length && !project) return null;
+  const addNamed = () => {
+    if (!words.trim()) return;
+    onChange(withNamed(fields, [...named, words]));
+    setWords("");
+    setNaming(false);
+  };
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {(targets.length > 0 || aimed.length > 0) && (
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {aimed.map((id) => (
-              <span key={id} className="inline-flex items-center gap-1 rounded-full border border-ash px-3 py-1">
-                {name(id)}
-                <button
-                  type="button"
-                  className="text-mist hover:text-parchment"
-                  aria-label={`No longer aimed at ${name(id)}`}
-                  onClick={() => onChange(withTargets(fields, aimed.filter((a) => a !== id)))}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            {others.length > 0 && !(single && aimed.length > 0) && (
-              <Select
-                aria-label="Aimed at"
-                className="w-auto"
-                value=""
-                onChange={(e) => e.target.value && onChange(withTargets(fields, [...aimed, e.target.value]))}
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {aimed.map((id) => (
+            <span key={id} className="inline-flex items-center gap-1 rounded-full border border-ash px-3 py-1">
+              {name(id)}
+              <button
+                type="button"
+                className="text-mist hover:text-parchment"
+                aria-label={`No longer aimed at ${name(id)}`}
+                onClick={() => onChange(withTargets(fields, aimed.filter((a) => a !== id)))}
               >
-                <option value="">{aimed.length ? "Also aimed at…" : needed ? "Aimed at…" : "Aimed at… (optional)"}</option>
-                {others.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </div>
-          {aimed.length > 0 && <p className="text-xs text-mist">They don't learn who aimed it at them. Only your storytellers see it.</p>}
-          {cost > 1 && (
-            <p role="note" className="text-xs text-gold">
-              This costs 2 actions.
-            </p>
+                ×
+              </button>
+            </span>
+          ))}
+          {named.map((w) => (
+            <span key={w} className="inline-flex items-center gap-1 rounded-full border border-dashed border-ash px-3 py-1">
+              “{w}”
+              <button
+                type="button"
+                className="text-mist hover:text-parchment"
+                aria-label={`No longer aimed at “${w}”`}
+                onClick={() => onChange(withNamed(fields, named.filter((n) => n !== w)))}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          {!naming && (others.length > 0 || canName) && !(single && count > 0) && (
+            <Select
+              aria-label="Aimed at"
+              className="w-auto"
+              value=""
+              onChange={(e) => {
+                if (e.target.value === NOT_LISTED) setNaming(true);
+                else if (e.target.value) onChange(withTargets(fields, [...aimed, e.target.value]));
+              }}
+            >
+              <option value="">{count ? "Also aimed at…" : needed ? "Aimed at…" : "Aimed at… (optional)"}</option>
+              {others.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+              {canName && <option value={NOT_LISTED}>Someone not listed…</option>}
+            </Select>
           )}
         </div>
-      )}
-      {canCounter && aimed.length === 1 && (
+        {naming && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              aria-label="Who you mean"
+              className="w-auto grow"
+              autoFocus
+              maxLength={NAMED_LENGTH}
+              placeholder="Who you mean, such as “the new Harpy's ghoul”"
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addNamed();
+                }
+              }}
+            />
+            <Button type="button" variant="secondary" disabled={!words.trim()} onClick={addNamed}>
+              Add
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setNaming(false);
+                setWords("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+        {count > 0 && <p className="text-xs text-mist">They don't learn who aimed it at them. Only your storytellers see it.</p>}
+        {named.length > 0 && <p className="text-xs text-mist">Your storytellers work out who you mean by someone not listed.</p>}
+        {cost > 1 && (
+          <p role="note" className="text-xs text-gold">
+            This costs 2 actions.
+          </p>
+        )}
+      </div>
+      {canCounter && count === 1 && (
         <Field label="With the Computer skill" hint="Cancel or observe one of their actions this month (MET: VTM p. 93). Your storytellers decide which, and whether it works.">
           <Select value={counter ?? ""} onChange={(e) => onChange(withCounter(fields, (e.target.value || null) as Counter | null))}>
             <option value="">Neither</option>
             {(Object.keys(COUNTER_NAMES) as Counter[]).map((c) => (
               <option key={c} value={c}>
-                {COUNTER_NAMES[c]} one of {name(aimed[0]!)}'s actions
+                {COUNTER_NAMES[c]} one of {aimed[0] ? `${name(aimed[0])}'s` : "their"} actions
               </option>
             ))}
           </Select>

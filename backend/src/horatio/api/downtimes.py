@@ -1078,7 +1078,7 @@ def my_downtime_out(
                 question_id=a.question_id,
                 slot=a.slot,
                 body=a.body,
-                structured=a.structured,
+                structured=targets.for_player(a.structured),
                 not_against=a.not_against,
             )
             for a in answers

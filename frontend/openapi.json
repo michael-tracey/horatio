@@ -582,6 +582,14 @@
             "title": "Located",
             "type": "boolean"
           },
+          "named": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NamedOut"
+            },
+            "title": "Named",
+            "type": "array"
+          },
           "not_against": {
             "title": "Not Against",
             "type": "boolean"
@@ -31890,40 +31898,6 @@
         "title": "Link",
         "type": "object"
       },
-      "LinkIn": {
-        "properties": {
-          "character_id": {
-            "format": "uuid",
-            "title": "Character Id",
-            "type": "string"
-          },
-          "everywhere": {
-            "default": false,
-            "title": "Everywhere",
-            "type": "boolean"
-          },
-          "note": {
-            "default": "",
-            "maxLength": 2000,
-            "title": "Note",
-            "type": "string"
-          },
-          "side": {
-            "enum": [
-              "debtor",
-              "creditor"
-            ],
-            "title": "Side",
-            "type": "string"
-          }
-        },
-        "required": [
-          "side",
-          "character_id"
-        ],
-        "title": "LinkIn",
-        "type": "object"
-      },
       "LinkOut": {
         "properties": {
           "linked": {
@@ -31953,6 +31927,31 @@
           "url"
         ],
         "title": "LinkStart",
+        "type": "object"
+      },
+      "LinkableOut": {
+        "description": "A character of the troupe staff can link someone not listed to.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "npc"
+        ],
+        "title": "LinkableOut",
         "type": "object"
       },
       "LinkedRetainer": {
@@ -36357,6 +36356,45 @@
           "horatio"
         ],
         "title": "NameOut",
+        "type": "object"
+      },
+      "NamedOut": {
+        "description": "Someone not listed an action is aimed at, in its player's words, and the\ncharacter staff linked them to, if any (#1362).",
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Name"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "character_id",
+          "character_name"
+        ],
+        "title": "NamedOut",
         "type": "object"
       },
       "NeedLineOut": {
@@ -63138,6 +63176,52 @@
         "title": "Unblock",
         "type": "object"
       },
+      "UnlinkedOut": {
+        "description": "An action aimed at someone not listed, in its player's words, whom staff\nhaven't linked to a character yet (#1362).",
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "response_id": {
+            "format": "uuid",
+            "title": "Response Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "response_id",
+          "character_id",
+          "character_name",
+          "question",
+          "answer",
+          "words",
+          "status"
+        ],
+        "title": "UnlinkedOut",
+        "type": "object"
+      },
       "UnmatchedOut": {
         "properties": {
           "category": {
@@ -66730,6 +66814,40 @@
         "title": "ClearIn",
         "type": "object"
       },
+      "horatio__api__boon_reviews__LinkIn": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "everywhere": {
+            "default": false,
+            "title": "Everywhere",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "debtor",
+              "creditor"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "character_id"
+        ],
+        "title": "LinkIn",
+        "type": "object"
+      },
       "horatio__api__discord__MatchOut": {
         "description": "The member a player's typed Discord username found, for a storyteller to\nconfirm is them.",
         "properties": {
@@ -67074,6 +67192,32 @@
           "detail"
         ],
         "title": "DetailChange",
+        "type": "object"
+      },
+      "horatio__api__targets__LinkIn": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "words",
+          "character_id"
+        ],
+        "title": "LinkIn",
         "type": "object"
       },
       "horatio__api__teachers__TeachingOut": {
@@ -84280,6 +84424,102 @@
         ]
       }
     },
+    "/api/cycles/{cycle_id}/aimed/linkable": {
+      "get": {
+        "description": "Whom staff can link someone not listed to: every character in the troupe now,\nlisted or not.",
+        "operationId": "aimed_linkable_api_cycles__cycle_id__aimed_linkable_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinkableOut"
+                  },
+                  "title": "Response Aimed Linkable Api Cycles  Cycle Id  Aimed Linkable Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Aimed Linkable",
+        "tags": [
+          "targets"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/aimed/unlinked": {
+      "get": {
+        "description": "The cycle's submitted actions aimed at someone not listed whom staff haven't\nlinked to a character yet.",
+        "operationId": "aimed_unlinked_api_cycles__cycle_id__aimed_unlinked_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnlinkedOut"
+                  },
+                  "title": "Response Aimed Unlinked Api Cycles  Cycle Id  Aimed Unlinked Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Aimed Unlinked",
+        "tags": [
+          "targets"
+        ]
+      }
+    },
     "/api/cycles/{cycle_id}/close": {
       "post": {
         "operationId": "close_cycle_api_cycles__cycle_id__close_post",
@@ -91506,6 +91746,60 @@
         ]
       }
     },
+    "/api/responses/{response_id}/named-link": {
+      "put": {
+        "description": "Link someone not listed an action is aimed at to the character they are. Its\nplayer never learns of it.",
+        "operationId": "set_named_link_api_responses__response_id__named_link_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/horatio__api__targets__LinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Named Link",
+        "tags": [
+          "targets"
+        ]
+      }
+    },
     "/api/responses/{response_id}/not-against": {
       "put": {
         "description": "Say the action isn't against those it is aimed at, such as a friendly visit,\nso a Haven's Location doesn't double it; or that it is after all.",
@@ -98175,7 +98469,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkIn"
+                "$ref": "#/components/schemas/horatio__api__boon_reviews__LinkIn"
               }
             }
           },
