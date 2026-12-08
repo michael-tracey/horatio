@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import { routes } from "./App";
+import { greetInConsole } from "./consoleSkull";
 import { isNoAnswer, startConnection } from "./offline/connection";
 import { restore } from "./offline/store";
 import { reloadOnPreloadError } from "./staleBuild";
@@ -11,6 +12,7 @@ import "./index.css";
 
 reloadOnPreloadError();
 startConnection();
+greetInConsole();
 
 const queryClient = new QueryClient({
   defaultOptions: {

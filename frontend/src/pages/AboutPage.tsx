@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../api/client";
 import { Card, PageTitle } from "../components/ui";
+import { SOURCE } from "../consoleSkull";
 import { manualLink } from "../manualLink";
 import { useCustodian } from "../custodianAccess";
 
-const SOURCE = "https://github.com/michael-tracey/horatio";
 const DARK_PACK = "https://www.paradoxinteractive.com/games/world-of-darkness/community/dark-pack-agreement";
 
 /** Paradox's notice, word for word, as the Dark Pack Agreement asks. */
