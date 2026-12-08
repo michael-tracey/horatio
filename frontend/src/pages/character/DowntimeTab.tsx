@@ -44,7 +44,8 @@ type Sent = { version: number; answers: AnswerIn[]; feeding: FeedingIn | null };
 /** An action just removed, to put back with Undo. */
 type Removed = { question: string; index: number; answer: Answers[number] };
 
-export function DowntimeTab({ characterId }: { characterId: string }) {
+/** `npc`: a sheeted NPC's, played while it is assigned (#1361); an NPC keeps no projects. */
+export function DowntimeTab({ characterId, npc = false }: { characterId: string; npc?: boolean }) {
   const path = { params: { path: { character_id: characterId } } };
   const key = ["downtime", characterId];
   const client = useQueryClient();
@@ -63,6 +64,7 @@ export function DowntimeTab({ characterId }: { characterId: string }) {
   const projects = useQuery({
     queryKey: ["projects", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/projects", path)),
+    enabled: !npc,
   });
   const [form, change] = useReducer(formReducer, EMPTY_FORM);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -174,8 +176,12 @@ export function DowntimeTab({ characterId }: { characterId: string }) {
   if (!d)
     return (
       <div className="flex flex-col gap-4">
-        <Empty>There is no open downtime for this character. Downtimes come from its home troupe.</Empty>
-        <ProjectsCard characterId={characterId} />
+        <Empty>
+          {npc
+            ? "There is no open downtime for this NPC. An NPC takes part in its troupe's downtimes while it's assigned to someone."
+            : "There is no open downtime for this character. Downtimes come from its home troupe."}
+        </Empty>
+        {!npc && <ProjectsCard characterId={characterId} />}
       </div>
     );
 
@@ -324,7 +330,7 @@ export function DowntimeTab({ characterId }: { characterId: string }) {
         {/* Apart from the answers: they save as they are added, and spend no actions (#470, #471). */}
         {d.remembrances && <RemembrancesForm characterId={characterId} />}
         {d.player_nominations && <NominationsForm characterId={characterId} />}
-        <ProjectsCard characterId={characterId} />
+        {!npc && <ProjectsCard characterId={characterId} />}
         {requiredMissing.length > 0 && (
           <p className="text-sm text-gold">
             Still to add: {requiredMissing.map((k) => keywords.find((w) => w.key === k)?.name ?? k).join(", ")}. Your character takes{" "}

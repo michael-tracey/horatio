@@ -39805,9 +39805,17 @@
             "title": "Name",
             "type": "string"
           },
-          "player_handle": {
-            "title": "Player Handle",
-            "type": "string"
+          "npc": {
+            "default": false,
+            "title": "Npc",
+            "type": "boolean"
+          },
+          "player_handles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Player Handles",
+            "type": "array"
           },
           "removed": {
             "title": "Removed",
@@ -39817,7 +39825,7 @@
         "required": [
           "character_id",
           "name",
-          "player_handle",
+          "player_handles",
           "removed"
         ],
         "title": "ParticipantChoiceOut",
@@ -39962,6 +39970,11 @@
             "title": "Late Accepted",
             "type": "boolean"
           },
+          "npc": {
+            "default": false,
+            "title": "Npc",
+            "type": "boolean"
+          },
           "picture": {
             "anyOf": [
               {
@@ -39973,14 +39986,12 @@
             ],
             "title": "Picture"
           },
-          "player_handle": {
-            "title": "Player Handle",
-            "type": "string"
-          },
-          "player_id": {
-            "format": "uuid",
-            "title": "Player Id",
-            "type": "string"
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerRefOut"
+            },
+            "title": "Players",
+            "type": "array"
           },
           "removed": {
             "title": "Removed",
@@ -40039,8 +40050,7 @@
           "character_name",
           "picture",
           "clan",
-          "player_id",
-          "player_handle",
+          "players",
           "allowance",
           "breakdown",
           "adjustments",
@@ -43015,6 +43025,25 @@
           "can_write_tale"
         ],
         "title": "PlayerQuestOut",
+        "type": "object"
+      },
+      "PlayerRefOut": {
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "handle"
+        ],
+        "title": "PlayerRefOut",
         "type": "object"
       },
       "PlayerRequestOut": {
@@ -65104,6 +65133,20 @@
               }
             ],
             "title": "Keyword Key"
+          },
+          "npc_played_by": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Npc Played By"
           },
           "quest": {
             "anyOf": [

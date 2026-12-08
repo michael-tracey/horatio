@@ -1,10 +1,11 @@
 """NPCs: characters a troupe's staff make and keep for the troupe (CONTEXT.md: NPC).
 
 An NPC belongs to its troupe: it is approved there from the start, plays by
-the troupe's house rules, needs no approval and never takes part in
-downtimes. Staff can build one through the creation wizard, or quickly by
-setting ratings directly; either way no experience is spent, and a running
-tally shows what the build would be worth under the troupe's rules.
+the troupe's house rules, needs no approval and takes part in downtimes
+only while it is assigned to someone (horatio.downtime_players). Staff can
+build one through the creation wizard, or quickly by setting ratings
+directly; either way no experience is spent, and a running tally shows what
+the build would be worth under the troupe's rules.
 
 Every NPC has a kind (horatio.rules.npc_kinds), such as a vampire, a mortal or a
 werewolf, all on the Vampire rule set, and a form: sheeted, with a full sheet as

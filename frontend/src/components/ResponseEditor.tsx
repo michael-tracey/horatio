@@ -7,7 +7,7 @@ import { useAction } from "../hooks";
 import { DISCOVERY_BLOCK, LOOKUP_LEVEL } from "../influenceLookups";
 import { COUNTER_NAMES, type Counter } from "../pages/character/aim";
 import { questType } from "../pages/quests/quests";
-import { STATUS_NAMES } from "../pages/troupe/responsesList";
+import { npcNote, STATUS_NAMES } from "../pages/troupe/responsesList";
 import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./InfluenceLookupTools";
 import { ResponseEffects } from "./ResponseEffects";
 import { ResponseItems } from "./ResponseItems";
@@ -54,7 +54,8 @@ export function ResponseEditor({
     <div id={`response-${item.id}`} className="flex scroll-mt-20 flex-col gap-2 rounded-md border border-ash bg-night/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <span>
-          <strong className="text-gold">{item.character_name}</strong> · {item.question}
+          <strong className="text-gold">{item.character_name}</strong>
+          {npcNote(item) && <span className="text-mist"> ({npcNote(item)})</span>} · {item.question}
           {influence && (
             <span className="text-mist">
               {" "}

@@ -100,6 +100,8 @@ def test_narrators_see_only_their_work_and_never_the_sheet(scene: Scene) -> None
         "cycle_id",
         "character_id",
         "character_name",
+        # An NPC's, the people it is assigned to: none for a PC, or a narrator (#1361).
+        "npc_played_by",
         "question",
         "action_kind",
         "answer",

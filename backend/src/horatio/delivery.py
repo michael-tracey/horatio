@@ -200,7 +200,12 @@ def queue(
     not had it (in the connector's current test mode) and sends to the character
     (`to_own_channel`). On a channel that already sent an earlier one, it goes as an
     update; one still waiting there is replaced, so the player gets the results
-    once, as they now stand. Returns how many were queued."""
+    once, as they now stand. Returns how many were queued.
+
+    An NPC's results (#1361) stay in Horatio, for the people it is assigned to: they
+    have no player to send them to, nor a channel of their own."""
+    if character.kind != "pc":
+        return 0
     queued = 0
     for connector in connectors:
         if not to_own_channel(db, connector, character):

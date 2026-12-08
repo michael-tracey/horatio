@@ -1777,6 +1777,64 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await expect(w).toHaveURL(new RegExp(`/characters/${tobias}/downtime$`));
 });
 
+test("an NPC assigned to a narrator joins the open cycle, and the narrator fills in its downtime (#1361)", async ({ browser }) => {
+  const custodian = await person(browser, "dtnpc-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dtnpc-lead");
+  const nadia = await person(browser, "dtnpc-nadia");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupeName = `Court of Lent Shadows ${run}`;
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  await send(lead.page, "PUT", `/api/troupes/${troupe.id}/staff`, { handle: nadia.handle, role: "narrator" });
+  const npc = await send(lead.page, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Corin Vale", wizard: false });
+  await send(lead.page, "PUT", `/api/characters/${npc.id}/npc/ratings`, { category: "backgrounds", name: "Influences: The Elite", rating: 2 });
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Shadow month",
+    closes_at: new Date(now + 7.5 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9.5 * 86400e3).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
+  // No one takes part yet. Assigned while the cycle is open, Corin joins it at once.
+  const me = await send(nadia.page, "GET", "/api/me");
+  await send(lead.page, "POST", `/api/troupes/${troupe.id}/npc-assignments`, { character_id: npc.id, user_id: me.id });
+
+  // The narrator finds its downtime due beside its sheet, and fills in the whole form.
+  const n = nadia.page;
+  await n.goto(`/characters/${npc.id}`);
+  await expect(n.getByText("Assigned to you by its troupe's staff to view and play.")).toBeVisible();
+  await characterTab(n, "Downtime");
+  await expect(n).toHaveURL(new RegExp(`/characters/${npc.id}/downtime$`));
+  await n.getByRole("button", { name: /Add an action/ }).first().click();
+  await n.getByRole("radio", { name: /^Narrative/ }).click();
+  await n.getByLabel("Downtime action").fill("Watch the harbour master's office.");
+  const influence = n.locator("section").filter({ has: n.getByRole("heading", { name: "Elite influence action" }) });
+  await influence.getByRole("button", { name: /Add an action/ }).click();
+  await influence.getByLabel("Elite influence action").fill("Lean on the port authority.");
+  await influence.getByLabel("Action", { exact: true }).selectOption({ index: 1 });
+  // An NPC earns no XP for it, and keeps no projects.
+  await expect(n.getByText(/Submitting it earns/)).toHaveCount(0);
+  await expect(n.getByRole("heading", { name: "Projects" })).toHaveCount(0);
+  await n.screenshot(shots("npc-downtime"));
+  await n.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(n.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // Staff see it marked NPC, with who plays it, on Participants and on its responses.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/participants`);
+  await expect(l.getByRole("row", { name: new RegExp(`Corin Vale.*NPC.*@${nadia.handle}.*Submitted`) })).toBeVisible();
+  await l.screenshot(shots("cycle-participants-npc"));
+  await pagePart(l, "Responses", "Cycle");
+  await expect(l.getByText(`(NPC, played by @${nadia.handle})`).first()).toBeVisible();
+});
+
 test("a cycle's parts are one list down the side on a wide screen, behind one button on a phone (#1219)", async ({ browser }) => {
   const custodian = await person(browser, "cyclepart-custodian");
   makeCustodian(custodian.email);

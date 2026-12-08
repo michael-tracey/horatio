@@ -69,3 +69,13 @@ export function byCharacter<T extends Item>(items: T[]): CharacterGroup<T>[] {
 
 /** "3 responses", "1 response". */
 export const responsesCount = (n: number) => (n === 1 ? "1 response" : `${n} responses`);
+
+/**
+ * An NPC's response, as staff see it marked (#1361): "NPC", and for running staff the
+ * people it is assigned to, who filled it in. Null for a PC's.
+ */
+export function npcNote(item: { npc_played_by?: string[] | null }): string | null {
+  const by = item.npc_played_by;
+  if (by == null) return null;
+  return by.length ? `NPC, played by ${by.map((h) => `@${h}`).join(", ")}` : "NPC";
+}

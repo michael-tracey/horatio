@@ -108,11 +108,13 @@ export function CharacterPage() {
 
   // The Backstory tab shows to its player and the storytellers deciding on or keeping it.
   const backstory = useBackstoryStanding(characterId, !!character.data);
-  // The counts on Downtime and Results, for its player once the character is in play.
+  // The counts on Downtime and Results, for its player once the character is in play; and
+  // for a sheeted NPC, which takes part in downtimes while it is assigned (#1361).
+  const sheetedNpc = character.data?.kind === "npc" && character.data.npc_form === "sheeted";
   const waiting = useQuery({
     queryKey: ["downtime-waiting", characterId],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/downtime/waiting", { params: { path: { character_id: characterId } } })),
-    enabled: character.data?.kind === "pc" && character.data.player_id === me.data?.id && character.data.creation_complete,
+    enabled: (character.data?.kind === "pc" && character.data.player_id === me.data?.id && character.data.creation_complete) || sheetedNpc,
   });
   const seen = useSeenUpTo(characterId);
   // Where it lives, above its name, for those who can open the way there (#1345).
@@ -135,6 +137,21 @@ export function CharacterPage() {
   const pronouns = saying && <CharacterPronouns key={c.id} character={c} onDone={() => setSaying(false)} />;
   const sire = siring && sireOf.data && <CharacterSire key={c.id} character={c} sire={sireOf.data} onDone={() => setSiring(false)} />;
   const onSire = sireOf.data?.can_change && !siring ? () => setSiring(true) : undefined;
+  const due = waiting.data?.due ? 1 : 0;
+  const fresh = waiting.data ? newResults(waiting.data.delivered, seen) : 0;
+  // A sheeted NPC's downtime, for its running staff and those it is assigned to (#1361).
+  const downtimeTabs = sheetedNpc
+    ? [
+        { to: `${base}/downtime`, label: "Downtime", count: due, countLabel: "due" },
+        { to: `${base}/results`, label: "Results", count: fresh, countLabel: "new" },
+      ]
+    : [];
+  const downtimeRoutes = sheetedNpc && (
+    <>
+      <Route path="downtime" element={<DowntimeTab characterId={c.id} npc />} />
+      <Route path="results" element={<ResultsTab characterId={c.id} />} />
+    </>
+  );
   const name = (
     <>
       {c.name}
@@ -143,7 +160,8 @@ export function CharacterPage() {
   );
 
   // An NPC assigned to them to view and play (#1341): its sheet and Play, nothing to change.
-  if (c.kind === "npc" && c.assigned_to_you) return <AssignedNpc character={c} play={play} trail={trail} />;
+  if (c.kind === "npc" && c.assigned_to_you)
+    return <AssignedNpc character={c} play={play} trail={trail} downtimeTabs={downtimeTabs} downtimeRoutes={downtimeRoutes} />;
 
   if (c.kind === "npc") {
     // Only the troupe's running staff can see an NPC at all, and they can all edit it, but
@@ -204,6 +222,7 @@ export function CharacterPage() {
                 { to: `${base}/status`, label: "Status & Titles" },
                 { to: `${base}/equipment`, label: "Equipment" },
                 { to: `${base}/influence`, label: "Influence" },
+                ...downtimeTabs,
                 { to: `${base}/ic-chat`, label: "IC chat" },
                 ...(backstory.data?.read ? [{ to: `${base}/backstory`, label: "Backstory" }] : []),
                 { to: `${base}/log`, label: "Log" },
@@ -218,6 +237,7 @@ export function CharacterPage() {
           <Route path="status" element={<StatusTitlesTab character={c} />} />
           <Route path="equipment" element={<EquipmentTab character={c} />} />
           <Route path="influence" element={<InfluenceTab character={c} mine={false} />} />
+          {downtimeRoutes}
           <Route path="ic-chat" element={<InCharacterTab character={c} />} />
           <Route path="log" element={<CharacterLogTab characterId={c.id} />} />
           {/* Once it's made, the wizard's address leads to the NPC (as finishing it does). */}
@@ -303,8 +323,8 @@ export function CharacterPage() {
           keepsProjects,
           shared: !!shared.data?.length,
           backstory: !!backstory.data?.read,
-          due: waiting.data?.due ? 1 : 0,
-          newResults: waiting.data ? newResults(waiting.data.delivered, seen) : 0,
+          due,
+          newResults: fresh,
         })}
       />
       <Routes>
@@ -340,9 +360,22 @@ export function CharacterPage() {
 /**
  * An NPC as the person it is assigned to sees it (#1341): its name and kind, Play, and its
  * sheet to read, or a Stock NPC's stat block, without staff's notes. It stays the troupe's:
- * they change nothing, and its other tabs (log, notes, IC chat) are staff's.
+ * they change nothing, and its other tabs (log, notes, IC chat) are staff's. A sheeted
+ * one's downtime is theirs to play (#1361), on Downtime and Results beside its sheet.
  */
-function AssignedNpc({ character: c, play, trail }: { character: CharacterOut; play: ReactNode; trail: Crumb[] | null | undefined }) {
+function AssignedNpc({
+  character: c,
+  play,
+  trail,
+  downtimeTabs,
+  downtimeRoutes,
+}: {
+  character: CharacterOut;
+  play: ReactNode;
+  trail: Crumb[] | null | undefined;
+  downtimeTabs: TabGroup["tabs"];
+  downtimeRoutes: ReactNode;
+}) {
   const stock = useQuery({
     queryKey: ["stock-npc", c.id],
     queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/stock", { params: { path: { character_id: c.id } } })),
@@ -379,7 +412,14 @@ function AssignedNpc({ character: c, play, trail }: { character: CharacterOut; p
           <Loading />
         )
       ) : (
-        <SheetTab character={c} mine={false} readOnly />
+        <>
+          <CharacterTabs groups={[{ label: "NPC", tabs: [{ to: `/characters/${c.id}`, label: "Sheet", end: true }, ...downtimeTabs] }]} />
+          <Routes>
+            <Route index element={<SheetTab character={c} mine={false} readOnly />} />
+            {downtimeRoutes}
+            <Route path="*" element={<NotOpenHere name={c.name} to={`/characters/${c.id}`} />} />
+          </Routes>
+        </>
       )}
     </>
   );

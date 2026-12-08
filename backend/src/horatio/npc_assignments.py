@@ -9,7 +9,9 @@ people, and a person can hold several.
 
 The person sees its sheet as a player sees their own, without staff's notes, and plays
 it on the Play View; they never change, retire or delete it. `permissions.plays_npc`
-is the one place that lets them in.
+is the one place that lets them in. A sheeted one also takes part in its troupe's
+downtime cycles while it is assigned, played by the person (#1361;
+horatio.downtime_players), and one assigned while a cycle is open joins it then.
 
 **When it ends.** An assignment is made to a narrator (`as_role` "narrator") or a
 player ("player"), and lasts while they are that: a narrator in the troupe, or a
@@ -181,6 +183,10 @@ def assign(db: Session, actor: User, npc: Character, person: User) -> NpcAssignm
         troupe_id=troupe.id,
         character_id=npc.id,
     )
+    # With a cycle open, a sheeted one joins it, to play its downtime (#1361).
+    from horatio import downtimes  # imports horatio.notifications
+
+    downtimes.join_on_assignment(db, actor, npc)
     return row
 
 

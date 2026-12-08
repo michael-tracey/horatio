@@ -94,11 +94,11 @@ A player character: built by its player through character creation, and accepted
 _Avoid_: Primary, player character (in names)
 
 **NPC**:
-A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
+A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
 _Avoid_: Secondary, antecedence
 
 **Assigned NPC**:
-One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
+One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A sheeted one takes part in the troupe's downtime cycles while it is assigned, its whole form, which the person fills in and whose results they read; it earns no experience for it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
 _Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 
 **Scene**:

@@ -274,7 +274,7 @@ def test_staff_are_offered_the_characters_they_can_add(troupe: Troupe) -> None:
     # Agnes takes part already, and the outsider's home is elsewhere.
     assert choices(troupe, cycle) == [("Late Joiner", False)]
     [offered] = troupe.assistant.client.get(f"/cycles/{cycle['id']}/participant-choices").json()
-    assert offered["player_handle"] == troupe.player.handle
+    assert (offered["player_handles"], offered["npc"]) == ([troupe.player.handle], False)
     added = troupe.assistant.client.post(
         f"/cycles/{cycle['id']}/participants", json={"character_id": late_joiner}
     ).json()
@@ -304,7 +304,7 @@ def test_staff_remind_the_players_who_have_not_submitted(troupe: Troupe) -> None
         p["character_name"]: p
         for p in troupe.assistant.client.get(f"/cycles/{cycle['id']}/participants").json()
     }
-    assert listed["Agnes"]["player_handle"] == troupe.player.handle
+    assert [p["handle"] for p in listed["Agnes"]["players"]] == [troupe.player.handle]
     assert (listed["Agnes"]["submission_status"], listed["Bram"]["submission_status"]) == (
         "draft",
         None,
