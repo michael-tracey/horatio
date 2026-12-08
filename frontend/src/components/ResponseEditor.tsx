@@ -9,6 +9,7 @@ import { COUNTER_NAMES, type Counter } from "../pages/character/aim";
 import { questType } from "../pages/quests/quests";
 import { STATUS_NAMES } from "../pages/troupe/responsesList";
 import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./InfluenceLookupTools";
+import { NamedLink } from "./NamedLink";
 import { ResponseEffects } from "./ResponseEffects";
 import { ResponseItems } from "./ResponseItems";
 import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "./ui";
@@ -137,7 +138,7 @@ function AimNote({ item }: { item: WorkItemOut }) {
       {aim && (
         <p>
           <span className="text-mist">{aim.counter ? `${COUNTER_NAMES[aim.counter as Counter]}, aimed at` : "Aimed at"} </span>
-          {aim.targets.join(", ")}
+          {[...aim.targets, ...(aim.named ?? []).map((n) => `“${n.words}”${n.character_name ? ` (${n.character_name})` : ""}`)].join(", ")}
           {aim.paired && (
             <span className="text-mist">
               {" "}
@@ -146,6 +147,7 @@ function AimNote({ item }: { item: WorkItemOut }) {
           )}
         </p>
       )}
+      {aim?.named?.map((n) => <NamedLink key={n.words} cycleId={item.cycle_id} responseId={item.id} words={n.words} linked={n.character_id ?? null} />)}
       {aim?.located && (
         <label className="flex items-center gap-2 text-mist">
           <input type="checkbox" checked={aim.not_against} disabled={waive.isPending} onChange={(e) => waive.mutate(e.target.checked)} />

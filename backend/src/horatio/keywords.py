@@ -426,10 +426,10 @@ def check_answer(
         except ValueError:
             raise unprocessable(f"{question.prompt!r}: choose a feeding territory.") from None
         kept[TERRITORY] = str(kept[TERRITORY])
-    if keyword.asks("character") and len(targets.aimed_at(kept)) > 1:
+    if keyword.asks("character") and targets.aim_count(kept) > 1:
         raise unprocessable(f"{question.prompt!r}: {keyword.name} is aimed at one character.")
     # Computer's Cancel and Observe are marked by their keyword, once it is aimed.
-    if keyword.effect in (OBSERVE, CANCEL) and len(targets.aimed_at(kept)) == 1:
+    if keyword.effect in (OBSERVE, CANCEL) and targets.aim_count(kept) == 1:
         kept[targets.COUNTER] = keyword.effect
     else:
         kept.pop(targets.COUNTER, None)
@@ -455,10 +455,10 @@ def missing(keyword: Keyword, structured: Mapping[str, Any], ctx: Context) -> li
     """What the keyword asks for that the answer doesn't give yet, in words."""
     from horatio import targets
 
-    aimed = targets.aimed_at(structured)
+    aimed = targets.aim_count(structured)
     gaps: list[str] = []
     for name in asked_fields(keyword, ctx):
-        if name == "character" and len(aimed) != 1:
+        if name == "character" and aimed != 1:
             gaps.append("who it is aimed at")
         elif name == "target" and not aimed and not text(structured, SUBJECT):
             gaps.append("who or what it is aimed at")
