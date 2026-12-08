@@ -493,6 +493,10 @@ MESSAGES: dict[str, str] = {
     " it's aimed at.",
     "downtime.paired": "{actor} paired {character}'s {how} with {target}'s action “{question}”.",
     "downtime.unpaired": "{actor} took {character}'s {how} off the action it was paired with.",
+    "downtime.named_linked": "{actor} linked “{words}”, whom {character}'s action “{question}”"
+    " is aimed at, to {target}.",
+    "downtime.named_unlinked": "{actor} took the link off “{words}”, whom {character}'s action"
+    " “{question}” is aimed at.",
     "project.started": "{actor} started the project {name} for {character}.",
     "project.proposed": "{actor} proposed the project {name} for {character}.",
     "project.confirmed": "{actor} confirmed {character}'s project {name}.",

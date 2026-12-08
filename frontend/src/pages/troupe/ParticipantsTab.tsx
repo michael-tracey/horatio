@@ -10,7 +10,7 @@ import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { chaseSummary, nameList, notSubmitted, playersToRemind, standing, STANDING_NAMES } from "./cycles";
+import { chaseSummary, nameList, notSubmitted, playedBy, playersToRemind, standing, STANDING_NAMES } from "./cycles";
 import { LogInfluenceButton } from "./LogInfluence";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -145,9 +145,14 @@ function ParticipantRow({ cycle, participant: p }: { cycle: CycleOut; participan
             <Avatar name={p.character_name} picture={p.picture} clan={p.clan} size="xs" />
             {p.character_name}
           </Link>
+          {p.npc && (
+            <Badge tone="gold" className="ml-2">
+              NPC
+            </Badge>
+          )}
           {/* On a phone, the player and the time fold in under the name. */}
           <span className="mt-0.5 block text-xs text-mist sm:hidden">
-            @{p.player_handle}
+            {playedBy(p)}
             {savedAt && ` · ${submitted ? "submitted" : "saved"} ${dates.dateTime(savedAt)}`}
           </span>
           {Object.entries(p.shortfall).map(([k, n]) => (
@@ -156,7 +161,7 @@ function ParticipantRow({ cycle, participant: p }: { cycle: CycleOut; participan
             </span>
           ))}
         </td>
-        <td className="hidden py-2.5 pr-3 align-top text-mist sm:table-cell">@{p.player_handle}</td>
+        <td className="hidden py-2.5 pr-3 align-top text-mist sm:table-cell">{playedBy(p)}</td>
         <td className="py-2.5 pr-3 align-top">
           <StandingBadge participant={p} />
         </td>
@@ -270,7 +275,7 @@ function RemindPanel({ cycle, participants, onDone }: { cycle: CycleOut; partici
         <li>
           {nameList(waiting.map((p) => p.character_name))} {waiting.length === 1 ? "isn't" : "aren't"} submitted.
         </li>
-        <li>Each player gets a notification in Horatio, and an email too if they've chosen to.</li>
+        <li>Each player gets a notification in Horatio, and an email too if they've chosen to. An NPC's go to the people it's assigned to.</li>
       </ul>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button disabled={remind.isPending} onClick={() => remind.mutate(undefined)}>
@@ -303,7 +308,9 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
   return (
     <section aria-label="Add a character" className="mt-4 rounded-md border border-ash p-3">
       <p className="font-medium">Add a character</p>
-      <p className="mt-1 text-xs text-mist">Active characters whose home is this troupe can take part. Their actions are worked out from the sheet as it is now.</p>
+      <p className="mt-1 text-xs text-mist">
+        Active characters whose home is this troupe can take part, and its sheeted NPCs while they're assigned to someone. Their actions are worked out from the sheet as it is now.
+      </p>
       {choices.isPending ? (
         <Loading />
       ) : choices.error ? (
@@ -323,7 +330,8 @@ function AddPanel({ cycle, onDone }: { cycle: CycleOut; onDone: () => void }) {
               <option value="">Choose a character</option>
               {choices.data.map((c) => (
                 <option key={c.character_id} value={c.character_id}>
-                  {c.name} (@{c.player_handle}){c.removed ? ", removed earlier" : ""}
+                  {c.name}
+                  {c.npc ? ", NPC" : ""} ({c.player_handles.map((h) => `@${h}`).join(", ")}){c.removed ? ", removed earlier" : ""}
                 </option>
               ))}
             </Select>

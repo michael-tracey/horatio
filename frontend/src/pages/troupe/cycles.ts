@@ -55,7 +55,7 @@ export function standing(p: { removed: boolean; submission_status?: string | nul
   return p.submission_status ? "started" : "not started";
 }
 
-type Chased = { removed: boolean; submission_status?: string | null; player_id: string; character_name: string };
+type Chased = { removed: boolean; submission_status?: string | null; players: { id: string; handle: string }[]; character_name: string };
 
 /** "12 submitted · 5 started · 13 not started", leaving out what there is none of. */
 export function chaseSummary(participants: Chased[]): string {
@@ -69,9 +69,18 @@ export function notSubmitted<T extends Chased>(participants: T[]): T[] {
   return participants.filter((p) => !p.removed && p.submission_status !== "submitted");
 }
 
-/** How many players a reminder reaches: one each, however many of their characters are waiting. */
+/**
+ * How many players a reminder reaches: one each, however many of their characters are
+ * waiting. An NPC's are the people it is assigned to (#1361), none if no one.
+ */
 export function playersToRemind(participants: Chased[]): number {
-  return new Set(notSubmitted(participants).map((p) => p.player_id)).size;
+  return new Set(notSubmitted(participants).flatMap((p) => p.players.map((u) => u.id))).size;
+}
+
+/** Who plays a participant, as Participants shows it: "@agnes", or an NPC's "@nadia, @piet" or "assigned to no one" (#1361). */
+export function playedBy(p: { npc?: boolean; players: { handle: string }[] }): string {
+  if (p.players.length === 0) return p.npc ? "assigned to no one" : "";
+  return p.players.map((u) => `@${u.handle}`).join(", ");
 }
 
 /** "Agnes, Bram and Corin", or "Agnes, Bram, Corin and 4 others" past `most`. */

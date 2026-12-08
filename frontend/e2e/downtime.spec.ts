@@ -1540,6 +1540,60 @@ test("a player aims an action at another character, and only staff see who", asy
 });
 
 /**
+ * NPCs as targets (#1362): the list offers those the Who's Who shows players, never a
+ * secret one, and someone not listed is named in words for staff to link to whom they
+ * mean. The player never learns whom.
+ */
+test("a player aims at a listed NPC and someone not listed, and staff link the words", async ({ browser }) => {
+  const custodian = await person(browser, "dtnpc-cust");
+  const lead = await person(browser, "dtnpc-lead");
+  const bramPlayer = await person(browser, "dtnpc-bram");
+  const agnesPlayer = await person(browser, "dtnpc-agnes");
+  const { troupe, bram, cycle, open, send } = await feedingTroupe(custodian, lead, bramPlayer, `Masked Court ${run}`, agnesPlayer);
+  await open();
+  const l = lead.page;
+  const harpy = await send(l, "POST", `/api/troupes/${troupe}/npcs`, { name: "Harpy Lisette", wizard: false });
+  await send(l, "PUT", `/api/troupes/${troupe}/npcs/${harpy.id}/whos-who`, { listed: true });
+  await send(l, "POST", `/api/troupes/${troupe}/npcs`, { name: "Secret Ghoul", wizard: false });
+
+  const b = bramPlayer.page;
+  await b.goto(`/characters/${bram}/downtime`);
+  const actions = b.locator("section").filter({ has: b.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Investigate/ }).click();
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Ask after the Harpy's new friend.");
+  const aimedAt = actions.getByLabel("Aimed at", { exact: true });
+  await expect(aimedAt.locator("option", { hasText: "Secret Ghoul" })).toHaveCount(0);
+  await aimedAt.selectOption({ label: "Harpy Lisette" });
+  await aimedAt.selectOption({ label: "Someone not listed…" });
+  await actions.getByLabel("Who you mean").fill("  the man from the docks ");
+  await actions.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(actions.getByRole("button", { name: "No longer aimed at “the man from the docks”" })).toBeVisible();
+  await expect(actions.getByText("Your storytellers work out who you mean", { exact: false })).toBeVisible();
+  await b.screenshot(shots("downtime-aimed-not-listed"));
+  await b.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(b.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // Staff see the words first, and say whom they mean: any character, listed or not.
+  await l.goto(`/troupes/${troupe}/downtimes/${cycle}/aimed`);
+  await expect(l.getByRole("region", { name: "Aimed at Harpy Lisette" }).getByText("Ask after the Harpy's new friend.")).toBeVisible();
+  const notListed = l.getByRole("region", { name: "Someone not listed" });
+  await expect(notListed.getByText("aimed at “the man from the docks”", { exact: false })).toBeVisible();
+  await l.screenshot(shots("cycle-aimed-not-listed"));
+  await notListed.getByLabel("Who they mean by “the man from the docks”").selectOption({ label: "Secret Ghoul (NPC)" });
+  const atGhoul = l.getByRole("region", { name: "Aimed at Secret Ghoul" });
+  await expect(atGhoul.getByText("Ask after the Harpy's new friend.")).toBeVisible();
+  await expect(notListed).toHaveCount(0);
+  await atGhoul.getByRole("link", { name: /^Response/ }).click();
+  await expect(l.getByRole("note").filter({ hasText: "“the man from the docks” (Secret Ghoul)" })).toBeVisible();
+
+  // Bram still sees only his own words.
+  await b.reload();
+  await expect(b.getByText("the man from the docks", { exact: false }).first()).toBeVisible();
+  await expect(b.getByText("Secret Ghoul")).toHaveCount(0);
+});
+
+/**
  * A project over two cycles (#507): the player proposes it, staff confirm it, and
  * each completed cycle counts the actions spent on it until it finishes.
  */
@@ -1775,6 +1829,64 @@ test("staff add a character to an open cycle, filter to those not submitted, and
   await w.getByRole("button", { name: "Notifications, 1 waiting" }).click();
   await w.getByRole("button", { name: /Tobias Wren's downtime for Chase month isn't submitted yet/ }).click();
   await expect(w).toHaveURL(new RegExp(`/characters/${tobias}/downtime$`));
+});
+
+test("an NPC assigned to a narrator joins the open cycle, and the narrator fills in its downtime (#1361)", async ({ browser }) => {
+  const custodian = await person(browser, "dtassign-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dtassign-lead");
+  const nadia = await person(browser, "dtassign-nadia");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupeName = `Court of Lent Shadows ${run}`;
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  await send(lead.page, "PUT", `/api/troupes/${troupe.id}/staff`, { handle: nadia.handle, role: "narrator" });
+  const npc = await send(lead.page, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Corin Vale", wizard: false });
+  await send(lead.page, "PUT", `/api/characters/${npc.id}/npc/ratings`, { category: "backgrounds", name: "Influences: The Elite", rating: 2 });
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Shadow month",
+    closes_at: new Date(now + 7.5 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9.5 * 86400e3).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
+  // No one takes part yet. Assigned while the cycle is open, Corin joins it at once.
+  const me = await send(nadia.page, "GET", "/api/auth/me");
+  await send(lead.page, "POST", `/api/troupes/${troupe.id}/npc-assignments`, { character_id: npc.id, user_id: me.id });
+
+  // The narrator finds its downtime due beside its sheet, and fills in the whole form.
+  const n = nadia.page;
+  await n.goto(`/characters/${npc.id}`);
+  await expect(n.getByText("Assigned to you by its troupe's staff to view and play.")).toBeVisible();
+  await characterTab(n, "Downtime");
+  await expect(n).toHaveURL(new RegExp(`/characters/${npc.id}/downtime$`));
+  await n.getByRole("button", { name: /Add an action/ }).first().click();
+  await n.getByRole("radio", { name: /^Narrative/ }).click();
+  await n.getByLabel("Downtime action").fill("Watch the harbour master's office.");
+  const influence = n.locator("section").filter({ has: n.getByRole("heading", { name: "Elite influence action" }) });
+  await influence.getByRole("button", { name: /Add an action/ }).click();
+  await influence.getByLabel("Elite influence action").fill("Lean on the port authority.");
+  await influence.getByLabel("Action", { exact: true }).selectOption({ index: 1 });
+  // An NPC earns no XP for it, and keeps no projects.
+  await expect(n.getByText(/Submitting it earns/)).toHaveCount(0);
+  await expect(n.getByRole("heading", { name: "Projects" })).toHaveCount(0);
+  await n.screenshot(shots("npc-downtime"));
+  await n.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(n.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // Staff see it marked NPC, with who plays it, on Participants and on its responses.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/participants`);
+  await expect(l.getByRole("row", { name: new RegExp(`Corin Vale.*NPC.*@${nadia.handle}.*Submitted`) })).toBeVisible();
+  await l.screenshot(shots("cycle-participants-npc"));
+  await pagePart(l, "Responses", "Cycle");
+  await expect(l.getByText(`(NPC, played by @${nadia.handle})`).first()).toBeVisible();
 });
 
 test("a cycle's parts are one list down the side on a wide screen, behind one button on a phone (#1219)", async ({ browser }) => {

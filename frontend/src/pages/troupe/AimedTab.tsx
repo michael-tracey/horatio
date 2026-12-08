@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { AimedOut, CycleOut, TargetOut } from "../../api/types";
+import type { AimedOut, CycleOut, TargetOut, UnlinkedOut } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
+import { NamedLink } from "../../components/NamedLink";
 import { Badge, Card, ErrorText, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { COUNTER_NAMES, type Counter } from "../character/aim";
@@ -12,16 +13,21 @@ import { STATUS_NAMES } from "./responsesList";
 /**
  * The cycle's actions aimed at characters, by the character they are aimed at
  * (#507): who, which question and the answer, each linking to its response. Where
- * staff resolve spying, cancelling and observing. Players never see it.
+ * staff resolve spying, cancelling and observing. Players never see it. Actions aimed
+ * at someone not listed come first, for staff to say whom they mean (#1362).
  */
 export function AimedTab({ cycle }: { cycle: CycleOut }) {
   const aimed = useQuery({
     queryKey: ["aimed", cycle.id],
     queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/aimed", { params: { path: { cycle_id: cycle.id } } })),
   });
-  if (aimed.isPending) return <Loading />;
-  if (aimed.error) return <ErrorText error={aimed.error} />;
-  if (aimed.data.length === 0)
+  const unlinked = useQuery({
+    queryKey: ["aimed", cycle.id, "unlinked"],
+    queryFn: () => unwrap(api.GET("/api/cycles/{cycle_id}/aimed/unlinked", { params: { path: { cycle_id: cycle.id } } })),
+  });
+  if (aimed.isPending || unlinked.isPending) return <Loading />;
+  if (aimed.error || unlinked.error) return <ErrorText error={aimed.error ?? unlinked.error} />;
+  if (aimed.data.length === 0 && unlinked.data.length === 0)
     return (
       <Card>
         <EmptyState title="No submitted action is aimed at anyone yet.">
@@ -32,6 +38,18 @@ export function AimedTab({ cycle }: { cycle: CycleOut }) {
   return (
     <div className="flex flex-col gap-6">
       <p className="text-sm text-mist">Only storytellers and assistant storytellers see this. No player learns who aimed an action at them.</p>
+      {unlinked.data.length > 0 && (
+        <section aria-label="Someone not listed" className="flex flex-col gap-2">
+          <h2 className="border-b border-ash pb-1 font-medium text-gold">
+            Someone not listed <span className="text-xs font-normal text-mist">named in words: choose whom each means, and it's listed under them</span>
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {unlinked.data.map((u) => (
+              <UnlinkedAction key={`${u.response_id} ${u.words}`} cycle={cycle} action={u} />
+            ))}
+          </ul>
+        </section>
+      )}
       {aimed.data.map((target) => (
         <section key={target.character_id} aria-label={`Aimed at ${target.character_name}`} className="flex flex-col gap-2">
           <h2 className="border-b border-ash pb-1 font-medium text-gold">
@@ -48,6 +66,23 @@ export function AimedTab({ cycle }: { cycle: CycleOut }) {
         </section>
       ))}
     </div>
+  );
+}
+
+function UnlinkedAction({ cycle, action: a }: { cycle: CycleOut; action: UnlinkedOut }) {
+  return (
+    <li className="flex flex-col gap-1 rounded-md border border-ash bg-night/50 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          <strong className="text-parchment">{a.character_name}</strong> · {a.question} · aimed at “{a.words}”
+        </span>
+        <Link to={`${cyclePath(cycle.troupe_id, cycle.id, "responses")}#response-${a.response_id}`} className="text-gold underline hover:text-parchment">
+          Response ({STATUS_NAMES[a.status as keyof typeof STATUS_NAMES]?.toLowerCase() ?? a.status})
+        </Link>
+      </div>
+      <p className="whitespace-pre-line">{a.answer}</p>
+      <NamedLink cycleId={cycle.id} responseId={a.response_id} words={a.words} linked={null} />
+    </li>
   );
 }
 

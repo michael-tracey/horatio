@@ -94,11 +94,11 @@ A player character: built by its player through character creation, and accepted
 _Avoid_: Primary, player character (in names)
 
 **NPC**:
-A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
+A character a troupe's storytellers or assistant storytellers make and keep for that troupe. It belongs to the troupe, needs no approval, takes no part in downtimes unless it is an **Assigned NPC**, and can be built quickly by setting ratings directly. Its storytellers can give a sheeted vampire or ghoul NPC to a player, directly or by a **claim link**, and it becomes that player's PC, at home in the troupe and accepted.
 _Avoid_: Secondary, antecedence
 
 **Assigned NPC**:
-One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
+One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A sheeted one takes part in the troupe's downtime cycles while it is assigned, its whole form, which the person fills in and whose results they read; it earns no experience for it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
 _Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 
 **Scene**:
@@ -524,7 +524,7 @@ The order staff resolve a cycle's actions in, by step: influence conflicts first
 _Avoid_: Priority, initiative
 
 **Target**:
-A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired. Only the troupe's storytellers and assistant storytellers see it; the target's player and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
+A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
 _Avoid_: Victim, subject, mark
 
 **Project**:

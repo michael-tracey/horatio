@@ -7,6 +7,12 @@ approved sheet and the troupe's rules; later sheet changes do not alter it.
 Storytellers and assistant storytellers can add or remove participants after
 opening, but only characters whose home troupe runs the cycle.
 
+A sheeted NPC takes part while it is assigned to someone (#1361;
+horatio.downtime_players): its whole form, played by the person it is assigned to.
+One assigned while a cycle is open joins it then (`join_on_assignment`); staff can
+also add one on Participants, as a late PC. What gives or takes experience passes NPCs
+over: they spend none.
+
 While the troupe runs quests, each new form has the Quest action too
 (horatio.quest_actions).
 
@@ -30,6 +36,7 @@ from sqlalchemy.orm import Session
 from horatio import (
     audit,
     catch_up_xp,
+    downtime_players,
     feeding,
     influence,
     item_expiry,
@@ -429,11 +436,12 @@ def open_cycle(db: Session, staff: User, cycle: DowntimeCycle, troupe: Troupe) -
 
     remembrances.asked_in(db, cycle, troupe)
     # Characters whose home troupe this is: it accepted them when it became their home.
+    # Its NPCs' home is the troupe they belong to; those assigned to someone take part.
     characters = db.scalars(
         select(Character).where(
             Character.home_troupe_id == troupe.id,
             Character.status == "active",
-            Character.kind == "pc",
+            downtime_players.taking_part(),
         )
     )
     count = 0
@@ -479,12 +487,10 @@ def add_participant(
         raise conflict("Participants can only be added to a draft or open cycle.")
     if cycle.status == "draft":
         raise conflict("Participants are chosen when the cycle opens.")
-    if (
-        character.home_troupe_id != troupe.id
-        or character.kind != "pc"
-        or character.status != "active"
-    ):
+    if character.home_troupe_id != troupe.id or character.status != "active":
         raise conflict("Only active characters whose home troupe this is can take part.")
+    if not downtime_players.takes_part(db, character):
+        raise conflict("An NPC takes part only while it's sheeted and assigned to someone.")
     participant = db.scalar(
         select(CycleParticipant).where(
             CycleParticipant.cycle_id == cycle.id, CycleParticipant.character_id == character.id
@@ -514,6 +520,30 @@ def add_participant(
     return participant
 
 
+def join_on_assignment(db: Session, actor: User, npc: Character) -> CycleParticipant | None:
+    """An NPC assigned while its troupe's cycle is open joins that cycle (#1361), so the
+    person it is assigned to can still do its downtime: added by `actor`, who assigned
+    it, as staff add one on Participants. Not one taking part already, nor one staff
+    took out of the cycle: that was their say."""
+    if npc.kind != "npc" or npc.status != "active" or npc.home_troupe_id is None:
+        return None
+    cycle = db.scalar(
+        select(DowntimeCycle).where(
+            DowntimeCycle.troupe_id == npc.home_troupe_id, DowntimeCycle.status == "open"
+        )
+    )
+    if cycle is None or not downtime_players.takes_part(db, npc):
+        return None
+    already = db.scalar(
+        select(CycleParticipant.id).where(
+            CycleParticipant.cycle_id == cycle.id, CycleParticipant.character_id == npc.id
+        )
+    )
+    if already is not None:
+        return None
+    return add_participant(db, actor, cycle, db.get_one(Troupe, cycle.troupe_id), npc)
+
+
 def remove_participant(
     db: Session, staff: User, participant: CycleParticipant, troupe: Troupe
 ) -> None:
@@ -533,36 +563,39 @@ def remove_participant(
     )
 
 
-def addable(db: Session, cycle: DowntimeCycle) -> list[tuple[Character, User]]:
-    """The characters `add_participant` would take, with their players, by name:
-    the troupe's active player characters not taking part, a removed one included."""
+def addable(db: Session, cycle: DowntimeCycle) -> list[tuple[Character, list[User]]]:
+    """The characters `add_participant` would take, with who plays them, by name:
+    the troupe's active player characters, and its sheeted NPCs assigned to someone,
+    not taking part, a removed one included."""
     taking_part = select(CycleParticipant.character_id).where(
         CycleParticipant.cycle_id == cycle.id, CycleParticipant.removed_at.is_(None)
     )
-    rows = db.execute(
-        select(Character, User)
-        .join(User, Character.player_id == User.id)
-        .where(
-            Character.home_troupe_id == cycle.troupe_id,
-            Character.kind == "pc",
-            Character.status == "active",
-            Character.id.not_in(taking_part),
+    found = list(
+        db.scalars(
+            select(Character)
+            .where(
+                Character.home_troupe_id == cycle.troupe_id,
+                downtime_players.taking_part(),
+                Character.status == "active",
+                Character.id.not_in(taking_part),
+            )
+            .order_by(Character.name)
         )
-        .order_by(Character.name)
     )
-    return [(character, player) for character, player in rows]
+    players = downtime_players.players_of(db, found)
+    return [(c, players[c.id]) for c in found if players[c.id]]
 
 
 # --- chasing submissions ----------------------------------------------------------------
 
 
-def not_submitted(db: Session, cycle: DowntimeCycle) -> list[tuple[Character, User]]:
-    """The characters taking part whose downtimes are not submitted, with their players."""
-    rows = db.execute(
-        select(Character, User)
+def not_submitted(db: Session, cycle: DowntimeCycle) -> list[tuple[Character, list[User]]]:
+    """The characters taking part whose downtimes are not submitted, with who plays
+    them: an NPC's, the people it is assigned to, if anyone."""
+    rows = db.scalars(
+        select(Character)
         .select_from(CycleParticipant)
         .join(Character, CycleParticipant.character_id == Character.id)
-        .join(User, Character.player_id == User.id)
         .outerjoin(Submission, Submission.participant_id == CycleParticipant.id)
         .where(
             CycleParticipant.cycle_id == cycle.id,
@@ -571,7 +604,9 @@ def not_submitted(db: Session, cycle: DowntimeCycle) -> list[tuple[Character, Us
         )
         .order_by(Character.name)
     )
-    return [(character, player) for character, player in rows]
+    found = list(rows)
+    players = downtime_players.players_of(db, found)
+    return [(character, players[character.id]) for character in found]
 
 
 @dataclass(frozen=True)
@@ -585,26 +620,33 @@ def remind(db: Session, staff: User, cycle: DowntimeCycle, troupe: Troupe) -> Re
     for those who choose it), and record it for staff to see when they last did."""
     if cycle.status != "open":
         raise conflict("Only an open cycle's downtimes can be chased.")
-    waiting = not_submitted(db, cycle)
-    if not waiting:
+    unsubmitted = not_submitted(db, cycle)
+    if not unsubmitted:
         raise conflict("Every downtime is submitted: there is no one to remind.")
-    for character, player in waiting:
-        # Before Due, the Due; after it, until when a late one is accepted.
-        when = (
-            f"Accepted until {due_text(player, cycle.grace_ends_at)}"
-            if past_due(cycle)
-            else f"Due {due_text(player, cycle.closes_at)}"
-        )
-        notifications.notify(
-            db,
-            [player.id],
-            "downtime.reminder",
-            f"{character.name}'s downtime for {cycle.name} isn't submitted yet. {when}.",
-            f"/characters/{character.id}/downtime",
-            troupe_id=troupe.id,
-            character_id=character.id,
-        )
-    reminded = Reminded(players=len({player.id for _, player in waiting}), characters=len(waiting))
+    # An NPC assigned to no one now has no one to remind.
+    waiting = [(c, players) for c, players in unsubmitted if players]
+    if not waiting:
+        raise conflict("No one is left to remind: those not submitted are NPCs assigned to no one.")
+    for character, players in waiting:
+        for player in players:
+            # Before Due, the Due; after it, until when a late one is accepted.
+            when = (
+                f"Accepted until {due_text(player, cycle.grace_ends_at)}"
+                if past_due(cycle)
+                else f"Due {due_text(player, cycle.closes_at)}"
+            )
+            notifications.notify(
+                db,
+                [player.id],
+                "downtime.reminder",
+                f"{character.name}'s downtime for {cycle.name} isn't submitted yet. {when}.",
+                f"/characters/{character.id}/downtime",
+                troupe_id=troupe.id,
+                character_id=character.id,
+            )
+    reminded = Reminded(
+        players=len({p.id for _, players in waiting for p in players}), characters=len(waiting)
+    )
     audit.record(
         db,
         staff,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionCost, aimedAt, counterOf, projectOf, withCounter, withProject, withTargets } from "./aim";
+import { actionCost, aimCount, aimedAt, counterOf, namedOf, projectOf, withCounter, withNamed, withProject, withTargets } from "./aim";
 
 const targets = [
   { id: "basil", name: "Basil", cost: 1 },
@@ -29,5 +29,20 @@ describe("aiming an action", () => {
     expect(actionCost({ aimed_at: ["basil"] }, targets)).toBe(1);
     expect(actionCost({ aimed_at: ["basil", "corvin"] }, targets)).toBe(2);
     expect(actionCost({ aimed_at: ["corvin"] }, targets, true)).toBe(1);
+  });
+
+  it("names someone not listed in words, trimmed and each once (#1362)", () => {
+    const fields = withNamed({ aimed_at: ["basil"] }, ["  the new  Harpy's ghoul ", "THE NEW HARPY'S GHOUL", ""]);
+    expect(namedOf(fields)).toEqual(["the new Harpy's ghoul"]);
+    expect(aimCount(fields)).toBe(2);
+    expect(withNamed(fields, [])).toEqual({ aimed_at: ["basil"] });
+    expect(namedOf({ aimed_at_named: "the docks" })).toEqual([]);
+  });
+
+  it("keeps a Cancel or Observe aimed at one, listed or not", () => {
+    const observing = withCounter(withNamed(undefined, ["the docks"]), "observe");
+    expect(counterOf(observing)).toBe("observe");
+    expect(counterOf(withTargets(observing, ["basil"]))).toBeNull();
+    expect(counterOf(withNamed(withTargets(observing, ["basil"]), []))).toBeNull();
   });
 });

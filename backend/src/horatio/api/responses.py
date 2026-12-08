@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from horatio import (
+    downtime_players,
     downtimes,
     equipment,
     influence,
@@ -27,7 +28,7 @@ from horatio.api.downtimes import staff_cycle, staff_troupe
 from horatio.api.equipment import EquipmentItemQuality
 from horatio.api.influence import InfluenceAnswerOut, answer_out
 from horatio.api.influence_effects import BlockWarningOut, block_warnings
-from horatio.api.sheets import players_character
+from horatio.api.sheets import downtime_character, plays_downtime
 from horatio.api.troupe_equipment import (
     EquipmentItemFieldsIn,
     SpecialEffectModel,
@@ -53,9 +54,8 @@ from horatio.models import (
 )
 from horatio.permissions import (
     TroupeAction,
-    can_edit_character,
+    playable_character,
     require_troupe_action,
-    visible_character,
 )
 from horatio.rules.model import TroupeRules
 from horatio.rules.store import read_troupe_rules
@@ -117,11 +117,23 @@ class PairOut(BaseModel):
     counter: str | None = None
 
 
+class NamedOut(BaseModel):
+    """Someone not listed an action is aimed at, in its player's words, and the
+    character staff linked them to, if any (#1362)."""
+
+    words: str
+    character_id: uuid.UUID | None
+    character_name: str | None
+
+
 class AimOut(BaseModel):
     """Who an action is aimed at, for storytellers and assistant storytellers only
     (horatio.targets)."""
 
+    # The characters its player chose, by name.
     targets: list[str]
+    # Those not listed it is aimed at.
+    named: list[NamedOut] = []
     # cancel | observe
     counter: str | None
     # Aimed at someone whose Haven has Location, so it costs two actions...
@@ -201,6 +213,10 @@ class WorkItemOut(BaseModel):
     cycle_id: uuid.UUID
     character_id: uuid.UUID
     character_name: str
+    # An NPC taking part while it is assigned (#1361): the handles of the people it is
+    # assigned to, who filled it in, for running staff (empty for a narrator). None for
+    # a PC.
+    npc_played_by: list[str] | None = None
     question: str
     action_kind: str | None
     answer: str
@@ -333,6 +349,9 @@ class DowntimeWaiting(BaseModel):
     due: bool
     # When each cycle's results last reached the player, newest first.
     delivered: list[datetime]
+    # Whether it takes part in its troupe's downtimes now: a PC does; an NPC while it is
+    # sheeted and assigned to someone (#1361), when its page shows Downtime and Results.
+    takes_part: bool = True
 
 
 def entry_ref(db: DbSession, response: Response) -> InfluenceEntryRef | None:
@@ -395,12 +414,22 @@ def pair_out(item: responses.WorkItem) -> PairOut:
 
 def aim_out(db: DbSession, item: responses.WorkItem) -> AimOut | None:
     aimed = targets.aimed_at(item.answer.structured)
-    if not aimed:
+    words = targets.named(item.answer.structured)
+    if not aimed and not words:
         return None
     names = targets.names_of(db, [item.answer.structured])
+    linked = targets.links(item.answer.structured)
     paired = targets.paired_item(db, item)
     return AimOut(
         targets=[names.get(t, "?") for t in aimed],
+        named=[
+            NamedOut(
+                words=w,
+                character_id=linked.get(w),
+                character_name=names.get(linked[w], "?") if w in linked else None,
+            )
+            for w in words
+        ],
         counter=targets.counter_of(item.answer.structured),
         located=bool(targets.with_location(db, item.cycle.troupe_id, aimed)),
         not_against=item.answer.not_against,
@@ -484,11 +513,16 @@ def item_out(
     resolution: int = 0,
     gives: bool = False,
     given: list[ResponseItem] | None = None,
+    played_by: list[str] | None = None,
 ) -> WorkItemOut:
     """`running`: for a storyteller or assistant storyteller, who sees who an action
     is aimed at; a narrator never does. `keyword_map`: the troupe's keywords, when
     the caller has them. `gives`: the reader gives the troupe's equipment. `given`:
-    what the response gives, if already looked up."""
+    what the response gives, if already looked up. `played_by`: an NPC's
+    (`WorkItemOut.npc_played_by`), if already looked up."""
+    if item.character.kind == "npc" and played_by is None:
+        found = downtime_players.players_of(db, [item.character])[item.character.id]
+        played_by = [u.handle for u in found]
     # The rules of the troupe running the cycle, where the action was taken.
     rules = read_troupe_rules(db, item.character.splat, item.cycle.troupe_id)
     if given is None:
@@ -501,6 +535,9 @@ def item_out(
         cycle_id=item.cycle.id,
         character_id=item.character.id,
         character_name=item.character.name,
+        # Who an NPC is assigned to is for running staff, as on its page; a narrator
+        # sees only that it is one.
+        npc_played_by=(played_by if running else []) if item.character.kind == "npc" else None,
         question=item.question.prompt,
         action_kind=item.question.action_kind,
         answer=item.answer.body,
@@ -599,6 +636,8 @@ def items_out(
         place = placed(rules[splat], item, keyword_map)
         order.append(((place.step, place.rank, item.character.name, n), n))
     rank = {n: r for r, (_, n) in enumerate(sorted(order), start=1)}
+    npcs = {i.character.id: i.character for i in items if i.character.kind == "npc"}
+    played = downtime_players.players_of(db, list(npcs.values())) if npcs else {}
     return [
         item_out(
             db,
@@ -608,6 +647,7 @@ def items_out(
             resolution=rank[n],
             gives=gives,
             given=given.get(item.response.id, []),
+            played_by=[u.handle for u in played.get(item.character.id, [])],
         )
         for n, item in enumerate(items)
     ]
@@ -929,7 +969,7 @@ def complete(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Delivered
 def my_results(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[ResultOut]:
     """Delivered downtime results for the player's character, newest first: for
     each cycle, the latest delivery, which has every response as it was then."""
-    character = players_character(db, user, character_id)
+    character = downtime_character(db, user, character_id)
     rows = db.execute(
         select(Delivery, DowntimeCycle)
         .join(Submission, Delivery.submission_id == Submission.id)
@@ -962,8 +1002,12 @@ def my_results(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> lis
 def my_waiting(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> DowntimeWaiting:
     """A downtime to submit and when results were delivered, in a few small queries,
     for the character page's tabs; the page itself judges which results are new."""
-    character = visible_character(db, user, character_id)
-    if not can_edit_character(db, user, character):
+    character = playable_character(db, user, character_id)
+    if not plays_downtime(db, user, character):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player sees this.")
     found = downtimes.waiting(db, [character.id]).get(character.id, downtimes.Waiting())
-    return DowntimeWaiting(due=found.due is not None, delivered=list(found.delivered))
+    return DowntimeWaiting(
+        due=found.due is not None,
+        delivered=list(found.delivered),
+        takes_part=downtime_players.takes_part(db, character),
+    )
