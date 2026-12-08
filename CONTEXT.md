@@ -440,7 +440,7 @@ One named thing a character does with Elite or Underworld influence in a month, 
 _Avoid_: Influence level, influence use
 
 **Influence Log**:
-A troupe's record of every influence action taken in it: logged from downtime answers, spent at games, entered by staff or imported. Its storytellers and assistant storytellers keep it; players never see it, only their own characters' entries. Entries belong to the troupe, so they stay when a character leaves it.
+A troupe's record of every influence action taken in it: logged from downtime answers, spent at games, entered by staff (one at a time, or many NPCs' at once on a cycle's NPC influence tab) or imported. Its storytellers and assistant storytellers keep it; players never see it, only their own characters' entries. Entries belong to the troupe, so they stay when a character leaves it.
 _Avoid_: Influence sheet, Elite Infl. / UW Infl. (the old spreadsheet's tabs)
 
 **Influence Entry**:

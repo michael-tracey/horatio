@@ -18004,6 +18004,25 @@
         "title": "CycleOut",
         "type": "object"
       },
+      "CycleRefOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CycleRefOut",
+        "type": "object"
+      },
       "CycleSummaryOut": {
         "description": "A cycle in the troupe's list: when it is due and how far it has got.",
         "properties": {
@@ -27772,7 +27791,8 @@
               "game",
               "hand",
               "import",
-              "quest"
+              "quest",
+              "npc"
             ],
             "title": "Source",
             "type": "string"
@@ -30012,7 +30032,8 @@
               "game",
               "hand",
               "import",
-              "quest"
+              "quest",
+              "npc"
             ],
             "title": "Source",
             "type": "string"
@@ -37745,6 +37766,102 @@
         "title": "NpcCopyOut",
         "type": "object"
       },
+      "NpcInfluenceOut": {
+        "properties": {
+          "previous_cycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CycleRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NpcInfluenceRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "previous_cycle",
+          "rows"
+        ],
+        "title": "NpcInfluenceOut",
+        "type": "object"
+      },
+      "NpcInfluenceRowOut": {
+        "properties": {
+          "assigned_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assigned To",
+            "type": "array"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "downtime": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_taking_part",
+                  "not_started",
+                  "draft",
+                  "submitted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downtime"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/InfluenceEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous": {
+            "items": {
+              "$ref": "#/components/schemas/InfluenceEntryOut"
+            },
+            "title": "Previous",
+            "type": "array"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/NpcTypeOut"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "types",
+          "assigned_to",
+          "downtime",
+          "entries",
+          "previous"
+        ],
+        "title": "NpcInfluenceRowOut",
+        "type": "object"
+      },
       "NpcKeptOffOut": {
         "properties": {
           "category": {
@@ -38460,6 +38577,155 @@
           "merit"
         ],
         "title": "NpcPoolOut",
+        "type": "object"
+      },
+      "NpcSpendIn": {
+        "properties": {
+          "action_key": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Action Key",
+            "type": "string"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "specialization": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Specialization",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InfluenceTargetIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "times": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Times",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "elite",
+              "underworld"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "type",
+          "action_key"
+        ],
+        "title": "NpcSpendIn",
+        "type": "object"
+      },
+      "NpcSpendsIn": {
+        "properties": {
+          "spends": {
+            "items": {
+              "$ref": "#/components/schemas/NpcSpendIn"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Spends",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spends"
+        ],
+        "title": "NpcSpendsIn",
+        "type": "object"
+      },
+      "NpcSpendsSavedOut": {
+        "properties": {
+          "added_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added To",
+            "type": "array"
+          },
+          "made": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Made",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "made",
+          "added_to",
+          "warnings"
+        ],
+        "title": "NpcSpendsSavedOut",
+        "type": "object"
+      },
+      "NpcTypeOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "logged": {
+            "title": "Logged",
+            "type": "integer"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "specializations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Specializations",
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "elite",
+              "underworld"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "rating",
+          "specializations",
+          "actions",
+          "logged"
+        ],
+        "title": "NpcTypeOut",
         "type": "object"
       },
       "NuminaOut": {
@@ -84634,6 +84900,102 @@
         ]
       }
     },
+    "/api/cycles/{cycle_id}/npc-influence": {
+      "get": {
+        "description": "The troupe's NPCs with influence, what each has and has spent in the cycle,\nand its spends entered here in this cycle and the one before.",
+        "operationId": "read_npc_influence_api_cycles__cycle_id__npc_influence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcInfluenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Npc Influence",
+        "tags": [
+          "npc influence"
+        ]
+      },
+      "post": {
+        "description": "Enter NPCs' spends in the influence log for the cycle: all of them, or none.",
+        "operationId": "save_npc_influence_api_cycles__cycle_id__npc_influence_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NpcSpendsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NpcSpendsSavedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Npc Influence",
+        "tags": [
+          "npc influence"
+        ]
+      }
+    },
     "/api/cycles/{cycle_id}/open": {
       "post": {
         "operationId": "open_cycle_api_cycles__cycle_id__open_post",
@@ -104656,7 +105018,8 @@
                     "game",
                     "hand",
                     "import",
-                    "quest"
+                    "quest",
+                    "npc"
                   ],
                   "type": "string"
                 },

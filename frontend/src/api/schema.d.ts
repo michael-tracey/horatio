@@ -6221,6 +6221,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/npc-influence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Npc Influence
+         * @description The troupe's NPCs with influence, what each has and has spent in the cycle,
+         *     and its spends entered here in this cycle and the one before.
+         */
+        get: operations["read_npc_influence_api_cycles__cycle_id__npc_influence_get"];
+        put?: never;
+        /**
+         * Save Npc Influence
+         * @description Enter NPCs' spends in the influence log for the cycle: all of them, or none.
+         */
+        post: operations["save_npc_influence_api_cycles__cycle_id__npc_influence_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/open": {
         parameters: {
             query?: never;
@@ -22658,6 +22683,16 @@ export interface components {
              */
             troupe_id: string;
         };
+        /** CycleRefOut */
+        CycleRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * CycleSummaryOut
          * @description A cycle in the troupe's list: when it is due and how far it has got.
@@ -26456,7 +26491,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "downtime" | "game" | "hand" | "import" | "quest";
+            source: "downtime" | "game" | "hand" | "import" | "quest" | "npc";
             /** Specialization */
             specialization: string;
             /** Times */
@@ -27343,7 +27378,7 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "downtime" | "game" | "hand" | "import" | "quest";
+            source: "downtime" | "game" | "hand" | "import" | "quest" | "npc";
             /** Specialization */
             specialization: string;
             target?: components["schemas"]["InfluenceTargetOut"] | null;
@@ -30440,6 +30475,32 @@ export interface components {
             /** Left Out */
             left_out: string[];
         };
+        /** NpcInfluenceOut */
+        NpcInfluenceOut: {
+            previous_cycle: components["schemas"]["CycleRefOut"] | null;
+            /** Rows */
+            rows: components["schemas"]["NpcInfluenceRowOut"][];
+        };
+        /** NpcInfluenceRowOut */
+        NpcInfluenceRowOut: {
+            /** Assigned To */
+            assigned_to: string[];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Downtime */
+            downtime: ("not_taking_part" | "not_started" | "draft" | "submitted") | null;
+            /** Entries */
+            entries: components["schemas"]["InfluenceEntryOut"][];
+            /** Name */
+            name: string;
+            /** Previous */
+            previous: components["schemas"]["InfluenceEntryOut"][];
+            /** Types */
+            types: components["schemas"]["NpcTypeOut"][];
+        };
         /** NpcKeptOffOut */
         NpcKeptOffOut: {
             /** Category */
@@ -30674,6 +30735,67 @@ export interface components {
             placed: components["schemas"]["NpcPlacedOut"][];
             /** Rating */
             rating: number;
+        };
+        /** NpcSpendIn */
+        NpcSpendIn: {
+            /** Action Key */
+            action_key: string;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /**
+             * Purpose
+             * @default
+             */
+            purpose: string;
+            /**
+             * Specialization
+             * @default
+             */
+            specialization: string;
+            target?: components["schemas"]["InfluenceTargetIn"] | null;
+            /**
+             * Times
+             * @default 1
+             */
+            times: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "elite" | "underworld";
+        };
+        /** NpcSpendsIn */
+        NpcSpendsIn: {
+            /** Spends */
+            spends: components["schemas"]["NpcSpendIn"][];
+        };
+        /** NpcSpendsSavedOut */
+        NpcSpendsSavedOut: {
+            /** Added To */
+            added_to: string[];
+            /** Made */
+            made: string[];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** NpcTypeOut */
+        NpcTypeOut: {
+            /** Actions */
+            actions: number;
+            /** Logged */
+            logged: number;
+            /** Rating */
+            rating: number;
+            /** Specializations */
+            specializations: string[];
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "elite" | "underworld";
         };
         /** NuminaOut */
         NuminaOut: {
@@ -53435,6 +53557,72 @@ export interface operations {
             };
         };
     };
+    read_npc_influence_api_cycles__cycle_id__npc_influence_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcInfluenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_npc_influence_api_cycles__cycle_id__npc_influence_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NpcSpendsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NpcSpendsSavedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     open_cycle_api_cycles__cycle_id__open_post: {
         parameters: {
             query?: never;
@@ -65953,7 +66141,7 @@ export interface operations {
                 since?: string | null;
                 until?: string | null;
                 needs_details?: boolean | null;
-                source?: ("downtime" | "game" | "hand" | "import" | "quest") | null;
+                source?: ("downtime" | "game" | "hand" | "import" | "quest" | "npc") | null;
                 limit?: number;
                 offset?: number;
             };

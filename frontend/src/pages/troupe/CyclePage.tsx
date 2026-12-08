@@ -23,6 +23,7 @@ import { NominationsReview } from "../nominations/NominationsReview";
 import { ParticipantsTab } from "./ParticipantsTab";
 import { ResponsesTab } from "./ResponsesTab";
 import { MyWork, useWorkCycles } from "./WorkTab";
+import { NpcInfluenceTab } from "./NpcInfluenceTab";
 
 /** A downtime cycle, inside its troupe's Between games › Downtimes (#776). Narrators, who
  * don't run cycles, see only their own work in it (#789). Above its name, the trail back
@@ -71,6 +72,8 @@ function RunCycle({ troupeId, troupeName, clanName }: { troupeId: string; troupe
             { to: `${base}/work`, label: "My work" },
             { to: `${base}/aimed`, label: "Aimed at" },
             { to: `${base}/projects`, label: "Projects" },
+            // The troupe's NPCs' influence, entered many at once once the cycle opens (#1363).
+            ...(c.status !== "draft" ? [{ to: `${base}/npc-influence`, label: "NPC influence" }] : []),
             { to: `${base}/delivery`, label: "Delivery" },
             // A troupe that uses Player Nominations or Remembrances reviews and publishes them here.
             ...(c.player_nominations || c.remembrances ? [{ to: `${base}/nominations`, label: c.player_nominations ? "Nominations" : "Remembrances" }] : []),
@@ -85,6 +88,7 @@ function RunCycle({ troupeId, troupeName, clanName }: { troupeId: string; troupe
             <Route path="work" element={<MyWork troupeId={troupeId} canLog />} />
             <Route path="aimed" element={<AimedTab cycle={c} />} />
             <Route path="projects" element={<CycleProjectsTab cycle={c} />} />
+            <Route path="npc-influence" element={<NpcInfluenceTab cycle={c} />} />
             <Route path="delivery" element={<DeliveryTab cycle={c} />} />
             {(c.player_nominations || c.remembrances) && <Route path="nominations" element={<NominationsReview cycle={c} />} />}
           </Routes>

@@ -15,7 +15,9 @@ where it came from:
 - **import:** brought in from the old spreadsheet (#132), keeping the sheet's id
   as its `reference`, unique in the troupe, so an import can run again;
 - **quest:** staff marking a quest's "Expend Elite 6" requirement met
-  (horatio.quests), in the cycle it applies to.
+  (horatio.quests), in the cycle it applies to;
+- **npc:** staff entering many of the troupe's NPCs' spends for a cycle at once,
+  on its NPC influence tab (horatio.npc_influence, #1363).
 
 Each entry has a short id, E12 or UW7: its type's letters and a number counted
 up in the troupe for that type. Storytellers and assistant storytellers keep the
@@ -57,8 +59,8 @@ from horatio.rules.model import TroupeRules
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import conflict, unprocessable
 
-Source = str  # "downtime" | "game" | "hand" | "import" | "quest"
-SOURCES: tuple[Source, ...] = ("downtime", "game", "hand", "import", "quest")
+Source = str  # "downtime" | "game" | "hand" | "import" | "quest" | "npc"
+SOURCES: tuple[Source, ...] = ("downtime", "game", "hand", "import", "quest", "npc")
 PREFIXES: dict[InfluenceType, str] = {"elite": "E", "underworld": "UW"}
 SHORT_ID = re.compile(r"^\s*(E|UW)\s*(\d+)\s*$", re.IGNORECASE)
 

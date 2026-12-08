@@ -16,7 +16,7 @@ import { TYPE_NAMES } from "../../influence";
 import { BlockSources } from "./BlockSources";
 import { cyclePath } from "./cycles";
 import { EffectsCard, ResolveButton, TargetFields, targetBody, targetForm } from "./InfluenceEffects";
-import { influenceLogCrumbs, logQuery, NO_FILTERS, sourceText, whoText, type LogFilters } from "./influenceLog";
+import { influenceLogCrumbs, logQuery, NO_FILTERS, SOURCE_NAMES, sourceText, whoText, type LogFilters } from "./influenceLog";
 import { allowanceWarning, another, cycleDate, specializationGroups, type EntryFields } from "./logInfluence";
 import { WhoPicker } from "./WhoPicker";
 
@@ -123,7 +123,7 @@ function Log({ troupeId }: { troupeId: string }) {
         )}
         {adding && <EntryForm troupeId={troupeId} choices={choices.data} onDone={() => setAdding(false)} />}
         <FilterBar count={log.data?.total} filtering={filtering}>
-          <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
             <Field label="Type">
               <Select value={filters.type} onChange={(e) => set({ type: e.target.value as LogFilters["type"], action: "" })}>
                 <option value="">Both</option>
@@ -161,6 +161,16 @@ function Log({ troupeId }: { troupeId: string }) {
                 {actions.map((a) => (
                   <option key={a.key} value={a.key}>
                     {a.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Where from">
+              <Select value={filters.source} onChange={(e) => set({ source: e.target.value as LogFilters["source"] })}>
+                <option value="">Anywhere</option>
+                {Object.entries(SOURCE_NAMES).map(([key, name]) => (
+                  <option key={key} value={key}>
+                    {name}
                   </option>
                 ))}
               </Select>
