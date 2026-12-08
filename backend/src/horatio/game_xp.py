@@ -531,7 +531,10 @@ def range_figure(db: Session, troupe: Troupe, flat: int) -> int:
 def downtime_closed(db: Session, cycle: DowntimeCycle, character: Character) -> str | None:
     """Why the cycle's downtime is closed to the character, if it is: the troupe asks
     for a game attended within its lookback before the cycle closes, and it has none.
-    An absentee game does not count."""
+    An absentee game does not count. An assigned NPC taking part (#1361) checks in to
+    no game, so the rule passes it over."""
+    if character.kind != "pc":
+        return None
     troupe = db.get(Troupe, cycle.troupe_id)
     if troupe is None:
         return None

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { datesFor } from "../../dates";
-import { chaseSummary, cycleCrumbs, cycleLine, downtimesCrumbs, myWorkCrumbs, kindLabels, nameList, notSubmitted, pastDue, playersToRemind, standing, timeLeft, workLine } from "./cycles";
+import { chaseSummary, cycleCrumbs, cycleLine, downtimesCrumbs, myWorkCrumbs, kindLabels, nameList, notSubmitted, pastDue, playedBy, playersToRemind, standing, timeLeft, workLine } from "./cycles";
 
-const taking = (character_name: string, player_id: string, submission_status: string | null, removed = false) => ({
+const taking = (character_name: string, player_id: string | string[], submission_status: string | null, removed = false) => ({
   character_name,
-  player_id,
+  players: (Array.isArray(player_id) ? player_id : [player_id]).map((id) => ({ id, handle: id })),
   submission_status,
   removed,
 });
@@ -31,6 +31,14 @@ describe("chasing submissions", () => {
   it("reminds each player once, however many of their characters are waiting, and never a removed one", () => {
     expect(notSubmitted(participants).map((p) => p.character_name)).toEqual(["Agnes", "Bram", "Cara"]);
     expect(playersToRemind(participants)).toBe(2);
+  });
+
+  it("reminds the people an NPC is assigned to, and no one for one assigned to no one (#1361)", () => {
+    const npcs = [taking("Lucien", ["p1", "n1"], null), { ...taking("Marcel", [], null), npc: true }];
+    expect(playersToRemind([...participants, ...npcs])).toBe(3);
+    expect(playedBy({ ...npcs[0]!, npc: true })).toBe("@p1, @n1");
+    expect(playedBy(npcs[1]!)).toBe("assigned to no one");
+    expect(playedBy(taking("Agnes", "p1", null))).toBe("@p1");
   });
 
   it("names a few, and counts the rest", () => {

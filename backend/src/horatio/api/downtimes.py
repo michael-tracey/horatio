@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import (
+    downtime_players,
     downtimes,
     feeding,
     influence,
@@ -26,7 +27,7 @@ from horatio import (
     xp_range,
 )
 from horatio.api.influence import InfluenceStandingOut, standing_out
-from horatio.api.sheets import players_character
+from horatio.api.sheets import downtime_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Answer,
@@ -144,6 +145,11 @@ class AdjustmentOut(BaseModel):
     reason: str
 
 
+class PlayerRefOut(BaseModel):
+    id: uuid.UUID
+    handle: str
+
+
 class ParticipantOut(BaseModel):
     id: uuid.UUID
     character_id: uuid.UUID
@@ -151,9 +157,11 @@ class ParticipantOut(BaseModel):
     # The character's picture (horatio.pictures) and clan, for its placeholder.
     picture: str | None
     clan: str | None
-    # Who plays it, to chase.
-    player_id: uuid.UUID
-    player_handle: str
+    # An NPC taking part while it is assigned (#1361).
+    npc: bool = False
+    # Who plays it, to chase: a PC's player; an NPC's the people it is assigned to,
+    # none if it is assigned to no one now.
+    players: list[PlayerRefOut]
     allowance: dict[str, int]
     breakdown: list[AllowanceLineOut]
     adjustments: list[AdjustmentOut]
@@ -180,7 +188,9 @@ class ParticipantChoiceOut(BaseModel):
 
     character_id: uuid.UUID
     name: str
-    player_handle: str
+    # Who plays it: a PC's player, or the people an NPC is assigned to (#1361).
+    player_handles: list[str]
+    npc: bool = False
     # Taken out of this cycle earlier: adding it puts it back.
     removed: bool
 
@@ -578,22 +588,26 @@ def completion_awarded(db: DbSession, p: CycleParticipant) -> int | None:
 def participant_out(
     db: DbSession,
     p: CycleParticipant,
-    found: tuple[Character, User, Submission | None] | None = None,
+    found: tuple[Character, list[User], Submission | None] | None = None,
 ) -> ParticipantOut:
-    """`found`, when the caller has them already: the character, its player and the
-    submission."""
+    """`found`, when the caller has them already: the character, who plays it
+    (horatio.downtime_players) and the submission."""
     if found is None:
         character = db.get_one(Character, p.character_id)
-        found = (character, db.get_one(User, character.player_id), downtimes.submission_for(db, p))
-    character, player, submission = found
+        found = (
+            character,
+            downtime_players.players_of(db, [character])[character.id],
+            downtimes.submission_for(db, p),
+        )
+    character, players, submission = found
     return ParticipantOut(
         id=p.id,
         character_id=p.character_id,
         character_name=character.name,
         picture=pictures.picture_url(character.id, character.picture_id),
         clan=social_age.standings(db, [character.id])[character.id].clan,
-        player_id=player.id,
-        player_handle=player.handle,
+        npc=character.kind == "npc",
+        players=[PlayerRefOut(id=u.id, handle=u.handle) for u in players],
         allowance=downtimes.effective_allowance(db, p),
         breakdown=[AllowanceLineOut(**line) for line in downtimes.breakdown(db, p)],
         adjustments=[
@@ -906,14 +920,14 @@ def list_participants(
 ) -> list[ParticipantOut]:
     cycle, _ = staff_cycle(db, user, cycle_id)
     rows = db.execute(
-        select(CycleParticipant, Character, User, Submission)
+        select(CycleParticipant, Character, Submission)
         .join(Character, CycleParticipant.character_id == Character.id)
-        .join(User, Character.player_id == User.id)
         .outerjoin(Submission, Submission.participant_id == CycleParticipant.id)
         .where(CycleParticipant.cycle_id == cycle.id)
         .order_by(Character.name)
-    )
-    return [participant_out(db, p, (c, u, s)) for p, c, u, s in rows]
+    ).all()
+    players = downtime_players.players_of(db, [c for _, c, _ in rows])
+    return [participant_out(db, p, (c, players[c.id], s)) for p, c, s in rows]
 
 
 @router.get("/cycles/{cycle_id}/participant-choices")
@@ -931,9 +945,13 @@ def participant_choices(
     )
     return [
         ParticipantChoiceOut(
-            character_id=c.id, name=c.name, player_handle=u.handle, removed=c.id in removed
+            character_id=c.id,
+            name=c.name,
+            player_handles=[u.handle for u in players],
+            npc=c.kind == "npc",
+            removed=c.id in removed,
         )
-        for c, u in downtimes.addable(db, cycle)
+        for c, players in downtimes.addable(db, cycle)
     ]
 
 
@@ -1016,7 +1034,7 @@ def list_reminders(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> lis
 def my_participation(
     db: DbSession, user: User, character_id: uuid.UUID
 ) -> tuple[Character, DowntimeCycle, CycleParticipant]:
-    character = players_character(db, user, character_id)
+    character = downtime_character(db, user, character_id)
     found = downtimes.current_participation(db, character)
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This character has no open downtime.")
@@ -1067,7 +1085,8 @@ def my_downtime_out(
         ],
         status=submission.status if submission else "draft",
         late=submission.late if submission else False,
-        completion_xp=cycle.completion_xp,
+        # An NPC is given no experience for it (#1361).
+        completion_xp=cycle.completion_xp if character.kind == "pc" else 0,
         completion_xp_awarded=completion_awarded(db, participant),
         influence=[standing_out(s) for t, s in standings.items() if t in asked],
         feeding=my_feeding_out(db, character, cycle, participant, submission),
@@ -1112,8 +1131,11 @@ def my_downtime_out(
             for k in keywords.required_now(keyword_list, ctx)
             if any(k.key in keys for keys in offered.values())
         ],
-        player_nominations=troupe.player_nominations,
-        remembrances=remembrances.on(db.get_one(Troupe, cycle.troupe_id))
+        # Nominations and remembrances are a player's, about their own character's
+        # troupe: not made for an NPC.
+        player_nominations=troupe.player_nominations and character.kind == "pc",
+        remembrances=character.kind == "pc"
+        and remembrances.on(db.get_one(Troupe, cycle.troupe_id))
         and bool(remembrances.in_cycle(db, cycle)),
     )
 

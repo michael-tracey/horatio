@@ -128,7 +128,7 @@ Something in your bell. A task is work waiting on you, and goes once it's done; 
 
 ## NPC
 
-A character the troupe's storytellers or assistant storytellers make and keep for the troupe. It needs no approval and takes no part in downtimes. Storytellers can assign one to a narrator or a player to view and play; it stays the troupe's ([Assigning an NPC to play](running-a-troupe.md#assigning-an-npc-to-play)).
+A character the troupe's storytellers or assistant storytellers make and keep for the troupe. It needs no approval, and takes no part in downtimes unless it's assigned. Storytellers can assign one to a narrator or a player to view and play, and a sheeted one assigned does its downtimes through them; it stays the troupe's ([Assigning an NPC to play](running-a-troupe.md#assigning-an-npc-to-play)).
 
 ## Play View
 

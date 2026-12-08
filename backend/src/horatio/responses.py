@@ -26,7 +26,7 @@ from itertools import combinations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, delivery, feeding, response_items
+from horatio import audit, delivery, downtime_players, feeding, response_items
 from horatio.models import (
     Answer,
     Character,
@@ -605,9 +605,10 @@ def deliver_cycle(
                 )
             )
             news = "have been updated" if last is not None else "are ready"
+            # An NPC's go to the people it is assigned to (#1361).
             notify(
                 db,
-                [character.player_id],
+                downtime_players.player_ids(db, character),
                 "downtime.delivered",
                 f"Downtime results for {character.name} ({cycle.name}) {news}.",
                 f"/characters/{character.id}/results",

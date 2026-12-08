@@ -39,6 +39,7 @@ from horatio.permissions import (
     may,
     open_to,
     playable_character,
+    plays_npc,
     require_troupe_action,
     troupe_role,
     visible_character,
@@ -768,6 +769,22 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
 def players_character(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
     character = visible_character(db, user, character_id)
     if not can_edit_character(db, user, character):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player can change it.")
+    return sheets.lock_character(db, character.id)
+
+
+def plays_downtime(db: DbSession, user: User, character: Character) -> bool:
+    """Whether `user` plays the character's downtime: its player, an NPC's running staff
+    (`can_edit_character`), and the person an NPC is assigned to (#1361), who fills in
+    its downtime and reads its results as a player does their own."""
+    return can_edit_character(db, user, character) or plays_npc(db, user, character)
+
+
+def downtime_character(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
+    """As `players_character`, for its downtime: letting in the person an NPC is
+    assigned to as well (`plays_downtime`)."""
+    character = playable_character(db, user, character_id)
+    if not plays_downtime(db, user, character):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player can change it.")
     return sheets.lock_character(db, character.id)
 

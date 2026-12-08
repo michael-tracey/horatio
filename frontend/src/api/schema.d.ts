@@ -23597,6 +23597,11 @@ export interface components {
             delivered: string[];
             /** Due */
             due: boolean;
+            /**
+             * Takes Part
+             * @default true
+             */
+            takes_part: boolean;
         };
         /** DrinkIn */
         DrinkIn: {
@@ -31300,8 +31305,13 @@ export interface components {
             character_id: string;
             /** Name */
             name: string;
-            /** Player Handle */
-            player_handle: string;
+            /**
+             * Npc
+             * @default false
+             */
+            npc: boolean;
+            /** Player Handles */
+            player_handles: string[];
             /** Removed */
             removed: boolean;
         };
@@ -31366,15 +31376,15 @@ export interface components {
             id: string;
             /** Late Accepted */
             late_accepted: boolean;
+            /**
+             * Npc
+             * @default false
+             */
+            npc: boolean;
             /** Picture */
             picture: string | null;
-            /** Player Handle */
-            player_handle: string;
-            /**
-             * Player Id
-             * Format: uuid
-             */
-            player_id: string;
+            /** Players */
+            players: components["schemas"]["PlayerRefOut"][];
             /** Removed */
             removed: boolean;
             /** Saved At */
@@ -32618,6 +32628,16 @@ export interface components {
             tale: string;
             /** Tale Approved */
             tale_approved: boolean;
+        };
+        /** PlayerRefOut */
+        PlayerRefOut: {
+            /** Handle */
+            handle: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** PlayerRequestOut */
         PlayerRequestOut: {
@@ -41286,6 +41306,8 @@ export interface components {
             keyword_details: string[];
             /** Keyword Key */
             keyword_key?: string | null;
+            /** Npc Played By */
+            npc_played_by?: string[] | null;
             quest?: components["schemas"]["QuestActionOut"] | null;
             /** Question */
             question: string;

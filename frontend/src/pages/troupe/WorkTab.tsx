@@ -6,6 +6,7 @@ import { ResponseEditor } from "../../components/ResponseEditor";
 import { Badge, Button, Card, Empty, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction, useMe } from "../../hooks";
+import { npcNote } from "./responsesList";
 import { cyclePath, cycleStatus, workLine } from "./cycles";
 
 /** The cycles with downtimes for the viewer to answer, narrators included. */
@@ -108,7 +109,8 @@ export function MyWork({ troupeId, canLog = false }: { troupeId: string; canLog?
             {pool.map((item) => (
               <li key={item.id} className="flex flex-col gap-2 rounded-md border border-ash p-3 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-sm">
-                  <strong className="text-gold">{item.character_name}</strong> · {item.question}
+                  <strong className="text-gold">{item.character_name}</strong>
+                  {npcNote(item) && <span className="text-mist"> ({npcNote(item)})</span>} · {item.question}
                   <span className="mt-1 block text-mist">{item.answer}</span>
                 </span>
                 <Button variant="secondary" onClick={() => accept.mutate(item.id)}>
