@@ -368,7 +368,7 @@ def test_what_waits_for_the_player_between_games(
 
     # Nothing is due until a cycle opens, and a draft is still due.
     cycle = new_cycle(troupe)
-    assert waiting() == {"due": False, "delivered": []}
+    assert waiting() == {"due": False, "delivered": [], "takes_part": True}
     open_cycle(troupe, cycle)
     assert waiting()["due"] is True
     general = question_id(my_downtime(troupe.player, bram).json(), "Downtime action")
