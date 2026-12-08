@@ -28,6 +28,7 @@ from horatio import (
     rack,
     resonance,
     retainer_upkeep,
+    specializations,
     territories,
     troupe_settings,
 )
@@ -1023,6 +1024,24 @@ def set_rare_disciplines(
             troupe_id=troupe.id,
             setting="two actions a dot" if body.on else "one action a dot",
         )
+    db.commit()
+    return troupe_out(db, user, troupe)
+
+
+class NpcSpecializationsIn(BaseModel):
+    # The troupe's NPCs choose specialisations from its lists, as its player characters
+    # do; off, staff may also name their own (#1360).
+    on: bool
+
+
+@router.put("/npc-specializations")
+def set_npc_specializations(
+    troupe_id: uuid.UUID, body: NpcSpecializationsIn, db: DbSession, user: CurrentUser
+) -> TroupeOut:
+    """Switch on or off whether the troupe's NPCs choose specialisations from its lists.
+    What they hold already stays."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+    specializations.set_npcs_choose(db, user, troupe, body.on)
     db.commit()
     return troupe_out(db, user, troupe)
 

@@ -208,6 +208,8 @@ test("staff enter many NPCs' influence for a cycle at once, leave an assigned NP
   // Nadia is the narrator's to spend, in her downtime: she takes no spends here.
   const nadiaRow = l.getByRole("listitem", { name: "Nadia Voss" });
   await expect(nadiaRow.getByText("Assigned to npcinf-narrator")).toBeVisible();
+  // She takes part in the cycle through the narrator (#1361), who hasn't started her downtime.
+  await expect(nadiaRow.getByRole("link", { name: "Downtime not started" })).toHaveAttribute("href", `/troupes/${troupe.id}/downtimes/${lammas}/participants`);
   await expect(nadiaRow.getByRole("checkbox")).toHaveCount(0);
   await expect(nadiaRow.getByRole("button", { name: /Add a spend/ })).toHaveCount(0);
 

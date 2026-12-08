@@ -2,7 +2,7 @@
 influence tab (#1363).
 
 Revision ID: 0301
-Revises: 0298
+Revises: 0300
 Create Date: 2026-12-07 12:00:00.000000
 """
 
@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "0301"
-down_revision: str | None = "0298"
+down_revision: str | None = "0300"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

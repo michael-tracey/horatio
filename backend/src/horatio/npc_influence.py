@@ -15,8 +15,10 @@ this cycle, from any source.
 
 **Assigned NPCs** (horatio.npc_assignments, #1341) are shown with whom they are
 assigned to and where their downtime stands, but take no spends here: the person
-they are assigned to spends their influence in their downtime, as a player does.
-Until assigned NPCs take part in downtime (#1361) they are simply not in the cycle.
+they are assigned to spends their influence in their downtime, as a player does
+(horatio.downtime_players, #1361). Where it stands comes from its participant and
+submission rows: not started, in draft, or submitted; or not in the cycle at all,
+if staff took it out of it.
 
 **Saving** writes every spend at once, or none. A spend that repeats one already
 entered here for the cycle (the same NPC, type, action, specialisation and

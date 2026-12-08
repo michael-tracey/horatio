@@ -1,10 +1,11 @@
 """NPCs: characters a troupe's staff make and keep for the troupe (CONTEXT.md: NPC).
 
 An NPC belongs to its troupe: it is approved there from the start, plays by
-the troupe's house rules, needs no approval and never takes part in
-downtimes. Staff can build one through the creation wizard, or quickly by
-setting ratings directly; either way no experience is spent, and a running
-tally shows what the build would be worth under the troupe's rules.
+the troupe's house rules, needs no approval and takes part in downtimes
+only while it is assigned to someone (horatio.downtime_players). Staff can
+build one through the creation wizard, or quickly by setting ratings
+directly; either way no experience is spent, and a running tally shows what
+the build would be worth under the troupe's rules.
 
 Every NPC has a kind (horatio.rules.npc_kinds), such as a vampire, a mortal or a
 werewolf, all on the Vampire rule set, and a form: sheeted, with a full sheet as
@@ -21,7 +22,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, creation_xp, npc_picks, sect_status
+from horatio import audit, creation_xp, npc_picks, sect_status, specializations
 from horatio.creation import grant_starting_traits
 from horatio.models import (
     Character,
@@ -316,6 +317,8 @@ def set_rating(
         return
     if trait is None or not trait.rating:
         ensure_offered(db, npc, category.key, definition.name)
+        # A specialisation from the troupe's list, where its NPCs are held to it (#1360).
+        specializations.check_choice(db, npc, category, definition.name, detail)
     if trait is None and category.max_held == 1:
         # A choice such as a focus or a Path: the new one takes the place of the one
         # chosen before, as a PC's swap does (one a merit grants stays).
@@ -357,7 +360,7 @@ def set_detail(
         raise conflict("Only an NPC's details can be set directly.")
     if npc.npc_form == "stock":
         raise conflict("A Stock NPC has no sheet: change its rating and specialisations instead.")
-    definition, _ = find_definition(db, npc, category_key, name)
+    definition, category = find_definition(db, npc, category_key, name)
     trait = db.scalar(
         select(CharacterTrait).where(
             CharacterTrait.character_id == npc.id,
@@ -369,6 +372,7 @@ def set_detail(
         raise conflict(f"The NPC does not have {shown(definition.name, detail)}.")
     if to == detail:
         return
+    specializations.check_choice(db, npc, category, definition.name, to)
     clash = db.scalar(
         select(CharacterTrait.id).where(
             CharacterTrait.character_id == npc.id,

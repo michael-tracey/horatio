@@ -1362,7 +1362,7 @@ def report_troupes(db: Session, user: User, character: Character) -> list[Troupe
 def player_choices(db: Session, troupe: Troupe, character: Character) -> list[Character]:
     """Whom a player can name on the other side: the troupe's player characters now,
     home or visiting, not retired, but their own. Anyone else is a name only."""
-    return targets.choices(db, troupe.id, character)
+    return targets.characters(db, troupe.id, character)
 
 
 def other_side(

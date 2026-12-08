@@ -11,7 +11,8 @@ page asks for every character at once, and every change in the app asks again, s
 each function makes a query or two for all of them together, never one per
 character (`Asked`).
 
-Only an active PC has steps: an NPC needs no approval and takes no downtimes, and a
+Only an active PC has steps: an NPC needs no approval, and its downtime, while it is
+assigned (#1361), is on its own page for those it is assigned to; and a
 retired character takes no new actions.
 """
 

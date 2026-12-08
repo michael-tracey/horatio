@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from horatio.models import InfluenceEntry, User
 from tests.api_helpers import Person, Troupe
-from tests.test_api_downtimes import new_cycle, open_cycle
+from tests.test_api_downtimes import my_downtime, new_cycle, open_cycle, question_id, save
+from tests.test_api_game_xp import submit
 from tests.test_api_npc_assignments import assigned, npc
 
 
@@ -207,18 +208,34 @@ def test_an_assigned_npc_is_shown_with_whom_and_takes_no_spends(
 ) -> None:
     lucien = with_elite(troupe, "Lucien", 3)
     assigned(troupe, lucien, troupe.narrator)
+    # One assigned to no one doesn't take part in downtime.
+    with_elite(troupe, "Marcel", 2)
     cycle = open_cycle(troupe, new_cycle(troupe))
 
-    row = rows(troupe, cycle)["Lucien"]
+    found = rows(troupe, cycle)
     narrator = session.get_one(User, uuid.UUID(troupe.narrator.id))
-    assert row["assigned_to"] == [narrator.display_name]
-    # It doesn't take part in downtime until assigned NPCs do (#1361).
-    assert row["downtime"] == "not_taking_part"
+    assert found["Lucien"]["assigned_to"] == [narrator.display_name]
+    # It takes part in the cycle through the narrator (#1361), who hasn't started yet.
+    assert found["Lucien"]["downtime"] == "not_started"
+    assert (found["Marcel"]["assigned_to"], found["Marcel"]["downtime"]) == ([], None)
 
     refused = saving(cycle, troupe.storyteller, spend(lucien, "defend"))
     assert refused.status_code == 409, refused.text
     assert "spends its influence in its downtime" in refused.json()["detail"]
     assert entries(session) == []
+
+    # Where its downtime stands follows the narrator's form: saved, then submitted.
+    form = my_downtime(troupe.narrator, lucien)
+    assert form.status_code == 200, form.text
+    action = question_id(form.json(), "Downtime action")
+    answer = [{"question_id": action, "body": "Watch the docks"}]
+    assert save(troupe.narrator, lucien, answer).status_code == 200
+    assert rows(troupe, cycle)["Lucien"]["downtime"] == "draft"
+    assert submit(troupe.narrator, lucien).status_code == 200
+    row = rows(troupe, cycle)["Lucien"]
+    assert row["downtime"] == "submitted"
+    # Its actions are its allowance in the cycle.
+    assert next(t for t in row["types"] if t["type"] == "elite")["actions"] == 3
 
 
 def test_only_the_troupes_sheeted_npcs_spend_here(troupe: Troupe) -> None:

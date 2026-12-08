@@ -83,7 +83,8 @@ def log_troupe(db: Session, character: Character) -> Troupe | None:
 
 def owes(character: Character) -> bool:
     """Whether the character's game spends come off its downtimes: a player
-    character with a home troupe. NPCs take no part in downtimes."""
+    character with a home troupe. An assigned NPC taking part in a downtime (#1361)
+    owes none: its game spends aren't counted against its actions."""
     return character.kind == "pc" and character.home_troupe_id is not None
 
 

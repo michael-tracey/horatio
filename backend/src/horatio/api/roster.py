@@ -493,6 +493,10 @@ MESSAGES: dict[str, str] = {
     " it's aimed at.",
     "downtime.paired": "{actor} paired {character}'s {how} with {target}'s action “{question}”.",
     "downtime.unpaired": "{actor} took {character}'s {how} off the action it was paired with.",
+    "downtime.named_linked": "{actor} linked “{words}”, whom {character}'s action “{question}”"
+    " is aimed at, to {target}.",
+    "downtime.named_unlinked": "{actor} took the link off “{words}”, whom {character}'s action"
+    " “{question}” is aimed at.",
     "project.started": "{actor} started the project {name} for {character}.",
     "project.proposed": "{actor} proposed the project {name} for {character}.",
     "project.confirmed": "{actor} confirmed {character}'s project {name}.",
@@ -799,6 +803,8 @@ MESSAGES: dict[str, str] = {
     " Beast traits {beast}, flaw: {flaw}.",
     "house.golconda": "{actor} set the house option: Golconda Seekers {setting}.",
     "house.rare_disciplines": "{actor} set the house option: rare disciplines take {setting}.",
+    "house.npc_specializations": "{actor} set the house option: NPCs choose specialisations"
+    " {setting}.",
     "house.languages": "{actor} set how many languages Linguistics gives: {setting}.",
     "house.clan_names": "{actor} chose to call the Assamites {name}.",
     "house.feeding": "{actor} set feeding to {feeding}, with optional rules: {rules}.",

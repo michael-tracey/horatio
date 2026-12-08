@@ -1,5 +1,6 @@
 """Downtime actions aimed at characters (#507): who sees them, a Haven's Location
-doubling their cost, and Computer's Cancel and Observe (MET: VTM pp. 93, 102)."""
+doubling their cost, and Computer's Cancel and Observe (MET: VTM pp. 93, 102). NPCs the
+Who's Who shows, and someone not listed, named in words for staff to link (#1362)."""
 
 from collections.abc import Callable
 from typing import Any
@@ -18,6 +19,8 @@ from tests.test_api_downtimes import (
     save,
     set_questions,
 )
+from tests.test_api_npc_assignments import assigned
+from tests.test_api_npc_kinds import made
 
 
 class Scene:
@@ -182,6 +185,7 @@ def test_a_havens_location_doubles_the_cost_unless_staff_say_it_isnt_against_the
     assert waived.status_code == 200, waived.text
     assert waived.json()["aim"] == {
         "targets": ["Corvin"],
+        "named": [],
         "counter": None,
         "located": True,
         "not_against": True,
@@ -273,3 +277,196 @@ def test_computer_cancels_or_observes_one_action_paired_by_staff(scene: Scene) -
         f"/responses/{watch_id}/pairing", json={"response_id": None}
     )
     assert unpaired.json()["aim"]["paired"] is None
+
+
+def npc(scene: Scene, name: str) -> str:
+    npc_id: str = made(scene.troupe, name=name)["id"]
+    return npc_id
+
+
+def list_on_whos_who(scene: Scene, npc_id: str) -> None:
+    listed = scene.troupe.storyteller.client.put(
+        f"/troupes/{scene.troupe.id}/npcs/{npc_id}/whos-who", json={"listed": True}
+    )
+    assert listed.status_code == 200, listed.text
+
+
+def test_players_aim_at_the_npcs_the_whos_who_shows_and_no_others(scene: Scene) -> None:
+    troupe = scene.troupe
+    prince = npc(scene, "Prince Ostrava")
+    sect = {"category": "sect", "name": "Camarilla", "rating": None}
+    assert troupe.storyteller.client.put(f"/characters/{prince}/npc/ratings", json=sect).is_success
+    titled = troupe.lead.client.put(
+        f"/troupes/{troupe.id}/characters/{prince}/titles", json={"titles": ["Prince"]}
+    )
+    assert titled.status_code == 200, titled.text
+    harpy = npc(scene, "Harpy Lisette")
+    list_on_whos_who(scene, harpy)
+    ghoul = npc(scene, "Secret Ghoul")
+
+    form = my_downtime(troupe.player, scene.agnes).json()
+    assert [t["name"] for t in form["targets"]] == [
+        "Basil",
+        "Corvin",
+        "Harpy Lisette",
+        "Prince Ostrava",
+    ]
+    saved = save(troupe.player, scene.agnes, [scene.action("Spy", aimed_at=[prince, harpy])])
+    assert saved.status_code == 200, saved.text
+
+    # The person an NPC is assigned to learns of it no more than a target's player does.
+    assigned(troupe, harpy, scene.basil_player)
+    scene.submit(troupe.player, scene.agnes, [scene.action("Spy", aimed_at=[prince, harpy])])
+    assert scene.aimed(scene.basil_player).status_code == 403
+    harpy_log = scene.basil_player.client.get(f"/characters/{harpy}/log")
+    assert "aimed" not in harpy_log.text
+    assert [g["character_name"] for g in scene.aimed().json()] == [
+        "Harpy Lisette",
+        "Prince Ostrava",
+    ]
+
+    # An unlisted NPC is refused as a character from nowhere is: nothing given away.
+    secret = save(troupe.player, scene.agnes, [scene.action("Spy", aimed_at=[ghoul])])
+    nowhere = save(troupe.player, scene.agnes, [scene.action("Spy", aimed_at=[troupe.id])])
+    assert secret.status_code == nowhere.status_code == 422
+    assert secret.json() == nowhere.json()
+
+    # Aimed at while listed, it stays aimed at once the NPC is no longer listed.
+    unlisted = troupe.storyteller.client.put(
+        f"/troupes/{troupe.id}/npcs/{harpy}/whos-who", json={"listed": False}
+    )
+    assert unlisted.status_code == 200, unlisted.text
+    again = save(troupe.player, scene.agnes, [scene.action("Spy", aimed_at=[prince, harpy])])
+    assert again.status_code == 200, again.text
+    assert "Harpy Lisette" not in [
+        t["name"] for t in my_downtime(scene.basil_player, scene.basil).json()["targets"]
+    ]
+
+
+def test_someone_not_listed_is_named_in_words_and_linked_by_staff(scene: Scene) -> None:
+    troupe = scene.troupe
+    ghoul = npc(scene, "Secret Ghoul")
+    words = "the new Harpy's ghoul"
+    spy = scene.action("Find out who she reports to", aimed_at_named=[f"  {words} ", words.upper()])
+    saved = save(troupe.player, scene.agnes, [spy])
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["answers"][0]["structured"] == {"aimed_at_named": [words]}
+    for bad in (
+        [scene.action("x", aimed_at_named="the docks")],
+        [scene.action("x", aimed_at_named=["x" * 201])],
+        [scene.action("x", aimed_at_named=[f"Person {n}" for n in range(6)])],
+        [{"question_id": scene.custom, "body": "Hi", "structured": {"aimed_at_named": [words]}}],
+    ):
+        refused = save(troupe.player, scene.agnes, bad)
+        assert refused.status_code == 422, refused.text
+    scene.submit(
+        troupe.player,
+        scene.agnes,
+        [scene.action("Find out who she reports to", aimed_at_named=[words])],
+    )
+
+    # Staff see the words, unlinked; narrators never do.
+    cycle = scene.cycle["id"]
+    [unlinked] = troupe.storyteller.client.get(f"/cycles/{cycle}/aimed/unlinked").json()
+    assert (unlinked["character_name"], unlinked["words"]) == ("Agnes", words)
+    for outsider in (troupe.narrator, troupe.player):
+        assert outsider.client.get(f"/cycles/{cycle}/aimed/unlinked").status_code == 403
+        assert outsider.client.get(f"/cycles/{cycle}/aimed/linkable").status_code == 403
+    linkable = troupe.storyteller.client.get(f"/cycles/{cycle}/aimed/linkable").json()
+    assert ("Secret Ghoul", True) in [(c["name"], c["npc"]) for c in linkable]
+    assert scene.aimed().json() == []
+
+    response_id = unlinked["response_id"]
+    path = f"/responses/{response_id}/named-link"
+    for body, code in (
+        ({"words": "someone else", "character_id": ghoul}, 422),
+        ({"words": words, "character_id": troupe.id}, 404),
+    ):
+        refused = troupe.storyteller.client.put(path, json=body)
+        assert refused.status_code == code, refused.text
+    assert (
+        troupe.narrator.client.put(path, json={"words": words, "character_id": ghoul}).status_code
+        == 403
+    )
+    linked = troupe.storyteller.client.put(path, json={"words": words, "character_id": ghoul})
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["aim"]["named"] == [
+        {"words": words, "character_id": ghoul, "character_name": "Secret Ghoul"}
+    ]
+
+    # Linked, it is aimed at the ghoul for staff.
+    groups = scene.aimed().json()
+    assert [(g["character_name"], [a["character_name"] for a in g["actions"]]) for g in groups] == [
+        ("Secret Ghoul", ["Agnes"])
+    ]
+    assert troupe.storyteller.client.get(f"/cycles/{cycle}/aimed/unlinked").json() == []
+    log = troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()
+    messages = [e["message"] for e in log]
+    assert f"Agnes's action “Downtime action” is aimed at “{words}”." in messages
+    assert any("to Secret Ghoul" in m for m in messages)
+
+    # Its player sees only their own words, never the link, and keeps it saving again.
+    form = my_downtime(troupe.player, scene.agnes).json()
+    assert form["answers"][0]["structured"] == {"aimed_at_named": [words]}
+    assert "Secret Ghoul" not in str(form)
+    assert [t["name"] for t in form["targets"]] == ["Basil", "Corvin"]
+    resaved = save(
+        troupe.player,
+        scene.agnes,
+        [
+            scene.action(
+                "Find out who she reports to",
+                aimed_at_named=[words],
+                aimed_at_links={words: scene.basil},
+            )
+        ],
+    )
+    assert resaved.status_code == 200, resaved.text
+    assert scene.aimed().json()[0]["character_name"] == "Secret Ghoul"
+
+    # A narrator writing it sees neither the words nor the link.
+    assigned = troupe.assistant.client.put(
+        f"/responses/{response_id}/assignment", json={"user_id": troupe.narrator.id}
+    )
+    assert assigned.status_code == 200, assigned.text
+    mine = troupe.narrator.client.get(f"/cycles/{cycle}/responses/mine").json()
+    assert [(r["structured"], r["aim"]) for r in mine] == [({}, None)]
+
+    unlinked_again = troupe.storyteller.client.put(
+        path, json={"words": words, "character_id": None}
+    )
+    assert unlinked_again.json()["aim"]["named"][0]["character_id"] is None
+    assert scene.aimed().json() == []
+
+
+def test_someone_not_listed_can_be_cancelled_or_observed(scene: Scene) -> None:
+    troupe = scene.troupe
+    words = "whoever runs the docks"
+    watch = scene.action("Watch the docks", aimed_at_named=[words], counter="observe")
+    two = scene.action("x", aimed_at=[scene.basil], aimed_at_named=[words], counter="observe")
+    refused = save(troupe.player, scene.agnes, [two])
+    assert refused.status_code == 422, refused.text
+    scene.submit(troupe.player, scene.agnes, [watch])
+    scene.submit(scene.basil_player, scene.basil, [scene.action("Run the docks")])
+    watch_id = scene.response_id("Watch the docks")
+    docks_id = scene.response_id("Run the docks")
+    pairing = troupe.storyteller.client.put(
+        f"/responses/{watch_id}/pairing", json={"response_id": docks_id}
+    )
+    assert pairing.status_code == 422, pairing.text
+    linked = troupe.storyteller.client.put(
+        f"/responses/{watch_id}/named-link", json={"words": words, "character_id": scene.basil}
+    )
+    assert linked.status_code == 200, linked.text
+    paired = troupe.storyteller.client.put(
+        f"/responses/{watch_id}/pairing", json={"response_id": docks_id}
+    )
+    assert paired.status_code == 200, paired.text
+    # Linked elsewhere, the pairing goes.
+    moved = troupe.storyteller.client.put(
+        f"/responses/{watch_id}/named-link", json={"words": words, "character_id": scene.corvin}
+    )
+    assert moved.json()["aim"]["paired"] is None
+    # Corvin's Haven doubles only what a player chose: this cost Agnes one action.
+    [group] = scene.aimed().json()
+    assert (group["character_name"], group["actions"][0]["located"]) == ("Corvin", False)

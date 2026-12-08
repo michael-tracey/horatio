@@ -114,6 +114,10 @@ class Troupe(Imported, Record):
     languages: Mapped[str] = mapped_column(default="book", server_default="book")
     languages_table: Mapped[list[int] | None] = mapped_column(JSONB)
     natural_linguist_doubles: Mapped[bool] = mapped_column(default=True, server_default="true")
+    # House option: the troupe's NPCs choose specialisations from its own lists, as its
+    # player characters do (horatio.specializations). Off: staff may also name their
+    # own. A kind without a list uses the catalogue either way.
+    npcs_choose_from_lists: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Feeding (horatio.feeding): "book", tracked in downtimes as the core book has it,
     # or "off", left out of Horatio altogether. What was recorded while it was on is
     # kept, and comes back when it is switched on again.

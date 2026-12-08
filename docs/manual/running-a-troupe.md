@@ -242,7 +242,7 @@ Each character's **⋯**, at the end of its row, holds what you can do for it, p
 
 ## NPCs
 
-NPCs belong to the troupe, need no approval and take no part in downtimes. Choose **NPCs** on the [Roster](#the-roster) to see them, at *Troupe* › Roster › NPCs; the old **NPCs** tab's address opens it there. Each row shows the NPC's kind, its form (sheeted or stock, and how many in a group), a Stock NPC's rating, and whether it is listed on the Who's Who; choose a heading to sort by it. On a phone these fold in under the name. Filter the NPCs by kind and by form, or open an NPC by its name. The search, the filter, printing and each NPC's [**⋯**](#each-characters-actions) work as for player characters.
+NPCs belong to the troupe and need no approval. They take no part in downtimes, but for a sheeted NPC while it's [assigned to someone](#assigning-an-npc-to-play). Choose **NPCs** on the [Roster](#the-roster) to see them, at *Troupe* › Roster › NPCs; the old **NPCs** tab's address opens it there. Each row shows the NPC's kind, its form (sheeted or stock, and how many in a group), a Stock NPC's rating, and whether it is listed on the Who's Who; choose a heading to sort by it. On a phone these fold in under the name. Filter the NPCs by kind and by form, or open an NPC by its name. The search, the filter, printing and each NPC's [**⋯**](#each-characters-actions) work as for player characters.
 
 ![The Roster showing NPCs, with the New NPC form open.](images/running-a-troupe/npcs.png)
 
@@ -259,7 +259,8 @@ With **NPCs** or **Everyone** shown, choose **New NPC**:
 In the quick build, a trait the NPC holds can carry a detail, as a player's can:
 - **A merit that applies to something:** a merit like Thaumaturgic Expertise needs its choice, here which path it makes in-clan. Until that's made, it shows **Choose what it applies to** under the merit, and the NPC's sheet lists it under **Against the rules**. Choose from its list (the NPC's own paths come first) and choose **Set**.
 - **A field or a name:** a skill taken once per field, such as Crafts, needs its field, and a Retainer needs its name. Each is asked for in the same way.
-- **Any other detail:** **Detail** beside a skill, background, merit or flaw adds one, and **Edit** alters one already there.
+- **Specialisations:** Lore, Academics, Drive, Linguistics, Haven, Contacts, Allies and the two Influences take their specialisations under them, as on a player's sheet. **Add to** offers the troupe's list where it has one ([Specialisations](#specialisations)), and staff may also name their own unless the troupe holds its NPCs to its lists. **×** removes one.
+- **Any other detail:** **Detail** beside any other skill, background, merit or flaw adds one, and **Edit** alters one already there.
 - **What stays:** a changed detail keeps the trait's rating and its creation pick.
 - **More than one:** where a trait can be held more than once, such as Crafts in a second field or another Retainer, use **Add another field** or **Add another Retainer**.
 - **A merit that gives another:** Piece That Remains, Auspicious, Old Habits and Shadows of the Past show what they give under the merit, in the quick build and on the NPC's **Sheet** tab. **Choose** (or **Edit**) picks it from what the merit can give. The merit given is free, its own grants apply (Ventrue Royalty's 4, 3 and 2 are fitted onto the NPC's backgrounds), and the NPC's worth follows. Ventrue Royalty's own dots aren't chosen this way: they're placed on the **Creation picks** card.
@@ -317,6 +318,8 @@ To assign one:
 3. Choose **Assign**. Choosing a player first says what that could mean: *"@handle is a player, not a narrator. They'll see this NPC's sheet and can play it, which could give their own character an edge."* It still goes ahead once you choose **Assign to a player**.
 
 The person is told, and finds it on their Characters page under **NPCs you play**, and on the troupe's **Roster**, which shows them their assigned NPCs and nothing else. They see its sheet as a player sees their own, without staff's notes, and play it on the Play View: taps, Blood, Willpower, health, its pools and powers, as a player does with their own character. Its **Boons** tab, while the troupe keeps a ledger, shows them the NPC's own boons, what it owes and is owed, as you see them on it, and they report boons and spend Praised as the NPC; the rest of the ledger, and any audit given to it, stays yours. They can't change its sheet, spend its XP, rename it, retire it or delete it, nor read its log, backstory or IC chat. No other NPC, and no player's character, opens to them.
+
+**Its downtimes.** A sheeted NPC takes part in the troupe's downtime cycles while it's assigned to someone, the whole form as a player character's: its actions, influence among them, feeding, questions and keywords. It joins each cycle as it opens, and joins the one open now the moment you assign it; you can also add it on the cycle's **Participants**, as a late player character. Its actions come from its sheet. The person it's assigned to finds **Downtime** and **Results** beside its sheet, fills it in and submits it, is reminded with the players, and is told when its results come. Its results stay in Horatio: they aren't sent by email or Discord. On **Participants** and on the responses it's marked **NPC**, with who it's assigned to. It earns no XP for submitting, makes no Player Nominations or Remembrances, keeps no projects, and the absentee rule never closes its downtime, as it checks in to no game. You can open its **Downtime** tab on its page too. If its assignment ends during a cycle, what's submitted stays; no one is reminded or told.
 
 **Taking it back.** Choose **×** beside the person's handle in **Assigned to**, on the Roster or the NPC's page. To take back several at once, tick the NPCs on the Roster under **NPCs** and choose **Take back…**: each of their assignments is listed, ticked, so you can keep some.
 
@@ -903,6 +906,8 @@ Choose **Add a written rule**, then give it a **Title**, a **Section** (such as 
 
 **Setting up › Specialisations** holds the troupe's own lists of specialisations, one kind at a time: the areas its influences cover, the notable people Contacts can be, and so on. The kinds are listed as the House rules parts are, under **Skills** and **Backgrounds**. Where a kind has a list, characters choose from it. Choose **Make our own list** (or **Edit our list**), one a line, then **Save**.
 
+**NPCs choose from these lists**, at the top, holds the troupe's NPCs to its lists too, as its player characters are. It's off at first: staff building an NPC are offered the list and may also name their own. Either way, what an NPC holds already stays.
+
 ### Connectors: Discord and email
 
 **Setting up › Connectors** sets how downtime results reach players. They always appear in Horatio (**In Horatio**, always on). Each connector the troupe switches on also carries a copy.
@@ -1302,9 +1307,10 @@ What a response gives shows under it, marked **With the results**: it reaches th
 
 ### Actions aimed at characters
 
-A player can aim an action at one or more characters of the troupe, home or visiting. The cycle's **Aimed at** tab lists, for each character, the submitted actions aimed at them: who, which question and the answer, each with a link to its response. Responses show who they're aimed at too. Only storytellers and assistant storytellers see either: no player learns who aimed at them, and a narrator writing the response doesn't see it. The troupe log notes each action aimed at someone as the downtime is submitted.
+A player can aim an action at one or more characters of the troupe, home or visiting: its player characters, and the NPCs on its [Who's Who](#the-whos-who), those holding a title here or listed on it. No other NPC is offered, so the list gives none away. The cycle's **Aimed at** tab lists, for each character, the submitted actions aimed at them: who, which question and the answer, each with a link to its response. Responses show who they're aimed at too. Only storytellers and assistant storytellers see either: no player learns who aimed at them, and a narrator writing the response doesn't see it. The troupe log notes each action aimed at someone as the downtime is submitted.
 
 - **A Haven's Location** (MET: VTM p. 102). An action aimed at a character whose Haven, on the troupe's [Locations](#locations), has the Location advantage costs two actions. The player sees only "This costs 2 actions". If it isn't against them, such as a friendly visit, or they no longer stay in their Haven, tick the box under it on its response and it costs 1; the player gets the action back.
+- **Someone not listed.** A player can also name someone in words, such as "the new Harpy's ghoul". Those actions are listed under **Someone not listed** at the top of the **Aimed at** tab, and on the response, each with **Who they mean**: choose the character, any in the troupe, NPC or player character, listed or not. From then on it's listed under that character as if the player had chosen them, though what it costs the player stays as they aimed it. The player never learns whom you linked it to. **Not linked yet** takes the link off.
 - **Cancel and Observe** (p. 93). A character with the Computer skill can make one action a month a **Cancel** or an **Observe** of one character's actions, by its keyword. On the **Aimed at** tab, choose which of that character's actions it works on; the two then show together, there and on both responses. Whether it works is yours to judge.
 
 ### Projects
