@@ -259,7 +259,8 @@ With **NPCs** or **Everyone** shown, choose **New NPC**:
 In the quick build, a trait the NPC holds can carry a detail, as a player's can:
 - **A merit that applies to something:** a merit like Thaumaturgic Expertise needs its choice, here which path it makes in-clan. Until that's made, it shows **Choose what it applies to** under the merit, and the NPC's sheet lists it under **Against the rules**. Choose from its list (the NPC's own paths come first) and choose **Set**.
 - **A field or a name:** a skill taken once per field, such as Crafts, needs its field, and a Retainer needs its name. Each is asked for in the same way.
-- **Any other detail:** **Detail** beside a skill, background, merit or flaw adds one, and **Edit** alters one already there.
+- **Specialisations:** Lore, Academics, Drive, Linguistics, Haven, Contacts, Allies and the two Influences take their specialisations under them, as on a player's sheet. **Add to** offers the troupe's list where it has one ([Specialisations](#specialisations)), and staff may also name their own unless the troupe holds its NPCs to its lists. **×** removes one.
+- **Any other detail:** **Detail** beside any other skill, background, merit or flaw adds one, and **Edit** alters one already there.
 - **What stays:** a changed detail keeps the trait's rating and its creation pick.
 - **More than one:** where a trait can be held more than once, such as Crafts in a second field or another Retainer, use **Add another field** or **Add another Retainer**.
 - **A merit that gives another:** Piece That Remains, Auspicious, Old Habits and Shadows of the Past show what they give under the merit, in the quick build and on the NPC's **Sheet** tab. **Choose** (or **Edit**) picks it from what the merit can give. The merit given is free, its own grants apply (Ventrue Royalty's 4, 3 and 2 are fitted onto the NPC's backgrounds), and the NPC's worth follows. Ventrue Royalty's own dots aren't chosen this way: they're placed on the **Creation picks** card.
@@ -892,6 +893,8 @@ Choose **Add a written rule**, then give it a **Title**, a **Section** (such as 
 ### Specialisations
 
 **Setting up › Specialisations** holds the troupe's own lists of specialisations, one kind at a time: the areas its influences cover, the notable people Contacts can be, and so on. The kinds are listed as the House rules parts are, under **Skills** and **Backgrounds**. Where a kind has a list, characters choose from it. Choose **Make our own list** (or **Edit our list**), one a line, then **Save**.
+
+**NPCs choose from these lists**, at the top, holds the troupe's NPCs to its lists too, as its player characters are. It's off at first: staff building an NPC are offered the list and may also name their own. Either way, what an NPC holds already stays.
 
 ### Connectors: Discord and email
 

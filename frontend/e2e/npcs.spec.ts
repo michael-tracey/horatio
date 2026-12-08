@@ -297,6 +297,52 @@ test("staff choose a quick NPC's Thaumaturgic Expertise path and a skill's field
   await expect(p.getByText("21 XP", { exact: true })).toBeVisible();
 });
 
+test("staff give a quick NPC Elite specialisations from the troupe's list, naming their own until the troupe holds NPCs to it (#1360)", async ({ browser }) => {
+  const custodian = await person(browser, "npclist-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npclist-lead");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Tallies", "Silas Merrow");
+  const p = lead.page;
+  const headers = { "X-Horatio": "1" };
+  const listed = await p.request.put(`/api/troupes/${troupeId}/specializations/influence_elite_specializations`, { headers, data: { names: ["Police", "Finance"] } });
+  expect(listed.status(), await listed.text()).toBe(200);
+  const rated = await p.request.put(`/api/characters/${npcId}/npc/ratings`, { headers, data: { category: "backgrounds", name: "Influences: The Elite", rating: 3 } });
+  expect(rated.status(), await rated.text()).toBe(200);
+  await p.goto(`/characters/${npcId}`);
+
+  // Under the Influence in the builder, as on a player's sheet: no free-text Detail box for it.
+  await expect(p.getByText("Influence: Elite 0 of 3")).toBeVisible();
+  await expect(p.getByRole("button", { name: "Add a detail to Influences: The Elite" })).toHaveCount(0);
+  await p.getByRole("button", { name: "Add to Influence: Elite" }).click();
+  await expect(p.getByRole("button", { name: "Finance", exact: true })).toBeVisible();
+  // The troupe's list is offered, and staff may name their own while the troupe allows it.
+  const own = p.locator("form").filter({ has: p.getByLabel("Name a Influence: Elite") });
+  await own.getByLabel("Name a Influence: Elite").fill("Shipping");
+  await own.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(p.getByRole("button", { name: "Remove Shipping" })).toBeVisible();
+  await p.getByRole("button", { name: "Add to Influence: Elite" }).click();
+  await p.getByRole("button", { name: "Police", exact: true }).click();
+  await expect(p.getByRole("button", { name: "Remove Police" })).toBeVisible();
+
+  // The troupe holds its NPCs to its lists.
+  await p.goto(`/troupes/${troupeId}/specialisations/influence-elite`);
+  const toggle = p.getByRole("switch", { name: /^NPCs choose from these lists/ });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+
+  // Now only the list: no box to name another. What it held stays.
+  await p.goto(`/characters/${npcId}`);
+  await expect(p.getByText("Influence: Elite 2 of 3")).toBeVisible();
+  await p.getByRole("button", { name: "Add to Influence: Elite" }).click();
+  await expect(p.getByRole("button", { name: "Finance", exact: true })).toBeVisible();
+  await expect(p.getByLabel("Name a Influence: Elite")).toHaveCount(0);
+  await p.getByRole("button", { name: "Finance", exact: true }).click();
+  await expect(p.getByRole("button", { name: "Remove Finance" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Remove Shipping" })).toBeVisible();
+  await expect(p.getByText("Influence: Elite 3 of 3")).toBeVisible();
+});
+
 test("staff choose what a quick NPC's Piece That Remains gives on its sheet, and change it in the builder (#577)", async ({ browser }) => {
   const custodian = await person(browser, "given-cust");
   makeCustodian(custodian.email);

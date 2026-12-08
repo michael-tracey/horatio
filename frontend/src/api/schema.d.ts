@@ -13327,6 +13327,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/npc-specializations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Npc Specializations
+         * @description Switch on or off whether the troupe's NPCs choose specialisations from its lists.
+         *     What they hold already stays.
+         */
+        put: operations["set_npc_specializations_api_troupes__troupe_id__npc_specializations_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/npcs": {
         parameters: {
             query?: never;
@@ -30753,6 +30774,11 @@ export interface components {
             /** Rating */
             rating: number;
         };
+        /** NpcSpecializationsIn */
+        NpcSpecializationsIn: {
+            /** On */
+            on: boolean;
+        };
         /** NuminaOut */
         NuminaOut: {
             /** Levels */
@@ -36295,7 +36321,7 @@ export interface components {
              * Specialisations
              * @default []
              */
-            specialisations: components["schemas"]["SpecialisationItem"][];
+            specialisations: (components["schemas"]["SettingItem"] | components["schemas"]["SpecialisationItem"])[];
             /**
              * Starting
              * @default []
@@ -37458,9 +37484,8 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Type
-             * @default specialisation
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "specialisation";
         };
@@ -40152,6 +40177,11 @@ export interface components {
              * @default false
              */
             nominations: boolean;
+            /**
+             * Npcs Choose From Lists
+             * @default false
+             */
+            npcs_choose_from_lists: boolean;
             /** Place */
             place: string;
             /**
@@ -67266,6 +67296,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_npc_specializations_api_troupes__troupe_id__npc_specializations_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NpcSpecializationsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroupeOut"];
+                };
             };
             /** @description Validation Error */
             422: {

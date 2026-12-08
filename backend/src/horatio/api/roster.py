@@ -803,6 +803,8 @@ MESSAGES: dict[str, str] = {
     " Beast traits {beast}, flaw: {flaw}.",
     "house.golconda": "{actor} set the house option: Golconda Seekers {setting}.",
     "house.rare_disciplines": "{actor} set the house option: rare disciplines take {setting}.",
+    "house.npc_specializations": "{actor} set the house option: NPCs choose specialisations"
+    " {setting}.",
     "house.languages": "{actor} set how many languages Linguistics gives: {setting}.",
     "house.clan_names": "{actor} chose to call the Assamites {name}.",
     "house.feeding": "{actor} set feeding to {feeding}, with optional rules: {rules}.",

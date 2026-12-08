@@ -12,6 +12,7 @@ import { NpcPicks } from "./NpcPicks";
 import { DomitorCard } from "./Domitor";
 import { FreeChoicesRow } from "./FreeChoices";
 import { ChoiceSelect } from "./ChoiceSelect";
+import { SpecializationRow, useSpecializations } from "./Specializations";
 import { detailNeed, fieldSkills } from "./fields";
 import { useHasDomitor } from "./splats";
 import { rulesTroupe } from "./rules";
@@ -26,7 +27,9 @@ type Change = { category: string; name: string; detail?: string; rating: number 
 /** A held trait's detail changed in place: a merit's choice, a skill's field (#570). */
 type Rename = { category: string; name: string; detail: string; to: string };
 
-/** Categories whose traits may carry a detail in staff's own words, as a player's may. */
+/** Categories whose traits may carry a detail in staff's own words, as a player's may.
+ * Not those with specialisations (Lore, Contacts, Influences): theirs are chosen as a
+ * player's are, from the troupe's list where it has one (#1360). */
 const DETAILED = new Set(["skills", "backgrounds", "merits", "flaws"]);
 
 /** Each attribute, in sheet order, with the category its focus is chosen from (MET: VTM p. 90). */
@@ -580,6 +583,7 @@ function Row({
  * (#570). One its rules need (Thaumaturgic Expertise's path, a skill's field, a
  * Retainer's name) is flagged until it is given. One that gives merits or dots
  * (Piece That Remains, Ventrue Royalty) has what it gives chosen under it (#577).
+ * One with specialisations has them under it, as on a player's sheet (#1360).
  */
 function Held({
   character,
@@ -609,13 +613,18 @@ function Held({
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const asks = !!trait.choices || !!detailNeed(trait);
-  const detailed = asks || (!power && DETAILED.has(trait.category));
+  const kinds = useSpecializations(character.id);
+  const kind = asks ? undefined : kinds.data?.find((k) => k.parent_category === trait.category && k.parent_name === trait.name);
   const rows = held.length ? held : [{ detail: "", rating: 0 }];
+  // Its specialisations go under the first held, once.
+  const first = rows.find((h) => h.rating > 0);
   // Another of a trait held once for each field or name (Crafts, Retainers), once each held has its own.
   const another = !!detailNeed(trait) && held.length > 0 && held.every((h) => h.detail);
   return (
     <>
       {rows.map((h) => {
+        // One with specialisations keeps a detail given before only to change or clear it.
+        const detailed = asks || (!power && DETAILED.has(trait.category) && (!kind || !!h.detail));
         const missing = asks && h.rating > 0 && !h.detail;
         const open = detailed && h.rating > 0 && (missing || editing === h.detail);
         const onSheet = h.rating > 0 ? sheet.traits.find((t) => t.category === trait.category && t.name === trait.name && t.detail === h.detail) : undefined;
@@ -660,6 +669,7 @@ function Held({
                 onCancel={missing ? undefined : () => setEditing(null)}
               />
             )}
+            {kind && h === first && <SpecializationRow character={character} kind={kind} editable={character.status !== "retired"} />}
             {!!onSheet?.free_choices?.length && <FreeChoicesRow character={character} trait={onSheet} editable={character.status !== "retired"} folded />}
           </Row>
         );

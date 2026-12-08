@@ -105,6 +105,9 @@ class TroupeOut(BaseModel):
     # House option: a dot of a rare discipline from a teacher takes two downtime actions
     # (MET: VtM core p. 113).
     rare_disciplines_two_actions: bool = False
+    # House option: the troupe's NPCs choose specialisations from its lists, as its
+    # player characters do (#1360).
+    npcs_choose_from_lists: bool = False
     # Feeding (horatio.feeding): "book", tracked in downtimes, or "off", left out of
     # Horatio; and the optional rule Blood Resonance, played while it is tracked.
     feeding: Literal["off", "book"] = "book"
@@ -453,6 +456,7 @@ def one_out(
         diablerie_flaws=troupe.diablerie_flaws,
         golconda_enlightened=troupe.golconda_enlightened,
         rare_disciplines_two_actions=troupe.rare_disciplines_two_actions,
+        npcs_choose_from_lists=troupe.npcs_choose_from_lists,
         feeding=troupe.feeding,  # type: ignore[arg-type]  # checked by the database
         feeding_resonance=troupe.feeding_resonance,
         feeding_territories=troupe.feeding_territories,

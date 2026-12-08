@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { PartPicker } from "../../components/PartPicker";
+import { Toggle } from "../../components/Toggle";
 import { Badge, Button, Card, Empty, ErrorText, Loading, Textarea } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { kindGroups, kindLabel, kindSlug } from "./specializations";
@@ -29,6 +30,7 @@ export function SpecializationsTab({ troupeId, canEdit }: { troupeId: string; ca
         Each kind of specialisation can use the rule set's list (players may also name their own), or a list of this troupe's.
         It applies to characters whose home troupe this is, or who are being built for it.
       </p>
+      <NpcLists troupeId={troupeId} canEdit={canEdit} />
       <PartPicker
         label="Specialisations"
         parts={kindGroups(kinds.data).map((group) => ({
@@ -41,6 +43,33 @@ export function SpecializationsTab({ troupeId, canEdit }: { troupeId: string; ca
           <Route path=":kind" element={<KindPage troupeId={troupeId} kinds={kinds.data} canEdit={canEdit} />} />
         </Routes>
       </PartPicker>
+    </div>
+  );
+}
+
+/** Whether the troupe's NPCs choose from its lists too, or staff may also name their own (#1360). */
+function NpcLists({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+  const path = { params: { path: { troupe_id: troupeId } } };
+  const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
+  const save = useRulesAction((on: boolean) => unwrap(api.PUT("/api/troupes/{troupe_id}/npc-specializations", { ...path, body: { on } })));
+  if (!troupe.data) return null;
+  const on = troupe.data.npcs_choose_from_lists;
+  if (!canEdit)
+    return (
+      <p className="text-sm">
+        {on ? "NPCs choose from this troupe's lists too." : "Staff building an NPC are offered this troupe's lists, and may also name their own."}
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <Toggle
+        label="NPCs choose from these lists"
+        hint="As player characters do. Off, staff building an NPC are offered the list and may also name their own. What NPCs hold already stays."
+        checked={on}
+        disabled={save.isPending}
+        onChange={(next) => save.mutate(next)}
+      />
+      <ErrorText error={save.error} />
     </div>
   );
 }

@@ -22,7 +22,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, creation_xp, npc_picks, sect_status
+from horatio import audit, creation_xp, npc_picks, sect_status, specializations
 from horatio.creation import grant_starting_traits
 from horatio.models import (
     Character,
@@ -317,6 +317,8 @@ def set_rating(
         return
     if trait is None or not trait.rating:
         ensure_offered(db, npc, category.key, definition.name)
+        # A specialisation from the troupe's list, where its NPCs are held to it (#1360).
+        specializations.check_choice(db, npc, category, definition.name, detail)
     if trait is None and category.max_held == 1:
         # A choice such as a focus or a Path: the new one takes the place of the one
         # chosen before, as a PC's swap does (one a merit grants stays).
@@ -358,7 +360,7 @@ def set_detail(
         raise conflict("Only an NPC's details can be set directly.")
     if npc.npc_form == "stock":
         raise conflict("A Stock NPC has no sheet: change its rating and specialisations instead.")
-    definition, _ = find_definition(db, npc, category_key, name)
+    definition, category = find_definition(db, npc, category_key, name)
     trait = db.scalar(
         select(CharacterTrait).where(
             CharacterTrait.character_id == npc.id,
@@ -370,6 +372,7 @@ def set_detail(
         raise conflict(f"The NPC does not have {shown(definition.name, detail)}.")
     if to == detail:
         return
+    specializations.check_choice(db, npc, category, definition.name, to)
     clash = db.scalar(
         select(CharacterTrait.id).where(
             CharacterTrait.character_id == npc.id,
