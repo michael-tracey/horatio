@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectTrail, backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
 
 /** Influence: the troupe's log, Gossip, and attacks. */
@@ -166,6 +166,89 @@ test("storytellers log influence for PCs, NPCs and names only, and a player read
   await p.getByLabel("Type").selectOption({ label: "Underworld" });
   await expect(p.getByText("No influence actions match these filters.")).toBeVisible();
   await p.screenshot(shots("influence-history"));
+});
+
+test("staff enter many NPCs' influence for a cycle at once, leave an assigned NPC to its narrator, and copy it into the next cycle (#1363)", async ({ browser }) => {
+  const custodian = await person(browser, "npcinf-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcinf-lead");
+  const narrator = await person(browser, "npcinf-narrator");
+  const l = lead.page;
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Proxies ${run}`, lead_handle: lead.handle });
+  await send(l, "PUT", `/api/troupes/${troupe.id}/staff`, { handle: narrator.handle, role: "narrator" });
+
+  // Three NPCs with Elite: Lucien with a Finance specialisation, and Nadia, assigned to the narrator.
+  const npc = async (name: string, elite: number, specialization = "") => {
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name, wizard: false });
+    await send(l, "PUT", `/api/characters/${made.id}/npc/ratings`, { category: "backgrounds", name: "Influences: The Elite", rating: elite });
+    if (specialization) await send(l, "PUT", `/api/characters/${made.id}/npc/ratings`, { category: "influence_elite_specializations", name: specialization, rating: 1 });
+    return made.id as string;
+  };
+  await npc("Lucien Ashby", 3, "Finance");
+  await npc("Marcel Duret", 2);
+  const nadia = await npc("Nadia Voss", 2);
+  const me: { id: string } = await (await narrator.page.request.get("/api/auth/me")).json();
+  await send(l, "POST", `/api/troupes/${troupe.id}/npc-assignments`, { character_id: nadia, user_id: me.id });
+  const cycle = async (name: string, days: number) => {
+    const at = Date.now() + days * 86400e3;
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/cycles`, { name, closes_at: new Date(at).toISOString(), grace_ends_at: new Date(at + 2 * 86400e3).toISOString() });
+    await send(l, "POST", `/api/cycles/${made.id}/open`);
+    return made.id as string;
+  };
+  const lammas = await cycle("Lammas", 7);
+
+  await l.goto(`/troupes/${troupe.id}/downtimes/${lammas}/npc-influence`);
+  const lucien = l.getByRole("listitem", { name: "Lucien Ashby" });
+  await expect(lucien.getByText("Elite 3 · 0 of 3 actions used (Finance)")).toBeVisible();
+  // Nadia is the narrator's to spend, in her downtime: she takes no spends here.
+  const nadiaRow = l.getByRole("listitem", { name: "Nadia Voss" });
+  await expect(nadiaRow.getByText("Assigned to npcinf-narrator")).toBeVisible();
+  // She takes part in the cycle through the narrator (#1361), who hasn't started her downtime.
+  await expect(nadiaRow.getByRole("link", { name: "Downtime not started" })).toHaveAttribute("href", `/troupes/${troupe.id}/downtimes/${lammas}/participants`);
+  await expect(nadiaRow.getByRole("checkbox")).toHaveCount(0);
+  await expect(nadiaRow.getByRole("button", { name: /Add a spend/ })).toHaveCount(0);
+
+  // Lucien and Marcel both Defend.
+  await l.getByLabel("Select Lucien Ashby").check();
+  await l.getByLabel("Select Marcel Duret").check();
+  await l.getByRole("button", { name: "Give the selected a spend" }).click();
+  const give = l.getByRole("group", { name: "The spend to give" });
+  await give.getByLabel("Action").selectOption({ label: "Defend" });
+  await l.getByRole("button", { name: "Give all 2 this spend" }).click();
+  await expect(l.getByRole("group", { name: /^A spend for / })).toHaveCount(2);
+
+  // And Lucien Smooths Over an audit: above his Elite 3 until he uses his Finance.
+  await lucien.getByRole("button", { name: "Add a spend for Lucien Ashby" }).click();
+  const smooth = lucien.getByRole("group", { name: "A spend for Lucien Ashby" }).nth(1);
+  await smooth.getByLabel("Action").selectOption({ label: "4: Smooth Over" });
+  await smooth.getByLabel("Purpose").fill("To bury the audit");
+  await expect(lucien.getByText(/^Lucien Ashby: 4: Smooth Over needs Elite 4/)).toBeVisible();
+  await smooth.getByLabel("Specialisation").selectOption("Finance");
+  await expect(lucien.getByText(/needs Elite 4/)).toHaveCount(0);
+  await l.getByRole("button", { name: "Save 3 spends" }).click();
+  await expect(l.getByText("Logged E1, E2 and E3.")).toBeVisible();
+  await expect(lucien.getByText("Elite 3 · 2 of 3 actions used (Finance)")).toBeVisible();
+  await expect(lucien.getByText("To bury the audit")).toBeVisible();
+  await l.screenshot(shots("npc-influence"));
+
+  // They are in the influence log as NPC influence, and can be shown alone.
+  await l.goto(`/troupes/${troupe.id}/influence-log`);
+  await l.getByLabel("Where from").selectOption({ label: "NPC influence" });
+  await expect(l.getByText("NPC influence, for Lammas")).toHaveCount(3);
+
+  // The next cycle starts from Lammas's spends, copied, and saves them again.
+  await send(l, "POST", `/api/cycles/${lammas}/close`);
+  const harvest = await cycle("Harvest", 30);
+  await l.goto(`/troupes/${troupe.id}/downtimes/${harvest}/npc-influence`);
+  await l.getByRole("button", { name: "Copy Lammas's NPC spends" }).click();
+  await expect(l.getByRole("group", { name: /^A spend for / })).toHaveCount(3);
+  await l.getByRole("button", { name: "Save 3 spends" }).click();
+  await expect(l.getByText("Logged E4, E5 and E6.")).toBeVisible();
 });
 
 test("influence spent at a game goes in the troupe's influence log, and comes off the next downtime", async ({ browser }) => {

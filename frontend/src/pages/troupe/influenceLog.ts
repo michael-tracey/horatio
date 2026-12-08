@@ -19,9 +19,21 @@ export type LogFilters = {
   to: string;
   /** Only entries still waiting for their details. */
   needsDetails: boolean;
+  /** Where they came from: "npc" for those entered on a cycle's NPC influence tab (#1363). */
+  source: "" | InfluenceEntryOut["source"];
 };
 
-export const NO_FILTERS: LogFilters = { type: "", specialization: "", who: "", action: "", from: "", to: "", needsDetails: false };
+export const NO_FILTERS: LogFilters = { type: "", specialization: "", who: "", action: "", from: "", to: "", needsDetails: false, source: "" };
+
+/** The sources the log can be filtered to, as the filter names them. */
+export const SOURCE_NAMES: Record<InfluenceEntryOut["source"], string> = {
+  downtime: "Downtime answers",
+  game: "At a game",
+  hand: "By hand",
+  npc: "NPC influence",
+  quest: "For a quest",
+  import: "Imported",
+};
 
 /** The day after "2026-07-11": "2026-07-12". */
 export function nextDay(day: string): string {
@@ -41,6 +53,7 @@ export function logQuery(filters: LogFilters, dates: Dates) {
     since: filters.from ? dates.fromInput(`${filters.from}T00:00`).toISOString() : undefined,
     until: filters.to ? dates.fromInput(`${nextDay(filters.to)}T00:00`).toISOString() : undefined,
     needs_details: filters.needsDetails || undefined,
+    source: filters.source || undefined,
   };
 }
 
@@ -63,6 +76,8 @@ export function sourceText(entry: Pick<InfluenceEntryOut, "source" | "cycle_name
       return entry.reference ? `Imported (${entry.reference})` : "Imported";
     case "quest":
       return entry.cycle_name ? `For a quest, for ${entry.cycle_name}` : "For a quest";
+    case "npc":
+      return entry.cycle_name ? `NPC influence, for ${entry.cycle_name}` : "NPC influence";
     default:
       return entry.cycle_name ? `By hand, for ${entry.cycle_name}` : "By hand";
   }

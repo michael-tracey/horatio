@@ -14,7 +14,9 @@ class InfluenceEntry(Record):
     __tablename__ = "influence_entries"
     __table_args__ = (
         CheckConstraint("type in ('elite', 'underworld')", name="type"),
-        CheckConstraint("source in ('downtime', 'game', 'hand', 'import', 'quest')", name="source"),
+        CheckConstraint(
+            "source in ('downtime', 'game', 'hand', 'import', 'quest', 'npc')", name="source"
+        ),
         CheckConstraint("times >= 1", name="times"),
         CheckConstraint("blocks >= 0", name="blocks"),
         CheckConstraint("number >= 1", name="number"),

@@ -81,7 +81,7 @@ export function thisMonth(history: Pick<InfluenceHistoryOut, "entries" | "standi
       const count = (source: (s: HistoryEntryOut["source"]) => boolean) => mine.filter((e) => source(e.source)).reduce((n, e) => n + e.times, 0);
       const atGames = count((s) => s === "game");
       const inDowntimes = count((s) => s === "downtime");
-      const byStaff = count((s) => s === "hand" || s === "import" || s === "quest");
+      const byStaff = count((s) => s === "hand" || s === "import" || s === "quest" || s === "npc");
       return {
         type,
         name: TYPE_NAMES[type],

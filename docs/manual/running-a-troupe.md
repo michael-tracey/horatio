@@ -542,13 +542,25 @@ On a character's page, its home troupe's storytellers and assistant storytellers
 
 **Between games › Influence log** records every influence action taken in the troupe: those spent at a game log themselves, and downtime ones are logged by staff. Storytellers and assistant storytellers keep it. Players never see it, only their own characters' actions.
 
-- Filter it by type (Elite or Underworld), specialisation, character and more. Entries marked **Needs details** are missing something.
+- Filter it by type (Elite or Underworld), specialisation, character, where it came from and more. Entries marked **Needs details** are missing something.
 - **Log influence** adds an entry by hand, for a PC, an NPC or a name only. **Add another** keeps the date, cycle and character for the next one.
 - **Effects and blocks** lists the effects targeted actions have made, and when they end.
 
 ### Logging influence from a downtime
 
 When you write a response to an influence action, **Log it** puts it in the log. Trim the **Purpose** to one line: lookups show it, never who took the action. **Take it off the log** undoes it. On the cycle's Participants tab, a character's ⋯ also has **Log influence** for actions a player reported outside the form.
+
+### NPCs' influence in a cycle
+
+A cycle's **NPC influence** tab, once it opens, enters what the troupe's NPCs spend their influence on, many at once. Each sheeted NPC with Elite or Underworld influence has a row: its ratings, its own specialisations, and how many of its actions this cycle (one per dot) the log already holds.
+
+- **Add a spend** on a row gives that NPC a spend: its type, action, specialisation, purpose, how many times, and a target for an Attack, Boost, Block or Defend.
+- Tick NPCs, or **Select all shown**, then **Give the selected a spend** to give each of them the same one, such as a Defend for every police contact. **Find an NPC** and **Influence** narrow the rows.
+- **Copy** *last cycle*'s **NPC spends** brings back each NPC's spends entered here in the cycle before, to change and save again.
+- **Save** enters them all in the log at once, as **NPC influence**, or none if one is wrong. A spend that repeats one already entered for the cycle adds to its times. An Attack, Boost or Block without a target is marked **Needs details**; a Defend without one protects the NPC's own influence.
+- Going past an NPC's actions, or taking an action above its rating, is warned of, but you can still save it.
+
+What's saved shows on the NPC's row, to **Edit** or **Remove**. An NPC assigned to a narrator or a player is shown with whom it's assigned to and where its downtime stands, and takes no spends here: that person spends its influence in its downtime.
 
 ### Lookups and discovery blocks
 
@@ -1233,7 +1245,7 @@ A player can leave the home troupe for none, from the character's Home troupe ca
 
 ![A downtime cycle's Overview: where it stands, its dates, completion XP and progress.](images/running-a-troupe/cycle.png)
 
-A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects** and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. Above the cycle's name, the trail leads back to **Downtimes** (*Troupe* › Downtimes ›), and from any of its tabs but **Overview**, to the cycle too (*Troupe* › Downtimes › *Cycle* ›); on a phone, one button back to the level above. Narrators, who open a cycle from **My work**, have the trail back to **My work** instead. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
+A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects**, **NPC influence** once it opens, and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. Above the cycle's name, the trail leads back to **Downtimes** (*Troupe* › Downtimes ›), and from any of its tabs but **Overview**, to the cycle too (*Troupe* › Downtimes › *Cycle* ›); on a phone, one button back to the level above. Narrators, who open a cycle from **My work**, have the trail back to **My work** instead. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
 
 ### Creating a cycle
 
