@@ -36,6 +36,8 @@ export function useTeacherRules(characterId: string, enabled: boolean) {
  * character has, and (if they can edit) a way to add another or remove one.
  * Options come from the troupe's list where it has one. Ones held without the skill
  * or background (`orphaned`: an import, or an older sheet) can only be removed.
+ * An NPC's are set straight, in the quick builder, with no teacher and no
+ * experience spent (#1360).
  */
 export function SpecializationRow({
   character,
@@ -56,24 +58,33 @@ export function SpecializationRow({
   // One a teacher rule is about, waiting for its teacher before it is added.
   const [teaching, setTeaching] = useState<{ name: string; detail: string; label: string } | null>(null);
   const [teacher, setTeacher] = useState<TeacherChoice>(NO_TEACHER);
-  const rules = useTeacherRules(character.id, editable);
+  const npc = character.kind === "npc";
+  const rules = useTeacherRules(character.id, editable && !npc);
   const bought: Bought | null = teaching ? { category: kind.category, name: teaching.name, detail: teaching.detail, rating: 1, current: 0 } : null;
   // The sheet's guess was wrong when the server says it needs none: add it as it is.
   const needless = useTeacherOptions(character.id, bought).data === null;
   // The list it shows is asked again first, before the rest of the page.
   const change = useAction(
-    (body: { name: string; detail: string; rating: number; teacher?: string; teacher_id?: string }) =>
-      unwrap(
-        api.PUT("/api/characters/{character_id}/traits", {
-          params: { path: { character_id: character.id } },
-          body: { category: kind.category, teacher: "", ...body },
-        }),
-      ),
+    (body: { name: string; detail: string; rating: number; teacher?: string; teacher_id?: string }): Promise<unknown> =>
+      npc
+        ? unwrap(
+            api.PUT("/api/characters/{character_id}/npc/ratings", {
+              params: { path: { character_id: character.id } },
+              body: { category: kind.category, name: body.name, detail: body.detail, rating: body.rating },
+            }),
+          )
+        : unwrap(
+            api.PUT("/api/characters/{character_id}/traits", {
+              params: { path: { character_id: character.id } },
+              body: { category: kind.category, teacher: "", ...body },
+            }),
+          ),
     [["specializations", character.id]],
   );
   const client = useQueryClient();
   /** Add one, first asking for its teacher where a rule is about it. */
   const add = async (name: string, detail: string) => {
+    if (npc) return change.mutate({ name, detail, rating: 1 });
     // Picked before the rules arrived: they are waited for.
     const applying = rules.data ?? (await client.fetchQuery(teacherRulesQuery(character.id)));
     if ((applying ?? []).some((r) => ruleAbout(r, kind.category, name))) {

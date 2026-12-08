@@ -4,7 +4,9 @@ background. A specialisation is a trait in it: a catalogue name, or "Custom"
 with the text as its detail.
 
 A troupe can set a list of options for a kind; characters playing by that
-troupe's rules (home, or the troupe they are built for) choose from it.
+troupe's rules (home, or the troupe they are built for) choose from it. Its NPCs
+do too where the troupe says so (Troupe.npcs_choose_from_lists, #1360); otherwise
+staff are offered the list and may also name their own.
 """
 
 import uuid
@@ -55,10 +57,21 @@ def troupe_options(db: Session, troupe_id: uuid.UUID | None) -> dict[str, list[s
     return found
 
 
+def held_to_lists(db: Session, character: Character) -> bool:
+    """Whether the troupe's lists bind the character: always a player character's, and
+    an NPC's where its troupe says so."""
+    if character.kind != "npc":
+        return True
+    troupe_id = rules_troupe(character)
+    troupe = db.get(Troupe, troupe_id) if troupe_id is not None else None
+    return troupe is not None and troupe.npcs_choose_from_lists
+
+
 def kinds(db: Session, character: Character) -> list[Kind]:
     """Every kind of specialisation, with what the character holds and can choose."""
     rules = rules_for(db, character)
     lists = troupe_options(db, rules_troupe(character))
+    bound = held_to_lists(db, character)
     rows = sheet_rows(db, character)
     sheet = [r.as_rules_trait() for r in rows]
     # The least any check on a kind allows here. Their conditions are only about
@@ -91,7 +104,7 @@ def kinds(db: Session, character: Character) -> list[Kind]:
                 parent_name=category.specializes["name"],
                 options=listed if listed is not None else [n for n in catalogue if n != CUSTOM],
                 from_troupe=listed is not None,
-                custom=listed is None and CUSTOM in catalogue,
+                custom=(listed is None or not bound) and CUSTOM in catalogue,
                 held=[
                     (r.definition.name, r.trait.detail)
                     for r in rows
@@ -112,11 +125,12 @@ def kinds(db: Session, character: Character) -> list[Kind]:
 def check_choice(
     db: Session, character: Character, category: TraitCategory, name: str, detail: str
 ) -> None:
-    """Where the character's troupe lists a kind's options, only those can be taken."""
+    """Where the character's troupe lists a kind's options, only those can be taken (by
+    an NPC, only where the troupe says so)."""
     if not category.specializes:
         return
     listed = troupe_options(db, rules_troupe(character)).get(category.key)
-    if listed is None:
+    if listed is None or not held_to_lists(db, character):
         if name == CUSTOM and not detail.strip():
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, f"Say what the {category.name} is."
@@ -128,6 +142,21 @@ def check_choice(
             status.HTTP_409_CONFLICT,
             f"This troupe's {category.name} are: {', '.join(listed)}.",
         )
+
+
+def set_npcs_choose(db: Session, user: User, troupe: Troupe, on: bool) -> None:
+    """Whether the troupe's NPCs choose from its lists, as its player characters do.
+    What they hold already stays."""
+    if troupe.npcs_choose_from_lists == on:
+        return
+    troupe.npcs_choose_from_lists = on
+    audit.record(
+        db,
+        user,
+        "house.npc_specializations",
+        troupe_id=troupe.id,
+        setting="from the troupe's lists" if on else "from the lists or name their own",
+    )
 
 
 def set_troupe_options(

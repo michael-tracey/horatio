@@ -384,7 +384,9 @@ class Sections(Strict):
     backstories: Settings = []
     free_changes: Settings = []
     teachers: list[TeacherRuleItem] = []
-    specialisations: list[SpecialisationItem] = []
+    specialisations: list[
+        Annotated[SettingItem | SpecialisationItem, Field(discriminator="type")]
+    ] = []
     fill_tables: list[FillTableItem] = []
     news_agencies: list[NewsAgencyItem] = []
 
@@ -918,6 +920,13 @@ SETTINGS: dict[str, Setting] = {
             chosen({"refuse": "Refuse it", "note": "Allow it, and show staff"}),
         ),
         Setting("quests_enabled", "quests", "Quests", bool, on_off),
+        Setting(
+            "npcs_choose_from_lists",
+            "specialisations",
+            "NPCs choose from the troupe's lists",
+            bool,
+            on_off,
+        ),
         Setting(
             "quest_requests_per_cycle",
             "quests",
@@ -2551,6 +2560,7 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             "remembrances",
             "assamite_name",
             "rare_disciplines_two_actions",
+            "npcs_choose_from_lists",
             "written_rules_public",
             "location_limit",
         ):

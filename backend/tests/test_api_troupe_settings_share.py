@@ -193,6 +193,7 @@ def customise(troupe: Troupe) -> None:
             f"{base}/specializations/influence_elite_specializations", json={"names": ["Mayor"]}
         )
     )
+    ok(client.put(f"{base}/npc-specializations", json={"on": True}))
     ok(
         client.put(
             f"{base}/random-tables", json={"name": "Patrol", "entries": ["Quiet", "[Fight]"]}
@@ -509,7 +510,8 @@ def test_an_import_merges_and_leaves_the_rest_alone(troupe: Troupe) -> None:
         "Weather": ["Rain"],
     }
     # Specialisations are only added; an identical house check isn't added twice.
-    assert [s["name"] for s in after["specialisations"]] == ["Mayor", "Police Chief"]
+    listed = [s["name"] for s in after["specialisations"] if s["type"] == "specialisation"]
+    assert listed == ["Mayor", "Police Chief"]
     assert len(after["checks"]) == len(document["sections"]["checks"])
 
 

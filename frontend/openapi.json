@@ -38462,6 +38462,19 @@
         "title": "NpcPoolOut",
         "type": "object"
       },
+      "NpcSpecializationsIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "NpcSpecializationsIn",
+        "type": "object"
+      },
       "NuminaOut": {
         "properties": {
           "levels": {
@@ -52237,7 +52250,21 @@
           "specialisations": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/SpecialisationItem"
+              "discriminator": {
+                "mapping": {
+                  "setting": "#/components/schemas/SettingItem",
+                  "specialisation": "#/components/schemas/SpecialisationItem"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SettingItem"
+                },
+                {
+                  "$ref": "#/components/schemas/SpecialisationItem"
+                }
+              ]
             },
             "title": "Specialisations",
             "type": "array"
@@ -62187,6 +62214,11 @@
           "nominations": {
             "default": false,
             "title": "Nominations",
+            "type": "boolean"
+          },
+          "npcs_choose_from_lists": {
+            "default": false,
+            "title": "Npcs Choose From Lists",
             "type": "boolean"
           },
           "place": {
@@ -106378,6 +106410,60 @@
         "summary": "Take Back",
         "tags": [
           "npcs"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/npc-specializations": {
+      "put": {
+        "description": "Switch on or off whether the troupe's NPCs choose specialisations from its lists.\nWhat they hold already stays.",
+        "operationId": "set_npc_specializations_api_troupes__troupe_id__npc_specializations_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NpcSpecializationsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TroupeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Npc Specializations",
+        "tags": [
+          "house rules"
         ]
       }
     },
