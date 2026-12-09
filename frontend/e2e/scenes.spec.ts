@@ -160,6 +160,111 @@ test("a storyteller pins three NPCs in a Scene view, taps for two, and each full
   await expect.poll(async () => (await state("Alder")).blood.value).toBe(8);
 });
 
+test("staff run a fight in a scene: a surprise action, Acted and Holds, attacks past the book's limit, a Celerity round only the fast act in, and the +5 for holding (#1369)", async ({ browser }) => {
+  const custodian = await person(browser, "fight-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "fight-lead");
+  const troupeName = `Court of Fists ${run}`;
+  await custodian.page.reload();
+  await openNewTroupe(custodian.page);
+  await custodian.page.getByLabel("Name").fill(troupeName);
+  await custodian.page.getByLabel("Lead storyteller").fill(lead.handle);
+  await custodian.page.getByRole("button", { name: "Create troupe" }).click();
+  await expect(custodian.page.getByRole("link", { name: troupeName })).toBeVisible();
+
+  const p = lead.page;
+  await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
+  await p.getByRole("link", { name: troupeName }).click();
+  await expect(p.getByRole("heading", { name: troupeName })).toBeVisible();
+  const troupeId = new URL(p.url()).pathname.split("/")[2]!;
+  const headers = { "X-Horatio": "1" };
+  // Rook: initiative 6, and Rapidity, so a Celerity round. Wren: initiative 4.
+  const npcs: Record<string, string> = {};
+  for (const [name, physical, celerity] of [
+    ["Rook", 6, 3],
+    ["Wren", 4, 0],
+  ] as const) {
+    const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name, wizard: false } });
+    expect(made.status(), await made.text()).toBe(201);
+    npcs[name] = (await made.json()).id;
+    const rate = async (category: string, trait: string, rating: number) => {
+      const rated = await p.request.put(`/api/characters/${npcs[name]}/npc/ratings`, { headers, data: { category, name: trait, rating, detail: "" } });
+      expect(rated.status(), await rated.text()).toBe(200);
+    };
+    await rate("attributes", "Physical", physical);
+    if (celerity) await rate("disciplines", "Celerity", celerity);
+  }
+  const sceneId = await openScene(p, troupeId, "Brawl at the docks");
+  for (const name of ["Wren", "Rook"]) {
+    const pinned = await p.request.put(`/api/troupes/${troupeId}/scenes/${sceneId}/characters/${npcs[name]}`, { headers });
+    expect(pinned.status(), await pinned.text()).toBe(200);
+  }
+  await p.reload();
+  const card = (name: string) => p.getByRole("article", { name });
+  const inFight = (name: string) => card(name).getByRole("region", { name: `${name} in the fight` });
+  const order = () => p.getByRole("article").evaluateAll((cards) => cards.map((c) => c.getAttribute("aria-label")));
+  await expect(card("Rook").getByText("Initiative 6", { exact: true })).toBeVisible();
+  await expect.poll(order).toEqual(["Wren", "Rook"]);
+
+  // Rook starts it, with a surprise action; the cards go in initiative order.
+  await p.getByRole("button", { name: "Start a fight" }).click();
+  await p.getByLabel("Who started it?").selectOption({ label: "Rook" });
+  await p.getByRole("button", { name: "Start", exact: true }).click();
+  const fight = p.getByRole("region", { name: "Fight", exact: true });
+  await expect(fight.getByRole("heading", { name: "Turn 1 · Everyman round" })).toBeVisible();
+  await expect.poll(order).toEqual(["Rook", "Wren"]);
+  await expect(inFight("Rook").getByText("Surprise action")).toBeVisible();
+  await expect(inFight("Rook").getByText("Up next")).toBeVisible();
+  await expect(inFight("Rook").getByText("Acts in 1 Celerity round, from the sheet")).toBeVisible();
+  await expect(inFight("Wren").getByText("Acts in no Celerity rounds, from the sheet")).toBeVisible();
+
+  // Rook acts; Wren holds both actions, and is attacked three times, one past the limit.
+  await inFight("Rook").getByRole("button", { name: "Acted" }).click();
+  await expect(inFight("Rook").getByRole("button", { name: "✓ Acted" })).toHaveAttribute("aria-pressed", "true");
+  await expect(inFight("Wren").getByText("Up next")).toBeVisible();
+  await inFight("Wren").getByRole("button", { name: "Holds" }).click();
+  await expect(inFight("Wren").getByText(/Holding both actions: \+5 initiative/)).toBeVisible();
+  const attack = inFight("Wren").getByRole("button", { name: "A Physical attack at Wren" });
+  for (let i = 0; i < 3; i++) await attack.click();
+  await expect(inFight("Wren").getByLabel("Physical attacks: 3 of 2")).toBeVisible();
+  await expect(inFight("Wren").getByRole("alert")).toContainText("Over the book's limit");
+  await inFight("Wren").getByRole("button", { name: "One fewer Physical attack at Wren" }).click();
+  await expect(inFight("Wren").getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+  await expect(inFight("Wren").getByRole("alert")).toHaveCount(0);
+  // The other storytellers see it: it is kept on the server.
+  await p.reload();
+  await expect(inFight("Wren").getByRole("button", { name: "✓ Holds" })).toBeVisible();
+  await expect(inFight("Wren").getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+
+  // The first Celerity round: only Rook acts, the ticks and counters start again, and Wren keeps the +5.
+  await fight.getByRole("button", { name: "Next round" }).click();
+  await expect(fight.getByRole("heading", { name: "Turn 1 · First Celerity round" })).toBeVisible();
+  await expect(inFight("Rook").getByRole("button", { name: "Acted", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(inFight("Rook").getByText("Surprise action")).toHaveCount(0);
+  await expect(inFight("Wren").getByText("Sits out this round. +5 initiative kept for the next round they act in.")).toBeVisible();
+  await expect(inFight("Wren").getByLabel("Physical attacks: 0 of 2")).toBeVisible();
+  await expect(fight.getByRole("button", { name: "Next round" })).toHaveCount(0);
+
+  // The next turn: Wren's 4 + 5 goes before Rook's 6.
+  await fight.getByRole("button", { name: "Next turn" }).click();
+  await expect(fight.getByRole("heading", { name: "Turn 2 · Everyman round" })).toBeVisible();
+  await expect(inFight("Wren").getByText("+5 initiative this round, from holding")).toBeVisible();
+  await expect.poll(order).toEqual(["Wren", "Rook"]);
+
+  // Staff give Wren a Celerity round the sheet doesn't know of, such as from a power.
+  await inFight("Wren").getByLabel("Celerity rounds for Wren").selectOption("1");
+  await expect(inFight("Wren").getByText("Acts in 1 Celerity round, set by staff")).toBeVisible();
+  await p.screenshot(shots("scene-fight"));
+
+  // End fight clears it.
+  await fight.getByRole("button", { name: "End fight" }).click();
+  await fight.getByRole("button", { name: "End it" }).click();
+  await expect(p.getByRole("button", { name: "Start a fight" })).toBeVisible();
+  await expect(card("Wren").getByRole("region", { name: "Wren in the fight" })).toHaveCount(0);
+  const kept = await (await p.request.get(`/api/troupes/${troupeId}/scenes/${sceneId}`)).json();
+  expect(kept.fight).toBeNull();
+});
+
 test("a Scene card shows an NPC's best attacks and defences, and its Pools and Powers sections follow a form", async ({ browser }) => {
   const custodian = await person(browser, "pools-custodian");
   makeCustodian(custodian.email);

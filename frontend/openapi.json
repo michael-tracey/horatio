@@ -25091,6 +25091,297 @@
         "title": "FieldOut",
         "type": "object"
       },
+      "FightCardIn": {
+        "description": "A change to one card: any of these given. `celerity_rounds` given as null goes\nback to the sheet's. `attacked` counts one more attack of that kind, or one fewer\nwith `by` -1.",
+        "properties": {
+          "acted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acted"
+          },
+          "attacked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "physical",
+                  "mental",
+                  "social"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attacked"
+          },
+          "by": {
+            "default": 1,
+            "enum": [
+              1,
+              -1
+            ],
+            "title": "By",
+            "type": "integer"
+          },
+          "celerity_rounds": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Celerity Rounds"
+          },
+          "holding": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holding"
+          }
+        },
+        "title": "FightCardIn",
+        "type": "object"
+      },
+      "FightCardOut": {
+        "description": "A character's part in the round now (horatio.fights).",
+        "properties": {
+          "acted": {
+            "title": "Acted",
+            "type": "boolean"
+          },
+          "acts": {
+            "title": "Acts",
+            "type": "boolean"
+          },
+          "bonus": {
+            "title": "Bonus",
+            "type": "boolean"
+          },
+          "celerity_rounds": {
+            "title": "Celerity Rounds",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "holding": {
+            "title": "Holding",
+            "type": "boolean"
+          },
+          "mental": {
+            "title": "Mental",
+            "type": "integer"
+          },
+          "physical": {
+            "title": "Physical",
+            "type": "integer"
+          },
+          "set_by_staff": {
+            "title": "Set By Staff",
+            "type": "boolean"
+          },
+          "sheet_celerity_rounds": {
+            "title": "Sheet Celerity Rounds",
+            "type": "integer"
+          },
+          "social": {
+            "title": "Social",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character_id",
+          "acts",
+          "acted",
+          "holding",
+          "bonus",
+          "celerity_rounds",
+          "sheet_celerity_rounds",
+          "set_by_staff",
+          "physical",
+          "mental",
+          "social"
+        ],
+        "title": "FightCardOut",
+        "type": "object"
+      },
+      "FightLine": {
+        "description": "A fight the character is in, in a scene its staff are running (issue #1369):\nthe turn and round, and its part in the round, for its player to know when they're\nup. Not the scene, or anyone else in it.",
+        "properties": {
+          "acted": {
+            "title": "Acted",
+            "type": "boolean"
+          },
+          "acts": {
+            "title": "Acts",
+            "type": "boolean"
+          },
+          "bonus": {
+            "title": "Bonus",
+            "type": "boolean"
+          },
+          "holding": {
+            "title": "Holding",
+            "type": "boolean"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn",
+          "round",
+          "round_name",
+          "acts",
+          "acted",
+          "holding",
+          "bonus"
+        ],
+        "title": "FightLine",
+        "type": "object"
+      },
+      "FightNext": {
+        "description": "Move the fight on from the turn and round the one asking sees: to the next round,\nor to the next turn's everyman round.",
+        "properties": {
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "to": {
+            "default": "round",
+            "enum": [
+              "round",
+              "turn"
+            ],
+            "title": "To",
+            "type": "string"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn",
+          "round"
+        ],
+        "title": "FightNext",
+        "type": "object"
+      },
+      "FightOut": {
+        "description": "A fight under way in the scene (issue #1369): its turn and round, 0 for the\neveryman round and 1 to 3 for the Celerity rounds, and a card a pinned character.",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FightCardOut"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "last_round": {
+            "title": "Last Round",
+            "type": "integer"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {
+              "mental": 1,
+              "physical": 2,
+              "social": 1
+            },
+            "propertyNames": {
+              "enum": [
+                "physical",
+                "mental",
+                "social"
+              ]
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "round_name": {
+            "title": "Round Name",
+            "type": "string"
+          },
+          "started_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By Id"
+          },
+          "turn": {
+            "title": "Turn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn",
+          "round",
+          "round_name",
+          "last_round",
+          "started_by_id",
+          "cards"
+        ],
+        "title": "FightOut",
+        "type": "object"
+      },
+      "FightStart": {
+        "properties": {
+          "started_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By"
+          }
+        },
+        "title": "FightStart",
+        "type": "object"
+      },
       "FillTableItem": {
         "additionalProperties": false,
         "description": "A fill table: its entries, one per line, `[Table]` references kept as written.",
@@ -43300,6 +43591,16 @@
             "title": "Expendables",
             "type": "array"
           },
+          "fight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FightLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "forms": {
             "default": 1,
             "title": "Forms",
@@ -52768,6 +53069,16 @@
           "created_by_name": {
             "title": "Created By Name",
             "type": "string"
+          },
+          "fight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FightOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -110742,6 +111053,260 @@
           }
         },
         "summary": "Pin",
+        "tags": [
+          "scenes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight": {
+      "delete": {
+        "description": "End the fight: its turns, rounds and every card's part in them are gone. Nothing\non the characters changes.",
+        "operationId": "end_fight_api_troupes__troupe_id__scenes__scene_id__fight_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Fight",
+        "tags": [
+          "scenes"
+        ]
+      },
+      "post": {
+        "description": "Start a fight in the scene: turn 1, the everyman round, nobody acted yet.",
+        "operationId": "start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FightStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Fight",
+        "tags": [
+          "scenes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/cards/{character_id}": {
+      "patch": {
+        "description": "Tick a card Acted or Holds (one takes back the other), count an attack at it, or\nset its Celerity rounds.",
+        "operationId": "change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FightCardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Fight Card",
+        "tags": [
+          "scenes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/next": {
+      "post": {
+        "description": "Move the fight to the next round, or the next turn: who acted and the attacks\nstart again, and a hold gives its +5 (horatio.fights). Refused if someone else\nmoved it on first, so two storytellers pressing at once move it once.",
+        "operationId": "next_fight_round_api_troupes__troupe_id__scenes__scene_id__fight_next_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scene_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Scene Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FightNext"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Next Fight Round",
         "tags": [
           "scenes"
         ]
