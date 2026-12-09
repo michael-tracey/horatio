@@ -11,7 +11,7 @@ from horatio.models.base import Record
 
 class YorickImport(Record):
     """A troupe's import from Yorick, which the custodian runs (horatio.yorick_imports):
-    the Print Characters page uploaded last, the troupe's own names for what the
+    the Print Characters page or database bundle uploaded last, the troupe's own names for what the
     printout says, the choices made about characters already here under a printed
     name, and the last dry run or import. One for each troupe, kept between uploads, as
     a troupe may come across over months."""
@@ -20,6 +20,7 @@ class YorickImport(Record):
     __table_args__ = (
         CheckConstraint("job in ('dry_run', 'import')", name="job"),
         CheckConstraint("report_kind in ('dry_run', 'import')", name="report_kind"),
+        CheckConstraint("source in ('page', 'bundle')", name="source"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(
@@ -30,6 +31,9 @@ class YorickImport(Record):
 
     # The page uploaded, kept under the upload directory until it is imported, deleted,
     # or `yorick_imports.KEPT_FOR` has passed. It holds real names and emails.
+    # `source` says what it is: the Print Characters page, or a bundle exported from
+    # Yorick's database (horatio.yorick_bundle), whose `manifest.json` `page_name` names.
+    source: Mapped[str] = mapped_column(default="page", server_default="page")
     page_name: Mapped[str | None]
     page_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     page_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

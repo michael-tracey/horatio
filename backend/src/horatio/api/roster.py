@@ -656,6 +656,8 @@ MESSAGES: dict[str, str] = {
     "npc.imported_over": "{actor} imported {character} from Yorick over the NPC already under"
     " its name (its id there: {legacy_id}; label: {label}; printed lines left to staff:"
     " {unmatched}).",
+    "npc.yorick_xp": "From Yorick's XP history, {when}: {text}.",
+    "npc.yorick_change": "From Yorick's change log, {when}: {text}.",
     "npc.imported_from_backup": "{actor} imported {character} as an NPC from a backup file"
     " {whence}; parts left out: {left_out}; XP unspent in the file: {unspent}.",
     "npc.replaced_from_backup": "{actor} replaced the NPC {character}'s sheet from a backup"
@@ -1113,6 +1115,8 @@ MESSAGES: dict[str, str] = {
     "crypt_templates.removed": "{actor} removed the Jyhad card templates from the server.",
     "yorick_import.uploaded": "{actor} uploaded a Print Characters page from Yorick for import"
     " ({characters} characters, {portraits} portraits).",
+    "yorick_import.bundle_uploaded": "{actor} uploaded a bundle exported from Yorick's database"
+    " for import ({characters} characters).",
     "yorick_import.deleted": "{actor} deleted the Yorick page uploaded for import, and its report.",
     "yorick_import.expired": "The Yorick page or report kept for import was deleted, 30 days on.",
     "yorick_import.imported": "{actor} imported characters from Yorick: {made} made, {updated}"
