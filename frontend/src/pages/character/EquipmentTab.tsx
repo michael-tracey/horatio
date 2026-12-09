@@ -209,6 +209,7 @@ export function EquipmentCard({
         {givenText(item)}, {dates.date(item.given_at)}
       </p>
       {item.expiry && <ExpiryLine expiry={item.expiry} />}
+      {item.out_of_use && <p className="text-xs text-blood-bright">{item.out_of_use}</p>}
       {item.staff_note && (
         <p className="whitespace-pre-line text-xs text-mist">
           Staff note: {item.staff_note}

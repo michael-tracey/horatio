@@ -532,6 +532,27 @@ The troupe's house options for locations are under [Location rules](#location-ru
 
 Narrators see the requests and quests assigned to them; storytellers and assistant storytellers see them all. Storytellers and assistant storytellers can tag a quest with the setting's themes and moods, at any point in its life (see [Theme and mood tags](#theme-and-mood-tags)). A merit or flaw request can also be answered with a quest (see [Merit and flaw requests](#merit-and-flaw-requests)).
 
+#### Running a scenario
+
+Storytellers and assistant storytellers run a quest's next scenario from its page, under **Scenarios**, as the book does (Vol. II Issue 1, pp. 101-105):
+
+1. For each member of the party, choose their **Test**: a win succeeds, a tie succeeds with a consequence, a loss fails with one.
+2. For each tie and loss, choose a **Consequence** from the quest's category's list. One already suffered in this scenario is greyed out until every one has been. The item and backgrounds ones show only for a character with something to lose. Name the derangement, choose the item, or say which backgrounds the 3 dots come from.
+3. Horatio says the result by the half rule: the scenario passes if at least half the party succeed. Leave **Result** as **As the tests say**, or choose the other and say why.
+4. Choose **Record scenario *n*'s tests**. The party is told the result, as when you send it alone.
+
+Each consequence is applied straight away:
+
+- **A flaw for 60 days**, or **a derangement** for a week or 60 days, is a lasting condition on the character (its **Conditions** card on the sheet), ending on that day, with the flaw while it lasts.
+- **Beast traits** are added to the character's next game.
+- **Background dots expended** are lowered until the scenario is completed: they come back by themselves once it passes, once the quest ends, or once you take the character off it. Influence isn't offered; spend it with an influence attack instead.
+- **An item** is out of use until the quest is over: its holder can't equip it at a game, and it is marked so on their sheet and Play View.
+- **The rest** (Blood, Willpower, time and Humanity) is recorded and told to the player, for you to apply at the table or on the sheet.
+
+Each member's test and its consequence stay on the scenario, run by run if it is tried again, and each player sees their own on the quest. **Or send the result alone** sends a result without the tests, as before.
+
+The costs come with them. A Complex or Epic scenario run at a game takes a downtime action from each member, owed to their next cycle, unless they put in a Quest action for it this cycle (Nothing's Simple, p. 102); it is taken once a scenario, however often it is tried. Each member of an Epic quest under way has 1 Willpower held on the Play View until it ends or they leave (The Burden of Heroism). The **Party** card warns you when a character is already on another Complex or Epic quest under way, or the party is bigger than its leader's Leadership allows (two others for each dot, p. 101). You can go ahead anyway.
+
 On a character's page, its home troupe's storytellers and assistant storytellers, and the custodian, also have a **Quests** tab, beside **Projects**, while the troupe runs quests. It shows the quests the character leads or has joined, those still being built too, with how many of each one's requirements are met, and the character's quest requests and how they were answered. Open a quest for its objective, party, each requirement (met or not, and by whom) and its results so far, including any not yet sent. Nothing changes there: **Manage it in the troupe's Quests** opens it under **Between games › Quests**. On your own character there is one **Quests** tab, the player's, where you ask for a quest.
 
 ## Shared backgrounds

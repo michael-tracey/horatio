@@ -579,6 +579,10 @@ _Avoid_: Prereq, prerequisite (that is a check's)
 One test of a quest, numbered from 1, with its success and fail text. Staff send each one's result to the party; a failed one is tried again unless it ends the quest.
 _Avoid_: Stage, step, round
 
+**Quest Throw**:
+One party member's test in a run of a scenario: a win (succeeds), a tie (succeeds, with a consequence) or a loss (fails, with a consequence), and what the consequence did, such as a flaw for 60 days or background dots expended until the scenario is completed. The scenario passes if at least half the party succeed; staff can overrule that, saying why (Vol. II Issue 1, p. 101).
+_Avoid_: Roll, test result
+
 **Quest Action**:
 The downtime form's question, added to new forms while the troupe runs quests, in which a character names one quest it can take part in; submitting it joins the party. It spends an action of the kind the troupe chooses, general unless it chooses another. Staff record the scenario's result on the quest once, and it is the response to every member's Quest action on that scenario, sent with the cycle's delivery. For a Complex or Epic quest, a party member with no Quest action that cycle shows to staff as not having spent the action the scenario needs (Vol. II Issue 1, p. 102).
 _Avoid_: Quest question, quest slot

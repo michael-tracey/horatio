@@ -105,6 +105,7 @@ from horatio.models.quests import (
     QuestRequest,
     QuestRequirement,
     QuestScenario,
+    QuestThrow,
 )
 from horatio.models.recent_tabs import RecentTroupeTabs
 from horatio.models.retainers import AlternateIdentity, Retainer, RetainerGrowth
@@ -248,6 +249,7 @@ __all__ = [
     "QuestRequest",
     "QuestRequirement",
     "QuestScenario",
+    "QuestThrow",
     "Submission",
     "TroupeConnector",
     "Approval",

@@ -334,8 +334,8 @@ class Limits:
     # Willpower the game starts with, if not full: the character had no full day's
     # rest before it (horatio.checkin).
     willpower_start: int | None = None
-    # Willpower out teaching as the game starts, which rest does not bring back
-    # (horatio.teaching).
+    # Willpower out teaching as the game starts, or held by an Epic quest, which rest
+    # does not bring back (horatio.teaching, horatio.quest_runs).
     willpower_lent: int = 0
     # Names for counters since removed, so old logs still read.
     removed: Mapping[str, str] = field(default_factory=dict[str, str])
@@ -886,7 +886,13 @@ def held_items(db: Session, character: Character) -> tuple[HeldItem, ...]:
     """The items the character holds that it can equip, with the hands each takes
     and the pool modifiers its qualities make, by its home troupe's rules. A
     Vampiric Text is never equipped (#341)."""
-    items = [i for i in equipment.items_of(db, character) if i.kind in EQUIPPED_KINDS]
+    from horatio import quest_runs  # imports this module
+
+    # One a quest's consequence has out of use isn't equipped (horatio.quest_runs).
+    out = quest_runs.out_of_use(db, [character.id])
+    items = [
+        i for i in equipment.items_of(db, character) if i.kind in EQUIPPED_KINDS and i.id not in out
+    ]
     if not items:
         return ()
     rules = equipment.equipment_rules(db, character.splat, equipment.home_of(character))
@@ -1289,9 +1295,11 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
 
 
 def lent_teaching(db: Session, character: Character, game: PlayGame | None) -> int:
-    from horatio import teaching  # imports this module
+    """Willpower rest doesn't bring back: out teaching (horatio.teaching), and held by
+    an Epic quest under way (The Burden of Heroism, horatio.quest_runs)."""
+    from horatio import quest_runs, teaching  # import this module
 
-    return teaching.lent(db, character, game)
+    return teaching.lent(db, character, game) + quest_runs.willpower_held(db, character)
 
 
 def stock_limits(db: Session, character: Character) -> Limits:
