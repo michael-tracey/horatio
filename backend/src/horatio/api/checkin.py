@@ -28,12 +28,12 @@ from horatio.api.games import member_troupe
 from horatio.api.play_status import AbidingSourceOut, source_status
 from horatio.api.troupe_profiles import ProfilePerson, someone
 from horatio.api.venues import (
+    GameVenueOut,
     VenueChoiceOut,
     VenueGiveIn,
     VenueGivenOut,
     VenueIn,
     VenueOfferOut,
-    GameVenueOut,
     VenueRefusedOut,
     offer_out,
     venue_out,
