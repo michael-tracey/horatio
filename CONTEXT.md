@@ -105,6 +105,10 @@ _Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 Several characters of one troupe put on one page of the Play View, side by side, by staff running a scene. Each card has the same taps, Undo and log as the character's own Play View. A troupe has as many named scenes as its staff make, kept on the server: every storyteller and assistant storyteller sees them all and can pin in any, and a scene's maker or the lead storyteller renames or removes it. Removing a scene leaves its characters as they are, but for its **Quick NPCs**, which are retired with it.
 _Avoid_: Encounter, group view
 
+**Fight**:
+A combat staff run in a scene, counted in turns: each an everyman round, in which everyone acts, then the Celerity rounds only the fast act in. Kept on the server with the scene, so all its staff see who has acted or holds, and how often each has been attacked that round. A character's player sees the turn and round on their Play View, and whether they've acted, never the scene. Rounds are counted, never timed.
+_Avoid_: Encounter, combat (in names), initiative tracker
+
 **Quick NPC**:
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra

@@ -9,12 +9,14 @@ import { describe, expect, it } from "vitest";
 // prop), or what it feeds says nothing about there being none (a menu's options, a
 // count). A new one fails this test until it has been checked the same way.
 const CHECKED: Record<string, number> = {
+  "components/LowerBackground.tsx": 1, // a menu's options; "no backgrounds to lower" only once answered
   "components/NamedLink.tsx": 1, // a menu's options, disabled until they're in
   "components/PatronPicker.tsx": 1, // the picker's `loading`
   "components/SiteSearch.tsx": 1, // "Searching…" until both have answered
   "pages/CharactersPage.tsx": 2, // shown once the troupes are in
   "pages/TroupesPage.tsx": 1, // isPending first
   "pages/blog/BlogPage.tsx": 1, // the tags to filter by, none shown until they're in
+  "pages/character/BackgroundChanges.tsx": 1, // isPending first
   "pages/character/AddTraitPanel.tsx": 1, // free choices: the loader, and no adding, until answered (#576)
   "pages/character/Leaving.tsx": 1, // a warning, shown when there are titles
   "pages/character/PowerChoices.tsx": 1, // nothing shown for none
@@ -29,6 +31,7 @@ const CHECKED: Record<string, number> = {
   "pages/play/OnOthers.tsx": 1, // "No one else" only once answered
   "pages/play/Others.tsx": 1, // "No one" only once answered
   "pages/play/QuickStock.tsx": 1, // a menu's options
+  "pages/play/ScenePage.tsx": 2, // names for Who started it?, a menu's options (#1369)
   "pages/rules/RulesPage.tsx": 1, // a menu's options
   "pages/settings/PreferencesPage.tsx": 1, // every tab offered until the troupes are in
   "pages/troupe/BookTraitsSection.tsx": 1, // isLoading first

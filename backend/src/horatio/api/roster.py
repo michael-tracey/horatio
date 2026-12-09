@@ -605,6 +605,8 @@ MESSAGES: dict[str, str] = {
     "downtime.allowance_adjusted": "{actor} adjusted {character}'s actions: {reason}",
     "downtime.effect_applied": "{actor} applied {what} to {character}.",
     "downtime.effect_removed": "{actor} took {what} off {character}.",
+    "background.lowered": "{actor} lowered {character}'s {what}.",
+    "background.given_back": "{actor} gave {character}'s {what} back.",
     "downtime.feeding_difficulty_set": "{actor} set {clan} feeding to {amount} this cycle:"
     " {reason}",
     "downtime.feeding_adjusted": "{actor} adjusted {character}'s feeding by {delta}: {reason}",
@@ -726,6 +728,11 @@ MESSAGES: dict[str, str] = {
     "status.given_up": "{actor} gave up {character}'s {status} (from {patron}) unspent, to take"
     " {instead}.",
     "status.expired": "{character}'s {status} (from {patron}) ended.",
+    "condition.added": "{actor} put the condition {condition} on {character}, lasting {lasts}.",
+    "condition.added_hidden": "{actor} put the hidden condition {condition} on {character},"
+    " lasting {lasts}.",
+    "condition.ended": "{character}'s condition {condition} ended: {how}.",
+    "condition.ended_hidden": "{character}'s hidden condition {condition} ended: {how}.",
     "status.lost": "{actor} gave {character} {by}, so it lost its fleeting status for good:"
     " {statuses}.",
     "status.cleared": "{actor} made {character} {sect}, so it lost the status it held: {statuses}.",

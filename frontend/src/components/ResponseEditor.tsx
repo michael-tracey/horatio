@@ -9,6 +9,7 @@ import { COUNTER_NAMES, type Counter } from "../pages/character/aim";
 import { questType } from "../pages/quests/quests";
 import { npcNote, STATUS_NAMES } from "../pages/troupe/responsesList";
 import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./InfluenceLookupTools";
+import { PutConditionButton } from "./Conditions";
 import { NamedLink } from "./NamedLink";
 import { ResponseEffects } from "./ResponseEffects";
 import { ResponseItems } from "./ResponseItems";
@@ -120,6 +121,8 @@ export function ResponseEditor({
       {canLog && influence?.action_key === DISCOVERY_BLOCK && <DiscoveryBlock item={item} onWrite={setBody} />}
       {canLog && item.influence && <LogAnswer item={item} />}
       {canLog && <ResponseEffects item={item} />}
+      {/* What the action leaves on the character that lasts: a condition, beside the other effects (#1372). */}
+      {canLog && <PutConditionButton characterId={item.character_id} name={item.character_name} responseId={item.id} />}
     </div>
   );
 }

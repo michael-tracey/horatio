@@ -42,6 +42,7 @@ from horatio.models.characters import (
     XpEntry,
     XpPlan,
 )
+from horatio.models.conditions import CharacterCondition
 from horatio.models.discord_webhooks import DiscordWebhook
 from horatio.models.downtimes import (
     AllowanceAdjustment,
@@ -124,7 +125,7 @@ from horatio.models.rules import (
     TraitDefinition,
     TraitOverride,
 )
-from horatio.models.scenes import Scene, SceneCharacter
+from horatio.models.scenes import Scene, SceneCharacter, SceneFight, SceneFightCard
 from horatio.models.server_settings import ServerSetting
 from horatio.models.setting_style import ChronicleMotif
 from horatio.models.shared_backgrounds import SharedBackground, SharedBackgroundEntry
@@ -257,6 +258,7 @@ __all__ = [
     "AuthenticatorApp",
     "Base",
     "Character",
+    "CharacterCondition",
     "CharacterTitle",
     "TitleHolding",
     "CharacterTrait",
@@ -284,6 +286,8 @@ __all__ = [
     "CalendarFeed",
     "Scene",
     "SceneCharacter",
+    "SceneFight",
+    "SceneFightCard",
     "Session",
     "Suspension",
     "RecoveryCode",

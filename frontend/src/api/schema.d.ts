@@ -2039,6 +2039,50 @@ export interface paths {
          */
         get: operations["read_background_changes_api_characters__character_id__background_changes_get"];
         put?: never;
+        /**
+         * Lower Background
+         * @description Staff lower one of the character's backgrounds for a while.
+         */
+        post: operations["lower_background_api_characters__character_id__background_changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/background-changes/{change_id}/give-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Back Background
+         * @description Staff give a lowered background's dots back now.
+         */
+        post: operations["give_back_background_api_characters__character_id__background_changes__change_id__give_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/background-lowering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Lower Choices
+         * @description The backgrounds staff can lower, each with its rating now.
+         */
+        get: operations["read_lower_choices_api_characters__character_id__background_lowering_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2510,6 +2554,41 @@ export interface paths {
         post: operations["make_claim_link_api_characters__character_id__claim_link_post"];
         /** Cancel Claim Link */
         delete: operations["cancel_claim_link_api_characters__character_id__claim_link_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Conditions */
+        get: operations["read_conditions_api_characters__character_id__conditions_get"];
+        put?: never;
+        /** Add Condition */
+        post: operations["add_condition_api_characters__character_id__conditions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/conditions/{condition_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Condition */
+        post: operations["end_condition_api_characters__character_id__conditions__condition_id__end_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -14091,6 +14170,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Fight
+         * @description Start a fight in the scene: turn 1, the everyman round, nobody acted yet.
+         */
+        post: operations["start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post"];
+        /**
+         * End Fight
+         * @description End the fight: its turns, rounds and every card's part in them are gone. Nothing
+         *     on the characters changes.
+         */
+        delete: operations["end_fight_api_troupes__troupe_id__scenes__scene_id__fight_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/cards/{character_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Fight Card
+         * @description Tick a card Acted or Holds (one takes back the other), count an attack at it, or
+         *     set its Celerity rounds.
+         */
+        patch: operations["change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch"];
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Fight Round
+         * @description Move the fight to the next round, or the next turn: who acted and the attacks
+         *     start again, and a hold gives its +5 (horatio.fights). Refused if someone else
+         *     moved it on first, so two storytellers pressing at once move it once.
+         */
+        post: operations["next_fight_round_api_troupes__troupe_id__scenes__scene_id__fight_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/scenes/{scene_id}/quick-npcs": {
         parameters: {
             query?: never;
@@ -16902,6 +17049,11 @@ export interface components {
              * Format: date-time
              */
             checked_in_at: string;
+            /**
+             * Conditions
+             * @default []
+             */
+            conditions: components["schemas"]["AttendeeCondition"][];
             /** Home */
             home: boolean;
             /**
@@ -16927,6 +17079,26 @@ export interface components {
              * @default false
              */
             status_to_choose: boolean;
+        };
+        /**
+         * AttendeeCondition
+         * @description A lasting condition on someone checked in (horatio.lasting_conditions), hidden
+         *     ones too, as running staff see them at the door; or one that has just ended.
+         */
+        AttendeeCondition: {
+            /** Ended */
+            ended: boolean;
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Standing */
+            standing: string;
         };
         /**
          * AttributeChange
@@ -17162,6 +17334,20 @@ export interface components {
             ends_at: string | null;
             /** Games Left */
             games_left: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Reason Shown
+             * @default false
+             */
+            reason_shown: boolean;
+            /** Recovery */
+            recovery?: string | null;
             /** Source */
             source: string;
             /**
@@ -17177,6 +17363,11 @@ export interface components {
         BackgroundNowOut: {
             /** Changes */
             changes: components["schemas"]["BackgroundChangeOut"][];
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
             /** Now */
             now: number;
             /** Rating */
@@ -22180,6 +22371,56 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ConditionIn */
+        ConditionIn: {
+            /**
+             * Effect
+             * @default
+             */
+            effect: string;
+            /**
+             * Ends
+             * @default staff
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Ends On */
+            ends_on?: string | null;
+            /** Flaw */
+            flaw?: string | null;
+            /** Games */
+            games?: number | null;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Page
+             * @default
+             */
+            page: string;
+            /** Preset */
+            preset?: string | null;
+            /** Response Id */
+            response_id?: string | null;
+            /** Scene Id */
+            scene_id?: string | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Source By
+             * @default
+             */
+            source_by: string;
+        };
         /**
          * ConditionOut
          * @description Status the source's title gives only as chosen for the game: one of `options`
@@ -22202,6 +22443,49 @@ export interface components {
             options: string[];
             /** Title */
             title: string;
+        };
+        /** ConditionPresetOut */
+        ConditionPresetOut: {
+            /** Effect */
+            effect: string;
+            /**
+             * Ends
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Flaw */
+            flaw: string | null;
+            /** Games */
+            games: number | null;
+            /** Hidden */
+            hidden: boolean;
+            /** Key */
+            key: string;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+        };
+        /** ConditionsOut */
+        ConditionsOut: {
+            /** Can Manage */
+            can_manage: boolean;
+            /** Conditions */
+            conditions: components["schemas"]["LastingConditionOut"][];
+            /**
+             * Flaws
+             * @default []
+             */
+            flaws: string[];
+            /**
+             * Presets
+             * @default []
+             */
+            presets: components["schemas"]["ConditionPresetOut"][];
         };
         /** ConfirmFor */
         ConfirmFor: {
@@ -23829,7 +24113,8 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery";
+            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered";
+            lowered?: components["schemas"]["LowerIn"] | null;
         };
         /**
          * EffectMadeOut
@@ -25303,6 +25588,133 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /**
+         * FightCardIn
+         * @description A change to one card: any of these given. `celerity_rounds` given as null goes
+         *     back to the sheet's. `attacked` counts one more attack of that kind, or one fewer
+         *     with `by` -1.
+         */
+        FightCardIn: {
+            /** Acted */
+            acted?: boolean | null;
+            /** Attacked */
+            attacked?: ("physical" | "mental" | "social") | null;
+            /**
+             * By
+             * @default 1
+             * @enum {integer}
+             */
+            by: 1 | -1;
+            /** Celerity Rounds */
+            celerity_rounds?: number | null;
+            /** Holding */
+            holding?: boolean | null;
+        };
+        /**
+         * FightCardOut
+         * @description A character's part in the round now (horatio.fights).
+         */
+        FightCardOut: {
+            /** Acted */
+            acted: boolean;
+            /** Acts */
+            acts: boolean;
+            /** Bonus */
+            bonus: boolean;
+            /** Celerity Rounds */
+            celerity_rounds: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Holding */
+            holding: boolean;
+            /** Mental */
+            mental: number;
+            /** Physical */
+            physical: number;
+            /** Set By Staff */
+            set_by_staff: boolean;
+            /** Sheet Celerity Rounds */
+            sheet_celerity_rounds: number;
+            /** Social */
+            social: number;
+        };
+        /**
+         * FightLine
+         * @description A fight the character is in, in a scene its staff are running (issue #1369):
+         *     the turn and round, and its part in the round, for its player to know when they're
+         *     up. Not the scene, or anyone else in it.
+         */
+        FightLine: {
+            /** Acted */
+            acted: boolean;
+            /** Acts */
+            acts: boolean;
+            /** Bonus */
+            bonus: boolean;
+            /** Holding */
+            holding: boolean;
+            /** Round */
+            round: number;
+            /** Round Name */
+            round_name: string;
+            /** Turn */
+            turn: number;
+        };
+        /**
+         * FightNext
+         * @description Move the fight on from the turn and round the one asking sees: to the next round,
+         *     or to the next turn's everyman round.
+         */
+        FightNext: {
+            /** Round */
+            round: number;
+            /**
+             * To
+             * @default round
+             * @enum {string}
+             */
+            to: "round" | "turn";
+            /** Turn */
+            turn: number;
+        };
+        /**
+         * FightOut
+         * @description A fight under way in the scene (issue #1369): its turn and round, 0 for the
+         *     everyman round and 1 to 3 for the Celerity rounds, and a card a pinned character.
+         */
+        FightOut: {
+            /** Cards */
+            cards: components["schemas"]["FightCardOut"][];
+            /** Last Round */
+            last_round: number;
+            /**
+             * Limits
+             * @default {
+             *       "mental": 1,
+             *       "physical": 2,
+             *       "social": 1
+             *     }
+             */
+            limits: {
+                [key: string]: number;
+            };
+            /** Round */
+            round: number;
+            /** Round Name */
+            round_name: string;
+            /** Started By Id */
+            started_by_id: string | null;
+            /** Turn */
+            turn: number;
+        };
+        /** FightStart */
+        FightStart: {
+            /** Started By */
+            started_by?: string | null;
         };
         /**
          * FillTableItem
@@ -28110,6 +28522,72 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** LastingConditionOut */
+        LastingConditionOut: {
+            /** Added By */
+            added_by?: string | null;
+            /**
+             * Began On
+             * Format: date
+             */
+            began_on: string;
+            /** Effect */
+            effect: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Ended How */
+            ended_how: ("clock" | "date" | "staff") | null;
+            /**
+             * Ends
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Ends On */
+            ends_on: string | null;
+            /** Flaw */
+            flaw: string | null;
+            /** Flaw Page */
+            flaw_page?: string | null;
+            /**
+             * From Response
+             * @default false
+             */
+            from_response: boolean;
+            /**
+             * From Scene
+             * @default false
+             */
+            from_scene: boolean;
+            /** Games */
+            games: number | null;
+            /** Games Left */
+            games_left?: number | null;
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lasts */
+            lasts: string;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Not Before */
+            not_before?: string | null;
+            /** Over */
+            over: boolean;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+            /** Source By */
+            source_by: string;
+            /** Standing */
+            standing: string;
+        };
         /** LearnIn */
         LearnIn: {
             /**
@@ -29266,6 +29744,49 @@ export interface components {
             picks: number;
             /** Rating */
             rating: number;
+        };
+        /**
+         * LowerChoiceOut
+         * @description A background staff can lower: its rating on the sheet and as it stands now.
+         */
+        LowerChoiceOut: {
+            /** Detail */
+            detail: string;
+            /** Now */
+            now: number;
+            /** Rating */
+            rating: number;
+            /** Trait */
+            trait: string;
+        };
+        /**
+         * LowerIn
+         * @description A background staff lower for a while (horatio.lowered_backgrounds).
+         */
+        LowerIn: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Reason Shown
+             * @default false
+             */
+            reason_shown: boolean;
+            /**
+             * Recovery
+             * @enum {string}
+             */
+            recovery: "book" | "date" | "staff";
+            /** Trait */
+            trait: string;
+            /** Until */
+            until?: string | null;
         };
         /** MadeClaimLink */
         MadeClaimLink: {
@@ -32242,6 +32763,32 @@ export interface components {
             troupe_name: string;
         };
         /**
+         * PlayConditionOut
+         * @description A lasting condition on the character (horatio.lasting_conditions), for the
+         *     Tracker: what it is and does, and when it ends.
+         */
+        PlayConditionOut: {
+            /** Effect */
+            effect: string;
+            /** Flaw */
+            flaw: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lasts */
+            lasts: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+            /** Standing */
+            standing: string;
+        };
+        /**
          * PlayEffectOut
          * @description An effect on the character that lasts until undone (issue #822): kept through
          *     Reset until it is turned off.
@@ -32557,6 +33104,11 @@ export interface components {
             charges: components["schemas"]["ChargeOut"][];
             /** Clan */
             clan: string | null;
+            /**
+             * Conditions
+             * @default []
+             */
+            conditions: components["schemas"]["PlayConditionOut"][];
             derangements: components["schemas"]["Derangements"];
             /**
              * Effects
@@ -32580,6 +33132,7 @@ export interface components {
             equipped: string[];
             /** Expendables */
             expendables: components["schemas"]["ExpendableOut"][];
+            fight?: components["schemas"]["FightLine"] | null;
             /**
              * Forms
              * @default 1
@@ -36273,6 +36826,7 @@ export interface components {
             created_by_id: string;
             /** Created By Name */
             created_by_name: string;
+            fight?: components["schemas"]["FightOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -45998,6 +46552,104 @@ export interface operations {
             };
         };
     };
+    lower_background_api_characters__character_id__background_changes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LowerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundNowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_back_background_api_characters__character_id__background_changes__change_id__give_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundNowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_lower_choices_api_characters__character_id__background_lowering_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowerChoiceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_backstory_api_characters__character_id__backstory_get: {
         parameters: {
             query?: never;
@@ -46849,6 +47501,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_conditions_api_characters__character_id__conditions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_condition_api_characters__character_id__conditions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_condition_api_characters__character_id__conditions__condition_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                condition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -69272,6 +70022,147 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_fight_api_troupes__troupe_id__scenes__scene_id__fight_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightCardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_fight_round_api_troupes__troupe_id__scenes__scene_id__fight_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightNext"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -467,7 +467,8 @@ def send_due_now() -> int:
     (horatio.web_push), the suspensions whose
     end date has passed (horatio.suspensions), the free changes by date that have
     run out (horatio.free_changes), the items that have expired or are about to
-    (horatio.item_expiry), the Yorick pages kept long enough
+    (horatio.item_expiry), the lasting conditions whose end has come
+    (horatio.lasting_conditions), the Yorick pages kept long enough
     (horatio.yorick_imports), the Discord character channels troupes asked
     Horatio to make, keep in step and check (horatio.discord_channels), the
     emoji they asked it to add or remove (horatio.discord_emoji), and, once a day,
@@ -479,6 +480,7 @@ def send_due_now() -> int:
         discord_emoji,
         free_changes,
         item_expiry,
+        lasting_conditions,
         notification_emails,
         posts,
         web_push,
@@ -494,6 +496,7 @@ def send_due_now() -> int:
     suspensions.end_due_now()
     free_changes.close_due_now()
     item_expiry.check_due_now()
+    lasting_conditions.check_due_now()
     yorick_imports.expire_due_now()
     sent += discord_channels.make_due_now()
     sent += discord_channels.keep_in_step_now()

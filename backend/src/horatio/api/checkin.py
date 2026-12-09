@@ -4,11 +4,11 @@ award the game's XP to everyone there in one go: the same to each, or by the
 troupe's game XP chart, with absentee games (issue #438, horatio.game_xp)."""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from horatio import (
@@ -16,6 +16,7 @@ from horatio import (
     catch_up_xp,
     checkin,
     game_xp,
+    lasting_conditions,
     location_quests,
     play_status,
     play_tabs,
@@ -110,6 +111,18 @@ class CheckInState(BaseModel):
     opens_at: datetime
 
 
+class AttendeeCondition(BaseModel):
+    """A lasting condition on someone checked in (horatio.lasting_conditions), hidden
+    ones too, as running staff see them at the door; or one that has just ended."""
+
+    id: uuid.UUID
+    name: str
+    hidden: bool
+    # "Ends after 1 more game", or "Ended 3 December 2026".
+    standing: str
+    ended: bool
+
+
 class Attendee(BaseModel):
     character_id: uuid.UUID
     character_name: str
@@ -131,6 +144,9 @@ class Attendee(BaseModel):
     # Its Play View has the Status tab, where staff choose or change its status for
     # the night (horatio.play_tabs).
     status_tab: bool = True
+    # Its lasting conditions, hidden ones too, and those ended since the troupe's game
+    # before this one began.
+    conditions: list[AttendeeCondition] = []
 
 
 class NotHere(BaseModel):
@@ -424,6 +440,37 @@ def given_out(db: Session, game: ScheduledGame) -> list[GameXpGiven]:
     ]
 
 
+def conditions_since(db: Session, game: ScheduledGame) -> datetime:
+    """Since when a condition that ended counts as just ended at this game: the start of
+    the troupe's game before it, or a month before it with none."""
+    before = db.scalar(
+        select(func.max(ScheduledGame.starts_at)).where(
+            ScheduledGame.troupe_id == game.troupe_id,
+            ScheduledGame.starts_at < game.starts_at,
+        )
+    )
+    return before or game.starts_at - timedelta(days=31)
+
+
+def attendee_conditions(
+    db: Session, character: Character, since: datetime
+) -> list[AttendeeCondition]:
+    """Its conditions on now, then those that ended since `since`."""
+    return [
+        AttendeeCondition(id=row.id, name=row.name, hidden=row.hidden, standing=s.text, ended=False)
+        for row, s in lasting_conditions.current(db, character, hidden=True)
+    ] + [
+        AttendeeCondition(
+            id=row.id,
+            name=row.name,
+            hidden=row.hidden,
+            standing=lasting_conditions.standing(db, row, character).text,
+            ended=True,
+        )
+        for row in lasting_conditions.ended_since(db, character, since)
+    ]
+
+
 def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> GameNight:
     rows = list(
         db.execute(
@@ -459,6 +506,8 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
     # catch-up before they award.
     catching_up = bool(lines) and troupe.catch_up_xp
 
+    since = conditions_since(db, game)
+
     def attendee(a: GameAttendance, c: Character, u: User) -> Attendee:
         night = nights.get(a.play_game_id) if a.play_game_id else None
         fixed = night is not None and night.checked_in == str(game.id)
@@ -475,6 +524,7 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
             status_source=night.source if night and fixed else None,
             status_to_choose=night.to_choose if night and fixed else False,
             status_tab="status" in play_tabs.character_tabs(db, c),
+            conditions=attendee_conditions(db, c, since) if a.kind != "absentee" else [],
         )
 
     return GameNight(

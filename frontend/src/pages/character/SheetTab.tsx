@@ -29,6 +29,7 @@ import { InfoButton } from "../../components/InfoButton";
 import { houseLabels } from "../../houseTraits";
 import { TraitInfo } from "../../components/TraitInfo";
 import { useClanName } from "../../components/ClanNames";
+import { ConditionsCard, TemporaryFlaws } from "../../components/Conditions";
 import { HEALTH_RULE, healthRows } from "../../health";
 import { useAction } from "../../hooks";
 import { pipsOf } from "../../ratings";
@@ -266,6 +267,8 @@ export function SheetTab({
   });
   // Merits and flaws asked of the home troupe: not on the sheet until approved.
   const asking = s.pending_disciplines.filter((d) => d.kind === "merit_flaw");
+  // The part the flaws are in, where a flaw a condition gives for a while shows (#1372).
+  const flawsGroup = catalogue.data?.categories.find((c) => c.key === "flaws")?.group;
   const askedOf = (t: SheetTraitOut) =>
     asking.find((d) => d.category === t.category && d.name === t.name && d.detail === t.detail);
   const asked: SheetTraitOut[] = asking
@@ -678,6 +681,8 @@ export function SheetTab({
                   orphaned
                 />
               ))}
+              {/* A flaw a condition gives for a while (#1372): no trait, no XP. */}
+              {group === flawsGroup && <TemporaryFlaws characterId={character.id} />}
               {canAdd && catalogue.data && pointsTo(group) && (
                 <OpenToYou
                   character={character}
@@ -709,7 +714,8 @@ export function SheetTab({
         {(hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
         <WeaknessDetailsCard character={character} sheet={s} mine={!locked} />
         <InfluenceEffects characterId={character.id} />
-        <BackgroundChanges characterId={character.id} />
+        <BackgroundChanges characterId={character.id} characterName={character.name} canLower={give} />
+        <ConditionsCard characterId={character.id} name={character.name} />
         <Card dense title="Experience">
           <dl id="experience" className="grid grid-cols-3 gap-2 text-center">
             <div>

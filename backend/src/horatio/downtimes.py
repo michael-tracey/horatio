@@ -372,17 +372,24 @@ def completion_catch_up(db: Session, character: Character, cycle: DowntimeCycle)
 
 def allowance_sheet(db: Session, character: Character) -> list[SheetTrait]:
     """The sheet allowances are worked out from: as it stands, leaving out discipline
-    dots still waiting on the home troupe."""
+    dots still waiting on the home troupe, and with backgrounds staff have lowered
+    for a while at their lowered rating (#1373), Herd for feeding among them."""
+    from horatio import lowered_backgrounds
+
     pending = {
         (d.trait_definition_id, d.detail): d.from_rating
         for _, d in pending_disciplines(db, character)
     }
+    lowered = lowered_backgrounds.lowered_by(db, character)
     sheet: list[SheetTrait] = []
     for row in sheet_rows(db, character):
         trait = row.as_rules_trait()
         held = pending.get((row.definition.id, row.trait.detail))
         if held is not None:
             trait = replace(trait, rating=held)
+        moved = lowered.get((row.definition.name, row.trait.detail or ""), 0)
+        if row.category.key == "backgrounds" and moved:
+            trait = replace(trait, rating=lowered_backgrounds.rating_now(trait.rating or 0, moved))
         sheet.append(trait)
     return sheet
 

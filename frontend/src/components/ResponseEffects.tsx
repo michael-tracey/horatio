@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
-import type { ResponseEffectsOut, WorkItemOut } from "../api/types";
+import type { LowerIn, ResponseEffectsOut, WorkItemOut } from "../api/types";
 import { useAction } from "../hooks";
+import { LowerBackgroundForm } from "./LowerBackground";
 import { Button, ErrorText, Field, Select } from "./ui";
 
-type Kind = "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery";
+type Kind = "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered";
 
 /** The effects staff can apply, as the list offers them; effects on another character need one chosen. */
 export function effectChoices(effects: ResponseEffectsOut): { kind: Kind; label: string; aimed: boolean }[] {
@@ -17,6 +18,7 @@ export function effectChoices(effects: ResponseEffectsOut): { kind: Kind; label:
     { kind: "performance", label: "Performance: Fame +1 this month (p. 96)", aimed: false },
     { kind: "overtaxed", label: "Overtaxed Resources: −2 for six games or three months (p. 103)", aimed: false },
     ...(effects.recovering && !effects.halved ? [{ kind: "recovery" as const, label: "Recovering from overtaxing: halve the wait (p. 103)", aimed: false }] : []),
+    { kind: "lowered", label: "Lower a background: any character's, for a while (p. 98)", aimed: true },
   ];
 }
 
@@ -35,15 +37,21 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
   const key = ["response-effects", item.id];
   const path = { params: { path: { response_id: item.id } } };
   const effects = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/responses/{response_id}/effects", path)), enabled: open });
-  const apply = useAction(async () => {
-    const found = await unwrap(api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: kind as Kind, character_id: target || null } }));
-    client.setQueryData(key, found);
-    setKind("");
-    setTarget("");
-  });
-  const remove = useAction(async (id: string) => {
-    client.setQueryData(key, await unwrap(api.DELETE("/api/responses/{response_id}/effects/{effect_id}", { params: { path: { response_id: item.id, effect_id: id } } })));
-  });
+  const apply = useAction(
+    async (lowered?: LowerIn) => {
+      const found = await unwrap(api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: kind as Kind, character_id: target || null, lowered: lowered ?? null } }));
+      client.setQueryData(key, found);
+      setKind("");
+      setTarget("");
+    },
+    [["background-changes"], ["background-lowering"]],
+  );
+  const remove = useAction(
+    async (id: string) => {
+      client.setQueryData(key, await unwrap(api.DELETE("/api/responses/{response_id}/effects/{effect_id}", { params: { path: { response_id: item.id, effect_id: id } } })));
+    },
+    [["background-changes"], ["background-lowering"]],
+  );
 
   if (!open)
     return (
@@ -77,7 +85,7 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
           className="grid gap-2 sm:grid-cols-[2fr_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
-            apply.mutate(undefined);
+            if (kind !== "lowered") apply.mutate(undefined);
           }}
         >
           <Field label="Effect">
@@ -104,10 +112,22 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
           ) : (
             <span className="text-xs text-mist sm:pb-2">{chosen ? `On ${item.character_name}` : ""}</span>
           )}
-          <Button type="submit" variant="secondary" disabled={!chosen || (chosen.aimed && !target) || apply.isPending}>
-            Apply
-          </Button>
+          {kind !== "lowered" && (
+            <Button type="submit" variant="secondary" disabled={!chosen || (chosen.aimed && !target) || apply.isPending}>
+              Apply
+            </Button>
+          )}
         </form>
+      )}
+      {/* Lowering a background asks which, by how much, how it comes back and why. */}
+      {data && kind === "lowered" && target && (
+        <LowerBackgroundForm
+          key={target}
+          characterId={target}
+          characterName={data.targets.find((t) => t.id === target)?.name ?? ""}
+          pending={apply.isPending}
+          onLower={(lowered) => apply.mutate(lowered)}
+        />
       )}
       {boost && (
         <p className="text-xs text-mist">

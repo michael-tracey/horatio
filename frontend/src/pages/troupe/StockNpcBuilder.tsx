@@ -11,6 +11,7 @@ import { EquipmentTab, useCharacterEquipment } from "../character/EquipmentTab";
 import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
 import { TitlesCard } from "../character/StatusTitlesTab";
+import { ConditionsCard } from "../../components/Conditions";
 import { type NpcKind, amountText, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { NpcAssignmentsCard } from "./NpcAssignments";
 import { rosterLevelCrumbs } from "./roster";
@@ -315,6 +316,7 @@ function Builder({
         <div className="flex flex-col gap-6">
           <StatBlock stock={stock} />
           <TitlesCard character={character} />
+          <ConditionsCard characterId={character.id} name={character.name} />
           <RulesCard kind={kind} />
           {stock.count > 1 ? (
             <Card title="Full sheet">

@@ -107,6 +107,7 @@ from horatio import (
     clan_weaknesses,
     equipment,
     influence_effects,
+    lowered_backgrounds,
     npcs,
     play_effects,
     play_influence,
@@ -1118,10 +1119,20 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     rows = sheets.sheet_rows(db, character)
     rule_set = sheets.rules_for(db, character).rule_set
     splat = SPLATS[character.splat]
+    # A background staff have lowered counts at its lowered rating (#1373).
+    lowered = lowered_backgrounds.lowered_by(db, character)
+
+    def rated(row: sheets.SheetRow) -> int:
+        rating = row.trait.rating or 0
+        if row.category.key != "backgrounds":
+            return rating
+        moved = lowered.get((row.definition.name, row.trait.detail or ""), 0)
+        return lowered_backgrounds.rating_now(rating, moved)
+
     ratings: dict[tuple[str, str], int] = {}
     for row in rows:
         key = (row.category.key, row.definition.name)
-        ratings[key] = max(ratings.get(key, 0), row.trait.rating or 0)
+        ratings[key] = max(ratings.get(key, 0), rated(row))
 
     generation = ratings.get(("backgrounds", "Generation"), 0)
     blood, per_turn = BLOOD_BY_GENERATION[min(max(generation, 0), 5)]
@@ -1148,7 +1159,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
     owed: dict[str, int] | None = None
     for row in rows:
         spec = rule_set.trait_properties(row.category.key, row.definition.name).get("uses_per_game")
-        uses = uses_per_game(spec, row.trait.rating, ratings) if spec is not None else 0
+        uses = uses_per_game(spec, rated(row), ratings) if spec is not None else 0
         if uses > 0:
             key = trait_key(row.category.key, row.definition.name, row.trait.detail)
             influence_type = play_influence.type_of_tracker(key)

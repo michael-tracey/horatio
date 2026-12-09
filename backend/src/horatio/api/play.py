@@ -20,8 +20,11 @@ from horatio import (
     domitors,
     embrace,
     equipment,
+    fights,
     house_traits,
     influence_log,
+    lasting_conditions,
+    lowered_backgrounds,
     npcs,
     play,
     play_effects,
@@ -57,6 +60,9 @@ from horatio.models import (
     PlayEvent,
     PlayGame,
     PoolModifier,
+    SceneCharacter,
+    SceneFight,
+    SceneFightCard,
     Troupe,
     User,
 )
@@ -427,6 +433,20 @@ class GameOut(BaseModel):
     notes: int
 
 
+class PlayConditionOut(BaseModel):
+    """A lasting condition on the character (horatio.lasting_conditions), for the
+    Tracker: what it is and does, and when it ends."""
+
+    id: uuid.UUID
+    name: str
+    effect: str
+    source: str
+    page: str
+    flaw: str | None
+    lasts: str
+    standing: str
+
+
 class VitaeOut(BaseModel):
     """A ghoul's Blood beside its vitae, which is `blood` (MET: VtM core p. 297): `pool`
     in all, the rest human Blood, which cannot be spent. Vitae refills only by
@@ -475,6 +495,22 @@ class PlayTrait(BaseModel):
     wording_mode: Literal["added", "replaces"] = "added"
     # The traits that give it, when it is given: a focus from Azhi Dahaka (issue #598).
     granted_by: list[str] = []
+
+
+class FightLine(BaseModel):
+    """A fight the character is in, in a scene its staff are running (issue #1369):
+    the turn and round, and its part in the round, for its player to know when they're
+    up. Not the scene, or anyone else in it."""
+
+    turn: int
+    round: int
+    round_name: str
+    # It has actions in this round.
+    acts: bool
+    acted: bool
+    holding: bool
+    # +5 initiative from a hold, for the next round it acts in: this one, if `acts`.
+    bonus: bool
 
 
 class PlayView(BaseModel):
@@ -558,6 +594,9 @@ class PlayView(BaseModel):
     effects: list[PlayEffectOut] = []
     # Effects its powers have left on other characters, still on (issue #823).
     effects_made: list[EffectMadeOut] = []
+    # Lasting conditions staff put on it that its player sees (horatio.lasting_conditions),
+    # on now, oldest first; never a hidden one, whoever looks.
+    conditions: list[PlayConditionOut] = []
     # The items it holds, and those equipped, in the order they were (issue #306):
     # like what is switched on, kept from game to game.
     equipment: list[PlayItemOut] = []
@@ -568,6 +607,9 @@ class PlayView(BaseModel):
     # Its sect status at the game (horatio.play_status); None for a character with
     # none, as its sect has no status rules or it has no sect.
     status: PlayStatusOut | None = None
+    # The fight it is in, if staff are running one in a scene it is in; the latest
+    # started, if it is in more than one.
+    fight: FightLine | None = None
     # The game now; None before the character's first tap.
     game: GameOut | None
     # The game's log, newest first.
@@ -949,6 +991,23 @@ def effects_made_out(db: Session, character: Character) -> list[EffectMadeOut]:
     return out
 
 
+def conditions_out(db: Session, character: Character) -> list[PlayConditionOut]:
+    """The shown conditions on the character now, oldest first."""
+    return [
+        PlayConditionOut(
+            id=row.id,
+            name=row.name,
+            effect=row.effect,
+            source=row.source,
+            page=row.page,
+            flaw=row.flaw,
+            lasts=lasting_conditions.lasts_text(row),
+            standing=found.text,
+        )
+        for row, found in reversed(lasting_conditions.current(db, character, hidden=False))
+    ]
+
+
 def summons_out(limits: play.Limits, state: Mapping[str, Any]) -> list[SummonOut]:
     """Each summon the character has, with its allies, out or not, as the game stands."""
     out: list[str] = state.get("allies", [])
@@ -992,12 +1051,47 @@ def stock_items(db: Session, character: Character) -> list[EquipmentItemOut]:
     return [reader.item(item, character) for item in equipment.items_of(db, character)]
 
 
+def fight_line(db: Session, character: Character, rows: list[sheets.SheetRow]) -> FightLine | None:
+    fight = db.scalar(
+        select(SceneFight)
+        .join(SceneCharacter, SceneCharacter.scene_id == SceneFight.scene_id)
+        .where(SceneCharacter.character_id == character.id)
+        .order_by(SceneFight.created_at.desc(), SceneFight.id.desc())
+        .limit(1)
+    )
+    if fight is None:
+        return None
+    card = db.scalar(
+        select(SceneFightCard).where(
+            SceneFightCard.fight_id == fight.id, SceneFightCard.character_id == character.id
+        )
+    )
+    rounds = (
+        card.celerity_rounds
+        if card is not None and card.celerity_rounds is not None
+        else fights.sheet_celerity_rounds(
+            (r.category.key, r.definition.name, r.trait.rating) for r in rows
+        )
+    )
+    return FightLine(
+        turn=fight.turn,
+        round=fight.round,
+        round_name=fights.round_name(fight.round),
+        acts=fights.acts_in(fight.round, rounds),
+        acted=card is not None and card.acted,
+        holding=card is not None and card.holding,
+        bonus=card is not None and card.bonus,
+    )
+
+
 def play_view(db: Session, character: Character, viewer: User | None = None) -> PlayView:
     game = play.current_game(db, character)
     limits = play.limits(db, character, game)
     events = play.game_events(db, game) if game else []
     state = play.replay(limits, events).state
     rows = sheets.sheet_rows(db, character)
+    # Herd staff have lowered feeds as its lowered rating (#1373).
+    lowered = lowered_backgrounds.lowered_by(db, character)
     paused = limits.paused(state["on"])
     since = {k.key: k.since for k in limits.kept}
 
@@ -1046,7 +1140,9 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         blood_name=limits.blood_name,
         herd=max(
             (
-                r.trait.rating or 0
+                lowered_backgrounds.rating_now(
+                    r.trait.rating or 0, lowered.get(("Herd", r.trait.detail or ""), 0)
+                )
                 for r in rows
                 if r.category.key == "backgrounds" and r.definition.name == "Herd"
             ),
@@ -1182,6 +1278,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         forms=limits.forms_now(state["on"]),
         effects=effects_out(db, character, limits, paused),
         effects_made=effects_made_out(db, character),
+        conditions=conditions_out(db, character),
         equipment=[
             PlayItemOut(
                 id=uuid.UUID(i.id),
@@ -1195,6 +1292,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         equipped=[uuid.UUID(key) for key, _ in limits.still_equipped(state["equipped"])],
         influence=[standing_out(s) for s in play_influence.standings(db, character)],
         status=play_status_out(db, character, game, events),
+        fight=fight_line(db, character, rows),
         game=game_out(db, game, events) if game else None,
         log=log_out(db, character, limits, events),
         tabs=play_tabs.character_tabs(db, character),
@@ -1296,7 +1394,7 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
         identities=identities_out(db, character),
         domitor=domitor_line(db, character),
         lines_veils=staff_lines_veils(db, user, character),
-        backgrounds_changed=background_changes(db, character),
+        backgrounds_changed=background_changes(db, character, user),
     )
 
 

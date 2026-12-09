@@ -2,7 +2,7 @@
 troupes.stock_epic, troupes.vol2_npc_kinds and stock_npcs.size.
 
 Revision ID: 0316
-Revises: 0301
+Revises: 0304
 Create Date: 2026-12-09 12:00:00.000000
 """
 
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0316"
-down_revision: str | None = "0301"
+down_revision: str | None = "0304"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
