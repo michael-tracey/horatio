@@ -455,13 +455,13 @@ def upload_page(
     """Keep the page or bundle, replacing any before, and start a dry run of it."""
     troupe, kept = import_of(db, user, troupe_id)
     not_running(kept)
-    data = file.file.read(yorick_imports.MAX_UPLOAD + 1)
     try:
+        # The upload is copied to disk a piece at a time, never read whole (#1406).
         page = yorick_imports.save_page(
             troupe.id,
             file.filename or "",
-            data,
-            lambda bundle: import_yorick_bundle.troupe_refusal(db, troupe, bundle),
+            file.file,
+            lambda manifest: import_yorick_bundle.troupe_refusal(db, troupe, manifest),
         )
     except CannotUpload as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
