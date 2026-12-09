@@ -3027,6 +3027,38 @@
             "title": "Games Left",
             "type": "integer"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_shown": {
+            "default": false,
+            "title": "Reason Shown",
+            "type": "boolean"
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -3038,6 +3070,7 @@
           }
         },
         "required": [
+          "id",
           "source",
           "delta",
           "starts_at",
@@ -3056,6 +3089,11 @@
             },
             "title": "Changes",
             "type": "array"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
           },
           "now": {
             "title": "Now",
@@ -20727,10 +20765,21 @@
               "crafts",
               "performance",
               "overtaxed",
-              "recovery"
+              "recovery",
+              "lowered"
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "lowered": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LowerIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -34447,6 +34496,94 @@
           "because"
         ],
         "title": "LostPicksOut",
+        "type": "object"
+      },
+      "LowerChoiceOut": {
+        "description": "A background staff can lower: its rating on the sheet and as it stands now.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "now": {
+            "title": "Now",
+            "type": "integer"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trait",
+          "detail",
+          "rating",
+          "now"
+        ],
+        "title": "LowerChoiceOut",
+        "type": "object"
+      },
+      "LowerIn": {
+        "description": "A background staff lower for a while (horatio.lowered_backgrounds).",
+        "properties": {
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "dots": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Dots",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_shown": {
+            "default": false,
+            "title": "Reason Shown",
+            "type": "boolean"
+          },
+          "recovery": {
+            "enum": [
+              "book",
+              "date",
+              "staff"
+            ],
+            "title": "Recovery",
+            "type": "string"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "trait",
+          "dots",
+          "reason",
+          "recovery"
+        ],
+        "title": "LowerIn",
         "type": "object"
       },
       "MadeClaimLink": {
@@ -72745,6 +72882,168 @@
           }
         },
         "summary": "Read Background Changes",
+        "tags": [
+          "downtime effects"
+        ]
+      },
+      "post": {
+        "description": "Staff lower one of the character's backgrounds for a while.",
+        "operationId": "lower_background_api_characters__character_id__background_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LowerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BackgroundNowOut"
+                  },
+                  "title": "Response Lower Background Api Characters  Character Id  Background Changes Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lower Background",
+        "tags": [
+          "downtime effects"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/background-changes/{change_id}/give-back": {
+      "post": {
+        "description": "Staff give a lowered background's dots back now.",
+        "operationId": "give_back_background_api_characters__character_id__background_changes__change_id__give_back_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BackgroundNowOut"
+                  },
+                  "title": "Response Give Back Background Api Characters  Character Id  Background Changes  Change Id  Give Back Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Back Background",
+        "tags": [
+          "downtime effects"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/background-lowering": {
+      "get": {
+        "description": "The backgrounds staff can lower, each with its rating now.",
+        "operationId": "read_lower_choices_api_characters__character_id__background_lowering_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LowerChoiceOut"
+                  },
+                  "title": "Response Read Lower Choices Api Characters  Character Id  Background Lowering Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Lower Choices",
         "tags": [
           "downtime effects"
         ]

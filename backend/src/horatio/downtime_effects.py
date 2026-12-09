@@ -15,11 +15,15 @@ back.
   to no more than 5. The boost lasts until the troupe's next cycle opens;
 - **overtaxed Resources** (p. 103): Resources 2 lower, to no less than 0, for six
   games or three months, whichever is later; three downtime actions spent recovering
-  halve both, once.
+  halve both, once;
+- **a background lowered** (p. 98, #1373): any background but Generation and the
+  influences, on any character of the troupe, by the dots staff choose, back a dot at a
+  time by the book's clock, on a date, or when staff say (horatio.lowered_backgrounds).
 
 A raised or lowered background (BackgroundChange) shows on the sheet and the Play View
 as "Resources 3 (+1 this month, Crafts)". It does not change the sheet, nor a
-downtime allowance already worked out.
+downtime allowance already worked out; one staff lowered counts towards uses and the
+next allowance worked out (horatio.lowered_backgrounds).
 """
 
 import uuid
@@ -30,8 +34,9 @@ from typing import Literal, get_args
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, downtimes, influence, troupe_zones
-from horatio.influence_effects import a_month_on, games_since
+from horatio import audit, downtimes, influence, lowered_backgrounds, troupe_zones
+from horatio.influence_effects import a_month_on, games_since, zone_of
+from horatio.lowered_backgrounds import LOWERED, Recovery
 from horatio.models import (
     AllowanceAdjustment,
     BackgroundChange,
@@ -45,10 +50,12 @@ from horatio.models import (
 from horatio.responses import WorkItem
 from horatio.sheets import conflict, rules_for, sheet_rows, unprocessable
 
-Kind = Literal["hungry_dead", "indirect_attack", "crafts", "performance", "overtaxed", "recovery"]
+Kind = Literal[
+    "hungry_dead", "indirect_attack", "crafts", "performance", "overtaxed", "recovery", "lowered"
+]
 KINDS: tuple[Kind, ...] = get_args(Kind)
 # Effects on another character, chosen by staff; the rest are on the response's own.
-AIMED = ("hungry_dead", "indirect_attack")
+AIMED = ("hungry_dead", "indirect_attack", "lowered")
 
 NAMES: dict[str, str] = {
     "hungry_dead": "Call of the Hungry Dead",
@@ -57,6 +64,7 @@ NAMES: dict[str, str] = {
     "performance": "Performance",
     "overtaxed": "Overtaxed",
     "recovery": "Recovering from overtaxing",
+    "lowered": "Background lowered",
 }
 # What each raises or lowers, by how much, for the month or for a while.
 BOOSTS = {"crafts": ("Resources", 1), "performance": ("Fame", 1)}
@@ -77,8 +85,11 @@ def now() -> datetime:
 class Lasting:
     active: bool
     # Overtaxed: the games still to play, and when its time is up. None for a boost.
+    # Lowered by the book's clock: those for its next dot back.
     games_left: int = 0
     ends_at: datetime | None = None
+    # Lowered by the book's clock: the dots back already.
+    returned: int = 0
 
 
 def games_needed(change: BackgroundChange) -> int:
@@ -93,10 +104,41 @@ def ends_at(change: BackgroundChange) -> datetime | None:
     return change.ends_at
 
 
+def lowered_lasting(db: Session, change: BackgroundChange, at: datetime) -> Lasting:
+    """A background staff lowered: until staff give it back; until its date; or by the
+    book, a dot back for every two games played and every month passed since, the
+    slower counting (p. 98: three dots take six games or three months)."""
+    if change.ended_at is not None and change.ended_at <= at:
+        return Lasting(active=False)
+    if change.recovery == "staff":
+        return Lasting(active=True)
+    if change.recovery == "date":
+        assert change.ends_at is not None
+        return Lasting(active=at < change.ends_at, ends_at=change.ends_at)
+    lost = -change.delta
+    played = games_since(db, change.character_id, change.troupe_id, change.starts_at, at)
+    zone = zone_of(db, change.troupe_id)
+    months = 0
+    while months < lost and a_month_on(change.starts_at, zone, months + 1) <= at:
+        months += 1
+    back = min(lost, played // lowered_backgrounds.GAMES_A_DOT, months)
+    if back >= lost:
+        return Lasting(active=False, returned=lost)
+    following = back + 1
+    return Lasting(
+        active=True,
+        games_left=max(0, lowered_backgrounds.GAMES_A_DOT * following - played),
+        ends_at=a_month_on(change.starts_at, zone, following),
+        returned=back,
+    )
+
+
 def lasting(db: Session, change: BackgroundChange, at: datetime | None = None) -> Lasting:
     """A boost lasts until the troupe opens its next cycle; overtaxing until its games
     are played and its date has passed."""
     at = at or now()
+    if change.source == LOWERED:
+        return lowered_lasting(db, change, at)
     if change.ends_at is None:
         later = db.scalar(
             select(
@@ -120,6 +162,8 @@ class Changed:
     """A background as it stands for now: "Resources 3 (+1 this month, Crafts)"."""
 
     trait: str
+    # Which of a background bought once each: the Retainer's or identity's name.
+    detail: str
     rating: int
     now: int
     changes: list[tuple[BackgroundChange, Lasting]]
@@ -140,16 +184,16 @@ def changed(db: Session, character: Character) -> list[Changed]:
     if not held:
         return []
     ratings = {
-        row.definition.name: row.trait.rating or 0
+        (row.definition.name, row.trait.detail or ""): row.trait.rating or 0
         for row in sheet_rows(db, character)
         if row.category.key == "backgrounds"
     }
     found: list[Changed] = []
-    for trait in dict.fromkeys(c.trait for c, _ in held):
-        mine = [(c, h) for c, h in held if c.trait == trait]
-        rating = ratings.get(trait, 0)
-        moved = rating + sum(c.delta for c, _ in mine)
-        found.append(Changed(trait, rating, max(0, min(HIGHEST, moved)), mine))
+    for trait, detail in dict.fromkeys((c.trait, c.detail) for c, _ in held):
+        mine = [(c, h) for c, h in held if (c.trait, c.detail) == (trait, detail)]
+        rating = ratings.get((trait, detail), 0)
+        moved = rating + sum(c.delta + h.returned for c, h in mine)
+        found.append(Changed(trait, detail, rating, max(0, min(HIGHEST, moved)), mine))
     return found
 
 
@@ -229,6 +273,19 @@ def overtaxed_now(db: Session, character: Character) -> BackgroundChange | None:
     return None
 
 
+@dataclass(frozen=True)
+class Lowering:
+    """What staff choose for a background lowered from a response."""
+
+    trait: str
+    dots: int
+    reason: str
+    recovery: Recovery
+    detail: str = ""
+    until: datetime | None = None
+    reason_shown: bool = False
+
+
 def apply(
     db: Session,
     actor: User,
@@ -236,6 +293,7 @@ def apply(
     item: WorkItem,
     kind: Kind,
     target_id: uuid.UUID | None = None,
+    lowering: Lowering | None = None,
 ) -> None:
     character = item.character
     response_id = item.response.id
@@ -243,6 +301,25 @@ def apply(
         target = db.get(Character, target_id) if target_id else None
         if target is None or target not in target_choices(db, troupe):
             raise unprocessable("Choose a character of this troupe.")
+        if kind == "lowered":
+            if lowering is None:
+                raise unprocessable("Choose the background, the dots and why.")
+            # It records itself in the log.
+            lowered_backgrounds.lower(
+                db,
+                actor,
+                target,
+                troupe,
+                trait=lowering.trait,
+                detail=lowering.detail,
+                dots=lowering.dots,
+                reason=lowering.reason,
+                recovery=lowering.recovery,
+                until=lowering.until,
+                reason_shown=lowering.reason_shown,
+                response_id=response_id,
+            )
+            return
         if kind == "hungry_dead":
             if hungry_dead_owed(db, target):
                 raise conflict(
@@ -329,16 +406,19 @@ def applied(db: Session, item: WorkItem) -> list[Applied]:
         found.append(
             Applied(debt.id, kind, name, f"{NAMES.get(kind, kind)}: {name} −{debt.amount}")
         )
-    for change in db.scalars(
-        select(BackgroundChange)
+    for change, name in db.execute(
+        select(BackgroundChange, Character.name)
+        .join(Character, BackgroundChange.character_id == Character.id)
         .where(
             (BackgroundChange.response_id == response_id)
             | (BackgroundChange.halved_by_response_id == response_id)
         )
         .order_by(BackgroundChange.created_at, BackgroundChange.id)
     ):
-        name = item.character.name
-        if change.response_id != response_id:
+        if change.source == LOWERED:
+            text = f"{name}'s {lowered_backgrounds.text(change)}"
+            found.append(Applied(change.id, LOWERED, name, text))
+        elif change.response_id != response_id:
             text = "Recovering from overtaxing: the wait halved"
             found.append(Applied(change.id, "recovery", name, text))
         elif change.source == "overtaxed":
@@ -373,6 +453,8 @@ def remove(db: Session, actor: User, troupe: Troupe, item: WorkItem, effect_id: 
             what = "Recovering from overtaxing (the wait halved)"
         elif change.response_id == response_id:
             what = f"{NAMES[change.source]}: {change.trait} {change.delta:+d}"
+            if change.source == LOWERED:
+                what = lowered_backgrounds.text(change)
             db.delete(change)
         else:
             raise unprocessable("No such effect on this response.")

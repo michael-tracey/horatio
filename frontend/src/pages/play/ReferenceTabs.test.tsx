@@ -59,8 +59,8 @@ function sheet(shown: PlayReference = reference) {
 
 describe("SheetTab", () => {
   it("shows a background raised for the month from a downtime", () => {
-    const crafts = { source: "crafts", delta: 1, starts_at: "2026-11-07T12:00:00Z", ends_at: null, games_left: 0 };
-    sheet({ ...reference, backgrounds_changed: [{ trait: "Resources", rating: 2, now: 3, changes: [crafts] }] });
+    const crafts = { id: "c", source: "crafts", delta: 1, starts_at: "2026-11-07T12:00:00Z", ends_at: null, games_left: 0, reason_shown: false };
+    sheet({ ...reference, backgrounds_changed: [{ trait: "Resources", detail: "", rating: 2, now: 3, changes: [crafts] }] });
     expect(screen.getByText("Resources 3 (+1 this month, Crafts)")).toBeTruthy();
   });
 

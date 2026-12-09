@@ -605,6 +605,8 @@ MESSAGES: dict[str, str] = {
     "downtime.allowance_adjusted": "{actor} adjusted {character}'s actions: {reason}",
     "downtime.effect_applied": "{actor} applied {what} to {character}.",
     "downtime.effect_removed": "{actor} took {what} off {character}.",
+    "background.lowered": "{actor} lowered {character}'s {what}.",
+    "background.given_back": "{actor} gave {character}'s {what} back.",
     "downtime.feeding_difficulty_set": "{actor} set {clan} feeding to {amount} this cycle:"
     " {reason}",
     "downtime.feeding_adjusted": "{actor} adjusted {character}'s feeding by {delta}: {reason}",
