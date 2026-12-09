@@ -2,6 +2,11 @@
 across from Yorick's Print Characters page as sheeted NPCs of the troupe
 (horatio.import_yorick_print), for staff to give each to its player (#481).
 
+Or from a bundle exported from Yorick's database (#1386, horatio.yorick_bundle),
+uploaded in the same place: its characters are matched and imported the same way,
+with their free dots as Yorick has them, and each whose player has an account here is
+given to them (horatio.import_yorick_bundle). A troupe's names and choices serve both.
+
 The custodian chooses the troupe and uploads the page, saved from the browser: a zip
 of the `.html` and its `_files` folder (the portraits), or the `.html` alone (no
 portraits then). A dry run starts at once. The custodian gives the lines that matched
@@ -41,7 +46,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, backups, pictures
+from horatio import audit, backups, import_yorick_bundle, pictures, yorick_bundle
 from horatio.config import get_settings
 from horatio.db import get_sessionmaker
 from horatio.import_yorick_print import (
@@ -102,10 +107,13 @@ def page_path(record: YorickImport) -> Path | None:
 
 @dataclass
 class Page:
-    # The page's path inside its folder: "Print Troupe Characters.html".
+    # The page's path inside its folder: "Print Troupe Characters.html", or a bundle's
+    # manifest: "lords-20261208-120000/manifest.json".
     name: str
     characters: int
     portraits: int
+    # "page" or "bundle".
+    source: str = "page"
 
 
 def safe_parts(name: str) -> tuple[str, ...] | None:
@@ -155,9 +163,15 @@ def unpack(data: bytes, into: Path) -> str:
         return "/".join(found[0])
 
 
-def save_page(troupe_id: uuid.UUID, filename: str, data: bytes) -> Page:
+def save_page(
+    troupe_id: uuid.UUID,
+    filename: str,
+    data: bytes,
+    check_bundle: Callable[[yorick_bundle.Bundle], str | None] | None = None,
+) -> Page:
     """Keep the upload as the troupe's page, replacing any before, once it reads as
-    Yorick's Print Characters page."""
+    Yorick's Print Characters page, or as a bundle from Yorick's database that
+    `check_bundle` doesn't refuse (it says why)."""
     folder = page_folder(troupe_id)
     if folder is None:
         raise CannotUpload("Uploads are not set up here.")
@@ -168,6 +182,11 @@ def save_page(troupe_id: uuid.UUID, filename: str, data: bytes) -> Page:
     new = folder.parent / f"{troupe_id}.{uuid.uuid4()}.new"
     new.mkdir()
     try:
+        if (suffix == ".zip" or data[:4] == b"PK\x03\x04") and yorick_bundle.is_bundle(data):
+            page = save_bundle(data, new, check_bundle)
+            shutil.rmtree(folder, ignore_errors=True)
+            new.rename(folder)
+            return page
         if suffix == ".zip" or data[:4] == b"PK\x03\x04":
             name = unpack(data, new)
         elif suffix in PAGE_SUFFIXES:
@@ -193,6 +212,22 @@ def save_page(troupe_id: uuid.UUID, filename: str, data: bytes) -> Page:
         shutil.rmtree(new, ignore_errors=True)
         raise
     return Page(name, len(printed), portraits)
+
+
+def save_bundle(
+    data: bytes, into: Path, check: Callable[[yorick_bundle.Bundle], str | None] | None
+) -> Page:
+    """Unpack a bundle from Yorick's database into `into`, once it reads."""
+    try:
+        name = yorick_bundle.unpack(data, into, safe_parts, MAX_UNPACKED)
+        bundle = yorick_bundle.read_bundle(into / name)
+    except yorick_bundle.CannotRead as error:
+        raise CannotUpload(str(error)) from error
+    why = check(bundle) if check is not None else None
+    if why is not None:
+        raise CannotUpload(why)
+    portraits = sum(1 for c in bundle.vampires if c.printed.portrait)
+    return Page(name, len(bundle.vampires), portraits, "bundle")
 
 
 def delete_page(record: YorickImport) -> None:
@@ -419,7 +454,12 @@ def run(db: Session, troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, bac
     path = page_path(record)
     if path is None:
         raise RuntimeError("The page has gone; upload it again.")
-    printed = read_file(path)
+    bundle = yorick_bundle.read_bundle(path) if record.source == "bundle" else None
+    if bundle is not None:
+        why = import_yorick_bundle.troupe_refusal(db, troupe, bundle)
+        if why is not None:
+            raise RuntimeError(why)
+    printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
     table = table_for(record)
     by_hand = list(record.by_hand or [])
     made_backup: str | None = None
@@ -448,13 +488,18 @@ def run(db: Session, troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, bac
     )
     try:
         results = importer.run(printed, step)
+        if bundle is not None:
+            import_yorick_bundle.finish(db, user, troupe, bundle, results, dry_run=dry_run)
         failed = any(r.outcome == "failed" for r in results)
         # What the import would have done stays only in the report.
         if dry_run or failed:
             db.rollback()
             importer.undo_pictures()
         record = db.scalars(select(YorickImport).where(YorickImport.troupe_id == troupe_id)).one()
-        keep_report(record, results, printed, dry_run, table, by_hand)
+        about = (
+            import_yorick_bundle.summary(db, troupe, bundle, results) if bundle is not None else []
+        )
+        keep_report(record, results, printed, dry_run, table, by_hand, about)
         record.job = record.job_at = record.job_by = None
         if failed and not dry_run:
             record.error = (
@@ -495,12 +540,17 @@ def keep_report(
     dry_run: bool,
     table: Table,
     by_hand: list[str],
+    about: list[str] | None = None,
 ) -> None:
+    """Keep the report. `about` is what it says of a bundle as a whole."""
+    read_from = "the bundle" if about else "the page"
     record.report = {
-        "summary": summary(results, dry_run, table.left_out, by_hand),
+        "summary": summary(results, dry_run, table.left_out, by_hand, read_from, about or ()),
         "characters": [record_of(r) for r in results],
     }
-    record.report_text = report_text(results, dry_run, table.left_out, by_hand)
+    record.report_text = report_text(
+        results, dry_run, table.left_out, by_hand, read_from, about or ()
+    )
     record.report_kind = "dry_run" if dry_run else "import"
     record.report_at = datetime.now(UTC)
     record.report_stale = False

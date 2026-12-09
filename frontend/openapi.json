@@ -1818,6 +1818,113 @@
         "title": "ArchivedTroupeOut",
         "type": "object"
       },
+      "AskIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_key": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Trait Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "AskOptionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "left"
+        ],
+        "title": "AskOptionOut",
+        "type": "object"
+      },
+      "AskState": {
+        "description": "What the Play View shows of asking the storytellers. `on` is false, with nothing\nelse, while none of the character's troupes takes requests at its games.",
+        "properties": {
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestGameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AskOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AskState",
+        "type": "object"
+      },
       "AskableQualityOut": {
         "properties": {
           "detail": {
@@ -5420,6 +5527,11 @@
             ],
             "title": "By Sheet"
           },
+          "from_dates": {
+            "default": false,
+            "title": "From Dates",
+            "type": "boolean"
+          },
           "from_ledger": {
             "title": "From Ledger",
             "type": "boolean"
@@ -5427,6 +5539,18 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
           },
           "level": {
             "title": "Level",
@@ -7383,7 +7507,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
-            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone.",
+            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone. Or a bundle exported from Yorick's database (tools/export_troupe.py), as it was zipped.",
             "title": "File",
             "type": "string"
           }
@@ -11172,6 +11296,180 @@
         "title": "BotOut",
         "type": "object"
       },
+      "BreachIn": {
+        "properties": {
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "public": {
+            "default": false,
+            "title": "Public",
+            "type": "boolean"
+          },
+          "story": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Story",
+            "type": "string"
+          },
+          "violator_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violator Id"
+          },
+          "violator_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "happened_on"
+        ],
+        "title": "BreachIn",
+        "type": "object"
+      },
+      "BreachOut": {
+        "description": "A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches).",
+        "properties": {
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "punished",
+                  "residents_disgraced",
+                  "residents_spared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "residents_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residents Months"
+          },
+          "run_out": {
+            "title": "Run Out",
+            "type": "boolean"
+          },
+          "story": {
+            "title": "Story",
+            "type": "string"
+          },
+          "violator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "violator_name": {
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "violator",
+          "violator_name",
+          "happened_on",
+          "public",
+          "story",
+          "deadline",
+          "run_out",
+          "outcome",
+          "closed_on",
+          "residents_months"
+        ],
+        "title": "BreachOut",
+        "type": "object"
+      },
+      "BreachUnpunishedIn": {
+        "properties": {
+          "months": {
+            "anyOf": [
+              {
+                "enum": [
+                  3,
+                  6
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "BreachUnpunishedIn",
+        "type": "object"
+      },
       "BreakIn": {
         "properties": {
           "reason": {
@@ -13428,6 +13726,17 @@
               }
             ],
             "title": "Home Troupe Id"
+          },
+          "home_troupe_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Troupe Name"
           },
           "items": {
             "items": {
@@ -16522,6 +16831,18 @@
           "removed"
         ],
         "title": "Cleared",
+        "type": "object"
+      },
+      "CloseIn": {
+        "properties": {
+          "answer": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "title": "CloseIn",
         "type": "object"
       },
       "ClosingCharacter": {
@@ -26817,6 +27138,31 @@
         "title": "GameOut",
         "type": "object"
       },
+      "GameRequestsOut": {
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/RequestGameOut"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "game",
+          "over",
+          "requests"
+        ],
+        "title": "GameRequestsOut",
+        "type": "object"
+      },
       "GameRsvpsOut": {
         "properties": {
           "answers": {
@@ -27916,6 +28262,20 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandIn": {
+        "properties": {
+          "to": {
+            "format": "uuid",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "HandIn",
+        "type": "object"
+      },
       "HandleIn": {
         "properties": {
           "handle": {
@@ -27927,6 +28287,42 @@
           "handle"
         ],
         "title": "HandleIn",
+        "type": "object"
+      },
+      "HangingOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "given_on": {
+            "format": "date",
+            "title": "Given On",
+            "type": "string"
+          },
+          "held_id": {
+            "format": "uuid",
+            "title": "Held Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held_id",
+          "character_id",
+          "character_name",
+          "name",
+          "given_on"
+        ],
+        "title": "HangingOut",
         "type": "object"
       },
       "HarpyLedgerOut": {
@@ -32128,6 +32524,38 @@
         "type": "object"
       },
       "JsonValue": {},
+      "JurisdictionOut": {
+        "description": "When the PC last checked in at the troupe (MET: VTM p. 314): status is used only\non characters in the user's jurisdiction in the last 30 days.",
+        "properties": {
+          "last_check_in": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check In"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "within": {
+            "title": "Within",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "troupe_name",
+          "last_check_in",
+          "within"
+        ],
+        "title": "JurisdictionOut",
+        "type": "object"
+      },
       "JyhadCardOut": {
         "properties": {
           "can_write": {
@@ -34095,6 +34523,14 @@
             "title": "Address",
             "type": "string"
           },
+          "breaches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
+          },
           "control": {
             "enum": [
               "character",
@@ -36038,6 +36474,28 @@
           "refund"
         ],
         "title": "LossOut",
+        "type": "object"
+      },
+      "LostPatronageOut": {
+        "description": "The fleeting status hanging on this character as patron, though it no longer\nupholds it (MET: VTM p. 312): `why`, \"retired\" or \"no longer holds Prince\".",
+        "properties": {
+          "hanging": {
+            "items": {
+              "$ref": "#/components/schemas/HangingOut"
+            },
+            "title": "Hanging",
+            "type": "array"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "hanging"
+        ],
+        "title": "LostPatronageOut",
         "type": "object"
       },
       "LostPicksOut": {
@@ -41720,6 +42178,14 @@
             "title": "Name",
             "type": "string"
           },
+          "source": {
+            "enum": [
+              "page",
+              "bundle"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "uploaded_at": {
             "format": "date-time",
             "title": "Uploaded At",
@@ -41739,6 +42205,7 @@
         },
         "required": [
           "name",
+          "source",
           "uploaded_at",
           "uploaded_by",
           "expires_at"
@@ -43758,6 +44225,14 @@
               "$ref": "#/components/schemas/RetainerOut"
             },
             "title": "Retainers",
+            "type": "array"
+          },
+          "rituals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RitualKind"
+            },
+            "title": "Rituals",
             "type": "array"
           },
           "traits": {
@@ -51309,6 +51784,13 @@
             "title": "Name",
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "outcome": {
             "enum": [
               "made",
@@ -51320,6 +51802,17 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "player_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Email"
           },
           "portrait": {
             "title": "Portrait",
@@ -51398,7 +51891,9 @@
           "split",
           "traits",
           "xp",
-          "portrait"
+          "portrait",
+          "notes",
+          "player_email"
         ],
         "title": "ReportCharacterOut",
         "type": "object"
@@ -51713,6 +52208,43 @@
         "title": "RequestFields",
         "type": "object"
       },
+      "RequestGameOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "RequestGameOut",
+        "type": "object"
+      },
       "RequestIn": {
         "properties": {
           "companions": {
@@ -51738,6 +52270,168 @@
           "objective"
         ],
         "title": "RequestIn",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "claimed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "handed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "claimed",
+              "answered",
+              "closed",
+              "withdrawn",
+              "unanswered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_label": {
+            "title": "Trait Label",
+            "type": "string"
+          },
+          "use_returned": {
+            "title": "Use Returned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "game_id",
+          "character_id",
+          "character_name",
+          "asked_by",
+          "asked_at",
+          "kind",
+          "text",
+          "trait_label",
+          "use_returned",
+          "status",
+          "claimed_by",
+          "handed_by",
+          "answer",
+          "closed_at"
+        ],
+        "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestsBoard": {
+        "description": "The troupe's latest games with requests, newest first.",
+        "properties": {
+          "can_hand_on": {
+            "title": "Can Hand On",
+            "type": "boolean"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameRequestsOut"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "me": {
+            "format": "uuid",
+            "title": "Me",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffPersonOut"
+            },
+            "title": "Staff",
+            "type": "array"
+          }
+        },
+        "required": [
+          "games",
+          "can_hand_on",
+          "staff",
+          "running",
+          "me"
+        ],
+        "title": "RequestsBoard",
         "type": "object"
       },
       "RequirementCheckOut": {
@@ -53324,6 +54018,137 @@
         "title": "ReviewedOut",
         "type": "object"
       },
+      "Ritual": {
+        "properties": {
+          "at_game": {
+            "default": true,
+            "title": "At Game",
+            "type": "boolean"
+          },
+          "blood": {
+            "default": 0,
+            "title": "Blood",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "trait",
+          "level"
+        ],
+        "title": "Ritual",
+        "type": "object"
+      },
+      "RitualKind": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "rituals": {
+            "items": {
+              "$ref": "#/components/schemas/Ritual"
+            },
+            "title": "Rituals",
+            "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          }
+        },
+        "required": [
+          "name",
+          "rituals"
+        ],
+        "title": "RitualKind",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "lead_storyteller",
@@ -54591,6 +55416,101 @@
           "sects"
         ],
         "title": "SectCondition",
+        "type": "object"
+      },
+      "SectDatesIn": {
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "SectDatesIn",
+        "type": "object"
+      },
+      "SectDatesOut": {
+        "description": "When the character joined its sect, and the sect it left before and when\n(#1381): the bans that lapse with time are judged by them. None where nobody has\nsaid.",
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          }
+        },
+        "required": [
+          "joined_on",
+          "former_sect",
+          "left_on"
+        ],
+        "title": "SectDatesOut",
         "type": "object"
       },
       "SectStatusOut": {
@@ -58230,6 +59150,22 @@
         "title": "StaffMemberTwoStep",
         "type": "object"
       },
+      "StaffPersonOut": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "person",
+          "role"
+        ],
+        "title": "StaffPersonOut",
+        "type": "object"
+      },
       "StaffRole": {
         "properties": {
           "role": {
@@ -59110,6 +60046,16 @@
             "title": "Held",
             "type": "array"
           },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JurisdictionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lost": {
             "default": [],
             "items": {
@@ -59117,6 +60063,16 @@
             },
             "title": "Lost",
             "type": "array"
+          },
+          "lost_patronage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LostPatronageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "outsider_sect": {
             "anyOf": [
@@ -59150,6 +60106,24 @@
               }
             ],
             "title": "Sect"
+          },
+          "sect_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectDatesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sects",
+            "type": "array"
           },
           "setting": {
             "title": "Setting",
@@ -63811,6 +64785,17 @@
             ],
             "title": "Allowed Splats"
           },
+          "at_game_requests": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Game Requests"
+          },
           "badge_pronouns": {
             "anyOf": [
               {
@@ -64279,9 +65264,14 @@
             },
             "title": "Not Shown",
             "type": "object"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
           }
         },
         "required": [
+          "troupe_name",
           "items",
           "characters",
           "givers",
@@ -64557,6 +65547,11 @@
             ],
             "title": "Assamite Name",
             "type": "string"
+          },
+          "at_game_requests": {
+            "default": false,
+            "title": "At Game Requests",
+            "type": "boolean"
           },
           "backstory_required": {
             "default": false,
@@ -84360,6 +85355,102 @@
         ]
       }
     },
+    "/api/characters/{character_id}/requests": {
+      "get": {
+        "description": "What the character's player can ask the storytellers now, and what they asked.",
+        "operationId": "read_asks_api_characters__character_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Asks",
+        "tags": [
+          "requests"
+        ]
+      },
+      "post": {
+        "description": "Ask the storytellers at the game the character is checked in to.",
+        "operationId": "ask_api_characters__character_id__requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/characters/{character_id}/retainers": {
       "get": {
         "operationId": "read_retainers_api_characters__character_id__retainers_get",
@@ -85120,6 +86211,50 @@
         ]
       }
     },
+    "/api/characters/{character_id}/status/lost-patronage": {
+      "post": {
+        "description": "Staff confirm it: the fleeting status hanging on this character as patron, which\nit no longer upholds as it retired or lost its title, goes (MET: VTM p. 312).",
+        "operationId": "remove_lost_patronage_api_characters__character_id__status_lost_patronage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Lost Patronage",
+        "tags": [
+          "status"
+        ]
+      }
+    },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
         "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
@@ -85217,6 +86352,60 @@
           }
         },
         "summary": "Resolve Status",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/status/sect-dates": {
+      "put": {
+        "description": "Staff record when the character joined its sect, and the sect it left before and\nwhen, with a reason; the bans on having joined within the year and on a former sect\nlapse by them (MET: VTM pp. 403, 484).",
+        "operationId": "set_sect_dates_api_characters__character_id__status_sect_dates_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectDatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Sect Dates",
         "tags": [
           "status"
         ]
@@ -90532,6 +91721,178 @@
         ]
       }
     },
+    "/api/locations/{location_id}/breaches": {
+      "post": {
+        "description": "Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for\na year and a day, and the site is never an Elysium again. A public breach starts\nthe domain's 30 days to punish it.",
+        "operationId": "record_breach_api_locations__location_id__breaches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Breach",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/punished": {
+      "post": {
+        "description": "Staff say the violator was punished as the breach deserved: the domain is spared.",
+        "operationId": "breach_punished_api_locations__location_id__breaches__breach_id__punished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Punished",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/unpunished": {
+      "post": {
+        "description": "Once a public breach's 30 days run out unpunished: disgrace the domain's residents\nfor three months or six, or spare them.",
+        "operationId": "breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachUnpunishedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Unpunished",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
     "/api/locations/{location_id}/forfeit": {
       "post": {
         "description": "Confirm Insolvent \u00d72's forfeit: the controller, whose Resources are below its\nrating, gives it up (p. 128).",
@@ -94367,6 +95728,199 @@
         "summary": "Staff Tale",
         "tags": [
           "quests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/claim": {
+      "post": {
+        "operationId": "claim_api_requests__request_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/close": {
+      "post": {
+        "operationId": "close_api_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/hand": {
+      "post": {
+        "operationId": "hand_on_api_requests__request_id__hand_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hand On",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Its player takes a request back.",
+        "operationId": "withdraw_api_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw",
+        "tags": [
+          "requests"
         ]
       }
     },
@@ -112772,6 +114326,50 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/requests": {
+      "get": {
+        "description": "What players asked at the troupe's latest games, for its staff.",
+        "operationId": "read_board_api_troupes__troupe_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Board",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/retainer-rules": {
       "get": {
         "description": "Anyone signed in may read them, as they may the troupe's other house rules.",
@@ -118532,7 +120130,7 @@
         ]
       },
       "post": {
-        "description": "Keep the page, replacing any before, and start a dry run of it.",
+        "description": "Keep the page or bundle, replacing any before, and start a dry run of it.",
         "operationId": "upload_page_api_yorick_imports__troupe_id__page_post",
         "parameters": [
           {

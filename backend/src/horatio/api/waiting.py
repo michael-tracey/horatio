@@ -21,7 +21,16 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import backstories, bonds, downtimes, influence_effects, quests, responses
+from horatio import (
+    backstories,
+    bonds,
+    downtimes,
+    elysium_breaches,
+    influence_effects,
+    quests,
+    responses,
+    sect_status,
+)
 from horatio.api.responses import cycle_progress
 from horatio.api.troupes import get_troupe
 from horatio.auth.deps import CurrentUser, DbSession
@@ -329,6 +338,35 @@ def status_to_resolve(asked: Asked) -> list[WaitingLine]:
     ]
 
 
+def patronage_lost(asked: Asked) -> list[WaitingLine]:
+    """Fleeting status hanging on a patron who retired or lost the title it gave it
+    from (MET: VTM p. 312, horatio.sect_status.lost_patrons): the link opens the
+    first patron's status, where staff remove it."""
+    found = sect_status.lost_patrons(asked.db, asked.troupe)
+    return [
+        WaitingLine(
+            kind="patronage_lost",
+            label="Status hanging on a lost patron",
+            count=len(found),
+            link=f"/characters/{found[0]}/status" if found else "",
+        )
+    ]
+
+
+def breaches_unpunished(asked: Asked) -> list[WaitingLine]:
+    """Public breaches of Elysium whose 30 days have run out unpunished (MET: VTM
+    p. 386): staff disgrace the domain's residents or spare them, on the location."""
+    found = elysium_breaches.overdue(asked.db, asked.troupe)
+    return [
+        WaitingLine(
+            kind="breaches_unpunished",
+            label="Breaches of Elysium unpunished after 30 days",
+            count=len(found),
+            link=f"/troupes/{asked.troupe.id}/locations/{found[0].location_id}" if found else "",
+        )
+    ]
+
+
 # Each kind of work, with what a staff member must be allowed to do to see it.
 LINES: list[tuple[TroupeAction, Gather]] = [
     (TroupeAction.APPROVE_CHANGES, approvals),
@@ -341,6 +379,8 @@ LINES: list[tuple[TroupeAction, Gather]] = [
     (TroupeAction.MANAGE_INFLUENCE_LOG, effects_ending),
     (TroupeAction.ADJUST_ALLOWANCES, shortfalls),
     (TroupeAction.CHANGE_STATUS, status_to_resolve),
+    (TroupeAction.CHANGE_STATUS, patronage_lost),
+    (TroupeAction.MANAGE_LOCATIONS, breaches_unpunished),
 ]
 
 

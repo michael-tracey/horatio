@@ -1,0 +1,186 @@
+# Casting a ritual at a game (issue #1368): what a ritual costs, how long it takes
+# and what it is tested with, for the Rituals card on the Play View's Pools tab
+# (horatio.rituals). The rituals themselves are traits in bns_met_vampire_traits.toml
+# (category "rituals"), named "<kind>: <ritual>", with their level as their rating.
+#
+# Each [[kinds]] gives the book's rule for every ritual of a kind: the Blood it
+# costs (`blood`), the minutes of casting a level (`minutes`), and its test, the
+# caster's `attribute` + Occult against the target's `versus`. A kind with no
+# general rule leaves them out.
+#
+# A [[rituals]] entry is only for a ritual whose own text departs from its kind's
+# rule: `blood` it costs instead, `time` it takes instead (in words), or
+# `at_game = false` for one made over days or with a downtime action, which has
+# no Cast button. Each was checked against the page given.
+
+[[kinds]]
+prefix = "Thaumaturgy"
+name = "Thaumaturgy"
+blood = 1
+minutes = 5
+attribute = "Mental"
+versus = "Mental + Willpower"
+# Thaumaturgy's test pool, p. 187; rituals, p. 202 and Vol. 2, p. 162.
+page = "pp. 187, 202; Vol. 2, p. 162"
+
+[[kinds]]
+prefix = "Necromancy"
+name = "Necromancy"
+blood = 1
+minutes = 5
+attribute = "Social"
+versus = "Social + Willpower"
+# Necromancy's test pool, p. 171; rituals use it, p. 181.
+page = "pp. 171, 181"
+
+[[kinds]]
+prefix = "Abyssal"
+name = "Abyss Mysticism"
+blood = 1
+minutes = 5
+attribute = "Social"
+versus = "Social + Willpower"
+page = "Vol. 2, p. 99"
+
+[[kinds]]
+# From the V20 LARP SRD, which gives no rule for every Dark Thaumaturgy ritual:
+# each says what it takes.
+prefix = "Dark Thaumaturgy"
+name = "Dark Thaumaturgy"
+
+# --- Abyss Mysticism ------------------------------------------------------------
+
+[[rituals]]
+name = "Abyssal: Abyssal Ichor"
+at_game = false
+time = "A downtime action, for up to 5 vials"
+page = "Vol. 2, p. 100"
+
+[[rituals]]
+name = "Abyssal: Coagulated Darkness"
+at_game = false
+time = "A downtime action, then three nights in the dark"
+page = "Vol. 2, p. 101"
+
+[[rituals]]
+# A point to douse the sigil, and one to feed the Shadow Fiend.
+name = "Abyssal: Dark Hand that Feeds"
+blood = 2
+page = "Vol. 2, p. 101"
+
+[[rituals]]
+name = "Abyssal: Filaments of Catharsis"
+time = "In place of Walk the Abyss's 5 turns of chanting"
+page = "Vol. 2, p. 102"
+
+[[rituals]]
+name = "Abyssal: Oubliette"
+at_game = false
+time = "A full day soaking the crystal in shadow"
+page = "Vol. 2, p. 115"
+
+[[rituals]]
+name = "Abyssal: Whispers in the Dark"
+time = "An hour in total darkness"
+page = "Vol. 2, p. 110"
+
+# --- Necromancy -----------------------------------------------------------------
+
+[[rituals]]
+name = "Necromancy: Ghost in the System"
+time = "An evening blessing the location"
+page = "Vol. 2, p. 134"
+
+[[rituals]]
+name = "Necromancy: Hand of Glory"
+at_game = false
+time = "A fortnight in a jar, then prepared with 1 Blood"
+page = "Vol. 2, p. 144"
+
+[[rituals]]
+name = "Necromancy: Rise, Cerberus"
+at_game = false
+time = "Three nights chanting over the grave"
+page = "183"
+
+[[rituals]]
+name = "Necromancy: We Are Legion"
+blood = 3
+page = "Vol. 2, p. 147"
+
+# --- Thaumaturgy ----------------------------------------------------------------
+
+[[rituals]]
+name = "Thaumaturgy: Blade of the Eternal Thirst"
+blood = 3
+page = "Vol. 2, p. 180"
+
+[[rituals]]
+name = "Thaumaturgy: Blood Walk"
+time = "3 hours in a trance"
+page = "Vol. 2, p. 167"
+
+[[rituals]]
+name = "Thaumaturgy: Blood Wine"
+at_game = false
+time = "Thirty days, 1 Blood every five days"
+page = "Vol. 2, p. 163"
+
+[[rituals]]
+name = "Thaumaturgy: Canopic Jar (Setite)"
+time = "5 minutes"
+page = "Vol. 2, p. 167"
+
+[[rituals]]
+name = "Thaumaturgy: Deflection of Wooden Doom"
+time = "10 minutes in a circle of wood"
+page = "203"
+
+[[rituals]]
+name = "Thaumaturgy: Digital Sentry"
+time = "3 standard actions, while using a Path of Technomancy power"
+page = "Vol. 2, p. 163"
+
+[[rituals]]
+# A point to make the ink, and one to set it in the mark.
+name = "Thaumaturgy: Indelible Mark"
+blood = 2
+page = "Vol. 2, p. 172"
+
+[[rituals]]
+name = "Thaumaturgy: Mirror Walk"
+at_game = false
+time = "Three nights chanting over the mirrors, with 2 Blood"
+page = "208-209"
+
+[[rituals]]
+name = "Thaumaturgy: Mirror of Second Sight"
+at_game = false
+time = "Three nights soaking the mirror in your Blood"
+page = "207"
+
+[[rituals]]
+name = "Thaumaturgy: Recure of the Homeland"
+blood = 2
+page = "206"
+
+[[rituals]]
+name = "Thaumaturgy: Rite of Marduk Slain and Risen (Assamite)"
+time = "A 30-minute ceremony"
+page = "Vol. 2, p. 184"
+
+[[rituals]]
+name = "Thaumaturgy: Severed Hand"
+time = "An entire night"
+page = "209"
+
+[[rituals]]
+name = "Thaumaturgy: Shaft of Belated Quiescence"
+blood = 3
+time = "An entire night"
+page = "208"
+
+[[rituals]]
+name = "Thaumaturgy: Way of the Supreme (Koldun)"
+time = "4 hours of elemental ceremony"
+page = "Vol. 2, p. 185"

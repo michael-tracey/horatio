@@ -657,6 +657,14 @@ def save(
     checked_links(draft, before)
     if reason := problem(rules, draft, had, this_year()):
         raise unprocessable(reason)
+    if draft.elysium_since is not None and location is not None:
+        from horatio import elysium_breaches  # imports this module
+
+        if (breach := elysium_breaches.barred(db, location.id)) is not None:
+            raise unprocessable(
+                f"{location.name}'s Elysium was breached on {breach.happened_on.isoformat()}: it"
+                f" can never be an Elysium again ({elysium_breaches.PAGE})."
+            )
     name_taken(db, troupe, draft.name, location)
     checked_parent(db, rules, troupe, location, draft)
     roles = {

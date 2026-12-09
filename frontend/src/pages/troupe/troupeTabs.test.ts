@@ -20,10 +20,11 @@ const troupe: TroupeTabsTroupe = {
   blood_bonds: "staff",
   boons: true,
   quests_enabled: true,
+  at_game_requests: true,
 };
 
 const roles = ["lead_storyteller", "storyteller", "assistant_storyteller", "narrator", null] as const;
-const flags = ["archived", "whos_who", "nominations", "player_nominations", "court_history_players", "chronicle_players", "boons", "quests_enabled"] as const;
+const flags = ["archived", "whos_who", "nominations", "player_nominations", "court_history_players", "chronicle_players", "boons", "quests_enabled", "at_game_requests"] as const;
 
 /** Every combination of the troupe's switches, with blood bonds off and on. */
 function everyTroupe(): TroupeTabsTroupe[] {
@@ -46,15 +47,15 @@ function layout(can: ReturnType<typeof abilities>, t: TroupeTabsTroupe = troupe,
 const storytellerLayout = {
   Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "Staff"],
   Characters: ["Approvals", "Roster", "Players", "Lines and veils", "Equipment", "Shared backgrounds"],
-  "Game night": ["At game", "Scenes ↗", "Award XP"],
+  "Game night": ["At game", "Scenes ↗", "Requests", "Award XP"],
   Court: ["Titles", "Court over time", "Boons", "Bonds", "Web of obligation"],
   "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Locations", "Quests"],
   "Setting up": ["Settings", "House rules", "Specialisations", "Connectors", "Export and import"],
 };
 
 describe("troupeTabGroups (#779, #1048)", () => {
-  it("groups a lead storyteller's tabs by what staff are doing: 33 tabs in six groups", () => {
-    expect(Object.values(storytellerLayout).flat()).toHaveLength(33);
+  it("groups a lead storyteller's tabs by what staff are doing: 34 tabs in six groups", () => {
+    expect(Object.values(storytellerLayout).flat()).toHaveLength(34);
     expect(layout(abilities("lead_storyteller", false))).toEqual(storytellerLayout);
   });
 
@@ -76,10 +77,12 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(layout(abilities("assistant_storyteller", false))).toEqual(storytellerLayout);
   });
 
-  it("gives a narrator the troupe, lines and veils, and their downtime work", () => {
+  it("gives a narrator the troupe, lines and veils, players' requests at games, and their downtime work", () => {
     expect(layout(abilities("narrator", false))).toEqual({
       Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "House rules", "Staff"],
       Characters: ["Lines and veils"],
+      // Where the troupe takes requests at its games (#1371).
+      "Game night": ["Requests"],
       Court: ["Court over time"],
       "Between games": ["My work", "Fill tables", "Quests"],
     });
@@ -137,6 +140,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/troupes/t1/shared-backgrounds",
       "/troupes/t1/at-game",
       "/play/troupes/t1/scenes",
+      "/troupes/t1/requests",
       "/troupes/t1/award-xp",
       "/troupes/t1/titles",
       "/troupes/t1/court-over-time",

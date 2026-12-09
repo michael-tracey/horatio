@@ -14,3 +14,8 @@ deploy/production.env
 # Paradox's Dark Pack resources: imported per server, never shipped (dark-pack/README.md).
 dark-pack/*
 !dark-pack/README.md
+# Yorick exports (tools/export_troupe.py): bundles hold players' emails, and .env a key (#1386).
+tools/exports/
+tools/.env
+tools/yorick_export/exports/
+tools/yorick_export/.env

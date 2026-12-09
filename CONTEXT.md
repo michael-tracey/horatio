@@ -117,6 +117,10 @@ _Avoid_: Move, special attack
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
 
+**Request**:
+What a player asks the storytellers at a game from their Play View, where the troupe has it switched on: a scene, a rules question, a Contacts or Allies use (which spends one of that background's uses for the game) or something else. Only a character checked in to the game asks. Any member of staff, narrators too, claims one and answers it, or closes it with no answer; the lead storyteller can hand one to another member of staff. The answer goes in the character's log. Its player can withdraw it, getting a Contacts or Allies use back if no one had claimed it; one still open when the game ends is unanswered. Not to be confused with a quest request, asked in a downtime.
+_Avoid_: Ticket, queue item, call
+
 **Title**:
 A position a character holds in one troupe, such as Prince or Primogen. Its player chooses it from that troupe's titles of the character's sect, and the troupe's storytellers and assistant storytellers are told; they can also give and take titles, and a troupe can keep titles to them alone. Several characters may hold a title, unless the troupe holds it to one holder at a time as a house rule; then, while someone holds it, it is staff's to give. Of the titles a character holds in a troupe, at most one is active, and only that one gives status. A title means nothing outside its troupe.
 _Avoid_: Rank, office, court position
@@ -278,6 +282,10 @@ _Avoid_: Perk, tag, trait (a trait is on the sheet)
 **Equipment**:
 The items a character holds: weapons, protective gear and miscellaneous gear, each with its qualities, and Vampiric Texts. Only the character's home troupe's storytellers and assistant storytellers give it equipment, change it or take it back, and an item belongs to the character, going with it to a new home troupe. Its player gives an item to another character of the same home troupe, or discards it, and staff restore a discarded item. At a game its player equips items on the Play View (any but a Vampiric Text), within the book's limits (two hands of weapons, one piece of protective gear), and an equipped item's qualities change the test pools. A troupe can let its staff give items that expire: on a day, after a number of the holder's games, or at the end of the downtime cycle; an expired item is taken back. Every item keeps its history.
 _Avoid_: Inventory, gear (for the whole), loot
+
+**Item Card**:
+An item of equipment printed on a card, as the book has items brought to play (MET: VTM p. 515): its statistics, what its qualities and special effects do, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Printed from a character's Equipment tab, or for several characters from the troupe's Roster; never with the staff note.
+_Avoid_: Item tag, prop card
 
 **Vampiric Text**:
 A book of Kindred lore a character owns, such as the Book of Nod: an item of equipment, given by storytellers from the catalogue's texts or by a name of the troupe's own, never chosen by a player. It has no qualities, isn't equipped at a game and changes no test pool, but is passed on, discarded and restored as any item is.
@@ -584,6 +592,10 @@ _Avoid_: Elysium rules, bans (that is status)
 **Content Warning**:
 What a scheduled game may hold that could upset someone, put on the game by its running staff in a few words, as lines and veils are written (Vol. II Issue 1, pp. 148, 150). Its troupe's members read them on the game and at check-in, with a line saying they can step out of any scene and whom to tell. Staff see whose lines or veils they touch among those checked in. A new one is told before the game, privately, to each player whose line or veil it touches (the notice names neither), and once the game is on, to everyone checked in.
 _Avoid_: Trigger warning, content note (that is the troupe profile's)
+
+**Breach of Elysium**:
+Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 386). The violator gains Disgraced for a year and a day, whatever their intent, and the site is never an Elysium again: it loses its Elysium qualities, and Horatio refuses to make it one. If the Kindred public knows and no punishment comes within 30 days, staff disgrace the troupe's PCs in play for three months, or six, or spare them; Horatio shows them the clock, and does nothing unasked.
+_Avoid_: Elysium violation (in names), incident
 
 ### Quests
 

@@ -12,6 +12,7 @@ from horatio import (
     boons,
     catch_up_xp,
     closing,
+    game_requests,
     handles,
     npc_assignments,
     pictures,
@@ -148,6 +149,9 @@ class TroupeOut(BaseModel):
     # Downtime production (horatio.production): characters make items in downtime
     # through a Produce action, which staff approve.
     downtime_production: bool = False
+    # Its players can ask the storytellers at a game, from the Play View
+    # (horatio.game_requests, #1371).
+    at_game_requests: bool = False
     # The Play View's tabs its players don't see (horatio.play_tabs); with all of
     # them off, it doesn't use the Play View.
     play_tabs_off: list[play_tabs.PlayTab] = []
@@ -250,6 +254,7 @@ class TroupeChanges(BaseModel):
     court_history_players: bool | None = None
     chronicle_players: bool | None = None
     play_tabs_off: list[play_tabs.PlayTab] | None = None
+    at_game_requests: bool | None = None
 
 
 class NewLead(BaseModel):
@@ -477,6 +482,7 @@ def one_out(
         quest_requests_per_cycle=troupe.quest_requests_per_cycle,
         items_expire=troupe.items_expire,
         downtime_production=troupe.downtime_production,
+        at_game_requests=troupe.at_game_requests,
         play_tabs_off=play_tabs.tabs_off(troupe.play_tabs_off),
         backstory_required=troupe.backstory_required,
         player_nominations=troupe.player_nominations,
@@ -752,6 +758,9 @@ def change_troupe(
                 troupe_id=troupe.id,
                 who="players and staff" if body.chronicle_players else "staff only",
             )
+    if body.at_game_requests is not None:
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)
+        game_requests.set_on(db, user, troupe, body.at_game_requests)
     if body.play_tabs_off is not None:
         require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)
         play_tabs.set_tabs_off(db, user, troupe, body.play_tabs_off)

@@ -226,6 +226,11 @@ class PrintedCharacter:
     # The in-clan disciplines its notes name, as written ("Animalism", "Thaumaturgy:
     # Path of Corruption"), the clan's own among them.
     in_clan: list[str] = field(default_factory=list[str])
+    # Read from Yorick's database instead (horatio.yorick_bundle, #1386): each trait's
+    # free dots as Yorick holds them, by where on the sheet it comes from ("Skills:
+    # Brawl x3", "Physical: Strength Dexterity"), one for each trait made from it, in
+    # order. None for a printout, which doesn't say: its free dots are fitted instead.
+    free: dict[str, list[int]] | None = None
 
 
 def legacy_hash(name: str, occurrence: int = 1) -> str:

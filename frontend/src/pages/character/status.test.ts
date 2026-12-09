@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DerivedOut, EndingOut, PatronChoiceOut } from "../../api/types";
-import { capText, derivedLines, endingText, findPatrons, outsiderText, patronLabel, sourceText, suppressedText, takenText } from "./status";
+import { capText, datedBanText, derivedLines, endingText, findPatrons, jurisdictionText, outsiderText, patronLabel, sectDatesText, sourceText, suppressedText, takenText } from "./status";
 
 const day = (d: string) => `day ${d}`;
 const ending = (over: Partial<EndingOut>): EndingOut => ({
@@ -123,5 +123,30 @@ describe("patrons", () => {
     expect(findPatrons(all, "prince").map((p) => p.name)).toEqual(["Ava Prince", "Elena Varga"]);
     expect(findPatrons(all, "tom").map((p) => p.name)).toEqual(["Tomas Reyes"]);
     expect(findPatrons(all, "")).toHaveLength(3);
+  });
+});
+
+describe("jurisdictionText (#1381)", () => {
+  const j = { troupe_name: "Lords of the Night", last_check_in: "2026-10-01", within: false };
+  it("warns of a character not checked in for 30 days, never refusing", () => {
+    expect(jurisdictionText("Agnes", j, day)).toBe(
+      "Agnes last checked in at Lords of the Night on day 2026-10-01. Status is used only on characters in the user's jurisdiction in the last 30 days (MET: VTM p. 314): be sure Agnes was.",
+    );
+    expect(jurisdictionText("Agnes", { ...j, last_check_in: null }, day)).toMatch(/^Agnes has never checked in at Lords of the Night\./);
+  });
+  it("says nothing within the 30 days, or with no record", () => {
+    expect(jurisdictionText("Agnes", { ...j, within: true }, day)).toBeNull();
+    expect(jurisdictionText("Agnes", null, day)).toBeNull();
+  });
+});
+
+describe("sectDatesText and datedBanText (#1381)", () => {
+  it("puts the dates in a line", () => {
+    expect(sectDatesText({ joined_on: "2026-03-03", former_sect: "Sabbat", left_on: "2026-02-01" }, day)).toBe("Joined day 2026-03-03 · before that Sabbat, left day 2026-02-01");
+    expect(sectDatesText({ joined_on: null, former_sect: null, left_on: null }, day)).toBeNull();
+  });
+  it("says when a ban lapses", () => {
+    expect(datedBanText("Agnes", { by_sheet: true, lapses_on: "2027-03-03" }, day)).toBe("It applies by Agnes's sect dates, until day 2027-03-03: then it lapses by itself.");
+    expect(datedBanText("Agnes", { by_sheet: false, lapses_on: null }, day)).toBe("It does not apply: Agnes's sect dates say so.");
   });
 });

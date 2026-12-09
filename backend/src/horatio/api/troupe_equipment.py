@@ -217,6 +217,8 @@ class EquipmentGiverOut(BaseModel):
 
 
 class TroupeEquipmentOut(BaseModel):
+    # The troupe's name, for item cards printed from its roster (#1377).
+    troupe_name: str
     items: list[EquipmentItemOut]
     # The troupe's active home characters, PCs and NPCs, by name.
     characters: list[EquipmentHolderOut]
@@ -239,8 +241,10 @@ class EquipmentReceiverOut(BaseModel):
 
 class CharacterEquipmentOut(BaseModel):
     items: list[EquipmentItemOut]
-    # Its home troupe, which gives it equipment; None if it has none.
+    # Its home troupe, which gives it equipment; None if it has none. Its name goes on
+    # the character's printed item cards (#1377).
     home_troupe_id: uuid.UUID | None
+    home_troupe_name: str | None = None
     # The reader is staff of that troupe, who give it equipment.
     can_give: bool
     # The reader gives its items to another character, or discards them: its player
@@ -600,6 +604,7 @@ def troupe_equipment(
         sort=sort,
     )
     return TroupeEquipmentOut(
+        troupe_name=troupe.name,
         items=[reader.item(item, character) for item, character in found if item.status in asked],
         characters=[
             EquipmentHolderOut(
@@ -859,6 +864,7 @@ def character_equipment(
     return CharacterEquipmentOut(
         items=[reader.item(item, character) for item in equipment.items_of(db, character)],
         home_troupe_id=home,
+        home_troupe_name=reader.troupe(home).name if home is not None else None,
         can_give=manages,
         can_pass=can_pass,
         receivers=[

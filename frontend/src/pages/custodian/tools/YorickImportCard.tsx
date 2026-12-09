@@ -19,7 +19,8 @@ export function YorickImportCard() {
   return (
     <Card title="Import from Yorick">
       <p className="mb-3 text-sm text-mist">
-        Bring a troupe's characters across from Yorick as sheeted NPCs of the troupe, from its <strong className="text-parchment">Print Characters</strong> page.{" "}
+        Bring a troupe's characters across from Yorick as sheeted NPCs of the troupe, from its <strong className="text-parchment">Print Characters</strong> page
+        or a bundle exported from Yorick's database.{" "}
         <Link to={manualLink("custodian", "importing-characters-from-yorick")} className="text-gold hover:underline">
           How it works
         </Link>

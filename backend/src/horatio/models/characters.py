@@ -38,6 +38,13 @@ class Character(Imported, Record):
     # active | retired. Accepted once a troupe accepts it as home (home_troupe_id).
     status: Mapped[str] = mapped_column(default="active", server_default="active")
     home_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"), index=True)
+    # When it joined its sect, and the sect it was in before with the day it left
+    # (horatio.sect_status, #1381): the bans on having joined within the year and on a
+    # former sect within ten years (MET: VTM pp. 403, 484) lapse by them. Staff set
+    # them; changing sect after creation sets them. None where nobody has said.
+    sect_joined_on: Mapped[date | None] = mapped_column(Date)
+    former_sect: Mapped[str | None]
+    former_sect_left_on: Mapped[date | None] = mapped_column(Date)
     # Until a home troupe accepts it, the troupe it is built for: its rules (house
     # rules, specialisation lists) apply. None builds by the plain rule set.
     building_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"))

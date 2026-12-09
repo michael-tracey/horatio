@@ -31,6 +31,7 @@ import { PlayersTab } from "./PlayersTab";
 import { QuestsTab } from "./QuestsTab";
 import { JoinTroupe, PlayHere } from "./PlayHere";
 import { PlayTab } from "./PlayTab";
+import { RequestsTab } from "./RequestsTab";
 import { abilities, roleLabel } from "./roles";
 import { RosterPage } from "./RosterTab";
 import { ASSIGNED_SHOWS, ROSTER_LEVELS, rosterLink, seesRoster, SHOWS, type Show } from "./roster";
@@ -230,6 +231,7 @@ export function TroupePage() {
           />
         )}
         {can.running && <Route path="award-xp" element={<XpAwardsTab troupeId={t.id} />} />}
+        {can.staff && t.at_game_requests && <Route path="requests" element={<RequestsTab troupeId={t.id} />} />}
         {can.running && <Route path="games/:gameId" element={<GameNightPage troupeId={t.id} />} />}
         {can.running && <Route path="titles" element={<TitlesTab troupeId={t.id} />} />}
         {(can.running || (t.whos_who && t.court_history_players)) && (
