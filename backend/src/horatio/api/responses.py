@@ -289,7 +289,8 @@ class WorkItemOut(BaseModel):
     influence_blocks: list[BlockWarningOut] = []
     # A Quest action's quest.
     quest: QuestActionOut | None = None
-    # A Produce action's recipe, worked out, and staff's decision (horatio.production).
+    # A Produce action's recipe, worked out from the sheet, and staff's decision
+    # (horatio.production): only for those who give equipment, never a narrator.
     production: ProductionOut | None = None
     # Who it is aimed at, and the Cancels and Observes paired with it: for
     # storytellers and assistant storytellers, never narrators.
@@ -656,7 +657,8 @@ def item_out(
         influence_entry=entry_ref(db, item.response),
         influence_blocks=block_warnings(db, item),
         quest=quest_action_out(db, item),
-        production=production_out(db, item),
+        # Worked out from the character's sheet, so only for those who decide it.
+        production=production_out(db, item) if gives else None,
         aim=aim_out(db, item) if running else None,
         countered_by=[pair_out(i) for i in targets.countered_by(db, item)] if running else [],
         keyword=place.label,

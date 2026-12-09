@@ -281,6 +281,14 @@ def test_only_storytellers_decide_and_only_while_it_is_on(troupe: Troupe) -> Non
         f"/responses/{item['id']}/production", json={"decision": "approved"}
     )
     assert narrator.status_code in (403, 404)
+    # A narrator answering it sees nothing worked out from the sheet.
+    ok(
+        troupe.storyteller.client.put(
+            f"/responses/{item['id']}/assignment", json={"user_id": troupe.narrator.id}
+        )
+    )
+    seen = ok(troupe.narrator.client.get(f"/responses/{item['id']}"))
+    assert seen["production"] is None
     production_on(troupe, False)
     assert decide(troupe, item["id"], decision="approved").status_code == 409
     gone = ok(troupe.storyteller.client.get(f"/responses/{item['id']}"))
