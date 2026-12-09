@@ -591,6 +591,12 @@ Where the book allows a use only so often ("once a turn"), the button says so. T
 
 The **Equipment** tab shows what the character carries, weapons first, each with what its qualities do in play. You can give an item to another character or discard it from here; it's listed under what was given or discarded this game, with **Undo**.
 
+### Asking the storytellers
+
+> **If your troupe uses this:** while your character is checked in to a game, the Play View's **Tracker** tab has **Ask the storytellers**. Choose **Ask…**, pick what you need (a scene, a rules question, Contacts, Allies or something else), say what in a line, and choose **Ask the storytellers**.
+
+Asking through **Contacts** or **Allies** names which of them, and spends one of their uses for the game. Each request shows where it stands: waiting, which storyteller has it, and their answer, which also goes in your character's log. **Withdraw** takes a request back; a Contacts or Allies use comes back if no one had taken it yet. Anything still open when the game ends goes unanswered.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

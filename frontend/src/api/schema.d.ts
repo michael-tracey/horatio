@@ -5048,6 +5048,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Asks
+         * @description What the character's player can ask the storytellers now, and what they asked.
+         */
+        get: operations["read_asks_api_characters__character_id__requests_get"];
+        put?: never;
+        /**
+         * Ask
+         * @description Ask the storytellers at the game the character is checked in to.
+         */
+        post: operations["ask_api_characters__character_id__requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/retainers": {
         parameters: {
             query?: never;
@@ -8639,6 +8663,77 @@ export interface paths {
          */
         put: operations["staff_tale_api_quests__quest_id__tale_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_api_requests__request_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_requests__request_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/hand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand On */
+        post: operations["hand_on_api_requests__request_id__hand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description Its player takes a request back.
+         */
+        post: operations["withdraw_api_requests__request_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14333,6 +14428,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Board
+         * @description What players asked at the troupe's latest games, for its staff.
+         */
+        get: operations["read_board_api_troupes__troupe_id__requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/retainer-rules": {
         parameters: {
             query?: never;
@@ -17069,6 +17184,58 @@ export interface components {
             reason: string | null;
             /** Unsettled */
             unsettled: boolean;
+        };
+        /** AskIn */
+        AskIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Trait Key
+             * @default
+             */
+            trait_key: string;
+        };
+        /** AskOptionOut */
+        AskOptionOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /** Label */
+            label: string;
+            /** Left */
+            left: number;
+        };
+        /**
+         * AskState
+         * @description What the Play View shows of asking the storytellers. `on` is false, with nothing
+         *     else, while none of the character's troupes takes requests at its games.
+         */
+        AskState: {
+            game?: components["schemas"]["RequestGameOut"] | null;
+            /** On */
+            on: boolean;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["AskOptionOut"][];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["RequestOut"][];
         };
         /** AskableQualityOut */
         AskableQualityOut: {
@@ -22707,6 +22874,14 @@ export interface components {
             /** Removed */
             removed: number;
         };
+        /** CloseIn */
+        CloseIn: {
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+        };
         /** ClosingCharacter */
         ClosingCharacter: {
             /**
@@ -26670,6 +26845,14 @@ export interface components {
             /** Taps */
             taps: number;
         };
+        /** GameRequestsOut */
+        GameRequestsOut: {
+            game: components["schemas"]["RequestGameOut"];
+            /** Over */
+            over: boolean;
+            /** Requests */
+            requests: components["schemas"]["RequestOut"][];
+        };
         /** GameRsvpsOut */
         GameRsvpsOut: {
             /** Answers */
@@ -27097,6 +27280,14 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HandIn */
+        HandIn: {
+            /**
+             * To
+             * Format: uuid
+             */
+            to: string;
         };
         /** HandleIn */
         HandleIn: {
@@ -36548,6 +36739,31 @@ export interface components {
              */
             victory: string;
         };
+        /** RequestGameOut */
+        RequestGameOut: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+        };
         /** RequestIn */
         RequestIn: {
             /**
@@ -36562,6 +36778,73 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Answer */
+            answer: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            asked_by: components["schemas"]["ProfilePerson"];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            claimed_by: components["schemas"]["ProfilePerson"] | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            handed_by: components["schemas"]["ProfilePerson"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "claimed" | "answered" | "closed" | "withdrawn" | "unanswered";
+            /** Text */
+            text: string;
+            /** Trait Label */
+            trait_label: string;
+            /** Use Returned */
+            use_returned: boolean;
+        };
+        /**
+         * RequestsBoard
+         * @description The troupe's latest games with requests, newest first.
+         */
+        RequestsBoard: {
+            /** Can Hand On */
+            can_hand_on: boolean;
+            /** Games */
+            games: components["schemas"]["GameRequestsOut"][];
+            /**
+             * Me
+             * Format: uuid
+             */
+            me: string;
+            /** Running */
+            running: boolean;
+            /** Staff */
+            staff: components["schemas"]["StaffPersonOut"][];
         };
         /** RequirementCheckOut */
         RequirementCheckOut: {
@@ -39037,6 +39320,11 @@ export interface components {
              */
             user_id: string;
         };
+        /** StaffPersonOut */
+        StaffPersonOut: {
+            person: components["schemas"]["ProfilePerson"];
+            role: components["schemas"]["Role"];
+        };
         /** StaffRole */
         StaffRole: {
             role: components["schemas"]["Role"];
@@ -41262,6 +41550,8 @@ export interface components {
             allowed_sects?: string[] | null;
             /** Allowed Splats */
             allowed_splats?: string[] | null;
+            /** At Game Requests */
+            at_game_requests?: boolean | null;
             /** Badge Pronouns */
             badge_pronouns?: boolean | null;
             /** Badge Status */
@@ -41456,6 +41746,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * At Game Requests
+             * @default false
+             */
+            at_game_requests: boolean;
             /**
              * Backstory Required
              * @default false
@@ -53025,6 +53320,72 @@ export interface operations {
             };
         };
     };
+    read_asks_api_characters__character_id__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_characters__character_id__requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_retainers_api_characters__character_id__retainers_get: {
         parameters: {
             query?: never;
@@ -59757,6 +60118,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    claim_api_requests__request_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_api_requests__request_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_on_api_requests__request_id__hand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
                 };
             };
             /** @description Validation Error */
@@ -70874,6 +71367,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_board_api_troupes__troupe_id__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
                 };
             };
             /** @description Validation Error */

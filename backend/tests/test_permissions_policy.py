@@ -10,6 +10,8 @@ LEAD_ONLY = {
     TroupeAction.ARCHIVE,
     # Another storyteller's scene; each storyteller changes their own (issue #231).
     TroupeAction.CHANGE_ANY_SCENE,
+    # Handing a player's request at a game to another member of staff (#1371).
+    TroupeAction.HAND_ON_REQUESTS,
 }
 STORYTELLERS_ONLY = {
     TroupeAction.MANAGE_STAFF,
@@ -30,6 +32,8 @@ NARRATOR_CAN = {
     TroupeAction.PROPOSE_NEWS,
     # Writing for the site-wide blog, which the custodian publishes (#1156).
     TroupeAction.WRITE_BLOG,
+    # Claiming and answering what players ask at a game (#1371).
+    TroupeAction.ANSWER_REQUESTS,
 }
 
 

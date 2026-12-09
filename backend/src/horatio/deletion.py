@@ -6,8 +6,8 @@ then records one last entry in every troupe the character was ever in (or one
 outside them, for a character never in a troupe), and removes the character and
 everything that is only about it: its sheet, XP, approvals, diableries,
 equipment, backstory, its downtime submissions and their responses, the
-scheduled games it checked in to, and its games on the Play View with their
-taps, counters, modifiers and derangements.
+scheduled games it checked in to and what it asked the storytellers there, and
+its games on the Play View with their taps, counters, modifiers and derangements.
 The troupe logs keep their entries, with the character's name.
 """
 
@@ -43,6 +43,7 @@ from horatio.models import (
     FeedingAdjustment,
     FeedingCard,
     GameAttendance,
+    GameRequest,
     GameXpAward,
     HomeTroupeChange,
     Location,
@@ -188,6 +189,7 @@ def delete_character(db: Session, player: User, character: Character) -> None:
     )
     # The scheduled games it checked in to, then its games on the Play View, with
     # their taps, and what the player kept there.
+    db.execute(delete(GameRequest).where(GameRequest.character_id == cid))
     db.execute(delete(GameAttendance).where(GameAttendance.character_id == cid))
     # Its effects that last until undone go with it; one it used on another character
     # stays on that character, with its name (horatio.play_effects).
