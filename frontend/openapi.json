@@ -1784,6 +1784,113 @@
         "title": "ArchivedTroupeOut",
         "type": "object"
       },
+      "AskIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_key": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Trait Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "AskOptionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "left"
+        ],
+        "title": "AskOptionOut",
+        "type": "object"
+      },
+      "AskState": {
+        "description": "What the Play View shows of asking the storytellers. `on` is false, with nothing\nelse, while none of the character's troupes takes requests at its games.",
+        "properties": {
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestGameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AskOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AskState",
+        "type": "object"
+      },
       "AskableQualityOut": {
         "properties": {
           "detail": {
@@ -16292,6 +16399,18 @@
         "title": "Cleared",
         "type": "object"
       },
+      "CloseIn": {
+        "properties": {
+          "answer": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "title": "CloseIn",
+        "type": "object"
+      },
       "ClosingCharacter": {
         "properties": {
           "character_id": {
@@ -25888,6 +26007,31 @@
         "title": "GameOut",
         "type": "object"
       },
+      "GameRequestsOut": {
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/RequestGameOut"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "game",
+          "over",
+          "requests"
+        ],
+        "title": "GameRequestsOut",
+        "type": "object"
+      },
       "GameRsvpsOut": {
         "properties": {
           "answers": {
@@ -26857,6 +27001,20 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HandIn": {
+        "properties": {
+          "to": {
+            "format": "uuid",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "HandIn",
         "type": "object"
       },
       "HandleIn": {
@@ -49536,6 +49694,43 @@
         "title": "RequestFields",
         "type": "object"
       },
+      "RequestGameOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "RequestGameOut",
+        "type": "object"
+      },
       "RequestIn": {
         "properties": {
           "companions": {
@@ -49561,6 +49756,168 @@
           "objective"
         ],
         "title": "RequestIn",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "claimed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "handed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "claimed",
+              "answered",
+              "closed",
+              "withdrawn",
+              "unanswered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_label": {
+            "title": "Trait Label",
+            "type": "string"
+          },
+          "use_returned": {
+            "title": "Use Returned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "game_id",
+          "character_id",
+          "character_name",
+          "asked_by",
+          "asked_at",
+          "kind",
+          "text",
+          "trait_label",
+          "use_returned",
+          "status",
+          "claimed_by",
+          "handed_by",
+          "answer",
+          "closed_at"
+        ],
+        "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestsBoard": {
+        "description": "The troupe's latest games with requests, newest first.",
+        "properties": {
+          "can_hand_on": {
+            "title": "Can Hand On",
+            "type": "boolean"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameRequestsOut"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "me": {
+            "format": "uuid",
+            "title": "Me",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffPersonOut"
+            },
+            "title": "Staff",
+            "type": "array"
+          }
+        },
+        "required": [
+          "games",
+          "can_hand_on",
+          "staff",
+          "running",
+          "me"
+        ],
+        "title": "RequestsBoard",
         "type": "object"
       },
       "RequirementCheckOut": {
@@ -55997,6 +56354,22 @@
         "title": "StaffMemberTwoStep",
         "type": "object"
       },
+      "StaffPersonOut": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "person",
+          "role"
+        ],
+        "title": "StaffPersonOut",
+        "type": "object"
+      },
       "StaffRole": {
         "properties": {
           "role": {
@@ -61549,6 +61922,17 @@
             ],
             "title": "Allowed Splats"
           },
+          "at_game_requests": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Game Requests"
+          },
           "badge_pronouns": {
             "anyOf": [
               {
@@ -62295,6 +62679,11 @@
             ],
             "title": "Assamite Name",
             "type": "string"
+          },
+          "at_game_requests": {
+            "default": false,
+            "title": "At Game Requests",
+            "type": "boolean"
           },
           "backstory_required": {
             "default": false,
@@ -81379,6 +81768,102 @@
         ]
       }
     },
+    "/api/characters/{character_id}/requests": {
+      "get": {
+        "description": "What the character's player can ask the storytellers now, and what they asked.",
+        "operationId": "read_asks_api_characters__character_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Asks",
+        "tags": [
+          "requests"
+        ]
+      },
+      "post": {
+        "description": "Ask the storytellers at the game the character is checked in to.",
+        "operationId": "ask_api_characters__character_id__requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/characters/{character_id}/retainers": {
       "get": {
         "operationId": "read_retainers_api_characters__character_id__retainers_get",
@@ -91322,6 +91807,199 @@
         "summary": "Staff Tale",
         "tags": [
           "quests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/claim": {
+      "post": {
+        "operationId": "claim_api_requests__request_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/close": {
+      "post": {
+        "operationId": "close_api_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/hand": {
+      "post": {
+        "operationId": "hand_on_api_requests__request_id__hand_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hand On",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Its player takes a request back.",
+        "operationId": "withdraw_api_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw",
+        "tags": [
+          "requests"
         ]
       }
     },
@@ -109136,6 +109814,50 @@
         "summary": "Reopen Troupe",
         "tags": [
           "troupes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/requests": {
+      "get": {
+        "description": "What players asked at the troupe's latest games, for its staff.",
+        "operationId": "read_board_api_troupes__troupe_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Board",
+        "tags": [
+          "requests"
         ]
       }
     },

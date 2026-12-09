@@ -1112,6 +1112,10 @@ MESSAGES: dict[str, str] = {
     "yorick_import.decided": "{actor} chose what to do with {name}, imported from Yorick under a"
     " name already here: {choice}.",
     "play.reset": "{actor} reset {character} for the next game (game {game} kept).",
+    "play.request_answered": "{actor} answered {character}'s request at the game ({what}):"
+    " “{question}” — {answer}",
+    "play.request_closed": "{actor} closed {character}'s request at the game ({what}) with no"
+    " answer: “{question}”.",
     "play.effect_started": "{actor} used {power} on {character}, kept until undone.",
     "play.effect_ended": "{actor} ended {power} on {character} ({how}).",
     "play.effect_acknowledged": "{actor} acknowledged {power} on {character}.",
@@ -1181,6 +1185,8 @@ MESSAGES: dict[str, str] = {
     "location.out_of_code": "{said}",
     "house.location_option": "{actor} switched the location house option {option} {setting}.",
     "house.items_expire": "{actor} switched Items can expire {setting}.",
+    "house.at_game_requests": "{actor} switched Players can ask the storytellers at game"
+    " {setting}.",
     "house.player_nominations": "{actor} switched Player Nominations {setting}.",
     "nomination.removed": '{actor} removed a Player Nomination from {cycle}{because}: "{text}"',
     "nomination.restored": '{actor} put back a Player Nomination in {cycle}: "{text}"',

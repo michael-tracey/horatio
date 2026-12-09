@@ -110,6 +110,8 @@ class TroupeAction(StrEnum):
     WRITE_SETTING = "write_setting"
     WRITE_BLOG = "write_blog"
     READ_SETTINGS = "read_settings"
+    ANSWER_REQUESTS = "answer_requests"
+    HAND_ON_REQUESTS = "hand_on_requests"
 
 
 _LEAD = {Role.LEAD_STORYTELLER}
@@ -208,6 +210,13 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # Settings and House rules tabs. The custodian reads them without custodian access
     # (`CUSTODIAN_UPKEEP`): its players read the most of them in its ruleset anyway.
     TroupeAction.READ_SETTINGS: frozenset(_RUNNING),
+    # Reading what players ask the storytellers at a game, claiming a request and
+    # answering it, where the troupe has it on (horatio.game_requests): every member of
+    # staff at the game, narrators too.
+    TroupeAction.ANSWER_REQUESTS: frozenset(_ALL_STAFF),
+    # Handing a player's request to another member of staff, such as a narrator: the
+    # lead assigns the night's work, as the book's request form does (core p. 331).
+    TroupeAction.HAND_ON_REQUESTS: frozenset(_LEAD),
 }
 
 # What the custodian may do in any troupe that isn't archived without custodian access

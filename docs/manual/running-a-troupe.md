@@ -1428,6 +1428,20 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 
 **Game night › At game** shows each character's Blood, Willpower and health as their Play View has them, with their player's lines and veils. Open a character to tap for them, run an NPC, or read what they spent and why. How the Play View works is in [Players](players.md#at-game). A character with a power that lasts until undone (Heart of Darkness's removed heart) shows it under **Kept until undone**; it stays on through Reset. Open the character's Play View to turn it off as they would.
 
+### Players' requests at a game
+
+> **If your troupe uses this:** with **Players can ask the storytellers at game** on (in **At game**'s Settings, under **Asking the storytellers**; off until you switch it on), a player checked in to a game asks from their Play View instead of waiting in line to catch you, as the book's request form does (MET: VTM p. 331). With it off, none of this shows.
+
+A player asks for **a scene**, **a rules question**, **Contacts**, **Allies** or **something else**, with a line saying what. A Contacts ask names which of their Contacts, and an Allies ask which group: either spends one of that background's uses for the game, as tapping it on the Play View does.
+
+**Game night › Requests** lists what was asked at the troupe's latest games, oldest first, for every member of staff, narrators too:
+
+- **Claim** one, so the others see it's yours. The lead can **Hand on** a request to anyone on the staff, such as a narrator.
+- Write the **Answer** and choose **Answer**, or **Close with no answer**. The player reads it on their Play View, and it goes in the character's log, for writing the next downtime. Whoever claimed it answers it; storytellers and assistant storytellers can answer any.
+- A Contacts ask has a link to the influence log, to look up an influence action.
+
+A player can withdraw a request while it's open. A Contacts or Allies use comes back if no one had claimed it yet. A request still open when the game ends is **Unanswered**, and stays there to read.
+
 ### Scenes
 
 **Game night › Scenes** (or **Open the scenes** on the At game tab) puts several characters on one page, side by side, to run a scene: tap Blood, Willpower, health and Beast traits for each, with Undo and the log. Each card shows its initiative, its best attacks and its defences at a glance, with **Pools** and **Powers** to open. **Sort by initiative** puts the cards in turn order: highest first, a tie going to the higher Mental, then Physical, then Social (MET: VTM p. 276). This device remembers the choice.

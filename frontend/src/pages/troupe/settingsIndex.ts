@@ -1,7 +1,12 @@
 import type { TroupeOut } from "../../api/types";
 import { BOND_PAGE } from "../../bonds";
 import { BOON_PAGE } from "../../boons";
-import { features, SETTINGS_HASH, type FeatureKey, type TroupeSettingsPart } from "./features";
+import {
+  features,
+  SETTINGS_HASH,
+  type FeatureKey,
+  type TroupeSettingsPart,
+} from "./features";
 import type { abilities } from "./roles";
 import { troupeTabGroups } from "./troupeTabs";
 
@@ -14,7 +19,10 @@ import { troupeTabGroups } from "./troupeTabs";
  */
 
 /** The parts of Settings after the Features list, in order (#908): getting ready first, as a new troupe does (#1048). */
-export const TROUPE_SETTINGS_PARTS: { part: TroupeSettingsPart; label: string }[] = [
+export const TROUPE_SETTINGS_PARTS: {
+  part: TroupeSettingsPart;
+  label: string;
+}[] = [
   { part: "getting-ready", label: "Getting ready" },
   { part: "setting", label: "The setting" },
   { part: "joining", label: "Who may join" },
@@ -69,7 +77,13 @@ export type CardSetting = {
   shown?: (t: TroupeOut) => boolean;
 };
 
-const card = (key: string, title: string, about: string, place: CardPlace, shown?: (t: TroupeOut) => boolean): CardSetting => ({
+const card = (
+  key: string,
+  title: string,
+  about: string,
+  place: CardPlace,
+  shown?: (t: TroupeOut) => boolean,
+): CardSetting => ({
   title,
   about,
   in: place,
@@ -95,11 +109,26 @@ export const SETTINGS = {
     "Every member reads the whole document on the Setting tab, with the parts built from the troupe's settings: its sects, clan rarities, costs and mechanics. A character built to the troupe's rules shows its themes, moods and teaser as it is made.",
     "setting",
   ),
-  titleTeaser: card("titleTeaser", "Title and teaser", "The chronicle's name, and the chronicle as its characters know it.", "setting"),
-  scope: card("scope", "Scope", "Where the chronicle is, and how far its characters reach (MET: VTM pp. 329–330).", "setting"),
+  titleTeaser: card(
+    "titleTeaser",
+    "Title and teaser",
+    "The chronicle's name, and the chronicle as its characters know it.",
+    "setting",
+  ),
+  scope: card(
+    "scope",
+    "Scope",
+    "Where the chronicle is, and how far its characters reach (MET: VTM pp. 329–330).",
+    "setting",
+  ),
   themes: card("themes", "Themes", "", "setting"),
   moods: card("moods", "Moods", "", "setting"),
-  storytellerNotes: card("storytellerNotes", "Storyteller notes", "", "setting"),
+  storytellerNotes: card(
+    "storytellerNotes",
+    "Storyteller notes",
+    "",
+    "setting",
+  ),
 
   splats: card(
     "splats",
@@ -107,7 +136,12 @@ export const SETTINGS = {
     "Which splats player characters may be. Tick at least one: new characters built for the troupe, and those joining it, must be one of these. NPCs are not limited.",
     "joining",
   ),
-  sects: card("sects", "Sects", "Which sects player characters may join from. Leave all unticked to take any sect. NPCs are not limited.", "joining"),
+  sects: card(
+    "sects",
+    "Sects",
+    "Which sects player characters may join from. Leave all unticked to take any sect. NPCs are not limited.",
+    "joining",
+  ),
 
   experience: card(
     "experience",
@@ -159,7 +193,12 @@ export const SETTINGS = {
     "status",
   ),
 
-  startingBlood: card("startingBlood", "Blood at the start of a game", "What resetting a character's Play View for the next game puts their blood back to.", "blood"),
+  startingBlood: card(
+    "startingBlood",
+    "Blood at the start of a game",
+    "What resetting a character's Play View for the next game puts their blood back to.",
+    "blood",
+  ),
   diablerie: card(
     "diablerie",
     "Diablerie and Lesser Generation",
@@ -206,7 +245,12 @@ export const SETTINGS = {
     "time-zone",
   ),
 
-  whosWho: card("whosWho", "Who's Who", "The troupe’s players and staff see its characters there. It shows no sect status unless you add negative status.", "whos_who"),
+  whosWho: card(
+    "whosWho",
+    "Who's Who",
+    "The troupe’s players and staff see its characters there. It shows no sect status unless you add negative status.",
+    "whos_who",
+  ),
 
   playTabs: card(
     "playTabs",
@@ -220,7 +264,18 @@ export const SETTINGS = {
     "A character with more than one source of abiding status, such as a title and its social age, carries only one into a game (MET: VTM p. 311).",
     "play_view",
   ),
-  badges: card("badges", "Badges", "What the troupe's game badges print. There is always room for stickers.", "play_view"),
+  askStorytellers: card(
+    "askStorytellers",
+    "Asking the storytellers",
+    "Players checked in to a game ask from their Play View for a scene, a rules question, a Contacts or Allies use or something else, and staff answer in turn under Game night › Requests: the book's request form (MET: VTM p. 331).",
+    "play_view",
+  ),
+  badges: card(
+    "badges",
+    "Badges",
+    "What the troupe's game badges print. There is always room for stickers.",
+    "play_view",
+  ),
   throwPictures: card(
     "throwPictures",
     "Throw pictures",
@@ -254,7 +309,12 @@ export const SETTINGS = {
     "A character controls up to five locations, and one more for each dot of Retainers. Havens don't count, nor a conglomerate whose every subsidiary they control.",
     "locations",
   ),
-  ownQualities: card("ownQualities", "The troupe's qualities", "Location qualities of the troupe's own, marked ★, with what a quest for one should ask for.", "locations"),
+  ownQualities: card(
+    "ownQualities",
+    "The troupe's qualities",
+    "Location qualities of the troupe's own, marked ★, with what a quest for one should ask for.",
+    "locations",
+  ),
   qualityCatalogue: card(
     "qualityCatalogue",
     "The catalogue",
@@ -282,7 +342,12 @@ export const SETTINGS = {
     "Each character has one backstory, in Markdown, which only its player and this troupe's storytellers and assistant storytellers read. They read it as part of accepting the character, and can send it back with feedback.",
     "approvals",
   ),
-  backstoryQuestions: card("backstoryQuestions", "Questions", "The troupe's own backstory questions, in sets, for players who answer them.", "approvals"),
+  backstoryQuestions: card(
+    "backstoryQuestions",
+    "Questions",
+    "The troupe's own backstory questions, in sets, for players who answer them.",
+    "approvals",
+  ),
   teacherRules: card(
     "teacherRules",
     "Teachers",
@@ -298,21 +363,34 @@ export const SETTINGS = {
 } satisfies Record<string, CardSetting>;
 
 /** The id of a feature's row on the Features list, where it is switched on and off. */
-export const switchAnchor = (key: FeatureKey) => `switch-${key.replace(/_/g, "-")}`;
+export const switchAnchor = (key: FeatureKey) =>
+  `switch-${key.replace(/_/g, "-")}`;
 
 /** What a Setting up tab, or a part of Settings, holds that its name doesn't say, for finding it by those words. */
 const TAB_WORDS: Record<string, string> = {
-  "Getting ready": "Setting up a new troupe, step by step, and whether the steps show on the Overview.",
-  Specialisations: "The troupe's own lists of specialisations: the areas its Influences cover, the notable people Contacts can be.",
-  Connectors: "How downtime results reach players: Discord, its channels, and email.",
-  "Export and import": "Share the troupe's house rules, costs, wording and the rest of its settings with another troupe, as a file or from a troupe you run.",
+  "Getting ready":
+    "Setting up a new troupe, step by step, and whether the steps show on the Overview.",
+  Specialisations:
+    "The troupe's own lists of specialisations: the areas its Influences cover, the notable people Contacts can be.",
+  Connectors:
+    "How downtime results reach players: Discord, its channels, and email.",
+  "Export and import":
+    "Share the troupe's house rules, costs, wording and the rest of its settings with another troupe, as a file or from a troupe you run.",
 };
 
 /** The news agencies, a part of News (#1048). */
-const AGENCIES = { title: "News agencies", hint: "The troupe's news agencies, each with its masthead." };
+const AGENCIES = {
+  title: "News agencies",
+  hint: "The troupe's news agencies, each with its masthead.",
+};
 
 /** A setting found: its name, where it is, a line on it, and the address that opens it. */
-export type SettingEntry = { title: string; where: string; hint: string; to: string };
+export type SettingEntry = {
+  title: string;
+  where: string;
+  hint: string;
+  to: string;
+};
 
 /**
  * Every setting of the troupe for someone who may open them: its running staff (storytellers
@@ -320,39 +398,87 @@ export type SettingEntry = { title: string; where: string; hint: string; to: str
  * sees any, as they see no Setting up tab. Each opens where it is: a tab, a part, a dialog,
  * or a card or a feature's row, scrolled to.
  */
-export function settingsIndex(troupe: TroupeOut, can: ReturnType<typeof abilities>): SettingEntry[] {
+export function settingsIndex(
+  troupe: TroupeOut,
+  can: ReturnType<typeof abilities>,
+): SettingEntry[] {
   if (!can.running) return [];
   const base = `/troupes/${troupe.id}`;
   const groups = troupeTabGroups(troupe, can);
   const tabs = groups.flatMap((g) => g.tabs.map((t) => t.to));
   const settingUp = groups.find((g) => g.label === "Setting up")?.tabs ?? [];
-  const dialogShown = (d: SettingsDialog) => tabs.includes(`${base}/${SETTINGS_DIALOGS[d].to}`);
-  const dialogTitle = (d: SettingsDialog) => `${SETTINGS_DIALOGS[d].tab} settings`;
-  const partLabel = (part: TroupeSettingsPart) => TROUPE_SETTINGS_PARTS.find((p) => p.part === part)!.label;
+  const dialogShown = (d: SettingsDialog) =>
+    tabs.includes(`${base}/${SETTINGS_DIALOGS[d].to}`);
+  const dialogTitle = (d: SettingsDialog) =>
+    `${SETTINGS_DIALOGS[d].tab} settings`;
+  const partLabel = (part: TroupeSettingsPart) =>
+    TROUPE_SETTINGS_PARTS.find((p) => p.part === part)!.label;
 
   const place = (p: CardPlace): { where: string; to: string } | null => {
-    if (p === "features") return { where: "Settings › Features", to: `${base}/settings` };
+    if (p === "features")
+      return { where: "Settings › Features", to: `${base}/settings` };
     if (p in SETTINGS_DIALOGS) {
       const d = p as SettingsDialog;
-      return dialogShown(d) ? { where: dialogTitle(d), to: `${base}/${SETTINGS_DIALOGS[d].to}` } : null;
+      return dialogShown(d)
+        ? { where: dialogTitle(d), to: `${base}/${SETTINGS_DIALOGS[d].to}` }
+        : null;
     }
-    return { where: `Settings › ${partLabel(p as TroupeSettingsPart)}`, to: `${base}/settings/${p}` };
+    return {
+      where: `Settings › ${partLabel(p as TroupeSettingsPart)}`,
+      to: `${base}/settings/${p}`,
+    };
   };
 
-  const cards = Object.values(SETTINGS as Record<string, CardSetting>).flatMap((s) => {
-    const at = place(s.in);
-    if (!at || (s.shown && !s.shown(troupe))) return [];
-    return [{ title: s.title, where: at.where, hint: s.about, to: `${at.to}#${s.anchor}` }];
-  });
+  const cards = Object.values(SETTINGS as Record<string, CardSetting>).flatMap(
+    (s) => {
+      const at = place(s.in);
+      if (!at || (s.shown && !s.shown(troupe))) return [];
+      return [
+        {
+          title: s.title,
+          where: at.where,
+          hint: s.about,
+          to: `${at.to}#${s.anchor}`,
+        },
+      ];
+    },
+  );
   return [
-    ...settingUp.map((t) => ({ title: t.label, where: "Setting up", hint: TAB_WORDS[t.label] ?? "", to: t.to })),
-    ...TROUPE_SETTINGS_PARTS.map((p) => ({ title: p.label, where: "Settings", hint: TAB_WORDS[p.label] ?? "", to: `${base}/settings/${p.part}` })),
-    ...(tabs.includes(`${base}/news`) ? [{ ...AGENCIES, where: "News", to: `${base}/news/agencies` }] : []),
-    ...RULE_SECTIONS.map((s) => ({ title: s.label, where: "House rules", hint: "", to: `${base}/house-rules/${s.path}` })),
-    ...features(troupe).map((f) => ({ title: f.name, where: "Settings › Features", hint: f.adds, to: `${base}/settings#${switchAnchor(f.key)}` })),
+    ...settingUp.map((t) => ({
+      title: t.label,
+      where: "Setting up",
+      hint: TAB_WORDS[t.label] ?? "",
+      to: t.to,
+    })),
+    ...TROUPE_SETTINGS_PARTS.map((p) => ({
+      title: p.label,
+      where: "Settings",
+      hint: TAB_WORDS[p.label] ?? "",
+      to: `${base}/settings/${p.part}`,
+    })),
+    ...(tabs.includes(`${base}/news`)
+      ? [{ ...AGENCIES, where: "News", to: `${base}/news/agencies` }]
+      : []),
+    ...RULE_SECTIONS.map((s) => ({
+      title: s.label,
+      where: "House rules",
+      hint: "",
+      to: `${base}/house-rules/${s.path}`,
+    })),
+    ...features(troupe).map((f) => ({
+      title: f.name,
+      where: "Settings › Features",
+      hint: f.adds,
+      to: `${base}/settings#${switchAnchor(f.key)}`,
+    })),
     ...(Object.keys(SETTINGS_DIALOGS) as SettingsDialog[])
       .filter(dialogShown)
-      .map((d) => ({ title: dialogTitle(d), where: `${SETTINGS_DIALOGS[d].tab} tab`, hint: "", to: `${base}/${SETTINGS_DIALOGS[d].to}#${SETTINGS_HASH}` })),
+      .map((d) => ({
+        title: dialogTitle(d),
+        where: `${SETTINGS_DIALOGS[d].tab} tab`,
+        hint: "",
+        to: `${base}/${SETTINGS_DIALOGS[d].to}#${SETTINGS_HASH}`,
+      })),
     ...cards,
   ];
 }
@@ -365,7 +491,10 @@ const plain = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'");
  * those named by what was typed first, then those whose name has every word, then the rest,
  * each in the index's order.
  */
-export function findSettings(index: SettingEntry[], query: string): SettingEntry[] {
+export function findSettings(
+  index: SettingEntry[],
+  query: string,
+): SettingEntry[] {
   const q = plain(query.trim());
   const words = q.split(/\s+/).filter(Boolean);
   if (!words.length) return [];
