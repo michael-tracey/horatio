@@ -27,7 +27,10 @@ def test_the_player_reads_each_quality_and_what_it_does(troupe: Troupe, agnes: s
     assert troupe.player.client.get(f"/characters/{agnes}/equipment").json()["items"] == []
     given(troupe, agnes, **DAGGER, staff_note="Blessed by the priest")
 
-    dagger = troupe.player.client.get(f"/characters/{agnes}/equipment").json()["items"][0]
+    held = troupe.player.client.get(f"/characters/{agnes}/equipment").json()
+    # Its home troupe's name goes on its printed item cards (#1377).
+    assert held["home_troupe_name"] == "Lords of the Night"
+    dagger = held["items"][0]
 
     assert (dagger["name"], dagger["kind_name"]) == ("Silver Dagger", "Melee weapon")
     concealable, silver = dagger["qualities"]

@@ -21773,6 +21773,8 @@ export interface components {
             can_pass: boolean;
             /** Home Troupe Id */
             home_troupe_id: string | null;
+            /** Home Troupe Name */
+            home_troupe_name?: string | null;
             /** Items */
             items: components["schemas"]["EquipmentItemOut"][];
             /** Receivers */
@@ -41690,6 +41692,8 @@ export interface components {
             not_shown: {
                 [key: string]: number;
             };
+            /** Troupe Name */
+            troupe_name: string;
         };
         /** TroupeImportOut */
         TroupeImportOut: {
