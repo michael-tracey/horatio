@@ -638,6 +638,8 @@ At game, the Play View's **Status** tab shows the status the character carries i
 
 The character's **Equipment** tab lists what it owns: weapons, protective gear, other gear and Vampiric Texts, each with its qualities and what they do, its facts and where it came from. Your storytellers give equipment, at any time or with your downtime results. You can **Give** an item to another character or **Discard** it.
 
+**Print item cards** opens the book's item cards in a new tab (MET: VTM p. 515): a card for each item, with its statistics and what its qualities do, whose it is, the day printed and a line for the storyteller who checks it before play. Untick an item to leave it out; **Size** prints index cards (5 × 3 in) or smaller playing-card ones, more to a page.
+
 ## Quests
 
 > **If your troupe uses this:** the **Quests** tab shows while a troupe the character is in runs quests.
