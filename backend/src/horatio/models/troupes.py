@@ -378,6 +378,10 @@ class ScheduledGame(Record):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     venue_name: Mapped[str] = mapped_column(default="", server_default="")
+    # What staff warn its players of (horatio.content_warnings, #1380), in the words
+    # lines and veils use: "spiders", "torture". Players read them on the game and at
+    # check-in; staff see whose lines or veils they touch among those there.
+    content_warnings: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class GameRsvp(Record):

@@ -465,6 +465,7 @@ MESSAGES: dict[str, str] = {
     "troupe.game_added": "{actor} added a game to the troupe's schedule.",
     "troupe.game_removed": "{actor} took a game off the troupe's schedule.",
     "troupe.game_venue": "{actor} set where a game is held: {venue}.",
+    "troupe.game_warnings": "{actor} set a game's content warnings: {warnings}.",
     "troupe.portrait_uploaded": "{actor} gave the troupe a portrait.",
     "troupe.portrait_replaced": "{actor} gave the troupe a new portrait.",
     "troupe.portrait_cropped": "{actor} moved the crop of the troupe's portrait.",

@@ -15128,6 +15128,14 @@
             "title": "Characters",
             "type": "array"
           },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -15141,6 +15149,11 @@
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
+            "type": "string"
+          },
+          "tell": {
+            "default": "",
+            "title": "Tell",
             "type": "string"
           },
           "troupe_id": {
@@ -16980,6 +16993,20 @@
           "settings"
         ],
         "title": "ConnectorOut",
+        "type": "object"
+      },
+      "ContentWarningsIn": {
+        "properties": {
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "ContentWarningsIn",
         "type": "object"
       },
       "ContributionIn": {
@@ -26384,6 +26411,14 @@
           "checkin": {
             "$ref": "#/components/schemas/CheckInState"
           },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -26499,6 +26534,22 @@
               "$ref": "#/components/schemas/VenueOfferOut"
             },
             "title": "Venue Offers",
+            "type": "array"
+          },
+          "warning_suggestions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warning Suggestions",
+            "type": "array"
+          },
+          "warnings_touch": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WarningTouchOut"
+            },
+            "title": "Warnings Touch",
             "type": "array"
           },
           "xp": {
@@ -26619,6 +26670,14 @@
             "title": "Coming",
             "type": "integer"
           },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -26663,6 +26722,11 @@
           "starts_at": {
             "format": "date-time",
             "title": "Starts At",
+            "type": "string"
+          },
+          "tell": {
+            "default": "",
+            "title": "Tell",
             "type": "string"
           },
           "venue": {
@@ -66001,6 +66065,43 @@
           "link"
         ],
         "title": "WaitingLine",
+        "type": "object"
+      },
+      "WarningTouchOut": {
+        "description": "Someone checked in whose lines or veils the game's warnings touch.",
+        "properties": {
+          "characters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "player": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "veils": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Veils",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player",
+          "characters",
+          "lines",
+          "veils"
+        ],
+        "title": "WarningTouchOut",
         "type": "object"
       },
       "WeaknessDerangement": {
@@ -105537,6 +105638,70 @@
           }
         },
         "summary": "Open Checkin",
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/games/{game_id}/content-warnings": {
+      "put": {
+        "description": "The game's content warnings, as a whole. Those new to it are told: before the\ngame, privately, to each player whose line or veil one touches; once it is on,\nto everyone checked in.",
+        "operationId": "set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentWarningsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Content Warnings",
         "tags": [
           "check-in"
         ]
