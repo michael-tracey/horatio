@@ -14,6 +14,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { DiscardForm, GiveForm } from "../character/ItemActions";
+import { BloodHeld } from "./BloodHeld";
 import { cyclePath } from "./cycles";
 import { EquipmentEditor, useEquipmentRules, useTroupeTemplates } from "./EquipmentEditor";
 import { factsText, givenText, kindText, qualityText, type Kind } from "./equipment";
@@ -111,6 +112,7 @@ export function EquipmentTab({ troupeId, troupeName }: { troupeId: string; troup
       </Card>
       {!none && <SearchForm search={search} update={update} rules={rules.data} holders={holderChoices(characters, items)} givers={givers} />}
       {!none && <Results troupeId={troupeId} troupeName={troupeName} search={search} update={update} items={items} notShown={not_shown} rules={rules.data} holders={characters} />}
+      <BloodHeld troupeId={troupeId} />
       <TroupeTemplates troupeId={troupeId} troupeName={troupeName} rules={rules.data} />
     </div>
   );

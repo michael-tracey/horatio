@@ -570,6 +570,9 @@ def place(
         )
     if question.kind == "custom":
         return Placed(NORMAL_STEP, (10_000,), "Question", None)
+    if question.kind == "produce":
+        # The Produce action (horatio.production) resolves with ordinary actions.
+        return Placed(NORMAL_STEP, (9_998,), "Produce", None)
     key = keyword_of(structured)
     if key is None and influence.type_of(question.action_kind) is not None:
         label = kinds.get(question.action_kind or "", "Influence action")

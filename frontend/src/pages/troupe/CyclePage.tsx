@@ -394,6 +394,19 @@ const QUEST_ACTION: QuestionIn = {
   required: false,
 };
 
+/** The Produce action (#1374), as a new form has it while the troupe has downtime production. */
+const PRODUCE_ACTION: QuestionIn = {
+  kind: "produce",
+  action_kind: "general",
+  prompt: "Produce",
+  help_text: "Make something your character's powers, rituals or skills let them make, for the storytellers to approve.",
+  answer_type: "long_text",
+  options: [],
+  required: false,
+};
+
+const QUESTION_TITLES: Record<QuestionIn["kind"], string> = { action: "Action", custom: "Custom question", quest: "Quest action", produce: "Produce action" };
+
 function FormEditor({ cycle }: { cycle: CycleOut }) {
   const [questions, setQuestions] = useState<QuestionIn[]>(cycle.questions);
   const save = useAction(() =>
@@ -414,7 +427,7 @@ function FormEditor({ cycle }: { cycle: CycleOut }) {
       {questions.map((q, i) => (
         <Card
           key={q.id ?? `new${i}`}
-          title={q.kind === "quest" ? "Quest action" : q.kind === "action" ? `Action: ${q.action_kind?.replace(/_/g, " ")}` : "Custom question"}
+          title={q.kind === "action" ? `Action: ${q.action_kind?.replace(/_/g, " ")}` : QUESTION_TITLES[q.kind]}
           actions={
             editable && (
               <span className="flex gap-1">
@@ -452,8 +465,8 @@ function FormEditor({ cycle }: { cycle: CycleOut }) {
                 <Textarea rows={2} disabled={!editable} value={(q.options ?? []).join("\n")} onChange={(e) => update(i, { options: e.target.value.split("\n") })} />
               </Field>
             )}
-            {q.kind === "quest" && (
-              <Field label="Spends" hint="Which of the character's actions a Quest action uses.">
+            {(q.kind === "quest" || q.kind === "produce") && (
+              <Field label="Spends" hint={`Which of the character's actions a ${q.kind === "quest" ? "Quest" : "Produce"} action uses.`}>
                 <Select disabled={!editable} value={q.action_kind ?? "general"} onChange={(e) => update(i, { action_kind: e.target.value })}>
                   {Object.entries(cycle.action_kinds ?? {}).map(([key, name]) => (
                     <option key={key} value={key}>
@@ -463,7 +476,7 @@ function FormEditor({ cycle }: { cycle: CycleOut }) {
                 </Select>
               </Field>
             )}
-            {q.kind === "action" || q.kind === "quest" ? (
+            {q.kind === "action" || q.kind === "quest" || q.kind === "produce" ? (
               <Field label="Most answers" hint="Blank: as many as the character's actions allow.">
                 <Input
                   type="number"
@@ -490,6 +503,11 @@ function FormEditor({ cycle }: { cycle: CycleOut }) {
           {cycle.quests_enabled && !questions.some((q) => q.kind === "quest") && (
             <Button variant="secondary" onClick={() => setQuestions([...questions, { ...QUEST_ACTION }])}>
               Add the Quest action
+            </Button>
+          )}
+          {cycle.downtime_production && !questions.some((q) => q.kind === "produce") && (
+            <Button variant="secondary" onClick={() => setQuestions([...questions, { ...PRODUCE_ACTION }])}>
+              Add the Produce action
             </Button>
           )}
           <Button onClick={() => save.mutate(undefined)} disabled={save.isPending}>

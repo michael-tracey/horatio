@@ -118,6 +118,10 @@ class Troupe(Imported, Record):
     # player characters do (horatio.specializations). Off: staff may also name their
     # own. A kind without a list uses the catalogue either way.
     npcs_choose_from_lists: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Downtime production (horatio.production, #1374): characters make items with uses,
+    # doses and spoil dates through a Produce action on the downtime form, which staff
+    # approve. Off: the form has no Produce action, and nothing of it shows.
+    downtime_production: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Feeding (horatio.feeding): "book", tracked in downtimes as the core book has it,
     # or "off", left out of Horatio altogether. What was recorded while it was on is
     # kept, and comes back when it is switched on again.

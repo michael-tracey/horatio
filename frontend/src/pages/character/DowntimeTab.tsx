@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
-import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, TargetChoiceOut, TerritoryOut } from "../../api/types";
+import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
@@ -20,8 +20,8 @@ import { ProjectsCard } from "./Projects";
 import { NominationsForm } from "../nominations/NominationsForm";
 import { RemembrancesForm } from "../nominations/RemembrancesForm";
 
-/** Action questions and the Quest action each spend an action of their kind. */
-const spends = (q: QuestionOut) => q.kind === "action" || q.kind === "quest";
+/** Action questions, the Quest action and the Produce action each spend an action of their kind. */
+const spends = (q: QuestionOut) => q.kind === "action" || q.kind === "quest" || q.kind === "produce";
 
 /** "+3", "−2": an allowance line or adjustment, with a true minus. */
 function signed(n: number): string {
@@ -309,6 +309,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
               influence={q.kind === "action" ? d.influence?.find((s) => s.action_kind === q.action_kind) : undefined}
               restricted={spends(q) ? restrictedText(d.breakdown, q.action_kind) : []}
               quests={d.quests ?? []}
+              recipes={d.recipes ?? []}
               targets={targets}
               canCounter={!!d.can_counter}
               projects={active}
@@ -430,6 +431,7 @@ function QuestionCard({
   influence,
   restricted,
   quests,
+  recipes,
   targets,
   canCounter,
   projects,
@@ -451,6 +453,8 @@ function QuestionCard({
   /** Actions of its kind only for one thing: "1 Science action (Chemistry only)". */
   restricted: string[];
   quests: QuestChoiceOut[];
+  /** What a Produce action can make (#1374). */
+  recipes: RecipeChoiceOut[];
   targets: TargetChoiceOut[];
   canCounter: boolean;
   projects: ProjectOut[];
@@ -503,6 +507,7 @@ function QuestionCard({
           return (
             <div key={i} className="flex flex-col gap-2">
               {question.kind === "quest" && <QuestChoice quests={quests} fields={a.structured} onChange={(structured) => set(i, { ...a, structured })} />}
+              {question.kind === "produce" && <RecipeChoice recipes={recipes} fields={a.structured} onChange={(structured) => set(i, { ...a, structured })} />}
               {offered && (offered.length > 1 || (keyword && !offered.includes(keyword))) && (
                 <KeywordChooser
                   offered={offered}
@@ -725,6 +730,71 @@ function ActionFields({
             ))}
           </Select>
         </Field>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What a Produce action makes (#1374): one of the recipes the character's powers, rituals
+ * or skills give, what kind where the recipe offers a choice, and for blood whose it is
+ * and how many points. Staff work out the rest from the book.
+ */
+function RecipeChoice({
+  recipes,
+  fields,
+  onChange,
+}: {
+  recipes: RecipeChoiceOut[];
+  fields: Record<string, unknown> | undefined;
+  onChange: (fields: Record<string, unknown> | undefined) => void;
+}) {
+  const chosen = typeof fields?.recipe === "string" ? fields.recipe : "";
+  const recipe = recipes.find((r) => r.key === chosen);
+  const option = typeof fields?.choice === "string" ? fields.choice : "";
+  const whose = typeof fields?.whose === "string" ? fields.whose : "";
+  const points = typeof fields?.points === "number" ? fields.points : 1;
+  return (
+    <div className="flex flex-col gap-2">
+      <Field label="What to make">
+        <Select
+          value={chosen}
+          onChange={(e) => {
+            const key = e.target.value;
+            const next = recipes.find((r) => r.key === key);
+            onChange(key === chosen ? fields : key ? { recipe: key, ...(next?.blood ? { points: 1 } : {}) } : undefined);
+          }}
+        >
+          <option value="">Choose…</option>
+          {recipes.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.name} ({r.page})
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {recipe && <p className="text-sm text-mist">{recipe.description}</p>}
+      {recipe && recipe.options.length > 0 && (
+        <Field label="Which kind">
+          <Select value={option} onChange={(e) => onChange({ ...fields, choice: e.target.value || undefined })}>
+            <option value="">Choose…</option>
+            {recipe.options.map((o) => (
+              <option key={o.key} value={o.key}>
+                {o.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {recipe?.blood && (
+        <div className="flex flex-wrap gap-3">
+          <Field label="Whose blood">
+            <Input value={whose} maxLength={100} onChange={(e) => onChange({ ...fields, whose: e.target.value })} />
+          </Field>
+          <Field label="Points">
+            <Input type="number" min={1} max={20} className="w-24" value={points} onChange={(e) => onChange({ ...fields, points: Number(e.target.value) || 1 })} />
+          </Field>
+        </div>
       )}
     </div>
   );

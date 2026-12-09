@@ -1,5 +1,6 @@
 import type { InfluenceDetailsIn, ItemTapIn, OnOtherIn, PlayLogEntry, PlayView, TapIn, TemporaryDerangementIn } from "../../api/types";
 import { TYPE_NAMES } from "../../influence";
+import { USE, useText } from "../../production";
 import { applyEquip, describeEquip, EQUIP } from "./equipped";
 import { derangementsLeast } from "./lifted";
 import { applyPick, applySwitch, bloodOver, describePick, describeSwitch, healthMost, PICK, pickedFor, SWITCH } from "./powers";
@@ -119,6 +120,11 @@ export function onOtherText(on: OnOtherIn, view?: Pick<PlayView, "powers">): str
   const what = (on.switch && view?.powers.find((p) => p.key === on.switch)?.name) || on.power;
   const picked = on.options?.length ? ` (${on.options.join(", ")})` : "";
   return `Used ${what}${picked} on ${on.character_name || "another character"}`;
+}
+
+/** Uses of an item taken off by taps not yet sent, and not undone (#1374): taken off its count already. */
+export function usesGoing(log: ShownEntry[], itemId: string): number {
+  return log.filter((e) => e.pending && e.kind === "change" && e.tracker === `${USE}${itemId}` && !e.undone).length;
 }
 
 /** The items given or discarded by taps not yet sent, and not undone: gone from the Equipment tab already. */
@@ -394,6 +400,7 @@ export function describe(
 ): string {
   if (tap.kind === "note") return tap.on_other ? onOtherText(tap.on_other, view) : "Note";
   if (tap.tracker.startsWith(ITEM)) return itemText(tap.equipment);
+  if (tap.tracker.startsWith(USE)) return useText(tap.equipment?.item_name);
   if (tap.tracker.startsWith(SWITCH)) return describeSwitch(view, tap.tracker.slice(SWITCH.length), tap.amount, said);
   if (tap.tracker.startsWith(PICK)) return describePick(view, tap.tracker.slice(PICK.length), tap.amount, said);
   if (tap.tracker.startsWith(EQUIP)) return describeEquip(view, tap.tracker.slice(EQUIP.length), tap.amount, said);

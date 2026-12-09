@@ -6863,6 +6863,75 @@
         "title": "BloodBondsIn",
         "type": "object"
       },
+      "BloodHeldOut": {
+        "description": "Blood of a character one of the troupe's characters holds (horatio.production).",
+        "properties": {
+          "blood_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Of Id"
+          },
+          "blood_of_name": {
+            "title": "Blood Of Name",
+            "type": "string"
+          },
+          "holder_id": {
+            "format": "uuid",
+            "title": "Holder Id",
+            "type": "string"
+          },
+          "holder_name": {
+            "title": "Holder Name",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          }
+        },
+        "required": [
+          "item_id",
+          "holder_id",
+          "holder_name",
+          "blood_of_id",
+          "blood_of_name",
+          "points",
+          "spoils_on"
+        ],
+        "title": "BloodHeldOut",
+        "type": "object"
+      },
       "Body_add_table_api_yorick_imports__troupe_id__names_file_post": {
         "properties": {
           "file": {
@@ -12670,6 +12739,31 @@
             "maxLength": 4000,
             "title": "Staff Note",
             "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -18313,6 +18407,11 @@
             "title": "Completion Xp",
             "type": "integer"
           },
+          "downtime_production": {
+            "default": false,
+            "title": "Downtime Production",
+            "type": "boolean"
+          },
           "feeding": {
             "default": true,
             "title": "Feeding",
@@ -23183,6 +23282,11 @@
             "title": "Attacks",
             "type": "array"
           },
+          "blood_of_name": {
+            "default": "",
+            "title": "Blood Of Name",
+            "type": "string"
+          },
           "can_change": {
             "title": "Can Change",
             "type": "boolean"
@@ -23379,6 +23483,22 @@
               }
             ],
             "title": "Troupe Name"
+          },
+          "uses_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Left"
+          },
+          "uses_unit": {
+            "default": "",
+            "title": "Uses Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -23427,6 +23547,11 @@
             },
             "title": "Attacks",
             "type": "array"
+          },
+          "blood_of_name": {
+            "default": "",
+            "title": "Blood Of Name",
+            "type": "string"
           },
           "can_change": {
             "title": "Can Change",
@@ -23617,6 +23742,22 @@
               }
             ],
             "title": "Troupe Name"
+          },
+          "uses_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Left"
+          },
+          "uses_unit": {
+            "default": "",
+            "title": "Uses Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -27425,6 +27566,31 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -37093,6 +37259,14 @@
                 "type": "null"
               }
             ]
+          },
+          "recipes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecipeChoiceOut"
+            },
+            "title": "Recipes",
+            "type": "array"
           },
           "remembrances": {
             "default": false,
@@ -46971,6 +47145,296 @@
         "title": "ProblemOut",
         "type": "object"
       },
+      "ProductionCharacterOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ProductionCharacterOut",
+        "type": "object"
+      },
+      "ProductionIn": {
+        "description": "Approve a Produce action, with the numbers as the book has them or changed, or\nrefuse it.",
+        "properties": {
+          "blood_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Of Id"
+          },
+          "count": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "refused"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProductionIn",
+        "type": "object"
+      },
+      "ProductionOut": {
+        "description": "A Produce action (horatio.production), as staff decide it: what the book makes\nof it for the character now, and what staff decided.",
+        "properties": {
+          "approved_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Count"
+          },
+          "approved_spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Spoils On"
+          },
+          "approved_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Uses"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "blood": {
+            "title": "Blood",
+            "type": "boolean"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "characters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProductionCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "given": {
+            "title": "Given",
+            "type": "boolean"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "items_expire": {
+            "title": "Items Expire",
+            "type": "boolean"
+          },
+          "losing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Losing",
+            "type": "array"
+          },
+          "made": {
+            "title": "Made",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "recipe": {
+            "title": "Recipe",
+            "type": "string"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
+          },
+          "whose": {
+            "title": "Whose",
+            "type": "string"
+          },
+          "working": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Working",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recipe",
+          "page",
+          "made",
+          "description",
+          "count",
+          "uses",
+          "unit",
+          "spoils_on",
+          "working",
+          "cap",
+          "held",
+          "losing",
+          "blocked",
+          "blood",
+          "whose",
+          "items_expire",
+          "decision",
+          "given"
+        ],
+        "title": "ProductionOut",
+        "type": "object"
+      },
+      "ProductionSettingIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ProductionSettingIn",
+        "type": "object"
+      },
+      "ProductionSettingOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ProductionSettingOut",
+        "type": "object"
+      },
       "ProfileIn": {
         "properties": {
           "bio": {
@@ -48941,7 +49405,8 @@
             "enum": [
               "action",
               "custom",
-              "quest"
+              "quest",
+              "produce"
             ],
             "title": "Kind",
             "type": "string"
@@ -49034,7 +49499,8 @@
             "enum": [
               "action",
               "custom",
-              "quest"
+              "quest",
+              "produce"
             ],
             "title": "Kind",
             "type": "string"
@@ -49840,6 +50306,66 @@
           "tabs"
         ],
         "title": "RecentTabsOut",
+        "type": "object"
+      },
+      "RecipeChoiceOut": {
+        "description": "Something the character can make with a Produce action (horatio.production).",
+        "properties": {
+          "blood": {
+            "title": "Blood",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "page",
+          "options",
+          "blood",
+          "description"
+        ],
+        "title": "RecipeChoiceOut",
+        "type": "object"
+      },
+      "RecipeOptionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "RecipeOptionOut",
         "type": "object"
       },
       "RecipientOut": {
@@ -51356,6 +51882,31 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -51421,6 +51972,22 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -63727,6 +64294,11 @@
             "title": "Diablerie Flaws",
             "type": "string"
           },
+          "downtime_production": {
+            "default": false,
+            "title": "Downtime Production",
+            "type": "boolean"
+          },
           "downtime_xp": {
             "title": "Downtime Xp",
             "type": "integer"
@@ -67049,6 +67621,16 @@
               }
             ],
             "title": "Npc Played By"
+          },
+          "production": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "quest": {
             "anyOf": [
@@ -94170,6 +94752,60 @@
         ]
       }
     },
+    "/api/responses/{response_id}/production": {
+      "post": {
+        "description": "Approve a Produce action, putting its items on the response to reach the\ncharacter with the results, or refuse it, making none. Only the character's home\ntroupe's storytellers and assistant storytellers, who give equipment.",
+        "operationId": "decide_production_api_responses__response_id__production_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Production",
+        "tags": [
+          "responses"
+        ]
+      }
+    },
     "/api/responses/{response_id}/quest-result": {
       "post": {
         "description": "Record the result of the scenario a Quest action was for, on its quest. It is\nthe response to every member's Quest action on that scenario in the cycle, and\ngoes out with the cycle's delivery.",
@@ -97253,6 +97889,54 @@
         "summary": "Set Blood Bonds",
         "tags": [
           "bonds"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/blood-held": {
+      "get": {
+        "description": "Who holds whose blood: Blood of a character made in downtime and held by the\ntroupe's home characters.",
+        "operationId": "blood_held_api_troupes__troupe_id__blood_held_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BloodHeldOut"
+                  },
+                  "title": "Response Blood Held Api Troupes  Troupe Id  Blood Held Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Blood Held",
+        "tags": [
+          "equipment"
         ]
       }
     },
@@ -110251,6 +110935,60 @@
         "summary": "Print Characters",
         "tags": [
           "roster"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/production": {
+      "put": {
+        "description": "Switch on or off \"Characters produce items in downtime\" (horatio.production).\nOn, the troupe's draft and open cycles' forms gain the Produce action, as new\ncycles' forms do. Off, nothing of it shows; items made stay as they are.",
+        "operationId": "set_downtime_production_api_troupes__troupe_id__production_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Downtime Production",
+        "tags": [
+          "equipment"
         ]
       }
     },

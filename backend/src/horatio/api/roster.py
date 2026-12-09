@@ -519,6 +519,9 @@ MESSAGES: dict[str, str] = {
     " with the results.",
     "response.item_changed": "{actor} changed what {character}'s downtime response gives: {what}.",
     "response.item_removed": "{actor} took {what} off {character}'s downtime response.",
+    "response.production_approved": "{actor} approved {character}'s Produce action: {what},"
+    " to give with the results.",
+    "response.production_refused": "{actor} refused {character}'s Produce action: {what}.",
     "downtime.delivered": "{actor} delivered {count} downtime results.",
     "downtime.sent_after_test": "{actor} sent players {count} results tried in test mode.",
     "connector.changed": "{actor} turned the {connector} connector {state}.",
@@ -1192,6 +1195,7 @@ MESSAGES: dict[str, str] = {
     "location.out_of_code": "{said}",
     "house.location_option": "{actor} switched the location house option {option} {setting}.",
     "house.items_expire": "{actor} switched Items can expire {setting}.",
+    "house.production": "{actor} switched Characters produce items in downtime {setting}.",
     "house.player_nominations": "{actor} switched Player Nominations {setting}.",
     "nomination.removed": '{actor} removed a Player Nomination from {cycle}{because}: "{text}"',
     "nomination.restored": '{actor} put back a Player Nomination in {cycle}: "{text}"',
