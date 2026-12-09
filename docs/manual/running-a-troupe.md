@@ -188,12 +188,13 @@ Under **NPCs**, the table has each NPC's kind, form, Stock rating and whether it
 - Each condition shows as a chip you can remove with ×; **Clear all** clears them. The filter is kept in the page's address, so you can bookmark or share it with other staff.
 - **Show their equipment** opens the Equipment tab on the items the characters shown hold.
 
-### Printing sheets and badges
+### Printing sheets, badges and item cards
 
 Tick characters, or **Select all shown**, then choose **Print…**:
 
 - **Sheets**: **Print selected** or **Print all**, for the printable sheets.
 - **Game badges**: **Badges for selected** or **Badges for all**, and **Storyteller badges** for the staff. What badges print is set in At game's **Settings** (see [A feature's own settings](#a-features-own-settings)).
+- **Item cards**: **Item cards for selected** or **Item cards for all**, for the equipment the characters hold, NPCs' too, one card each, as the book has them (MET: VTM p. 515). Each card gives the item's statistics and what its qualities do at the table, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Never the staff note. Untick an item at the top to leave it out. A visiting character's items are its home troupe's to print. Only running staff, who give equipment, see this.
 
 Printing opens in a new tab, so what you ticked stays.
 
@@ -506,6 +507,10 @@ Publishing, editing a published announcement, pinning and unpinning, unpublishin
 
 > **If your troupe uses this:** with **Items that expire** switched on in the Features list of Settings, you can give an item an expiry: on a day, after a number of the holder's games, or at the end of the downtime cycle. A player character's games are the ones it checks in to; an NPC never checks in, so its games are the troupe's. An expired item is taken back, and its history kept.
 
+An item can have **uses left**: a vial's doses, a Hand of Glory's five uses, a point of kept blood. Set them in the item editor, or leave them blank for an item that isn't used up. At a game its holder taps **Use one** on the Play View's Equipment tab, with Undo; at none left it shows as used up and stays held.
+
+> **If your troupe uses this:** with **Characters produce items in downtime** switched on in the Features list, the downtime form has a **Produce** action for a character whose powers, rituals or skills make things: a Sanguine Harvest, vials of Abyssal Ichor, a Dark Vessel's wraith, a Hand of Glory, Milk of Set, Oubliette and Mnemosyne crystals, and blood kept with Medicine. It spends a general action. On the response you see what the book makes of it for that character: how many items, each one's uses, when they spoil, and the most the character can keep. **Approve** (change the numbers first if you need to) puts the items on the response, to arrive with the results; **Refuse** makes none. Where the book says the oldest goes past the most kept, it does, with the reason in its history; where it names a most and no more, approving past it is refused. Spoil dates are the items' expiry, so they count while Items that expire is on. Blood kept says whose it is; **Who holds whose blood** on the Equipment tab lists it.
+
 ## Locations and quests
 
 ### Locations
@@ -606,7 +611,7 @@ Every settings card saves the same way, here and in a feature's own settings. Sw
 
 ### Features
 
-The **Features** list, the first part, has a row for each optional feature: Who's Who, News and announcements, the Play View, Boons, Blood bonds, Player Nominations, Remembrances, the court over time and the chronicle for players, Quests, Feeding, Golconda and Enlightened, and Items that expire. Each row says whether it's on, what it adds and which tabs appear with it, with **Open** to go to its tab once it's on, and **Settings** for the rest of its settings where it has more.
+The **Features** list, the first part, has a row for each optional feature: Who's Who, News and announcements, the Play View, Boons, Blood bonds, Player Nominations, Remembrances, the court over time and the chronicle for players, Quests, Feeding, Golconda and Enlightened, Items that expire, and Characters produce items in downtime. Each row says whether it's on, what it adds and which tabs appear with it, with **Open** to go to its tab once it's on, and **Settings** for the rest of its settings where it has more.
 
 Storytellers switch a feature on or off with the switch at the start of its row. This is the one place each is switched. A feature switched off has no tab, and what was recorded with it is kept for when it's on again. Blood bonds switched on here are kept by staff; choose another way under its **Settings**. Feeding switched on here is feeding as the book has it, with its Vol. 2 options as they were. Who's Who and News are always on, and the Play View is switched tab by tab, so their switches are greyed out, held as they are. Assistant storytellers see the list without the switches.
 
@@ -615,6 +620,7 @@ Storytellers switch a feature on or off with the switch at the start of its row.
 - **The court over time** and **the chronicle**, for players: staff always see them; switched on, players see who held each title and when, and the chronicle's public events, never Embraces, diablerie or status.
 - **Golconda and Enlightened**: a house option for a sect that recognises the pursuit of Golconda, so Golconda Seekers hold the innate status Enlightened (Vol. 2, p. 267).
 - **Items that expire**: let staff give items with an expiry (see [Equipment](#equipment)).
+- **Characters produce items in downtime**: a Produce action on the downtime form, which you approve (see [Equipment](#equipment)). Switched off, it leaves the form and the responses; items made stay as they are.
 
 ![Settings › Features, as a new troupe has them: Who's Who, News, the Play View and Feeding on, the rest off.](images/running-a-troupe/troupe-features.png)
 
@@ -1293,6 +1299,7 @@ The **Participants** tab shows each character, its player, where its downtime st
 - **Remind those not submitted** sends each player a notification, and an email if they've chosen to. It names the cycle's **Due**, or once that has passed, its **Accepted until**, in the player's own time zone.
 - **Add a character** adds one whose home is this troupe that joined after the cycle opened.
 - A character's ⋯ shows its actions and where each comes from, as its player sees them, and lets you **Adjust** its allowance for this cycle with a reason, **Log influence**, **Accept late** (after the grace period, or when the troupe's absentee downtimes would shut it out), or **Remove from cycle**.
+- A character holding a flaw with upkeep, Humble Gardener or Spell Components (see [Players](players.md#upkeep-flaws-that-cost-an-action)), shows how it is paid: from its actions, by another character it names, or not, marked **upkeep not paid** on its row. Its ⋯ has **Waive it** for this cycle, while the cycle is open. When the cycle closes, each character still taking part that left one unpaid, or didn't submit, bears what follows: Humble Gardener's Beast trait at its next game, or Spell Components' reminder on its Play View. Each is in the character's log. A character not taking part isn't judged.
 
 ### Feeding in a cycle
 
@@ -1448,6 +1455,20 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 ### The At game tab and the Play View
 
 **Game night › At game** shows each character's Blood, Willpower and health as their Play View has them, with their player's lines and veils. Open a character to tap for them, run an NPC, or read what they spent and why. How the Play View works is in [Players](players.md#at-game). A character with a power that lasts until undone (Heart of Darkness's removed heart) shows it under **Kept until undone**; it stays on through Reset. Open the character's Play View to turn it off as they would.
+
+### Players' requests at a game
+
+> **If your troupe uses this:** with **Players can ask the storytellers at game** on (in **At game**'s Settings, under **Asking the storytellers**; off until you switch it on), a player checked in to a game asks from their Play View instead of waiting in line to catch you, as the book's request form does (MET: VTM p. 331). With it off, none of this shows.
+
+A player asks for **a scene**, **a rules question**, **Contacts**, **Allies** or **something else**, with a line saying what. A Contacts ask names which of their Contacts, and an Allies ask which group: either spends one of that background's uses for the game, as tapping it on the Play View does.
+
+**Game night › Requests** lists what was asked at the troupe's latest games, oldest first, for every member of staff, narrators too:
+
+- **Claim** one, so the others see it's yours. The lead can **Hand on** a request to anyone on the staff, such as a narrator.
+- Write the **Answer** and choose **Answer**, or **Close with no answer**. The player reads it on their Play View, and it goes in the character's log, for writing the next downtime. Whoever claimed it answers it; storytellers and assistant storytellers can answer any.
+- A Contacts ask has a link to the influence log, to look up an influence action.
+
+A player can withdraw a request while it's open. A Contacts or Allies use comes back if no one had claimed it yet. A request still open when the game ends is **Unanswered**, and stays there to read.
 
 ### Scenes
 

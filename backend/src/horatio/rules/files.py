@@ -273,6 +273,15 @@ def load_checks(
                 f"{where}: check {raw['key']} names a step; it must be a category,"
                 " on a complete check"
             )
+        # A buy-off check names its flaw and the one trait that makes it moot
+        # (horatio.moot_flaws).
+        if raw.get("buy_off") and not (
+            raw.get("name") and set(raw.get("forbids") or {}) == {"has"} and not raw.get("requires")
+        ):
+            raise ValueError(
+                f"{where}: check {raw['key']} is a buy-off: it names its flaw and forbids"
+                " only `has` the trait that makes it moot"
+            )
         # Once creation is finished, a check refuses, waits for review, or notes.
         if raw.get("once_finished") not in (None, "refuse", "review", "note"):
             raise ValueError(
@@ -645,7 +654,10 @@ def all_rule_set_files() -> Iterable[Path]:
     horatio.reference's quick notes, `*_npc_kinds.toml` is horatio.rules.npc_kinds'
     NPC kinds, `*_locations.toml` is horatio.rules.locations' catalogue,
     `*_setting.toml` is horatio.setting_style's sample themes and moods,
-    `*_conditions.toml` is horatio.lasting_conditions' presets, and
+    `*_conditions.toml` is horatio.lasting_conditions' presets,
+    `*_recipes.toml` is horatio.rules.recipes' Produce action recipes,
+    `*_rituals.toml` is horatio.rituals' casting rules,
+    `*_animal_benefits.toml` is horatio.rules.animal_benefits' animal Retainer benefits, and
     `*_quest_consequences.toml` is horatio.quest_runs' consequences."""
     parts = (
         "_traits.toml",
@@ -658,6 +670,9 @@ def all_rule_set_files() -> Iterable[Path]:
         "_locations.toml",
         "_setting.toml",
         "_conditions.toml",
+        "_recipes.toml",
+        "_rituals.toml",
+        "_animal_benefits.toml",
         "_quest_consequences.toml",
     )
     return sorted(p for p in DATA_DIR.glob("*.toml") if not p.name.endswith(parts))

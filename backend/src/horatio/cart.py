@@ -34,7 +34,15 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import creation, free_choices, repricing, sheets, teaching, trait_exceptions
+from horatio import (
+    creation,
+    free_choices,
+    moot_flaws,
+    repricing,
+    sheets,
+    teaching,
+    trait_exceptions,
+)
 from horatio.models import Approval, Character, CharacterTrait, User
 from horatio.rules.model import FreeChoice, SheetTrait
 from horatio.sheets import TraitKey
@@ -115,6 +123,10 @@ class Outcome:
     # Refused, and asking staff can't help: why, for a raise a player could
     # otherwise ask for.
     unaskable: str | None = None
+    # It took the character into XP debt: a moot flaw's buy-off (horatio.moot_flaws).
+    into_debt: bool = False
+    # Flaws on the sheet the trait it buys makes moot, which must be bought off with it.
+    moots: tuple[moot_flaws.Moot, ...] = ()
 
 
 def planned(sheet: Sequence[SheetTrait], changes: Sequence[Change]) -> list[SheetTrait]:
@@ -417,9 +429,11 @@ def apply_changes(
         savepoint.commit()
         if made is not None:
             normal_costs[i] = made.normal_cost if made.quote is None else made.quote.cost
+        after = sheets.xp_balance(db, character)
         outcomes.append(
             Outcome(
-                cost=balance - sheets.xp_balance(db, character),
+                cost=balance - after,
+                into_debt=after < 0 and after < balance,
                 needs_approval=waiting(db, character) > held,
                 repriced=made.repriced if made is not None else (),
                 because=made.asked
@@ -433,6 +447,7 @@ def apply_changes(
         steps.append(step(traits_before, held_traits(db, character)))
     if character.kind != "pc":
         return outcomes
+    outcomes = with_moots(changes, outcomes, moot_flaws.on_sheet(db, character))
     outcomes = judge_finished_sheet(
         db, user, character, changes, outcomes, steps, start, normal_costs, cant_ask
     )
@@ -446,6 +461,29 @@ def apply_changes(
         else o
         for i, o in enumerate(outcomes)
     ]
+
+
+def with_moots(
+    changes: Sequence[Change], outcomes: list[Outcome], moots: Sequence[moot_flaws.Moot]
+) -> list[Outcome]:
+    """Each line that adds a trait making a flaw on the finished sheet moot, with that
+    flaw: the cart offers its buy-off."""
+    found = list(outcomes)
+    for moot in moots:
+        line = next(
+            (
+                i
+                for i, c in enumerate(changes)
+                if isinstance(c, SetRating)
+                and (c.category, c.name) == moot.by
+                and (c.rating or 0) > 0
+                and outcomes[i].refused is None
+            ),
+            None,
+        )
+        if line is not None:
+            found[line] = replace(found[line], moots=(*found[line].moots, moot))
+    return found
 
 
 def judge_finished_sheet(

@@ -12,6 +12,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { chaseSummary, nameList, notSubmitted, playedBy, playersToRemind, standing, STANDING_NAMES } from "./cycles";
 import { LogInfluenceButton } from "./LogInfluence";
+import { upkeepStanding } from "../character/upkeep";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -160,6 +161,13 @@ function ParticipantRow({ cycle, participant: p }: { cycle: CycleOut; participan
               Short {n} {k.replace(/_/g, " ")}
             </span>
           ))}
+          {(p.upkeep ?? [])
+            .filter((u) => u.paid === "no" && !u.waived)
+            .map((u) => (
+              <span key={u.flaw} className="mt-0.5 block text-xs text-gold">
+                {u.name} upkeep not paid
+              </span>
+            ))}
         </td>
         <td className="hidden py-2.5 pr-3 align-top text-mist sm:table-cell">{playedBy(p)}</td>
         <td className="py-2.5 pr-3 align-top">
@@ -190,6 +198,7 @@ function ParticipantDetail({ cycle, participant }: { cycle: CycleOut; participan
   const remove = useAction(() => unwrap(api.DELETE("/api/cycles/{cycle_id}/participants/{participant_id}", path)));
   const late = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/participants/{participant_id}/accept-late", path)));
   const add = useAction(() => unwrap(api.POST("/api/cycles/{cycle_id}/participants/{participant_id}/adjustments", { ...path, body: adjust })));
+  const waive = useAction((body: { flaw: string; waived: boolean }) => unwrap(api.PUT("/api/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers", { ...path, body })));
   const running = !participant.removed && cycle.status === "open";
 
   return (
@@ -222,6 +231,23 @@ function ParticipantDetail({ cycle, participant }: { cycle: CycleOut; participan
           Short {n} {k.replace(/_/g, " ")}: more was taken off than the allowance, which stops at 0.
         </p>
       ))}
+      {(participant.upkeep ?? []).length > 0 && (
+        // Flaws that ask for an action each cycle (#1375): what follows comes as the cycle closes.
+        <ul className="mt-2 text-sm" aria-label={`${participant.character_name}'s upkeep`}>
+          {(participant.upkeep ?? []).map((u) => (
+            <li key={u.flaw} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                {u.name} upkeep: <span className={u.paid === "no" && !u.waived ? "text-gold" : "text-mist"}>{upkeepStanding(u)}</span>
+              </span>
+              {running && (u.paid !== "self" || u.waived) && (
+                <Button variant="ghost" className="px-3" disabled={waive.isPending} onClick={() => waive.mutate({ flaw: u.flaw, waived: !u.waived })}>
+                  {u.waived ? "Take back the waiver" : "Waive it"}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {running && (
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_5rem_2fr_auto]">
           <Select aria-label="Action kind" value={adjust.action_kind} onChange={(e) => setAdjust({ ...adjust, action_kind: e.target.value })}>
@@ -252,7 +278,7 @@ function ParticipantDetail({ cycle, participant }: { cycle: CycleOut; participan
           </Button>
         )}
       </div>
-      <ErrorText error={remove.error ?? late.error ?? add.error} />
+      <ErrorText error={remove.error ?? late.error ?? add.error ?? waive.error} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { ChallengeSetup, ChallengeTests, TheirThrow, type Challenging } from "./Challenge";
 import { useFlip, type Flipping } from "./useFlip";
+import { ManeuverPicker, type Maneuvering } from "./Maneuvers";
 import { expecting } from "./challenge";
 import { HORATIO_IMAGES, ThrowFace, type ThrowImages } from "./throwImages";
 import { COUNT_IN_STEP_MS, countIn, fairThrow, readThrows, remember, THROW_NAMES, type Throw, type Thrown } from "./throws";
@@ -129,6 +130,8 @@ type ThrowsTabProps = {
    * counting in as it arrives, isn't lost. Left out, the tab keeps its own.
    */
   throwing?: Throwing;
+  /** Combat maneuvers for the challenge (#1370), once the sheet is here to pay with. */
+  maneuvering?: Maneuvering;
 };
 
 /** What a throw means to a challenge from the Pools tab: while it waits for one, the throw is its test (#698). */
@@ -145,7 +148,7 @@ function OwnThrows(props: ThrowsTabProps) {
   return <ThrowsBody {...props} throwing={throwing} />;
 }
 
-function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWillpower, throwing }: ThrowsTabProps & { throwing: Throwing }) {
+function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWillpower, throwing, maneuvering }: ThrowsTabProps & { throwing: Throwing }) {
   const c = challenging?.challenge ?? null;
   const update = challenging?.update;
   const { shown, counting, past, throwNow } = throwing;
@@ -154,6 +157,7 @@ function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWill
   return (
     <section aria-label="Throws" className="flex flex-col items-center gap-4">
       {c && update && <ChallengeSetup c={c} update={update} />}
+      {c && update && maneuvering && <ManeuverPicker c={c} update={update} m={maneuvering} />}
       <div aria-live="polite" className="flex min-h-[min(92vw,24rem)] w-full flex-col items-center justify-center rounded-lg border border-ash bg-dusk p-4 text-center">
         {counting ? (
           <p key={counting} className="throw-beat font-display text-5xl text-gold sm:text-6xl">

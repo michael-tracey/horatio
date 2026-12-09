@@ -451,9 +451,16 @@ def picked(troupe: Troupe, character_id: str, category: str, name: str, **row: A
 
 
 def luminary_tzimisce(troupe: Troupe) -> str:
-    """A Tzimisce Luminary Elder (Generation 5) with Vicissitude 5, and the
-    Strength, Manipulation and Wits focuses picked at creation."""
-    character_id = vampire(troupe, "Tzimisce", 5, ("disciplines", "Vicissitude", 5))
+    """A Tzimisce Luminary Elder (Generation 5) with Vicissitude 5 and an elder power of
+    it, as a luminary power needs (Vol. 2 p. 192), and the Strength, Manipulation and
+    Wits focuses picked at creation."""
+    character_id = vampire(
+        troupe,
+        "Tzimisce",
+        5,
+        ("disciplines", "Vicissitude", 5),
+        ("elder_disciplines", "Vicissitude: Cocoon", 1),
+    )
     picked(troupe, character_id, "focus_physicals", "Strength")
     picked(troupe, character_id, "focus_socials", "Manipulation")
     picked(troupe, character_id, "focus_mentals", "Wits")
@@ -494,7 +501,13 @@ def test_azhi_dahaka_gives_every_focus_and_takes_them_back(troupe: Troupe) -> No
 
 def test_stolen_potential_still_takes_its_focuses_from_azhi_dahaka(troupe: Troupe) -> None:
     """What takes focuses away still does (Vol. 2 p. 249): Stolen Potential (p. 265)."""
-    character_id = vampire(troupe, "Tzimisce", 5, ("disciplines", "Vicissitude", 5))
+    character_id = vampire(
+        troupe,
+        "Tzimisce",
+        5,
+        ("disciplines", "Vicissitude", 5),
+        ("elder_disciplines", "Vicissitude: Cocoon", 1),
+    )
     picked(troupe, character_id, "flaws", "Stolen Potential", rating=3, detail="Physical")
 
     taken = take(troupe.player, character_id, "luminary_disciplines", AZHI_DAHAKA)

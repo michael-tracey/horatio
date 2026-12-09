@@ -9,7 +9,7 @@ import { StepButton } from "../../components/StepButton";
 import { Badge, Button, Card, ErrorText, Notice, type Variant } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { AskStaff } from "./AskStaff";
-import { askable as canAsk, askException, chooseTeacher, costText, describe, teacherOf, toChange, unaskable, type Cart, type CartLine } from "./cart";
+import { askable as canAsk, askException, chooseTeacher, costText, describe, teacherOf, toChange, unaskable, withBuyOffs, type Cart, type CartLine } from "./cart";
 import { TeacherPicker } from "./TeacherPicker";
 
 type CartOut = components["schemas"]["CartOut"];
@@ -63,6 +63,8 @@ export function totals(prices: CartOut) {
     net: spends - refunds,
     left: prices.balance - spends + refunds,
     refused: prices.lines.some((l) => l.refused !== null),
+    // A moot flaw's buy-off may go into XP debt (p. 236): the server allowed it.
+    intoDebt: prices.lines.some((l) => l.into_debt),
   };
 }
 
@@ -120,13 +122,20 @@ export function CartPanel({
     }
     return result;
   }, [["sheet", character.id], ["specializations", character.id]]);
+  // A purchase that makes a flaw moot brings the flaw's buy-off into the cart (p. 236).
+  const moots = prices.data?.lines.flatMap((l) => l.moots) ?? [];
+  const update = cart.update;
+  // Once for each answer: the cart it adds to is priced again, and that answer names none.
+  useEffect(() => {
+    if (moots.length) update((ls) => withBuyOffs(ls, moots));
+  }, [prices.data]);
   const t = prices.totals;
   const lines = cart.lines;
   const reason = !lines.length
     ? null
     : !t
       ? null
-      : t.left < 0
+      : t.left < 0 && !t.intoDebt
         ? `That is ${-t.left} XP more than ${character.name} has.`
         : t.refused
           ? "A change can't be made; see the line marked."
@@ -180,6 +189,12 @@ export function CartPanel({
                       </span>
                     </span>
                     {priced?.refused && <span className="text-xs text-blood-bright">{named(priced.refused)}</span>}
+                    {line.kind === "set" && line.moot && (
+                      <span className="text-xs text-mist">
+                        {line.moot} makes it moot, so it is bought off with it (p. 236)
+                        {priced?.into_debt ? ", into XP debt: the next XP earned pays that off first." : "."}
+                      </span>
+                    )}
                     {!priced?.refused && priced?.because && <span className="text-xs text-gold">{named(priced.because)}</span>}
                     {/* Kept while the line is priced again, so typing an NPC's name keeps its place. */}
                     {line.kind === "set" && (priced?.teacher || line.teacher_id || line.npc_teacher) && (
@@ -241,6 +256,11 @@ export function CartPanel({
             )}
             {message}
             {reason && <p className="text-xs text-blood-bright">{reason}</p>}
+            {!reason && t && t.left < 0 && t.intoDebt && (
+              <p className="text-xs text-gold">
+                {character.name} goes {-t.left} XP into debt, for a flaw bought off as it became moot.
+              </p>
+            )}
             <ErrorText error={prices.error ?? spend.error} />
             <div className="flex flex-wrap gap-2">
               <Button disabled={!t || !!reason || spend.isPending} onClick={() => spend.mutate(undefined)}>

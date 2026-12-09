@@ -265,6 +265,72 @@ test("a player reads their character's equipment and what each quality does, on 
   await expect(p.getByText("Cursed")).toHaveCount(0);
 });
 
+test("a player prints item cards for their character's equipment, and the lead prints them from the roster (#1377)", async ({ browser }) => {
+  const custodian = await person(browser, "cards-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "cards-lead");
+  const player = await person(browser, "cards-player");
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupeName = `Card Table ${run}`;
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const { id: odile } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Odile" });
+  await send(player.page, "PUT", `/api/characters/${odile}/traits`, { category: "clan", name: "Brujah", rating: null });
+  for (const [category, picks] of Object.entries({ ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Fame", 3], ["Haven", 2], ["Generation", 1]], disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]] }))
+    await send(player.page, "PUT", `/api/characters/${odile}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
+  await send(player.page, "POST", `/api/characters/${odile}/creation/complete`);
+  const asked = await send(player.page, "POST", `/api/characters/${odile}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  const give = (item: object) => send(lead.page, "POST", `/api/troupes/${troupe.id}/equipment`, { character_id: odile, grade: "standard", ...item });
+  await give({ name: "Flak Vest", kind: "protective", qualities: [{ name: "Ballistic" }, { name: "Chest Plate" }] });
+  await give({ name: "Silver Dagger", kind: "melee", qualities: [{ name: "Concealable" }, { name: "Silver" }], description: "Her sire's.", staff_note: "Cursed" });
+
+  // From her Equipment tab, in a tab of its own: a card for each item, the dagger first.
+  const p = player.page;
+  await p.goto(`/characters/${odile}/equipment`);
+  const opened = p.context().waitForEvent("page");
+  await p.getByRole("button", { name: "Print item cards" }).click();
+  const cards = await opened;
+  await expect(cards.getByRole("article")).toHaveCount(2);
+  await expect(cards.getByRole("article").getByRole("heading")).toHaveText(["Silver Dagger", "Flak Vest"]);
+  const dagger = cards.getByRole("article", { name: "Silver Dagger" });
+  await expect(dagger).toContainText("Melee weapon · 1 hand · 1 damage · range 2 steps");
+  const qualities = dagger.getByRole("list", { name: "Silver Dagger's qualities" });
+  await expect(qualities).toContainText("Concealable: Hidden until searched");
+  await expect(qualities).toContainText("Silver: Aggravated damage to werewolves");
+  await expect(dagger.getByText("Her sire's.")).toBeVisible();
+  // Whose it is, the troupe, the day and a line for the storyteller who checks it; never the staff note.
+  await expect(dagger.getByText("Odile", { exact: true })).toBeVisible();
+  await expect(dagger.getByText(troupeName)).toBeVisible();
+  await expect(dagger.getByText(/^Printed /)).toBeVisible();
+  await expect(dagger.getByText("Checked by")).toBeVisible();
+  await expect(cards.getByText("Cursed")).toHaveCount(0);
+  await expect(cards.getByRole("article", { name: "Flak Vest" }).getByRole("list", { name: "Flak Vest's qualities" })).toContainText("Ballistic: +3 defence against firearms, +1 against the rest");
+  // Only the items ticked print.
+  await cards.getByRole("checkbox", { name: "Flak Vest" }).uncheck();
+  await expect(cards.getByRole("article")).toHaveCount(1);
+  await expect(cards.getByText("1 card ·")).toBeVisible();
+  await cards.screenshot(shots("item-cards"));
+  await cards.close();
+
+  // The lead prints them for the troupe's characters from the roster, as badges are.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/roster`);
+  await l.getByRole("button", { name: /^Print…/ }).click();
+  const fromRoster = l.context().waitForEvent("page");
+  await l.getByRole("button", { name: /^Item cards for all/ }).click();
+  const troupeCards = await fromRoster;
+  await expect(troupeCards.getByRole("article")).toHaveCount(2);
+  await expect(troupeCards.getByRole("checkbox", { name: "Silver Dagger" })).toBeChecked();
+  await expect(troupeCards.getByRole("article", { name: "Silver Dagger" }).getByText(troupeName)).toBeVisible();
+  await expect(troupeCards.getByText("Cursed")).toHaveCount(0);
+});
+
 test("a storyteller gives a blessing that expires with the downtime cycle, its player sees when, and closing the cycle takes it back", async ({ browser }) => {
   const custodian = await person(browser, "fade-custodian");
   makeCustodian(custodian.email);

@@ -112,6 +112,21 @@ def teacher_need_out(need: teaching.Need | None) -> TeacherNeedOut | None:
     )
 
 
+class MootOut(BaseModel):
+    """A flaw on the sheet the line's trait makes moot (horatio.moot_flaws): it must be
+    bought off with it, into XP debt if need be."""
+
+    category: str
+    name: str
+    detail: str
+    # The rating it is held at: the buy-off line lowers it from this to 0.
+    rating: int
+    # The trait that makes it moot.
+    by: str
+    # Why, with the page.
+    message: str
+
+
 class CartLineOut(BaseModel):
     # XP the change spends (negative: refunds). For a refused change, what it
     # would have cost where that can be told.
@@ -134,6 +149,10 @@ class CartLineOut(BaseModel):
     askable: bool = False
     # Refused, and asking staff can't help: why, for a raise that could otherwise be asked.
     unaskable: str | None = None
+    # It takes the character into XP debt: a moot flaw's buy-off, which may (p. 236).
+    into_debt: bool = False
+    # Flaws on the sheet this line's trait makes moot: buy each off in the same cart.
+    moots: list[MootOut] = []
 
 
 class CartOut(BaseModel):
@@ -199,6 +218,18 @@ def spend_cart(character_id: uuid.UUID, body: CartIn, db: DbSession, user: Curre
                 teacher=teacher_need_out(o.teacher),
                 askable=o.askable,
                 unaskable=o.unaskable,
+                into_debt=o.into_debt,
+                moots=[
+                    MootOut(
+                        category=m.flaw[0],
+                        name=m.flaw[1],
+                        detail=m.flaw[2],
+                        rating=m.rating,
+                        by=m.by[1],
+                        message=m.message,
+                    )
+                    for m in o.moots
+                ],
             )
             for o in outcomes
         ],

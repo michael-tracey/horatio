@@ -17,6 +17,7 @@ import { QuestSettings } from "./QuestSettings";
 import { RetainerRules } from "./RetainerRules";
 import { SETTINGS_DIALOGS, type SettingsDialog } from "./settingsIndex";
 import { StatusAtCheckinSetting } from "./StatusSetting";
+import { AskStorytellersSetting } from "./AskStorytellersSetting";
 import { TeacherRules } from "./TeacherRules";
 import { ThrowImagesSetting } from "./ThrowImagesSetting";
 import { WhosWhoSetting } from "./WhosWhoSetting";
@@ -103,6 +104,7 @@ export function TabSettings({ troupe, feature, canEdit }: { troupe: TroupeOut; f
         <>
           <PlayTabsSetting troupe={troupe} canEdit={canEdit} />
           <StatusAtCheckinSetting troupe={troupe} canEdit={canEdit} />
+          <AskStorytellersSetting troupe={troupe} canEdit={canEdit} />
           <BadgeSetting troupe={troupe} canEdit={canEdit} />
           <ThrowImagesSetting troupe={troupe} canEdit={canEdit} />
         </>

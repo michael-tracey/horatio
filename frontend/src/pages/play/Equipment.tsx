@@ -11,7 +11,8 @@ import {
   playText,
   qualityText,
 } from "../troupe/equipment";
-import { ITEM, itemsGoing, type makeTap, type Shown } from "./tracker";
+import { USE, usesLeftText } from "../../production";
+import { ITEM, itemsGoing, usesGoing, type makeTap, type Shown } from "./tracker";
 import { useEquipment } from "./useEquipment";
 
 function cx(...classes: (string | false | null | undefined)[]): string {
@@ -36,7 +37,9 @@ const GROUPS: { title: string; kinds: string[] }[] = [
  *
  * With `view` and `tap`, its player (or staff) gives an item to another character
  * or discards it, as a tap (#282): it leaves the tab at once, even with no signal,
- * and the game's gives and discards are listed with Undo, as in the game's log.
+ * and the game's gives and discards are listed with Undo, as in the game's log. An
+ * item with uses left (a vial's doses, #1374) has Use, a tap that takes one off,
+ * listed with Undo too; at none left it is used up.
  *
  * `kept`: the items as the Play View has them (a Stock NPC's, #1043), shown when
  * there is no signal to ask for the tab's own; `empty`, what it says with none.
@@ -76,7 +79,24 @@ export function EquipmentTab({
       note,
       equipment: { to_character_id: to?.id ?? null, item_name: item.name, to_name: to?.name ?? "" },
     });
-  const passed = view && tap ? <PassedThisGame view={view} undo={(id) => tap({ kind: "undo", undoes: id })} /> : null;
+  const useTap = (item: EquipmentItemOut) =>
+    tap?.({
+      kind: "change",
+      tracker: `${USE}${item.id}`,
+      amount: -1,
+      note: "",
+      equipment: { to_character_id: null, item_name: item.name, to_name: "" },
+    });
+  // Uses taken off on this device and not yet sent come off the count at once.
+  const usesLeft = (item: EquipmentItemOut) => (item.uses_left == null ? null : Math.max(0, item.uses_left - (view ? usesGoing(view.log, item.id) : 0)));
+  const undo = (id: string) => tap?.({ kind: "undo", undoes: id });
+  const passed =
+    view && tap ? (
+      <>
+        <UsedThisGame view={view} undo={undo} />
+        <PassedThisGame view={view} undo={undo} />
+      </>
+    ) : null;
   if (items.length === 0)
     return (
       <div className="flex flex-col gap-4">
@@ -97,9 +117,21 @@ export function EquipmentTab({
                 <ItemCard
                   key={item.id}
                   item={item}
+                  left={usesLeft(item)}
                   actions={
                     <>
                       {actions?.(item)}
+                      {tap && view && item.uses_left != null && (
+                        <Button
+                          variant="secondary"
+                          className="mt-2 min-h-10"
+                          aria-label={`Use ${item.name}`}
+                          disabled={(usesLeft(item) ?? 0) <= 0}
+                          onClick={() => useTap(item)}
+                        >
+                          Use one
+                        </Button>
+                      )}
                       {passing && (
                         <div className="mt-2">
                           <ItemActions
@@ -160,6 +192,27 @@ export function CarriedItems({ items, title = "Carries", uses }: { items: Equipm
   );
 }
 
+/** The game's uses of items, newest first, each with Undo (#1374). */
+function UsedThisGame({ view, undo }: { view: Shown; undo: (tapId: string) => void }) {
+  const done = view.log.filter((e) => e.kind === "change" && e.tracker.startsWith(USE) && !e.undone);
+  if (done.length === 0) return null;
+  return (
+    <section aria-label="Used this game">
+      <h2 className="mb-2 text-base text-gold">Used this game</h2>
+      <ul className="flex flex-col gap-2 text-sm">
+        {done.map((e) => (
+          <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-ash bg-dusk px-3 py-2">
+            <span>{e.text}</span>
+            <Button variant="secondary" className="min-h-10" aria-label={`Undo ${e.text}`} onClick={() => undo(e.id)}>
+              Undo
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The game's gives and discards, newest first, each with Undo while nothing else has happened to it. */
 function PassedThisGame({ view, undo }: { view: Shown; undo: (tapId: string) => void }) {
   const done = view.log.filter((e) => e.kind === "change" && e.tracker.startsWith(ITEM) && !e.undone);
@@ -187,11 +240,15 @@ function PassedThisGame({ view, undo }: { view: Shown; undo: (tapId: string) => 
 /** One item: its facts and what each quality does in play; on a phone, a tap opens the rest. */
 function ItemCard({
   item,
+  left = item.uses_left ?? null,
   actions,
 }: {
   item: EquipmentItemOut;
+  /** Its uses left, as the Play View has them; null for an item that isn't used up. */
+  left?: number | null;
   actions?: ReactNode;
 }) {
+  const uses = usesLeftText(left, item.uses_unit);
   const [open, setOpen] = useState(false);
   const facts = factsText(item.facts);
   const more =
@@ -247,6 +304,13 @@ function ItemCard({
           </span>
         )}
       </button>
+      {(uses || item.blood_of_name) && (
+        <p aria-label="Uses left" className={cx("mt-1 text-xs", left === 0 ? "text-mist" : "text-gold")}>
+          {item.blood_of_name && `Blood of ${item.blood_of_name}`}
+          {item.blood_of_name && uses && " · "}
+          {uses}
+        </p>
+      )}
       {item.expiry && (
         <div className="mt-1">
           <ExpiryLine expiry={item.expiry} />

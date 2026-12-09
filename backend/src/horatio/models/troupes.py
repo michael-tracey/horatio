@@ -118,6 +118,10 @@ class Troupe(Imported, Record):
     # player characters do (horatio.specializations). Off: staff may also name their
     # own. A kind without a list uses the catalogue either way.
     npcs_choose_from_lists: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Downtime production (horatio.production, #1374): characters make items with uses,
+    # doses and spoil dates through a Produce action on the downtime form, which staff
+    # approve. Off: the form has no Produce action, and nothing of it shows.
+    downtime_production: Mapped[bool] = mapped_column(default=False, server_default="false")
     # Feeding (horatio.feeding): "book", tracked in downtimes as the core book has it,
     # or "off", left out of Horatio altogether. What was recorded while it was on is
     # kept, and comes back when it is switched on again.
@@ -169,6 +173,10 @@ class Troupe(Imported, Record):
     # Its staff can give items that expire (horatio.item_expiry, #443). Off, no expiry
     # shows or runs; those set before wait until it is switched on again.
     items_expire: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Its players can ask the storytellers at a game from the Play View, for a scene,
+    # a ruling or a Contacts or Allies use, and staff answer in turn (horatio.game_requests,
+    # #1371). Off, none of it shows.
+    at_game_requests: Mapped[bool] = mapped_column(default=False, server_default="false")
     # The Play View's tabs its players don't see, by key (horatio.play_tabs, #673):
     # every other is on, a new one too. With all off it doesn't use the Play View.
     play_tabs_off: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
@@ -371,6 +379,17 @@ class ScheduledGame(Record):
     xp_awarded: Mapped[int | None]
     xp_awarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     xp_awarded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # Where it is held (horatio.venues, #1379): one of the troupe's locations, whose
+    # Elysium qualities act on those there; or a place named in `venue_name`, with no
+    # effects; or neither.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL")
+    )
+    venue_name: Mapped[str] = mapped_column(default="", server_default="")
+    # What staff warn its players of (horatio.content_warnings, #1380), in the words
+    # lines and veils use: "spiders", "torture". Players read them on the game and at
+    # check-in; staff see whose lines or veils they touch among those there.
+    content_warnings: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class GameRsvp(Record):
@@ -416,6 +435,14 @@ class GameAttendance(Record):
     # (horatio.game_xp), which earns the chart's absentee XP. Only "attended" is having
     # been there (horatio.checkin.ATTENDED).
     kind: Mapped[str] = mapped_column(default="attended", server_default="attended")
+    # A Soothing Elysium's Beast trait taken off at this game (horatio.venues): the
+    # Play View tap that took it. Undoing the tap lets it be taken again.
+    soothing_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("play_events.id", ondelete="SET NULL")
+    )
+    # What the venue's Elysium qualities gave at the end of the game, staff
+    # confirming: {quality name: when}, such as Traditional's Courteous.
+    venue_given: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class GameXpAward(Record):

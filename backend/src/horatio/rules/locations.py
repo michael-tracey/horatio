@@ -73,6 +73,29 @@ class HouseOption:
     text: str
 
 
+# What an Elysium quality does to those at a game held there (issue #1379):
+# - "remove_beast": once a game, each character there may take off a Beast trait;
+# - "reminder": a line the players see, such as a cost to violate it;
+# - "status": staff are offered to give those there `status`, once every `every` games;
+# - "background": staff are offered to raise `trait` by `delta` for those there, for
+#   `games` games or `months` months, whichever is longer.
+AtGameEffect = Literal["remove_beast", "reminder", "status", "background"]
+AT_GAME_EFFECTS: tuple[AtGameEffect, ...] = get_args(AtGameEffect)
+
+
+@dataclass(frozen=True)
+class AtGame:
+    effect: AtGameEffect
+    # What it does, as the players read it on the game.
+    text: str
+    status: str = ""
+    every: int = 1
+    trait: str = ""
+    delta: int = 0
+    games: int = 0
+    months: int = 0
+
+
 @dataclass(frozen=True)
 class Quality:
     name: str
@@ -93,6 +116,8 @@ class Quality:
     suggested: tuple[Suggestion, ...] = ()
     # The troupe's own quality.
     house: bool = False
+    # What it does at a game held there; None for nothing to offer.
+    at_game: AtGame | None = None
 
 
 @dataclass(frozen=True)
@@ -205,6 +230,7 @@ def quality_from(raw: Mapping[str, Any], *, house: bool = False) -> Quality:
         "excludes",
         "haven_free",
         "suggested",
+        "at_game",
     }
     name = raw.get("name", "")
     if extra := set(raw) - known:
@@ -230,6 +256,32 @@ def quality_from(raw: Mapping[str, Any], *, house: bool = False) -> Quality:
             for n, s in enumerate(raw.get("suggested", ()))
         ),
         house=house,
+        at_game=at_game_from(raw["at_game"], name) if "at_game" in raw else None,
+    )
+
+
+def at_game_from(raw: Mapping[str, Any], name: str) -> AtGame:
+    known = {"effect", "text", "status", "every", "trait", "delta", "games", "months"}
+    if extra := set(raw) - known:
+        raise ValueError(f"quality {name!r}, at_game: unknown keys {sorted(extra)}")
+    effect = raw.get("effect")
+    if effect not in AT_GAME_EFFECTS:
+        raise ValueError(f"quality {name!r}, at_game: unknown effect {effect!r}")
+    if not raw.get("text"):
+        raise ValueError(f"quality {name!r}, at_game: needs a text")
+    if effect == "status" and not raw.get("status"):
+        raise ValueError(f"quality {name!r}, at_game: a status effect names its status")
+    if effect == "background" and not (raw.get("trait") and raw.get("delta")):
+        raise ValueError(f"quality {name!r}, at_game: a background effect names trait and delta")
+    return AtGame(
+        effect=effect,
+        text=raw["text"],
+        status=raw.get("status", ""),
+        every=raw.get("every", 1),
+        trait=raw.get("trait", ""),
+        delta=raw.get("delta", 0),
+        games=raw.get("games", 0),
+        months=raw.get("months", 0),
     )
 
 

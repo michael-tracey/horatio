@@ -190,6 +190,16 @@ forbids = { has = { category = "flaws", name = "Deep Sleeper" } }
 message = "Light Sleeper and Deep Sleeper cannot be held together."
 page = "236"
 
+# A power that makes a flaw moot: the flaw must be bought off at once, into XP debt if
+# need be (p. 236). The cart offers the buy-off with the purchase (horatio.moot_flaws).
+[[checks]]
+category = "flaws"
+name = "Deep Sleeper"
+forbids = { has = { category = "techniques", name = "Blind the Sun" } }
+buy_off = true
+message = "Blind the Sun makes Deep Sleeper moot: buy the flaw off with it, into XP debt if need be."
+page = "236"
+
 [[checks]]
 category = "flaws"
 name = "Lesser Generation 1"
@@ -548,6 +558,23 @@ forbids = { generation = { gte = 4 } }
 message = "A Master or Luminary Elder cannot learn techniques."
 page = "101"
 
+# A luminary power needs at least one elder power of its discipline, and a Luminary
+# Elder learns only one (Vol. 2, p. 192). The book lets an NPC of the 5th Generation or
+# lower learn more, but the Generation background stops at 5 (the 6th): staff mark such
+# an NPC's further ones by exception. The cost rules keep them to the in-clan
+# disciplines of a Luminary Elder.
+[[checks]]
+category = "luminary_disciplines"
+requires = { same_discipline = { category = "elder_disciplines" } }
+message = "A luminary power needs at least one elder power of the same discipline."
+page = "Vol. 2, p. 192"
+
+[[checks]]
+category = "luminary_disciplines"
+forbids = { count = { category = "luminary_disciplines", gte = 2 } }
+message = "A Luminary Elder can learn only one luminary power."
+page = "Vol. 2, p. 192"
+
 # --- chosen at creation only ---------------------------------------------------
 # These reflect the Embrace and cannot be added, removed or changed once
 # creation is finished (pp. 100, 107, 235–236, 246, 263, 265). `until = "accepted"`
@@ -689,6 +716,55 @@ category = "sabbat_rituals"
 requires = { has = { category = "sect", name = "Sabbat" } }
 message = "Only members of the Sabbat know the ritae."
 page = "452"
+
+# The first dot of Rituals teaches the Creation Rites, the Vaulderie and the Monomacy
+# (bns_met_vampire_grants.toml) and one ritus more; each dot after it, two more (p. 452).
+# The three it teaches are not counted.
+[[checks]]
+category = "sabbat_rituals"
+forbids = { more_than_dots = { count = { category = "sabbat_rituals" }, dots = { category = "backgrounds", name_prefix = "Rituals" }, table = [1, 3, 5, 7, 9] } }
+message = "The first dot of Rituals teaches one ritus besides the Creation Rites, the Vaulderie and the Monomacy, and each dot after it two more."
+page = "452"
+
+# A Faction ritus is for members of its faction only (pp. 438-440, 452). One who leaves
+# the faction can no longer cast it, nor learn another in its place, and keeps it on
+# the sheet, flagged: as a sect's merits, needed to finish creation, then reviewed by
+# the home troupe.
+[[checks]]
+category = "sabbat_rituals"
+name = "Irad's Wall"
+requires = { has = { category = "faction", name = "Ultra-Conservative" } }
+strength = "complete"
+once_finished = "review"
+message = "Irad's Wall is an Ultra-Conservative ritus: only members of that faction can learn or cast it."
+page = "438"
+
+[[checks]]
+category = "sabbat_rituals"
+name = "Atra Sacramentum"
+requires = { has = { category = "faction", name = "Orthodox" } }
+strength = "complete"
+once_finished = "review"
+message = "The Atra Sacramentum is an Orthodox ritus: only members of that faction can learn or cast it."
+page = "438-439"
+
+[[checks]]
+category = "sabbat_rituals"
+name = "Tower of Babel"
+requires = { has = { category = "faction", name = "Loyalist" } }
+strength = "complete"
+once_finished = "review"
+message = "The Tower of Babel is a Loyalist ritus: only members of that faction can learn or cast it."
+page = "439"
+
+[[checks]]
+category = "sabbat_rituals"
+name = "Blessing of St. Blaise"
+requires = { has = { category = "faction", name = "Order of St. Blaise" } }
+strength = "complete"
+once_finished = "review"
+message = "The Blessing of St. Blaise is the Order of St. Blaise's ritus: only its members can learn or cast it."
+page = "440"
 
 # A merit or flaw whose catalogue type is a sect is for members of that sect: the book
 # gives each sect's merits and flaws in its setting chapter, as part of belonging to it

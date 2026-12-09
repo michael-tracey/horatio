@@ -291,6 +291,9 @@ class BackupRetainer(Strict):
     ghoul: bool = False
     specialties: list[str] = Field(default=[], max_length=10)
     discipline: Name = ""
+    # An animal, and its benefits (#1383).
+    animal: bool = False
+    benefits: list[Name] = Field(default=[], max_length=20)
 
 
 class BackupAlternateIdentity(Strict):
@@ -561,6 +564,8 @@ def retainers_of(db: Session, character: Character) -> list[BackupRetainer]:
             ghoul=r.ghoul,
             specialties=r.specialties,
             discipline=r.discipline,
+            animal=r.animal,
+            benefits=list(r.animal_benefits),
         )
         for r in retainers.rows(db, character)
     ]
@@ -1085,6 +1090,8 @@ def import_retainers(db: Session, user: User, found: Imported, document: Charact
             ghoul=r.ghoul,
             specialties=list(r.specialties),
             discipline=r.discipline,
+            animal=r.animal,
+            benefits=list(r.benefits),
         )
         for r in document.retainers
     ]

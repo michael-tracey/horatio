@@ -614,6 +614,46 @@ test("Use on an elder power: Projectile spends 1 Blood on each attack, and switc
   await expect.poll(async () => (await (await p.request.get(`/api/characters/${id}/play`)).json()).blood.value).toBe(blood.value - 2);
 });
 
+test("casting a ritual from the Pools tab: its Blood spent, its time and test shown, and Undo gives it back (#1368)", async ({ browser }) => {
+  const { page: p } = await person(browser, "rite-caster");
+  // A Tremere with Path of Blood 2, Occult 2, and a level 1 and a level 2 Thaumaturgy ritual (core pp. 202, 204-205).
+  const id = await builtVampire(
+    p,
+    "Odalys Fenn",
+    "Tremere",
+    {
+      ...ATTRIBUTES_AND_FOCUSES,
+      skills: ATTRIBUTES_AND_FOCUSES.skills.map(([name, rating]): [string, number] => [name === "Firearms" ? "Occult" : name, rating]),
+      backgrounds: [["Herd", 3], ["Fame", 2], ["Generation", 1]],
+      disciplines: [["Thaumaturgy: Path of Blood", 2], ["Auspex", 1], ["Dominate", 1]],
+    },
+    [
+      ["rituals", "Thaumaturgy: Blood Mastery", 1],
+      ["rituals", "Thaumaturgy: Burning Blade", 2],
+    ],
+  );
+  const play = async () => (await (await p.request.get(`/api/characters/${id}/play`)).json()) as { blood: { value: number; most: number } };
+  const { blood } = await play();
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+
+  // The rituals by kind, with their test: Mental 3 + Occult 2 against Mental + Willpower (core p. 187).
+  const thaumaturgy = p.getByRole("group", { name: "Thaumaturgy rituals" });
+  await expect(thaumaturgy.getByRole("listitem").filter({ hasText: /^Thaumaturgy rituals/ }).getByText("5", { exact: true })).toBeVisible();
+  await expect(thaumaturgy).toContainText("Test: Mental + Occult against Mental + Willpower.");
+  // A level 2 ritual takes 10 minutes, said in words: there is no timer.
+  const blade = thaumaturgy.getByRole("listitem").filter({ hasText: /Burning Blade/ });
+  await expect(blade).toContainText("Burning Blade · 10 minutes");
+
+  // Casting spends its 1 Blood, naming it; Undo gives it back.
+  await blade.getByRole("button", { name: "Cast Burning Blade, 1 Blood" }).click();
+  const cast = p.getByText(`Spent 1 Blood on Burning Blade (Thaumaturgy ritual) · ${blood.value - 1}/${blood.most}`);
+  await expect(cast).toBeVisible();
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value - 1);
+  await cast.locator("..").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value);
+});
+
 test("uses that heal: Mens Sana heals 1 normal for 1 Blood, and Second Wind turns aggravated to normal, each with one Undo (#825)", async ({ browser }) => {
   const { page: p } = await person(browser, "use-mender");
   // A Salubri with Valeren 3 (Mens Sana, core p. 166) and, with Fortitude 3 and Potence 1, the technique Second Wind (core p. 231).
@@ -730,6 +770,8 @@ test("Mantle of Sutekh's tithes are kept past the Blood pool while it lasts, and
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Serpentis", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Serpentis: Dust Devil", 1],
       ["luminary_disciplines", "Serpentis: Mantle of Sutekh", 1],
     ],
   );
@@ -907,6 +949,8 @@ test("defences that aren't a flat bonus: Rampart of Faith follows Morality and B
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Visceratika", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Visceratika: Furnace of Steel", 1],
       ["luminary_disciplines", "Visceratika: Rockheart", 1],
     ],
   );
@@ -1129,6 +1173,8 @@ test("a power's own options: Mythic Form's two qualities picked each use, Tough'
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Protean", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Protean: Earth Control", 1],
       ["luminary_disciplines", "Protean: Mythic Form", 1],
     ],
   );
@@ -1552,6 +1598,8 @@ test("Azhi Dahaka gives every attribute focus: on the sheet and the Play View, f
     [
       ["disciplines", "Vicissitude", 5],
       ["backgrounds", "Generation", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Vicissitude: Cocoon", 1],
       ["luminary_disciplines", "Vicissitude: Azhi Dahaka", 1],
     ],
   );
@@ -2114,6 +2162,72 @@ test("throwing a pool from the Pools tab: the overbid, a tie on pools, a Willpow
   await expect(result).toContainText("This stands");
   await expect(throws.getByRole("list", { name: "Tests" }).getByRole("listitem")).toHaveCount(3);
   await p.screenshot({ ...shots("throws-pool"), animations: "disabled" });
+});
+
+test("a combat maneuver in a challenge: a Dexterity focus's Disarm free once a combat, then Willpower, and a new fight (#1370)", async ({ browser }) => {
+  const { page: p } = await person(browser, "maneuverer");
+  const id = await builtVampire(p, "Teodora", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    focus_physicals: [["Dexterity", 1]],
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const brawl = p.getByRole("main").getByRole("listitem").filter({ hasText: /^Unarmed attack/ }).first();
+  await expect(brawl).toBeVisible();
+  const pool = Number(await brawl.locator("strong").first().textContent());
+  const challenge = p.getByRole("region", { name: "Challenge" });
+  const maneuvers = p.getByRole("region", { name: "Combat maneuvers" });
+  const declared = maneuvers.getByRole("list", { name: "Maneuvers declared" });
+  const throwBrawl = async () => {
+    await p.getByRole("tab", { name: "Pools" }).click();
+    await brawl.getByRole("button", { name: "Throw Unarmed attack" }).click();
+    await expect(challenge).toContainText("Throwing Unarmed attack");
+  };
+
+  // Disarm is free once a combat with a Dexterity focus, and takes 2 off the pool.
+  await throwBrawl();
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Disarm (−2)" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("focus:Dexterity");
+  await expect(maneuvers).toContainText("Free once a combat: Dexterity focus ready");
+  await maneuvers.getByRole("button", { name: "Use Disarm" }).click();
+  await expect(declared).toContainText("Free: Dexterity focus, once a combat");
+  await expect(declared).toContainText("They drop one item in their hands you choose");
+  await expect(challenge.getByLabel(`Your pool: ${pool - 2}`)).toBeVisible();
+  await expect(challenge).toContainText("Counted in your pool: Disarm −2");
+  await expect(maneuvers).toContainText("Dexterity focus used");
+  // One of the character's own a challenge.
+  await expect(maneuvers.getByRole("button", { name: /^Use / })).toHaveCount(0);
+
+  // The next challenge in the same combat: the free one is spent, so Disarm costs Willpower.
+  await challenge.getByRole("button", { name: "Clear" }).click();
+  await throwBrawl();
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Disarm (−2)" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true }).getByRole("option")).toHaveCount(1);
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("willpower");
+  await maneuvers.getByRole("button", { name: "Use Disarm" }).click();
+  await expect(declared).toContainText("1 Willpower spent");
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  const willpower = p.getByLabel(/^Willpower: \d+ of \d+$/);
+  await expect(willpower).toBeVisible();
+  const [left, most] = ((await willpower.getAttribute("aria-label"))!.match(/\d+/g) ?? []).map(Number);
+  expect(left).toBe(most! - 1);
+  // The game's first tap gave it its id: the focus's free one is still spent.
+  await p.getByRole("tab", { name: "Throws" }).click();
+  await expect(maneuvers).toContainText("Dexterity focus used");
+
+  // Taken off before the test, the Willpower comes back.
+  await declared.getByRole("button", { name: "Take it off" }).click();
+  await expect(challenge.getByLabel(`Your pool: ${pool}`)).toBeVisible();
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  await expect(p.getByLabel(`Willpower: ${most} of ${most}`)).toBeVisible();
+
+  // A new fight brings the free one back.
+  await p.getByRole("tab", { name: "Throws" }).click();
+  await maneuvers.getByRole("button", { name: "A new fight: free maneuvers back" }).click();
+  await expect(maneuvers).toContainText("Dexterity focus ready");
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Quick Draw" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("focus:Dexterity");
 });
 
 test("Shape of the Beast on the Play View: a Huge fight form adds Healthy levels and Brawl, flight form ends it, and the Scene shows it", async ({ browser }) => {

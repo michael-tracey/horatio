@@ -225,6 +225,7 @@ Once a home troupe has accepted the character, some changes go to its storytelle
 - **Discipline dots.** Each dot bought waits for approval. It is on the sheet while it waits, and the XP is held; if the storytellers decline it, the dots come off and the XP comes back. When you add a discipline after acceptance, the Add panel asks for a **Teacher**: out-of-clan powers need a teacher who has them in-clan.
 - **Teachers for other traits.** *If your troupe uses this:* its storytellers can ask for a teacher for other traits too. The cart line then asks **Choose a teacher…**: one of the troupe's characters who holds the trait at the rating needed, or **An NPC: name them**. If the troupe's rule asks Willpower of the teacher, the teacher's player is asked to confirm, in their bell (and on their phone if they tick **Phone** for **Teaching to confirm** on Account › Notifications), and the storytellers can't approve until they have. The request names your character and you, as "Teaching Firearms 1 to Konrad (Nick)?"; in the bell and on the teacher's Play View your name links to your profile.
 - **Merits and flaws.** Adding or removing a merit or flaw is asked of the storytellers. Unlike a discipline dot, it isn't on the sheet until they approve. A merit's cost, or a flaw's buy-off (twice its points), is held while you wait and refunded if they decline. Removing a merit gives no XP back. Taking on a flaw gives its XP once approved. Merits and flaws that stand for the character's clan or bloodline can't be removed. The storytellers may answer with a quest instead of a yes or no: finishing the quest approves it.
+- **A flaw made moot.** Buying a power that cancels a flaw you hold means buying the flaw off at once (MET: VTM p. 236): Blind the Sun with Deep Sleeper. The cart adds the flaw's buy-off after the power, saying why, and that buy-off may take you into XP debt if you're short; the next XP you earn pays it off first. Taking the power out of the cart takes the buy-off out too.
 - **Changes held for review.** A change that breaks one of the troupe's checks set to review goes through, but waits for the storytellers.
 
 What's waiting is listed on the **Troupes** card on the right of the sheet, with what each holds. **Withdraw** takes one back and refunds its XP.
@@ -401,6 +402,17 @@ A character with the technique Quick Hands, Quick Work gets a choice at the top 
 
 While it's on, the character has two more general actions, shown as "Quick Hands, Quick Work" in **Your actions**. It can't spend actions feeding, use its own Herd or take Herd from others, so the Feeding section is closed, but it can still give its Herd to others. Its next game starts at half Blood.
 
+### Upkeep: flaws that cost an action
+
+A few clan flaws ask for a downtime action every cycle, and the form has an **Upkeep** card for each the character holds:
+
+- **Humble Gardener** (Tzimisce, Vol. 2, p. 278): one action tending your homeland's plants, or the next game starts with a Beast trait.
+- **Spell Components** (Tremere, Vol. 2, p. 277): one action gathering them, which another character may do for you, or using Thaumaturgy costs 1 Willpower for an hour's use. Left unpaid, the Play View's **Also** reminds you until a later cycle closes with it paid.
+
+Choose **Pay it**, which takes the action from **Your actions**, **Another character does it for them** (Spell Components only: name who, for the storytellers to see), or **Leave it unpaid**. It saves at once. What follows comes when the cycle closes, and a downtime not submitted leaves it unpaid. The storytellers can waive it for a cycle.
+
+**Feeding Fetish** (Malkavian, Vol. 2, p. 274) is part of feeding instead: you need one more feeding action, or the next game starts at half Blood. The Feeding section counts it as "Malkavian: Feeding Fetish +1".
+
 ### Actions, influence and quests
 
 Each action question has **Add an action** with how many are left of that kind, and **Remove this action** (with **Undo**) under each one. Where the troupe uses the optional rule, learning a dot of a rare discipline from a teacher costs two actions, not one.
@@ -520,6 +532,8 @@ The tabs are **Sheet** (to look things up), **Tracker**, **Pools**, **Status** (
 
 On **Throws**, **Throw** picks rock, paper or scissors on your phone; show the other player your screen. On a phone with a motion sensor you can also throw by **flipping the phone** face down and back up in your hand, so two players can flip together: as the screen comes back up it counts "Rock… Paper… Scissors…" like the button, then shows the throw with a short buzz. Turn **Throw by flipping** off on the tab, or in Preferences › At game, if you'd rather not; it's kept on that phone. On an iPhone, tap **Turn on flipping the phone** once to let Horatio use the motion sensor.
 
+Throwing an attack from **Pools**, **Combat maneuver** lets you declare one before the test (MET: VTM p. 280): choose it, choose how it's **Paid by**, and **Use** it. Its change to your pool counts at once (Disarm and Knock Out −2, Pierce the Heart −3), and it says what it does to the damage and the page it's on. It costs a Willpower, taken off the Tracker, unless something makes it free: a Strength or Dexterity focus gives one of its four once a combat, Courageous once a game (or spent, as on the Status tab), and an ally's Assist Attacker one more in the challenge. **Take it off** before you throw gives back what it cost. A combat is the fight your storytellers are running in a scene with your character, or else the game: **A new fight: free maneuvers back** starts one by hand. Fighting Blind goes with any action, not just an attack. **Help in a big fight** adds an ally's assist, or a Stock NPC's +1 to the attack or your Dodge (p. 283). The maneuvers you've used are kept on your phone, as the challenge is.
+
 The pictures are Horatio's own unless you choose another set in Preferences › At game › **Throw pictures**: any troupe you play in that has made its own rock, paper and scissors is offered there. The set you choose is kept on your device with the rest of the Play View, so it shows with no signal. If you leave that troupe, or it removes its set, your throws go back to Horatio's.
 
 ![The Play View's Tracker, a few taps into the night: Blood, Willpower and Health](images/players/play-tracker.png)
@@ -570,13 +584,23 @@ Some powers do more than spend. Each of those has buttons of its own under its n
 
 Where the book allows a use only so often ("once a turn"), the button says so. The Play View counts no turns, so keeping to it is up to you. Powers used on someone else heal only you here for now.
 
+**Rituals.** A character who knows rituals has a **Rituals** card on the Pools tab, with its rituals by kind: Thaumaturgy, Necromancy, Abyss Mysticism and Dark Thaumaturgy. Each kind shows its test with your pool for it (Mental + Occult against Mental + Willpower for Thaumaturgy, Social + Occult against Social + Willpower for Necromancy and Abyss Mysticism) and its rule: unless a ritual says otherwise, 1 Blood and five minutes of casting a level, its ingredients used up, and line of sight unless it names a focus you hold (MET: VtM core pp. 171, 181, 187, 202; Vol. 2 pp. 99, 162). Each ritual shows how long it takes, in words, as the Play View times nothing, and **Cast · 1 Blood** spends its Blood, naming the ritual in the log, with Undo in the toast. A ritual the book prices or times otherwise says so, such as Dark Hand that Feeds' 2 Blood. One made over days or with a downtime action, such as Blood Wine, has no Cast button. Dark Thaumaturgy has no rule for every ritual, so its **Cast** spends nothing and notes the cast: spend what the ritual says on the Tracker. Sabbat ritae aren't here. What a ritual leaves in force after the game isn't kept: note it, or ask your storytellers.
+
 **Allies a power calls up.** Some powers call up allies: Arms of the Abyss (MET: VtM core pp. 148-149), Shambling Hordes' zombies (p. 175), a wraith with Bind Soul (p. 173), a Guardian Lion (pp. 228-229), an elemental, a simulacrum, your Shadow Twin, Animal Swarm's animals or Snake Den's snakes, your Beast Spirit, Choir of the Damned's singers. The power's button on the Pools tab calls them up and spends its cost: **Raise the Arms** raises as many as you can have at once, **Raise a zombie** one at a time, as many as your Occult dots. They show on the Tracker under **Allies**, each with its own health levels to tap, as a Retainer's are, and **Dismiss**. Called up again, an ally comes back fresh. When every one you can have is out, the button is off. They are the game's, not the character's: **Reset for next game** sends them all away. One with no health levels, such as a Shadow Twin, immune to Physical harm, is only out or not.
+
+**An animal Retainer's benefits.** A Retainer can be an animal, built as a Stock NPC (Vol. II Issue 1 pp. 113–115). Edit it on your sheet, tick **Animal**, and pick its benefits under **Animal benefits**: each costs 1, 2 or 3 points, up to the Retainer's dots, and only those that still fit are offered. Its card on the Tracker lists what each does, with the pools they raise (Stealthy's +3 to Stealth, Hardened's to defending) and Huge's 2 extra health levels counted in. If its dots go down, the benefits picked first that still fit keep counting, and the sheet asks you to choose which go. With **Species Alpha**, the sheet shows its two followers: mark one **lost** when it's killed or bought as a Retainer of its own, and it's replaced a month later, one a month.
 
 **Items a power makes.** A power that conjures an object for the game, such as Summon the Simple Form, Magic of the Smith or Shadowcrafting, is a switch: the object is yours while it's on, so switch it off when it vanishes. Permanency makes one last for good: ask your storytellers to add it to your equipment. Twisted Metal gives a Deathly Device one quality you pick, kept until you use it again (Vol. 2 p. 130). Breaking a Dark Vessel you hold gives 2 Blood (**Soul Food**) or settles a Beast trait (**Dark Offering**, Vol. 2 p. 128).
 
 #### Equipment at game
 
 The **Equipment** tab shows what the character carries, weapons first, each with what its qualities do in play. You can give an item to another character or discard it from here; it's listed under what was given or discarded this game, with **Undo**.
+
+### Asking the storytellers
+
+> **If your troupe uses this:** while your character is checked in to a game, the Play View's **Tracker** tab has **Ask the storytellers**. Choose **Ask…**, pick what you need (a scene, a rules question, Contacts, Allies or something else), say what in a line, and choose **Ask the storytellers**.
+
+Asking through **Contacts** or **Allies** names which of them, and spends one of their uses for the game. Each request shows where it stands: waiting, which storyteller has it, and their answer, which also goes in your character's log. **Withdraw** takes a request back; a Contacts or Allies use comes back if no one had taken it yet. Anything still open when the game ends goes unanswered.
 
 ### Others at this game
 
@@ -616,6 +640,8 @@ At game, the Play View's **Status** tab shows the status the character carries i
 ## Equipment
 
 The character's **Equipment** tab lists what it owns: weapons, protective gear, other gear and Vampiric Texts, each with its qualities and what they do, its facts and where it came from. Your storytellers give equipment, at any time or with your downtime results. You can **Give** an item to another character or **Discard** it.
+
+**Print item cards** opens the book's item cards in a new tab (MET: VTM p. 515): a card for each item, with its statistics and what its qualities do, whose it is, the day printed and a line for the storyteller who checks it before play. Untick an item to leave it out; **Size** prints index cards (5 × 3 in) or smaller playing-card ones, more to a page.
 
 ## Quests
 

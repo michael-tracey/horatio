@@ -21,6 +21,7 @@ from horatio import (
     embrace,
     equipment,
     fights,
+    flaw_upkeep,
     house_traits,
     influence_log,
     lasting_conditions,
@@ -37,6 +38,7 @@ from horatio import (
     sect_status,
     sheets,
     teaching,
+    venues,
     vinculum,
 )
 from horatio.api.downtime_effects import BackgroundNowOut, background_changes
@@ -51,6 +53,7 @@ from horatio.api.roster import roster
 from horatio.api.rules import WeaknessOut, weakness_of
 from horatio.api.sect_status import StatusIn
 from horatio.api.troupe_equipment import EquipmentItemOut, Reader
+from horatio.api.venues import GameVenueOut, venue_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.viewing import read_only
 from horatio.influence import InfluenceType
@@ -503,6 +506,9 @@ class FightLine(BaseModel):
     the turn and round, and its part in the round, for its player to know when they're
     up. Not the scene, or anyone else in it."""
 
+    # The fight's own id: a new fight is a new combat, for what is once a combat (a
+    # focus's free combat maneuver, #1370).
+    id: uuid.UUID
     turn: int
     round: int
     round_name: str
@@ -614,6 +620,12 @@ class PlayView(BaseModel):
     fight: FightLine | None = None
     # The game now; None before the character's first tap.
     game: GameOut | None
+    # Where the scheduled game it checked in to is held, for the night's line
+    # (horatio.venues, #1379); None for a game not begun by a check-in, or nowhere
+    # set. And whether it has taken its Beast trait off there already, at a Soothing
+    # Elysium.
+    venue: GameVenueOut | None = None
+    soothed: bool = False
     # The game's log, newest first.
     log: list[LogEntryOut]
     # The tabs it shows (horatio.play_tabs): its troupe's, every one on an NPC, none
@@ -669,6 +681,8 @@ class TapIn(BaseModel):
                 raise ValueError("A change names what changed and by how much.")
             if self.tracker.startswith(equipment.ITEM) and self.amount != -1:
                 raise ValueError("An item is given or discarded once.")
+            if self.tracker.startswith(equipment.USE) and self.amount != -1:
+                raise ValueError("An item's uses are used one at a time.")
             if play.marked(self.tracker) and self.damage is None:
                 raise ValueError("Health changes say whether the damage is normal or aggravated.")
         if self.kind == "note" and not self.note.strip():
@@ -1083,6 +1097,7 @@ def fight_line(db: Session, character: Character, rows: list[sheets.SheetRow]) -
         )
     )
     return FightLine(
+        id=fight.id,
         turn=fight.turn,
         round=fight.round,
         round_name=fights.round_name(fight.round),
@@ -1108,6 +1123,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         return next((r.definition.name for r in rows if r.category.key == category), None)
 
     assigned = viewer is not None and assigned_only(db, viewer, character)
+    night = venues.night_of(db, character, game)
     stock = stock_out(db, character) if character.npc_form == "stock" else None
     if stock is not None and assigned:
         stock = stock.model_copy(update={"notes": ""})
@@ -1303,6 +1319,8 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         status=play_status_out(db, character, game, events),
         fight=fight_line(db, character, rows),
         game=game_out(db, game, events) if game else None,
+        venue=venue_out(night.venue) if night else None,
+        soothed=night is not None and venues.soothed(db, night.attendance),
         log=log_out(db, character, limits, events),
         tabs=play_tabs.character_tabs(db, character),
     )
@@ -1391,6 +1409,8 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
     if settle:
         db.commit()
     found.pools = bond_effects.with_penalties(found.pools, felt)
+    # Upkeep left unpaid at the last downtime: Spell Components' Willpower (#1375).
+    found.notes = [*flaw_upkeep.play_notes(db, character), *found.notes]
     if found.without_weakness is not None:
         lifted = found.without_weakness
         lifted.pools = bond_effects.with_penalties(lifted.pools, felt)
@@ -1580,6 +1600,16 @@ def add_status_at_game(
         override=body.override,
         game_id=game.id,
     )
+    db.commit()
+    return play_view(db, character, user)
+
+
+@router.post("/characters/{character_id}/play/soothing")
+def soothe(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PlayView:
+    """At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1
+    p. 132). It is a tap in the game's log, whose Undo gives it back."""
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
+    venues.soothe(db, user, character)
     db.commit()
     return play_view(db, character, user)
 

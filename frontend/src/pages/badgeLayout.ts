@@ -37,11 +37,17 @@ export const EDGE = 0.25;
 /** How many badges of a size go across and down the paper, and so to a page. */
 export function grid(size: BadgeSize, paper: Paper): { columns: number; rows: number; perPage: number } {
   const badge = BADGE_SIZES[size];
+  return fitGrid(badge.width, badge.height, paper);
+}
+
+/** How many cards `width` × `height` in go across and down the paper, touching, with
+ * EDGE to spare at its edges: badges, and item cards (#1377). */
+export function fitGrid(width: number, height: number, paper: Paper): { columns: number; rows: number; perPage: number } {
   const page = PAPERS[paper];
   // A thousandth of an inch to spare, so a size that fits exactly is not lost to rounding.
   const fit = (room: number, each: number) => Math.max(1, Math.floor((room - 2 * EDGE + 0.001) / each));
-  const columns = fit(page.width, badge.width);
-  const rows = fit(page.height, badge.height);
+  const columns = fit(page.width, width);
+  const rows = fit(page.height, height);
   return { columns, rows, perPage: columns * rows };
 }
 

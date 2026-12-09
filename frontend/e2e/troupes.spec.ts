@@ -3288,6 +3288,154 @@ test("players check in at the door and land in their Play View, and staff award 
   await expect(p.getByRole("list", { name: "Games attended" })).toContainText(troupeName);
 });
 
+test("staff hold a game at a Soothing Elysium; a player reads its prohibitions, checks in and takes a Beast trait off once (#1379)", async ({ browser }) => {
+  const custodian = await person(browser, "venue-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "venue-lead");
+  const player = await person(browser, "venue-player");
+  const troupeName = `Gallery Court ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // A game under way, and an Elysium a century old with two qualities and its prohibitions.
+  const start = new Date(Date.now() - 60 * 60_000);
+  const { id: gameId } = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, {
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 5 * 60 * 60_000).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/troupes/${troupeId}/locations`, {
+    name: "The Athenaeum",
+    rating: 3,
+    elysium_since: 1900,
+    qualities: [{ name: "Soothing" }, { name: "Intimidating Ground" }],
+    prohibitions: "No weapons on the grounds.\nNo hunting within three blocks.",
+  });
+  // Odile visits the troupe: a vampire, with the Beast.
+  const { id: odile } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Odile" });
+  await send(player.page, "POST", `/api/characters/${odile}/troupes`, { troupe_id: troupeId });
+
+  // The lead holds the game there, from the game's page.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/games/${gameId}`);
+  await expect(l.getByRole("heading", { name: "Game night" })).toBeVisible();
+  await l.getByLabel("Held at").selectOption({ label: "The Athenaeum (Elysium)" });
+  await l.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(l.getByText("Venue saved.")).toBeVisible();
+  await expect(l.getByText("What players read:")).toBeVisible();
+  await expect(l.getByRole("region", { name: "Prohibitions" })).toContainText("No hunting within three blocks.");
+  await l.screenshot(shots("game-venue"));
+  await send(l, "PUT", `/api/troupes/${troupeId}/games/${gameId}/checkin`);
+
+  // The player reads where it is and its prohibitions on the game, then checks in.
+  const p = player.page;
+  await p.goto(`/troupes/${troupeId}`);
+  const game = p.getByRole("list", { name: "Games to come" }).getByRole("listitem").first();
+  await game.getByText("The Athenaeum").click();
+  await expect(game.getByRole("region", { name: "Prohibitions" }).getByRole("listitem")).toHaveText(["No weapons on the grounds.", "No hunting within three blocks."]);
+  await expect(game.getByRole("region", { name: "Its Elysium qualities" })).toContainText("costs a point of Willpower");
+  await game.getByRole("button", { name: "Check in" }).click();
+  const dialog = p.getByRole("dialog", { name: /^Check in: / });
+  await expect(dialog.getByText("The Athenaeum")).toBeVisible();
+  await dialog.getByRole("button", { name: "Check in Odile" }).click();
+  await expect(p.getByRole("heading", { name: "Odile" })).toBeVisible();
+
+  // On the Tracker: tonight's Elysium, its reminder, and Soothing once there is a Beast trait to take off.
+  const venue = p.getByRole("region", { name: "Tonight's venue" });
+  await expect(venue).toContainText("Elysium: The Athenaeum");
+  await expect(venue).toContainText("Intimidating Ground:");
+  const soothing = venue.getByRole("button", { name: "Soothing ground" });
+  await expect(soothing).toBeDisabled();
+  await venue.getByRole("button", { name: "Prohibitions and qualities" }).click();
+  await expect(p.getByRole("dialog", { name: "Elysium: The Athenaeum" })).toContainText("No weapons on the grounds.");
+  await p.getByRole("dialog", { name: "Elysium: The Athenaeum" }).getByRole("button", { name: "Close" }).last().click();
+  await Promise.all([
+    p.waitForResponse((r) => r.url().includes(`/api/characters/${odile}/play/taps`) && r.ok()),
+    p.getByRole("button", { name: "Gain a Beast traits point" }).click(),
+  ]);
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  await soothing.click();
+  await expect(p.getByLabel("Beast traits: 0 of 5")).toBeVisible();
+  await expect(venue).toContainText("Used this game: a Beast trait came off.");
+  await expect(soothing).toBeDisabled();
+  await p.screenshot(shots("play-soothing"));
+  // Once a game: a second trait stays.
+  await Promise.all([
+    p.waitForResponse((r) => r.url().includes(`/api/characters/${odile}/play/taps`) && r.ok()),
+    p.getByRole("button", { name: "Gain a Beast traits point" }).click(),
+  ]);
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  await expect(soothing).toBeDisabled();
+});
+
+test("staff warn of a game; a player whose line it touches is told, reads it and checks in, and staff see whose line it touches (#1380)", async ({ browser }) => {
+  const custodian = await person(browser, "warn-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "warn-lead");
+  const player = await person(browser, "warn-player");
+  const troupeName = `Hushed Court ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // A game in two hours: not on yet, but its check-in can open.
+  const start = new Date(Date.now() + 2 * 60 * 60_000);
+  const { id: gameId } = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, {
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 4 * 60 * 60_000).toISOString(),
+  });
+  // Pell visits the troupe; their player keeps a line.
+  const { id: pell } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Pell" });
+  await send(player.page, "POST", `/api/characters/${pell}/troupes`, { troupe_id: troupeId });
+  await send(player.page, "PUT", "/api/profile/lines-veils", { lines: ["giant spiders"], veils: [], shared: false });
+
+  // The lead warns of spiders from the game's page, where the troupe's lines are offered.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/games/${gameId}`);
+  await expect(l.getByRole("heading", { name: "Game night" })).toBeVisible();
+  await expect(l.getByRole("list", { name: "From the troupe's lines and veils" })).toContainText("giant spiders");
+  await l.getByLabel("Add a warning").fill("Spiders");
+  await l.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(l.getByRole("list", { name: "Tonight's content warnings" })).toContainText("Spiders");
+  await l.getByRole("button", { name: "Save the warnings" }).click();
+  await expect(l.getByText("Content warnings saved.")).toBeVisible();
+  await send(l, "PUT", `/api/troupes/${troupeId}/games/${gameId}/checkin`);
+
+  // The player is told, privately: the notice names neither the warning nor their line.
+  const p = player.page;
+  const bell = await (await p.request.get("/api/notifications", { headers })).json();
+  const told = bell.items.filter((i: { kind: string }) => i.kind === "game.content_warning_touches");
+  expect(told).toHaveLength(1);
+  expect(told[0].summary).not.toContain("spider");
+
+  // They read it on the game, with whom to tell, and at check-in.
+  await p.goto(`/troupes/${troupeId}`);
+  const game = p.getByRole("list", { name: "Games to come" }).getByRole("listitem").first();
+  const note = game.getByRole("note", { name: "Content warnings" });
+  await expect(note).toContainText("Spiders");
+  await expect(note).toContainText("tell warn-lead or any storyteller");
+  await game.getByRole("button", { name: "Check in" }).click();
+  const dialog = p.getByRole("dialog", { name: /^Check in: / });
+  await expect(dialog.getByRole("note", { name: "Content warnings" })).toContainText("Spiders");
+  await dialog.getByRole("button", { name: "Check in Pell" }).click();
+  await expect(p.getByRole("heading", { name: "Pell" })).toBeVisible();
+
+  // Staff see whose line tonight's warning touches, among those checked in.
+  await l.reload();
+  const touched = l.getByRole("region", { name: "Whose lines or veils they touch" });
+  await expect(touched).toContainText("warn-player");
+  await expect(touched).toContainText("(Pell)");
+  await expect(touched).toContainText("giant spiders");
+});
+
 test("with Retainer upkeep on, checking in starts the night with the upkeep as its own line in the log (#442)", async ({ browser }) => {
   const custodian = await person(browser, "tithe-custodian");
   makeCustodian(custodian.email);
@@ -3343,6 +3491,129 @@ test("with Retainer upkeep on, checking in starts the night with the upkeep as i
   await expect(p.getByRole("heading", { name: "Perpetua" })).toBeVisible();
   await expect(p.getByText("Retainer upkeep: −2 Blood (Bocephus, Rook)")).toBeVisible();
   await expect(p.getByLabel("Blood: 8 of 10")).toBeVisible();
+});
+
+test("with requests on, a player at the game asks through Contacts and a narrator claims and answers it (#1371)", async ({
+  browser,
+}) => {
+  const custodian = await person(browser, "askst-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "askst-lead");
+  const narrator = await person(browser, "askst-narrator");
+  const player = await person(browser, "askst-player");
+  const troupeName = `Hall of Whispers ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (
+    page: Page,
+    method: "POST" | "PUT",
+    url: string,
+    data: object = {},
+  ) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", {
+    name: troupeName,
+    lead_handle: lead.handle,
+  });
+  await backstoryOptional(custodian.page, troupeId);
+  await send(lead.page, "PUT", `/api/troupes/${troupeId}/staff`, {
+    handle: narrator.handle,
+    role: "narrator",
+  });
+  // A game under way, and Ottoline, with Contacts 3, checked in to it.
+  const start = new Date(Date.now() - 60 * 60_000);
+  const { id: gameId } = await send(
+    lead.page,
+    "POST",
+    `/api/troupes/${troupeId}/games`,
+    {
+      starts_at: start.toISOString(),
+      ends_at: new Date(start.getTime() + 5 * 60 * 60_000).toISOString(),
+    },
+  );
+  await send(
+    lead.page,
+    "PUT",
+    `/api/troupes/${troupeId}/games/${gameId}/checkin`,
+  );
+  const p = player.page;
+  const ottoline = await builtVampire(p, "Ottoline", "Toreador", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [
+      ["Contacts", 3],
+      ["Haven", 2],
+      ["Generation", 1],
+    ],
+    disciplines: [
+      ["Auspex", 2],
+      ["Celerity", 1],
+      ["Presence", 1],
+    ],
+  });
+  const asked = await send(
+    p,
+    "POST",
+    `/api/characters/${ottoline}/home-troupe`,
+    { troupe_id: troupeId },
+  );
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  await send(p, "POST", `/api/troupes/${troupeId}/games/${gameId}/attendance`, {
+    character_id: ottoline,
+  });
+
+  // Off, as every troupe starts: her Play View offers nothing to ask.
+  await p.goto(`/play/characters/${ottoline}?tab=tracker`);
+  await expect(p.getByRole("heading", { name: "Ottoline" })).toBeVisible();
+  await expect(
+    p.getByRole("region", { name: "Ask the storytellers" }),
+  ).toHaveCount(0);
+
+  // The lead switches it on in At game's settings.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/at-game#settings`);
+  const card = (await tabSettings(l, "At game"))
+    .locator("section")
+    .filter({
+      has: l.getByRole("heading", { name: "Asking the storytellers" }),
+    });
+  await card.getByLabel("Players can ask the storytellers at game").click();
+  await expect(
+    card.getByLabel("Players can ask the storytellers at game"),
+  ).toBeChecked();
+
+  // Ottoline asks her Contacts, which spends one of their uses.
+  await p.reload();
+  const ask = p.getByRole("region", { name: "Ask the storytellers" });
+  await ask.getByRole("button", { name: "Ask…" }).click();
+  await ask.getByRole("radio", { name: "Contacts" }).check();
+  await expect(ask.getByLabel("Which Contacts?")).toHaveValue(/.+/);
+  await ask
+    .getByLabel("What you ask of them")
+    .fill("Who bought the old cannery?");
+  await ask.getByRole("button", { name: "Ask the storytellers" }).click();
+  await expect(ask.getByText("Waiting for a storyteller")).toBeVisible();
+  await expect(ask.getByText("“Who bought the old cannery?”")).toBeVisible();
+
+  // The narrator finds it under Game night › Requests, claims it and answers.
+  const n = narrator.page;
+  await n.goto(`/troupes/${troupeId}/requests`);
+  const row = n
+    .getByRole("listitem")
+    .filter({ hasText: "Who bought the old cannery?" });
+  await expect(row.getByText("Ottoline")).toBeVisible();
+  await row.getByRole("button", { name: "Claim" }).click();
+  await expect(row.getByText(/ has it$/)).toBeVisible();
+  await row.getByLabel("Answer").fill("A shell company of the Giovanni.");
+  await row.getByRole("button", { name: "Answer", exact: true }).click();
+  await expect(row.getByText("Answered")).toBeVisible();
+
+  // Ottoline reads the answer on her Play View.
+  await p.reload();
+  await expect(ask.getByText("A shell company of the Giovanni.")).toBeVisible();
+  await expect(ask.getByText("Answered")).toBeVisible();
 });
 
 test("staff set a tapering game XP chart and award a game by it, with an absentee and an adjustment", async ({ browser }) => {

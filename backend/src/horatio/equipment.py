@@ -78,6 +78,17 @@ __all__ = [
 ]
 
 
+# Uses left on an item (#1374), and what one is called.
+USE_UNITS = ("use", "dose", "point", "item")
+MOST_USES = 999
+
+
+def uses_text(uses: int, unit: str) -> str:
+    """ "3 doses", "1 use"."""
+    unit = unit or "use"
+    return f"{uses} {unit}" if uses == 1 else f"{uses} {unit}s"
+
+
 class EquipmentRefused(ValueError):
     """An item that breaks the rules between qualities; `problems` says each way."""
 
@@ -136,6 +147,10 @@ class ItemFields:
     staff_note: str = ""
     # A bow or crossbow: it may shoot with Athletics instead of Firearms (p. 279).
     archaic: bool = False
+    # Uses left (#1374): a vial's doses, a Hand of Glory's uses; None for an item that
+    # isn't used up. What one is called, from USE_UNITS.
+    uses: int | None = None
+    unit: str = ""
 
     @property
     def special(self) -> bool:
@@ -151,6 +166,7 @@ def effects_to_list(effects: Iterable[SpecialEffect]) -> list[dict[str, str]]:
 
 
 def fields_of(item: EquipmentItem | EquipmentTemplate) -> ItemFields:
+    held = isinstance(item, EquipmentItem)
     return ItemFields(
         name=item.name,
         kind=item.kind,
@@ -161,6 +177,8 @@ def fields_of(item: EquipmentItem | EquipmentTemplate) -> ItemFields:
         description=item.description,
         staff_note=item.staff_note if isinstance(item, EquipmentItem) else "",
         archaic=item.archaic,
+        uses=item.uses_left if held else None,
+        unit=item.uses_unit if held else "",
     )
 
 
@@ -309,6 +327,10 @@ def refused(rules: EquipmentRules, fields: ItemFields) -> list[str]:
     )
     if any(not e.name or not e.effect for e in fields.effects):
         problems.append("Each special effect needs a name and what it does.")
+    if fields.uses is not None and not 0 <= fields.uses <= MOST_USES:
+        problems.append(f"An item has 0 to {MOST_USES} uses left.")
+    if fields.uses is not None and fields.unit not in USE_UNITS:
+        problems.append("Say what a use is called: a use, a dose, a point or an item.")
     return problems
 
 
@@ -324,6 +346,8 @@ def checked(rules: EquipmentRules, fields: ItemFields) -> ItemFields:
         description=fields.description.strip(),
         staff_note=fields.staff_note.strip(),
         archaic=fields.archaic,
+        uses=fields.uses,
+        unit=(fields.unit or "use") if fields.uses is not None else "",
     )
     problems = refused(rules, fields)
     if problems:
@@ -419,6 +443,8 @@ def apply(item: EquipmentItem, fields: ItemFields) -> None:
     item.effects = effects_to_list(fields.effects)
     item.description = fields.description
     item.staff_note = fields.staff_note
+    item.uses_left = fields.uses
+    item.uses_unit = fields.unit if fields.uses is not None else ""
 
 
 @dataclass(frozen=True)
@@ -526,6 +552,7 @@ TOLD = (
     "archaic",
     "effects",
     "description",
+    "uses",
     "expiry",
 )
 
@@ -541,6 +568,8 @@ def as_recorded(fields: ItemFields) -> dict[str, Any]:
         "effects": effects_to_list(fields.effects),
         "description": fields.description,
         "staff_note": fields.staff_note,
+        "uses": fields.uses,
+        "unit": fields.unit if fields.uses is not None else "",
     }
 
 
@@ -578,6 +607,9 @@ def changes_text(rules: EquipmentRules, changes: Mapping[str, Any], *, staff: bo
             told.append("a new description")
         elif name == "expiry":
             told.append(item_expiry.change_text(old, new))
+        elif name == "uses":
+            unit = changes.get("unit", {}).get("to") or changes.get("unit", {}).get("from") or ""
+            told.append(f"{uses_text(new, unit)} left" if new is not None else "no longer used up")
         else:
             told.append("a new staff note")
     return "; ".join(told)
@@ -1010,6 +1042,8 @@ def by_tap(
 def undo_tap(db: Session, actor: User, kept: Mapping[str, Any]) -> dict[str, Any] | None:
     """Undo a give or discard made by a tap: the item goes back, if nothing has
     happened to it since. None if it did; else why it stays where it is."""
+    if kept.get("used"):
+        return undo_use(db, kept) if "item_id" in kept else None
     if "event_id" not in kept:
         return None
     event = db.get(EquipmentEvent, uuid.UUID(kept["event_id"]))
@@ -1036,9 +1070,62 @@ def undo_tap(db: Session, actor: User, kept: Mapping[str, Any]) -> dict[str, Any
     return None
 
 
+# A tap using up one of an item's uses: "use:<id>", −1 (#1374).
+USE = "use:"
+
+
+def use_key(item_id: uuid.UUID) -> str:
+    return f"{USE}{item_id}"
+
+
+def used_item(tracker: str) -> uuid.UUID | None:
+    """The item a use tap names, or None for another tracker."""
+    if not tracker.startswith(USE):
+        return None
+    try:
+        return uuid.UUID(tracker.removeprefix(USE))
+    except ValueError:
+        return None
+
+
+def use_tap(db: Session, character: Character, tracker: str) -> dict[str, Any]:
+    """Take one of an item's uses off, from a Play View tap, which may arrive late.
+    What the tap keeps, for its log line and its Undo: the item's name and the uses
+    left; or why it was refused, and then the tap changes nothing. At none left the
+    item is used up: still held, with nothing left to use."""
+    item = db.get(EquipmentItem, used_item(tracker))
+    kept: dict[str, Any] = {"name": item.name if item else "an item", "used": True}
+    if item is None or item.character_id != character.id or item.status != "held":
+        return {**kept, "refused": f"{character.name} doesn't hold it now."}
+    if item.uses_left is None:
+        return {**kept, "refused": f"{item.name} isn't used up."}
+    if item.uses_left == 0:
+        return {**kept, "refused": f"{item.name} is used up."}
+    item.uses_left -= 1
+    db.flush()
+    return {**kept, "item_id": str(item.id), "left": item.uses_left, "unit": item.uses_unit}
+
+
+def undo_use(db: Session, kept: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Undo a use: the item gets it back, if it is still held. None if it did."""
+    item = db.get(EquipmentItem, uuid.UUID(kept["item_id"]))
+    if item is None or item.status != "held" or item.uses_left is None:
+        return {"refused": "It's gone."}
+    item.uses_left += 1
+    db.flush()
+    return None
+
+
 def tap_text(kept: Mapping[str, Any]) -> str:
     """The tap as the log reads it: "Gave Silver Dagger to Bram"."""
     name, to = kept.get("name", "an item"), kept.get("to_name")
+    if kept.get("used"):
+        if "refused" in kept:
+            return f"Couldn't use {name}: {kept['refused']}"
+        left = kept.get("left", 0)
+        return f"Used {name}: " + (
+            f"{uses_text(left, kept.get('unit', ''))} left" if left else "used up"
+        )
     if "refused" in kept:
         did = f"give {name} to {to}" if to else f"discard {name}"
         return f"Couldn't {did}: {kept['refused']}"

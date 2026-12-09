@@ -1,14 +1,15 @@
 /**
  * Backgrounds raised or lowered for a while (backend: horatio.downtime_effects): Crafts
  * and Performance raise Resources and Fame by 1 for the month; overtaxed Resources are
- * 2 lower for six games or three months, whichever is later; and staff lower any other
- * background for a while (#1373, horatio.lowered_backgrounds).
+ * 2 lower for six games or three months, whichever is later; staff lower any other
+ * background for a while (#1373, horatio.lowered_backgrounds); and an Old Boy's Club
+ * Elysium gives a dot of Fame for a month or two games, whichever is longer (#1379).
  */
 import type { BackgroundNowOut } from "./api/types";
 import type { Dates } from "./dates";
 import { lastsText } from "./influenceEffects";
 
-const SOURCES: Record<string, string> = { crafts: "Crafts", performance: "Performance", overtaxed: "overtaxed" };
+const SOURCES: Record<string, string> = { crafts: "Crafts", performance: "Performance", overtaxed: "overtaxed", elysium: "from an Elysium" };
 
 type Change = BackgroundNowOut["changes"][number];
 

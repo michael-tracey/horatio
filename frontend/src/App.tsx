@@ -52,6 +52,8 @@ const TroupePage = lazy(() => import("./pages/troupe/TroupePage").then((m) => ({
 const TroupeBadgesPage = lazy(() => import("./pages/BadgePage").then((m) => ({ default: m.TroupeBadgesPage })));
 const StaffBadgesPage = lazy(() => import("./pages/BadgePage").then((m) => ({ default: m.StaffBadgesPage })));
 const CharacterBadgePage = lazy(() => import("./pages/BadgePage").then((m) => ({ default: m.CharacterBadgePage })));
+const TroupeItemCardsPage = lazy(() => import("./pages/ItemCardsPage").then((m) => ({ default: m.TroupeItemCardsPage })));
+const CharacterItemCardsPage = lazy(() => import("./pages/ItemCardsPage").then((m) => ({ default: m.CharacterItemCardsPage })));
 const JyhadCardPage = lazy(() => import("./pages/jyhad/JyhadCardPage").then((m) => ({ default: m.JyhadCardPage })));
 const TroupePrintPage = lazy(() => import("./pages/PrintPage").then((m) => ({ default: m.TroupePrintPage })));
 const BuildPrintPage = lazy(() => import("./pages/PrintPage").then((m) => ({ default: m.BuildPrintPage })));
@@ -105,11 +107,13 @@ export const routes = createRoutesFromElements(
       <Route path="/print/troupes/:troupeId/builds/:characterId" element={<ForTroupe><BuildPrintPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/badges" element={<ForTroupe><TroupeBadgesPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/staff-badges" element={<StaffBadgesPage />} />
+      <Route path="/print/troupes/:troupeId/item-cards" element={<ForTroupe><TroupeItemCardsPage /></ForTroupe>} />
       <Route path="/print/troupes/:troupeId/whos-who" element={<ForTroupe><WhosWhoPrintPage /></ForTroupe>} />
       <Route path="/print/boon-audits/:auditId" element={<BoonAuditPrintPage />} />
       <Route path="/print/setting/:troupeId" element={<ForTroupe><SettingPrintPage /></ForTroupe>} />
       <Route path="/print/story-bible/:troupeId" element={<ForTroupe><StoryBiblePrintPage /></ForTroupe>} />
       <Route path="/print/characters/:characterId/badge" element={<ForCharacter><CharacterBadgePage /></ForCharacter>} />
+      <Route path="/print/characters/:characterId/item-cards" element={<ForCharacter><CharacterItemCardsPage /></ForCharacter>} />
       {/* Found by tapping the clan symbol seven times (#537): no link leads here for a player. */}
       <Route path="/print/characters/:characterId/jyhad" element={<ForCharacter><JyhadCardPage /></ForCharacter>} />
       <Route path="/play/characters/:characterId" element={<ForCharacter><PlayPage /></ForCharacter>} />

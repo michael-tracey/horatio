@@ -111,6 +111,8 @@ def test_narrators_see_only_their_work_and_never_the_sheet(scene: Scene) -> None
         "influence_blocks",
         # A Quest action's quest: its scenario and requirements, never a sheet.
         "quest",
+        # A Produce action's numbers, from the sheet: always empty for a narrator.
+        "production",
         # Who an action is aimed at: always empty for a narrator.
         "aim",
         "countered_by",

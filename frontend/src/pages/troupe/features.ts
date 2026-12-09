@@ -16,7 +16,8 @@ export type FeatureKey =
   | "quests"
   | "feeding"
   | "golconda"
-  | "item_expiry";
+  | "item_expiry"
+  | "production";
 
 export type Feature = {
   key: FeatureKey;
@@ -211,6 +212,14 @@ export function features(troupe: TroupeOut): Feature[] {
       adds: "Staff can give an item an expiry: a day, a number of games, or the end of the cycle.",
       on: troupe.items_expire,
       state: onOff(troupe.items_expire),
+      switchable: true,
+    },
+    {
+      key: "production",
+      name: "Characters produce items in downtime",
+      adds: "A Produce action on the downtime form for those whose powers, rituals or skills make things, such as a Sanguine Harvest or vials of Abyssal Ichor. Staff approve it, and the items arrive with the results, their uses counted down at games.",
+      on: !!troupe.downtime_production,
+      state: onOff(!!troupe.downtime_production),
       switchable: true,
     },
   ];

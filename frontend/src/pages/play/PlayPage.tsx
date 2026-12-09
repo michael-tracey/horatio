@@ -35,11 +35,14 @@ import { TeachingAsks } from "./Teaching";
 import { BoonsTab } from "./Boons";
 import { challengeTest, ThrowsTab, useThrows } from "./Throws";
 import { useChallenge } from "./Challenge";
+import type { Maneuvering } from "./Maneuvers";
 import { useChosenThrowImages } from "./chosenThrows";
 import { load } from "./challenge";
 import { DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
+import { AskStorytellers } from "./AskStorytellers";
 import { FightNotice } from "./Fight";
+import { TonightsVenue } from "./Venue";
 import { usePlay, type Play, type Sync } from "./usePlay";
 import { useEquipment } from "./useEquipment";
 import { useForeignReference, useReference } from "./useReference";
@@ -168,6 +171,17 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
   };
   // With no clan weakness while a switch lifts it for the night (#1218).
   const reference = loaded && asShown(loaded, shown.powers);
+  // Combat maneuvers in a challenge (#1370): paid with Willpower, a Physical focus's
+  // free one a combat (a fight staff run, or else the game), or Courageous.
+  const courageous = shown.status?.carried.find((s) => s.name === "Courageous" && s.spendable && !s.spent);
+  const maneuvering = (r: NonNullable<typeof reference>): Maneuvering => ({
+    characterId,
+    where: { fight: view.data?.fight?.id ?? null, game: shown.game?.id ?? null },
+    means: { focuses: r.traits.filter((t) => t.category === "focus_physicals").map((t) => t.name), courageous: !!courageous, willpower: shown.willpower.value },
+    spendWillpower: () => tap({ kind: "change", tracker: "willpower", amount: -1, damage: null }),
+    restoreWillpower: () => tap({ kind: "change", tracker: "willpower", amount: 1, damage: null }),
+    spendCourageous: courageous ? () => record({ tracker: courageous.key, amount: -1, label: courageous.name }) : undefined,
+  });
   const lookup = (show: (r: NonNullable<typeof reference>) => ReactNode) =>
     reference ? show(reference) : referenceError ? <ErrorText error={referenceError} /> : <Loader />;
 
@@ -218,14 +232,17 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
           throwing={throwing}
           willpower={shown.willpower.value}
           spendWillpower={() => tap({ kind: "change", tracker: "willpower", amount: -1, damage: null })}
+          maneuvering={reference ? maneuvering(reference) : undefined}
         />
       )}
       {tab === "boons" && <BoonsTab characterId={characterId} name={shown.character_name} online={sync.online} />}
       {tab === "tracker" && (
         <>
           <TeachingAsks characterId={characterId} />
+          <AskStorytellers characterId={characterId} online={sync.online} />
           <PlayBondReports characterId={characterId} name={shown.character_name} online={sync.online} />
           <PlayConditions conditions={shown.conditions ?? []} />
+          <TonightsVenue view={shown} online={sync.online} onChange={accept} />
           <div className="grid gap-3 md:grid-cols-2">
             {shown.vitae ? (
               <VitaeTracker

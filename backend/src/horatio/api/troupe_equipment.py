@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, equipment, item_expiry, quest_runs
+from horatio import audit, equipment, item_expiry, production, quest_runs
 from horatio.api.downtimes import staff_troupe
 from horatio.api.equipment import (
     EquipmentFactsOut,
@@ -132,6 +132,12 @@ class EquipmentItemOut(BaseModel):
     archaic: bool
     effects: list[SpecialEffectModel]
     description: str
+    # Uses left (#1374): a vial's doses, a Hand of Glory's uses; None for an item that
+    # isn't used up, 0 for one used up. What one is called: use, dose, point or item.
+    uses_left: int | None = None
+    uses_unit: str = ""
+    # Blood of a character (horatio.production): whose it is.
+    blood_of_name: str = ""
     # None unless the reader is staff of the holder's home troupe.
     staff_note: str | None
     facts: EquipmentFactsOut
@@ -214,6 +220,8 @@ class EquipmentGiverOut(BaseModel):
 
 
 class TroupeEquipmentOut(BaseModel):
+    # The troupe's name, for item cards printed from its roster (#1377).
+    troupe_name: str
     items: list[EquipmentItemOut]
     # The troupe's active home characters, PCs and NPCs, by name.
     characters: list[EquipmentHolderOut]
@@ -236,8 +244,10 @@ class EquipmentReceiverOut(BaseModel):
 
 class CharacterEquipmentOut(BaseModel):
     items: list[EquipmentItemOut]
-    # Its home troupe, which gives it equipment; None if it has none.
+    # Its home troupe, which gives it equipment; None if it has none. Its name goes on
+    # the character's printed item cards (#1377).
     home_troupe_id: uuid.UUID | None
+    home_troupe_name: str | None = None
     # The reader is staff of that troupe, who give it equipment.
     can_give: bool
     # The reader gives its items to another character, or discards them: its player
@@ -268,6 +278,9 @@ class EquipmentFieldsIn(BaseModel):
 
 class EquipmentItemFieldsIn(EquipmentFieldsIn):
     staff_note: str = Field(default="", max_length=4000)
+    # Uses left, and what one is called (#1374); None for an item that isn't used up.
+    uses: int | None = Field(default=None, ge=0, le=equipment.MOST_USES)
+    unit: Literal["", "use", "dose", "point", "item"] = ""
 
 
 class GiveEquipmentIn(EquipmentItemFieldsIn):
@@ -347,6 +360,8 @@ def fields_in(body: EquipmentFieldsIn) -> ItemFields:
         description=body.description,
         staff_note=body.staff_note if isinstance(body, EquipmentItemFieldsIn) else "",
         archaic=body.archaic,
+        uses=body.uses if isinstance(body, EquipmentItemFieldsIn) else None,
+        unit=body.unit if isinstance(body, EquipmentItemFieldsIn) else "",
     )
 
 
@@ -445,6 +460,9 @@ class Reader:
             archaic=item.archaic,
             effects=[SpecialEffectModel(**e) for e in item.effects],
             description=item.description,
+            uses_left=item.uses_left,
+            uses_unit=item.uses_unit,
+            blood_of_name=item.blood_of_name,
             staff_note=item.staff_note if manages else None,
             facts=facts_out(found.facts),
             modifiers=[modifier_out(m) for m in equipment.item_modifiers(rules, item)],
@@ -597,6 +615,7 @@ def troupe_equipment(
         sort=sort,
     )
     return TroupeEquipmentOut(
+        troupe_name=troupe.name,
         items=[reader.item(item, character) for item, character in found if item.status in asked],
         characters=[
             EquipmentHolderOut(
@@ -713,6 +732,59 @@ def set_items_expire(
     return expiry_choices(db, troupe)
 
 
+class ProductionSettingIn(BaseModel):
+    on: bool
+
+
+class ProductionSettingOut(BaseModel):
+    on: bool
+
+
+@router.put("/troupes/{troupe_id}/production")
+def set_downtime_production(
+    troupe_id: uuid.UUID, body: ProductionSettingIn, db: DbSession, user: CurrentUser
+) -> ProductionSettingOut:
+    """Switch on or off "Characters produce items in downtime" (horatio.production).
+    On, the troupe's draft and open cycles' forms gain the Produce action, as new
+    cycles' forms do. Off, nothing of it shows; items made stay as they are."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+    production.set_on(db, user, troupe, body.on)
+    db.commit()
+    return ProductionSettingOut(on=troupe.downtime_production)
+
+
+class BloodHeldOut(BaseModel):
+    """Blood of a character one of the troupe's characters holds (horatio.production)."""
+
+    item_id: uuid.UUID
+    holder_id: uuid.UUID
+    holder_name: str
+    # Whose blood it is: the character staff linked, or the player's words.
+    blood_of_id: uuid.UUID | None
+    blood_of_name: str
+    points: int | None
+    spoils_on: date | None
+
+
+@router.get("/troupes/{troupe_id}/blood-held")
+def blood_held(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[BloodHeldOut]:
+    """Who holds whose blood: Blood of a character made in downtime and held by the
+    troupe's home characters."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_EQUIPMENT)
+    return [
+        BloodHeldOut(
+            item_id=item.id,
+            holder_id=holder.id,
+            holder_name=holder.name,
+            blood_of_id=item.blood_of_id,
+            blood_of_name=item.blood_of_name,
+            points=item.uses_left,
+            spoils_on=item.expires_on if item.expiry_kind == "date" else None,
+        )
+        for item, holder in production.blood_held(db, troupe.id)
+    ]
+
+
 @router.get("/troupes/{troupe_id}/equipment/{item_id}")
 def equipment_item(
     troupe_id: uuid.UUID, item_id: uuid.UUID, db: DbSession, user: CurrentUser
@@ -803,6 +875,7 @@ def character_equipment(
     return CharacterEquipmentOut(
         items=[reader.item(item, character) for item in equipment.items_of(db, character)],
         home_troupe_id=home,
+        home_troupe_name=reader.troupe(home).name if home is not None else None,
         can_give=manages,
         can_pass=can_pass,
         receivers=[

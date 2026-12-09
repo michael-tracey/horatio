@@ -15,6 +15,7 @@ from horatio import (
     audit,
     catch_up_xp,
     checkin,
+    content_warnings,
     game_xp,
     lasting_conditions,
     location_quests,
@@ -22,11 +23,23 @@ from horatio import (
     play_tabs,
     sheets,
     suspensions,
+    venues,
     xp_range,
 )
 from horatio.api.games import member_troupe
 from horatio.api.play_status import AbidingSourceOut, source_status
 from horatio.api.troupe_profiles import ProfilePerson, someone
+from horatio.api.venues import (
+    GameVenueOut,
+    VenueChoiceOut,
+    VenueGiveIn,
+    VenueGivenOut,
+    VenueIn,
+    VenueOfferOut,
+    VenueRefusedOut,
+    offer_out,
+    venue_out,
+)
 from horatio.api.xp_awards import CaughtUp, HeldBack
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.game_xp import GameXpSettings
@@ -79,6 +92,13 @@ class CheckInOffer(BaseModel):
     ends_at: datetime
     # The caller's active player characters in the troupe, home or visiting.
     characters: list[CheckInCharacter]
+    # Where it is held, with an Elysium's prohibitions (horatio.venues); None for
+    # nowhere set.
+    venue: GameVenueOut | None = None
+    # What staff warn its players of (horatio.content_warnings), and who to tell on
+    # stepping out of a scene.
+    content_warnings: list[str] = []
+    tell: str = ""
 
 
 class CheckInIn(BaseModel):
@@ -203,12 +223,40 @@ class GameXp(BaseModel):
     awarded_by: ProfilePerson | None
 
 
+class WarningTouchOut(BaseModel):
+    """Someone checked in whose lines or veils the game's warnings touch."""
+
+    player: ProfilePerson
+    characters: list[str]
+    lines: list[str]
+    veils: list[str]
+
+
+class ContentWarningsIn(BaseModel):
+    warnings: list[str] = Field(default_factory=list[str], max_length=100)
+
+
 class GameNight(BaseModel):
     id: uuid.UUID
     troupe_id: uuid.UUID
     starts_at: datetime
     ends_at: datetime
     checkin: CheckInState
+    # Where it is held (horatio.venues): what players read, and for the editor, the
+    # location or the place named, and the troupe's locations to choose from.
+    venue: GameVenueOut | None = None
+    venue_location_id: uuid.UUID | None = None
+    venue_name: str = ""
+    venue_choices: list[VenueChoiceOut] = []
+    # What its Elysium qualities give those there, for staff to confirm, once it has
+    # started: Traditional's Courteous, Old Boy's Club's Fame.
+    venue_offers: list[VenueOfferOut] = []
+    # Its content warnings (horatio.content_warnings); the words the troupe's
+    # players' lines and veils use, for staff to warn of; and whose lines or veils
+    # the warnings touch among those checked in.
+    content_warnings: list[str] = []
+    warning_suggestions: list[str] = []
+    warnings_touch: list[WarningTouchOut] = []
     attendees: list[Attendee]
     # Characters recorded as absentee for it (horatio.game_xp): never counted as here.
     absentees: list[Attendee] = []
@@ -368,6 +416,9 @@ def offer(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> Check
         starts_at=game.starts_at,
         ends_at=game.ends_at,
         characters=[offered(db, c, game, c.id in here) for c in mine],
+        venue=venue_out(venues.venue_of(db, game)),
+        content_warnings=game.content_warnings,
+        tell=content_warnings.tell(db, troupe) if game.content_warnings else "",
     )
 
 
@@ -538,6 +589,22 @@ def night_out(db: Session, user: User, troupe: Troupe, game: ScheduledGame) -> G
             can_open=checkin.can_open(game),
             opens_at=checkin.opens_at(game),
         ),
+        venue=venue_out(venues.venue_of(db, game)),
+        venue_location_id=game.location_id,
+        venue_name=game.venue_name,
+        venue_choices=[
+            VenueChoiceOut(id=loc.id, name=loc.name, elysium=loc.elysium_since is not None)
+            for loc in venues.choices(db, troupe)
+        ],
+        venue_offers=[offer_out(o) for o in venues.offers(db, game)],
+        content_warnings=game.content_warnings,
+        warning_suggestions=content_warnings.suggestions(db, troupe),
+        warnings_touch=[
+            WarningTouchOut(
+                player=someone(t.player), characters=t.characters, lines=t.lines, veils=t.veils
+            )
+            for t in content_warnings.touched(db, user, game)
+        ],
         attendees=[attendee(a, c, u) for a, c, u in rows if a.kind != "absentee"],
         absentees=[attendee(a, c, u) for a, c, u in rows if a.kind == "absentee"],
         others=[
@@ -645,6 +712,50 @@ def close_checkin(
     checkin.close_checkin(db, user, game)
     db.commit()
     return night_out(db, user, troupe, game)
+
+
+@router.put("/troupes/{troupe_id}/games/{game_id}/venue")
+def set_venue(
+    troupe_id: uuid.UUID, game_id: uuid.UUID, body: VenueIn, db: DbSession, user: CurrentUser
+) -> GameNight:
+    """Where the game is held: one of the troupe's locations, a place named, or neither."""
+    troupe, game = staff_game(db, user, troupe_id, game_id)
+    venues.set_venue(db, user, troupe, game, body.location_id, body.venue_name)
+    db.commit()
+    return night_out(db, user, troupe, game)
+
+
+@router.put("/troupes/{troupe_id}/games/{game_id}/content-warnings")
+def set_content_warnings(
+    troupe_id: uuid.UUID,
+    game_id: uuid.UUID,
+    body: ContentWarningsIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> GameNight:
+    """The game's content warnings, as a whole. Those new to it are told: before the
+    game, privately, to each player whose line or veil one touches; once it is on,
+    to everyone checked in."""
+    troupe, game = staff_game(db, user, troupe_id, game_id)
+    content_warnings.set_warnings(db, user, troupe, game, body.warnings)
+    db.commit()
+    return night_out(db, user, troupe, game)
+
+
+@router.post("/troupes/{troupe_id}/games/{game_id}/venue/give")
+def give_venue(
+    troupe_id: uuid.UUID, game_id: uuid.UUID, body: VenueGiveIn, db: DbSession, user: CurrentUser
+) -> VenueGivenOut:
+    """Give those chosen of the characters at the game what one of its Elysium's
+    qualities gives: Traditional's Courteous, Old Boy's Club's Fame. Those already
+    given it are skipped; any it can't go to are said, with why."""
+    troupe, game = staff_game(db, user, troupe_id, game_id)
+    result = venues.give(db, user, troupe, game, body.quality, body.character_ids)
+    db.commit()
+    return VenueGivenOut(
+        given=result.given,
+        refused=[VenueRefusedOut(character_name=n, why=w) for n, w in result.refused],
+    )
 
 
 @router.get("/checkin/{code}")

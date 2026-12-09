@@ -794,6 +794,7 @@ def known_tracker(tracker: str) -> bool:
         or temporary_id(tracker) is not None
         or play_status.is_status(tracker)
         or equipment.tapped_item(tracker) is not None
+        or equipment.used_item(tracker) is not None
     )
 
 
@@ -1278,7 +1279,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
             RetainerTrack(
                 key=retainers.tracker(r),
                 name=r.name or (r.given.kind if r.given else ""),
-                health=r.dots,
+                health=retainers.health(r),
                 blood=retainers.GHOUL_BLOOD if r.ghoul else 0,
                 animal=r.animal,
             )
@@ -1687,7 +1688,7 @@ def describe(
         # another character, once it has moved on.
         stayed = (event.equipment or {}).get("refused") or (event.on_other or {}).get("refused")
         return f"{text}. {stayed}" if stayed else text
-    if event.tracker.startswith(equipment.ITEM):
+    if event.tracker.startswith((equipment.ITEM, equipment.USE)):
         return equipment.tap_text(event.equipment or {})
     name = limits.name(event.tracker)
     if event.learned is not None:
@@ -1989,6 +1990,8 @@ def record(db: Session, character: Character, actor: User, taps: Sequence[Tap]) 
                 event.equipment = equipment.by_tap(
                     db, character, actor, event.tracker, tap.given_to, event.note
                 )
+            if event.amount < 0 and event.tracker.startswith(equipment.USE):
+                event.equipment = equipment.use_tap(db, character, event.tracker)
             if (kept := kept_switch(event.tracker)) is not None:
                 play_effects.on_tap(db, character, actor, event, kept.key, kept.name)
         existing[tap.id] = (event, character.id)

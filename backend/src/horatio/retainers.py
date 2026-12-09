@@ -21,8 +21,15 @@ away for one game or two weeks for each dot, whichever is longer, which `Return`
 works out from the home troupe's schedule). Its days, the day it was lost, the day
 each game ends and today, are on the home troupe's clock (horatio.troupe_zones,
 #1226); a day the player types stays as typed. Staff alone link a Retainer to an NPC.
+
+A Retainer can be an animal, built as a Stock NPC, which picks benefits costing up to
+its dots (Vol. II Issue 1 pp. 113–115, horatio.rules.animal_benefits, #1383). Once
+its dots fall below what its benefits cost, those picked first that fit stay in
+effect, and saving it asks the player to choose which go. Species Alpha's followers
+lost come back one a month (`followers`).
 """
 
+import calendar
 import dataclasses
 import uuid
 from collections.abc import Sequence
@@ -43,6 +50,7 @@ from horatio.permissions import (
     may,
     troupe_role,
 )
+from horatio.rules import animal_benefits
 from horatio.rules.checks import matches
 from horatio.rules.grants import holds_source
 from horatio.rules.splats import vampire_in_clan_disciplines
@@ -51,6 +59,8 @@ from horatio.sheets import rules_for, sheet_rows
 BACKGROUND = ("backgrounds", "Retainers")
 # A ghoul Retainer's potent Blood, spent 1 a round to heal or use disciplines (p. 105).
 GHOUL_BLOOD = 5
+# Each specialty adds 5 to its pool (p. 105).
+SPECIALTY_BONUS = 5
 # Each Retainer of the background has up to 5 dots (p. 104); a merit's can be higher.
 MAX_DOTS = 5
 MAX_MERIT_DOTS = 10
@@ -74,6 +84,8 @@ class Draft:
     discipline: str = ""
     # An animal (issue #854: Beast's Vigor's animal ghoul Retainers).
     animal: bool = False
+    # An animal's benefits, by name, in the order picked (#1383).
+    benefits: list[str] = field(default_factory=list[str])
 
 
 # A lost Retainer's dots are out of reach for one game or two weeks for each dot
@@ -389,11 +401,40 @@ def _clean(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 f"{d.name} has one specialty a dot: {d.dots}, not {taken}.",
             )
+        _check_benefits(d)
         if d.lost is None:
             d.lost_on = None
         elif d.lost_on is None:
             d.lost_on = today(db, character)
     return {name for name in held if name}
+
+
+def _check_benefits(d: Draft) -> None:
+    """An animal's benefits: each one the book has, once, costing up to its dots
+    (Vol. II Issue 1 p. 114). Only an animal has them."""
+    d.benefits = [b.strip() for b in d.benefits if b.strip()]
+    if not d.benefits:
+        return
+    if not d.animal:
+        raise _refuse(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Only an animal Retainer has animal benefits, and {d.name} is not an animal.",
+        )
+    known = animal_benefits.benefits()
+    unknown = [b for b in d.benefits if b not in known]
+    if unknown:
+        raise _refuse(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"{unknown[0]} is not an animal benefit."
+        )
+    if len(set(d.benefits)) < len(d.benefits):
+        raise _refuse(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{d.name} takes each benefit once.")
+    cost = animal_benefits.points(d.benefits)
+    if cost > d.dots:
+        raise _refuse(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"{d.name}'s benefits cost {cost} points, more than its {d.dots}"
+            f" {'dot' if d.dots == 1 else 'dots'}: choose which go.",
+        )
 
 
 def _link(db: Session, character: Character, npc_id: uuid.UUID) -> None:
@@ -430,13 +471,22 @@ def replace(
             was = made = None
         else:
             was = (row.name, row.dots, row.description, row.lost, row.npc_id)
-            made = (row.ghoul, row.animal, list(row.specialties), row.discipline)
+            made = (
+                row.ghoul,
+                row.animal,
+                list(row.specialties),
+                row.discipline,
+                list(row.animal_benefits),
+            )
             kept.add(row.id)
         row.position = position
         row.name, row.dots, row.description = d.name, d.dots, d.description
         row.from_merit, row.lost, row.lost_on = d.from_merit, d.lost, d.lost_on
         row.ghoul, row.specialties, row.discipline = d.ghoul, d.specialties, d.discipline
         row.animal = d.animal
+        row.animal_benefits = list(d.benefits)
+        if not _has_followers(row.animal_benefits):
+            row.followers_lost = []
         if link:
             if d.npc_id is not None and d.npc_id != row.npc_id:
                 _link(db, character, d.npc_id)
@@ -450,7 +500,13 @@ def replace(
             continue
         # A bought Retainer's dots change on the sheet, whose own log has them.
         moved = was[1] != row.dots and (bool(d.from_merit) or d.name not in on_sheet)
-        remade = made != (row.ghoul, row.animal, row.specialties, row.discipline)
+        remade = made != (
+            row.ghoul,
+            row.animal,
+            row.specialties,
+            row.discipline,
+            row.animal_benefits,
+        )
         if (was[0], was[2]) != (row.name, row.description) or moved or remade:
             audit.record(db, user, "retainer.changed", **log, **facts, was=was[0], was_dots=was[1])
         if was[3] != row.lost and row.lost:
@@ -486,6 +542,7 @@ def _kept(row: Retainer) -> Draft:
         specialties=list(row.specialties),
         discipline=row.discipline,
         animal=row.animal,
+        benefits=list(row.animal_benefits),
     )
 
 
@@ -516,3 +573,97 @@ def remove(db: Session, user: User, character: Character, retainer_id: uuid.UUID
         raise _refuse(status.HTTP_404_NOT_FOUND, "No such Retainer.")
     drafts = [_kept(r) for r in kept if r.id != retainer_id]
     return replace(db, user, character, drafts, link=True, checking=[])
+
+
+def benefits_in_effect(listed: Listed) -> list[str]:
+    """An animal Retainer's benefits that count at its dots now (#1383)."""
+    if not listed.animal or listed.row is None:
+        return []
+    return animal_benefits.in_effect(listed.row.animal_benefits, listed.dots)
+
+
+def health(listed: Listed) -> int:
+    """Its health levels: one a dot (p. 105), and those its benefits in effect give
+    (Huge's 2, #1383)."""
+    known = animal_benefits.benefits()
+    return listed.dots + sum(known[n].health for n in benefits_in_effect(listed))
+
+
+def _has_followers(names: Sequence[str]) -> bool:
+    known = animal_benefits.benefits()
+    return any(known[n].followers for n in names if n in known)
+
+
+@dataclass(frozen=True)
+class Followers:
+    """Species Alpha's followers (Vol. II Issue 1 p. 115): `most` follow it, `here`
+    of them now; one lost comes back a month after it was, or after the one before
+    it came back, as they arrive one a month. `next_on`: when the next one does."""
+
+    most: int
+    here: int
+    next_on: date | None
+
+
+def month_on(day: date) -> date:
+    """The same day a calendar month on, or that month's last day if it is shorter."""
+    year, month = (day.year + 1, 1) if day.month == 12 else (day.year, day.month + 1)
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def replaced(lost: Sequence[str]) -> list[date]:
+    """When each follower lost, oldest first, is replaced: one a month."""
+    found: list[date] = []
+    for day in sorted(lost):
+        start = date.fromisoformat(day)
+        if found:
+            start = max(start, found[-1])
+        found.append(month_on(start))
+    return found
+
+
+def followers(listed: Listed, today: date) -> Followers | None:
+    """The followers its benefits give it now; None for none."""
+    known = animal_benefits.benefits()
+    most = sum(known[n].followers for n in benefits_in_effect(listed))
+    if not most or listed.row is None:
+        return None
+    waiting = [back for back in replaced(listed.row.followers_lost) if back > today]
+    return Followers(most, max(0, most - len(waiting)), waiting[0] if waiting else None)
+
+
+def follower(
+    db: Session, user: User, character: Character, retainer_id: uuid.UUID, *, lost: bool
+) -> None:
+    """One of its followers lost (`lost`), or the last lost come back before its month."""
+    found = next((e for e in read(db, character) if e.row and e.row.id == retainer_id), None)
+    if found is None or found.row is None:
+        raise _refuse(status.HTTP_404_NOT_FOUND, "No such Retainer.")
+    row = found.row
+    day = today(db, character)
+    now = followers(found, day)
+    if now is None:
+        raise _refuse(status.HTTP_409_CONFLICT, f"{row.name} has no followers.")
+    # Those already replaced are forgotten once none is still to come.
+    kept = [] if now.here == now.most else sorted(row.followers_lost)
+    if lost:
+        if now.here == 0:
+            raise _refuse(status.HTTP_409_CONFLICT, f"{row.name} has no follower left to lose.")
+        row.followers_lost = [*kept, day.isoformat()]
+    else:
+        if now.here == now.most:
+            raise _refuse(status.HTTP_409_CONFLICT, f"All {row.name}'s followers are here.")
+        row.followers_lost = kept[:-1]
+    troupe_id = character.home_troupe_id or character.owner_troupe_id
+    after = followers(found, day)
+    audit.record(
+        db,
+        user,
+        "retainer.follower_lost" if lost else "retainer.follower_back",
+        character_id=character.id,
+        troupe_id=troupe_id,
+        name=row.name,
+        here=after.here if after else 0,
+        most=now.most,
+    )
+    db.flush()
