@@ -349,6 +349,7 @@ function AttendeeTable({ label, people, absentee = false, actions }: { label: st
                   {a.rested === false && <Badge>No day's rest</Badge>}
                   {statusText}
                 </span>
+                <AttendeeConditions attendee={a} />
               </td>
               <td className={`${WIDE} py-2 pr-3 align-top`}>{a.home ? "Home" : <Badge>Visiting</Badge>}</td>
               <td className={`${WIDE} py-2 pr-3 align-top ${a.by_staff ? "" : "text-mist"}`}>{absentee ? (a.by_staff ? "Staff" : "Its player") : how}</td>
@@ -366,6 +367,27 @@ function AttendeeTable({ label, people, absentee = false, actions }: { label: st
         })}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * The lasting conditions on someone checked in (#1372), hidden ones too, and those that
+ * ended since the troupe's last game: for staff at the door to remind the player of.
+ */
+function AttendeeConditions({ attendee: a }: { attendee: Attendee }) {
+  const conditions = a.conditions ?? [];
+  if (conditions.length === 0) return null;
+  const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  return (
+    <ul aria-label={`${a.character_name}'s conditions`} className="mt-1 flex flex-col gap-0.5 text-xs">
+      {conditions.map((c) => (
+        <li key={c.id} className={c.ended ? "text-mist" : "text-gold"}>
+          {c.name}
+          {c.hidden && " (hidden)"}: {lower(c.standing)}
+          {c.ended && ", just now"}
+        </li>
+      ))}
+    </ul>
   );
 }
 

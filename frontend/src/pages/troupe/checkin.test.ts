@@ -15,6 +15,7 @@ const attendee = (name: string, month_xp: number, home = true): Attendee => ({
   kind: "attended",
   status_to_choose: false,
   status_tab: true,
+  conditions: [],
 });
 
 describe("the door's code", () => {

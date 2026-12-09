@@ -22,6 +22,7 @@ from horatio import (
     equipment,
     house_traits,
     influence_log,
+    lasting_conditions,
     npcs,
     play,
     play_effects,
@@ -427,6 +428,20 @@ class GameOut(BaseModel):
     notes: int
 
 
+class PlayConditionOut(BaseModel):
+    """A lasting condition on the character (horatio.lasting_conditions), for the
+    Tracker: what it is and does, and when it ends."""
+
+    id: uuid.UUID
+    name: str
+    effect: str
+    source: str
+    page: str
+    flaw: str | None
+    lasts: str
+    standing: str
+
+
 class VitaeOut(BaseModel):
     """A ghoul's Blood beside its vitae, which is `blood` (MET: VtM core p. 297): `pool`
     in all, the rest human Blood, which cannot be spent. Vitae refills only by
@@ -558,6 +573,9 @@ class PlayView(BaseModel):
     effects: list[PlayEffectOut] = []
     # Effects its powers have left on other characters, still on (issue #823).
     effects_made: list[EffectMadeOut] = []
+    # Lasting conditions staff put on it that its player sees (horatio.lasting_conditions),
+    # on now, oldest first; never a hidden one, whoever looks.
+    conditions: list[PlayConditionOut] = []
     # The items it holds, and those equipped, in the order they were (issue #306):
     # like what is switched on, kept from game to game.
     equipment: list[PlayItemOut] = []
@@ -949,6 +967,23 @@ def effects_made_out(db: Session, character: Character) -> list[EffectMadeOut]:
     return out
 
 
+def conditions_out(db: Session, character: Character) -> list[PlayConditionOut]:
+    """The shown conditions on the character now, oldest first."""
+    return [
+        PlayConditionOut(
+            id=row.id,
+            name=row.name,
+            effect=row.effect,
+            source=row.source,
+            page=row.page,
+            flaw=row.flaw,
+            lasts=lasting_conditions.lasts_text(row),
+            standing=found.text,
+        )
+        for row, found in reversed(lasting_conditions.current(db, character, hidden=False))
+    ]
+
+
 def summons_out(limits: play.Limits, state: Mapping[str, Any]) -> list[SummonOut]:
     """Each summon the character has, with its allies, out or not, as the game stands."""
     out: list[str] = state.get("allies", [])
@@ -1182,6 +1217,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         forms=limits.forms_now(state["on"]),
         effects=effects_out(db, character, limits, paused),
         effects_made=effects_made_out(db, character),
+        conditions=conditions_out(db, character),
         equipment=[
             PlayItemOut(
                 id=uuid.UUID(i.id),

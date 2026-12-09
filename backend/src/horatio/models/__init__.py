@@ -42,6 +42,7 @@ from horatio.models.characters import (
     XpEntry,
     XpPlan,
 )
+from horatio.models.conditions import CharacterCondition
 from horatio.models.discord_webhooks import DiscordWebhook
 from horatio.models.downtimes import (
     AllowanceAdjustment,
@@ -257,6 +258,7 @@ __all__ = [
     "AuthenticatorApp",
     "Base",
     "Character",
+    "CharacterCondition",
     "CharacterTitle",
     "TitleHolding",
     "CharacterTrait",

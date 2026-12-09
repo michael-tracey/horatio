@@ -7,7 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter
 from sqlalchemy import or_, select
 
-from horatio import bonds, in_character, npc_copies
+from horatio import bonds, in_character, lasting_conditions, npc_copies
 from horatio.api.roster import LogEntry, log_entries
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import AuditEvent, Troupe, User
@@ -52,10 +52,17 @@ def character_log(
     )
     players_own = character.kind == "pc" and character.player_id == user.id
     if players_own and not acting_as_custodian(user, character=character):
-        # Staff copying it as an NPC is theirs to tell (horatio.npc_copies), and who
-        # spoke as it while it was an NPC is never told (horatio.in_character).
+        # Staff copying it as an NPC is theirs to tell (horatio.npc_copies), who
+        # spoke as it while it was an NPC is never told (horatio.in_character), and a
+        # hidden condition is running staff's alone (horatio.lasting_conditions).
         query = query.where(
-            AuditEvent.action.not_in((npc_copies.COPIED_AS_NPC, *in_character.ACTIONS))
+            AuditEvent.action.not_in(
+                (
+                    npc_copies.COPIED_AS_NPC,
+                    *in_character.ACTIONS,
+                    *lasting_conditions.HIDDEN_ACTIONS,
+                )
+            )
         )
     if not (players_own or acting_as_custodian(user, character=character)):
         troupe_ids = set(

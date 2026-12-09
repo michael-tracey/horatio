@@ -110,6 +110,7 @@ class TroupeAction(StrEnum):
     WRITE_SETTING = "write_setting"
     WRITE_BLOG = "write_blog"
     READ_SETTINGS = "read_settings"
+    MANAGE_CONDITIONS = "manage_conditions"
 
 
 _LEAD = {Role.LEAD_STORYTELLER}
@@ -208,6 +209,9 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # Settings and House rules tabs. The custodian reads them without custodian access
     # (`CUSTODIAN_UPKEEP`): its players read the most of them in its ruleset anyway.
     TroupeAction.READ_SETTINGS: frozenset(_RUNNING),
+    # Putting a lasting condition on a character, and ending it; and seeing the hidden
+    # ones, which narrators and players never do (horatio.lasting_conditions).
+    TroupeAction.MANAGE_CONDITIONS: frozenset(_RUNNING),
 }
 
 # What the custodian may do in any troupe that isn't archived without custodian access

@@ -44,6 +44,7 @@ from horatio import (
     catch_up_xp,
     free_changes,
     item_expiry,
+    lasting_conditions,
     play,
     play_status,
     retainer_upkeep,
@@ -293,9 +294,11 @@ def check_out(db: Session, actor: User, game: ScheduledGame, character: Characte
 
 def attended(db: Session, character: Character) -> None:
     """The character's attendance was recorded: an item expiring after its games may
-    have run out, or have one game left (horatio.item_expiry). Checked here as well
-    as by the delivery worker, for a check-in by hand after the game ended."""
+    have run out, or have one game left (horatio.item_expiry), and a lasting condition's
+    games may be up (horatio.lasting_conditions). Checked here as well as by the
+    delivery worker, for a check-in by hand after the game ended."""
     item_expiry.check_due(db, character_ids=[character.id])
+    lasting_conditions.check_due(db, character_ids=[character.id])
 
 
 def month_start(today: date) -> date:

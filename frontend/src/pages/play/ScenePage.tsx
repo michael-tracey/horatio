@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { EquipmentItemOut, PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
+import type { EquipmentItemOut, PlayConditionOut, PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { LinesVeilsNote } from "../../components/LinesVeils";
+import { PutConditionButton } from "../../components/Conditions";
 import { useClanName } from "../../components/ClanNames";
 import { SectionLabel } from "../../components/Headings";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
@@ -239,7 +240,7 @@ export function ScenePage() {
                   const stocked = stock.get(id);
                   return (
                     <li key={id} className="min-w-0">
-                      {stocked ? <StockCard pin={stocked} back={back} onRemove={remove} onRank={ranked} /> : <SceneCard characterId={id} back={back} onRemove={remove} onRank={ranked} />}
+                      {stocked ? <StockCard pin={stocked} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} /> : <SceneCard characterId={id} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} />}
                     </li>
                   );
                 })}
@@ -585,7 +586,19 @@ function StockGlance({ stats }: { stats: NonNullable<Shown["stock"]>["stats"] })
  * card, with a block for each member's resource, health and items, and the stat
  * block they share.
  */
-function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][number]; back: string; onRemove?: () => void; onRank: (id: string, rank: Rank | undefined) => void }) {
+function StockCard({
+  pin,
+  sceneId,
+  back,
+  onRemove,
+  onRank,
+}: {
+  pin: SceneOut["stock"][number];
+  sceneId: string;
+  back: string;
+  onRemove?: () => void;
+  onRank: (id: string, rank: Rank | undefined) => void;
+}) {
   const characterId = pin.character_id;
   const { view, shown, tap, sync, accept } = usePlay(characterId);
   const [open, setOpen] = useState(() => loadOpen(characterId));
@@ -632,6 +645,7 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
             {pin.quick ? "Quick NPC" : "Stock NPC"} · {stock.kind.name} · rating {stock.rating}
             {group && ` · a group of ${stock.count}`}
           </p>
+          <ConditionsLine conditions={shown.conditions ?? []} />
         </div>
         <SyncStatus sync={sync} />
       </header>
@@ -671,6 +685,8 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
       )}
       {open.includes("reset") && <ResetGame view={shown} sync={sync} onReset={accept} />}
       <ErrorText error={view.error} />
+      {/* A power used in the scene that outlasts it goes on as a condition (#1372). */}
+      {sync.online && <PutConditionButton characterId={characterId} name={name} sceneId={sceneId} className="self-start px-0 text-sm" />}
       <button
         type="button"
         className="self-start text-xs text-mist underline hover:text-parchment disabled:no-underline disabled:opacity-50"
@@ -686,6 +702,12 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
 }
 
 /** Why Remove from the scene is off: it waits on a connection. */
+/** The lasting conditions its player sees (#1372), under its name; hidden ones are on its sheet, for running staff. */
+function ConditionsLine({ conditions }: { conditions: PlayConditionOut[] }) {
+  if (conditions.length === 0) return null;
+  return <p className="mt-1 text-xs text-gold">{conditions.map((c) => `${c.name} (${c.standing.toLowerCase()})`).join(" · ")}</p>;
+}
+
 function RemoveNeedsSignal({ onRemove }: { onRemove?: () => void }) {
   return onRemove ? null : <p className="text-xs text-mist">Removing needs a connection.</p>;
 }
@@ -711,7 +733,19 @@ function rankOf(reference: PlayReference, shown: Shown, own: Modifier[]): Rank |
  * one query, its refresh and its queue of unsent taps are the same), with the
  * trackers a scene needs.
  */
-function SceneCard({ characterId, back, onRemove, onRank }: { characterId: string; back: string; onRemove?: () => void; onRank: (id: string, rank: Rank | undefined) => void }) {
+function SceneCard({
+  characterId,
+  sceneId,
+  back,
+  onRemove,
+  onRank,
+}: {
+  characterId: string;
+  sceneId: string;
+  back: string;
+  onRemove?: () => void;
+  onRank: (id: string, rank: Rank | undefined) => void;
+}) {
   const { view, shown, tap, sync, accept } = usePlay(characterId);
   const loaded = useReference(characterId).reference;
   // With no clan weakness while a switch lifts it for the night (#1218).
@@ -778,6 +812,7 @@ function SceneCard({ characterId, back, onRemove, onRank }: { characterId: strin
             {shown.clan ? ` · ${named(shown.clan)}` : ""}
           </p>
           <LinesVeilsNote value={reference?.lines_veils} who={shown.player_name} />
+          <ConditionsLine conditions={shown.conditions ?? []} />
           {/* The form they are in (issue #200), switched on the full Play View. */}
           {formsOn(shown).map((f) => (
             <Fragment key={f.key}>
@@ -863,6 +898,8 @@ function SceneCard({ characterId, back, onRemove, onRank }: { characterId: strin
       )}
       {open.includes("reset") && <ResetGame view={shown} sync={sync} onReset={accept} />}
       <ErrorText error={view.error} />
+      {/* A power used in the scene that outlasts it goes on as a condition (#1372). */}
+      {sync.online && <PutConditionButton characterId={characterId} name={name} sceneId={sceneId} className="self-start px-0 text-sm" />}
       <button
         type="button"
         className="self-start text-xs text-mist underline hover:text-parchment disabled:no-underline disabled:opacity-50"
