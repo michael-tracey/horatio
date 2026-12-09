@@ -2,7 +2,7 @@
 Print Characters page or a bundle exported from Yorick's database (#1386).
 
 Revision ID: 0319
-Revises: 0301
+Revises: 0311
 Create Date: 2026-12-09 00:00:00.000000
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0319"
-down_revision: str | None = "0301"
+down_revision: str | None = "0311"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
