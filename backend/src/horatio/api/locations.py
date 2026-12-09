@@ -5,14 +5,22 @@ storytellers change. Narrators and players never see the record."""
 
 import uuid
 from dataclasses import asdict, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
-from horatio import audit, location_quests, locations, quick_npcs, specializations
+from horatio import (
+    audit,
+    elysium_breaches,
+    location_quests,
+    locations,
+    quick_npcs,
+    specializations,
+    troupe_zones,
+)
 from horatio.api.downtimes import staff_troupe
 from horatio.api.roster import LogEntry, log_entries
 from horatio.auth.deps import CurrentUser, DbSession
@@ -20,6 +28,7 @@ from horatio.influence import SPECIALIZATIONS, TYPES
 from horatio.models import (
     AuditEvent,
     Character,
+    ElysiumBreach,
     Location,
     Troupe,
     TroupeLocationQuality,
@@ -487,6 +496,8 @@ class LocationIn(BaseModel):
     haven_of_id: uuid.UUID | None = None
     haven_advantages: list[str] = []
     elysium_since: int | None = Field(default=None, ge=1, le=9999)
+    # An Elysium's prohibitions, which players see on a game held there (#1379).
+    prohibitions: str = Field(default="", max_length=3000)
     notes: str = Field(default="", max_length=10000)
     # The qualities Damaged switches off, as staff choose them (p. 127).
     damaged_off: list[str] = []
@@ -574,6 +585,7 @@ class LocationOut(BaseModel):
     elysium_since: int | None
     # How many Elysium qualities it has earned.
     elysium_qualities: int | None
+    prohibitions: str = ""
     notes: str
     subsidiaries: list[LocationSubsidiaryOut]
     # For the controller: why it doesn't count toward their control limit, if not.
@@ -590,8 +602,45 @@ class SavedLocationOut(LocationOut):
     warnings: list[str]
 
 
+class BreachOut(BaseModel):
+    """A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches)."""
+
+    id: uuid.UUID
+    violator: LocationPerson | None
+    # The violator's name: the character's as it was, or a name alone.
+    violator_name: str
+    happened_on: date
+    public: bool
+    story: str
+    # A public breach still open: the last day a punishment comes in time, and
+    # whether that has passed with none, so the residents may be disgraced.
+    deadline: date | None
+    run_out: bool
+    # How staff settled it, and when; and the months the residents hold Disgraced.
+    outcome: Literal["punished", "residents_disgraced", "residents_spared"] | None
+    closed_on: date | None
+    residents_months: int | None
+
+
 class LocationDetailOut(LocationOut):
     log: list[LogEntry]
+    # Its breaches of Elysium, oldest first: once breached, it is never an Elysium again.
+    breaches: list[BreachOut] = []
+
+
+class BreachIn(BaseModel):
+    # The violator: a character of the troupe, or a name.
+    violator_id: uuid.UUID | None = None
+    violator_name: str = Field(default="", max_length=200)
+    happened_on: date
+    # The Kindred public knows of it: the 30-day clock runs.
+    public: bool = False
+    story: str = Field(default="", max_length=2000)
+
+
+class BreachUnpunishedIn(BaseModel):
+    # The residents hold Disgraced for 3 months, or 6; None spares them.
+    months: Literal[3, 6] | None
 
 
 def who_out(db: DbSession, character_id: uuid.UUID | None, name: str) -> LocationPerson | None:
@@ -679,6 +728,7 @@ def location_out(db: DbSession, rules: LocationRules, location: Location) -> Loc
             if location.elysium_since is not None
             else None
         ),
+        prohibitions=location.prohibitions,
         notes=location.notes,
         subsidiaries=[
             LocationSubsidiaryOut(
@@ -744,9 +794,39 @@ def detail_out(db: DbSession, location: Location) -> LocationDetailOut:
         .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
         .limit(200)
     )
+    today = troupe_zones.rule_day(troupe)
     return LocationDetailOut(
-        **location_out(db, rules, location).model_dump(), log=log_entries(db, query)
+        **location_out(db, rules, location).model_dump(),
+        log=log_entries(db, query),
+        breaches=[breach_out(db, b, today) for b in elysium_breaches.of_location(db, location.id)],
     )
+
+
+def breach_out(db: DbSession, breach: ElysiumBreach, today: date) -> BreachOut:
+    running = elysium_breaches.clock(breach, today)
+    return BreachOut(
+        id=breach.id,
+        violator=who_out(db, breach.violator_id, breach.violator_name)
+        if breach.violator_id
+        else None,
+        violator_name=breach.violator_name,
+        happened_on=breach.happened_on,
+        public=breach.public,
+        story=breach.story,
+        deadline=running.deadline if running else None,
+        run_out=running.run_out if running else False,
+        outcome=breach.outcome,  # pyright: ignore[reportArgumentType]
+        closed_on=breach.closed_on,
+        residents_months=breach.residents_months,
+    )
+
+
+def breach_staff(db: DbSession, user: User, location_id: uuid.UUID) -> tuple[Location, Troupe]:
+    """The location, for staff who keep locations and change status: a breach gives
+    Disgraced."""
+    location, troupe = managed_location(db, user, location_id)
+    require_troupe_action(db, user, troupe, TroupeAction.CHANGE_STATUS)
+    return location, troupe
 
 
 @router.get("/troupes/{troupe_id}/locations")
@@ -860,3 +940,54 @@ def character_locations(
             1 for h in found.held if h.not_counted is None and not can_read(h.location.troupe_id)
         ),
     )
+
+
+@router.post("/locations/{location_id}/breaches", status_code=status.HTTP_201_CREATED)
+def record_breach(
+    location_id: uuid.UUID, body: BreachIn, db: DbSession, user: CurrentUser
+) -> SavedLocationOut:
+    """Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for
+    a year and a day, and the site is never an Elysium again. A public breach starts
+    the domain's 30 days to punish it."""
+    location, troupe = breach_staff(db, user, location_id)
+    _, notes = elysium_breaches.record(
+        db,
+        user,
+        troupe,
+        location,
+        violator_id=body.violator_id,
+        violator_name=body.violator_name,
+        happened_on=body.happened_on,
+        public=body.public,
+        story=body.story,
+    )
+    db.commit()
+    rules = locations.rules_for(db, troupe)
+    return SavedLocationOut(**location_out(db, rules, location).model_dump(), warnings=notes)
+
+
+@router.post("/locations/{location_id}/breaches/{breach_id}/punished")
+def breach_punished(
+    location_id: uuid.UUID, breach_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> LocationDetailOut:
+    """Staff say the violator was punished as the breach deserved: the domain is spared."""
+    location, troupe = breach_staff(db, user, location_id)
+    elysium_breaches.punished(db, user, troupe, location, breach_id)
+    db.commit()
+    return detail_out(db, location)
+
+
+@router.post("/locations/{location_id}/breaches/{breach_id}/unpunished")
+def breach_unpunished(
+    location_id: uuid.UUID,
+    breach_id: uuid.UUID,
+    body: BreachUnpunishedIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> LocationDetailOut:
+    """Once a public breach's 30 days run out unpunished: disgrace the domain's residents
+    for three months or six, or spare them."""
+    location, troupe = breach_staff(db, user, location_id)
+    elysium_breaches.unpunished(db, user, troupe, location, breach_id, months=body.months)
+    db.commit()
+    return detail_out(db, location)

@@ -464,6 +464,8 @@ MESSAGES: dict[str, str] = {
     "troupe.public": "{actor} made the troupe's profile {state}.",
     "troupe.game_added": "{actor} added a game to the troupe's schedule.",
     "troupe.game_removed": "{actor} took a game off the troupe's schedule.",
+    "troupe.game_venue": "{actor} set where a game is held: {venue}.",
+    "troupe.game_warnings": "{actor} set a game's content warnings: {warnings}.",
     "troupe.portrait_uploaded": "{actor} gave the troupe a portrait.",
     "troupe.portrait_replaced": "{actor} gave the troupe a new portrait.",
     "troupe.portrait_cropped": "{actor} moved the crop of the troupe's portrait.",
@@ -517,6 +519,9 @@ MESSAGES: dict[str, str] = {
     " with the results.",
     "response.item_changed": "{actor} changed what {character}'s downtime response gives: {what}.",
     "response.item_removed": "{actor} took {what} off {character}'s downtime response.",
+    "response.production_approved": "{actor} approved {character}'s Produce action: {what},"
+    " to give with the results.",
+    "response.production_refused": "{actor} refused {character}'s Produce action: {what}.",
     "downtime.delivered": "{actor} delivered {count} downtime results.",
     "downtime.sent_after_test": "{actor} sent players {count} results tried in test mode.",
     "connector.changed": "{actor} turned the {connector} connector {state}.",
@@ -611,6 +616,9 @@ MESSAGES: dict[str, str] = {
     " {reason}",
     "downtime.feeding_adjusted": "{actor} adjusted {character}'s feeding by {delta}: {reason}",
     "downtime.feeding_answered": "{actor} answered {character}'s feeding: {result}.",
+    "downtime.upkeep_waived": "{actor} waived {character}'s {flaw} upkeep this cycle.",
+    "downtime.upkeep_unwaived": "{actor} took back the waiver of {character}'s {flaw} upkeep.",
+    "downtime.upkeep_unpaid": "{character} left {flaw}'s upkeep unpaid: {follows}.",
     "house.quests": "{actor} turned quests {state} ({per_cycle} requests a cycle).",
     "house.backstories": "{actor} set backstories to {mode}, an approved one {required}.",
     "house.backstory_set": "{actor} {change} the backstory questions {name}.",
@@ -648,6 +656,8 @@ MESSAGES: dict[str, str] = {
     "npc.imported_over": "{actor} imported {character} from Yorick over the NPC already under"
     " its name (its id there: {legacy_id}; label: {label}; printed lines left to staff:"
     " {unmatched}).",
+    "npc.yorick_xp": "From Yorick's XP history, {when}: {text}.",
+    "npc.yorick_change": "From Yorick's change log, {when}: {text}.",
     "npc.imported_from_backup": "{actor} imported {character} as an NPC from a backup file"
     " {whence}; parts left out: {left_out}; XP unspent in the file: {unspent}.",
     "npc.replaced_from_backup": "{actor} replaced the NPC {character}'s sheet from a backup"
@@ -738,6 +748,7 @@ MESSAGES: dict[str, str] = {
     "status.cleared": "{actor} made {character} {sect}, so it lost the status it held: {statuses}.",
     "status.resolved": "{actor} took {status} off {character}: nothing gives it now{because}.",
     "status.ban_marked": "{actor} marked the status ban “{ban}” for {character}: {mark}{because}.",
+    "status.sect_dates": "{actor} recorded {character}'s sect dates: {dates}{because}.",
     "troupe.status_by": "{actor} set Status on sheets: {setting}.",
     "troupe.titles_by": "{actor} set Titles on sheets: {setting}.",
     "troupe.status_at_checkin": "{actor} set the night's status source: {setting}.",
@@ -1106,6 +1117,8 @@ MESSAGES: dict[str, str] = {
     "crypt_templates.removed": "{actor} removed the Jyhad card templates from the server.",
     "yorick_import.uploaded": "{actor} uploaded a Print Characters page from Yorick for import"
     " ({characters} characters, {portraits} portraits).",
+    "yorick_import.bundle_uploaded": "{actor} uploaded a bundle exported from Yorick's database"
+    " for import ({characters} characters).",
     "yorick_import.deleted": "{actor} deleted the Yorick page uploaded for import, and its report.",
     "yorick_import.expired": "The Yorick page or report kept for import was deleted, 30 days on.",
     "yorick_import.imported": "{actor} imported characters from Yorick: {made} made, {updated}"
@@ -1120,7 +1133,13 @@ MESSAGES: dict[str, str] = {
     "yorick_import.table_added": "{actor} added {count} names for import from Yorick from a table.",
     "yorick_import.decided": "{actor} chose what to do with {name}, imported from Yorick under a"
     " name already here: {choice}.",
+    "play.venue_gave": "{actor} gave {character} {what} for the game at {venue}, a {quality}"
+    " Elysium.",
     "play.reset": "{actor} reset {character} for the next game (game {game} kept).",
+    "play.request_answered": "{actor} answered {character}'s request at the game ({what}):"
+    " “{question}” — {answer}",
+    "play.request_closed": "{actor} closed {character}'s request at the game ({what}) with no"
+    " answer: “{question}”.",
     "play.effect_started": "{actor} used {power} on {character}, kept until undone.",
     "play.effect_ended": "{actor} ended {power} on {character} ({how}).",
     "play.effect_acknowledged": "{actor} acknowledged {power} on {character}.",
@@ -1187,9 +1206,20 @@ MESSAGES: dict[str, str] = {
     "location.quest_completed": "The quest {quest} was completed for {location}: {change}.",
     "location.negative_removed": "{actor} removed {negative} from {location}: {spent}.",
     "location.forfeit": "{actor} confirmed {location} forfeit; nobody controls it now.",
+    "location.breached": "{actor} recorded a breach of Elysium at {location} by {violator}, on"
+    " {happened_on}: it is never an Elysium again.",
+    "location.breach_punished": "{actor} said the breach of Elysium at {location} by {violator}"
+    " was punished: the domain is spared.",
+    "location.breach_spared": "{actor} spared the domain's residents for the breach of Elysium at"
+    " {location} by {violator}, unpunished.",
+    "location.breach_unpunished": "{actor} gave the domain's residents Disgraced for {months}"
+    " months, as the breach of Elysium at {location} went unpunished: {residents}.",
     "location.out_of_code": "{said}",
     "house.location_option": "{actor} switched the location house option {option} {setting}.",
     "house.items_expire": "{actor} switched Items can expire {setting}.",
+    "house.production": "{actor} switched Characters produce items in downtime {setting}.",
+    "house.at_game_requests": "{actor} switched Players can ask the storytellers at game"
+    " {setting}.",
     "house.player_nominations": "{actor} switched Player Nominations {setting}.",
     "nomination.removed": '{actor} removed a Player Nomination from {cycle}{because}: "{text}"',
     "nomination.restored": '{actor} put back a Player Nomination in {cycle}: "{text}"',

@@ -48,14 +48,16 @@ class DowntimeCycle(Record):
 
 class Question(Record):
     """One prompt on a cycle's downtime form. Each cycle owns its own questions: an
-    action question, a custom one, or the Quest action (horatio.quest_actions), which
-    names a quest and spends an action of its `action_kind`."""
+    action question, a custom one, the Quest action (horatio.quest_actions), which
+    names a quest and spends an action of its `action_kind`, or the Produce action
+    (horatio.production), which makes items and spends one too."""
 
     __tablename__ = "questions"
     __table_args__ = (
-        CheckConstraint("kind in ('action', 'custom', 'quest')", name="kind"),
+        CheckConstraint("kind in ('action', 'custom', 'quest', 'produce')", name="kind"),
         CheckConstraint(
-            "(kind in ('action', 'quest')) = (action_kind is not null)", name="action_has_kind"
+            "(kind in ('action', 'quest', 'produce')) = (action_kind is not null)",
+            name="action_has_kind",
         ),
         CheckConstraint(
             "answer_type in ('long_text', 'short_text', 'choice', 'number', 'yes_no')",
@@ -140,6 +142,9 @@ class CycleParticipant(Record):
     late_accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # The award for completing this downtime, once given: never given twice.
     completion_xp_entry_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("xp_entries.id"))
+    # Flaws whose upkeep staff waived this cycle, by name (horatio.flaw_upkeep): nothing
+    # follows from leaving it unpaid.
+    upkeep_waived: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class AllowanceAdjustment(Record):
@@ -307,6 +312,9 @@ class Submission(Record):
     # The player used Quick Hands, Quick Work this cycle (Vol. II Issue 1, p. 76): two
     # more general actions, no feeding, and the next game at half Blood.
     quick_hands: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # How each flaw's upkeep is paid this cycle (horatio.flaw_upkeep), by the flaw's
+    # name: {"paid": "self" | "delegated" | "no", "delegate": who does it for them}.
+    upkeep: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class Answer(Record):
@@ -358,6 +366,9 @@ class Response(Record):
     influence_entry_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("influence_entries.id", ondelete="SET NULL"), index=True
     )
+    # A Produce action's staff decision (horatio.production): {"decision": "approved"
+    # or "refused", ...what was approved}. None until staff decide.
+    production: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class Delivery(Record):
@@ -531,12 +542,15 @@ class BackgroundChange(Record):
     and three months have passed, whichever is later, half that once three downtime
     actions go on recovering (p. 103). Staff lower any other background for a while
     (#1373): a dot back every two games or a month, whichever is longer (p. 98), all
-    back on a date, or when staff say."""
+    back on a date, or when staff say. An Old Boy's Club Elysium gives a dot of Fame
+    for two games or a month, whichever is longer (source "elysium", horatio.venues;
+    Vol. II Issue 1 p. 132)."""
 
     __tablename__ = "background_changes"
     __table_args__ = (
         CheckConstraint(
-            "source in ('crafts', 'performance', 'overtaxed', 'lowered')", name="source"
+            "source in ('crafts', 'performance', 'overtaxed', 'lowered', 'elysium')",
+            name="source",
         ),
         CheckConstraint(
             "(source = 'lowered') = (recovery is not null)"

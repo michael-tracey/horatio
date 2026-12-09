@@ -360,6 +360,16 @@ GROUPS = (
                 {"bell": ON, "email": ON, "push": ON},
             ),
             Topic(
+                "content_warnings",
+                "Content warnings",
+                "A content warning on one of your troupes' games that touches one of your"
+                " lines or veils (the notice names neither), and one added during a game"
+                " you're checked in to.",
+                ("game.content_warning_touches", "game.content_warning"),
+                PUSHED,
+                at_game=True,
+            ),
+            Topic(
                 "news",
                 "Troupe news",
                 "Each new story from your troupes' news agencies. Not by email unless you turn"

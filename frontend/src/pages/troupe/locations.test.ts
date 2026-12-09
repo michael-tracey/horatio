@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LocationOut } from "../../api/types";
-import { controlText, countText, filtered, NO_FILTERS, parseSuggestions, qualitiesText, suggestionLines, suggestionText, typeText } from "./locations";
+import { breachText, controlText, outcomeText, countText, filtered, NO_FILTERS, parseSuggestions, qualitiesText, suggestionLines, suggestionText, typeText } from "./locations";
 
 function location(change: Partial<LocationOut>): LocationOut {
   return {
@@ -31,6 +31,7 @@ function location(change: Partial<LocationOut>): LocationOut {
     haven_free: [],
     haven_over: null,
     elysium_since: null,
+    prohibitions: "",
     elysium_qualities: null,
     notes: "",
     subsidiaries: [],
@@ -89,5 +90,17 @@ describe("locations", () => {
       { text: "A good ladder" },
     ]);
     expect(suggestionLines(parseSuggestions(typed))).toBe("Crafts [2,3,4]\nexpend Resources [4,5]\nA good ladder");
+  });
+});
+
+describe("breaches of Elysium (#1381)", () => {
+  const day = (d: string) => `day ${d}`;
+  it("says who breached it and whether in public", () => {
+    expect(breachText({ happened_on: "2026-12-01", violator: { id: "a", name: "Agnes" }, violator_name: "Agnes", public: true }, day)).toBe("Breached on day 2026-12-01 by Agnes, in public.");
+    expect(breachText({ happened_on: "2026-12-01", violator: null, violator_name: "", public: false }, day)).toBe("Breached on day 2026-12-01 by someone unknown, unknown to the Kindred public.");
+  });
+  it("says how it was settled", () => {
+    expect(outcomeText({ outcome: "residents_disgraced", closed_on: "2027-01-02", residents_months: 6 }, day)).toBe("Unpunished: the residents gained Disgraced for 6 months on day 2027-01-02.");
+    expect(outcomeText({ outcome: "punished", closed_on: null, residents_months: null }, day)).toBe("Punished: the domain is spared.");
   });
 });

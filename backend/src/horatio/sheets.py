@@ -2399,6 +2399,7 @@ def set_trait(
             from horatio import sect_status  # imports this module
 
             sect_status.clear(db, player, character, name)
+            sect_status.sect_changed(db, player, character, sect, name)
         audit.record(
             db, player, "sheet.choose", character_id=character.id, category=category.key, name=name
         )

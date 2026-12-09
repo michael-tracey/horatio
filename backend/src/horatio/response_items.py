@@ -47,6 +47,10 @@ if TYPE_CHECKING:
 
 ITEM = "item"
 QUALITY = "quality"
+# What an item made by a Produce action carries besides its fields (horatio.production):
+# its recipe, the most of it kept and whether the oldest is lost past that, its spoil
+# date, and whose blood it is.
+PRODUCED = ("recipe", "cap", "oldest_lost", "spoils_on", "blood_of_id", "blood_of_name")
 
 
 @dataclass(frozen=True)
@@ -101,6 +105,8 @@ def fields_of(raw: Mapping[str, Any]) -> ItemFields:
         description=raw.get("description", ""),
         staff_note=raw.get("staff_note", ""),
         archaic=raw.get("archaic", False),
+        uses=raw.get("uses"),
+        unit=raw.get("unit", ""),
     )
 
 
@@ -116,6 +122,8 @@ def text(row: ResponseItem) -> str:
     fields = fields_of(row.fields)
     shown = [equipment.quality_text(q) for q in fields.qualities]
     shown += [e.name for e in fields.effects]
+    if fields.uses is not None:
+        shown.append(equipment.uses_text(fields.uses, fields.unit))
     return f"{fields.name} ({', '.join(shown)})" if shown else fields.name
 
 
@@ -166,11 +174,14 @@ def fill(db: Session, work: "WorkItem", row: ResponseItem, giving: Giving) -> No
     rules = equipment.equipment_rules(db, work.character.splat, work.cycle.troupe_id)
     if isinstance(giving, NewItem):
         fields = equipment.checked(rules, giving.fields)
+        # What a Produce action's approval put on it stays (horatio.production).
+        produced = {k: v for k, v in (row.fields or {}).items() if k in PRODUCED}
         row.kind = ITEM
         row.item_id = None
         row.fields = {
             **equipment.as_recorded(fields),
             **({"template": giving.template} if giving.template else {}),
+            **produced,
         }
         return
     item = held_item(db, work.character, giving.item_id)
@@ -276,6 +287,8 @@ def deliver(
         downtime = FromDowntime(cycle.id, cycle.name, response.id)
         try:
             if row.kind == ITEM:
+                from horatio import production
+
                 item = equipment.give(
                     db,
                     giver,
@@ -283,9 +296,12 @@ def deliver(
                     character,
                     fields_of(row.fields),
                     template=row.fields.get("template"),
+                    expiry=production.spoils(troupe, row.fields),
                     downtime=downtime,
                 )
                 row.item_id = item.id
+                if any(k in row.fields for k in PRODUCED):
+                    production.made(db, giver, troupe, character, item, row.fields)
             else:
                 item = held_item(db, character, row.item_id)
                 held = equipment.fields_of(item)

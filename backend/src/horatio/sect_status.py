@@ -62,6 +62,23 @@ social age), all innate and negative status, and fleeting status up to the cap.
 **The rules by sect** (`status_rules`), for a troupe's Rules tab: every status of
 its sects and the general status, and what gives each there: its titles (the rule
 sets' and its own), social ages, factions and merits.
+
+**Rules that judge themselves** (#1381):
+
+- **Sect dates.** A character keeps when it joined its sect, and the sect it left
+  before with the day it left. Staff set them; changing sect after creation sets
+  them. The bans on having joined within the year (p. 403) and on a former sect
+  within ten years (pp. 403, 484) are judged by them, and lapse on their own; with
+  no dates, staff judge them as any other ban.
+- **Jurisdiction** (p. 314). Status is used only on characters in the user's
+  jurisdiction within the last 30 days. A PC that has not checked in at the troupe
+  in that time is warned of to whoever gives or takes its status; never refused.
+- **Patronage** (p. 312). Fleeting status is lost if its patron dies or loses the
+  position it gave it from. Staff are shown the fleeting status hanging on a patron
+  who has retired or no longer holds the titles it held then, to remove at a word.
+- **A held status's own end** (`HeldStatus.ends_on`): the Disgraced a breach of
+  Elysium gives (horatio.elysium_breaches) ends on a day, whatever Disgraced's own
+  duration.
 """
 
 import uuid
@@ -72,7 +89,7 @@ from datetime import date, datetime
 from typing import Literal, get_args
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from horatio import audit, quick_npcs, social_age, titles, troupe_zones
 from horatio.models import (
@@ -80,9 +97,11 @@ from horatio.models import (
     Boonbreaker,
     Character,
     CharacterTitle,
+    GameAttendance,
     HeldStatus,
     PlayEvent,
     PlayGame,
+    ScheduledGame,
     StatusBanMark,
     StatusSuppression,
     Troupe,
@@ -98,6 +117,7 @@ from horatio.rules.status import (
     DurationData,
     OutsiderData,
     SectData,
+    StatusBanData,
     StatusCapsData,
     StatusData,
     TitleData,
@@ -107,6 +127,7 @@ from horatio.sheets import (
     apply_grants,
     chosen,
     conflict,
+    lock_character,
     membership,
     memberships,
     rules_for,
@@ -244,6 +265,10 @@ class Ban:
     # boons registered with the Harpy, in a troupe that keeps a ledger and has it judge
     # that ban (issue #692).
     from_ledger: bool = False
+    # Its answer comes from the character's sect dates (#1381), and the day it lapses
+    # on, if it applies.
+    from_dates: bool = False
+    lapses_on: date | None = None
 
     @property
     def applies(self) -> bool:
@@ -429,6 +454,16 @@ def endings(
             found[row.id] = Ending(
                 "While a Boonbreaker (p. 397).", None, 0, None, False, False, boonbreaker=True
             )
+        elif row.ends_on is not None:
+            # A day of its own (a breach of Elysium, #1381), whatever its duration.
+            found[row.id] = Ending(
+                f"Until {row.ends_on.isoformat()}",
+                row.ends_on,
+                0,
+                None,
+                False,
+                today >= row.ends_on,
+            )
     # Each status lasting while another is held waits on that one's ending.
     waiting: list[tuple[HeldStatus, StatusData]] = []
     for name, chain in by_name.items():
@@ -436,7 +471,7 @@ def endings(
         duration = status.duration if status else None
         if status is None or duration is None or duration.until_removed:
             continue
-        chain = [r for r in chain if r.id not in marked]
+        chain = [r for r in chain if r.id not in marked and r.ends_on is None]
         if not chain:
             continue
         chain.sort(key=lambda r: (r.created_at, r.id))
@@ -634,6 +669,7 @@ def bans_of(
         )
     }
     subject = SheetTrait(category="sect", name=sect.name, rating=None)
+    on = today(db, character)
     found: list[Ban] = []
     for ban in sect.bans:
         mark = marks.get(ban.mark_key)
@@ -643,6 +679,20 @@ def bans_of(
             registered = boons_registered(db, character)
             if registered is not None:
                 by_sheet, from_ledger = not registered, True
+        dated = by_dates(ban, character)
+        from_dates = dated is not None
+        lapses_on = dated[1] if dated else None
+        if dated is not None:
+            by_sheet = dated[0] and (lapses_on is None or on < lapses_on)
+            # Staff saying it applies holds until it lapses: time ends it all the same.
+            if (
+                mark is not None
+                and mark.applies
+                and lapses_on is not None
+                and on >= lapses_on
+                and troupe_zones.rule_day(home_troupe(db, character), mark.updated_at) < lapses_on
+            ):
+                mark = None
         found.append(
             Ban(
                 key=ban.mark_key,
@@ -653,9 +703,33 @@ def bans_of(
                 marked=mark.applies if mark else None,
                 reason=mark.reason if mark else "",
                 from_ledger=from_ledger,
+                from_dates=from_dates,
+                lapses_on=lapses_on if by_sheet else None,
             )
         )
     return found
+
+
+def years_on(day: date, years: int) -> date:
+    return add_months(day, 12 * years)
+
+
+def by_dates(ban: StatusBanData, character: Character) -> tuple[bool, date | None] | None:
+    """What the character's sect dates say of a ban that lapses with time: whether its
+    cause holds, and the day the ban lapses; None where nobody has recorded them, or
+    for a ban that does not lapse."""
+    if ban.since == "joined":
+        joined = character.sect_joined_on
+        return None if joined is None else (True, years_on(joined, ban.years))
+    if ban.since == "left":
+        left = character.former_sect_left_on
+        if character.former_sect is None or left is None:
+            # Staff recorded when it joined, and no sect before: it was in none.
+            return None if character.sect_joined_on is None else (False, None)
+        if character.former_sect not in ban.former:
+            return (False, None)
+        return (True, years_on(left, ban.years))
+    return None
 
 
 def less_or_more(amount: int) -> str:
@@ -1022,6 +1096,7 @@ def add(
     override: bool = False,
     game_id: uuid.UUID | None = None,
     acting: Acting | None = None,
+    ends_on: date | None = None,
 ) -> HeldStatus:
     """Give the character a fleeting or negative status of its sect, named for its
     patron, as the troupe's setting allows. At the fleeting cap it gives up
@@ -1029,7 +1104,8 @@ def add(
     game the character is playing now, if it has begun. `acting` is for a caller
     that has already said who may: a Harpy declaring a Boonbreaker (#717), or a
     creditor's player giving Gallant for a boon repaid (horatio.boon_gallant, #693),
-    who is not the character's player."""
+    who is not the character's player. `ends_on` is a day it ends on, whatever its
+    own duration (a breach of Elysium, #1381)."""
     acting = acting or require_change(db, user, character, troupe)
     expire(db, character, user)
     found = standing(db, character)
@@ -1113,6 +1189,7 @@ def add(
         story=story.strip(),
         added_by=user.id,
         game_id=game_id or game_in_progress(db, character),
+        ends_on=ends_on,
     )
     db.add(row)
     db.flush()
@@ -1562,3 +1639,260 @@ def status_rules(db: Session, troupe: Troupe) -> tuple[StatusCapsData, list[Sect
             )
         )
     return caps_of(rules), by_sect
+
+
+# --- rules that judge themselves (#1381) ---------------------------------------------------------
+
+
+def sect_changed(
+    db: Session, user: User, character: Character, was: str | None, now: str | None
+) -> None:
+    """A character finished (or an NPC) moving from one sect to another: it left the old
+    one today, and joined the new one today. Picking its first sect is not leaving
+    one, nor is picking one while it is built: its dates stay for staff to set."""
+    if was is None or was == now:
+        return
+    if character.kind == "pc" and character.creation_completed_at is None:
+        return
+    on = today(db, character)
+    character.former_sect = was
+    character.former_sect_left_on = on
+    character.sect_joined_on = on if now is not None else None
+    home = home_troupe(db, character)
+    audit.record(
+        db,
+        user,
+        "status.sect_dates",
+        troupe_id=home.id if home else None,
+        character_id=character.id,
+        dates=dates_words(character),
+        reason=f"changed sect to {now or 'none'}",
+    )
+    db.flush()
+
+
+def dates_words(character: Character) -> str:
+    """The character's sect dates for its log: "joined 2026-03-03; before that the
+    Sabbat, left 2026-02-01"."""
+    parts = [f"joined {character.sect_joined_on.isoformat()}" if character.sect_joined_on else ""]
+    if character.former_sect and character.former_sect_left_on:
+        parts.append(
+            f"before that the {character.former_sect},"
+            f" left {character.former_sect_left_on.isoformat()}"
+        )
+    return "; ".join(p for p in parts if p) or "none"
+
+
+def set_sect_dates(
+    db: Session,
+    user: User,
+    character: Character,
+    *,
+    joined_on: date | None,
+    former_sect: str | None,
+    left_on: date | None,
+    reason: str,
+) -> None:
+    """Staff record when the character joined its sect, and the sect it left before
+    and when; the bans that lapse with time are judged by them. Empty clears them,
+    and staff judge those bans again."""
+    home = home_troupe(db, character)
+    if not staff_in(db, user, character, home):
+        raise conflict("Only staff set when a character joined or left a sect.")
+    found = standing(db, character)
+    if found.sect_data is None:
+        raise conflict(f"{character.name} has no status, so no bans to time.")
+    former_sect = (former_sect or "").strip() or None
+    on = today(db, character)
+    if former_sect is None and left_on is not None:
+        raise unprocessable("Say which sect it left, or leave the day it left empty.")
+    if former_sect is not None:
+        if former_sect == found.sect:
+            raise unprocessable(f"{character.name} is {found.sect} now: name the sect it left.")
+        if former_sect not in titles.sect_names(db):
+            raise unprocessable(f"{former_sect} is not a sect.")
+        if left_on is None:
+            raise unprocessable(f"Say when {character.name} left the {former_sect}.")
+    for day in (joined_on, left_on):
+        if day is not None and day > on:
+            raise unprocessable("A sect date can't be still to come.")
+    if joined_on is not None and left_on is not None and left_on > joined_on:
+        raise unprocessable(
+            f"{character.name} left the {former_sect} after joining the {found.sect}."
+        )
+    reason = reason_needed(user, character, "staff", reason)
+    character.sect_joined_on = joined_on
+    character.former_sect = former_sect
+    character.former_sect_left_on = left_on
+    audit.record(
+        db,
+        user,
+        "status.sect_dates",
+        troupe_id=home.id if home else None,
+        character_id=character.id,
+        dates=dates_words(character),
+        reason=reason,
+    )
+    db.flush()
+
+
+# Status is used only on characters in the user's jurisdiction within this many days
+# (MET: VTM p. 314).
+JURISDICTION_DAYS = 30
+
+
+@dataclass(frozen=True)
+class Jurisdiction:
+    """When a PC last checked in at a troupe's game, and whether that is within the 30
+    days status may be used on it in (p. 314)."""
+
+    troupe_id: uuid.UUID
+    troupe_name: str
+    last_check_in: date | None
+    within: bool
+
+
+def jurisdiction(db: Session, character: Character, troupe: Troupe | None) -> Jurisdiction | None:
+    """Whether the troupe can count the PC in its jurisdiction: checked in at one of its
+    games in the last 30 days, on its clock. None for an NPC, and in a troupe that has
+    checked nobody in, which keeps no record to judge by."""
+    if troupe is None or character.kind != "pc":
+        return None
+    games = (
+        select(ScheduledGame.starts_at)
+        .join(GameAttendance, GameAttendance.game_id == ScheduledGame.id)
+        .where(ScheduledGame.troupe_id == troupe.id, GameAttendance.kind == "attended")
+    )
+    if db.scalar(games.limit(1)) is None:
+        return None
+    last = db.scalar(
+        games.where(GameAttendance.character_id == character.id)
+        .order_by(ScheduledGame.starts_at.desc())
+        .limit(1)
+    )
+    day = troupe_zones.rule_day(troupe, last) if last is not None else None
+    on = troupe_zones.rule_day(troupe)
+    within = day is not None and (on - day).days <= JURISDICTION_DAYS
+    return Jurisdiction(troupe.id, troupe.name, day, within)
+
+
+@dataclass(frozen=True)
+class Hanging:
+    """A fleeting status hanging on a patron who has lost what gave it (p. 312): who
+    holds it, and which."""
+
+    held_id: uuid.UUID
+    character_id: uuid.UUID
+    character_name: str
+    name: str
+    given_on: date
+
+
+@dataclass(frozen=True)
+class LostPatronage:
+    """Why a patron's fleeting status goes: it retired (or met Final Death), or no
+    longer holds the titles it held when it gave it; and what hangs on it."""
+
+    why: str
+    hanging: list[Hanging]
+
+
+def patron_lost(db: Session, patron: Character, row: HeldStatus) -> str | None:
+    """Why the patron no longer upholds a status it gave: gone, or the titles it held
+    then lost in the troupe it was given in. None while it stands."""
+    if patron.status != "active":
+        return "met Final Death" if patron.left_reason == "final_death" else "retired"
+    if not row.patron_title or row.troupe_id is None:
+        return None
+    then = [t for t in row.patron_title.split(", ") if t]
+    now = set(titles.held(db, row.troupe_id, patron.id))
+    lost = [t for t in then if t not in now]
+    return f"no longer holds {' or '.join(lost)}" if lost else None
+
+
+def lost_patronage(db: Session, patron: Character) -> LostPatronage | None:
+    """The fleeting status hanging on `patron` that it no longer upholds, for staff to
+    remove (p. 312); None when there is none."""
+    rows = db.scalars(
+        select(HeldStatus)
+        .join(Character, HeldStatus.character_id == Character.id)
+        .where(HeldStatus.patron_id == patron.id, Character.status == "active")
+        .order_by(HeldStatus.given_on, HeldStatus.id)
+    ).all()
+    why: list[str] = []
+    hanging: list[Hanging] = []
+    for row in rows:
+        holder = db.get_one(Character, row.character_id)
+        status = rules_for(db, holder).rule_set.statuses.get(row.name)
+        if status is None or status.type != "Fleeting":
+            continue
+        reason = patron_lost(db, patron, row)
+        if reason is None:
+            continue
+        if reason not in why:
+            why.append(reason)
+        hanging.append(Hanging(row.id, holder.id, holder.name, row.name, row.given_on))
+    if not hanging:
+        return None
+    return LostPatronage("; ".join(why), hanging)
+
+
+def lost_patrons(db: Session, troupe: Troupe) -> list[uuid.UUID]:
+    """The patrons whose fleeting status, given in the troupe, still hangs on a holder
+    in play though they no longer uphold it, for its staff's waiting list. A few
+    queries for the whole troupe."""
+    holder = aliased(Character)
+    rows = db.execute(
+        select(HeldStatus, Character, holder.splat)
+        .join(Character, HeldStatus.patron_id == Character.id)
+        .join(holder, HeldStatus.character_id == holder.id)
+        .where(HeldStatus.troupe_id == troupe.id, holder.status == "active")
+        .where((Character.status != "active") | (HeldStatus.patron_title != ""))
+    ).all()
+    if not rows:
+        return []
+    holding = {
+        (who, name)
+        for who, name in db.execute(
+            select(CharacterTitle.character_id, CharacterTitle.name).where(
+                CharacterTitle.troupe_id == troupe.id
+            )
+        )
+    }
+    fleeting: dict[str, set[str]] = {}
+    found: set[uuid.UUID] = set()
+    for row, patron, splat in rows:
+        if splat not in fleeting:
+            statuses = read_troupe_rules(db, splat, troupe.id).rule_set.statuses
+            fleeting[splat] = {n for n, st in statuses.items() if st.type == "Fleeting"}
+        if row.name not in fleeting[splat]:
+            continue
+        then = [t for t in row.patron_title.split(", ") if t]
+        if patron.status != "active" or any((patron.id, t) not in holding for t in then):
+            found.add(patron.id)
+    return sorted(found)
+
+
+def remove_lost_patronage(db: Session, user: User, patron: Character) -> list[str]:
+    """Staff confirm it: the fleeting status hanging on a patron that no longer
+    upholds it goes, each logged on its holder with why. Says what went."""
+    found = lost_patronage(db, patron)
+    if found is None:
+        return []
+    gone: list[str] = []
+    for h in found.hanging:
+        holder = lock_character(db, h.character_id)
+        home = home_troupe(db, holder)
+        if not staff_in(db, user, holder, home):
+            raise conflict(f"Only {holder.name}'s staff remove its status.")
+        remove(
+            db,
+            user,
+            holder,
+            home,
+            h.held_id,
+            reason=f"Its patron {patron.name} {found.why} (MET: VTM p. 312).",
+            acting="staff",
+        )
+        gone.append(f"{holder.name}'s {h.name}")
+    return gone

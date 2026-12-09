@@ -1,3 +1,4 @@
+import type { UseUnit } from "../../production";
 import type { EquipmentFactsOut, EquipmentItemOut, EquipmentOut, EquipmentQualityOut, EquipmentTemplateOut, TroupeTemplateOut } from "../../api/types";
 
 export type Kind = "melee" | "ranged" | "protective" | "miscellaneous" | "text";
@@ -17,9 +18,12 @@ export type Draft = {
   effects: DraftEffect[];
   description: string;
   staff_note: string;
+  /** Uses left (#1374): a vial's doses, a Hand of Glory's uses; null for an item that isn't used up. */
+  uses: number | null;
+  unit: UseUnit | "";
 };
 
-export const NEW_ITEM: Draft = { name: "", kind: "melee", grade: "standard", qualities: [], crafted: false, archaic: false, effects: [], description: "", staff_note: "" };
+export const NEW_ITEM: Draft = { name: "", kind: "melee", grade: "standard", qualities: [], crafted: false, archaic: false, effects: [], description: "", staff_note: "", uses: null, unit: "" };
 
 export const GRADE_NAMES: Record<Grade, string> = {
   cheap: "Cheap (1 quality)",
@@ -66,6 +70,8 @@ export function fromItem(item: EquipmentItemOut): Draft {
     effects: item.effects.map((e) => ({ ...e })),
     description: item.description,
     staff_note: item.staff_note ?? "",
+    uses: item.uses_left ?? null,
+    unit: (item.uses_unit ?? "") as UseUnit | "",
   };
 }
 
@@ -82,6 +88,8 @@ export function body(draft: Draft) {
     effects: draft.grade === "special" ? draft.effects : [],
     description: draft.description,
     staff_note: draft.staff_note,
+    uses: draft.uses,
+    unit: draft.uses == null ? ("" as const) : draft.unit || ("use" as const),
   };
 }
 

@@ -17,6 +17,7 @@ import { SectionLabel } from "../../components/Headings";
 import { WebLink } from "../../components/WebLink";
 import { useAction } from "../../hooks";
 import { LocationForm, Warnings } from "./LocationForm";
+import { Breaches } from "./Breaches";
 import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
 
@@ -368,6 +369,7 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
               <RemoveNegative troupeId={troupeId} location={location.data} />
             </Card>
           )}
+          {!editing && <Breaches location={location.data} catalogue={catalogue} />}
           {location.data.subsidiaries.length > 0 && (
             <Card title="Subsidiaries">
               <ul className="flex flex-col gap-1 text-sm">
@@ -425,6 +427,8 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
     ...(l.map_link ? [["Map", <WebLink key="m" url={l.map_link} className="text-gold hover:text-parchment">Open the map</WebLink>] as [string, ReactNode]] : []),
     ...(l.haven_of ? [["Haven of", l.haven_of.name] as [string, string]] : []),
     ...(l.elysium_since != null ? [["Elysium", `Unviolated since ${l.elysium_since}: ${l.elysium_qualities} Elysium ${l.elysium_qualities === 1 ? "quality" : "qualities"}`] as [string, string]] : []),
+    ...(l.prohibitions ? [["Prohibitions", <span key="pr" className="whitespace-pre-line">{l.prohibitions}</span>] as [string, ReactNode]] : []),
+    ...(l.breaches.length ? [["Elysium", "Breached: never an Elysium again (MET: VTM p. 386)"] as [string, string]] : []),
   ];
   return (
     <Card

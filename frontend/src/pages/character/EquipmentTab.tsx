@@ -5,9 +5,10 @@ import type { CharacterOut, EquipmentItemOut, EquipmentReceiverOut } from "../..
 import { EmptyState } from "../../components/EmptyState";
 import { CardHeading } from "../../components/Headings";
 import { pageLabel } from "../../components/TraitInfo";
-import { Badge, Card, ErrorText, Loading, Notice } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Loading, Notice } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { usesLeftText } from "../../production";
 import { ExpiryLine } from "./ExpiryLine";
 import { ItemActions } from "./ItemActions";
 import {
@@ -69,6 +70,12 @@ export function EquipmentTab({ character, inCard = false }: { character: Charact
   return (
     <div className="flex flex-col gap-3">
       {notice}
+      {/* The book's item cards, for a storyteller to check before play (#1377). */}
+      <div className="flex justify-end">
+        <Button variant="ghost" onClick={() => window.open(`/print/characters/${character.id}/item-cards`, "_blank", "noopener")}>
+          Print item cards
+        </Button>
+      </div>
       <ul
         aria-label="Equipment"
         className="grid items-start gap-3 md:grid-cols-2"
@@ -208,6 +215,11 @@ export function EquipmentCard({
       <p className="text-xs text-mist">
         {givenText(item)}, {dates.date(item.given_at)}
       </p>
+      {(item.uses_left != null || item.blood_of_name) && (
+        <p aria-label="Uses left" className="text-xs text-gold">
+          {[item.blood_of_name && `Blood of ${item.blood_of_name}`, usesLeftText(item.uses_left, item.uses_unit)].filter(Boolean).join(" · ")}
+        </p>
+      )}
       {item.expiry && <ExpiryLine expiry={item.expiry} />}
       {item.staff_note && (
         <p className="whitespace-pre-line text-xs text-mist">

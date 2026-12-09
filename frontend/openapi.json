@@ -1305,6 +1305,20 @@
               }
             ],
             "title": "Quick Hands"
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UpkeepIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
           }
         },
         "required": [
@@ -1782,6 +1796,113 @@
           "unsettled"
         ],
         "title": "ArchivedTroupeOut",
+        "type": "object"
+      },
+      "AskIn": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_key": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Trait Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "AskOptionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "kind",
+          "left"
+        ],
+        "title": "AskOptionOut",
+        "type": "object"
+      },
+      "AskState": {
+        "description": "What the Play View shows of asking the storytellers. `on` is false, with nothing\nelse, while none of the character's troupes takes requests at its games.",
+        "properties": {
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestGameOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AskOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AskState",
         "type": "object"
       },
       "AskableQualityOut": {
@@ -5403,6 +5524,11 @@
             ],
             "title": "By Sheet"
           },
+          "from_dates": {
+            "default": false,
+            "title": "From Dates",
+            "type": "boolean"
+          },
           "from_ledger": {
             "title": "From Ledger",
             "type": "boolean"
@@ -5410,6 +5536,18 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
           },
           "level": {
             "title": "Level",
@@ -6880,6 +7018,75 @@
         "title": "BloodBondsIn",
         "type": "object"
       },
+      "BloodHeldOut": {
+        "description": "Blood of a character one of the troupe's characters holds (horatio.production).",
+        "properties": {
+          "blood_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Of Id"
+          },
+          "blood_of_name": {
+            "title": "Blood Of Name",
+            "type": "string"
+          },
+          "holder_id": {
+            "format": "uuid",
+            "title": "Holder Id",
+            "type": "string"
+          },
+          "holder_name": {
+            "title": "Holder Name",
+            "type": "string"
+          },
+          "item_id": {
+            "format": "uuid",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          }
+        },
+        "required": [
+          "item_id",
+          "holder_id",
+          "holder_name",
+          "blood_of_id",
+          "blood_of_name",
+          "points",
+          "spoils_on"
+        ],
+        "title": "BloodHeldOut",
+        "type": "object"
+      },
       "Body_add_table_api_yorick_imports__troupe_id__names_file_post": {
         "properties": {
           "file": {
@@ -7297,7 +7504,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
-            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone.",
+            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone. Or a bundle exported from Yorick's database (tools/export_troupe.py), as it was zipped.",
             "title": "File",
             "type": "string"
           }
@@ -11086,6 +11293,180 @@
         "title": "BotOut",
         "type": "object"
       },
+      "BreachIn": {
+        "properties": {
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "public": {
+            "default": false,
+            "title": "Public",
+            "type": "boolean"
+          },
+          "story": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Story",
+            "type": "string"
+          },
+          "violator_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violator Id"
+          },
+          "violator_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "happened_on"
+        ],
+        "title": "BreachIn",
+        "type": "object"
+      },
+      "BreachOut": {
+        "description": "A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches).",
+        "properties": {
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "punished",
+                  "residents_disgraced",
+                  "residents_spared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "residents_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residents Months"
+          },
+          "run_out": {
+            "title": "Run Out",
+            "type": "boolean"
+          },
+          "story": {
+            "title": "Story",
+            "type": "string"
+          },
+          "violator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "violator_name": {
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "violator",
+          "violator_name",
+          "happened_on",
+          "public",
+          "story",
+          "deadline",
+          "run_out",
+          "outcome",
+          "closed_on",
+          "residents_months"
+        ],
+        "title": "BreachOut",
+        "type": "object"
+      },
+      "BreachUnpunishedIn": {
+        "properties": {
+          "months": {
+            "anyOf": [
+              {
+                "enum": [
+                  3,
+                  6
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "BreachUnpunishedIn",
+        "type": "object"
+      },
       "BreakIn": {
         "properties": {
           "reason": {
@@ -12687,6 +13068,31 @@
             "maxLength": 4000,
             "title": "Staff Note",
             "type": "string"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -13317,6 +13723,17 @@
               }
             ],
             "title": "Home Troupe Id"
+          },
+          "home_troupe_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Troupe Name"
           },
           "items": {
             "items": {
@@ -15145,6 +15562,14 @@
             "title": "Characters",
             "type": "array"
           },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -15160,6 +15585,11 @@
             "title": "Starts At",
             "type": "string"
           },
+          "tell": {
+            "default": "",
+            "title": "Tell",
+            "type": "string"
+          },
           "troupe_id": {
             "format": "uuid",
             "title": "Troupe Id",
@@ -15168,6 +15598,16 @@
           "troupe_name": {
             "title": "Troupe Name",
             "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -16390,6 +16830,18 @@
         "title": "Cleared",
         "type": "object"
       },
+      "CloseIn": {
+        "properties": {
+          "answer": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "title": "CloseIn",
+        "type": "object"
+      },
       "ClosingCharacter": {
         "properties": {
           "character_id": {
@@ -16987,6 +17439,20 @@
           "settings"
         ],
         "title": "ConnectorOut",
+        "type": "object"
+      },
+      "ContentWarningsIn": {
+        "properties": {
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "title": "ContentWarningsIn",
         "type": "object"
       },
       "ContributionIn": {
@@ -18292,6 +18758,11 @@
           "completion_xp": {
             "title": "Completion Xp",
             "type": "integer"
+          },
+          "downtime_production": {
+            "default": false,
+            "title": "Downtime Production",
+            "type": "boolean"
           },
           "feeding": {
             "default": true,
@@ -23163,6 +23634,11 @@
             "title": "Attacks",
             "type": "array"
           },
+          "blood_of_name": {
+            "default": "",
+            "title": "Blood Of Name",
+            "type": "string"
+          },
           "can_change": {
             "title": "Can Change",
             "type": "boolean"
@@ -23359,6 +23835,22 @@
               }
             ],
             "title": "Troupe Name"
+          },
+          "uses_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Left"
+          },
+          "uses_unit": {
+            "default": "",
+            "title": "Uses Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -23407,6 +23899,11 @@
             },
             "title": "Attacks",
             "type": "array"
+          },
+          "blood_of_name": {
+            "default": "",
+            "title": "Blood Of Name",
+            "type": "string"
           },
           "can_change": {
             "title": "Can Change",
@@ -23597,6 +24094,22 @@
               }
             ],
             "title": "Troupe Name"
+          },
+          "uses_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses Left"
+          },
+          "uses_unit": {
+            "default": "",
+            "title": "Uses Unit",
+            "type": "string"
           }
         },
         "required": [
@@ -25259,6 +25772,11 @@
             "title": "Holding",
             "type": "boolean"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "round": {
             "title": "Round",
             "type": "integer"
@@ -25273,6 +25791,7 @@
           }
         },
         "required": [
+          "id",
           "turn",
           "round",
           "round_name",
@@ -26385,6 +26904,14 @@
           "checkin": {
             "$ref": "#/components/schemas/CheckInState"
           },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
+          },
           "ends_at": {
             "format": "date-time",
             "title": "Ends At",
@@ -26458,6 +26985,65 @@
             "format": "uuid",
             "title": "Troupe Id",
             "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VenueChoiceOut"
+            },
+            "title": "Venue Choices",
+            "type": "array"
+          },
+          "venue_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue Location Id"
+          },
+          "venue_name": {
+            "default": "",
+            "title": "Venue Name",
+            "type": "string"
+          },
+          "venue_offers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VenueOfferOut"
+            },
+            "title": "Venue Offers",
+            "type": "array"
+          },
+          "warning_suggestions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warning Suggestions",
+            "type": "array"
+          },
+          "warnings_touch": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WarningTouchOut"
+            },
+            "title": "Warnings Touch",
+            "type": "array"
           },
           "xp": {
             "$ref": "#/components/schemas/GameXp"
@@ -26549,6 +27135,31 @@
         "title": "GameOut",
         "type": "object"
       },
+      "GameRequestsOut": {
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/RequestGameOut"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/RequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "game",
+          "over",
+          "requests"
+        ],
+        "title": "GameRequestsOut",
+        "type": "object"
+      },
       "GameRsvpsOut": {
         "properties": {
           "answers": {
@@ -26576,6 +27187,14 @@
           "coming": {
             "title": "Coming",
             "type": "integer"
+          },
+          "content_warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Content Warnings",
+            "type": "array"
           },
           "ends_at": {
             "format": "date-time",
@@ -26622,6 +27241,21 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "tell": {
+            "default": "",
+            "title": "Tell",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -26638,6 +27272,86 @@
           "my_checked_in"
         ],
         "title": "GameRsvpsOut",
+        "type": "object"
+      },
+      "GameVenueOut": {
+        "properties": {
+          "elysium": {
+            "title": "Elysium",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prohibitions": {
+            "title": "Prohibitions",
+            "type": "string"
+          },
+          "qualities": {
+            "items": {
+              "$ref": "#/components/schemas/GameVenueQualityOut"
+            },
+            "title": "Qualities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "elysium",
+          "prohibitions",
+          "qualities"
+        ],
+        "title": "GameVenueOut",
+        "type": "object"
+      },
+      "GameVenueQualityOut": {
+        "description": "One of an Elysium's qualities, and what it does at a game held there.",
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remove_beast",
+                  "reminder",
+                  "status",
+                  "background"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "page",
+          "effect"
+        ],
+        "title": "GameVenueQualityOut",
         "type": "object"
       },
       "GameXp": {
@@ -27229,6 +27943,31 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -27520,6 +28259,20 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandIn": {
+        "properties": {
+          "to": {
+            "format": "uuid",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "HandIn",
+        "type": "object"
+      },
       "HandleIn": {
         "properties": {
           "handle": {
@@ -27531,6 +28284,42 @@
           "handle"
         ],
         "title": "HandleIn",
+        "type": "object"
+      },
+      "HangingOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "given_on": {
+            "format": "date",
+            "title": "Given On",
+            "type": "string"
+          },
+          "held_id": {
+            "format": "uuid",
+            "title": "Held Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held_id",
+          "character_id",
+          "character_name",
+          "name",
+          "given_on"
+        ],
+        "title": "HangingOut",
         "type": "object"
       },
       "HarpyLedgerOut": {
@@ -31397,6 +32186,38 @@
         "type": "object"
       },
       "JsonValue": {},
+      "JurisdictionOut": {
+        "description": "When the PC last checked in at the troupe (MET: VTM p. 314): status is used only\non characters in the user's jurisdiction in the last 30 days.",
+        "properties": {
+          "last_check_in": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check In"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "within": {
+            "title": "Within",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "troupe_name",
+          "last_check_in",
+          "within"
+        ],
+        "title": "JurisdictionOut",
+        "type": "object"
+      },
       "JyhadCardOut": {
         "properties": {
           "can_write": {
@@ -33334,6 +34155,12 @@
             ],
             "title": "Parent Id"
           },
+          "prohibitions": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Prohibitions",
+            "type": "string"
+          },
           "qualities": {
             "default": [],
             "items": {
@@ -33442,6 +34269,14 @@
           "address": {
             "title": "Address",
             "type": "string"
+          },
+          "breaches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
           },
           "control": {
             "enum": [
@@ -33655,6 +34490,11 @@
                 "type": "null"
               }
             ]
+          },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "items": {
@@ -33960,6 +34800,12 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "prohibitions": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "default": [],
@@ -34289,6 +35135,11 @@
                 "type": "null"
               }
             ]
+          },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "items": {
@@ -35370,6 +36221,28 @@
           "refund"
         ],
         "title": "LossOut",
+        "type": "object"
+      },
+      "LostPatronageOut": {
+        "description": "The fleeting status hanging on this character as patron, though it no longer\nupholds it (MET: VTM p. 312): `why`, \"retired\" or \"no longer holds Prince\".",
+        "properties": {
+          "hanging": {
+            "items": {
+              "$ref": "#/components/schemas/HangingOut"
+            },
+            "title": "Hanging",
+            "type": "array"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "hanging"
+        ],
+        "title": "LostPatronageOut",
         "type": "object"
       },
       "LostPicksOut": {
@@ -36961,6 +37834,14 @@
               }
             ]
           },
+          "recipes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecipeChoiceOut"
+            },
+            "title": "Recipes",
+            "type": "array"
+          },
           "remembrances": {
             "default": false,
             "title": "Remembrances",
@@ -36992,6 +37873,14 @@
               "$ref": "#/components/schemas/TargetChoiceOut"
             },
             "title": "Targets",
+            "type": "array"
+          },
+          "upkeep": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UpkeepOut"
+            },
+            "title": "Upkeep",
             "type": "array"
           }
         },
@@ -41094,6 +41983,14 @@
             "title": "Name",
             "type": "string"
           },
+          "source": {
+            "enum": [
+              "page",
+              "bundle"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "uploaded_at": {
             "format": "date-time",
             "title": "Uploaded At",
@@ -41113,6 +42010,7 @@
         },
         "required": [
           "name",
+          "source",
           "uploaded_at",
           "uploaded_by",
           "expires_at"
@@ -41465,6 +42363,14 @@
           "submitted_late": {
             "title": "Submitted Late",
             "type": "boolean"
+          },
+          "upkeep": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UpkeepOut"
+            },
+            "title": "Upkeep",
+            "type": "array"
           }
         },
         "required": [
@@ -43126,6 +44032,14 @@
             "title": "Retainers",
             "type": "array"
           },
+          "rituals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RitualKind"
+            },
+            "title": "Rituals",
+            "type": "array"
+          },
           "traits": {
             "items": {
               "$ref": "#/components/schemas/PlayTrait"
@@ -43911,6 +44825,11 @@
             ],
             "title": "Sect"
           },
+          "soothed": {
+            "default": false,
+            "title": "Soothed",
+            "type": "boolean"
+          },
           "splat": {
             "default": "vampire",
             "title": "Splat",
@@ -43984,6 +44903,16 @@
             },
             "title": "Tabs",
             "type": "array"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vitae": {
             "anyOf": [
@@ -46881,6 +47810,296 @@
         "title": "ProblemOut",
         "type": "object"
       },
+      "ProductionCharacterOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ProductionCharacterOut",
+        "type": "object"
+      },
+      "ProductionIn": {
+        "description": "Approve a Produce action, with the numbers as the book has them or changed, or\nrefuse it.",
+        "properties": {
+          "blood_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blood Of Id"
+          },
+          "count": {
+            "default": 1,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "refused"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ProductionIn",
+        "type": "object"
+      },
+      "ProductionOut": {
+        "description": "A Produce action (horatio.production), as staff decide it: what the book makes\nof it for the character now, and what staff decided.",
+        "properties": {
+          "approved_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Count"
+          },
+          "approved_spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Spoils On"
+          },
+          "approved_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved Uses"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked"
+          },
+          "blood": {
+            "title": "Blood",
+            "type": "boolean"
+          },
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "characters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProductionCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "given": {
+            "title": "Given",
+            "type": "boolean"
+          },
+          "held": {
+            "title": "Held",
+            "type": "integer"
+          },
+          "items_expire": {
+            "title": "Items Expire",
+            "type": "boolean"
+          },
+          "losing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Losing",
+            "type": "array"
+          },
+          "made": {
+            "title": "Made",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "recipe": {
+            "title": "Recipe",
+            "type": "string"
+          },
+          "spoils_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spoils On"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
+          },
+          "whose": {
+            "title": "Whose",
+            "type": "string"
+          },
+          "working": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Working",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recipe",
+          "page",
+          "made",
+          "description",
+          "count",
+          "uses",
+          "unit",
+          "spoils_on",
+          "working",
+          "cap",
+          "held",
+          "losing",
+          "blocked",
+          "blood",
+          "whose",
+          "items_expire",
+          "decision",
+          "given"
+        ],
+        "title": "ProductionOut",
+        "type": "object"
+      },
+      "ProductionSettingIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ProductionSettingIn",
+        "type": "object"
+      },
+      "ProductionSettingOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "ProductionSettingOut",
+        "type": "object"
+      },
       "ProfileIn": {
         "properties": {
           "bio": {
@@ -48851,7 +50070,8 @@
             "enum": [
               "action",
               "custom",
-              "quest"
+              "quest",
+              "produce"
             ],
             "title": "Kind",
             "type": "string"
@@ -48944,7 +50164,8 @@
             "enum": [
               "action",
               "custom",
-              "quest"
+              "quest",
+              "produce"
             ],
             "title": "Kind",
             "type": "string"
@@ -49752,6 +50973,66 @@
         "title": "RecentTabsOut",
         "type": "object"
       },
+      "RecipeChoiceOut": {
+        "description": "Something the character can make with a Produce action (horatio.production).",
+        "properties": {
+          "blood": {
+            "title": "Blood",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeOptionOut"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "page",
+          "options",
+          "blood",
+          "description"
+        ],
+        "title": "RecipeChoiceOut",
+        "type": "object"
+      },
+      "RecipeOptionOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "RecipeOptionOut",
+        "type": "object"
+      },
       "RecipientOut": {
         "properties": {
           "character_id": {
@@ -50308,6 +51589,13 @@
             "title": "Name",
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "outcome": {
             "enum": [
               "made",
@@ -50319,6 +51607,17 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "player_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Email"
           },
           "portrait": {
             "title": "Portrait",
@@ -50397,7 +51696,9 @@
           "split",
           "traits",
           "xp",
-          "portrait"
+          "portrait",
+          "notes",
+          "player_email"
         ],
         "title": "ReportCharacterOut",
         "type": "object"
@@ -50712,6 +52013,43 @@
         "title": "RequestFields",
         "type": "object"
       },
+      "RequestGameOut": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "RequestGameOut",
+        "type": "object"
+      },
       "RequestIn": {
         "properties": {
           "companions": {
@@ -50737,6 +52075,168 @@
           "objective"
         ],
         "title": "RequestIn",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "claimed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "game_id": {
+            "format": "uuid",
+            "title": "Game Id",
+            "type": "string"
+          },
+          "handed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfilePerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "scene",
+              "rules",
+              "contacts",
+              "allies",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "claimed",
+              "answered",
+              "closed",
+              "withdrawn",
+              "unanswered"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "trait_label": {
+            "title": "Trait Label",
+            "type": "string"
+          },
+          "use_returned": {
+            "title": "Use Returned",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "game_id",
+          "character_id",
+          "character_name",
+          "asked_by",
+          "asked_at",
+          "kind",
+          "text",
+          "trait_label",
+          "use_returned",
+          "status",
+          "claimed_by",
+          "handed_by",
+          "answer",
+          "closed_at"
+        ],
+        "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestsBoard": {
+        "description": "The troupe's latest games with requests, newest first.",
+        "properties": {
+          "can_hand_on": {
+            "title": "Can Hand On",
+            "type": "boolean"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameRequestsOut"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "me": {
+            "format": "uuid",
+            "title": "Me",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "staff": {
+            "items": {
+              "$ref": "#/components/schemas/StaffPersonOut"
+            },
+            "title": "Staff",
+            "type": "array"
+          }
+        },
+        "required": [
+          "games",
+          "can_hand_on",
+          "staff",
+          "running",
+          "me"
+        ],
+        "title": "RequestsBoard",
         "type": "object"
       },
       "RequirementCheckOut": {
@@ -51285,6 +52785,31 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "enum": [
+              "",
+              "use",
+              "dose",
+              "point",
+              "item"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "maximum": 999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -51350,6 +52875,22 @@
               }
             ],
             "title": "Template"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uses"
           }
         },
         "required": [
@@ -52301,6 +53842,137 @@
         "title": "ReviewedOut",
         "type": "object"
       },
+      "Ritual": {
+        "properties": {
+          "at_game": {
+            "default": true,
+            "title": "At Game",
+            "type": "boolean"
+          },
+          "blood": {
+            "default": 0,
+            "title": "Blood",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "trait",
+          "level"
+        ],
+        "title": "Ritual",
+        "type": "object"
+      },
+      "RitualKind": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "rituals": {
+            "items": {
+              "$ref": "#/components/schemas/Ritual"
+            },
+            "title": "Rituals",
+            "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          }
+        },
+        "required": [
+          "name",
+          "rituals"
+        ],
+        "title": "RitualKind",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "lead_storyteller",
@@ -53025,6 +54697,11 @@
               }
             ]
           },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
+          },
           "qualities": {
             "items": {
               "$ref": "#/components/schemas/HeldLocationQualityOut"
@@ -53563,6 +55240,101 @@
           "sects"
         ],
         "title": "SectCondition",
+        "type": "object"
+      },
+      "SectDatesIn": {
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "SectDatesIn",
+        "type": "object"
+      },
+      "SectDatesOut": {
+        "description": "When the character joined its sect, and the sect it left before and when\n(#1381): the bans that lapse with time are judged by them. None where nobody has\nsaid.",
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          }
+        },
+        "required": [
+          "joined_on",
+          "former_sect",
+          "left_on"
+        ],
+        "title": "SectDatesOut",
         "type": "object"
       },
       "SectStatusOut": {
@@ -57202,6 +58974,22 @@
         "title": "StaffMemberTwoStep",
         "type": "object"
       },
+      "StaffPersonOut": {
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "required": [
+          "person",
+          "role"
+        ],
+        "title": "StaffPersonOut",
+        "type": "object"
+      },
       "StaffRole": {
         "properties": {
           "role": {
@@ -58112,6 +59900,16 @@
             "title": "Held",
             "type": "array"
           },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JurisdictionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lost": {
             "default": [],
             "items": {
@@ -58119,6 +59917,16 @@
             },
             "title": "Lost",
             "type": "array"
+          },
+          "lost_patronage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LostPatronageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "outsider_sect": {
             "anyOf": [
@@ -58152,6 +59960,24 @@
               }
             ],
             "title": "Sect"
+          },
+          "sect_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectDatesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sects",
+            "type": "array"
           },
           "setting": {
             "title": "Setting",
@@ -62927,6 +64753,17 @@
             ],
             "title": "Allowed Splats"
           },
+          "at_game_requests": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Game Requests"
+          },
           "badge_pronouns": {
             "anyOf": [
               {
@@ -63395,9 +65232,14 @@
             },
             "title": "Not Shown",
             "type": "object"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
           }
         },
         "required": [
+          "troupe_name",
           "items",
           "characters",
           "givers",
@@ -63674,6 +65516,11 @@
             "title": "Assamite Name",
             "type": "string"
           },
+          "at_game_requests": {
+            "default": false,
+            "title": "At Game Requests",
+            "type": "boolean"
+          },
           "backstory_required": {
             "default": false,
             "title": "Backstory Required",
@@ -63823,6 +65670,11 @@
           "diablerie_flaws": {
             "title": "Diablerie Flaws",
             "type": "string"
+          },
+          "downtime_production": {
+            "default": false,
+            "title": "Downtime Production",
+            "type": "boolean"
           },
           "downtime_xp": {
             "title": "Downtime Xp",
@@ -65047,6 +66899,105 @@
         "title": "Unsubscribe",
         "type": "object"
       },
+      "UpkeepIn": {
+        "properties": {
+          "delegate": {
+            "default": "",
+            "title": "Delegate",
+            "type": "string"
+          },
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "paid": {
+            "enum": [
+              "self",
+              "delegated",
+              "no"
+            ],
+            "title": "Paid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw",
+          "paid"
+        ],
+        "title": "UpkeepIn",
+        "type": "object"
+      },
+      "UpkeepOut": {
+        "description": "A flaw's upkeep (horatio.flaw_upkeep): one action each cycle, or what follows.",
+        "properties": {
+          "action_kind": {
+            "title": "Action Kind",
+            "type": "string"
+          },
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "delegable": {
+            "title": "Delegable",
+            "type": "boolean"
+          },
+          "delegate": {
+            "default": "",
+            "title": "Delegate",
+            "type": "string"
+          },
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "paid": {
+            "enum": [
+              "self",
+              "delegated",
+              "no"
+            ],
+            "title": "Paid",
+            "type": "string"
+          },
+          "unpaid_text": {
+            "title": "Unpaid Text",
+            "type": "string"
+          },
+          "waived": {
+            "default": false,
+            "title": "Waived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "flaw",
+          "name",
+          "page",
+          "action_kind",
+          "actions",
+          "delegable",
+          "unpaid_text",
+          "paid"
+        ],
+        "title": "UpkeepOut",
+        "type": "object"
+      },
       "UpkeepRule": {
         "properties": {
           "amount": {
@@ -65092,6 +67043,24 @@
           "pool"
         ],
         "title": "UpkeepRule",
+        "type": "object"
+      },
+      "UpkeepWaiverIn": {
+        "properties": {
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "waived": {
+            "title": "Waived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "flaw",
+          "waived"
+        ],
+        "title": "UpkeepWaiverIn",
         "type": "object"
       },
       "ValidationError": {
@@ -65433,6 +67402,185 @@
         "title": "Venue",
         "type": "object"
       },
+      "VenueCandidateOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "given": {
+            "title": "Given",
+            "type": "boolean"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "given",
+          "held_back"
+        ],
+        "title": "VenueCandidateOut",
+        "type": "object"
+      },
+      "VenueChoiceOut": {
+        "description": "One of the troupe's locations a game can be held at, for staff.",
+        "properties": {
+          "elysium": {
+            "title": "Elysium",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "elysium"
+        ],
+        "title": "VenueChoiceOut",
+        "type": "object"
+      },
+      "VenueGiveIn": {
+        "properties": {
+          "character_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Character Ids",
+            "type": "array"
+          },
+          "quality": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quality"
+        ],
+        "title": "VenueGiveIn",
+        "type": "object"
+      },
+      "VenueGivenOut": {
+        "properties": {
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Given",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/VenueRefusedOut"
+            },
+            "title": "Refused",
+            "type": "array"
+          }
+        },
+        "required": [
+          "given",
+          "refused"
+        ],
+        "title": "VenueGivenOut",
+        "type": "object"
+      },
+      "VenueIn": {
+        "properties": {
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "venue_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Venue Name",
+            "type": "string"
+          }
+        },
+        "title": "VenueIn",
+        "type": "object"
+      },
+      "VenueOfferOut": {
+        "description": "An Elysium quality's gift to those at the game, for staff to confirm.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VenueCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "effect": {
+            "enum": [
+              "status",
+              "background"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "gives": {
+            "title": "Gives",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quality",
+          "text",
+          "page",
+          "effect",
+          "gives",
+          "candidates"
+        ],
+        "title": "VenueOfferOut",
+        "type": "object"
+      },
       "VenueOut": {
         "properties": {
           "access": {
@@ -65471,6 +67619,24 @@
           "access"
         ],
         "title": "VenueOut",
+        "type": "object"
+      },
+      "VenueRefusedOut": {
+        "properties": {
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_name",
+          "why"
+        ],
+        "title": "VenueRefusedOut",
         "type": "object"
       },
       "VesselIn": {
@@ -66009,6 +68175,43 @@
           "link"
         ],
         "title": "WaitingLine",
+        "type": "object"
+      },
+      "WarningTouchOut": {
+        "description": "Someone checked in whose lines or veils the game's warnings touch.",
+        "properties": {
+          "characters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "player": {
+            "$ref": "#/components/schemas/ProfilePerson"
+          },
+          "veils": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Veils",
+            "type": "array"
+          }
+        },
+        "required": [
+          "player",
+          "characters",
+          "lines",
+          "veils"
+        ],
+        "title": "WarningTouchOut",
         "type": "object"
       },
       "WeaknessDerangement": {
@@ -66956,6 +69159,16 @@
               }
             ],
             "title": "Npc Played By"
+          },
+          "production": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "quest": {
             "anyOf": [
@@ -81783,6 +83996,50 @@
         ]
       }
     },
+    "/api/characters/{character_id}/play/soothing": {
+      "post": {
+        "description": "At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1\np. 132). It is a tap in the game's log, whose Undo gives it back.",
+        "operationId": "soothe_api_characters__character_id__play_soothing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Soothe",
+        "tags": [
+          "play"
+        ]
+      }
+    },
     "/api/characters/{character_id}/play/status": {
       "post": {
         "description": "Give the character a fleeting or negative status at its game, naming its\npatron, as the game's troupe's Status on sheets setting allows. It is logged\nagainst the game.",
@@ -83110,6 +85367,102 @@
         ]
       }
     },
+    "/api/characters/{character_id}/requests": {
+      "get": {
+        "description": "What the character's player can ask the storytellers now, and what they asked.",
+        "operationId": "read_asks_api_characters__character_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Asks",
+        "tags": [
+          "requests"
+        ]
+      },
+      "post": {
+        "description": "Ask the storytellers at the game the character is checked in to.",
+        "operationId": "ask_api_characters__character_id__requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/characters/{character_id}/retainers": {
       "get": {
         "operationId": "read_retainers_api_characters__character_id__retainers_get",
@@ -83870,6 +86223,50 @@
         ]
       }
     },
+    "/api/characters/{character_id}/status/lost-patronage": {
+      "post": {
+        "description": "Staff confirm it: the fleeting status hanging on this character as patron, which\nit no longer upholds as it retired or lost its title, goes (MET: VTM p. 312).",
+        "operationId": "remove_lost_patronage_api_characters__character_id__status_lost_patronage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Lost Patronage",
+        "tags": [
+          "status"
+        ]
+      }
+    },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
         "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
@@ -83967,6 +86364,60 @@
           }
         },
         "summary": "Resolve Status",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/status/sect-dates": {
+      "put": {
+        "description": "Staff record when the character joined its sect, and the sect it left before and\nwhen, with a reason; the bans on having joined within the year and on a former sect\nlapse by them (MET: VTM pp. 403, 484).",
+        "operationId": "set_sect_dates_api_characters__character_id__status_sect_dates_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectDatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Sect Dates",
         "tags": [
           "status"
         ]
@@ -87590,6 +90041,70 @@
         ]
       }
     },
+    "/api/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers": {
+      "put": {
+        "description": "Waive a flaw's upkeep for a participant this cycle, or take the waiver back\n(horatio.flaw_upkeep).",
+        "operationId": "waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepWaiverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Waive Upkeep",
+        "tags": [
+          "downtimes"
+        ]
+      }
+    },
     "/api/cycles/{cycle_id}/progress": {
       "get": {
         "operationId": "progress_api_cycles__cycle_id__progress_get",
@@ -89213,6 +91728,178 @@
           }
         },
         "summary": "Change Location",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches": {
+      "post": {
+        "description": "Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for\na year and a day, and the site is never an Elysium again. A public breach starts\nthe domain's 30 days to punish it.",
+        "operationId": "record_breach_api_locations__location_id__breaches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Breach",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/punished": {
+      "post": {
+        "description": "Staff say the violator was punished as the breach deserved: the domain is spared.",
+        "operationId": "breach_punished_api_locations__location_id__breaches__breach_id__punished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Punished",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/unpunished": {
+      "post": {
+        "description": "Once a public breach's 30 days run out unpunished: disgrace the domain's residents\nfor three months or six, or spare them.",
+        "operationId": "breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachUnpunishedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Unpunished",
         "tags": [
           "locations"
         ]
@@ -93085,6 +95772,199 @@
         ]
       }
     },
+    "/api/requests/{request_id}/claim": {
+      "post": {
+        "operationId": "claim_api_requests__request_id__claim_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Claim",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/close": {
+      "post": {
+        "operationId": "close_api_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/hand": {
+      "post": {
+        "operationId": "hand_on_api_requests__request_id__hand_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hand On",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Its player takes a request back.",
+        "operationId": "withdraw_api_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/responses/{response_id}": {
       "get": {
         "operationId": "read_response_api_responses__response_id__get",
@@ -94059,6 +96939,60 @@
         "summary": "Set Pairing",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/api/responses/{response_id}/production": {
+      "post": {
+        "description": "Approve a Produce action, putting its items on the response to reach the\ncharacter with the results, or refuse it, making none. Only the character's home\ntroupe's storytellers and assistant storytellers, who give equipment.",
+        "operationId": "decide_production_api_responses__response_id__production_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Production",
+        "tags": [
+          "responses"
         ]
       }
     },
@@ -97145,6 +100079,54 @@
         "summary": "Set Blood Bonds",
         "tags": [
           "bonds"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/blood-held": {
+      "get": {
+        "description": "Who holds whose blood: Blood of a character made in downtime and held by the\ntroupe's home characters.",
+        "operationId": "blood_held_api_troupes__troupe_id__blood_held_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BloodHeldOut"
+                  },
+                  "title": "Response Blood Held Api Troupes  Troupe Id  Blood Held Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Blood Held",
+        "tags": [
+          "equipment"
         ]
       }
     },
@@ -105535,6 +108517,70 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/games/{game_id}/content-warnings": {
+      "put": {
+        "description": "The game's content warnings, as a whole. Those new to it are told: before the\ngame, privately, to each player whose line or veil one touches; once it is on,\nto everyone checked in.",
+        "operationId": "set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentWarningsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Content Warnings",
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/games/{game_id}/night": {
       "get": {
         "description": "The game's check-in, who came, and its XP: for the troupe's running staff.",
@@ -105702,6 +108748,134 @@
         "summary": "Answer",
         "tags": [
           "games"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/games/{game_id}/venue": {
+      "put": {
+        "description": "Where the game is held: one of the troupe's locations, a place named, or neither.",
+        "operationId": "set_venue_api_troupes__troupe_id__games__game_id__venue_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Venue",
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/games/{game_id}/venue/give": {
+      "post": {
+        "description": "Give those chosen of the characters at the game what one of its Elysium's\nqualities gives: Traditional's Courteous, Old Boy's Club's Fame. Those already\ngiven it are skipped; any it can't go to are said, with why.",
+        "operationId": "give_venue_api_troupes__troupe_id__games__game_id__venue_give_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueGiveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueGivenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Venue",
+        "tags": [
+          "check-in"
         ]
       }
     },
@@ -109954,6 +113128,60 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/production": {
+      "put": {
+        "description": "Switch on or off \"Characters produce items in downtime\" (horatio.production).\nOn, the troupe's draft and open cycles' forms gain the Produce action, as new\ncycles' forms do. Off, nothing of it shows; items made stay as they are.",
+        "operationId": "set_downtime_production_api_troupes__troupe_id__production_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductionSettingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductionSettingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Downtime Production",
+        "tags": [
+          "equipment"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/profile": {
       "get": {
         "description": "The troupe's profile, for anyone signed in, and for anyone at all if the\ntroupe has made it public.",
@@ -110896,6 +114124,50 @@
         "summary": "Reopen Troupe",
         "tags": [
           "troupes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/requests": {
+      "get": {
+        "description": "What players asked at the troupe's latest games, for its staff.",
+        "operationId": "read_board_api_troupes__troupe_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestsBoard"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Board",
+        "tags": [
+          "requests"
         ]
       }
     },
@@ -116713,7 +119985,7 @@
         ]
       },
       "post": {
-        "description": "Keep the page, replacing any before, and start a dry run of it.",
+        "description": "Keep the page or bundle, replacing any before, and start a dry run of it.",
         "operationId": "upload_page_api_yorick_imports__troupe_id__page_post",
         "parameters": [
           {

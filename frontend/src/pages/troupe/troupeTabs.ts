@@ -8,7 +8,7 @@ export type TabGroup = Parameters<typeof GroupedTabs>[0]["groups"][number];
 /** What of the troupe decides which tabs show. */
 export type TroupeTabsTroupe = Pick<
   TroupeOut,
-  "id" | "archived" | "my_npcs" | "whos_who" | "nominations" | "player_nominations" | "court_history_players" | "chronicle_players" | "blood_bonds" | "boons" | "quests_enabled"
+  "id" | "archived" | "my_npcs" | "whos_who" | "nominations" | "player_nominations" | "court_history_players" | "chronicle_players" | "blood_bonds" | "boons" | "quests_enabled" | "at_game_requests"
 >;
 
 /** The counts on the tabs: what waits on the staff member, and what's unread. */
@@ -85,6 +85,9 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         // Open on a game's own page too, which its breadcrumb puts under At game.
         ...(can.running ? [{ to: `${base}/at-game`, label: "At game", also: `${base}/games` }] : []),
         ...(can.running ? [{ to: `/play/troupes/${t.id}/scenes`, label: "Scenes ↗", ariaLabel: "Scenes (opens the scenes page)" }] : []),
+        // What players ask the storytellers at a game, where the troupe takes requests (#1371):
+        // for every member of staff, narrators too.
+        ...(can.staff && t.at_game_requests && live ? [{ to: `${base}/requests`, label: "Requests" }] : []),
         ...(can.running ? [{ to: `${base}/award-xp`, label: "Award XP" }] : []),
       ],
     },

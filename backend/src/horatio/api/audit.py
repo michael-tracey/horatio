@@ -108,6 +108,7 @@ GROUPS: dict[AuditGroup, tuple[str, tuple[str, ...]]] = {
             "remembrance.",
             "house.player_nominations",
             "house.remembrances",
+            "house.production",
         ),
     ),
     AuditGroup.INFLUENCE: (

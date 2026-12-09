@@ -4568,6 +4568,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/play/soothing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Soothe
+         * @description At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1
+         *     p. 132). It is a tap in the game's log, whose Undo gives it back.
+         */
+        post: operations["soothe_api_characters__character_id__play_soothing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/play/status": {
         parameters: {
             query?: never;
@@ -5027,6 +5048,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Asks
+         * @description What the character's player can ask the storytellers now, and what they asked.
+         */
+        get: operations["read_asks_api_characters__character_id__requests_get"];
+        put?: never;
+        /**
+         * Ask
+         * @description Ask the storytellers at the game the character is checked in to.
+         */
+        post: operations["ask_api_characters__character_id__requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/retainers": {
         parameters: {
             query?: never;
@@ -5272,6 +5317,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/status/lost-patronage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Lost Patronage
+         * @description Staff confirm it: the fleeting status hanging on this character as patron, which
+         *     it no longer upholds as it retired or lost its title, goes (MET: VTM p. 312).
+         */
+        post: operations["remove_lost_patronage_api_characters__character_id__status_lost_patronage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/status/patrons": {
         parameters: {
             query?: never;
@@ -5309,6 +5375,28 @@ export interface paths {
          *     nothing gives now.
          */
         post: operations["resolve_status_api_characters__character_id__status_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/status/sect-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sect Dates
+         * @description Staff record when the character joined its sect, and the sect it left before and
+         *     when, with a reason; the bans on having joined within the year and on a former sect
+         *     lapse by them (MET: VTM pp. 403, 484).
+         */
+        put: operations["set_sect_dates_api_characters__character_id__status_sect_dates_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6536,6 +6624,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Waive Upkeep
+         * @description Waive a flaw's upkeep for a participant this cycle, or take the waiver back
+         *     (horatio.flaw_upkeep).
+         */
+        put: operations["waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/progress": {
         parameters: {
             query?: never;
@@ -7070,6 +7179,69 @@ export interface paths {
          * @description Change a location: the fields given, the rest as they are.
          */
         patch: operations["change_location_api_locations__location_id__patch"];
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Breach
+         * @description Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for
+         *     a year and a day, and the site is never an Elysium again. A public breach starts
+         *     the domain's 30 days to punish it.
+         */
+        post: operations["record_breach_api_locations__location_id__breaches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches/{breach_id}/punished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Breach Punished
+         * @description Staff say the violator was punished as the breach deserved: the domain is spared.
+         */
+        post: operations["breach_punished_api_locations__location_id__breaches__breach_id__punished_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches/{breach_id}/unpunished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Breach Unpunished
+         * @description Once a public breach's 30 days run out unpunished: disgrace the domain's residents
+         *     for three months or six, or spare them.
+         */
+        post: operations["breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/locations/{location_id}/forfeit": {
@@ -8499,6 +8671,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Claim */
+        post: operations["claim_api_requests__request_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_requests__request_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/hand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand On */
+        post: operations["hand_on_api_requests__request_id__hand_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw
+         * @description Its player takes a request back.
+         */
+        post: operations["withdraw_api_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/responses/{response_id}": {
         parameters: {
             query?: never;
@@ -8783,6 +9026,28 @@ export interface paths {
          */
         put: operations["set_pairing_api_responses__response_id__pairing_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Production
+         * @description Approve a Produce action, putting its items on the response to reach the
+         *     character with the results, or refuse it, making none. Only the character's home
+         *     troupe's storytellers and assistant storytellers, who give equipment.
+         */
+        post: operations["decide_production_api_responses__response_id__production_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9957,6 +10222,27 @@ export interface paths {
          *     what was recorded is kept, and comes back when it is switched on again.
          */
         put: operations["set_blood_bonds_api_troupes__troupe_id__blood_bonds_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/blood-held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blood Held
+         * @description Who holds whose blood: Blood of a character made in downtime and held by the
+         *     troupe's home characters.
+         */
+        get: operations["blood_held_api_troupes__troupe_id__blood_held_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -12438,6 +12724,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/games/{game_id}/content-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Content Warnings
+         * @description The game's content warnings, as a whole. Those new to it are told: before the
+         *     game, privately, to each player whose line or veil one touches; once it is on,
+         *     to everyone checked in.
+         */
+        put: operations["set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/games/{game_id}/night": {
         parameters: {
             query?: never;
@@ -12477,6 +12785,48 @@ export interface paths {
          * @description Take back your answer, saying nothing either way.
          */
         delete: operations["take_back_api_troupes__troupe_id__games__game_id__rsvp_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/games/{game_id}/venue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Venue
+         * @description Where the game is held: one of the troupe's locations, a place named, or neither.
+         */
+        put: operations["set_venue_api_troupes__troupe_id__games__game_id__venue_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/games/{game_id}/venue/give": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Venue
+         * @description Give those chosen of the characters at the game what one of its Elysium's
+         *     qualities gives: Traditional's Courteous, Old Boy's Club's Fame. Those already
+         *     given it are skipped; any it can't go to are said, with why.
+         */
+        post: operations["give_venue_api_troupes__troupe_id__games__game_id__venue_give_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -13764,6 +14114,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Downtime Production
+         * @description Switch on or off "Characters produce items in downtime" (horatio.production).
+         *     On, the troupe's draft and open cycles' forms gain the Produce action, as new
+         *     cycles' forms do. Off, nothing of it shows; items made stay as they are.
+         */
+        put: operations["set_downtime_production_api_troupes__troupe_id__production_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/profile": {
         parameters: {
             query?: never;
@@ -14052,6 +14424,26 @@ export interface paths {
          * @description The custodian reopens an archived troupe. Its characters do not come back.
          */
         post: operations["reopen_troupe_api_troupes__troupe_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Board
+         * @description What players asked at the troupe's latest games, for its staff.
+         */
+        get: operations["read_board_api_troupes__troupe_id__requests_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15963,7 +16355,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Page
-         * @description Keep the page, replacing any before, and start a dry run of it.
+         * @description Keep the page or bundle, replacing any before, and start a dry run of it.
          */
         post: operations["upload_page_api_yorick_imports__troupe_id__page_post"];
         /**
@@ -16598,6 +16990,8 @@ export interface components {
             feeding?: components["schemas"]["FeedingIn"] | null;
             /** Quick Hands */
             quick_hands?: boolean | null;
+            /** Upkeep */
+            upkeep?: components["schemas"]["UpkeepIn"][] | null;
         };
         /** ApologyBoonIn */
         ApologyBoonIn: {
@@ -16813,6 +17207,58 @@ export interface components {
             reason: string | null;
             /** Unsettled */
             unsettled: boolean;
+        };
+        /** AskIn */
+        AskIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Trait Key
+             * @default
+             */
+            trait_key: string;
+        };
+        /** AskOptionOut */
+        AskOptionOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /** Label */
+            label: string;
+            /** Left */
+            left: number;
+        };
+        /**
+         * AskState
+         * @description What the Play View shows of asking the storytellers. `on` is false, with nothing
+         *     else, while none of the character's troupes takes requests at its games.
+         */
+        AskState: {
+            game?: components["schemas"]["RequestGameOut"] | null;
+            /** On */
+            on: boolean;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["AskOptionOut"][];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["RequestOut"][];
         };
         /** AskableQualityOut */
         AskableQualityOut: {
@@ -18272,10 +18718,17 @@ export interface components {
             applies_to: string;
             /** By Sheet */
             by_sheet: boolean | null;
+            /**
+             * From Dates
+             * @default false
+             */
+            from_dates: boolean;
             /** From Ledger */
             from_ledger: boolean;
             /** Key */
             key: string;
+            /** Lapses On */
+            lapses_on?: string | null;
             /** Level */
             level: string;
             /** Marked */
@@ -18813,6 +19266,32 @@ export interface components {
              */
             setting: "off" | "staff" | "players_report" | "players_manage";
         };
+        /**
+         * BloodHeldOut
+         * @description Blood of a character one of the troupe's characters holds (horatio.production).
+         */
+        BloodHeldOut: {
+            /** Blood Of Id */
+            blood_of_id: string | null;
+            /** Blood Of Name */
+            blood_of_name: string;
+            /**
+             * Holder Id
+             * Format: uuid
+             */
+            holder_id: string;
+            /** Holder Name */
+            holder_name: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Points */
+            points: number | null;
+            /** Spoils On */
+            spoils_on: string | null;
+        };
         /** Body_add_table_api_yorick_imports__troupe_id__names_file_post */
         Body_add_table_api_yorick_imports__troupe_id__names_file_post: {
             /**
@@ -18993,7 +19472,7 @@ export interface components {
         Body_upload_page_api_yorick_imports__troupe_id__page_post: {
             /**
              * File
-             * @description The page saved from Yorick: a zip of it with its _files folder, or the .html alone.
+             * @description The page saved from Yorick: a zip of it with its _files folder, or the .html alone. Or a bundle exported from Yorick's database (tools/export_troupe.py), as it was zipped.
              */
             file: string;
         };
@@ -20406,6 +20885,69 @@ export interface components {
             /** Servers */
             servers?: number | null;
         };
+        /** BreachIn */
+        BreachIn: {
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Public
+             * @default false
+             */
+            public: boolean;
+            /**
+             * Story
+             * @default
+             */
+            story: string;
+            /** Violator Id */
+            violator_id?: string | null;
+            /**
+             * Violator Name
+             * @default
+             */
+            violator_name: string;
+        };
+        /**
+         * BreachOut
+         * @description A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches).
+         */
+        BreachOut: {
+            /** Closed On */
+            closed_on: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Outcome */
+            outcome: ("punished" | "residents_disgraced" | "residents_spared") | null;
+            /** Public */
+            public: boolean;
+            /** Residents Months */
+            residents_months: number | null;
+            /** Run Out */
+            run_out: boolean;
+            /** Story */
+            story: string;
+            violator: components["schemas"]["LocationPerson"] | null;
+            /** Violator Name */
+            violator_name: string;
+        };
+        /** BreachUnpunishedIn */
+        BreachUnpunishedIn: {
+            /** Months */
+            months: (3 | 6) | null;
+        };
         /** BreakIn */
         BreakIn: {
             /** Reason */
@@ -21000,6 +21542,14 @@ export interface components {
              * @default
              */
             staff_note: string;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /** ChannelIn */
         ChannelIn: {
@@ -21248,6 +21798,8 @@ export interface components {
             can_pass: boolean;
             /** Home Troupe Id */
             home_troupe_id: string | null;
+            /** Home Troupe Name */
+            home_troupe_name?: string | null;
             /** Items */
             items: components["schemas"]["EquipmentItemOut"][];
             /** Receivers */
@@ -21879,6 +22431,11 @@ export interface components {
             /** Characters */
             characters: components["schemas"]["CheckInCharacter"][];
             /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
+            /**
              * Ends At
              * Format: date-time
              */
@@ -21894,12 +22451,18 @@ export interface components {
              */
             starts_at: string;
             /**
+             * Tell
+             * @default
+             */
+            tell: string;
+            /**
              * Troupe Id
              * Format: uuid
              */
             troupe_id: string;
             /** Troupe Name */
             troupe_name: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
         };
         /** CheckInState */
         CheckInState: {
@@ -22338,6 +22901,14 @@ export interface components {
             /** Removed */
             removed: number;
         };
+        /** CloseIn */
+        CloseIn: {
+            /**
+             * Answer
+             * @default
+             */
+            answer: string;
+        };
         /** ClosingCharacter */
         ClosingCharacter: {
             /**
@@ -22567,6 +23138,11 @@ export interface components {
             test_mode: boolean;
             /** Unavailable */
             unavailable: string | null;
+        };
+        /** ContentWarningsIn */
+        ContentWarningsIn: {
+            /** Warnings */
+            warnings?: string[];
         };
         /** ContributionIn */
         ContributionIn: {
@@ -23037,6 +23613,11 @@ export interface components {
             closes_at: string;
             /** Completion Xp */
             completion_xp: number;
+            /**
+             * Downtime Production
+             * @default false
+             */
+            downtime_production: boolean;
             /**
              * Feeding
              * @default true
@@ -24850,6 +25431,11 @@ export interface components {
              * @default []
              */
             attacks: string[];
+            /**
+             * Blood Of Name
+             * @default
+             */
+            blood_of_name: string;
             /** Can Change */
             can_change: boolean;
             /**
@@ -24917,6 +25503,13 @@ export interface components {
             troupe_id: string | null;
             /** Troupe Name */
             troupe_name: string | null;
+            /** Uses Left */
+            uses_left?: number | null;
+            /**
+             * Uses Unit
+             * @default
+             */
+            uses_unit: string;
         };
         /** EquipmentItemOut */
         EquipmentItemOut: {
@@ -24927,6 +25520,11 @@ export interface components {
              * @default []
              */
             attacks: string[];
+            /**
+             * Blood Of Name
+             * @default
+             */
+            blood_of_name: string;
             /** Can Change */
             can_change: boolean;
             /**
@@ -24992,6 +25590,13 @@ export interface components {
             troupe_id: string | null;
             /** Troupe Name */
             troupe_name: string | null;
+            /** Uses Left */
+            uses_left?: number | null;
+            /**
+             * Uses Unit
+             * @default
+             */
+            uses_unit: string;
         };
         /** EquipmentItemQuality */
         EquipmentItemQuality: {
@@ -25657,6 +26262,11 @@ export interface components {
             bonus: boolean;
             /** Holding */
             holding: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Round */
             round: number;
             /** Round Name */
@@ -26151,6 +26761,11 @@ export interface components {
             ceiling?: number | null;
             checkin: components["schemas"]["CheckInState"];
             /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
+            /**
              * Ends At
              * Format: date-time
              */
@@ -26199,6 +26814,34 @@ export interface components {
              * Format: uuid
              */
             troupe_id: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
+            /**
+             * Venue Choices
+             * @default []
+             */
+            venue_choices: components["schemas"]["VenueChoiceOut"][];
+            /** Venue Location Id */
+            venue_location_id?: string | null;
+            /**
+             * Venue Name
+             * @default
+             */
+            venue_name: string;
+            /**
+             * Venue Offers
+             * @default []
+             */
+            venue_offers: components["schemas"]["VenueOfferOut"][];
+            /**
+             * Warning Suggestions
+             * @default []
+             */
+            warning_suggestions: string[];
+            /**
+             * Warnings Touch
+             * @default []
+             */
+            warnings_touch: components["schemas"]["WarningTouchOut"][];
             xp: components["schemas"]["GameXp"];
             /**
              * Xp Lines
@@ -26229,6 +26872,14 @@ export interface components {
             /** Taps */
             taps: number;
         };
+        /** GameRequestsOut */
+        GameRequestsOut: {
+            game: components["schemas"]["RequestGameOut"];
+            /** Over */
+            over: boolean;
+            /** Requests */
+            requests: components["schemas"]["RequestOut"][];
+        };
         /** GameRsvpsOut */
         GameRsvpsOut: {
             /** Answers */
@@ -26239,6 +26890,11 @@ export interface components {
             checkin_open: boolean;
             /** Coming */
             coming: number;
+            /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
             /**
              * Ends At
              * Format: date-time
@@ -26262,6 +26918,37 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /**
+             * Tell
+             * @default
+             */
+            tell: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
+        };
+        /** GameVenueOut */
+        GameVenueOut: {
+            /** Elysium */
+            elysium: boolean;
+            /** Name */
+            name: string;
+            /** Prohibitions */
+            prohibitions: string;
+            /** Qualities */
+            qualities: components["schemas"]["GameVenueQualityOut"][];
+        };
+        /**
+         * GameVenueQualityOut
+         * @description One of an Elysium's qualities, and what it does at a game held there.
+         */
+        GameVenueQualityOut: {
+            /** Effect */
+            effect: ("remove_beast" | "reminder" | "status" | "background") | null;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Text */
+            text: string;
         };
         /** GameXp */
         GameXp: {
@@ -26509,6 +27196,14 @@ export interface components {
             staff_note: string;
             /** Template */
             template?: string | null;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /** GiveOut */
         GiveOut: {
@@ -26613,10 +27308,40 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HandIn */
+        HandIn: {
+            /**
+             * To
+             * Format: uuid
+             */
+            to: string;
+        };
         /** HandleIn */
         HandleIn: {
             /** Handle */
             handle: string;
+        };
+        /** HangingOut */
+        HangingOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /**
+             * Given On
+             * Format: date
+             */
+            given_on: string;
+            /**
+             * Held Id
+             * Format: uuid
+             */
+            held_id: string;
+            /** Name */
+            name: string;
         };
         /**
          * HarpyLedgerOut
@@ -28158,6 +28883,19 @@ export interface components {
             total: number;
         };
         JsonValue: unknown;
+        /**
+         * JurisdictionOut
+         * @description When the PC last checked in at the troupe (MET: VTM p. 314): status is used only
+         *     on characters in the user's jurisdiction in the last 30 days.
+         */
+        JurisdictionOut: {
+            /** Last Check In */
+            last_check_in: string | null;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Within */
+            within: boolean;
+        };
         /** JyhadCardOut */
         JyhadCardOut: {
             /** Can Write */
@@ -28944,6 +29682,11 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
+            /**
              * Qualities
              * @default []
              */
@@ -28994,6 +29737,11 @@ export interface components {
         LocationDetailOut: {
             /** Address */
             address: string;
+            /**
+             * Breaches
+             * @default []
+             */
+            breaches: components["schemas"]["BreachOut"][];
             /**
              * Control
              * @enum {string}
@@ -29055,6 +29803,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -29186,6 +29939,11 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
+            /**
              * Qualities
              * @default []
              */
@@ -29308,6 +30066,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -29729,6 +30492,17 @@ export interface components {
             rating: number;
             /** Refund */
             refund: number;
+        };
+        /**
+         * LostPatronageOut
+         * @description The fleeting status hanging on this character as patron, though it no longer
+         *     upholds it (MET: VTM p. 312): `why`, "retired" or "no longer holds Prince".
+         */
+        LostPatronageOut: {
+            /** Hanging */
+            hanging: components["schemas"]["HangingOut"][];
+            /** Why */
+            why: string;
         };
         /**
          * LostPicksOut
@@ -30379,6 +31153,11 @@ export interface components {
             quests: components["schemas"]["QuestChoiceOut"][];
             quick_hands?: components["schemas"]["QuickHandsOut"] | null;
             /**
+             * Recipes
+             * @default []
+             */
+            recipes: components["schemas"]["RecipeChoiceOut"][];
+            /**
              * Remembrances
              * @default false
              */
@@ -30402,6 +31181,11 @@ export interface components {
              * @default []
              */
             targets: components["schemas"]["TargetChoiceOut"][];
+            /**
+             * Upkeep
+             * @default []
+             */
+            upkeep: components["schemas"]["UpkeepOut"][];
         };
         /** MyFeedingOut */
         MyFeedingOut: {
@@ -31996,6 +32780,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Source
+             * @enum {string}
+             */
+            source: "page" | "bundle";
+            /**
              * Uploaded At
              * Format: date-time
              */
@@ -32149,6 +32938,11 @@ export interface components {
             submitted_at: string | null;
             /** Submitted Late */
             submitted_late: boolean;
+            /**
+             * Upkeep
+             * @default []
+             */
+            upkeep: components["schemas"]["UpkeepOut"][];
         };
         /**
          * PartyIn
@@ -32892,6 +33686,11 @@ export interface components {
             pools: components["schemas"]["TestPool"][];
             /** Retainers */
             retainers: components["schemas"]["RetainerOut"][];
+            /**
+             * Rituals
+             * @default []
+             */
+            rituals: components["schemas"]["RitualKind"][];
             /** Traits */
             traits: components["schemas"]["PlayTrait"][];
             /**
@@ -33195,6 +33994,11 @@ export interface components {
             /** Sect */
             sect: string | null;
             /**
+             * Soothed
+             * @default false
+             */
+            soothed: boolean;
+            /**
              * Splat
              * @default vampire
              */
@@ -33229,6 +34033,7 @@ export interface components {
              *     ]
              */
             tabs: ("sheet" | "tracker" | "pools" | "status" | "equipment" | "throws" | "boons")[];
+            venue?: components["schemas"]["GameVenueOut"] | null;
             vitae?: components["schemas"]["VitaeOut"] | null;
             willpower: components["schemas"]["Tracker"];
             /** Willpower Lent */
@@ -34411,6 +35216,103 @@ export interface components {
             /** Strength */
             strength: string;
         };
+        /** ProductionCharacterOut */
+        ProductionCharacterOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ProductionIn
+         * @description Approve a Produce action, with the numbers as the book has them or changed, or
+         *     refuse it.
+         */
+        ProductionIn: {
+            /** Blood Of Id */
+            blood_of_id?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "refused";
+            /** Spoils On */
+            spoils_on?: string | null;
+            /** Uses */
+            uses?: number | null;
+        };
+        /**
+         * ProductionOut
+         * @description A Produce action (horatio.production), as staff decide it: what the book makes
+         *     of it for the character now, and what staff decided.
+         */
+        ProductionOut: {
+            /** Approved Count */
+            approved_count?: number | null;
+            /** Approved Spoils On */
+            approved_spoils_on?: string | null;
+            /** Approved Uses */
+            approved_uses?: number | null;
+            /** Blocked */
+            blocked: string | null;
+            /** Blood */
+            blood: boolean;
+            /** Cap */
+            cap: number | null;
+            /**
+             * Characters
+             * @default []
+             */
+            characters: components["schemas"]["ProductionCharacterOut"][];
+            /** Count */
+            count: number;
+            /** Decision */
+            decision: string | null;
+            /** Description */
+            description: string;
+            /** Given */
+            given: boolean;
+            /** Held */
+            held: number;
+            /** Items Expire */
+            items_expire: boolean;
+            /** Losing */
+            losing: string[];
+            /** Made */
+            made: string;
+            /** Page */
+            page: string;
+            /** Recipe */
+            recipe: string;
+            /** Spoils On */
+            spoils_on: string | null;
+            /** Unit */
+            unit: string;
+            /** Uses */
+            uses: number | null;
+            /** Whose */
+            whose: string;
+            /** Working */
+            working: string[];
+        };
+        /** ProductionSettingIn */
+        ProductionSettingIn: {
+            /** On */
+            on: boolean;
+        };
+        /** ProductionSettingOut */
+        ProductionSettingOut: {
+            /** On */
+            on: boolean;
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Bio */
@@ -35174,7 +36076,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "action" | "custom" | "quest";
+            kind: "action" | "custom" | "quest" | "produce";
             /** Max Answers */
             max_answers?: number | null;
             /**
@@ -35218,7 +36120,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "action" | "custom" | "quest";
+            kind: "action" | "custom" | "quest" | "produce";
             /** Max Answers */
             max_answers?: number | null;
             /**
@@ -35512,6 +36414,31 @@ export interface components {
             /** Tabs */
             tabs: string[];
         };
+        /**
+         * RecipeChoiceOut
+         * @description Something the character can make with a Produce action (horatio.production).
+         */
+        RecipeChoiceOut: {
+            /** Blood */
+            blood: boolean;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["RecipeOptionOut"][];
+            /** Page */
+            page: string;
+        };
+        /** RecipeOptionOut */
+        RecipeOptionOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
         /** RecipientOut */
         RecipientOut: {
             /**
@@ -35720,11 +36647,15 @@ export interface components {
             matches: components["schemas"]["horatio__api__yorick_imports__MatchOut"][];
             /** Name */
             name: string;
+            /** Notes */
+            notes: string[];
             /**
              * Outcome
              * @enum {string}
              */
             outcome: "made" | "updated" | "overwritten" | "skipped" | "undecided" | "failed";
+            /** Player Email */
+            player_email: string | null;
             /** Portrait */
             portrait: string;
             /** Problems */
@@ -35905,6 +36836,31 @@ export interface components {
              */
             victory: string;
         };
+        /** RequestGameOut */
+        RequestGameOut: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+        };
         /** RequestIn */
         RequestIn: {
             /**
@@ -35919,6 +36875,73 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** RequestOut */
+        RequestOut: {
+            /** Answer */
+            answer: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            asked_by: components["schemas"]["ProfilePerson"];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            claimed_by: components["schemas"]["ProfilePerson"] | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Game Id
+             * Format: uuid
+             */
+            game_id: string;
+            handed_by: components["schemas"]["ProfilePerson"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scene" | "rules" | "contacts" | "allies" | "other";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "claimed" | "answered" | "closed" | "withdrawn" | "unanswered";
+            /** Text */
+            text: string;
+            /** Trait Label */
+            trait_label: string;
+            /** Use Returned */
+            use_returned: boolean;
+        };
+        /**
+         * RequestsBoard
+         * @description The troupe's latest games with requests, newest first.
+         */
+        RequestsBoard: {
+            /** Can Hand On */
+            can_hand_on: boolean;
+            /** Games */
+            games: components["schemas"]["GameRequestsOut"][];
+            /**
+             * Me
+             * Format: uuid
+             */
+            me: string;
+            /** Running */
+            running: boolean;
+            /** Staff */
+            staff: components["schemas"]["StaffPersonOut"][];
         };
         /** RequirementCheckOut */
         RequirementCheckOut: {
@@ -36102,6 +37125,14 @@ export interface components {
             staff_note: string;
             /** Template */
             template?: string | null;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /**
          * ResponseItemFieldsOut
@@ -36128,6 +37159,13 @@ export interface components {
             staff_note: string;
             /** Template */
             template: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Uses */
+            uses?: number | null;
         };
         /**
          * ResponseItemIn
@@ -36510,6 +37548,46 @@ export interface components {
              */
             written_at: string;
         };
+        /** Ritual */
+        Ritual: {
+            /**
+             * At Game
+             * @default true
+             */
+            at_game: boolean;
+            /**
+             * Blood
+             * @default 0
+             */
+            blood: number;
+            /** Level */
+            level: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Page */
+            page?: string | null;
+            /** Time */
+            time?: string | null;
+            /** Trait */
+            trait: string;
+        };
+        /** RitualKind */
+        RitualKind: {
+            /** Name */
+            name: string;
+            /** Page */
+            page?: string | null;
+            /** Pool */
+            pool?: string | null;
+            /** Rituals */
+            rituals: components["schemas"]["Ritual"][];
+            /** Rule */
+            rule?: string | null;
+            /** Test */
+            test?: string | null;
+        };
         /**
          * Role
          * @enum {string}
@@ -36738,6 +37816,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -36968,6 +38051,34 @@ export interface components {
             kind: "sect";
             /** Sects */
             sects: string[];
+        };
+        /** SectDatesIn */
+        SectDatesIn: {
+            /** Former Sect */
+            former_sect?: string | null;
+            /** Joined On */
+            joined_on?: string | null;
+            /** Left On */
+            left_on?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * SectDatesOut
+         * @description When the character joined its sect, and the sect it left before and when
+         *     (#1381): the bans that lapse with time are judged by them. None where nobody has
+         *     said.
+         */
+        SectDatesOut: {
+            /** Former Sect */
+            former_sect: string | null;
+            /** Joined On */
+            joined_on: string | null;
+            /** Left On */
+            left_on: string | null;
         };
         /** SectStatusOut */
         SectStatusOut: {
@@ -38348,6 +39459,11 @@ export interface components {
              */
             user_id: string;
         };
+        /** StaffPersonOut */
+        StaffPersonOut: {
+            person: components["schemas"]["ProfilePerson"];
+            role: components["schemas"]["Role"];
+        };
         /** StaffRole */
         StaffRole: {
             role: components["schemas"]["Role"];
@@ -38695,17 +39811,25 @@ export interface components {
             fleeting_cap: number;
             /** Held */
             held: components["schemas"]["HeldOut"][];
+            jurisdiction?: components["schemas"]["JurisdictionOut"] | null;
             /**
              * Lost
              * @default []
              */
             lost: components["schemas"]["DerivedOut"][];
+            lost_patronage?: components["schemas"]["LostPatronageOut"] | null;
             /** Outsider Sect */
             outsider_sect?: string | null;
             /** Outsider Through */
             outsider_through?: string | null;
             /** Sect */
             sect: string | null;
+            sect_dates?: components["schemas"]["SectDatesOut"] | null;
+            /**
+             * Sects
+             * @default []
+             */
+            sects: string[];
             /** Setting */
             setting: string;
             /** Staff */
@@ -40625,6 +41749,8 @@ export interface components {
             allowed_sects?: string[] | null;
             /** Allowed Splats */
             allowed_splats?: string[] | null;
+            /** At Game Requests */
+            at_game_requests?: boolean | null;
             /** Badge Pronouns */
             badge_pronouns?: boolean | null;
             /** Badge Status */
@@ -40718,6 +41844,8 @@ export interface components {
             not_shown: {
                 [key: string]: number;
             };
+            /** Troupe Name */
+            troupe_name: string;
         };
         /** TroupeImportOut */
         TroupeImportOut: {
@@ -40819,6 +41947,11 @@ export interface components {
              * @enum {string}
              */
             assamite_name: "Banu Haqim" | "Assamite";
+            /**
+             * At Game Requests
+             * @default false
+             */
+            at_game_requests: boolean;
             /**
              * Backstory Required
              * @default false
@@ -40924,6 +42057,11 @@ export interface components {
             description: string;
             /** Diablerie Flaws */
             diablerie_flaws: string;
+            /**
+             * Downtime Production
+             * @default false
+             */
+            downtime_production: boolean;
             /** Downtime Xp */
             downtime_xp: number;
             /**
@@ -41420,6 +42558,56 @@ export interface components {
             /** Subscribed */
             subscribed: boolean;
         };
+        /** UpkeepIn */
+        UpkeepIn: {
+            /**
+             * Delegate
+             * @default
+             */
+            delegate: string;
+            /** Flaw */
+            flaw: string;
+            /**
+             * Paid
+             * @enum {string}
+             */
+            paid: "self" | "delegated" | "no";
+        };
+        /**
+         * UpkeepOut
+         * @description A flaw's upkeep (horatio.flaw_upkeep): one action each cycle, or what follows.
+         */
+        UpkeepOut: {
+            /** Action Kind */
+            action_kind: string;
+            /** Actions */
+            actions: number;
+            /** Delegable */
+            delegable: boolean;
+            /**
+             * Delegate
+             * @default
+             */
+            delegate: string;
+            /** Flaw */
+            flaw: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /**
+             * Paid
+             * @enum {string}
+             */
+            paid: "self" | "delegated" | "no";
+            /** Unpaid Text */
+            unpaid_text: string;
+            /**
+             * Waived
+             * @default false
+             */
+            waived: boolean;
+        };
         /** UpkeepRule */
         UpkeepRule: {
             /** Amount */
@@ -41446,6 +42634,13 @@ export interface components {
              * @enum {string}
              */
             pool: "blood" | "willpower";
+        };
+        /** UpkeepWaiverIn */
+        UpkeepWaiverIn: {
+            /** Flaw */
+            flaw: string;
+            /** Waived */
+            waived: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -41606,6 +42801,80 @@ export interface components {
              */
             region: string;
         };
+        /** VenueCandidateOut */
+        VenueCandidateOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Given */
+            given: boolean;
+            /** Held Back */
+            held_back: string;
+        };
+        /**
+         * VenueChoiceOut
+         * @description One of the troupe's locations a game can be held at, for staff.
+         */
+        VenueChoiceOut: {
+            /** Elysium */
+            elysium: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** VenueGiveIn */
+        VenueGiveIn: {
+            /** Character Ids */
+            character_ids?: string[];
+            /** Quality */
+            quality: string;
+        };
+        /** VenueGivenOut */
+        VenueGivenOut: {
+            /** Given */
+            given: string[];
+            /** Refused */
+            refused: components["schemas"]["VenueRefusedOut"][];
+        };
+        /** VenueIn */
+        VenueIn: {
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Venue Name
+             * @default
+             */
+            venue_name: string;
+        };
+        /**
+         * VenueOfferOut
+         * @description An Elysium quality's gift to those at the game, for staff to confirm.
+         */
+        VenueOfferOut: {
+            /** Candidates */
+            candidates: components["schemas"]["VenueCandidateOut"][];
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "status" | "background";
+            /** Gives */
+            gives: string;
+            /** Page */
+            page: string | null;
+            /** Quality */
+            quality: string;
+            /** Text */
+            text: string;
+        };
         /** VenueOut */
         VenueOut: {
             /** Access */
@@ -41618,6 +42887,13 @@ export interface components {
             name: string;
             /** Region */
             region: string;
+        };
+        /** VenueRefusedOut */
+        VenueRefusedOut: {
+            /** Character Name */
+            character_name: string;
+            /** Why */
+            why: string;
         };
         /** VesselIn */
         VesselIn: {
@@ -41822,6 +43098,19 @@ export interface components {
             label: string;
             /** Link */
             link: string;
+        };
+        /**
+         * WarningTouchOut
+         * @description Someone checked in whose lines or veils the game's warnings touch.
+         */
+        WarningTouchOut: {
+            /** Characters */
+            characters: string[];
+            /** Lines */
+            lines: string[];
+            player: components["schemas"]["ProfilePerson"];
+            /** Veils */
+            veils: string[];
         };
         /**
          * WeaknessDerangement
@@ -42179,6 +43468,7 @@ export interface components {
             keyword_key?: string | null;
             /** Npc Played By */
             npc_played_by?: string[] | null;
+            production?: components["schemas"]["ProductionOut"] | null;
             quest?: components["schemas"]["QuestActionOut"] | null;
             /** Question */
             question: string;
@@ -51415,6 +52705,37 @@ export interface operations {
             };
         };
     };
+    soothe_api_characters__character_id__play_soothing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     add_status_at_game_api_characters__character_id__play_status_post: {
         parameters: {
             query?: never;
@@ -52222,6 +53543,72 @@ export interface operations {
             };
         };
     };
+    read_asks_api_characters__character_id__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_characters__character_id__requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_retainers_api_characters__character_id__retainers_get: {
         parameters: {
             query?: never;
@@ -52715,6 +54102,37 @@ export interface operations {
             };
         };
     };
+    remove_lost_patronage_api_characters__character_id__status_lost_patronage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_patrons_api_characters__character_id__status_patrons_get: {
         parameters: {
             query?: never;
@@ -52758,6 +54176,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StatusResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sect_dates_api_characters__character_id__status_sect_dates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectDatesIn"];
             };
         };
         responses: {
@@ -55116,6 +56569,42 @@ export interface operations {
             };
         };
     };
+    waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpkeepWaiverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     progress_api_cycles__cycle_id__progress_get: {
         parameters: {
             query?: never;
@@ -56173,6 +57662,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedLocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_breach_api_locations__location_id__breaches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreachIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breach_punished_api_locations__location_id__breaches__breach_id__punished_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                breach_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                breach_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreachUnpunishedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetailOut"];
                 };
             };
             /** @description Validation Error */
@@ -58773,6 +60365,138 @@ export interface operations {
             };
         };
     };
+    claim_api_requests__request_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_api_requests__request_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hand_on_api_requests__request_id__hand_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_response_api_responses__response_id__get: {
         parameters: {
             query?: never;
@@ -59409,6 +61133,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PairingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_production_api_responses__response_id__production_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionIn"];
             };
         };
         responses: {
@@ -61579,6 +63338,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blood_held_api_troupes__troupe_id__blood_held_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BloodHeldOut"][];
                 };
             };
             /** @description Validation Error */
@@ -66433,6 +68223,42 @@ export interface operations {
             };
         };
     };
+    set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentWarningsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameNight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_night_api_troupes__troupe_id__games__game_id__night_get: {
         parameters: {
             query?: never;
@@ -66520,6 +68346,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameRsvpsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_venue_api_troupes__troupe_id__games__game_id__venue_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameNight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_venue_api_troupes__troupe_id__games__game_id__venue_give_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueGiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueGivenOut"];
                 };
             };
             /** @description Validation Error */
@@ -69081,6 +70979,41 @@ export interface operations {
             };
         };
     };
+    set_downtime_production_api_troupes__troupe_id__production_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionSettingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_profile_api_troupes__troupe_id__profile_get: {
         parameters: {
             query?: never;
@@ -69668,6 +71601,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_board_api_troupes__troupe_id__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsBoard"];
                 };
             };
             /** @description Validation Error */

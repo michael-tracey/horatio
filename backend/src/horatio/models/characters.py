@@ -38,6 +38,13 @@ class Character(Imported, Record):
     # active | retired. Accepted once a troupe accepts it as home (home_troupe_id).
     status: Mapped[str] = mapped_column(default="active", server_default="active")
     home_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"), index=True)
+    # When it joined its sect, and the sect it was in before with the day it left
+    # (horatio.sect_status, #1381): the bans on having joined within the year and on a
+    # former sect within ten years (MET: VTM pp. 403, 484) lapse by them. Staff set
+    # them; changing sect after creation sets them. None where nobody has said.
+    sect_joined_on: Mapped[date | None] = mapped_column(Date)
+    former_sect: Mapped[str | None]
+    former_sect_left_on: Mapped[date | None] = mapped_column(Date)
     # Until a home troupe accepts it, the troupe it is built for: its rules (house
     # rules, specialisation lists) apply. None builds by the plain rule set.
     building_troupe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("troupes.id"))
@@ -82,6 +89,10 @@ class Character(Imported, Record):
     # Beast traits a diablerie adds to its next Play View game (horatio.diablerie),
     # which start there and are cleared when that game starts.
     beast_next_game: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Flaws whose upkeep went unpaid when its last downtime closed, by name
+    # (horatio.flaw_upkeep): the Play View reminds the player of what follows, until a
+    # cycle closes with it paid.
+    unpaid_upkeep: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # Retainer upkeep a downtime cycle's close charged (horatio.retainer_upkeep),
     # taken from its next Play View game as that night begins; None for none.
     upkeep_next_game: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

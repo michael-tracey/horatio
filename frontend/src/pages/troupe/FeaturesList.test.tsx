@@ -28,6 +28,7 @@ const TROUPE = {
   feeding_rack: false,
   golconda_enlightened: false,
   items_expire: false,
+  downtime_production: false,
   play_tabs_off: [],
 } as unknown as TroupeOut;
 
@@ -43,6 +44,7 @@ const SWITCHED: FeatureKey[] = [
   "feeding",
   "golconda",
   "item_expiry",
+  "production",
 ];
 
 function show(troupe: TroupeOut, canEdit: boolean) {

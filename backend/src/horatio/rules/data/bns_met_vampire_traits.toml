@@ -2440,7 +2440,7 @@ category = "flaws"
 name = "Tremere: Spell Components"
 description = "Spend 1 downtime action a month (yours or another's) gathering components; without them, using Thaumaturgy costs 1 Willpower for an hour's use."
 page_reference = "Vol. 2, p. 277"
-properties = { rating = 1, type = "Clan", requirement = "Tremere" }
+properties = { rating = 1, type = "Clan", requirement = "Tremere", upkeep = { action_kind = "general", actions = 1, delegable = true, unpaid = "reminder", unpaid_text = "Using Thaumaturgy costs 1 Willpower, for an hour's use, until a downtime's upkeep is paid" } }
 
 [[traits]]
 category = "flaws"
@@ -2461,7 +2461,7 @@ category = "flaws"
 name = "Tzimisce: Humble Gardener"
 description = "Spend 1 downtime action between games tending plants from your homeland, or start the next game with a Beast trait."
 page_reference = "Vol. 2, p. 278"
-properties = { rating = 1, type = "Clan", requirement = "Tzimisce" }
+properties = { rating = 1, type = "Clan", requirement = "Tzimisce", upkeep = { action_kind = "general", actions = 1, unpaid = "beast", beast = 1, unpaid_text = "Starts the next game with 1 Beast trait" } }
 
 [[traits]]
 category = "flaws"

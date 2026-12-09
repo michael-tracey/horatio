@@ -17,6 +17,8 @@ import { useAction } from "../../hooks";
 import { catchUpExtra, caughtUpLine, extraText } from "./catchUp";
 import { attendeeStatus, checkInUrl, names, spacedCode } from "./checkin";
 import { BOOK_MONTHLY, figureFor, NO_CHOICE, signed, usesLeft, type Choice } from "./gameXp";
+import { ContentWarningsCard } from "./ContentWarnings";
+import { VenueCard, VenueOffersCard } from "./GameVenue";
 import { PAYMENTS_NOTE } from "./GameXpSettings";
 import { capAward, heldLine } from "./xpAwards";
 import { Stepper } from "./XpAwardsTab";
@@ -25,7 +27,9 @@ import { Stepper } from "./XpAwardsTab";
  * One game's night, for the troupe's running staff (issue #421): check-in at the
  * door with its code and QR code, who came (checked in or out by hand), and the
  * game's XP for everyone there in one go: the same for each, or by the troupe's game
- * XP chart, with absentee games and adjustments (issue #438).
+ * XP chart, with absentee games and adjustments (issue #438). And where it is held,
+ * with what an Elysium gives those there (issue #1379). And its content warnings,
+ * with whose lines or veils they touch among those there (issue #1380).
  */
 export function GameNightPage({ troupeId }: { troupeId: string }) {
   const { gameId = "" } = useParams();
@@ -59,7 +63,10 @@ export function GameNightPage({ troupeId }: { troupeId: string }) {
       </div>
       <div className="grid gap-6 md:grid-cols-2">
         <DoorCard night={n} />
+        <VenueCard night={n} />
+        <ContentWarningsCard night={n} />
         <AttendanceCard night={n} />
+        <VenueOffersCard night={n} />
         {n.can_award && <AwardCard night={n} />}
       </div>
     </div>

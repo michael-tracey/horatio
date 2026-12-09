@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, builtVampire, ATTRIBUTES_AND_FOCUSES, switchFeature, troupeTab, tabSettings, settingsPart } from "./support";
 
@@ -96,6 +97,116 @@ test("a player keeps their own sect status, naming its patron from the home trou
   const refused = await p.request.post(`/api/characters/${id}/status`, { headers, data: { name: "Loyal", patron_text: "The Prince" } });
   expect(refused.status()).toBe(409);
 });
+
+test("status warns of a character not checked in at the troupe for 30 days, and staff time the Camarilla's ban on joining within the year (#1381)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "juris-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "juris-lead");
+  const player = await person(browser, "juris-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Thirty Nights ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+
+  // Isidore, a Camarilla Toreador at home in the troupe.
+  const p = player.page;
+  const { id } = await send(p, "POST", "/api/characters", { splat: "vampire", name: "Isidore" });
+  await send(p, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Toreador", rating: null });
+  await send(p, "PUT", `/api/characters/${id}/traits`, { category: "sect", name: "Camarilla", rating: null });
+  const build: Record<string, [string, number][]> = {
+    attributes: [["Physical", 3], ["Social", 7], ["Mental", 5]],
+    focus_physicals: [["Dexterity", 1]],
+    focus_mentals: [["Intelligence", 1]],
+    focus_socials: [["Charisma", 1]],
+    skills: [["Leadership", 4], ["Subterfuge", 3], ["Academics", 3], ["Awareness", 2], ["Empathy", 2], ["Investigation", 2], ["Dodge", 1], ["Drive", 1], ["Medicine", 1], ["Security", 1]],
+    backgrounds: [["Resources", 3], ["Fame", 2], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  };
+  for (const [category, picks] of Object.entries(build))
+    await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
+  await send(p, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+
+  // He came to a game 40 days ago, and to none since: checked in tonight, and the game moved back.
+  const day = 24 * 60 * 60_000;
+  const game = async (daysAgo: number) => {
+    const start = new Date(Date.now() - 60 * 60_000);
+    const made = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 4 * 60 * 60_000).toISOString() });
+    await send(lead.page, "POST", `/api/troupes/${troupeId}/games/${made.id}/attendance`, { character_id: id });
+    movedBack(made.id, daysAgo);
+  };
+  await game(40);
+
+  // Giving him status warns that he is out of the troupe's jurisdiction; it never refuses.
+  await p.goto(`/characters/${id}/status`);
+  const card = p.locator("section").filter({ has: p.getByRole("heading", { name: "Status", exact: true }) });
+  await expect(card.getByRole("note")).toContainText(/^Isidore last checked in at Court of Thirty Nights .* on .*\. Status is used only on characters in the user's jurisdiction in the last 30 days \(MET: VTM p\. 314\)/);
+  await card.getByRole("button", { name: "Add status" }).click();
+  const form = p.getByRole("form", { name: "Add status" });
+  await expect(form.getByRole("note")).toContainText("in the last 30 days (MET: VTM p. 314)");
+  await form.getByLabel("Status").selectOption("Loyal");
+  await p.screenshot(shots("status-jurisdiction"));
+  await form.getByRole("button", { name: "Cancel" }).click();
+
+  // Checked in two days ago, he is within it again.
+  await game(2);
+  await p.reload();
+  await expect(card.getByText("Fleeting: 0 of 5")).toBeVisible();
+  await expect(card.getByRole("note")).toHaveCount(0);
+
+  // The lead records that he joined the Camarilla 100 days ago, from the Sabbat: both bans apply, until they lapse by themselves.
+  const l = lead.page;
+  await l.goto(`/characters/${id}/status`);
+  const bans = l.locator("section").filter({ has: l.getByRole("heading", { name: "Status bans" }) });
+  const joined = bans.getByRole("button", { name: "Greater ban: Joined the Camarilla within the last year." });
+  await expect(joined).toContainText("does not apply");
+  await bans.getByRole("button", { name: "Sect dates…" }).click();
+  const dates = l.getByRole("form", { name: "Sect dates" });
+  await dates.getByLabel("Joined the Camarilla").fill(new Date(Date.now() - 100 * day).toISOString().slice(0, 10));
+  await dates.getByLabel("Sect before (optional)").selectOption("Sabbat");
+  await dates.getByLabel("Why, for the character's log").fill("Defected at the Rite of Ashes");
+  await expect(dates.getByRole("button", { name: "Save sect dates" })).toBeDisabled();
+  await dates.getByLabel("Left the Sabbat").fill(new Date(Date.now() - 120 * day).toISOString().slice(0, 10));
+  await l.screenshot(shots("status-sect-dates"));
+  await dates.getByRole("button", { name: "Save sect dates" }).click();
+  await expect(joined).toContainText(/applies until/);
+  await expect(bans.getByRole("button", { name: "Lesser ban: A member of the Sabbat within the past 10 years." })).toContainText(/applies until/);
+  await expect(bans.getByText(/^Camarilla: Joined .* · before that Sabbat, left /)).toBeVisible();
+  await joined.click();
+  await expect(l.getByRole("dialog")).toContainText("It applies by Isidore's sect dates, until");
+  await l.keyboard.press("Escape");
+
+  // Isidore's player sees the cap fall to 1 and the dates, but cannot change them.
+  await p.reload();
+  await expect(card.getByText("Fleeting: 0 of 1")).toBeVisible();
+  const own = p.locator("section").filter({ has: p.getByRole("heading", { name: "Status bans" }) });
+  await expect(own.getByText(/^Camarilla: Joined /)).toBeVisible();
+  await expect(own.getByRole("button", { name: "Sect dates…" })).toHaveCount(0);
+  const refused = await p.request.put(`/api/characters/${id}/status/sect-dates`, { headers, data: { joined_on: null, reason: "mine" } });
+  expect(refused.status()).toBe(409);
+});
+
+/** Moves a scheduled game `days` back, as if it were played then: a game can't be scheduled in the past. */
+function movedBack(gameId: string, days: number) {
+  const script = [
+    "import uuid",
+    "from datetime import timedelta",
+    "from horatio.db import get_sessionmaker",
+    "from horatio.models import ScheduledGame",
+    "with get_sessionmaker()() as db, db.begin():",
+    `    game = db.get_one(ScheduledGame, uuid.UUID("${gameId}"))`,
+    `    game.starts_at -= timedelta(days=${days})`,
+    `    game.ends_at -= timedelta(days=${days})`,
+  ].join("\n");
+  execFileSync("uv", ["run", "python", "-c", script], { cwd: "../backend", stdio: "ignore" });
+}
 
 test("a blood hunt: staff give a Primogen Bloodhunted, which brings Forsaken, loses his fleeting status for good and his title's status while it lasts (#340)", async ({ browser }) => {
   const custodian = await person(browser, "bhunt-cust");

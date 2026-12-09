@@ -66,6 +66,7 @@ from horatio.models.downtimes import (
 )
 from horatio.models.email_changes import EmailChange
 from horatio.models.equipment import EquipmentEvent, EquipmentItem, ResponseItem
+from horatio.models.game_requests import GameRequest
 from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
@@ -129,7 +130,12 @@ from horatio.models.scenes import Scene, SceneCharacter, SceneFight, SceneFightC
 from horatio.models.server_settings import ServerSetting
 from horatio.models.setting_style import ChronicleMotif
 from horatio.models.shared_backgrounds import SharedBackground, SharedBackgroundEntry
-from horatio.models.status import HeldStatus, StatusBanMark, StatusSuppression
+from horatio.models.status import (
+    ElysiumBreach,
+    HeldStatus,
+    StatusBanMark,
+    StatusSuppression,
+)
 from horatio.models.story_bible import StoryBibleNote
 from horatio.models.teachers import TeacherRule, Teaching
 from horatio.models.troupes import (
@@ -188,6 +194,7 @@ __all__ = [
     "ActionKind",
     "AppliedHouseTrait",
     "HouseTrait",
+    "ElysiumBreach",
     "HeldStatus",
     "AllowanceAdjustment",
     "AllowanceRule",
@@ -282,6 +289,7 @@ __all__ = [
     "ScheduledGame",
     "GameRsvp",
     "GameAttendance",
+    "GameRequest",
     "GameXpAward",
     "CalendarFeed",
     "Scene",

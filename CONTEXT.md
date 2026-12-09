@@ -109,6 +109,10 @@ _Avoid_: Encounter, group view
 A combat staff run in a scene, counted in turns: each an everyman round, in which everyone acts, then the Celerity rounds only the fast act in. Kept on the server with the scene, so all its staff see who has acted or holds, and how often each has been attacked that round. A character's player sees the turn and round on their Play View, and whether they've acted, never the scene. Rounds are counted, never timed.
 _Avoid_: Encounter, combat (in names), initiative tracker
 
+**Combat maneuver**:
+A fighting move a player declares on a challenge before its test (Disarm, Grapple, Pierce the Heart…), paid with a point of Willpower unless something makes it free: a Strength or Dexterity focus once a combat, Courageous, or an ally's Assist Attacker. It changes the pool and says what it does to the damage. A combat is the fight staff run in a scene, or else the game. Kept on the player's phone with the challenge, as throws are.
+_Avoid_: Move, special attack
+
 **Quick NPC**:
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
@@ -116,6 +120,10 @@ _Avoid_: Temporary NPC, scene NPC (in names), extra
 **Epic Stock NPC**:
 A Stock NPC rated 6 to 10, in a troupe that plays the optional Epic Stock NPC rules (Vol. 2 p. 315). It has Willpower equal to its rating, to retest with, which no other Stock NPC has.
 _Avoid_: Boss, elite NPC
+
+**Request**:
+What a player asks the storytellers at a game from their Play View, where the troupe has it switched on: a scene, a rules question, a Contacts or Allies use (which spends one of that background's uses for the game) or something else. Only a character checked in to the game asks. Any member of staff, narrators too, claims one and answers it, or closes it with no answer; the lead storyteller can hand one to another member of staff. The answer goes in the character's log. Its player can withdraw it, getting a Contacts or Allies use back if no one had claimed it; one still open when the game ends is unanswered. Not to be confused with a quest request, asked in a downtime.
+_Avoid_: Ticket, queue item, call
 
 **Title**:
 A position a character holds in one troupe, such as Prince or Primogen. Its player chooses it from that troupe's titles of the character's sect, and the troupe's storytellers and assistant storytellers are told; they can also give and take titles, and a troupe can keep titles to them alone. Several characters may hold a title, unless the troupe holds it to one holder at a time as a house rule; then, while someone holds it, it is staff's to give. Of the titles a character holds in a troupe, at most one is active, and only that one gives status. A title means nothing outside its troupe.
@@ -278,6 +286,10 @@ _Avoid_: Perk, tag, trait (a trait is on the sheet)
 **Equipment**:
 The items a character holds: weapons, protective gear and miscellaneous gear, each with its qualities, and Vampiric Texts. Only the character's home troupe's storytellers and assistant storytellers give it equipment, change it or take it back, and an item belongs to the character, going with it to a new home troupe. Its player gives an item to another character of the same home troupe, or discards it, and staff restore a discarded item. At a game its player equips items on the Play View (any but a Vampiric Text), within the book's limits (two hands of weapons, one piece of protective gear), and an equipped item's qualities change the test pools. A troupe can let its staff give items that expire: on a day, after a number of the holder's games, or at the end of the downtime cycle; an expired item is taken back. Every item keeps its history.
 _Avoid_: Inventory, gear (for the whole), loot
+
+**Item Card**:
+An item of equipment printed on a card, as the book has items brought to play (MET: VTM p. 515): its statistics, what its qualities and special effects do, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Printed from a character's Equipment tab, or for several characters from the troupe's Roster; never with the staff note.
+_Avoid_: Item tag, prop card
 
 **Vampiric Text**:
 A book of Kindred lore a character owns, such as the Book of Nod: an item of equipment, given by storytellers from the catalogue's texts or by a name of the troupe's own, never chosen by a player. It has no qualities, isn't equipped at a game and changes no test pool, but is passed on, discarded and restored as any item is.
@@ -483,6 +495,10 @@ _Avoid_: Bonus, modifier
 A storyteller's or assistant storyteller's change to one character's action allowance for one cycle, with a stated reason.
 _Avoid_: Override
 
+**Upkeep**:
+An action a flaw asks for in every downtime cycle, such as Humble Gardener's tending, paid from the character's action allowance, by another character where the flaw allows it, or left unpaid, with what the flaw says follows at the next game. Not a Retainer's upkeep, which is Blood or Willpower.
+_Avoid_: Tax, chore, flaw cost
+
 **Submission**:
 A character's answers to one downtime cycle's form.
 _Avoid_: Entry, form response
@@ -542,7 +558,7 @@ _Avoid_: Long-term action, extended action, goal
 ### Locations
 
 **Location**:
-A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations. Staff can lock one, so no quest may target it.
+A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it.
 _Avoid_: Property, building, venue
 
 **Location Quality**:
@@ -565,6 +581,22 @@ _Avoid_: Owner (in names), holder
 A character's Haven background placed on the troupe's list of locations, with its address and advantages, or a location staff mark as that character's Haven. It can't be targeted as a Stock Location can, and it doesn't count toward the control limit. Its player puts it on their home troupe's list and keeps its name, description, address, map link and advantages; staff keep the rest, and a location staff marked as a Haven is theirs alone to change. Before any troupe has accepted the character, its player can name it in Character Creation: it is kept with the character, and the first troupe to accept it puts it on its list.
 _Avoid_: Home, lair, base
 
+**Game Venue**:
+Where a scheduled game is held: one of its troupe's locations (not a Haven), or a place staff name, such as a hired hall, with no effects. Its troupe's members read it on the game, at check-in and on the Play View for the night: its name, whether it is an Elysium, its prohibitions and what its Elysium qualities do. An Elysium's qualities act on those there only as staff or players choose: a Soothing Elysium's Beast trait taken off once a game, Traditional's Courteous and Old Boy's Club's Fame given by staff at the end of the game. The troupe profile, which may be public, never names it; the profile's own venue is where the troupe usually plays.
+_Avoid_: Location (for the place named), game location
+
+**Prohibitions**:
+What an Elysium forbids under the domain's courtesies, such as weapons or hunting nearby, kept by staff on the location, one a line (Vol. II Issue 1, p. 130).
+_Avoid_: Elysium rules, bans (that is status)
+
+**Content Warning**:
+What a scheduled game may hold that could upset someone, put on the game by its running staff in a few words, as lines and veils are written (Vol. II Issue 1, pp. 148, 150). Its troupe's members read them on the game and at check-in, with a line saying they can step out of any scene and whom to tell. Staff see whose lines or veils they touch among those checked in. A new one is told before the game, privately, to each player whose line or veil it touches (the notice names neither), and once the game is on, to everyone checked in.
+_Avoid_: Trigger warning, content note (that is the troupe profile's)
+
+**Breach of Elysium**:
+Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 386). The violator gains Disgraced for a year and a day, whatever their intent, and the site is never an Elysium again: it loses its Elysium qualities, and Horatio refuses to make it one. If the Kindred public knows and no punishment comes within 30 days, staff disgrace the troupe's PCs in play for three months, or six, or spare them; Horatio shows them the clock, and does nothing unasked.
+_Avoid_: Elysium violation (in names), incident
+
 ### Quests
 
 **Quest**:
@@ -586,6 +618,14 @@ _Avoid_: Stage, step, round
 **Quest Action**:
 The downtime form's question, added to new forms while the troupe runs quests, in which a character names one quest it can take part in; submitting it joins the party. It spends an action of the kind the troupe chooses, general unless it chooses another. Staff record the scenario's result on the quest once, and it is the response to every member's Quest action on that scenario, sent with the cycle's delivery. For a Complex or Epic quest, a party member with no Quest action that cycle shows to staff as not having spent the action the scenario needs (Vol. II Issue 1, p. 102).
 _Avoid_: Quest question, quest slot
+
+**Produce Action**:
+The downtime form's question, while the troupe has downtime production, in which a character makes something its powers, rituals or skills let it make (a recipe: a Sanguine Harvest, vials of Abyssal Ichor, kept blood). It spends a general action and shows only to a character that can make something. Staff approve it on the response, with the book's yield, uses, spoil date and cap worked out, and the items arrive with the results; or refuse it, and none are made.
+_Avoid_: Crafting action, production question
+
+**Uses Left**:
+What an item has left to use at games: a vial's doses, a Hand of Glory's uses, kept blood's points. Its holder takes one off with Use on the Play View; at none it is used up, and still held.
+_Avoid_: Item charges, ammo
 
 **Downtime Only**:
 A quest whose results are recorded only through Quest actions in a downtime, never at a game.

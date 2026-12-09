@@ -7,6 +7,7 @@ import { useAction } from "../../hooks";
 import { pageLabel } from "../../components/TraitInfo";
 import { NEW_ITEM, body, factsText, fromItem, fromTemplate, gradesOf, qualityChoices, qualityOf, type Draft, type Grade, type Kind } from "./equipment";
 import { expiryBody, fromExpiry, type ExpiryDraft } from "./expiry";
+import { USE_UNITS, type UseUnit } from "../../production";
 
 /** The book's rules for a splat's equipment: kinds, grades, qualities and templates. */
 export function useEquipmentRules(splat: string) {
@@ -115,7 +116,7 @@ export function EquipmentEditor({
     onDone(draft.name.trim());
   });
   const keep = useAction(async () => {
-    const { staff_note: _, ...fields } = checked;
+    const { staff_note: _, uses: _uses, unit: _unit, ...fields } = checked;
     const saved = await unwrap(api.POST("/api/troupes/{troupe_id}/equipment/templates", { params: { path: { troupe_id: troupeId } }, body: { ...fields, splat } }));
     setSavedTemplate(saved.name);
   });
@@ -341,6 +342,8 @@ export function EquipmentEditor({
         )}
       </div>
 
+      <UsesFields uses={draft.uses} unit={draft.unit} set={set} />
+
       {expiring && <ExpiryFields expiry={expiry} setExpiry={setExpiry} cycleName={choices.data?.cycle_name ?? null} />}
 
       <Field label="Description (optional)" hint="Where it came from, or what it looks like. Its holder's player sees it.">
@@ -370,6 +373,34 @@ export function EquipmentEditor({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** An item's uses left, if it is used up at games (#1374): a vial's doses, a Hand of Glory's uses. Blank for one that isn't. */
+function UsesFields({ uses, unit, set }: { uses: number | null; unit: UseUnit | ""; set: (change: Partial<Draft>) => void }) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Field label="Uses left (optional)" hint="Blank for an item that isn't used up. Its holder takes one off at a game.">
+        <Input
+          type="number"
+          min={0}
+          className="w-24"
+          value={uses ?? ""}
+          onChange={(e) => set({ uses: e.target.value === "" ? null : Math.max(0, Math.floor(Number(e.target.value))) })}
+        />
+      </Field>
+      {uses != null && (
+        <Field label="Each one is">
+          <Select className="w-auto" value={unit || "use"} onChange={(e) => set({ unit: e.target.value as UseUnit })}>
+            {USE_UNITS.map((u) => (
+              <option key={u} value={u}>
+                a {u}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+    </div>
   );
 }
 

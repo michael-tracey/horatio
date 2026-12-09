@@ -220,6 +220,12 @@ export const SETTINGS = {
     "A character with more than one source of abiding status, such as a title and its social age, carries only one into a game (MET: VTM p. 311).",
     "play_view",
   ),
+  askStorytellers: card(
+    "askStorytellers",
+    "Asking the storytellers",
+    "Players checked in to a game ask from their Play View for a scene, a rules question, a Contacts or Allies use or something else, and staff answer in turn under Game night › Requests: the book's request form (MET: VTM p. 331).",
+    "play_view",
+  ),
   badges: card("badges", "Badges", "What the troupe's game badges print. There is always room for stickers.", "play_view"),
   throwPictures: card(
     "throwPictures",

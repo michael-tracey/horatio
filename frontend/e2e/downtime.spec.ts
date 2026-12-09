@@ -2225,6 +2225,176 @@ test("staff give an item from a response, and the player receives it with the re
   await expect(l.getByLabel("Response to Dorcas")).toHaveValue("A dealer at the docks owes you one.");
 });
 
+/**
+ * Downtime production (#1374): the lead switches it on, the player keeps blood with a Produce
+ * action (Medicine keeps it a month a dot, core p. 96), the lead approves it with the book's
+ * numbers worked out, and it arrives with the results; at a game the player uses a point, and
+ * undoes it.
+ */
+test("a player produces an item in downtime, staff approve it, and the player uses it at a game (#1374)", async ({ browser }) => {
+  const custodian = await person(browser, "dtprod-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dtprod-lead");
+  const player = await person(browser, "dtprod-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Produce Night ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const { id } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Wenna" });
+  await send(player.page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
+  const picks: Record<string, [string, number][]> = {
+    attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
+    focus_physicals: [["Strength", 1]],
+    focus_mentals: [["Wits", 1]],
+    focus_socials: [["Charisma", 1]],
+    skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Medicine", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Empathy", 1], ["Melee", 1]],
+    backgrounds: [["Fame", 3], ["Resources", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  };
+  for (const [category, list] of Object.entries(picks))
+    await send(player.page, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating]) => ({ name: n, rating })) });
+  await send(player.page, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(player.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+
+  // Off at first: the lead switches it on with the troupe's features.
+  const l = lead.page;
+  await switchFeature(l, troupe.id, "Characters produce items in downtime", true);
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Harvest month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
+
+  // The player keeps blood with a Produce action.
+  const p = player.page;
+  await p.goto(`/characters/${id}/downtime`);
+  const produce = p.locator("section").filter({ has: p.getByRole("heading", { name: "Produce" }) });
+  await produce.getByRole("button", { name: /^Add an action/ }).click();
+  await produce.getByLabel("What to make").selectOption({ label: "Blood (MET: VTM p. 96)" });
+  await produce.getByLabel("Whose blood").fill("Bram");
+  await produce.getByLabel("Points").fill("2");
+  await p.screenshot(shots("downtime-produce"));
+  await p.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/close`, { add_to_ceiling: false });
+
+  // The lead sees the book's numbers worked out, and approves.
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/responses`);
+  const panel = l.getByRole("region", { name: "Produce: Blood of Bram" });
+  await expect(panel).toContainText("By the book: 1 item, 2 points each, spoiling at the end of");
+  await expect(panel).toContainText("keeps 2 months for Medicine");
+  await l.screenshot(shots("response-produce"));
+  await panel.getByRole("button", { name: "Approve" }).click();
+  await expect(panel).toContainText("1 item approved: they go with the results.");
+  await expect(l.getByRole("region", { name: "What Wenna receives" })).toContainText("Blood of Bram (2 points)");
+  await l.getByLabel("Response to Wenna").fill("The clinic's fridge keeps it cold.");
+  await l.getByRole("button", { name: "Save response" }).click();
+  // Delivered once the server has it written.
+  const responses = async () => (await send(lead.page, "GET", `/api/cycles/${cycle.id}/responses`)) as { status: string }[];
+  await expect.poll(async () => (await responses()).map((r) => r.status)).toEqual(["written"]);
+  expect(await send(lead.page, "POST", `/api/cycles/${cycle.id}/deliver`, { partial: true })).toMatchObject({ delivered: 1 });
+
+  // At a game the player uses a point of it, and undoes it.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Equipment" }).click();
+  const blood = p.getByRole("listitem", { name: "Blood of Bram" });
+  await expect(blood.getByLabel("Uses left")).toHaveText("Blood of Bram · 2 points left");
+  await blood.getByRole("button", { name: "Use Blood of Bram" }).click();
+  await expect(blood.getByLabel("Uses left")).toHaveText("Blood of Bram · 1 point left");
+  const used = p.getByRole("region", { name: "Used this game" });
+  await expect(used).toContainText("Used Blood of Bram");
+  await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/equipment`)).items[0].uses_left).toBe(1);
+  await p.screenshot(shots("play-equipment-used"));
+  await used.getByRole("button", { name: /^Undo Used Blood of Bram/ }).click();
+  await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/equipment`)).items[0].uses_left).toBe(2);
+  await expect(blood.getByLabel("Uses left")).toHaveText("Blood of Bram · 2 points left");
+});
+
+/**
+ * Flaws that cost an action every cycle (#1375): a Tzimisce with Humble Gardener sees its upkeep on
+ * the form, where paying it takes a general action; she leaves it unpaid and submits, staff see it
+ * unpaid, and when the cycle closes her next game starts with a Beast trait (Vol. 2, p. 278).
+ */
+test("a Tzimisce leaves Humble Gardener's upkeep unpaid and starts the next game with a Beast trait (#1375)", async ({ browser }) => {
+  const custodian = await person(browser, "dtupkeep-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dtupkeep-lead");
+  const player = await person(browser, "dtupkeep-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Garden Night ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const { id } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Ilona" });
+  await send(player.page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Tzimisce", rating: null });
+  const picks: Record<string, { name: string; rating?: number }[]> = {
+    attributes: [{ name: "Physical", rating: 7 }, { name: "Mental", rating: 5 }, { name: "Social", rating: 3 }],
+    focus_physicals: [{ name: "Stamina", rating: 1 }],
+    focus_mentals: [{ name: "Intelligence", rating: 1 }],
+    focus_socials: [{ name: "Manipulation", rating: 1 }],
+    skills: [["Medicine", 4], ["Occult", 3], ["Survival", 3], ["Awareness", 2], ["Brawl", 2], ["Dodge", 2], ["Investigation", 1], ["Intimidation", 1], ["Lore", 1], ["Stealth", 1]].map(([name, rating]) => ({ name: name as string, rating: rating as number })),
+    backgrounds: [{ name: "Resources", rating: 3 }, { name: "Haven", rating: 2 }, { name: "Generation", rating: 1 }],
+    disciplines: [{ name: "Vicissitude", rating: 2 }, { name: "Animalism", rating: 1 }, { name: "Auspex", rating: 1 }],
+    flaws: [{ name: "Tzimisce: Humble Gardener" }],
+  };
+  for (const [category, list] of Object.entries(picks)) await send(player.page, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list });
+  await send(player.page, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(player.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Tending month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
+
+  // Her form has the upkeep: paying it takes one of her general actions.
+  const p = player.page;
+  await p.goto(`/characters/${id}/downtime`);
+  const upkeep = p.locator("section").filter({ has: p.getByRole("heading", { name: "Upkeep" }) });
+  const gardener = upkeep.getByRole("radiogroup", { name: /Humble Gardener/ });
+  await expect(gardener).toContainText("Vol. 2, p. 278");
+  await expect(gardener).toContainText("Starts the next game with 1 Beast trait.");
+  // "general 0 / 3": its general actions used, of those it has.
+  const general = p.locator("section").filter({ has: p.getByRole("heading", { name: "Your actions" }) }).getByRole("listitem").filter({ hasText: /^general\d+ \/ \d+$/i });
+  await expect(general).toHaveText(/^general0 \//i);
+  await gardener.getByRole("radio", { name: "Pay it: 1 general action" }).check();
+  await expect(general).toHaveText(/^general1 \//i);
+  await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/downtime`)).upkeep[0].paid).toBe("self");
+  await p.screenshot(shots("downtime-upkeep"));
+  // She leaves it unpaid after all, and submits.
+  await gardener.getByRole("radio", { name: "Leave it unpaid" }).check();
+  await expect(general).toHaveText(/^general0 \//i);
+  await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/downtime`)).upkeep[0].paid).toBe("no");
+  await p.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // Staff see it unpaid on the Participants tab.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/participants`);
+  await expect(l.getByRole("row").filter({ hasText: "Ilona" })).toContainText("Humble Gardener upkeep not paid");
+  await l.getByRole("button", { name: "More for Ilona" }).click();
+  await expect(l.getByRole("list", { name: "Ilona's upkeep" })).toContainText("Humble Gardener upkeep: not paid: starts the next game with 1 Beast trait");
+  await l.screenshot(shots("participants-upkeep"));
+
+  // The cycle closes, and her next game starts with a Beast trait.
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/close`, { add_to_ceiling: false });
+  expect((await send(p, "GET", `/api/characters/${id}/play`)).beast.value).toBe(1);
+});
+
 test("feeding in a downtime: Herd given to another character, both answered, and half Blood at the next game", async ({ browser }) => {
   const custodian = await person(browser, "dtfeed-custodian");
   makeCustodian(custodian.email);

@@ -14,7 +14,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea }
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { WhoPicker } from "../troupe/WhoPicker";
-import { capText, derivedLines, endingText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
+import { capText, derivedLines, endingText, jurisdictionText, NO_RULES_YET, outsiderText, suppressedText, takenText, typeOrder } from "./status";
 
 /** What the status card needs of its character: the character page's, or a roster entry's. */
 export type StatusCharacter = Pick<CharacterOut, "id" | "name" | "kind" | "creation_complete">;
@@ -346,6 +346,8 @@ export function AddStatus({
     onDone();
   });
   const ready = !!name && (!!patronId || !!patronText.trim()) && (!asStaff || !!reason.trim()) && (!full || !!giveUp);
+  const dates = useDates();
+  const outside = atGame ? null : jurisdictionText(character.name, status.jurisdiction, dates.day);
   const groups = (["Fleeting", "Negative"] as const).map((type) => [type, status.addable.filter((s) => s.type === type)] as const);
   return (
     <form
@@ -371,6 +373,11 @@ export function AddStatus({
           ))}
         </Select>
       </Field>
+      {outside && (
+        <p role="note" className="text-sm text-blood-bright">
+          {outside}
+        </p>
+      )}
       {chosen && <About about={chosen} />}
       {chosen?.duration && <p className="text-xs text-gold">Lasts: {chosen.duration}</p>}
       {fleeting && (status.disgraced || suppressed) && (
@@ -533,6 +540,7 @@ export function StatusCard({ character }: { character: StatusCharacter }) {
   const status = useStatus(character.id);
   const [adding, setAdding] = useState(false);
   const [suppressing, setSuppressing] = useState(false);
+  const dates = useDates();
   if (!status.data) return status.error ? <ErrorText error={status.error} /> : null;
   const s = status.data;
   const nothing = !s.accepted && !s.outsider_sect && !s.derived.length && !s.held.length && !s.unresolved.length;
@@ -547,6 +555,7 @@ export function StatusCard({ character }: { character: StatusCharacter }) {
   const derived = derivedLines(s.derived, s.troupe_name);
   const lost = derivedLines(s.lost, s.troupe_name);
   const counted = s.accepted || s.outsider_sect;
+  const outside = s.acting && !adding ? jurisdictionText(character.name, s.jurisdiction, dates.day) : null;
   return (
     <Card
       dense
@@ -578,6 +587,11 @@ export function StatusCard({ character }: { character: StatusCharacter }) {
         {!counted && <NoStatus character={character} sect={s.sect} />}
         {s.disgraced && <p className="text-blood-bright">{character.name} holds Disgraced, and gains no status while it does.</p>}
         {s.taken_by && <p className="text-blood-bright">{takenText(character.name, s.taken_by)}</p>}
+        {outside && (
+          <p role="note" className="text-xs text-blood-bright">
+            {outside}
+          </p>
+        )}
         {counted && (
           <p className="text-xs text-mist">
             <span>

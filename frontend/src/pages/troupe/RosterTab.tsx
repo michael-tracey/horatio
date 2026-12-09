@@ -230,6 +230,9 @@ export function RosterTab({
   const showNoun = SHOW_NAMES[show][1];
   const badges = (ids?: string[]) =>
     window.open(`/print/troupes/${troupeId}/badges${ids ? `?characters=${ids.join(",")}` : ""}`, "_blank", "noopener");
+  // Their equipment's item cards (#1377): running staff, who give equipment.
+  const itemCards = (ids?: string[]) =>
+    window.open(`/print/troupes/${troupeId}/item-cards${ids ? `?characters=${ids.join(",")}` : ""}`, "_blank", "noopener");
 
   // Storytellers take back the assignments of the NPCs ticked, several at once (#1341).
   const tickedAssigned = ticked.filter((e) => e.kind === "npc" && e.assigned_to.length > 0);
@@ -301,6 +304,17 @@ export function RosterTab({
               Storyteller badges
             </Button>
           </div>
+          {staffing.running && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-full text-mist sm:w-auto">Item cards:</span>
+              <Button variant="secondary" disabled={!ticked.length} onClick={() => itemCards(ticked.map((e) => e.character_id))}>
+                Item cards for selected ({ticked.length})
+              </Button>
+              <Button variant="secondary" disabled={!shown.length} onClick={() => itemCards(narrowed ? shown.map((e) => e.character_id) : undefined)}>
+                Item cards for all {shown.length}
+              </Button>
+            </div>
+          )}
         </div>
       )}
       <div className="mb-3 flex flex-col gap-2">

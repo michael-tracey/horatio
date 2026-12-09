@@ -10,6 +10,7 @@ function view(overrides: Partial<PlayView> = {}): PlayView {
     player_name: "Jane",
     kind: "pc",
     assigned_to_you: false,
+    soothed: false,
     blood_name: "Blood",
     panels: { beast: true, frenzy: true, morality: true, generation: true, feed: true },
     splat: "vampire",

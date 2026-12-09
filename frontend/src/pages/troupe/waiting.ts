@@ -17,6 +17,7 @@ const TAB_OF: Record<string, WaitingTab> = {
   approvals: "approvals",
   backstories: "characters",
   status_to_resolve: "characters",
+  patronage_lost: "characters",
   cycle_late: "downtimes",
   cycle_unassigned: "downtimes",
   deliveries: "downtimes",

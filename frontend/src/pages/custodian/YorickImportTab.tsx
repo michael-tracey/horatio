@@ -15,8 +15,10 @@ const POLL = 2000;
 
 /**
  * Bringing a troupe's characters across from Yorick: the custodian uploads the
- * troupe's Print Characters page, checks it with a dry run, puts names to what
- * matched nothing, and imports it as sheeted NPCs of the troupe.
+ * troupe's Print Characters page, or a bundle exported from Yorick's database
+ * (#1386), checks it with a dry run, puts names to what matched nothing, and
+ * imports it as sheeted NPCs of the troupe, given to their players where the
+ * bundle says who they are.
  */
 export function YorickImportTab() {
   const [params, setParams] = useSearchParams();
@@ -30,8 +32,9 @@ export function YorickImportTab() {
       <Card title="Import from Yorick">
         <p className="mb-3 text-sm text-mist">
           Bring a troupe's characters across from Yorick as sheeted NPCs of the troupe, for its storytellers to give to each player as they sign up. Upload the
-          troupe's <strong className="text-parchment">Print Characters</strong> page, check what the dry run found, and import it when it's ready. A troupe can
-          come across over months: upload a newer page whenever you like, and importing again updates the characters made before.{" "}
+          troupe's <strong className="text-parchment">Print Characters</strong> page, or a bundle exported from Yorick's database, check what the dry run found,
+          and import it when it's ready. A troupe can come across over months: upload a newer one whenever you like, and importing again updates the
+          characters made before.{" "}
           <Link to={manualLink("custodian", "importing-characters-from-yorick")} className="text-gold hover:underline">
             How it works
           </Link>
@@ -129,7 +132,7 @@ function PageCard({ state }: { state: YorickImport }) {
         ref={input}
         type="file"
         accept=".zip,.html,.htm,application/zip,text/html"
-        aria-label="Print Characters page"
+        aria-label="Print Characters page or bundle"
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -139,6 +142,7 @@ function PageCard({ state }: { state: YorickImport }) {
       />
       {state.page ? (
         <p className="mb-3 text-sm">
+          {state.page.source === "bundle" && <Badge tone="gold">Bundle from Yorick's database</Badge>}{" "}
           <span className="text-parchment">{state.page.name}</span>
           <span className="text-mist">
             {" "}
@@ -154,6 +158,14 @@ function PageCard({ state }: { state: YorickImport }) {
         gives an .html file and a folder of the same name ending in <code>_files</code>, which holds the portraits. Zip the two together and upload the zip; the
         .html alone works too, without portraits. The page holds players' names and emails: it's kept only for this import, seen only by you, and deleted once
         imported, when you delete it, or after 30 days.
+      </p>
+      <p className="mb-3 text-sm text-mist">
+        Or upload a <strong className="text-parchment">bundle from Yorick's database</strong>, the zip <code>tools/export_troupe.py</code> makes: it brings
+        each character's free dots and XP as Yorick has them, and gives each to its player where they have an account here under the same email. It's kept
+        the same way.{" "}
+        <Link to={manualLink("custodian", "importing-from-yoricks-database")} className="text-gold hover:underline">
+          How to export one
+        </Link>
       </p>
       <Field label="The NPCs are made by" hint="Imported NPCs are made by this storyteller, as if they had made them.">
         <Select value={state.staff_id} disabled={running || staff.isPending} onChange={(e) => staff.mutate(e.target.value)} className="max-w-md">
@@ -488,6 +500,14 @@ function CharacterDetail({ character: c }: { character: ReportCharacter }) {
         <p className="text-mist">
           {c.traits} traits · {c.xp} XP at the troupe's prices · portrait: {c.portrait}
         </p>
+      )}
+      {c.player_email && <p className="text-mist">Its player in Yorick: {c.player_email}</p>}
+      {c.notes.length > 0 && (
+        <ul className="list-disc pl-5">
+          {c.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       )}
       {sections
         .filter(([, items]) => items.length)

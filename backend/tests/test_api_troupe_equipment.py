@@ -276,7 +276,10 @@ def test_the_troupe_tab_lists_items_by_holder_and_filters(troupe: Troupe, agnes:
         "Silver Dagger"
     ]
     assert [i["name"] for i in listed(troupe, kind="ranged")] == ["Hunting rifle"]
-    holders = troupe.storyteller.client.get(path(troupe)).json()["characters"]
+    tab = troupe.storyteller.client.get(path(troupe)).json()
+    # Named, for the item cards printed from the roster (#1377).
+    assert tab["troupe_name"] == "Lords of the Night"
+    holders = tab["characters"]
     assert [(c["name"], c["player_name"], c["splat"]) for c in holders] == [
         ("Agnes", "player", "vampire"),
         ("Bram", "storyteller", "vampire"),

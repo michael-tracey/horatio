@@ -24,10 +24,10 @@ cycle is open, staff can remind the players whose downtimes are not submitted.
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select
@@ -77,10 +77,13 @@ from horatio.rules.model import SheetTrait
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import conflict, pending_disciplines, sheet_rows, unprocessable
 
+if TYPE_CHECKING:
+    from horatio import flaw_upkeep
+
 ANSWER_TYPES = ("long_text", "short_text", "choice", "number", "yes_no")
-# Questions that spend an action of their action kind: an action question, and the
-# Quest action (horatio.quest_actions).
-SPENDING = ("action", "quest")
+# Questions that spend an action of their action kind: an action question, the
+# Quest action (horatio.quest_actions) and the Produce action (horatio.production).
+SPENDING = ("action", "quest", "produce")
 
 
 def now() -> datetime:
@@ -161,6 +164,33 @@ def quest_question() -> QuestionSpec:
     )
 
 
+def produce_question() -> QuestionSpec:
+    """The Produce action (horatio.production), spending a general action."""
+    return QuestionSpec(
+        kind="produce",
+        action_kind="general",
+        prompt="Produce",
+        help_text="Make something your character's powers, rituals or skills let them make,"
+        " for the storytellers to approve.",
+    )
+
+
+def spec_of(q: Question) -> QuestionSpec:
+    """A question as it is, to write the form back with it."""
+    return QuestionSpec(
+        kind=q.kind,
+        action_kind=q.action_kind,
+        prompt=q.prompt,
+        help_text=q.help_text,
+        answer_type=q.answer_type,
+        options=q.options,
+        required=q.required,
+        max_answers=q.max_answers,
+        visible_to=q.visible_to,
+        id=q.id,
+    )
+
+
 def default_form(db: Session, troupe: Troupe) -> list[QuestionSpec]:
     return [
         QuestionSpec(kind="action", action_kind=key, prompt=name)
@@ -169,7 +199,7 @@ def default_form(db: Session, troupe: Troupe) -> list[QuestionSpec]:
 
 
 def check_question(spec: QuestionSpec, action_kinds: dict[str, str]) -> None:
-    if spec.kind not in ("action", "custom", "quest"):
+    if spec.kind not in ("action", "custom", "quest", "produce"):
         raise unprocessable(f"Unknown question kind {spec.kind!r}.")
     if spec.kind in SPENDING:
         if spec.action_kind not in action_kinds:
@@ -297,6 +327,8 @@ def create_cycle(
         ]
     if troupe.quests_enabled and not any(spec.kind == "quest" for spec in specs):
         specs.append(quest_question())
+    if troupe.downtime_production and not any(spec.kind == "produce" for spec in specs):
+        specs.append(produce_question())
     write_questions(db, staff, cycle, specs, troupe)
     audit.record(db, staff, "downtime.cycle_created", troupe_id=troupe.id, cycle_id=cycle.id)
     return cycle
@@ -482,6 +514,10 @@ def close_cycle(db: Session, staff: User, cycle: DowntimeCycle) -> None:
     retainer_upkeep.cycle_closed(db, staff, cycle)
     # Items that expire with the cycle go now (horatio.item_expiry).
     item_expiry.check_due(db, cycle_ids=[cycle.id])
+    # Flaws' upkeep left unpaid: a Beast trait next game, or a reminder (horatio.flaw_upkeep).
+    from horatio import flaw_upkeep
+
+    flaw_upkeep.cycle_closed(db, staff, cycle)
 
 
 # --- participants -----------------------------------------------------------------------
@@ -975,9 +1011,14 @@ def visible_questions(
     db: Session, cycle: DowntimeCycle, character: Character, allowance: dict[str, int]
 ) -> list[Question]:
     """The questions this character is asked: custom ones for its splat, and action
-    ones for kinds it has actions of; the Quest action while the troupe runs quests."""
+    ones for kinds it has actions of; the Quest action while the troupe runs quests;
+    the Produce action while it has downtime production and the character can make
+    something (horatio.production)."""
+    from horatio import production
+
     troupe = db.get(Troupe, cycle.troupe_id)
     shown: list[Question] = []
+    makes: bool | None = None
     for q in questions(db, cycle):
         splats = (q.visible_to or {}).get("splats")
         if splats and character.splat not in splats:
@@ -986,6 +1027,13 @@ def visible_questions(
             continue
         if q.kind == "quest" and (troupe is None or not troupe.quests_enabled):
             continue
+        if q.kind == "produce":
+            if not production.on(troupe):
+                continue
+            if makes is None:
+                makes = bool(production.choices(db, character))
+            if not makes:
+                continue
         shown.append(q)
     return shown
 
@@ -1160,14 +1208,17 @@ def save_answers(
     specs: Sequence[AnswerSpec],
     feeding_answer: feeding.FeedingAnswer | None = None,
     quick_hands: bool | None = None,
+    upkeep: "Mapping[str, flaw_upkeep.Choice] | None" = None,
 ) -> Submission:
     """Replace the character's answers, and its Feeding section when given one.
     Blank answers are dropped, but for a Quest action that names its quest and an
     action with a keyword (horatio.keywords). Feeding actions come out of the general
     actions. An action aimed at someone whose Haven has Location costs two
     (horatio.targets). `quick_hands` uses Quick Hands, Quick
-    Work this cycle, or not; left out, it stays as it was."""
-    from horatio import projects, quest_actions
+    Work this cycle, or not; left out, it stays as it was. `upkeep` is how each flaw's
+    upkeep is paid (horatio.flaw_upkeep), whose own actions come out of the allowance
+    too; left out, it stays as it was."""
+    from horatio import flaw_upkeep, production, projects, quest_actions
 
     ensure_can_submit(db, cycle, participant)
     suspensions.refuse_character(db, character)
@@ -1188,8 +1239,11 @@ def save_answers(
     show = feeding.shown(troupe)
 
     def names_quest(spec: AnswerSpec) -> bool:
+        """A Quest action naming its quest, or a Produce action naming what it makes."""
         question = shown.get(spec.question_id)
-        return question is not None and question.kind == "quest" and bool(spec.structured)
+        return (
+            question is not None and question.kind in ("quest", "produce") and bool(spec.structured)
+        )
 
     # An answer with a keyword is kept as it is filled in, its description still to come.
     kept = [
@@ -1272,14 +1326,31 @@ def save_answers(
             f"than the {allowance_now.get('general', 0)} "
             "downtime actions this character has."
         )
+    # Flaws' upkeep paid from the allowance spends its actions, as feeding does.
+    upkeeps = flaw_upkeep.held(db, character, cycle.troupe_id)
+    upkeep_chosen = (
+        flaw_upkeep.check(upkeeps, upkeep)
+        if upkeep is not None
+        else flaw_upkeep.choices(submission)
+    )
+    upkeep_spent = flaw_upkeep.spent(upkeeps, upkeep_chosen)
+    for kind, n in upkeep_spent.items():
+        used[kind] = used.get(kind, 0) + n
+        if used[kind] > allowance_now.get(kind, 0):
+            raise unprocessable(
+                f"That is more {kind.replace('_', ' ')} actions than the "
+                f"{allowance_now.get(kind, 0)} this character has, with {n} spent on upkeep"
+                + (f" and {fed} feeding" if kind == "general" and fed else "")
+                + "."
+            )
     per_question: dict[uuid.UUID, int] = {}
     # Actions of each kind that cost two, aimed at someone whose Haven has Location.
     doubled: dict[str, int] = {}
     seen: set[tuple[uuid.UUID, int]] = set()
     chosen_quests: set[uuid.UUID] = set()
     counters = 0
-    # General actions on keywords that don't fit a Science, with feeding's.
-    unscientific = fed
+    # General actions on keywords that don't fit a Science, with feeding's and upkeep's.
+    unscientific = fed + upkeep_spent.get("general", 0)
     # Whose Havens have Location, of everyone the answers are aimed at.
     located = targets.with_location(
         db, cycle.troupe_id, {t for s in kept for t in targets.aimed_at(s.structured or {})}
@@ -1321,6 +1392,15 @@ def save_answers(
             )
             # A quest chosen with nothing said is taken up as it stands.
             spec.body = spec.body.strip() or quest.name
+        if question.kind == "produce":
+            spec.structured, _ = production.check_answer(
+                db,
+                character,
+                question,
+                spec.structured or {},
+                existing.get((spec.question_id, spec.slot)),
+            )
+            spec.body = spec.body.strip() or production.answer_text(spec.structured)
         if question.kind in SPENDING:
             per_question[question.id] = per_question.get(question.id, 0) + 1
             if (
@@ -1365,6 +1445,7 @@ def save_answers(
                         if feeding_spent
                         else ""
                     )
+                    + (f", {upkeep_spent[kind]} on upkeep" if upkeep_spent.get(kind) else "")
                     + (
                         f", and {doubled[kind]} that "
                         + ("costs" if doubled[kind] == 1 else "cost")
@@ -1432,6 +1513,8 @@ def save_answers(
             if submission.status == "submitted":
                 aimed_anew.append(answer)
     submission.feeding = feeding_answer.stored()
+    if upkeep is not None:
+        submission.upkeep = flaw_upkeep.stored(upkeep_chosen)
     # When the player last saved, for staff chasing downtimes: a change to the
     # answers alone would leave the submission's own row, and its time, as it was.
     submission.updated_at = now()

@@ -3,7 +3,7 @@ and players reading their results."""
 
 import uuid
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -17,6 +17,7 @@ from horatio import (
     influence,
     influence_log,
     keywords,
+    production,
     quest_actions,
     quest_requirements,
     quests,
@@ -106,6 +107,62 @@ class QuestActionOut(BaseModel):
     not_spent: list[str]
 
 
+class ProductionCharacterOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ProductionOut(BaseModel):
+    """A Produce action (horatio.production), as staff decide it: what the book makes
+    of it for the character now, and what staff decided."""
+
+    recipe: str
+    # Where the book has it: "Vol. 2 p. 100".
+    page: str
+    # What is made, in a few words: "Sanguine Harvest: Toxin".
+    made: str
+    description: str
+    # By the book: how many items, each one's uses and what a use is called, and the
+    # day they spoil; how the numbers came out.
+    count: int
+    uses: int | None
+    unit: str
+    spoils_on: date | None
+    working: list[str]
+    # The most kept, how many it holds now with those approved and still to come;
+    # those making these would lose, oldest first; why no more can be made.
+    cap: int | None
+    held: int
+    losing: list[str]
+    blocked: str | None
+    # Blood of a character: whose, in the player's words, and the characters staff
+    # can link it to (the troupe's home characters).
+    blood: bool
+    whose: str
+    characters: list[ProductionCharacterOut] = []
+    # The troupe lets items expire, so the spoil date counts now; else it waits.
+    items_expire: bool
+    # approved | refused, or None until staff decide; what was approved.
+    decision: str | None
+    approved_count: int | None = None
+    approved_uses: int | None = None
+    approved_spoils_on: date | None = None
+    # Its items have gone with the results.
+    given: bool
+
+
+class ProductionIn(BaseModel):
+    """Approve a Produce action, with the numbers as the book has them or changed, or
+    refuse it."""
+
+    decision: Literal["approved", "refused"]
+    count: int = Field(default=1, ge=1, le=production.MOST_ITEMS)
+    uses: int | None = Field(default=None, ge=1, le=equipment.MOST_USES)
+    spoils_on: date | None = None
+    # Blood: the character it is from, if staff link one.
+    blood_of_id: uuid.UUID | None = None
+
+
 class PairOut(BaseModel):
     """An action a Cancel or Observe is paired with, or one paired with it."""
 
@@ -177,6 +234,9 @@ class ResponseItemFieldsOut(BaseModel):
     description: str
     staff_note: str
     template: str | None
+    # Uses left, and what one is called (#1374); None for an item that isn't used up.
+    uses: int | None = None
+    unit: str = ""
 
 
 class ResponseQualityOut(BaseModel):
@@ -229,6 +289,9 @@ class WorkItemOut(BaseModel):
     influence_blocks: list[BlockWarningOut] = []
     # A Quest action's quest.
     quest: QuestActionOut | None = None
+    # A Produce action's recipe, worked out from the sheet, and staff's decision
+    # (horatio.production): only for those who give equipment, never a narrator.
+    production: ProductionOut | None = None
     # Who it is aimed at, and the Cancels and Observes paired with it: for
     # storytellers and assistant storytellers, never narrators.
     aim: AimOut | None = None
@@ -402,6 +465,50 @@ def quest_action_out(db: DbSession, item: responses.WorkItem) -> QuestActionOut 
     )
 
 
+def production_out(db: DbSession, item: responses.WorkItem) -> ProductionOut | None:
+    if item.question.kind != production.PRODUCE:
+        return None
+    troupe = db.get_one(Troupe, item.cycle.troupe_id)
+    if not production.on(troupe):
+        return None
+    structured = item.answer.structured
+    found = production.worked(db, item.character, troupe, structured, response_id=item.response.id)
+    if found is None:
+        return None
+    decided = item.response.production or {}
+    approved = decided.get("decision") == "approved"
+    spoils = decided.get("spoils_on")
+    return ProductionOut(
+        recipe=found.recipe.name,
+        page=found.recipe.page_text,
+        made=found.name,
+        description=found.recipe.description,
+        count=found.count,
+        uses=found.uses,
+        unit=found.unit,
+        spoils_on=found.spoils_on,
+        working=found.working,
+        cap=found.cap,
+        held=found.held,
+        losing=[i.name for i in found.losing],
+        blocked=found.blocked,
+        blood=found.recipe.blood,
+        whose=str(structured.get(production.WHOSE, "")),
+        characters=[
+            ProductionCharacterOut(id=c.id, name=c.name)
+            for c in equipment.home_characters(db, troupe.id)
+        ]
+        if found.recipe.blood
+        else [],
+        items_expire=troupe.items_expire,
+        decision=decided.get("decision"),
+        approved_count=decided.get("count") if approved else None,
+        approved_uses=decided.get("uses") if approved else None,
+        approved_spoils_on=date.fromisoformat(spoils) if approved and spoils else None,
+        given=production.given_already(db, item.response),
+    )
+
+
 def pair_out(item: responses.WorkItem) -> PairOut:
     return PairOut(
         response_id=item.response.id,
@@ -457,6 +564,8 @@ def response_item_out(row: ResponseItem, gives: bool) -> ResponseItemOut:
                 description=fields.get("description", ""),
                 staff_note=fields.get("staff_note", ""),
                 template=fields.get("template"),
+                uses=fields.get("uses"),
+                unit=fields.get("unit", ""),
             )
             if gives and row.kind == response_items.ITEM
             else None
@@ -548,6 +657,8 @@ def item_out(
         influence_entry=entry_ref(db, item.response),
         influence_blocks=block_warnings(db, item),
         quest=quest_action_out(db, item),
+        # Worked out from the character's sheet, so only for those who decide it.
+        production=production_out(db, item) if gives else None,
         aim=aim_out(db, item) if running else None,
         countered_by=[pair_out(i) for i in targets.countered_by(db, item)] if running else [],
         keyword=place.label,
@@ -824,6 +935,33 @@ def record_quest_result(
         running=responses.is_running(db, user, troupe),
         gives=gives_equipment(db, user, troupe),
     )
+
+
+@router.post("/responses/{response_id}/production")
+def decide_production(
+    response_id: uuid.UUID, body: ProductionIn, db: DbSession, user: CurrentUser
+) -> WorkItemOut:
+    """Approve a Produce action, putting its items on the response to reach the
+    character with the results, or refuse it, making none. Only the character's home
+    troupe's storytellers and assistant storytellers, who give equipment."""
+    item, troupe = response_item(db, user, response_id)
+    if not production.on(troupe):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Downtime production is off in this troupe.")
+    if body.decision == "approved":
+        try:
+            production.approve(
+                db,
+                user,
+                item,
+                troupe,
+                production.Approval(body.count, body.uses, body.spoils_on, body.blood_of_id),
+            )
+        except EquipmentRefused as error:
+            raise refusal(error) from None
+    else:
+        production.refuse(db, user, item, troupe)
+    db.commit()
+    return given_out(db, user, item, troupe)
 
 
 # --- equipment given from a response (horatio.response_items) -------------------------------
