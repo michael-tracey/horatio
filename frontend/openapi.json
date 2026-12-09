@@ -15070,6 +15070,16 @@
           "troupe_name": {
             "title": "Troupe Name",
             "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -25798,6 +25808,49 @@
             "title": "Troupe Id",
             "type": "string"
           },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "venue_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VenueChoiceOut"
+            },
+            "title": "Venue Choices",
+            "type": "array"
+          },
+          "venue_location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue Location Id"
+          },
+          "venue_name": {
+            "default": "",
+            "title": "Venue Name",
+            "type": "string"
+          },
+          "venue_offers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VenueOfferOut"
+            },
+            "title": "Venue Offers",
+            "type": "array"
+          },
           "xp": {
             "$ref": "#/components/schemas/GameXp"
           },
@@ -25961,6 +26014,16 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -25977,6 +26040,86 @@
           "my_checked_in"
         ],
         "title": "GameRsvpsOut",
+        "type": "object"
+      },
+      "GameVenueOut": {
+        "properties": {
+          "elysium": {
+            "title": "Elysium",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prohibitions": {
+            "title": "Prohibitions",
+            "type": "string"
+          },
+          "qualities": {
+            "items": {
+              "$ref": "#/components/schemas/GameVenueQualityOut"
+            },
+            "title": "Qualities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "elysium",
+          "prohibitions",
+          "qualities"
+        ],
+        "title": "GameVenueOut",
+        "type": "object"
+      },
+      "GameVenueQualityOut": {
+        "description": "One of an Elysium's qualities, and what it does at a game held there.",
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remove_beast",
+                  "reminder",
+                  "status",
+                  "background"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text",
+          "page",
+          "effect"
+        ],
+        "title": "GameVenueQualityOut",
         "type": "object"
       },
       "GameXp": {
@@ -32379,6 +32522,12 @@
             ],
             "title": "Parent Id"
           },
+          "prohibitions": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Prohibitions",
+            "type": "string"
+          },
           "qualities": {
             "default": [],
             "items": {
@@ -32701,6 +32850,11 @@
               }
             ]
           },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
+          },
           "qualities": {
             "items": {
               "$ref": "#/components/schemas/HeldLocationQualityOut"
@@ -33005,6 +33159,12 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "prohibitions": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "default": [],
@@ -33334,6 +33494,11 @@
                 "type": "null"
               }
             ]
+          },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "items": {
@@ -42735,6 +42900,11 @@
             ],
             "title": "Sect"
           },
+          "soothed": {
+            "default": false,
+            "title": "Soothed",
+            "type": "boolean"
+          },
           "splat": {
             "default": "vampire",
             "title": "Splat",
@@ -42808,6 +42978,16 @@
             },
             "title": "Tabs",
             "type": "array"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameVenueOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vitae": {
             "anyOf": [
@@ -51829,6 +52009,11 @@
                 "type": "null"
               }
             ]
+          },
+          "prohibitions": {
+            "default": "",
+            "title": "Prohibitions",
+            "type": "string"
           },
           "qualities": {
             "items": {
@@ -64011,6 +64196,185 @@
         "title": "Venue",
         "type": "object"
       },
+      "VenueCandidateOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "given": {
+            "title": "Given",
+            "type": "boolean"
+          },
+          "held_back": {
+            "title": "Held Back",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "given",
+          "held_back"
+        ],
+        "title": "VenueCandidateOut",
+        "type": "object"
+      },
+      "VenueChoiceOut": {
+        "description": "One of the troupe's locations a game can be held at, for staff.",
+        "properties": {
+          "elysium": {
+            "title": "Elysium",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "elysium"
+        ],
+        "title": "VenueChoiceOut",
+        "type": "object"
+      },
+      "VenueGiveIn": {
+        "properties": {
+          "character_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Character Ids",
+            "type": "array"
+          },
+          "quality": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quality"
+        ],
+        "title": "VenueGiveIn",
+        "type": "object"
+      },
+      "VenueGivenOut": {
+        "properties": {
+          "given": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Given",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/VenueRefusedOut"
+            },
+            "title": "Refused",
+            "type": "array"
+          }
+        },
+        "required": [
+          "given",
+          "refused"
+        ],
+        "title": "VenueGivenOut",
+        "type": "object"
+      },
+      "VenueIn": {
+        "properties": {
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "venue_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Venue Name",
+            "type": "string"
+          }
+        },
+        "title": "VenueIn",
+        "type": "object"
+      },
+      "VenueOfferOut": {
+        "description": "An Elysium quality's gift to those at the game, for staff to confirm.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VenueCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "effect": {
+            "enum": [
+              "status",
+              "background"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "gives": {
+            "title": "Gives",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quality",
+          "text",
+          "page",
+          "effect",
+          "gives",
+          "candidates"
+        ],
+        "title": "VenueOfferOut",
+        "type": "object"
+      },
       "VenueOut": {
         "properties": {
           "access": {
@@ -64049,6 +64413,24 @@
           "access"
         ],
         "title": "VenueOut",
+        "type": "object"
+      },
+      "VenueRefusedOut": {
+        "properties": {
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_name",
+          "why"
+        ],
+        "title": "VenueRefusedOut",
         "type": "object"
       },
       "VesselIn": {
@@ -80047,6 +80429,50 @@
           }
         },
         "summary": "Reset Play",
+        "tags": [
+          "play"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/play/soothing": {
+      "post": {
+        "description": "At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1\np. 132). It is a tap in the game's log, whose Undo gives it back.",
+        "operationId": "soothe_api_characters__character_id__play_soothing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Soothe",
         "tags": [
           "play"
         ]
@@ -103942,6 +104368,134 @@
         "summary": "Answer",
         "tags": [
           "games"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/games/{game_id}/venue": {
+      "put": {
+        "description": "Where the game is held: one of the troupe's locations, a place named, or neither.",
+        "operationId": "set_venue_api_troupes__troupe_id__games__game_id__venue_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameNight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Venue",
+        "tags": [
+          "check-in"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/games/{game_id}/venue/give": {
+      "post": {
+        "description": "Give those chosen of the characters at the game what one of its Elysium's\nqualities gives: Traditional's Courteous, Old Boy's Club's Fame. Those already\ngiven it are skipped; any it can't go to are said, with why.",
+        "operationId": "give_venue_api_troupes__troupe_id__games__game_id__venue_give_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VenueGiveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VenueGivenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Venue",
+        "tags": [
+          "check-in"
         ]
       }
     },

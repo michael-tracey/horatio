@@ -534,7 +534,7 @@ _Avoid_: Long-term action, extended action, goal
 ### Locations
 
 **Location**:
-A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations. Staff can lock one, so no quest may target it.
+A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it.
 _Avoid_: Property, building, venue
 
 **Location Quality**:
@@ -556,6 +556,14 @@ _Avoid_: Owner (in names), holder
 **Haven (as a location)**:
 A character's Haven background placed on the troupe's list of locations, with its address and advantages, or a location staff mark as that character's Haven. It can't be targeted as a Stock Location can, and it doesn't count toward the control limit. Its player puts it on their home troupe's list and keeps its name, description, address, map link and advantages; staff keep the rest, and a location staff marked as a Haven is theirs alone to change. Before any troupe has accepted the character, its player can name it in Character Creation: it is kept with the character, and the first troupe to accept it puts it on its list.
 _Avoid_: Home, lair, base
+
+**Game Venue**:
+Where a scheduled game is held: one of its troupe's locations (not a Haven), or a place staff name, such as a hired hall, with no effects. Its troupe's members read it on the game, at check-in and on the Play View for the night: its name, whether it is an Elysium, its prohibitions and what its Elysium qualities do. An Elysium's qualities act on those there only as staff or players choose: a Soothing Elysium's Beast trait taken off once a game, Traditional's Courteous and Old Boy's Club's Fame given by staff at the end of the game. The troupe profile, which may be public, never names it; the profile's own venue is where the troupe usually plays.
+_Avoid_: Location (for the place named), game location
+
+**Prohibitions**:
+What an Elysium forbids under the domain's courtesies, such as weapons or hunting nearby, kept by staff on the location, one a line (Vol. II Issue 1, p. 130).
+_Avoid_: Elysium rules, bans (that is status)
 
 ### Quests
 

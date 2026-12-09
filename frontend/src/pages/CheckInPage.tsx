@@ -10,6 +10,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../co
 import { useDates } from "../dates";
 import { useAction } from "../hooks";
 import { checkInPath, statusQuestion, tidyCode } from "./troupe/checkin";
+import { VenueLine } from "./troupe/Venue";
 
 /**
  * Checking in at a game's door (issue #421): the page a door's QR code opens, or
@@ -116,10 +117,13 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
       </time>
     </p>
   );
+  // Where it is, with an Elysium's prohibitions to read before going in (#1379).
+  const venue = offer.venue && <VenueLine venue={offer.venue} />;
   if (offer.characters.length === 0)
     return (
       <div className="flex flex-col gap-3">
         {heading}
+        {venue}
         <EmptyState title={`You have no character in ${offer.troupe_name}.`}>Ask the storytellers at the door to check you in.</EmptyState>
       </div>
     );
@@ -133,6 +137,7 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
       }}
     >
       {heading}
+      {venue}
       <RadioList
         label="Who are you playing tonight?"
         labelClassName="mb-1 text-sm text-parchment"

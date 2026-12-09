@@ -16,4 +16,11 @@ describe("changedText", () => {
       "Resources 2 (+1 this month, Crafts; −2 overtaxed, until 2027-02-07, or 6 more games if that is later)",
     );
   });
+
+  it("says how long an Elysium's Fame lasts (#1379)", () => {
+    const club = { source: "elysium", delta: 1, starts_at: starts, ends_at: "2026-12-07T12:00:00Z", games_left: 2 };
+    expect(changedText({ trait: "Fame", rating: 1, now: 2, changes: [club] }, dates, new Date(starts))).toBe(
+      "Fame 2 (+1 from an Elysium, until 2026-12-07, or 2 more games if that is later)",
+    );
+  });
 });

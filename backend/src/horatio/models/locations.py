@@ -83,6 +83,9 @@ class Location(Record):
     # An Elysium: the year since which it has stood unviolated, which gives it its
     # Elysium qualities (p. 131). None for a location that is not one.
     elysium_since: Mapped[int | None]
+    # An Elysium's prohibitions under the domain's courtesies (p. 130), which players
+    # see on a game held here (#1379).
+    prohibitions: Mapped[str] = mapped_column(default="", server_default="")
     notes: Mapped[str] = mapped_column(default="", server_default="")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 

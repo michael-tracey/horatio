@@ -487,6 +487,8 @@ class LocationIn(BaseModel):
     haven_of_id: uuid.UUID | None = None
     haven_advantages: list[str] = []
     elysium_since: int | None = Field(default=None, ge=1, le=9999)
+    # An Elysium's prohibitions, which players see on a game held there (#1379).
+    prohibitions: str = Field(default="", max_length=3000)
     notes: str = Field(default="", max_length=10000)
     # The qualities Damaged switches off, as staff choose them (p. 127).
     damaged_off: list[str] = []
@@ -574,6 +576,7 @@ class LocationOut(BaseModel):
     elysium_since: int | None
     # How many Elysium qualities it has earned.
     elysium_qualities: int | None
+    prohibitions: str = ""
     notes: str
     subsidiaries: list[LocationSubsidiaryOut]
     # For the controller: why it doesn't count toward their control limit, if not.
@@ -679,6 +682,7 @@ def location_out(db: DbSession, rules: LocationRules, location: Location) -> Loc
             if location.elysium_since is not None
             else None
         ),
+        prohibitions=location.prohibitions,
         notes=location.notes,
         subsidiaries=[
             LocationSubsidiaryOut(

@@ -529,11 +529,15 @@ class BackgroundChange(Record):
     Performance in a downtime raise Resources or Fame by 1 until the troupe's next cycle
     opens (MET: VtM core pp. 93, 96); overtaxed Resources are 2 lower until six games
     and three months have passed, whichever is later, half that once three downtime
-    actions go on recovering (p. 103)."""
+    actions go on recovering (p. 103). An Old Boy's Club Elysium gives a dot of Fame
+    for two games or a month, whichever is longer (source "elysium", horatio.venues;
+    Vol. II Issue 1 p. 132)."""
 
     __tablename__ = "background_changes"
     __table_args__ = (
-        CheckConstraint("source in ('crafts', 'performance', 'overtaxed')", name="source"),
+        CheckConstraint(
+            "source in ('crafts', 'performance', 'overtaxed', 'elysium')", name="source"
+        ),
     )
 
     character_id: Mapped[uuid.UUID] = mapped_column(

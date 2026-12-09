@@ -371,6 +371,13 @@ class ScheduledGame(Record):
     xp_awarded: Mapped[int | None]
     xp_awarded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     xp_awarded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # Where it is held (horatio.venues, #1379): one of the troupe's locations, whose
+    # Elysium qualities act on those there; or a place named in `venue_name`, with no
+    # effects; or neither.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("locations.id", ondelete="SET NULL")
+    )
+    venue_name: Mapped[str] = mapped_column(default="", server_default="")
 
 
 class GameRsvp(Record):
@@ -416,6 +423,14 @@ class GameAttendance(Record):
     # (horatio.game_xp), which earns the chart's absentee XP. Only "attended" is having
     # been there (horatio.checkin.ATTENDED).
     kind: Mapped[str] = mapped_column(default="attended", server_default="attended")
+    # A Soothing Elysium's Beast trait taken off at this game (horatio.venues): the
+    # Play View tap that took it. Undoing the tap lets it be taken again.
+    soothing_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("play_events.id", ondelete="SET NULL")
+    )
+    # What the venue's Elysium qualities gave at the end of the game, staff
+    # confirming: {quality name: when}, such as Traditional's Courteous.
+    venue_given: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class GameXpAward(Record):
