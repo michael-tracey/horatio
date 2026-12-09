@@ -20567,6 +20567,16 @@ export interface components {
             breaks: string[];
             /** Cost */
             cost: number | null;
+            /**
+             * Into Debt
+             * @default false
+             */
+            into_debt: boolean;
+            /**
+             * Moots
+             * @default []
+             */
+            moots: components["schemas"]["MootOut"][];
             /** Needs Approval */
             needs_approval: boolean;
             /** Refused */
@@ -29595,6 +29605,25 @@ export interface components {
              * @default []
              */
             remembrances: components["schemas"]["RememberedOut"][];
+        };
+        /**
+         * MootOut
+         * @description A flaw on the sheet the line's trait makes moot (horatio.moot_flaws): it must be
+         *     bought off with it, into XP debt if need be.
+         */
+        MootOut: {
+            /** By */
+            by: string;
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            /** Rating */
+            rating: number;
         };
         /** Morality */
         Morality: {

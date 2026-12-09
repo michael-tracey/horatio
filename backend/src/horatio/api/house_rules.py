@@ -130,6 +130,7 @@ GROUP_OF_CATEGORY = {
     "disciplines": "Disciplines",
     "extra_in_clan_disciplines": "Disciplines",
     "elder_disciplines": "Disciplines",
+    "luminary_disciplines": "Disciplines",
     "techniques": "Techniques",
     "rituals": "Rituals",
     "sabbat_rituals": "Rituals",

@@ -743,7 +743,25 @@ def sheet_violations(db: Session, character: Character) -> list[Violation]:
     context = check_context(db, character, sheet)
     found = violations(rules_for(db, character).checks(), sheet, context)
     excepted = excepted_checks(db, character)
-    return [v for v in found if (v.subject.rating or 0) > excepted.get(v.key, -1)]
+    found = [v for v in found if (v.subject.rating or 0) > excepted.get(v.key, -1)]
+    if any(v.check.buy_off for v in found):
+        # A moot flaw whose buy-off is asked of the home troupe is settled while it
+        # waits (horatio.moot_flaws).
+        asked = buying_off(db, character)
+        found = [v for v in found if not (v.check.buy_off and v.key[1:] in asked)]
+    return found
+
+
+def buying_off(db: Session, character: Character) -> set[TraitKey]:
+    """The merits and flaws whose removal is asked of the home troupe, waiting."""
+    found: set[TraitKey] = set()
+    for _, purchase in pending_purchases(db, character, (ASKED_KIND,)):
+        if purchase.to_rating == 0:
+            definition = db.get(TraitDefinition, purchase.trait_definition_id)
+            category = db.get(TraitCategory, definition.category_id) if definition else None
+            if definition is not None and category is not None:
+                found.add((category.key, definition.name, purchase.detail))
+    return found
 
 
 def blocking(violation: Violation, character: Character) -> bool:
@@ -2528,13 +2546,21 @@ def set_trait(
     total = cost + sum(r.cost for r in repriced)
     balance = xp_balance(db, character)
     if total > 0 and balance < total:
-        from horatio import embrace, xp_debt  # imports this module
+        from horatio import embrace, moot_flaws, xp_debt  # imports this module
 
+        moot = (
+            moot_flaws.made_moot(db, character, (category.key, definition.name, detail))
+            if rating == 0 and category.buy_off_factor
+            else None
+        )
         # Dots an Embrace took, which the Storyteller let be bought back into debt.
         if embrace.buys_back_into_debt(
             db, character, category.key, definition.name, current_rating, rating
         ):
             because = because or "bought back after the Embrace, into XP debt"
+        # A flaw a purchase made moot is bought off at once, into debt if need be (p. 236).
+        elif moot is not None:
+            because = because or moot_flaws.into_debt(moot)
         else:
             raise conflict(xp_debt.short_of(balance, total, repriced=bool(repriced)))
 

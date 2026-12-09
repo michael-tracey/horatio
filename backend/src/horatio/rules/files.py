@@ -273,6 +273,15 @@ def load_checks(
                 f"{where}: check {raw['key']} names a step; it must be a category,"
                 " on a complete check"
             )
+        # A buy-off check names its flaw and the one trait that makes it moot
+        # (horatio.moot_flaws).
+        if raw.get("buy_off") and not (
+            raw.get("name") and set(raw.get("forbids") or {}) == {"has"} and not raw.get("requires")
+        ):
+            raise ValueError(
+                f"{where}: check {raw['key']} is a buy-off: it names its flaw and forbids"
+                " only `has` the trait that makes it moot"
+            )
         # Once creation is finished, a check refuses, waits for review, or notes.
         if raw.get("once_finished") not in (None, "refuse", "review", "note"):
             raise ValueError(
