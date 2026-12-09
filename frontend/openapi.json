@@ -50070,15 +50070,15 @@
           "sized": {
             "anyOf": [
               {
-                "type": "integer"
-              },
-              {
                 "enum": [
                   "rating",
                   "half_rating",
                   "twice_rating"
                 ],
                 "type": "string"
+              },
+              {
+                "type": "integer"
               },
               {
                 "type": "null"

@@ -132,14 +132,14 @@ class ResourceOut(BaseModel):
     regains: str
     # A kind's resource sized by the NPC's rating ("twice_rating"), its size then 0;
     # None for a fixed size, and always on a stat block, which has it worked out.
-    sized: Literal["rating", "half_rating", "twice_rating"] | int | None = None
+    sized: Amount | None = None
 
 
 class KindPoolOut(BaseModel):
     """A counter of a kind's own beside its resource (#1382)."""
 
     name: str
-    most: Literal["rating", "half_rating", "twice_rating"] | int
+    most: Amount
     # The specializations, any of which gives it; empty for none needed.
     needs: list[str]
     from_rating: int | None
@@ -308,14 +308,10 @@ def resource_out(resource: Resource) -> ResourceOut:
     )
 
 
-def amount_out(amount: Amount) -> Literal["rating", "half_rating", "twice_rating"] | int:
-    return amount
-
-
 def kind_pool_out(pool: KindPool) -> KindPoolOut:
     return KindPoolOut(
         name=pool.name,
-        most=amount_out(pool.most),
+        most=pool.most,
         needs=list(pool.needs),
         from_rating=pool.from_rating,
         per_turn=pool.per_turn,

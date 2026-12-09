@@ -35467,7 +35467,7 @@ export interface components {
             /** Size */
             size: number;
             /** Sized */
-            sized?: number | ("rating" | "half_rating" | "twice_rating") | null;
+            sized?: ("rating" | "half_rating" | "twice_rating") | number | null;
         };
         /** ResourcesIn */
         ResourcesIn: {

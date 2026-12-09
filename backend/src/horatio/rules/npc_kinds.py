@@ -36,7 +36,8 @@ MAX_DOTS = 5
 VOL2 = "Vol. 2"
 # How much of something a kind has, by its NPC rating: a number, or the rating, half
 # of it rounded up, or twice it (Vol. 2's True Faith and Mana, pp. 317-319).
-Amount = int | Literal["rating", "half_rating", "twice_rating"]
+# One alias for every use, so the API's schema has one order for it.
+Amount = Literal["rating", "half_rating", "twice_rating"] | int
 AMOUNTS = ("rating", "half_rating", "twice_rating")
 
 
