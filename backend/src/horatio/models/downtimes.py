@@ -529,21 +529,42 @@ class BackgroundChange(Record):
     Performance in a downtime raise Resources or Fame by 1 until the troupe's next cycle
     opens (MET: VtM core pp. 93, 96); overtaxed Resources are 2 lower until six games
     and three months have passed, whichever is later, half that once three downtime
-    actions go on recovering (p. 103)."""
+    actions go on recovering (p. 103). Staff lower any other background for a while
+    (#1373): a dot back every two games or a month, whichever is longer (p. 98), all
+    back on a date, or when staff say."""
 
     __tablename__ = "background_changes"
     __table_args__ = (
-        CheckConstraint("source in ('crafts', 'performance', 'overtaxed')", name="source"),
+        CheckConstraint(
+            "source in ('crafts', 'performance', 'overtaxed', 'lowered')", name="source"
+        ),
+        CheckConstraint(
+            "(source = 'lowered') = (recovery is not null)"
+            " and recovery in ('book', 'date', 'staff')",
+            name="recovery",
+        ),
     )
 
     character_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("characters.id", ondelete="CASCADE"), index=True
     )
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"))
-    # The background's name: "Resources" or "Fame".
+    # The background's name: "Resources", "Fame", or for one staff lower, any.
     trait: Mapped[str]
+    # Which of a background bought once each it is: the Retainer's or identity's name.
+    detail: Mapped[str] = mapped_column(default="", server_default="")
     delta: Mapped[int]
     source: Mapped[str]
+    # Lowered by staff: how the dots come back. "book", a dot every two games or a
+    # month, whichever is longer (p. 98); "date", all on `ends_at`; "staff", when
+    # staff say. None for the rest.
+    recovery: Mapped[str | None]
+    # Lowered by staff: why, and whether its player is shown why.
+    reason: Mapped[str] = mapped_column(default="", server_default="")
+    reason_shown: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Staff gave the dots back before their time.
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # The response staff applied it from; undoing it there removes it.
     response_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("responses.id", ondelete="CASCADE"), index=True

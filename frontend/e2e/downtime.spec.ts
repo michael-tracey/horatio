@@ -2446,6 +2446,89 @@ test("what the book gives and takes: Science's own action, Quick Hands, Quick Wo
   await expect(p.getByText("Resources 4 (+1 this month, Crafts)")).toBeVisible();
 });
 
+test("staff lower a background from a response: the player sees it on the sheet and in feeding, and staff give it back (#1373)", async ({ browser }) => {
+  const custodian = await person(browser, "dtlower-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dtlower-lead");
+  const player = await person(browser, "dtlower-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Scattered Flock ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+
+  // Ines, a Brujah with Herd 3.
+  const p = player.page;
+  const { id } = await send(p, "POST", "/api/characters", { splat: "vampire", name: "Ines" });
+  await send(p, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
+  const picks: Record<string, [string, number][]> = {
+    attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
+    focus_physicals: [["Strength", 1]],
+    focus_mentals: [["Wits", 1]],
+    focus_socials: [["Charisma", 1]],
+    skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]],
+    backgrounds: [["Herd", 3], ["Resources", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  };
+  for (const [category, list] of Object.entries(picks))
+    await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([name, rating]) => ({ name, rating })) });
+  await send(p, "POST", `/api/characters/${id}/creation/complete`);
+  const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  const now = Date.now();
+  const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Bad month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
+
+  await p.goto(`/characters/${id}/downtime`);
+  const actions = p.locator("section").filter({ has: p.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Narrative/ }).click();
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Pick a fight with the Anarchs at the docks");
+  await p.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // The lead answers it: the Anarchs scatter her Herd, 2 dots by the book's clock.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/responses`);
+  await l.getByRole("button", { name: "Effects on allowances and backgrounds…" }).click();
+  const effects = l.getByRole("region", { name: "Effects of Ines's action" });
+  await effects.getByLabel("Effect").selectOption("lowered");
+  await effects.getByLabel("On").selectOption({ label: "Ines" });
+  const form = effects.getByRole("form", { name: "Lower one of Ines's backgrounds" });
+  await form.getByLabel("Background").selectOption({ label: "Herd 3" });
+  await form.getByLabel("Dots lost").selectOption("2");
+  await form.getByRole("textbox", { name: "Why" }).fill("The Anarchs drove off her flock");
+  await form.getByRole("button", { name: "Lower" }).click();
+  await expect(effects.getByRole("button", { name: "Take back Ines's Herd −2, lowered: a dot back every two games or a month" })).toBeVisible();
+
+  // Her sheet says when a dot comes back, but not why; and she feeds as Herd 1.
+  await p.goto(`/characters/${id}`);
+  const card = p.getByText(/^Herd 1 \(−2 lowered, a dot back on .+, or after 2 more games if that is later\)$/);
+  await expect(card).toBeVisible();
+  await expect(p.getByText(/drove off her flock/)).toHaveCount(0);
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("button", { name: "Feed", exact: true }).click();
+  await expect(p.getByRole("dialog", { name: "Feed" }).getByRole("radio", { name: /Feed from your Herd: 5 minutes, \+1 Blood \(Herd 1\)/ })).toBeVisible();
+
+  // The lead sees why on her sheet, and gives it back early.
+  await l.goto(`/characters/${id}`);
+  const changed = l.locator("section").filter({ has: l.getByRole("heading", { name: "Backgrounds changed for now" }) });
+  await expect(l.getByText(/^Herd 1 \(−2 lowered, .+ — The Anarchs drove off her flock\)$/)).toBeVisible();
+  await expect(changed.getByText("Only staff see why.")).toBeVisible();
+  await changed.getByRole("button", { name: "Give Herd back now" }).click();
+  await expect(changed.getByText("None now.")).toBeVisible();
+  await p.goto(`/characters/${id}`);
+  await expect(card).toHaveCount(0);
+});
+
 type Person = Awaited<ReturnType<typeof person>>;
 
 /**

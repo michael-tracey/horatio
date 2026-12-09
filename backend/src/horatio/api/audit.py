@@ -79,6 +79,7 @@ GROUPS: dict[AuditGroup, tuple[str, tuple[str, ...]]] = {
             "embrace.",
             "bond.",
             "condition.",
+            "background.",
         ),
     ),
     AuditGroup.CREATION: ("Character creation", ("creation.",)),
