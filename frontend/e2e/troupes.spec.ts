@@ -3372,6 +3372,70 @@ test("staff hold a game at a Soothing Elysium; a player reads its prohibitions, 
   await expect(soothing).toBeDisabled();
 });
 
+test("staff warn of a game; a player whose line it touches is told, reads it and checks in, and staff see whose line it touches (#1380)", async ({ browser }) => {
+  const custodian = await person(browser, "warn-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "warn-lead");
+  const player = await person(browser, "warn-player");
+  const troupeName = `Hushed Court ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // A game in two hours: not on yet, but its check-in can open.
+  const start = new Date(Date.now() + 2 * 60 * 60_000);
+  const { id: gameId } = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, {
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 4 * 60 * 60_000).toISOString(),
+  });
+  // Pell visits the troupe; their player keeps a line.
+  const { id: pell } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Pell" });
+  await send(player.page, "POST", `/api/characters/${pell}/troupes`, { troupe_id: troupeId });
+  await send(player.page, "PUT", "/api/profile/lines-veils", { lines: ["giant spiders"], veils: [], shared: false });
+
+  // The lead warns of spiders from the game's page, where the troupe's lines are offered.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/games/${gameId}`);
+  await expect(l.getByRole("heading", { name: "Game night" })).toBeVisible();
+  await expect(l.getByRole("list", { name: "From the troupe's lines and veils" })).toContainText("giant spiders");
+  await l.getByLabel("Add a warning").fill("Spiders");
+  await l.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(l.getByRole("list", { name: "Tonight's content warnings" })).toContainText("Spiders");
+  await l.getByRole("button", { name: "Save the warnings" }).click();
+  await expect(l.getByText("Content warnings saved.")).toBeVisible();
+  await send(l, "PUT", `/api/troupes/${troupeId}/games/${gameId}/checkin`);
+
+  // The player is told, privately: the notice names neither the warning nor their line.
+  const p = player.page;
+  const bell = await (await p.request.get("/api/notifications", { headers })).json();
+  const told = bell.items.filter((i: { kind: string }) => i.kind === "game.content_warning_touches");
+  expect(told).toHaveLength(1);
+  expect(told[0].summary).not.toContain("spider");
+
+  // They read it on the game, with whom to tell, and at check-in.
+  await p.goto(`/troupes/${troupeId}`);
+  const game = p.getByRole("list", { name: "Games to come" }).getByRole("listitem").first();
+  const note = game.getByRole("note", { name: "Content warnings" });
+  await expect(note).toContainText("Spiders");
+  await expect(note).toContainText("tell warn-lead or any storyteller");
+  await game.getByRole("button", { name: "Check in" }).click();
+  const dialog = p.getByRole("dialog", { name: /^Check in: / });
+  await expect(dialog.getByRole("note", { name: "Content warnings" })).toContainText("Spiders");
+  await dialog.getByRole("button", { name: "Check in Pell" }).click();
+  await expect(p.getByRole("heading", { name: "Pell" })).toBeVisible();
+
+  // Staff see whose line tonight's warning touches, among those checked in.
+  await l.reload();
+  const touched = l.getByRole("region", { name: "Whose lines or veils they touch" });
+  await expect(touched).toContainText("warn-player");
+  await expect(touched).toContainText("(Pell)");
+  await expect(touched).toContainText("giant spiders");
+});
+
 test("with Retainer upkeep on, checking in starts the night with the upkeep as its own line in the log (#442)", async ({ browser }) => {
   const custodian = await person(browser, "tithe-custodian");
   makeCustodian(custodian.email);

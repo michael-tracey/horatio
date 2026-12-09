@@ -439,10 +439,15 @@ def test_what_matters_at_a_game_and_the_accounts_safety_come_through_quiet_hours
     assert (notice.due_at, notice.held_until) == (NIGHT, None)
     assert web_push.send_due(session, NIGHT) == 1
 
-    # The page names them: powers used in play and teaching to confirm. Word about the
-    # account's safety never comes by push, but would come through too.
+    # The page names them: powers used in play, teaching to confirm and a game's content
+    # warnings (#1380). Word about the account's safety never comes by push, but would
+    # come through too.
     shown = ok(person.client.get("/notification-settings"))
-    assert shown["quiet_exempt"] == ["Powers used in play", "Teaching to confirm"]
+    assert shown["quiet_exempt"] == [
+        "Powers used in play",
+        "Teaching to confirm",
+        "Content warnings",
+    ]
     assert web_push.exempt(notification_choices.BY_NAME["security"])
     assert not web_push.exempt(notification_choices.BY_NAME["bonds"])
 

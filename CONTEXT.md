@@ -573,6 +573,10 @@ _Avoid_: Location (for the place named), game location
 What an Elysium forbids under the domain's courtesies, such as weapons or hunting nearby, kept by staff on the location, one a line (Vol. II Issue 1, p. 130).
 _Avoid_: Elysium rules, bans (that is status)
 
+**Content Warning**:
+What a scheduled game may hold that could upset someone, put on the game by its running staff in a few words, as lines and veils are written (Vol. II Issue 1, pp. 148, 150). Its troupe's members read them on the game and at check-in, with a line saying they can step out of any scene and whom to tell. Staff see whose lines or veils they touch among those checked in. A new one is told before the game, privately, to each player whose line or veil it touches (the notice names neither), and once the game is on, to everyone checked in.
+_Avoid_: Trigger warning, content note (that is the troupe profile's)
+
 ### Quests
 
 **Quest**:

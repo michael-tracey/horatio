@@ -228,6 +228,7 @@ export type MissedGame = Schemas["MissedGame"];
 export type CheckInOffer = Schemas["CheckInOffer"];
 export type GameVenueOut = Schemas["GameVenueOut"];
 export type VenueOfferOut = Schemas["VenueOfferOut"];
+export type WarningTouchOut = Schemas["WarningTouchOut"];
 export type VenueGivenOut = Schemas["VenueGivenOut"];
 export type CheckInCharacter = Schemas["CheckInCharacter"];
 export type AbidingSourceOut = Schemas["AbidingSourceOut"];

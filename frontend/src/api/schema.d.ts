@@ -12457,6 +12457,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/games/{game_id}/content-warnings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Content Warnings
+         * @description The game's content warnings, as a whole. Those new to it are told: before the
+         *     game, privately, to each player whose line or veil one touches; once it is on,
+         *     to everyone checked in.
+         */
+        put: operations["set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/games/{game_id}/night": {
         parameters: {
             query?: never;
@@ -21917,6 +21939,11 @@ export interface components {
             /** Characters */
             characters: components["schemas"]["CheckInCharacter"][];
             /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
+            /**
              * Ends At
              * Format: date-time
              */
@@ -21931,6 +21958,11 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /**
+             * Tell
+             * @default
+             */
+            tell: string;
             /**
              * Troupe Id
              * Format: uuid
@@ -22606,6 +22638,11 @@ export interface components {
             test_mode: boolean;
             /** Unavailable */
             unavailable: string | null;
+        };
+        /** ContentWarningsIn */
+        ContentWarningsIn: {
+            /** Warnings */
+            warnings?: string[];
         };
         /** ContributionIn */
         ContributionIn: {
@@ -26195,6 +26232,11 @@ export interface components {
             ceiling?: number | null;
             checkin: components["schemas"]["CheckInState"];
             /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
+            /**
              * Ends At
              * Format: date-time
              */
@@ -26261,6 +26303,16 @@ export interface components {
              * @default []
              */
             venue_offers: components["schemas"]["VenueOfferOut"][];
+            /**
+             * Warning Suggestions
+             * @default []
+             */
+            warning_suggestions: string[];
+            /**
+             * Warnings Touch
+             * @default []
+             */
+            warnings_touch: components["schemas"]["WarningTouchOut"][];
             xp: components["schemas"]["GameXp"];
             /**
              * Xp Lines
@@ -26302,6 +26354,11 @@ export interface components {
             /** Coming */
             coming: number;
             /**
+             * Content Warnings
+             * @default []
+             */
+            content_warnings: string[];
+            /**
              * Ends At
              * Format: date-time
              */
@@ -26324,6 +26381,11 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            /**
+             * Tell
+             * @default
+             */
+            tell: string;
             venue?: components["schemas"]["GameVenueOut"] | null;
         };
         /** GameVenueOut */
@@ -41882,6 +41944,19 @@ export interface components {
             label: string;
             /** Link */
             link: string;
+        };
+        /**
+         * WarningTouchOut
+         * @description Someone checked in whose lines or veils the game's warnings touch.
+         */
+        WarningTouchOut: {
+            /** Characters */
+            characters: string[];
+            /** Lines */
+            lines: string[];
+            player: components["schemas"]["ProfilePerson"];
+            /** Veils */
+            veils: string[];
         };
         /**
          * WeaknessDerangement
@@ -66492,6 +66567,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameNight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_content_warnings_api_troupes__troupe_id__games__game_id__content_warnings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentWarningsIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -285,7 +285,7 @@ test("phone notifications: turned on on this device, which kinds come, and turne
 
   // Quiet hours (#1196): phone notifications wait, but for the kinds that matter at a game.
   const quiet = page.getByRole("region", { name: "Quiet hours" });
-  await expect(quiet.getByText(/Powers used in play and Teaching to confirm still come at once/)).toBeVisible();
+  await expect(quiet.getByText(/Powers used in play, Teaching to confirm and Content warnings still come at once/)).toBeVisible();
   await quiet.getByRole("switch", { name: "Quiet hours" }).click();
   await expect(page.getByText("Quiet hours: on. Saved.")).toBeVisible();
   const start = quiet.getByLabel("Quiet hours start");
