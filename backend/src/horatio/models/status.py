@@ -41,6 +41,9 @@ class HeldStatus(Record):
     game_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("play_games.id", ondelete="SET NULL")
     )
+    # A day it ends on, whatever the status's own duration: the Disgraced a breach of
+    # Elysium gives, for a year and a day or for months (horatio.elysium_breaches).
+    ends_on: Mapped[date | None] = mapped_column(Date)
 
 
 class StatusBanMark(Record):
@@ -84,3 +87,42 @@ class StatusSuppression(Record):
         ForeignKey("play_games.id", ondelete="SET NULL")
     )
     added_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ElysiumBreach(Record):
+    """A breach of Elysium (MET: VTM p. 386), recorded by the troupe's staff on the
+    location: the violator gains Disgraced for a year and a day, and the site is never
+    an Elysium again. A public breach left unpunished for 30 days disgraces the domain's
+    residents, for three months or six, once staff confirm it
+    (horatio.elysium_breaches)."""
+
+    __tablename__ = "elysium_breaches"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome in ('punished', 'residents_disgraced', 'residents_spared')", name="outcome"
+        ),
+    )
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    location_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("locations.id", ondelete="CASCADE"), index=True
+    )
+    # The violator: a character, its name kept as text, or a name alone.
+    violator_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL")
+    )
+    violator_name: Mapped[str] = mapped_column(default="", server_default="")
+    happened_on: Mapped[date] = mapped_column(Date)
+    # The Kindred public knows of it: the 30-day clock runs.
+    public: Mapped[bool] = mapped_column(default=False, server_default="false")
+    story: Mapped[str] = mapped_column(default="", server_default="")
+    # The violator's Disgraced, while it holds it.
+    held_status_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("held_statuses.id", ondelete="SET NULL")
+    )
+    # How the clock ended: the violator was punished; the residents were disgraced,
+    # for `residents_months`; or staff spared them. None while it runs.
+    outcome: Mapped[str | None]
+    closed_on: Mapped[date | None] = mapped_column(Date)
+    residents_months: Mapped[int | None]
+    recorded_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

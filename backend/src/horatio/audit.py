@@ -84,6 +84,10 @@ NOTICE: frozenset[str] = frozenset(
         "mail.gave_up",
         # A location's own log (horatio.locations.describe).
         "location.added",
+        "location.breach_punished",
+        "location.breach_spared",
+        "location.breach_unpunished",
+        "location.breached",
         "location.changed",
         "location.forfeit",
         "location.negative_removed",

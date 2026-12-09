@@ -1,4 +1,4 @@
-import type { LocationOut, LocationSuggestion } from "../../api/types";
+import type { BreachOut, LocationOut, LocationSuggestion } from "../../api/types";
 
 export type Kind = LocationOut["kind"];
 
@@ -126,4 +126,19 @@ export function suggestionLines(suggested: Suggestion[]): string {
 export function countText(location: Pick<LocationOut, "kind" | "quality_count" | "most_qualities">): string {
   if (location.kind === "haven") return "";
   return `${location.quality_count} of ${location.most_qualities} ${location.most_qualities === 1 ? "quality" : "qualities"}`;
+}
+
+/** A breach of Elysium in a line: "Breached on 3 Dec 2026 by Agnes, in public". */
+export function breachText(b: Pick<BreachOut, "happened_on" | "violator" | "violator_name" | "public">, day: (d: string) => string): string {
+  const who = b.violator?.name || b.violator_name || "someone unknown";
+  return `Breached on ${day(b.happened_on)} by ${who}${b.public ? ", in public" : ", unknown to the Kindred public"}.`;
+}
+
+/** How staff settled a public breach. */
+export function outcomeText(b: Pick<BreachOut, "outcome" | "closed_on" | "residents_months">, day: (d: string) => string): string {
+  const on = b.closed_on ? ` on ${day(b.closed_on)}` : "";
+  if (b.outcome === "punished") return `Punished${on}: the domain is spared.`;
+  if (b.outcome === "residents_disgraced") return `Unpunished: the residents gained Disgraced for ${b.residents_months} months${on}.`;
+  if (b.outcome === "residents_spared") return `Unpunished, and staff spared the residents${on}.`;
+  return "";
 }

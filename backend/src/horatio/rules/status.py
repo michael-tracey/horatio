@@ -178,6 +178,12 @@ class StatusBanData:
     outside: bool = False
     wording: str = ""
     presets: tuple[BanPresetData, ...] = ()
+    # A ban that lapses with time, judged by the character's sect dates (#1381):
+    # `since` "joined", within `years` of joining its sect; or "left", within `years`
+    # of leaving one of the `former` sects.
+    since: str = ""
+    years: int = 0
+    former: tuple[str, ...] = ()
 
     @property
     def mark_key(self) -> str:
@@ -420,6 +426,9 @@ def ban_from_dict(raw: Mapping[str, Any]) -> StatusBanData:
         key=raw.get("key", ""),
         label=raw.get("label", ""),
         outside=raw.get("outside", False),
+        since=raw.get("since", ""),
+        years=raw.get("years", 0),
+        former=tuple(raw.get("former", [])),
         presets=tuple(
             BanPresetData(name=p["name"], clans=tuple(p["clans"]), page=p.get("page"))
             for p in raw.get("presets", [])

@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from horatio import sect_status, sheets
+from horatio import sect_status, sheets, titles
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User
 from horatio.permissions import sees_home_court, visible_character
@@ -111,10 +111,49 @@ class BanOut(BaseModel):
     by_sheet: bool | None
     # `by_sheet` comes from the troupe's boon ledger, not the sheet (issue #692).
     from_ledger: bool
+    # `by_sheet` comes from the character's sect dates (#1381), and while it applies,
+    # the day it lapses on.
+    from_dates: bool = False
+    lapses_on: date | None = None
     # As staff marked it: True, it applies; False, exempt; None, as the sheet shows.
     marked: bool | None
     reason: str
     applies: bool
+
+
+class SectDatesOut(BaseModel):
+    """When the character joined its sect, and the sect it left before and when
+    (#1381): the bans that lapse with time are judged by them. None where nobody has
+    said."""
+
+    joined_on: date | None
+    former_sect: str | None
+    left_on: date | None
+
+
+class JurisdictionOut(BaseModel):
+    """When the PC last checked in at the troupe (MET: VTM p. 314): status is used only
+    on characters in the user's jurisdiction in the last 30 days."""
+
+    troupe_name: str
+    last_check_in: date | None
+    within: bool
+
+
+class HangingOut(BaseModel):
+    held_id: uuid.UUID
+    character_id: uuid.UUID
+    character_name: str
+    name: str
+    given_on: date
+
+
+class LostPatronageOut(BaseModel):
+    """The fleeting status hanging on this character as patron, though it no longer
+    upholds it (MET: VTM p. 312): `why`, "retired" or "no longer holds Prince"."""
+
+    why: str
+    hanging: list[HangingOut]
 
 
 class StatusOut(BaseModel):
@@ -158,6 +197,14 @@ class StatusOut(BaseModel):
     addable: list[StatusAbout]
     # What each status shown does, by name.
     about: dict[str, StatusAbout]
+    # Its sect dates (#1381); and for staff, the sects it could have left.
+    sect_dates: SectDatesOut | None = None
+    sects: list[str] = []
+    # Whether the home troupe counts it in its jurisdiction, for whoever gives or takes
+    # its status; None where the troupe checks nobody in, and for an NPC.
+    jurisdiction: JurisdictionOut | None = None
+    # For staff: the fleeting status hanging on it as patron that it no longer upholds.
+    lost_patronage: LostPatronageOut | None = None
 
 
 class PatronChoiceOut(BaseModel):
@@ -198,6 +245,13 @@ class SuppressIn(BaseModel):
 
 class StatusResolveIn(BaseModel):
     name: str
+    reason: str = Field(default="", max_length=1000)
+
+
+class SectDatesIn(BaseModel):
+    joined_on: date | None = None
+    former_sect: str | None = Field(default=None, max_length=200)
+    left_on: date | None = None
     reason: str = Field(default="", max_length=1000)
 
 
@@ -306,6 +360,7 @@ def status_out(db: DbSession, user: User, character: Character) -> StatusOut:
         if found.sect_data is not None
         else []
     )
+    staff = sect_status.staff_in(db, user, character, home)
     return StatusOut(
         sect=found.sect,
         accepted=found.accepted,
@@ -313,7 +368,7 @@ def status_out(db: DbSession, user: User, character: Character) -> StatusOut:
         troupe_name=home.name if home else None,
         setting=sect_status.setting_of(home),
         acting=acting if found.sect_data is not None else None,
-        staff=sect_status.staff_in(db, user, character, home),
+        staff=staff,
         derived=[derived_out(d, names) for d in found.derived],
         held=[
             HeldOut(
@@ -344,6 +399,8 @@ def status_out(db: DbSession, user: User, character: Character) -> StatusOut:
                 page=b.page,
                 by_sheet=b.by_sheet,
                 from_ledger=b.from_ledger,
+                from_dates=b.from_dates,
+                lapses_on=b.lapses_on,
                 marked=b.marked,
                 reason=b.reason,
                 applies=b.applies,
@@ -361,6 +418,44 @@ def status_out(db: DbSession, user: User, character: Character) -> StatusOut:
         lost=[derived_out(d, names) for d in found.lost],
         addable=addable,
         about={name: about(statuses[name]) for name in sorted(shown) if name in statuses},
+        sect_dates=SectDatesOut(
+            joined_on=character.sect_joined_on,
+            former_sect=character.former_sect,
+            left_on=character.former_sect_left_on,
+        )
+        if found.sect_data is not None and not found.outsider
+        else None,
+        sects=[n for n in titles.sect_names(db) if n != found.sect] if staff else [],
+        jurisdiction=jurisdiction_out(sect_status.jurisdiction(db, character, home))
+        if acting is not None and found.sect_data is not None
+        else None,
+        lost_patronage=lost_out(sect_status.lost_patronage(db, character)) if staff else None,
+    )
+
+
+def jurisdiction_out(found: sect_status.Jurisdiction | None) -> JurisdictionOut | None:
+    if found is None:
+        return None
+    return JurisdictionOut(
+        troupe_name=found.troupe_name, last_check_in=found.last_check_in, within=found.within
+    )
+
+
+def lost_out(found: sect_status.LostPatronage | None) -> LostPatronageOut | None:
+    if found is None:
+        return None
+    return LostPatronageOut(
+        why=found.why,
+        hanging=[
+            HangingOut(
+                held_id=h.held_id,
+                character_id=h.character_id,
+                character_name=h.character_name,
+                name=h.name,
+                given_on=h.given_on,
+            )
+            for h in found.hanging
+        ],
     )
 
 
@@ -502,3 +597,37 @@ def lift_suppression(
     sect_status.lift(db, user, character, suppression_id, body.reason)
     db.commit()
     return status_out(db, user, character)
+
+
+@router.put("/sect-dates")
+def set_sect_dates(
+    character_id: uuid.UUID, body: SectDatesIn, db: DbSession, user: CurrentUser
+) -> StatusOut:
+    """Staff record when the character joined its sect, and the sect it left before and
+    when, with a reason; the bans on having joined within the year and on a former sect
+    lapse by them (MET: VTM pp. 403, 484)."""
+    visible_character(db, user, character_id)
+    character = sheets.lock_character(db, character_id)
+    sect_status.set_sect_dates(
+        db,
+        user,
+        character,
+        joined_on=body.joined_on,
+        former_sect=body.former_sect,
+        left_on=body.left_on,
+        reason=body.reason,
+    )
+    db.commit()
+    return status_out(db, user, character)
+
+
+@router.post("/lost-patronage")
+def remove_lost_patronage(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> StatusOut:
+    """Staff confirm it: the fleeting status hanging on this character as patron, which
+    it no longer upholds as it retired or lost its title, goes (MET: VTM p. 312)."""
+    patron = visible_character(db, user, character_id)
+    if not sect_status.staff_in(db, user, patron, sect_status.home_troupe(db, patron)):
+        raise sheets.conflict("Only staff remove status a patron no longer upholds.")
+    sect_status.remove_lost_patronage(db, user, patron)
+    db.commit()
+    return status_out(db, user, patron)

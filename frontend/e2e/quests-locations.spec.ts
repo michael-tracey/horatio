@@ -664,6 +664,88 @@ test("the troupe's locations: a storyteller adds the Grove Arcade, is refused an
   await expect(owner.page.getByText(/Controls 1 of 5 locations/)).toHaveCount(0);
 });
 
+test("a breach of Elysium: the lead records one at the Opera House, its violator is Disgraced for a year and a day, it is never an Elysium again, and 30 days unpunished disgrace the residents (#1381)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "breach-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "breach-lead");
+  const owner = await person(browser, "breach-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Opera Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+
+  // Two Camarilla Brujah at home in the troupe: Hopper, who will frenzy, and Mireille.
+  const build = async (name: string) => {
+    const { id } = await send(owner.page, "POST", "/api/characters", { splat: "vampire", name });
+    await send(owner.page, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
+    await send(owner.page, "PUT", `/api/characters/${id}/traits`, { category: "sect", name: "Camarilla", rating: null });
+    const picks: Record<string, [string, number][]> = {
+      attributes: [["Physical", 7], ["Social", 5], ["Mental", 3]],
+      focus_physicals: [["Strength", 1]],
+      focus_mentals: [["Wits", 1]],
+      focus_socials: [["Charisma", 1]],
+      skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]],
+      backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+      disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+    };
+    for (const [category, list] of Object.entries(picks))
+      await send(owner.page, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating]) => ({ name: n, rating })) });
+    await send(owner.page, "POST", `/api/characters/${id}/creation/complete`);
+    const asked = await send(owner.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id as string;
+  };
+  const hopper = await build("Hopper Vane");
+  const mireille = await build("Mireille Dost");
+  const opera = await send(lead.page, "POST", `/api/troupes/${troupe.id}/locations`, { name: "The Fox Opera House", rating: 3, elysium_since: 2026, qualities: [{ name: "Soothing", detail: "" }] });
+
+  // The lead records the breach, 40 days ago and in public.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupe.id}/locations/${opera.id}`);
+  const breaches = l.locator("section").filter({ has: l.getByRole("heading", { name: "Breaches of Elysium" }) });
+  await expect(breaches.getByText(/^None\. A breach ends its Elysium for good/)).toBeVisible();
+  await breaches.getByRole("button", { name: "Record a breach" }).click();
+  const form = l.getByRole("form", { name: "Record a breach" });
+  await form.getByRole("combobox", { name: "Who breached it" }).fill("Hopper");
+  await l.getByRole("listbox", { name: "Characters" }).getByRole("option", { name: /Hopper Vane/ }).click();
+  await form.getByLabel("When").fill(new Date(Date.now() - 40 * 24 * 60 * 60_000).toISOString().slice(0, 10));
+  await form.getByRole("checkbox", { name: "The Kindred public knows of it" }).check();
+  await form.getByLabel("What happened (optional)").fill("Frenzied at the interval");
+  await l.screenshot(shots("breach-record"));
+  await form.getByRole("button", { name: "Record the breach" }).click();
+  await l.getByRole("dialog").getByRole("button", { name: "Record the breach" }).click();
+
+  // The site is no Elysium now, and never will be again.
+  const breach = breaches.getByRole("listitem");
+  await expect(breach).toContainText(/Breached on .* by Hopper Vane, in public\./);
+  await expect(l.getByText("Breached: never an Elysium again (MET: VTM p. 386)")).toBeVisible();
+  await expect(breaches.getByRole("button", { name: "Record a breach" })).toHaveCount(0);
+  const again = await l.request.patch(`/api/locations/${opera.id}`, { headers, data: { elysium_since: 2026 } });
+  expect(again.status()).toBe(422);
+  expect((await again.json()).detail).toMatch(/can never be an Elysium again/);
+
+  // Hopper holds Disgraced for a year and a day.
+  await l.goto(`/characters/${hopper}/status`);
+  const status = l.locator("section").filter({ has: l.getByRole("heading", { name: "Status", exact: true }) });
+  await expect(status.getByRole("listitem", { name: "Disgraced" })).toContainText("from Breach of Elysium at The Fox Opera House");
+
+  // 30 days have passed unpunished: the lead disgraces the domain's residents for three months.
+  await l.goto(`/troupes/${troupe.id}/locations/${opera.id}`);
+  await expect(breach).toContainText("30 days have passed with no punishment.");
+  await l.screenshot(shots("breach-unpunished"));
+  await breach.getByRole("button", { name: "Disgrace the residents: 3 months" }).click();
+  await l.getByRole("dialog").getByRole("button", { name: "Disgrace them for 3 months" }).click();
+  await expect(breach).toContainText(/Unpunished: the residents gained Disgraced for 3 months/);
+  await l.goto(`/characters/${mireille}/status`);
+  await expect(status.getByRole("listitem", { name: "Disgraced" })).toContainText("from Breach of Elysium at The Fox Opera House");
+});
+
 test("on a phone the Locations tab folds into blocks, nothing sideways with 20 long names; from lg up it is a table (#914)", async ({ browser }) => {
   const custodian = await person(browser, "lfold914-cust");
   makeCustodian(custodian.email);

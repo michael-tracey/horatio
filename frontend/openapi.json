@@ -5305,6 +5305,11 @@
             ],
             "title": "By Sheet"
           },
+          "from_dates": {
+            "default": false,
+            "title": "From Dates",
+            "type": "boolean"
+          },
           "from_ledger": {
             "title": "From Ledger",
             "type": "boolean"
@@ -5312,6 +5317,18 @@
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "lapses_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lapses On"
           },
           "level": {
             "title": "Level",
@@ -10986,6 +11003,180 @@
           "ok"
         ],
         "title": "BotOut",
+        "type": "object"
+      },
+      "BreachIn": {
+        "properties": {
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "public": {
+            "default": false,
+            "title": "Public",
+            "type": "boolean"
+          },
+          "story": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Story",
+            "type": "string"
+          },
+          "violator_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violator Id"
+          },
+          "violator_name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "happened_on"
+        ],
+        "title": "BreachIn",
+        "type": "object"
+      },
+      "BreachOut": {
+        "description": "A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches).",
+        "properties": {
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "happened_on": {
+            "format": "date",
+            "title": "Happened On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "punished",
+                  "residents_disgraced",
+                  "residents_spared"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "public": {
+            "title": "Public",
+            "type": "boolean"
+          },
+          "residents_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residents Months"
+          },
+          "run_out": {
+            "title": "Run Out",
+            "type": "boolean"
+          },
+          "story": {
+            "title": "Story",
+            "type": "string"
+          },
+          "violator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "violator_name": {
+            "title": "Violator Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "violator",
+          "violator_name",
+          "happened_on",
+          "public",
+          "story",
+          "deadline",
+          "run_out",
+          "outcome",
+          "closed_on",
+          "residents_months"
+        ],
+        "title": "BreachOut",
+        "type": "object"
+      },
+      "BreachUnpunishedIn": {
+        "properties": {
+          "months": {
+            "anyOf": [
+              {
+                "enum": [
+                  3,
+                  6
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          }
+        },
+        "required": [
+          "months"
+        ],
+        "title": "BreachUnpunishedIn",
         "type": "object"
       },
       "BreakIn": {
@@ -26872,6 +27063,42 @@
         "title": "HandleIn",
         "type": "object"
       },
+      "HangingOut": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "given_on": {
+            "format": "date",
+            "title": "Given On",
+            "type": "string"
+          },
+          "held_id": {
+            "format": "uuid",
+            "title": "Held Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "held_id",
+          "character_id",
+          "character_name",
+          "name",
+          "given_on"
+        ],
+        "title": "HangingOut",
+        "type": "object"
+      },
       "HarpyLedgerOut": {
         "description": "A ledger the character keeps as its troupe's Harpy (#688), or as one of its\nLesser Harpies (#689).",
         "properties": {
@@ -30736,6 +30963,38 @@
         "type": "object"
       },
       "JsonValue": {},
+      "JurisdictionOut": {
+        "description": "When the PC last checked in at the troupe (MET: VTM p. 314): status is used only\non characters in the user's jurisdiction in the last 30 days.",
+        "properties": {
+          "last_check_in": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Check In"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "within": {
+            "title": "Within",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "troupe_name",
+          "last_check_in",
+          "within"
+        ],
+        "title": "JurisdictionOut",
+        "type": "object"
+      },
       "JyhadCardOut": {
         "properties": {
           "can_write": {
@@ -32487,6 +32746,14 @@
           "address": {
             "title": "Address",
             "type": "string"
+          },
+          "breaches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
           },
           "control": {
             "enum": [
@@ -34415,6 +34682,28 @@
           "refund"
         ],
         "title": "LossOut",
+        "type": "object"
+      },
+      "LostPatronageOut": {
+        "description": "The fleeting status hanging on this character as patron, though it no longer\nupholds it (MET: VTM p. 312): `why`, \"retired\" or \"no longer holds Prince\".",
+        "properties": {
+          "hanging": {
+            "items": {
+              "$ref": "#/components/schemas/HangingOut"
+            },
+            "title": "Hanging",
+            "type": "array"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "hanging"
+        ],
+        "title": "LostPatronageOut",
         "type": "object"
       },
       "LostPicksOut": {
@@ -52360,6 +52649,101 @@
         "title": "SectCondition",
         "type": "object"
       },
+      "SectDatesIn": {
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "SectDatesIn",
+        "type": "object"
+      },
+      "SectDatesOut": {
+        "description": "When the character joined its sect, and the sect it left before and when\n(#1381): the bans that lapse with time are judged by them. None where nobody has\nsaid.",
+        "properties": {
+          "former_sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Former Sect"
+          },
+          "joined_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joined On"
+          },
+          "left_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left On"
+          }
+        },
+        "required": [
+          "joined_on",
+          "former_sect",
+          "left_on"
+        ],
+        "title": "SectDatesOut",
+        "type": "object"
+      },
       "SectStatusOut": {
         "properties": {
           "accepted": {
@@ -56877,6 +57261,16 @@
             "title": "Held",
             "type": "array"
           },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JurisdictionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lost": {
             "default": [],
             "items": {
@@ -56884,6 +57278,16 @@
             },
             "title": "Lost",
             "type": "array"
+          },
+          "lost_patronage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LostPatronageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "outsider_sect": {
             "anyOf": [
@@ -56917,6 +57321,24 @@
               }
             ],
             "title": "Sect"
+          },
+          "sect_dates": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SectDatesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Sects",
+            "type": "array"
           },
           "setting": {
             "title": "Setting",
@@ -82139,6 +82561,50 @@
         ]
       }
     },
+    "/api/characters/{character_id}/status/lost-patronage": {
+      "post": {
+        "description": "Staff confirm it: the fleeting status hanging on this character as patron, which\nit no longer upholds as it retired or lost its title, goes (MET: VTM p. 312).",
+        "operationId": "remove_lost_patronage_api_characters__character_id__status_lost_patronage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Lost Patronage",
+        "tags": [
+          "status"
+        ]
+      }
+    },
     "/api/characters/{character_id}/status/patrons": {
       "get": {
         "description": "Who can be picked as the patron of status given to the character: its home\ntroupe's PCs, and its NPCs holding a title there of the character's sect. Only for\nits player and its home troupe's staff: none for a troupe it visits (#1289).",
@@ -82236,6 +82702,60 @@
           }
         },
         "summary": "Resolve Status",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/status/sect-dates": {
+      "put": {
+        "description": "Staff record when the character joined its sect, and the sect it left before and\nwhen, with a reason; the bans on having joined within the year and on a former sect\nlapse by them (MET: VTM pp. 403, 484).",
+        "operationId": "set_sect_dates_api_characters__character_id__status_sect_dates_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectDatesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Sect Dates",
         "tags": [
           "status"
         ]
@@ -87482,6 +88002,178 @@
           }
         },
         "summary": "Change Location",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches": {
+      "post": {
+        "description": "Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for\na year and a day, and the site is never an Elysium again. A public breach starts\nthe domain's 30 days to punish it.",
+        "operationId": "record_breach_api_locations__location_id__breaches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedLocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Breach",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/punished": {
+      "post": {
+        "description": "Staff say the violator was punished as the breach deserved: the domain is spared.",
+        "operationId": "breach_punished_api_locations__location_id__breaches__breach_id__punished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Punished",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/breaches/{breach_id}/unpunished": {
+      "post": {
+        "description": "Once a public breach's 30 days run out unpunished: disgrace the domain's residents\nfor three months or six, or spare them.",
+        "operationId": "breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "breach_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Breach Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BreachUnpunishedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Breach Unpunished",
         "tags": [
           "locations"
         ]

@@ -557,6 +557,10 @@ _Avoid_: Owner (in names), holder
 A character's Haven background placed on the troupe's list of locations, with its address and advantages, or a location staff mark as that character's Haven. It can't be targeted as a Stock Location can, and it doesn't count toward the control limit. Its player puts it on their home troupe's list and keeps its name, description, address, map link and advantages; staff keep the rest, and a location staff marked as a Haven is theirs alone to change. Before any troupe has accepted the character, its player can name it in Character Creation: it is kept with the character, and the first troupe to accept it puts it on its list.
 _Avoid_: Home, lair, base
 
+**Breach of Elysium**:
+Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 386). The violator gains Disgraced for a year and a day, whatever their intent, and the site is never an Elysium again: it loses its Elysium qualities, and Horatio refuses to make it one. If the Kindred public knows and no punishment comes within 30 days, staff disgrace the troupe's PCs in play for three months, or six, or spare them; Horatio shows them the clock, and does nothing unasked.
+_Avoid_: Elysium violation (in names), incident
+
 ### Quests
 
 **Quest**:
