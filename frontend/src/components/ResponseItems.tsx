@@ -123,6 +123,8 @@ function GiveItem({
           grade: was.grade as Grade,
           qualities: was.qualities.map((q) => ({ name: q.name, detail: q.detail ?? "" })),
           effects: was.effects.map((e) => ({ ...e })),
+          uses: was.uses ?? null,
+          unit: (was.unit ?? "") as Draft["unit"],
         },
         template: was.template ?? null,
       }

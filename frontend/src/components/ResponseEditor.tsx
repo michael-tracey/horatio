@@ -10,6 +10,7 @@ import { questType } from "../pages/quests/quests";
 import { npcNote, STATUS_NAMES } from "../pages/troupe/responsesList";
 import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./InfluenceLookupTools";
 import { NamedLink } from "./NamedLink";
+import { ProductionDecision } from "./ProductionDecision";
 import { ResponseEffects } from "./ResponseEffects";
 import { ResponseItems } from "./ResponseItems";
 import { Badge, Button, ErrorText, Field, Input, Select, Textarea } from "./ui";
@@ -77,6 +78,7 @@ export function ResponseEditor({
       {item.keyword_details.length > 0 && <p className="text-sm text-mist">{item.keyword_details.join(" · ")}</p>}
       <p className="text-sm whitespace-pre-line">{item.answer}</p>
       {item.quest && <QuestAction item={item} quest={item.quest} troupeId={troupeId} link={canLog} />}
+      {item.production && <ProductionDecision item={item} production={item.production} />}
       {(item.aim || !!item.countered_by?.length) && <AimNote item={item} />}
       {item.influence_blocks.length > 0 && (
         <p className="text-sm text-gold" role="note">

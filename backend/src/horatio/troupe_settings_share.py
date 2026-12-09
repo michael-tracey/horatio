@@ -843,6 +843,13 @@ SETTINGS: dict[str, Setting] = {
         Setting("player_nominations", "downtimes", "Player Nominations", bool, on_off),
         Setting("remembrances", "downtimes", "Remembrances", bool, on_off),
         Setting(
+            "downtime_production",
+            "downtimes",
+            "Characters produce items in downtime",
+            bool,
+            on_off,
+        ),
+        Setting(
             "feeding",
             "feeding",
             "Feeding",
@@ -2558,6 +2565,7 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             "boon_harpy_sees_talons",
             "player_nominations",
             "remembrances",
+            "downtime_production",
             "assamite_name",
             "rare_disciplines_two_actions",
             "npcs_choose_from_lists",

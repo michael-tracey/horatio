@@ -145,6 +145,9 @@ class TroupeOut(BaseModel):
     quest_requests_per_cycle: int
     # Its staff can give items that expire (horatio.item_expiry).
     items_expire: bool = False
+    # Downtime production (horatio.production): characters make items in downtime
+    # through a Produce action, which staff approve.
+    downtime_production: bool = False
     # The Play View's tabs its players don't see (horatio.play_tabs); with all of
     # them off, it doesn't use the Play View.
     play_tabs_off: list[play_tabs.PlayTab] = []
@@ -473,6 +476,7 @@ def one_out(
         quests_enabled=troupe.quests_enabled,
         quest_requests_per_cycle=troupe.quest_requests_per_cycle,
         items_expire=troupe.items_expire,
+        downtime_production=troupe.downtime_production,
         play_tabs_off=play_tabs.tabs_off(troupe.play_tabs_off),
         backstory_required=troupe.backstory_required,
         player_nominations=troupe.player_nominations,

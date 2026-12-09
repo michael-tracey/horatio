@@ -35,6 +35,9 @@ class EquipmentItem(Record):
             " or (expiry_kind = 'cycle' and expires_cycle_id is not null)",
             name="expiry",
         ),
+        # Uses left (#1374): None for an item that isn't used up.
+        CheckConstraint("uses_left is null or uses_left >= 0", name="uses_left"),
+        CheckConstraint("uses_unit in ('', 'use', 'dose', 'point', 'item')", name="uses_unit"),
     )
 
     # Who holds it; once taken back or discarded, who last held it.
@@ -82,6 +85,21 @@ class EquipmentItem(Record):
     expiry_note: Mapped[str] = mapped_column(default="", server_default="")
     # When its holder was warned it is about to expire; None until then.
     expiry_warned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Uses left (#1374): a vial's doses, a Hand of Glory's uses, a Blood of's points;
+    # None for an item that isn't used up. At 0 it is used up, and still held. Its
+    # holder takes one off at a game (the Play View's Use), or staff set it.
+    uses_left: Mapped[int | None]
+    # What a use is called: "use", "dose", "point" or "item"; "" with no uses.
+    uses_unit: Mapped[str] = mapped_column(default="", server_default="")
+    # The recipe that made it in downtime (horatio.production): the most of it a
+    # character keeps counts those made by the same recipe.
+    recipe: Mapped[str | None]
+    # Blood of a character (horatio.production): whose it is, and their name, kept
+    # if they are deleted.
+    blood_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL")
+    )
+    blood_of_name: Mapped[str] = mapped_column(default="", server_default="")
 
 
 class EquipmentEvent(Record):

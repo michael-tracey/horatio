@@ -506,6 +506,10 @@ Publishing, editing a published announcement, pinning and unpinning, unpublishin
 
 > **If your troupe uses this:** with **Items that expire** switched on in the Features list of Settings, you can give an item an expiry: on a day, after a number of the holder's games, or at the end of the downtime cycle. A player character's games are the ones it checks in to; an NPC never checks in, so its games are the troupe's. An expired item is taken back, and its history kept.
 
+An item can have **uses left**: a vial's doses, a Hand of Glory's five uses, a point of kept blood. Set them in the item editor, or leave them blank for an item that isn't used up. At a game its holder taps **Use one** on the Play View's Equipment tab, with Undo; at none left it shows as used up and stays held.
+
+> **If your troupe uses this:** with **Characters produce items in downtime** switched on in the Features list, the downtime form has a **Produce** action for a character whose powers, rituals or skills make things: a Sanguine Harvest, vials of Abyssal Ichor, a Dark Vessel's wraith, a Hand of Glory, Milk of Set, Oubliette and Mnemosyne crystals, and blood kept with Medicine. It spends a general action. On the response you see what the book makes of it for that character: how many items, each one's uses, when they spoil, and the most the character can keep. **Approve** (change the numbers first if you need to) puts the items on the response, to arrive with the results; **Refuse** makes none. Where the book says the oldest goes past the most kept, it does, with the reason in its history; where it names a most and no more, approving past it is refused. Spoil dates are the items' expiry, so they count while Items that expire is on. Blood kept says whose it is; **Who holds whose blood** on the Equipment tab lists it.
+
 ## Locations and quests
 
 ### Locations
@@ -585,7 +589,7 @@ Every settings card saves the same way, here and in a feature's own settings. Sw
 
 ### Features
 
-The **Features** list, the first part, has a row for each optional feature: Who's Who, News and announcements, the Play View, Boons, Blood bonds, Player Nominations, Remembrances, the court over time and the chronicle for players, Quests, Feeding, Golconda and Enlightened, and Items that expire. Each row says whether it's on, what it adds and which tabs appear with it, with **Open** to go to its tab once it's on, and **Settings** for the rest of its settings where it has more.
+The **Features** list, the first part, has a row for each optional feature: Who's Who, News and announcements, the Play View, Boons, Blood bonds, Player Nominations, Remembrances, the court over time and the chronicle for players, Quests, Feeding, Golconda and Enlightened, Items that expire, and Characters produce items in downtime. Each row says whether it's on, what it adds and which tabs appear with it, with **Open** to go to its tab once it's on, and **Settings** for the rest of its settings where it has more.
 
 Storytellers switch a feature on or off with the switch at the start of its row. This is the one place each is switched. A feature switched off has no tab, and what was recorded with it is kept for when it's on again. Blood bonds switched on here are kept by staff; choose another way under its **Settings**. Feeding switched on here is feeding as the book has it, with its Vol. 2 options as they were. Who's Who and News are always on, and the Play View is switched tab by tab, so their switches are greyed out, held as they are. Assistant storytellers see the list without the switches.
 
@@ -594,6 +598,7 @@ Storytellers switch a feature on or off with the switch at the start of its row.
 - **The court over time** and **the chronicle**, for players: staff always see them; switched on, players see who held each title and when, and the chronicle's public events, never Embraces, diablerie or status.
 - **Golconda and Enlightened**: a house option for a sect that recognises the pursuit of Golconda, so Golconda Seekers hold the innate status Enlightened (Vol. 2, p. 267).
 - **Items that expire**: let staff give items with an expiry (see [Equipment](#equipment)).
+- **Characters produce items in downtime**: a Produce action on the downtime form, which you approve (see [Equipment](#equipment)). Switched off, it leaves the form and the responses; items made stay as they are.
 
 ![Settings › Features, as a new troupe has them: Who's Who, News, the Play View and Feeding on, the rest off.](images/running-a-troupe/troupe-features.png)
 

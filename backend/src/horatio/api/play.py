@@ -625,6 +625,8 @@ class TapIn(BaseModel):
                 raise ValueError("A change names what changed and by how much.")
             if self.tracker.startswith(equipment.ITEM) and self.amount != -1:
                 raise ValueError("An item is given or discarded once.")
+            if self.tracker.startswith(equipment.USE) and self.amount != -1:
+                raise ValueError("An item's uses are used one at a time.")
             if play.marked(self.tracker) and self.damage is None:
                 raise ValueError("Health changes say whether the damage is normal or aggravated.")
         if self.kind == "note" and not self.note.strip():

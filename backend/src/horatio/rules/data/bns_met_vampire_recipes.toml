@@ -1,0 +1,164 @@
+# Recipes for the Produce action (horatio.production, #1374): what a character makes
+# in downtime, then counts and uses up at games. horatio.rules.recipes reads it.
+#
+# A Produce action spends one downtime action, whatever the recipe. Where the book
+# says what one action gives (Sanguine Harvest, Abyssal Ichor, a Dark Vessel's wraith),
+# `count` is that; where it names no downtime cost, one action makes one.
+#
+# Each [[recipes]]:
+#   key          the recipe, kept on the items it makes
+#   name         the item made
+#   book, page   where the book has it
+#   needs        what the character must hold: { category, name } (a trait on its sheet),
+#                { discipline, level } (a dot of a path or discipline), or
+#                { skill } (a skill, at least one dot)
+#   count        items one action makes: a number, or { base, skill, detail }: base plus
+#                the character's dots in the skill (with that detail, as Science: Botany)
+#   uses, unit   each item's uses, and what one is called ("use", "dose", "point",
+#                "item"); none for an item that isn't used up
+#   choices      a recipe whose items differ by what the character chooses: each
+#                { key, name, uses, unit }, in place of the recipe's own
+#   focus        { <attribute focus> = n }: n more uses on each item with that focus
+#   cap          the most of these a character keeps: { most } (a number), { discipline }
+#                (its dots, doubled with `focus`, up to `most`), or { skill } (its dots)
+#   oldest_lost  past the cap, the oldest is lost; else no more can be made
+#   life_months  it spoils this many months after it is made; or
+#   life_skill   a month for each dot the maker has in this skill
+#   blood        it is Blood of a character, whom staff name; its uses are points
+#   description  what the item card says, in our own words
+
+[[recipes]]
+key = "sanguine_harvest"
+name = "Sanguine Harvest"
+book = "Vol. 2"
+page = "149-150"
+needs = { discipline = "Thaumaturgy: Green Path", level = 1 }
+count = { base = 1, skill = "Science", detail = "Botany" }
+focus = { Intelligence = 2 }
+life_months = 1
+description = "Harvested from a ghouled plant. Consuming or using one takes a standard action. It cannot be kept past a month, links to no one, and makes no blood bond or ghoul."
+
+  [[recipes.choices]]
+  key = "aesthetic"
+  name = "Aesthetic"
+  uses = 5
+  unit = "item"
+
+  [[recipes.choices]]
+  key = "blood_sack"
+  name = "Blood Sack"
+  uses = 3
+  unit = "item"
+
+  [[recipes.choices]]
+  key = "bountiful"
+  name = "Bountiful"
+  uses = 7
+  unit = "item"
+
+  [[recipes.choices]]
+  key = "hallucinogenic"
+  name = "Hallucinogenic"
+  uses = 3
+  unit = "item"
+
+  [[recipes.choices]]
+  key = "knock_out"
+  name = "Knock Out"
+  uses = 3
+  unit = "item"
+
+  [[recipes.choices]]
+  key = "restorative"
+  name = "Restorative"
+  uses = 1
+  unit = "use"
+
+  [[recipes.choices]]
+  key = "toxin"
+  name = "Toxin"
+  uses = 3
+  unit = "dose"
+
+[[recipes]]
+key = "abyssal_ichor"
+name = "Abyssal Ichor"
+book = "Vol. 2"
+page = "100"
+needs = { category = "rituals", name = "Abyssal: Abyssal Ichor" }
+count = 5
+uses = 3
+unit = "dose"
+description = "A vial of ichor: ink only the supernatural can read (a month's writing), an oil that makes an item Nondescript, or a tasteless poison of Virility 20, 3 doses."
+
+[[recipes]]
+key = "dark_vessel"
+name = "Dark Vessel"
+book = "Vol. 2"
+page = "128"
+needs = { discipline = "Necromancy: Path of Soul Bonding", level = 1 }
+count = 1
+cap = { discipline = "Necromancy: Path of Soul Bonding", focus = "Manipulation", most = 10 }
+oldest_lost = true
+description = "A wraith, a 2-point Stock NPC, bound in a breakable trinket. Past the most you keep, the oldest vessel's wraith goes free."
+
+[[recipes]]
+key = "hand_of_glory"
+name = "Hand of Glory"
+book = "Vol. 2"
+page = "144"
+needs = { category = "rituals", name = "Necromancy: Hand of Glory" }
+count = 1
+uses = 5
+unit = "use"
+description = "Lit, it puts the mortals in a building to sleep for an hour. Anyone may light it. It needs a point of its maker's Blood each month to keep its magic."
+
+[[recipes]]
+key = "milk_of_set"
+name = "Milk of Set"
+book = "Vol. 2"
+page = "165"
+needs = { category = "rituals", name = "Thaumaturgy: Milk of Set (Setite)" }
+count = 1
+uses = 1
+unit = "use"
+cap = { most = 3 }
+oldest_lost = true
+description = "A batch of salve: smeared on an object, it makes it malfunction for a day, as the Storyteller decides. A fourth batch makes the oldest inert."
+
+[[recipes]]
+key = "oubliette"
+name = "Oubliette crystal"
+book = "Vol. 2"
+page = "115"
+needs = { category = "rituals", name = "Abyssal: Oubliette" }
+count = 1
+uses = 1
+unit = "use"
+cap = { skill = "Occult" }
+description = "A crystal soaked in shadow and Blood that takes in a torpid or unconscious body inside a Shroud of Night. Each crystal holds one body, once."
+
+[[recipes]]
+key = "mnemosyne_crystal"
+name = "Mnemosyne Crystal"
+book = "Vol. 2"
+page = "168"
+needs = { category = "rituals", name = "Thaumaturgy: Mnemosyne Crystal (Tremere)" }
+count = 1
+uses = 1
+unit = "use"
+cap = { skill = "Occult" }
+oldest_lost = true
+description = "A quartz crystal that holds the memories Forgetful Mind takes. Breaking it gives them back. Past the most you keep, the oldest breaks."
+
+[[recipes]]
+key = "preserved_blood"
+name = "Blood"
+book = "MET: VTM"
+page = "96"
+needs = { skill = "Medicine" }
+count = 1
+unit = "point"
+life_skill = "Medicine"
+blood = true
+description = "Blood kept fresh with the proper equipment, a vampire's included: a month for each dot of the keeper's Medicine."

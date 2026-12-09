@@ -579,6 +579,14 @@ _Avoid_: Stage, step, round
 The downtime form's question, added to new forms while the troupe runs quests, in which a character names one quest it can take part in; submitting it joins the party. It spends an action of the kind the troupe chooses, general unless it chooses another. Staff record the scenario's result on the quest once, and it is the response to every member's Quest action on that scenario, sent with the cycle's delivery. For a Complex or Epic quest, a party member with no Quest action that cycle shows to staff as not having spent the action the scenario needs (Vol. II Issue 1, p. 102).
 _Avoid_: Quest question, quest slot
 
+**Produce Action**:
+The downtime form's question, while the troupe has downtime production, in which a character makes something its powers, rituals or skills let it make (a recipe: a Sanguine Harvest, vials of Abyssal Ichor, kept blood). It spends a general action and shows only to a character that can make something. Staff approve it on the response, with the book's yield, uses, spoil date and cap worked out, and the items arrive with the results; or refuse it, and none are made.
+_Avoid_: Crafting action, production question
+
+**Uses Left**:
+What an item has left to use at games: a vial's doses, a Hand of Glory's uses, kept blood's points. Its holder takes one off with Use on the Play View; at none it is used up, and still held.
+_Avoid_: Item charges, ammo
+
 **Downtime Only**:
 A quest whose results are recorded only through Quest actions in a downtime, never at a game.
 _Avoid_: Downtime quest
