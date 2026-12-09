@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addsRetainers, backText, givingMerits, growthText, neglectText, placeRetainers, retainerName, retainerSource, sectionLabel } from "./retainers";
+import { addsRetainers, backText, benefitPoints, benefitsLeft, benefitsOf, benefitsOverText, followersText, givingMerits, growthText, neglectText, placeRetainers, retainerName, retainerSource, sectionLabel } from "./retainers";
 
 describe("a Retainer in a list", () => {
   it("is named, or says it has no name yet", () => {
@@ -85,5 +85,35 @@ describe("a Retainer under the house rules for upkeep and growth (#442)", () => 
     expect(growthText({ banked_xp: 8, npc_xp: null, npc_name: null })).toBe("8 XP banked");
     expect(growthText({ banked_xp: 4, npc_xp: 6, npc_name: "Marta" })).toBe("4 XP banked · Marta has 6 XP to spend");
     expect(growthText({ banked_xp: 0, npc_xp: 0, npc_name: null })).toBe("Its NPC has 0 XP to spend");
+  });
+});
+
+describe("animal Retainers' benefits (#1383)", () => {
+  const catalogue = [
+    { name: "Fleet", points: 1 },
+    { name: "Climbing", points: 2 },
+    { name: "Intelligent", points: 3 },
+  ];
+
+  it("counts their points and offers only those that still fit", () => {
+    expect(benefitPoints(["Fleet", "Climbing"], catalogue)).toBe(3);
+    expect(benefitsLeft(["Fleet"], 3, catalogue).map((b) => b.name)).toEqual(["Climbing"]);
+    expect(benefitsLeft([], 2, catalogue).map((b) => b.name)).toEqual(["Fleet", "Climbing"]);
+  });
+
+  const benefit = (name: string, in_effect = true) => ({ name, points: 1, page: 114, summary: "", in_effect });
+
+  it("lists those counting, and says what to do once its dots fall below them", () => {
+    const r = { dots: 2, benefit_points: 3, benefits_over: 1, benefits: [benefit("Fleet"), benefit("Climbing", false)] };
+    expect(benefitsOf(r)).toBe("Fleet");
+    expect(benefitsOverText(r)).toBe("Its benefits cost 3 points, more than its 2 dots: edit it to choose which go. Until then Climbing doesn't count.");
+    expect(benefitsOverText({ ...r, benefits_over: 0 })).toBeNull();
+  });
+
+  it("says how many followers are here, and when the next arrives", () => {
+    const date = (iso: string) => iso;
+    expect(followersText({ followers: { most: 2, here: 1, next_on: "2027-02-01" } }, date)).toBe("Followers: 1 of 2. Another arrives on 2027-02-01, one a month.");
+    expect(followersText({ followers: { most: 2, here: 2, next_on: null } }, date)).toBe("Followers: 2 of 2.");
+    expect(followersText({ followers: null }, date)).toBeNull();
   });
 });

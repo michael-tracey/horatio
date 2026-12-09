@@ -1050,6 +1050,10 @@ MESSAGES: dict[str, str] = {
     "retainer.restored": "{actor} marked {name}, one of {character}'s Retainers, as serving again.",
     "retainer.linked": "{actor} linked {name}, one of {character}'s Retainers, to an NPC.",
     "retainer.unlinked": "{actor} unlinked {name}, one of {character}'s Retainers, from its NPC.",
+    "retainer.follower_lost": "{actor} marked one of the followers of {name}, one of"
+    " {character}'s Retainers, as lost: {here} of {most} left.",
+    "retainer.follower_back": "{actor} marked one of the followers of {name}, one of"
+    " {character}'s Retainers, as back: {here} of {most}.",
     "retainer.npc_given": "{name}, one of {character}'s Retainers, is no longer linked to the"
     " NPC {npc}: {actor} gave it to @{to_handle}.",
     "retainer.neglected": "{name}, one of {character}'s Retainers, is neglected: its {cost}"

@@ -643,8 +643,9 @@ def all_rule_set_files() -> Iterable[Path]:
     """Rule set files; `*_traits.toml`, `*_status.toml`, `*_checks.toml`,
     `*_grants.toml` and `*_equipment.toml` are parts they include, `*_powers.toml` is
     horatio.reference's quick notes, `*_npc_kinds.toml` is horatio.rules.npc_kinds'
-    NPC kinds, `*_locations.toml` is horatio.rules.locations' catalogue, and
-    `*_setting.toml` is horatio.setting_style's sample themes and moods."""
+    NPC kinds, `*_locations.toml` is horatio.rules.locations' catalogue,
+    `*_setting.toml` is horatio.setting_style's sample themes and moods, and
+    `*_animal_benefits.toml` is horatio.rules.animal_benefits' animal Retainer benefits."""
     parts = (
         "_traits.toml",
         "_status.toml",
@@ -655,5 +656,6 @@ def all_rule_set_files() -> Iterable[Path]:
         "_npc_kinds.toml",
         "_locations.toml",
         "_setting.toml",
+        "_animal_benefits.toml",
     )
     return sorted(p for p in DATA_DIR.glob("*.toml") if not p.name.endswith(parts))

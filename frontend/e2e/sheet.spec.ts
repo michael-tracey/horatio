@@ -1178,3 +1178,47 @@ test("a player says who each Retainer bought is, each under its own row, and a s
   await expect(pikeBlock.getByRole("button", { name: "Spend Pike: health" })).toBeDisabled();
   await expect(p.getByRole("article", { name: "Retainer: Marta, the driver" }).getByRole("button", { name: "Spend Marta, the driver: health" })).toBeEnabled();
 });
+
+test("a player gives an animal Retainer benefits up to its dots, and sees them on its card (#1383)", async ({ browser }) => {
+  const owner = await person(browser, "ret-animal");
+  const p = owner.page;
+  const send = async (method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await p.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  // Rex, a three-dot Retainer bought in creation.
+  const { id } = await send("POST", "/api/characters", { splat: "vampire", name: "Hannelore" });
+  await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
+  const picks: Record<string, [string, number, string?][]> = {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Retainers", 3, "Rex"], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  };
+  for (const [category, list] of Object.entries(picks))
+    await send("PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: list.map(([n, rating, detail]) => ({ name: n, rating, detail: detail ?? "" })) });
+  await send("POST", `/api/characters/${id}/creation/complete`);
+
+  // Rex is an animal: Fleet (1) and Climbing (2) spend his three dots, so nothing more is offered.
+  await p.goto(`/characters/${id}`);
+  const rex = p.getByLabel("Retainer: Rex", { exact: true });
+  await rex.getByRole("button", { name: "Edit Rex" }).click();
+  await rex.getByLabel("Rex is an animal").check();
+  await rex.getByLabel("Add a benefit for Rex").selectOption("Fleet");
+  await rex.getByLabel("Add a benefit for Rex").selectOption("Climbing");
+  await expect(rex.getByText("Animal benefits, 3 of 3 points:")).toBeVisible();
+  await expect(rex.getByLabel("Add a benefit for Rex")).toHaveCount(0);
+  await expect(rex.getByText(/walks upside-down on a ceiling/)).toBeVisible();
+  await rex.getByRole("button", { name: "Save Retainer" }).click();
+  await expect(rex.getByRole("form", { name: "Editing Rex" })).toHaveCount(0);
+  await expect(rex.getByRole("listitem")).toContainText("animal · Fleet, Climbing");
+
+  // On the Play View, his card lists what each does.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  const card = p.getByRole("article", { name: "Retainer: Rex" });
+  const benefits = card.getByRole("list", { name: "Rex's benefits" });
+  await expect(benefits.getByRole("listitem")).toHaveCount(2);
+  await expect(benefits.getByRole("listitem").filter({ hasText: "Fleet" })).toContainText("nine steps a round");
+  await expect(benefits.getByRole("listitem").filter({ hasText: "Climbing" })).toContainText("Sticks to solid surfaces");
+});
