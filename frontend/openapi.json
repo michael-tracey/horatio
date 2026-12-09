@@ -24889,6 +24889,11 @@
             "title": "Holding",
             "type": "boolean"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "round": {
             "title": "Round",
             "type": "integer"
@@ -24903,6 +24908,7 @@
           }
         },
         "required": [
+          "id",
           "turn",
           "round",
           "round_name",

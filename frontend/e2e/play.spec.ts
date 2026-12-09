@@ -2048,6 +2048,72 @@ test("throwing a pool from the Pools tab: the overbid, a tie on pools, a Willpow
   await p.screenshot({ ...shots("throws-pool"), animations: "disabled" });
 });
 
+test("a combat maneuver in a challenge: a Dexterity focus's Disarm free once a combat, then Willpower, and a new fight (#1370)", async ({ browser }) => {
+  const { page: p } = await person(browser, "maneuverer");
+  const id = await builtVampire(p, "Teodora", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    focus_physicals: [["Dexterity", 1]],
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const brawl = p.getByRole("main").getByRole("listitem").filter({ hasText: /^Unarmed attack/ }).first();
+  await expect(brawl).toBeVisible();
+  const pool = Number(await brawl.locator("strong").first().textContent());
+  const challenge = p.getByRole("region", { name: "Challenge" });
+  const maneuvers = p.getByRole("region", { name: "Combat maneuvers" });
+  const declared = maneuvers.getByRole("list", { name: "Maneuvers declared" });
+  const throwBrawl = async () => {
+    await p.getByRole("tab", { name: "Pools" }).click();
+    await brawl.getByRole("button", { name: "Throw Unarmed attack" }).click();
+    await expect(challenge).toContainText("Throwing Unarmed attack");
+  };
+
+  // Disarm is free once a combat with a Dexterity focus, and takes 2 off the pool.
+  await throwBrawl();
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Disarm (−2)" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("focus:Dexterity");
+  await expect(maneuvers).toContainText("Free once a combat: Dexterity focus ready");
+  await maneuvers.getByRole("button", { name: "Use Disarm" }).click();
+  await expect(declared).toContainText("Free: Dexterity focus, once a combat");
+  await expect(declared).toContainText("They drop one item in their hands you choose");
+  await expect(challenge.getByLabel(`Your pool: ${pool - 2}`)).toBeVisible();
+  await expect(challenge).toContainText("Counted in your pool: Disarm −2");
+  await expect(maneuvers).toContainText("Dexterity focus used");
+  // One of the character's own a challenge.
+  await expect(maneuvers.getByRole("button", { name: /^Use / })).toHaveCount(0);
+
+  // The next challenge in the same combat: the free one is spent, so Disarm costs Willpower.
+  await challenge.getByRole("button", { name: "Clear" }).click();
+  await throwBrawl();
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Disarm (−2)" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true }).getByRole("option")).toHaveCount(1);
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("willpower");
+  await maneuvers.getByRole("button", { name: "Use Disarm" }).click();
+  await expect(declared).toContainText("1 Willpower spent");
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  const willpower = p.getByLabel(/^Willpower: \d+ of \d+$/);
+  await expect(willpower).toBeVisible();
+  const [left, most] = ((await willpower.getAttribute("aria-label"))!.match(/\d+/g) ?? []).map(Number);
+  expect(left).toBe(most! - 1);
+  // The game's first tap gave it its id: the focus's free one is still spent.
+  await p.getByRole("tab", { name: "Throws" }).click();
+  await expect(maneuvers).toContainText("Dexterity focus used");
+
+  // Taken off before the test, the Willpower comes back.
+  await declared.getByRole("button", { name: "Take it off" }).click();
+  await expect(challenge.getByLabel(`Your pool: ${pool}`)).toBeVisible();
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  await expect(p.getByLabel(`Willpower: ${most} of ${most}`)).toBeVisible();
+
+  // A new fight brings the free one back.
+  await p.getByRole("tab", { name: "Throws" }).click();
+  await maneuvers.getByRole("button", { name: "A new fight: free maneuvers back" }).click();
+  await expect(maneuvers).toContainText("Dexterity focus ready");
+  await maneuvers.getByLabel("Maneuver", { exact: true }).selectOption({ label: "Quick Draw" });
+  await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("focus:Dexterity");
+});
+
 test("Shape of the Beast on the Play View: a Huge fight form adds Healthy levels and Brawl, flight form ends it, and the Scene shows it", async ({ browser }) => {
   const custodian = await person(browser, "beast-custodian");
   makeCustodian(custodian.email);

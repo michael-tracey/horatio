@@ -6,6 +6,7 @@
  */
 
 import type { TestPool } from "../../api/types";
+import { MANEUVERS, poolChange, STOCK_HELP, type Applied, type Help } from "./maneuvers";
 import { THROWS, type Throw } from "./throws";
 
 /** Static: against a difficulty the Storyteller sets (p. 271). Opposed: against another character's pool (p. 273). */
@@ -37,6 +38,10 @@ export type Challenge = {
   pending: Throw | null;
   /** Who relented before a test (p. 275). */
   relented: Side | null;
+  /** Combat maneuvers declared for it, already counted in `mine` (#1370, p. 280). */
+  maneuvers: Applied[];
+  /** Help in a big fight (pp. 282–283): a Stock NPC's +1 is already counted in `mine`. */
+  help: Help;
 };
 
 /** The book's difficulty ratings for a static challenge (p. 272). */
@@ -69,6 +74,8 @@ export function load(pool: Pick<TestPool, "key" | "name" | "parts" | "versus">, 
     next: null,
     pending: null,
     relented: null,
+    maneuvers: [],
+    help: "none",
   };
 }
 
@@ -202,9 +209,18 @@ export function expecting(c: Challenge): boolean {
   return c.theirs !== null && !c.relented && (c.tests.length === 0 || c.next !== null);
 }
 
-/** The same challenge again from the start: its pool and the other side kept. */
+/** What the maneuvers and a Stock NPC's help add to this player's pool, together. */
+export function added(c: Pick<Challenge, "maneuvers" | "help">): number {
+  return poolChange(c.maneuvers) + (c.help === "stock" ? STOCK_HELP : 0);
+}
+
+/**
+ * The same challenge again from the start: its pool and the other side kept. The
+ * maneuvers and help were for that challenge, so they go, with what they did to the
+ * pool: another needs declaring, and paying for, again (p. 280).
+ */
 export function restart(c: Challenge): Challenge {
-  return { ...c, tests: [], next: null, pending: null, relented: null };
+  return { ...c, mine: Math.max(0, c.mine - added(c)), tests: [], next: null, pending: null, relented: null, maneuvers: [], help: "none" };
 }
 
 /** A challenge kept for this browser tab, read safely: storage can be blocked, empty or hold something else. */
@@ -215,7 +231,11 @@ export function readChallenge(raw: string | null): Challenge | null {
     if (!["static", "opposed"].includes(c.kind) || !["attacker", "defender"].includes(c.role)) return null;
     const isThrow = (t: unknown) => THROWS.includes(t as Throw);
     if (!c.tests.every((t) => isThrow(t.mine) && isThrow(t.theirs))) return null;
-    return { ...c, pending: isThrow(c.pending) ? c.pending : null };
+    // One kept from before maneuvers (#1370) has none.
+    const keys = new Set<string>(MANEUVERS.map((m) => m.key));
+    const maneuvers = Array.isArray(c.maneuvers) ? c.maneuvers.filter((a) => a && keys.has(a.key) && typeof a.paid === "string") : [];
+    const help = c.help === "ally" || c.help === "stock" ? c.help : "none";
+    return { ...c, pending: isThrow(c.pending) ? c.pending : null, maneuvers, help };
   } catch {
     return null;
   }
