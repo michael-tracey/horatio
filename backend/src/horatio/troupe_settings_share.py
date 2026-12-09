@@ -1044,6 +1044,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "character_titles": PLAY,
     "characters": PLAY,
     "diableries": PLAY,
+    "elysium_breaches": PLAY,
     "discord_webhooks": "connectors (tokens, Discord channels) are never carried",
     "downtime_cycles": "downtimes are the troupe's own",
     "embraces": PLAY,

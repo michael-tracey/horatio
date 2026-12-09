@@ -5293,6 +5293,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/status/lost-patronage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Lost Patronage
+         * @description Staff confirm it: the fleeting status hanging on this character as patron, which
+         *     it no longer upholds as it retired or lost its title, goes (MET: VTM p. 312).
+         */
+        post: operations["remove_lost_patronage_api_characters__character_id__status_lost_patronage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/status/patrons": {
         parameters: {
             query?: never;
@@ -5330,6 +5351,28 @@ export interface paths {
          *     nothing gives now.
          */
         post: operations["resolve_status_api_characters__character_id__status_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/status/sect-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Sect Dates
+         * @description Staff record when the character joined its sect, and the sect it left before and
+         *     when, with a reason; the bans on having joined within the year and on a former sect
+         *     lapse by them (MET: VTM pp. 403, 484).
+         */
+        put: operations["set_sect_dates_api_characters__character_id__status_sect_dates_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7112,6 +7155,69 @@ export interface paths {
          * @description Change a location: the fields given, the rest as they are.
          */
         patch: operations["change_location_api_locations__location_id__patch"];
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Breach
+         * @description Record a breach of the Elysium (MET: VTM p. 386): the violator gains Disgraced for
+         *     a year and a day, and the site is never an Elysium again. A public breach starts
+         *     the domain's 30 days to punish it.
+         */
+        post: operations["record_breach_api_locations__location_id__breaches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches/{breach_id}/punished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Breach Punished
+         * @description Staff say the violator was punished as the breach deserved: the domain is spared.
+         */
+        post: operations["breach_punished_api_locations__location_id__breaches__breach_id__punished_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/breaches/{breach_id}/unpunished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Breach Unpunished
+         * @description Once a public breach's 30 days run out unpunished: disgrace the domain's residents
+         *     for three months or six, or spare them.
+         */
+        post: operations["breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/locations/{location_id}/forfeit": {
@@ -18420,10 +18526,17 @@ export interface components {
             applies_to: string;
             /** By Sheet */
             by_sheet: boolean | null;
+            /**
+             * From Dates
+             * @default false
+             */
+            from_dates: boolean;
             /** From Ledger */
             from_ledger: boolean;
             /** Key */
             key: string;
+            /** Lapses On */
+            lapses_on?: string | null;
             /** Level */
             level: string;
             /** Marked */
@@ -20579,6 +20692,69 @@ export interface components {
             reason?: string | null;
             /** Servers */
             servers?: number | null;
+        };
+        /** BreachIn */
+        BreachIn: {
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Public
+             * @default false
+             */
+            public: boolean;
+            /**
+             * Story
+             * @default
+             */
+            story: string;
+            /** Violator Id */
+            violator_id?: string | null;
+            /**
+             * Violator Name
+             * @default
+             */
+            violator_name: string;
+        };
+        /**
+         * BreachOut
+         * @description A breach of Elysium at the location (MET: VTM p. 386, horatio.elysium_breaches).
+         */
+        BreachOut: {
+            /** Closed On */
+            closed_on: string | null;
+            /** Deadline */
+            deadline: string | null;
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Outcome */
+            outcome: ("punished" | "residents_disgraced" | "residents_spared") | null;
+            /** Public */
+            public: boolean;
+            /** Residents Months */
+            residents_months: number | null;
+            /** Run Out */
+            run_out: boolean;
+            /** Story */
+            story: string;
+            violator: components["schemas"]["LocationPerson"] | null;
+            /** Violator Name */
+            violator_name: string;
+        };
+        /** BreachUnpunishedIn */
+        BreachUnpunishedIn: {
+            /** Months */
+            months: (3 | 6) | null;
         };
         /** BreakIn */
         BreakIn: {
@@ -26927,6 +27103,28 @@ export interface components {
             /** Handle */
             handle: string;
         };
+        /** HangingOut */
+        HangingOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /**
+             * Given On
+             * Format: date
+             */
+            given_on: string;
+            /**
+             * Held Id
+             * Format: uuid
+             */
+            held_id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * HarpyLedgerOut
          * @description A ledger the character keeps as its troupe's Harpy (#688), or as one of its
@@ -28467,6 +28665,19 @@ export interface components {
             total: number;
         };
         JsonValue: unknown;
+        /**
+         * JurisdictionOut
+         * @description When the PC last checked in at the troupe (MET: VTM p. 314): status is used only
+         *     on characters in the user's jurisdiction in the last 30 days.
+         */
+        JurisdictionOut: {
+            /** Last Check In */
+            last_check_in: string | null;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Within */
+            within: boolean;
+        };
         /** JyhadCardOut */
         JyhadCardOut: {
             /** Can Write */
@@ -29287,6 +29498,11 @@ export interface components {
             /** Address */
             address: string;
             /**
+             * Breaches
+             * @default []
+             */
+            breaches: components["schemas"]["BreachOut"][];
+            /**
              * Control
              * @enum {string}
              */
@@ -30036,6 +30252,17 @@ export interface components {
             rating: number;
             /** Refund */
             refund: number;
+        };
+        /**
+         * LostPatronageOut
+         * @description The fleeting status hanging on this character as patron, though it no longer
+         *     upholds it (MET: VTM p. 312): `why`, "retired" or "no longer holds Prince".
+         */
+        LostPatronageOut: {
+            /** Hanging */
+            hanging: components["schemas"]["HangingOut"][];
+            /** Why */
+            why: string;
         };
         /**
          * LostPicksOut
@@ -37403,6 +37630,34 @@ export interface components {
             /** Sects */
             sects: string[];
         };
+        /** SectDatesIn */
+        SectDatesIn: {
+            /** Former Sect */
+            former_sect?: string | null;
+            /** Joined On */
+            joined_on?: string | null;
+            /** Left On */
+            left_on?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * SectDatesOut
+         * @description When the character joined its sect, and the sect it left before and when
+         *     (#1381): the bans that lapse with time are judged by them. None where nobody has
+         *     said.
+         */
+        SectDatesOut: {
+            /** Former Sect */
+            former_sect: string | null;
+            /** Joined On */
+            joined_on: string | null;
+            /** Left On */
+            left_on: string | null;
+        };
         /** SectStatusOut */
         SectStatusOut: {
             /** Accepted */
@@ -39118,17 +39373,25 @@ export interface components {
             fleeting_cap: number;
             /** Held */
             held: components["schemas"]["HeldOut"][];
+            jurisdiction?: components["schemas"]["JurisdictionOut"] | null;
             /**
              * Lost
              * @default []
              */
             lost: components["schemas"]["DerivedOut"][];
+            lost_patronage?: components["schemas"]["LostPatronageOut"] | null;
             /** Outsider Sect */
             outsider_sect?: string | null;
             /** Outsider Through */
             outsider_through?: string | null;
             /** Sect */
             sect: string | null;
+            sect_dates?: components["schemas"]["SectDatesOut"] | null;
+            /**
+             * Sects
+             * @default []
+             */
+            sects: string[];
             /** Setting */
             setting: string;
             /** Staff */
@@ -53255,6 +53518,37 @@ export interface operations {
             };
         };
     };
+    remove_lost_patronage_api_characters__character_id__status_lost_patronage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_patrons_api_characters__character_id__status_patrons_get: {
         parameters: {
             query?: never;
@@ -53298,6 +53592,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StatusResolveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_sect_dates_api_characters__character_id__status_sect_dates_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectDatesIn"];
             };
         };
         responses: {
@@ -56749,6 +57078,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedLocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_breach_api_locations__location_id__breaches_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreachIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedLocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breach_punished_api_locations__location_id__breaches__breach_id__punished_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                breach_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    breach_unpunished_api_locations__location_id__breaches__breach_id__unpunished_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+                breach_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreachUnpunishedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationDetailOut"];
                 };
             };
             /** @description Validation Error */

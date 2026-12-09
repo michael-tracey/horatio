@@ -4,14 +4,18 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BanOut, CharacterOut, CharacterTitlesOut, HeldTitleOut, StatusOut, TitleChoiceOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
+import { useConfirm } from "../../components/ConfirmDialog";
+import { DateInput } from "../../components/DateInput";
 import { Dialog } from "../../components/Dialog";
 import { CardHeading } from "../../components/Headings";
 import { InfoButton } from "../../components/InfoButton";
 import { pageLabel } from "../../components/TraitInfo";
-import { Badge, Button, Card, Empty, ErrorText } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select } from "../../components/ui";
+import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { statusLink } from "../rules/rulesBrowser";
 import { aliasText, titleGives, titleGroups } from "../troupe/titleGroups";
+import { datedBanText, sectDatesText } from "./status";
 import { StatusCard, useStatus, WithReason } from "./StatusCard";
 
 /**
@@ -26,6 +30,7 @@ export function StatusTitlesTab({ character }: { character: CharacterOut }) {
       <div className="flex min-w-0 flex-col gap-4">
         <StatusCard character={character} />
         <Bans character={character} />
+        <LostPatronage character={character} />
         {/* Every status of the home troupe's sects, what it does and what gives it there (#787). */}
         {character.home_troupe_id && (
           <Link to={statusLink(character.home_troupe_id)} className="self-start text-sm text-mist underline hover:text-parchment">
@@ -264,9 +269,10 @@ function ChoiceRow({ character, titles, choice, active }: { character: Character
 /** A ban's level as a badge says it: "Lesser". */
 const banLevel = (level: string) => (level === "greater" ? "Greater" : level === "lesser" ? "Lesser" : level);
 
-/** Whether a ban holds, in a word or two. */
-function holds(ban: BanOut): string {
+/** Whether a ban holds, in a word or two: "applies until 3 Mar 2027" for one that lapses. */
+function holds(ban: BanOut, day: (d: string) => string): string {
   if (ban.marked === false) return "exempt";
+  if (ban.applies && ban.lapses_on && ban.marked === null) return `applies until ${day(ban.lapses_on)}`;
   return ban.applies ? "applies" : "does not apply";
 }
 
@@ -279,6 +285,7 @@ function Bans({ character }: { character: CharacterOut }) {
   const status = useStatus(character.id);
   const [open, setOpen] = useState<string | null>(null);
   const named = useClanName();
+  const dates = useDates();
   const s = status.data;
   if (!s?.accepted) return null;
   const bans = s.bans.filter((b) => b.applies || s.staff);
@@ -297,7 +304,7 @@ function Bans({ character }: { character: CharacterOut }) {
               >
                 <Badge tone={b.applies ? "blood" : "mist"}>{banLevel(b.level)}</Badge>
                 <span className={`min-w-0 flex-1 truncate text-sm ${b.applies ? "text-parchment" : "text-mist"}`}>{named(b.applies_to)}</span>
-                <span className="shrink-0 text-xs text-mist">{holds(b)}</span>
+                <span className="shrink-0 text-xs text-mist">{holds(b, dates.day)}</span>
               </button>
             </li>
           ))}
@@ -305,6 +312,7 @@ function Bans({ character }: { character: CharacterOut }) {
       ) : (
         <Empty>No status ban applies to {character.name}.</Empty>
       )}
+      <SectDates character={character} status={s} />
       <Dialog title={shown?.level === "greater" ? "Greater status ban" : "Lesser status ban"} open={!!shown} onClose={() => setOpen(null)} phoneFull>
         {shown && <BanPanel character={character} status={s} ban={shown} />}
       </Dialog>
@@ -315,6 +323,7 @@ function Bans({ character }: { character: CharacterOut }) {
 /** One ban: what it does, why it holds, and for staff, applying or lifting it with a reason. */
 function BanPanel({ character, status, ban }: { character: CharacterOut; status: StatusOut; ban: BanOut }) {
   const named = useClanName();
+  const dates = useDates();
   const mark = useAction((body: { mark: "applies" | "exempt" | null; reason: string }) =>
     unwrap(api.PUT("/api/characters/{character_id}/status/bans", { params: { path: { character_id: character.id } }, body: { ban: ban.key, ...body } })),
   );
@@ -323,15 +332,17 @@ function BanPanel({ character, status, ban }: { character: CharacterOut; status:
       ? `Staff made ${character.name} exempt: ${ban.reason}`
       : ban.marked
         ? `Staff say it applies: ${ban.reason}`
-        : ban.from_ledger
-          ? ban.by_sheet
-            ? `It applies: the boon ledger has no boon of ${character.name}'s registered.`
-            : `It does not apply: the boon ledger has a boon of ${character.name}'s registered.`
-          : ban.by_sheet
-            ? `It applies: ${character.name}'s sheet shows it.`
-            : ban.by_sheet === false
-              ? `It does not apply: ${character.name}'s sheet does not show it.`
-              : "The sheet cannot show it: staff say whether it applies.";
+        : ban.from_dates
+          ? datedBanText(character.name, ban, dates.day)
+          : ban.from_ledger
+            ? ban.by_sheet
+              ? `It applies: the boon ledger has no boon of ${character.name}'s registered.`
+              : `It does not apply: the boon ledger has a boon of ${character.name}'s registered.`
+            : ban.by_sheet
+              ? `It applies: ${character.name}'s sheet shows it.`
+              : ban.by_sheet === false
+                ? `It does not apply: ${character.name}'s sheet does not show it.`
+                : "The sheet cannot show it: staff say whether it applies.";
   const page = pageLabel(ban.page);
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -350,12 +361,155 @@ function BanPanel({ character, status, ban }: { character: CharacterOut; status:
           {!ban.applies && <WithReason label="It applies" needed pending={mark.isPending} onConfirm={(reason) => mark.mutate({ mark: "applies", reason })} />}
           {ban.marked !== null && (
             <Button variant="ghost" className="min-h-8 px-2 text-xs" disabled={mark.isPending} onClick={() => mark.mutate({ mark: null, reason: "" })}>
-              {ban.from_ledger ? "As the ledger shows" : "As the sheet shows"}
+              {ban.from_ledger ? "As the ledger shows" : ban.from_dates ? "As the sect dates show" : "As the sheet shows"}
             </Button>
           )}
         </div>
       )}
       <ErrorText error={mark.error} />
     </div>
+  );
+}
+
+/**
+ * When the character joined its sect, and the sect it left before and when (#1381):
+ * the bans on having joined within the year and on a former sect within ten years
+ * (MET: VTM pp. 403, 484) lapse by them. Staff set them, with a reason; changing
+ * sect after creation sets them.
+ */
+function SectDates({ character, status }: { character: CharacterOut; status: StatusOut }) {
+  const dates = useDates();
+  const [editing, setEditing] = useState(false);
+  const recorded = status.sect_dates;
+  if (!recorded) return null;
+  const text = sectDatesText(recorded, dates.day);
+  if (!text && !status.staff) return null;
+  return (
+    <section aria-label="Sect dates" className="mt-3 border-t border-ash/60 pt-2 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-mist">
+          {status.sect}: {text ?? "no dates recorded, so staff judge the bans that lapse with time"}
+        </span>
+        {status.staff && !editing && (
+          <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => setEditing(true)}>
+            Sect dates…
+          </Button>
+        )}
+      </div>
+      {editing && <SectDatesForm character={character} status={status} onDone={() => setEditing(false)} />}
+    </section>
+  );
+}
+
+function SectDatesForm({ character, status, onDone }: { character: CharacterOut; status: StatusOut; onDone: () => void }) {
+  const recorded = status.sect_dates!;
+  const [joined, setJoined] = useState(recorded.joined_on ?? "");
+  const [former, setFormer] = useState(recorded.former_sect ?? "");
+  const [left, setLeft] = useState(recorded.left_on ?? "");
+  const [reason, setReason] = useState("");
+  const save = useAction(async () => {
+    await unwrap(
+      api.PUT("/api/characters/{character_id}/status/sect-dates", {
+        params: { path: { character_id: character.id } },
+        body: { joined_on: joined || null, former_sect: former || null, left_on: former ? left || null : null, reason },
+      }),
+    );
+    onDone();
+  });
+  return (
+    <form
+      aria-label="Sect dates"
+      className="mt-2 flex flex-col gap-3 rounded-md border border-ash p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(undefined);
+      }}
+    >
+      <p className="text-xs text-mist">
+        A Camarilla member who joined within the last year is under a greater ban, and one who was Sabbat in the past 10 years a lesser (MET: VTM p. 403); an Anarch who was
+        Camarilla or Sabbat in the past 10 years a lesser (p. 484). Horatio lifts them when the time is up.
+      </p>
+      <Field label={`Joined the ${status.sect}`}>
+        <DateInput value={joined} onChange={(e) => setJoined(e.target.value)} />
+      </Field>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="Sect before (optional)">
+          <Select value={former} onChange={(e) => setFormer(e.target.value)}>
+            <option value="">None</option>
+            {status.sects.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {former && (
+          <Field label={`Left the ${former}`}>
+            <DateInput value={left} onChange={(e) => setLeft(e.target.value)} />
+          </Field>
+        )}
+      </div>
+      <Field label="Why, for the character's log">
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={!reason.trim() || (!!former && !left) || save.isPending}>
+          Save sect dates
+        </Button>
+        <Button type="button" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+      <ErrorText error={save.error} />
+    </form>
+  );
+}
+
+/**
+ * For staff: the fleeting status the character gave as patron, though it no longer
+ * upholds it, having died, retired or lost the title it gave it from (MET: VTM p. 312).
+ * Nothing goes until staff say so.
+ */
+function LostPatronage({ character }: { character: CharacterOut }) {
+  const status = useStatus(character.id);
+  const dates = useDates();
+  const [confirmed, confirming] = useConfirm();
+  const remove = useAction(() => unwrap(api.POST("/api/characters/{character_id}/status/lost-patronage", { params: { path: { character_id: character.id } } })));
+  const lost = status.data?.lost_patronage;
+  if (!lost) return null;
+  return (
+    <Card dense title={`Status hanging on ${character.name}`}>
+      <p className="text-sm">
+        {character.name} {lost.why}. Fleeting status from a patron is lost if the patron dies or loses the position it gave it from (MET: VTM p. 312):
+      </p>
+      <ul aria-label="Status hanging on this patron" className="mt-2 flex flex-col gap-1 text-sm">
+        {lost.hanging.map((h) => (
+          <li key={h.held_id}>
+            <Link to={`/characters/${h.character_id}/status`} className="text-gold hover:text-parchment">
+              {h.character_name}
+            </Link>
+            <span className="text-parchment">: {h.name}</span>
+            <span className="text-xs text-mist"> · given {dates.day(h.given_on)}</span>
+          </li>
+        ))}
+      </ul>
+      <Button
+        className="mt-3"
+        variant="danger"
+        disabled={remove.isPending}
+        onClick={async () => {
+          const ask = {
+            title: `Remove the status hanging on ${character.name}?`,
+            body: `${lost.hanging.length === 1 ? "It goes" : `All ${lost.hanging.length} go`}, and each holder's log says why.`,
+            action: "Remove these",
+          };
+          if (await confirmed(ask)) remove.mutate(undefined);
+        }}
+      >
+        Remove these
+      </Button>
+      {confirming}
+      <ErrorText error={remove.error} />
+    </Card>
   );
 }

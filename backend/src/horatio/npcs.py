@@ -294,6 +294,7 @@ def set_rating(
         db.flush()
         if category.key == "sect" and name != sect:
             sect_status.clear(db, staff, npc, name)
+            sect_status.sect_changed(db, staff, npc, sect, name)
         return
     if rating is None or rating < 0:
         raise unprocessable(f"{category.name} needs a rating.")
