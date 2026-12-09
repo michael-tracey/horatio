@@ -23,6 +23,7 @@ from horatio import (
     house_traits,
     influence_log,
     lasting_conditions,
+    lowered_backgrounds,
     npcs,
     play,
     play_effects,
@@ -1033,6 +1034,8 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
     events = play.game_events(db, game) if game else []
     state = play.replay(limits, events).state
     rows = sheets.sheet_rows(db, character)
+    # Herd staff have lowered feeds as its lowered rating (#1373).
+    lowered = lowered_backgrounds.lowered_by(db, character)
     paused = limits.paused(state["on"])
     since = {k.key: k.since for k in limits.kept}
 
@@ -1081,7 +1084,9 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         blood_name=limits.blood_name,
         herd=max(
             (
-                r.trait.rating or 0
+                lowered_backgrounds.rating_now(
+                    r.trait.rating or 0, lowered.get(("Herd", r.trait.detail or ""), 0)
+                )
                 for r in rows
                 if r.category.key == "backgrounds" and r.definition.name == "Herd"
             ),
@@ -1332,7 +1337,7 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
         identities=identities_out(db, character),
         domitor=domitor_line(db, character),
         lines_veils=staff_lines_veils(db, user, character),
-        backgrounds_changed=background_changes(db, character),
+        backgrounds_changed=background_changes(db, character, user),
     )
 
 

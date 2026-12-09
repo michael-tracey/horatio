@@ -714,7 +714,7 @@ export function SheetTab({
         {(hasDomitor || character.splat === "vampire") && character.kind === "pc" && <EmbraceCard character={character} catalogue={catalogue.data} />}
         <WeaknessDetailsCard character={character} sheet={s} mine={!locked} />
         <InfluenceEffects characterId={character.id} />
-        <BackgroundChanges characterId={character.id} />
+        <BackgroundChanges characterId={character.id} characterName={character.name} canLower={give} />
         <ConditionsCard characterId={character.id} name={character.name} />
         <Card dense title="Experience">
           <dl id="experience" className="grid grid-cols-3 gap-2 text-center">

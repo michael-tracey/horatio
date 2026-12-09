@@ -2039,6 +2039,50 @@ export interface paths {
          */
         get: operations["read_background_changes_api_characters__character_id__background_changes_get"];
         put?: never;
+        /**
+         * Lower Background
+         * @description Staff lower one of the character's backgrounds for a while.
+         */
+        post: operations["lower_background_api_characters__character_id__background_changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/background-changes/{change_id}/give-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Back Background
+         * @description Staff give a lowered background's dots back now.
+         */
+        post: operations["give_back_background_api_characters__character_id__background_changes__change_id__give_back_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/background-lowering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Lower Choices
+         * @description The backgrounds staff can lower, each with its rating now.
+         */
+        get: operations["read_lower_choices_api_characters__character_id__background_lowering_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -17199,6 +17243,20 @@ export interface components {
             ends_at: string | null;
             /** Games Left */
             games_left: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Reason Shown
+             * @default false
+             */
+            reason_shown: boolean;
+            /** Recovery */
+            recovery?: string | null;
             /** Source */
             source: string;
             /**
@@ -17214,6 +17272,11 @@ export interface components {
         BackgroundNowOut: {
             /** Changes */
             changes: components["schemas"]["BackgroundChangeOut"][];
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
             /** Now */
             now: number;
             /** Rating */
@@ -23957,7 +24020,8 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery";
+            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered";
+            lowered?: components["schemas"]["LowerIn"] | null;
         };
         /**
          * EffectMadeOut
@@ -29438,6 +29502,49 @@ export interface components {
             picks: number;
             /** Rating */
             rating: number;
+        };
+        /**
+         * LowerChoiceOut
+         * @description A background staff can lower: its rating on the sheet and as it stands now.
+         */
+        LowerChoiceOut: {
+            /** Detail */
+            detail: string;
+            /** Now */
+            now: number;
+            /** Rating */
+            rating: number;
+            /** Trait */
+            trait: string;
+        };
+        /**
+         * LowerIn
+         * @description A background staff lower for a while (horatio.lowered_backgrounds).
+         */
+        LowerIn: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Reason Shown
+             * @default false
+             */
+            reason_shown: boolean;
+            /**
+             * Recovery
+             * @enum {string}
+             */
+            recovery: "book" | "date" | "staff";
+            /** Trait */
+            trait: string;
+            /** Until */
+            until?: string | null;
         };
         /** MadeClaimLink */
         MadeClaimLink: {
@@ -46070,6 +46177,104 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackgroundNowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lower_background_api_characters__character_id__background_changes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LowerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundNowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_back_background_api_characters__character_id__background_changes__change_id__give_back_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundNowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_lower_choices_api_characters__character_id__background_lowering_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LowerChoiceOut"][];
                 };
             };
             /** @description Validation Error */
