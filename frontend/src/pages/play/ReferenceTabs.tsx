@@ -18,10 +18,14 @@ import { bloodNote, breakdown, damageText, grouped, OTHER_TESTS, qualityText, sh
 import { SwitchesDrawer } from "./SwitchesDrawer";
 import type { makeTap } from "./tracker";
 import { Charges, chargesFor } from "./Charges";
+import { Rituals } from "./Rituals";
 import { plainUse, UseButtons, UseEffects, type UseTaps } from "./UsePower";
 import { useModifiers } from "./useModifiers";
 
 type Trait = PlayReference["traits"][number];
+
+/** The pools group of the rituals' tests, shown in the Rituals card (#1368). */
+const RITUALS = "Rituals";
 
 function Panel({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -522,7 +526,8 @@ export function PoolsTab({
   return (
     <div className="flex flex-col gap-3 pb-20">
       <div className="grid gap-3 md:grid-cols-2">
-        {grouped(showing(reference.pools, on)).map(([group, pools]) =>
+        {/* The ritual pools are drawn in the Rituals card, beside the rituals they test (#1368). */}
+        {grouped(showing(reference.pools, on).filter((p) => p.group !== RITUALS)).map(([group, pools]) =>
           group === OTHER_TESTS ? (
             <OtherTests key={group} pools={pools} reference={reference} willpower={willpower} modifiers={counting} on={on} onThrow={onThrow} />
           ) : (
@@ -553,6 +558,13 @@ export function PoolsTab({
           <Discipline key={d.name} discipline={d} using={using} />
         ))}
       </div>
+      <Rituals
+        kinds={reference.rituals ?? []}
+        pools={reference.pools}
+        poolRow={(p) => <PoolRow key={p.key} pool={p} willpower={willpower} modifiers={counting} on={on} trackers={trackers} onThrow={onThrow} />}
+        view={using?.view}
+        use={using?.use}
+      />
       {reference.other_powers.length > 0 && (
         <Panel title="Techniques and elder powers">
           <ul className="flex flex-col gap-1.5 text-sm">

@@ -78,7 +78,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from horatio import rituals
 from horatio.clan_weaknesses import ATRA_SACRAMENTUM, Asked, Carried, carried, lifted, lifting
+from horatio.rituals import RitualKind
 from horatio.rules.model import RuleSetData, SheetTrait
 from horatio.sheets import SheetRow
 
@@ -728,6 +730,8 @@ class Reference(BaseModel):
     without_weakness: PoolsShown | None = None
     disciplines: list[DisciplinePowers]
     other_powers: list[OtherPower]
+    # The rituals the sheet holds, by kind, for casting at a game (issue #1368).
+    rituals: list[RitualKind] = []
     # Modifiers that change no pool shown here: "Hard of Hearing: -2 to Awareness".
     notes: list[str]
     blood_per_turn: int
@@ -1548,6 +1552,21 @@ def pools(
                 found,
                 keys,
                 versus=spec.get("versus"),
+            )
+        )
+    # Each kind of ritual held, tested with its attribute + Occult (issue #1368).
+    for kind in rituals.kinds_held(sheet.ratings):
+        if kind.attribute is None:
+            continue
+        out.append(
+            _pool(
+                kind.pool,
+                f"{kind.name} rituals",
+                rituals.GROUP,
+                [attr(kind.attribute), skill(rituals.SKILL)],
+                found,
+                keys,
+                versus=kind.versus,
             )
         )
     # Powers that deal damage through a test of their own (issue #600): in Combat,
@@ -2522,6 +2541,7 @@ def reference(
         ),
         disciplines=disciplines(sheet),
         other_powers=other_powers(sheet, rule_set),
+        rituals=rituals.cards(sheet.ratings, rule_set),
         notes=shown.notes,
         blood_per_turn=blood_per_turn,
     )

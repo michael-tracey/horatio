@@ -614,6 +614,46 @@ test("Use on an elder power: Projectile spends 1 Blood on each attack, and switc
   await expect.poll(async () => (await (await p.request.get(`/api/characters/${id}/play`)).json()).blood.value).toBe(blood.value - 2);
 });
 
+test("casting a ritual from the Pools tab: its Blood spent, its time and test shown, and Undo gives it back (#1368)", async ({ browser }) => {
+  const { page: p } = await person(browser, "rite-caster");
+  // A Tremere with Path of Blood 2, Occult 2, and a level 1 and a level 2 Thaumaturgy ritual (core pp. 202, 204-205).
+  const id = await builtVampire(
+    p,
+    "Odalys Fenn",
+    "Tremere",
+    {
+      ...ATTRIBUTES_AND_FOCUSES,
+      skills: ATTRIBUTES_AND_FOCUSES.skills.map(([name, rating]): [string, number] => [name === "Firearms" ? "Occult" : name, rating]),
+      backgrounds: [["Herd", 3], ["Fame", 2], ["Generation", 1]],
+      disciplines: [["Thaumaturgy: Path of Blood", 2], ["Auspex", 1], ["Dominate", 1]],
+    },
+    [
+      ["rituals", "Thaumaturgy: Blood Mastery", 1],
+      ["rituals", "Thaumaturgy: Burning Blade", 2],
+    ],
+  );
+  const play = async () => (await (await p.request.get(`/api/characters/${id}/play`)).json()) as { blood: { value: number; most: number } };
+  const { blood } = await play();
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+
+  // The rituals by kind, with their test: Mental 3 + Occult 2 against Mental + Willpower (core p. 187).
+  const thaumaturgy = p.getByRole("group", { name: "Thaumaturgy rituals" });
+  await expect(thaumaturgy.getByRole("listitem").filter({ hasText: /^Thaumaturgy rituals/ }).getByText("5", { exact: true })).toBeVisible();
+  await expect(thaumaturgy).toContainText("Test: Mental + Occult against Mental + Willpower.");
+  // A level 2 ritual takes 10 minutes, said in words: there is no timer.
+  const blade = thaumaturgy.getByRole("listitem").filter({ hasText: /Burning Blade/ });
+  await expect(blade).toContainText("Burning Blade · 10 minutes");
+
+  // Casting spends its 1 Blood, naming it; Undo gives it back.
+  await blade.getByRole("button", { name: "Cast Burning Blade, 1 Blood" }).click();
+  const cast = p.getByText(`Spent 1 Blood on Burning Blade (Thaumaturgy ritual) · ${blood.value - 1}/${blood.most}`);
+  await expect(cast).toBeVisible();
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value - 1);
+  await cast.locator("..").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value);
+});
+
 test("uses that heal: Mens Sana heals 1 normal for 1 Blood, and Second Wind turns aggravated to normal, each with one Undo (#825)", async ({ browser }) => {
   const { page: p } = await person(browser, "use-mender");
   // A Salubri with Valeren 3 (Mens Sana, core p. 166) and, with Fortitude 3 and Potence 1, the technique Second Wind (core p. 231).
