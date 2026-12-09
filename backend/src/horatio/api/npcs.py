@@ -18,7 +18,17 @@ from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, NpcClaim, RuleSet, Scene, StockNpc, Troupe
 from horatio.permissions import TroupeAction, assigned_only, playable_character, visible_character
 from horatio.rules import stock
-from horatio.rules.npc_kinds import BuiltInPower, NpcKind, Resource, kind_name, npc_kinds
+from horatio.rules.npc_kinds import (
+    Amount,
+    BuiltInPower,
+    KindPool,
+    NpcKind,
+    Pool,
+    Resource,
+    kind_name,
+    kinds_for,
+    vol2_variants,
+)
 
 router = APIRouter(tags=["npcs"])
 
@@ -60,11 +70,17 @@ class NewStock(StockFields):
     count: int = Field(default=1, ge=1, le=stock.GROUP_MAX)
 
 
+Size = Literal["alpha", "beta", "delta", "omega"]
+
+
 class StockIn(StockFields):
     npc_kind: str
     custom_kind: CustomKind | None = None
     # How many it stands for (issue #1056); left out, it stays as it is.
     count: int | None = Field(default=None, ge=1, le=stock.GROUP_MAX)
+    # A giant monster's size (Issue 1 p. 113, #1382), or "" for a human's; left out,
+    # it stays as it is.
+    size: Size | Literal[""] | None = None
 
 
 class NewNpc(BaseModel):
@@ -109,10 +125,50 @@ class QuickNpcOut(BaseModel):
 
 
 class ResourceOut(BaseModel):
+    # "" for a kind with none, such as a drone (size 0).
     name: str
     size: int
     per_turn: int
     regains: str
+    # A kind's resource sized by the NPC's rating ("twice_rating"), its size then 0;
+    # None for a fixed size, and always on a stat block, which has it worked out.
+    sized: Literal["rating", "half_rating", "twice_rating"] | int | None = None
+
+
+class KindPoolOut(BaseModel):
+    """A counter of a kind's own beside its resource (#1382)."""
+
+    name: str
+    most: Literal["rating", "half_rating", "twice_rating"] | int
+    # The specializations, any of which gives it; empty for none needed.
+    needs: list[str]
+    from_rating: int | None
+    per_turn: int | None
+    regains: str
+    note: str
+    page: int | None
+
+
+class StockPoolOut(BaseModel):
+    """A kind's counter as a Stock NPC has it: kept on its Play View as `key`."""
+
+    key: str
+    name: str
+    most: int
+    per_turn: int | None
+    regains: str
+    note: str
+    page: int | None
+
+
+class StockSizeOut(BaseModel):
+    """A giant monster's size (Issue 1 p. 113)."""
+
+    key: Size
+    name: str
+    like: str
+    # The Physical attacks it can take a round; None for any number.
+    attacks: int | None
 
 
 class BuiltInPowerOut(BaseModel):
@@ -129,6 +185,8 @@ class NuminaOut(BaseModel):
     name: str
     page: int
     levels: list[str]
+    # The dots a specialization in it gives: the rating, or half of it rounded up.
+    dots: Literal["rating", "half_rating"] = "rating"
 
 
 class PanelsOut(BaseModel):
@@ -139,6 +197,14 @@ class PanelsOut(BaseModel):
     morality: bool
     generation: bool
     feed: bool
+
+
+class VariantOut(BaseModel):
+    """Volume 2's rewrite of a kind (#1382): what it is called there, and its pages."""
+
+    name: str
+    page: int
+    to_page: int | None
 
 
 class NpcKindOut(BaseModel):
@@ -157,12 +223,25 @@ class NpcKindOut(BaseModel):
     numina: list[NuminaOut]
     powers: list[BuiltInPowerOut]
     health_per_rating: int
+    # Its ratings as the troupe plays it: to 10 with Epic Stock NPCs (#1382).
     rating_max: int
+    rating_min: int = 1
     notes: list[str]
     # The storyteller names it and sets it up on each NPC.
     custom: bool
     # What a sheeted NPC of this kind has of the Vampire sheet and Play View.
     panels: PanelsOut
+    # The book its pages are in: "" for the core book, or "Vol. 2" (#1382).
+    book: str = ""
+    pools: list[KindPoolOut] = []
+    # The most discipline or path specializations it takes, if it has a limit.
+    paths_max: int | None = None
+    # Volume 2 rewrites this kind, and a troupe chooses which it plays (#1382).
+    has_vol2: bool = False
+    vol2: VariantOut | None = None
+    # It may take the elder specialisation: supernatural, in a troupe playing Epic
+    # Stock NPCs (Issue 1 p. 113).
+    elder: bool = False
 
 
 class SkillPool(BaseModel):
@@ -186,10 +265,17 @@ class StatBlockOut(BaseModel):
     built_in: list[BuiltInPowerOut]
     health: int
     resource: ResourceOut
+    # An Epic Stock NPC's, equal to its rating (Vol. 2 p. 315); 0 for the rest.
     willpower: int
     retests: bool
-    # What no Stock NPC has (p. 490).
+    # What a Stock NPC has and hasn't (p. 490), as its rating and specializations make it.
     rules: list[str]
+    # Its kind's counters beside its resource, kept on the Play View (#1382).
+    pools: list[StockPoolOut] = []
+    # A giant monster's size, or None for a human's, and the Physical attacks it can
+    # take a round: None for any number (Issue 1 p. 113).
+    size: StockSizeOut | None = None
+    attacks: int | None = stock.HUMAN_ATTACKS
 
 
 class StockNpcOut(BaseModel):
@@ -218,7 +304,44 @@ def resource_out(resource: Resource) -> ResourceOut:
         size=resource.size,
         per_turn=resource.per_turn,
         regains=resource.regains,
+        sized=resource.sized,
     )
+
+
+def amount_out(amount: Amount) -> Literal["rating", "half_rating", "twice_rating"] | int:
+    return amount
+
+
+def kind_pool_out(pool: KindPool) -> KindPoolOut:
+    return KindPoolOut(
+        name=pool.name,
+        most=amount_out(pool.most),
+        needs=list(pool.needs),
+        from_rating=pool.from_rating,
+        per_turn=pool.per_turn,
+        regains=pool.regains,
+        note=pool.note,
+        page=pool.page,
+    )
+
+
+def pool_out(pool: Pool) -> StockPoolOut:
+    return StockPoolOut(
+        key=npcs.pool_key(pool.name),
+        name=pool.name,
+        most=pool.most,
+        per_turn=pool.per_turn,
+        regains=pool.regains,
+        note=pool.note,
+        page=pool.page,
+    )
+
+
+def size_out(key: str | None) -> StockSizeOut | None:
+    if key is None:
+        return None
+    size = stock.SIZES[key]
+    return StockSizeOut(key=key, name=size.name, like=size.like, attacks=size.attacks)  # type: ignore[arg-type]  # a key of SIZES
 
 
 def power_out(power: BuiltInPower) -> BuiltInPowerOut:
@@ -232,7 +355,15 @@ def power_out(power: BuiltInPower) -> BuiltInPowerOut:
     )
 
 
-def kind_out(kind: NpcKind) -> NpcKindOut:
+def variant_out(kind: NpcKind | None) -> VariantOut | None:
+    if kind is None:
+        return None
+    return VariantOut(name=kind.name, page=kind.page, to_page=kind.to_page)
+
+
+def kind_out(kind: NpcKind, epic: bool = False) -> NpcKindOut:
+    """A kind, with its ratings as a troupe that does or doesn't play Epic Stock NPCs
+    has them."""
     return NpcKindOut(
         key=kind.key,
         name=kind.label,
@@ -244,24 +375,35 @@ def kind_out(kind: NpcKind) -> NpcKindOut:
         any_discipline=kind.specializations == "any",
         specializations=[] if kind.specializations == "any" else list(kind.specializations),
         specialization_label=kind.specialization_label,
-        numina=[NuminaOut(name=n.name, page=n.page, levels=list(n.levels)) for n in kind.numina],
+        numina=[
+            NuminaOut(name=n.name, page=n.page, levels=list(n.levels), dots=n.dots)
+            for n in kind.numina
+        ],
         powers=[power_out(p) for p in kind.powers],
         health_per_rating=kind.health_per_rating,
-        rating_max=kind.rating_max,
+        rating_max=stock.rating_max(kind, epic),
+        rating_min=kind.rating_min,
         notes=list(kind.notes),
         custom=kind.custom,
         panels=PanelsOut(**asdict(kind.panels)),
+        book=kind.book,
+        pools=[kind_pool_out(p) for p in kind.pools],
+        paths_max=kind.paths_max,
+        has_vol2=kind.key in vol2_variants(),
+        vol2=variant_out(vol2_variants().get(kind.key)),
+        elder=epic and kind.nature == "supernatural",
     )
 
 
 def stock_out(db: DbSession, npc: Character) -> StockNpcOut:
     row, stats = npcs.stat_block(db, npc)
     assert npc.npc_kind is not None
+    troupe = npcs.troupe_of(db, npc)
     return StockNpcOut(
         character_id=npc.id,
         troupe_id=npc.owner_troupe_id,
         npc_kind=npc.npc_kind,
-        kind=kind_out(npcs.kind_of(npc)),
+        kind=kind_out(npcs.troupe_kind(db, npc), troupe is not None and troupe.stock_epic),
         custom_kind=CustomKind.model_validate(npc.npc_custom_kind) if npc.npc_custom_kind else None,
         rating=row.rating,
         specializations=[Specialization.model_validate(s) for s in row.specializations],
@@ -279,7 +421,10 @@ def stock_out(db: DbSession, npc: Character) -> StockNpcOut:
             resource=resource_out(stats.resource),
             willpower=stats.willpower,
             retests=stats.retests,
-            rules=list(stock.STOCK_RULES),
+            rules=list(stats.rules),
+            pools=[pool_out(p) for p in stats.pools],
+            size=size_out(stats.size),
+            attacks=stats.attacks,
         ),
     )
 
@@ -311,9 +456,16 @@ class Tally(BaseModel):
 
 
 @router.get("/npc-kinds")
-def list_npc_kinds(user: CurrentUser) -> list[NpcKindOut]:
-    """Every kind an NPC can be, from the rules data (MET: VTM pp. 489–505)."""
-    return [kind_out(kind) for kind in npc_kinds().values()]
+def list_npc_kinds(
+    user: CurrentUser, db: DbSession, troupe_id: uuid.UUID | None = None
+) -> list[NpcKindOut]:
+    """Every kind an NPC can be, from the rules data (MET: VTM pp. 489–505), as the core
+    book has them; or, for a troupe's staff, as the troupe plays them: Volume 2's
+    hunters where it chooses them, and to rating 10 with Epic Stock NPCs (#1382)."""
+    if troupe_id is None:
+        return [kind_out(kind) for kind in kinds_for().values()]
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_NPCS)
+    return [kind_out(kind, troupe.stock_epic) for kind in kinds_for(npcs.vol2_of(troupe)).values()]
 
 
 @router.get("/troupes/{troupe_id}/npcs")
@@ -439,6 +591,7 @@ def set_stock_fields(
     custom: dict[str, Any] | None,
     fields: StockFields,
     count: int,
+    size: str | None = None,
 ) -> None:
     npcs.set_stock(
         db,
@@ -450,6 +603,7 @@ def set_stock_fields(
         [stock.Specialization(s.type, s.name) for s in fields.specializations],
         fields.notes,
         count,
+        size,
     )
 
 
@@ -470,8 +624,10 @@ def set_stock(
     """Change a Stock NPC's kind, rating, specializations and notes, and how many it
     stands for."""
     npc = players_character(db, user, character_id)
-    count = body.count if body.count is not None else npcs.stock_of(db, npc).count
-    set_stock_fields(db, user, npc, body.npc_kind, custom_dict(body.custom_kind), body, count)
+    row = npcs.stock_of(db, npc)
+    count = body.count if body.count is not None else row.count
+    size = row.size if body.size is None else (body.size or None)
+    set_stock_fields(db, user, npc, body.npc_kind, custom_dict(body.custom_kind), body, count, size)
     db.commit()
     return stock_out(db, npc)
 

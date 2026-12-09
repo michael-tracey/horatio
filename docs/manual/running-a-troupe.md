@@ -253,7 +253,7 @@ With **NPCs** or **Everyone** shown, choose **New NPC**:
 1. Give it a **Name** and choose its **Kind** (a vampire, a ghoul, a mortal and others, or a custom kind you describe).
 2. Choose its **Form**:
    - **Sheeted**: a full sheet. **Quick build** sets ratings directly, with a running tally of what the NPC is worth (its merits at what they'd cost a player character, and its flaws giving up to the troupe's budget for them); **Use step-by-step creation** builds it as a player would.
-   - **Stock**: no sheet, only a rating and a few specialisations, as the book's Stock NPCs have. Choose its **Rating**, from 1 to the kind's highest, and **How many**: more than 1 makes a [group](#a-group-of-stock-npcs), such as four shovelheads, played on one card.
+   - **Stock**: no sheet, only a rating and a few specialisations, as the book's Stock NPCs have. Choose its **Rating**, from 1 to the kind's highest (10 with [Epic Stock NPCs](#epic-stock-npcs-giant-monsters-and-volume-2s-hunters)), and **How many**: more than 1 makes a [group](#a-group-of-stock-npcs), such as four shovelheads, played on one card.
 3. Choose **Quick build**, **Use step-by-step creation** or **Make Stock NPC**. A Stock NPC opens on [its own page](#stock-npcs), to add its specialisations and notes.
 
 In the quick build, a trait the NPC holds can carry a detail, as a player's can:
@@ -272,6 +272,22 @@ A sheeted NPC's tabs are **Build** (the quick build), **Sheet**, **Status & Titl
 A Stock NPC's page shows its **Stat block** worked out from its kind and rating, and a rules card for its kind. Change its name, kind or rating, add up to as many **Specialisations** as its rating, and keep **Notes**; each change saves as you make it. **Make this a full sheet…** turns it into a sheeted NPC. That cannot be undone.
 
 Its **Equipment** card lists what it carries. **Give equipment** gives it an item, as for any character, and each item's **Give** and **Discard** pass it on or drop it; change or take one back from [Characters › Equipment](#equipment). An item doesn't change a Stock NPC's test pool: the book's own sample Stock NPCs list their equipment beside a pool that is still twice their rating (Vol. 2 pp. 319–325). Each item says what it does instead, a weapon's damage and what its qualities give, to add when it's used. Its Play View and its card in a scene show the same, and the card [works out the pool](#scenes) to use each item.
+
+#### Epic Stock NPCs, giant monsters and Volume 2's hunters
+
+Two optional rules are in the Roster's **Settings**, on the **Stock NPCs** card. Both are off until a storyteller chooses them, and the troupe's settings export carries them.
+
+- **Epic Stock NPCs** (Vol. 2 p. 315): Stock NPCs can be rated up to 10, for a chronicle whose characters have a lot of XP. One rated 6 to 10 has a test pool of twice its rating, as any Stock NPC does, and Willpower equal to its rating, to retest with. Its Willpower doesn't add to its defence against Mental and Social challenges. A supernatural one can take the **Elder** specialisation (Issue 1 p. 113): set its rating with the extra 3 to 5 in it, so 4 or more, and each discipline it specialises in gives that discipline's elder powers too. Switched off, an NPC already rated above 5 keeps its rating until you change it.
+- **Hunters by Volume 2** (Vol. 2 pp. 316–325): tick a vampire hunter to play Volume 2's rewrite of it. Unticked, it plays by the core book's. The troupe's NPCs of that kind change with it.
+  - **Hunters of faith** have True Faith at half their rating, rounded up. They have as many True Faith traits, a Minor Miracle a night for each level of True Faith, and from rating 6 a Major Miracle a night. They also have up to two paths of Theurgy, fuelled by Mana at twice their rating.
+  - **The Arcanum** has the Psychic Numina, fuelled by Focus, and a longer list of Hedge Magic paths, fuelled by Mana. Each is twice its rating.
+  - **Project Twilight** loses the Psychic Numina and gains, from rating 6, serum doses: one a month for each point of its rating.
+
+Volume 2's **Project Twilight drone** and **Arcanum simulacrum** are kinds of their own, whichever book the hunters play by. A drone is always rated 5, and neither has anything to spend.
+
+The pools a kind has besides its resource, such as True Faith traits and miracles, show in the stat block and on the Play View of a single Stock NPC, each tapped like any limited use and full again at each game. An Epic one's Willpower shows there too, and on its card in a scene. A group's members share the stat block, but only its health levels and resource are tracked member by member.
+
+Any Stock NPC can be a giant monster: choose its **Size** on its page (Issue 1 p. 113). Its stat block, Play View and scene card say how many Physical attacks it can take a round: 2 for one of human size, 3 for Alpha (a small car), 5 for Beta (a truck), 10 for Delta (a house), and any number for Omega (a skyscraper).
 
 #### A group of Stock NPCs
 

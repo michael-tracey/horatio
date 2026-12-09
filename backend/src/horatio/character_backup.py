@@ -249,12 +249,13 @@ class BackupIdentity(Strict):
 
 
 class BackupStock(Strict):
-    """What a Stock NPC has in place of a sheet: its rating and specializations, and
-    how many it stands for (issue #1056)."""
+    """What a Stock NPC has in place of a sheet: its rating and specializations, how
+    many it stands for (issue #1056), and a giant monster's size (#1382)."""
 
     rating: int = Field(ge=1, le=20)
     specializations: list[dict[str, str]] = Field(default=[], max_length=100)
     count: int = Field(default=1, ge=1, le=20)
+    size: Literal["alpha", "beta", "delta", "omega"] | None = None
 
 
 class BackupPlayer(Strict):
@@ -519,7 +520,10 @@ def stock_of(db: Session, character: Character) -> BackupStock | None:
     if found is None:
         return None
     return BackupStock(
-        rating=found.rating, specializations=found.specializations, count=found.count
+        rating=found.rating,
+        specializations=found.specializations,
+        count=found.count,
+        size=found.size,  # type: ignore[arg-type]  # checked by the database
     )
 
 

@@ -55,13 +55,14 @@ export const troupeSettings = (part?: TroupeSettingsPart) => (part ? `settings/$
 export const SETTINGS_HASH = "settings";
 
 /** The house-rule parts that set up a feature, moved to the tab where staff meet it (#785). */
-export type SettingsPart = "locations" | "quests" | "retainers" | "backstories" | "teachers" | "free-changes";
+export type SettingsPart = "locations" | "quests" | "retainers" | "stock-npcs" | "backstories" | "teachers" | "free-changes";
 
 /** Where each part now lives, under the troupe: its tab, its Settings open at the part (`#settings-<part>`). */
 export const PART_HOMES: Record<SettingsPart, string> = {
   locations: "locations",
   quests: "quests",
   retainers: "roster",
+  "stock-npcs": "roster",
   backstories: "approvals",
   teachers: "approvals",
   "free-changes": "approvals",

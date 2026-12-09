@@ -140,6 +140,7 @@ describe("the parts moved out of House rules (#785)", () => {
       locations: "locations",
       quests: "quests",
       retainers: "roster",
+      "stock-npcs": "roster",
       backstories: "approvals",
       teachers: "approvals",
       "free-changes": "approvals",

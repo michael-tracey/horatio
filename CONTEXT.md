@@ -109,6 +109,10 @@ _Avoid_: Encounter, group view
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
 
+**Epic Stock NPC**:
+A Stock NPC rated 6 to 10, in a troupe that plays the optional Epic Stock NPC rules (Vol. 2 p. 315). It has Willpower equal to its rating, to retest with, which no other Stock NPC has.
+_Avoid_: Boss, elite NPC
+
 **Title**:
 A position a character holds in one troupe, such as Prince or Primogen. Its player chooses it from that troupe's titles of the character's sect, and the troupe's storytellers and assistant storytellers are told; they can also give and take titles, and a troupe can keep titles to them alone. Several characters may hold a title, unless the troupe holds it to one holder at a time as a house rule; then, while someone holds it, it is staff's to give. Of the titles a character holds in a troupe, at most one is active, and only that one gives status. A title means nothing outside its troupe.
 _Avoid_: Rank, office, court position

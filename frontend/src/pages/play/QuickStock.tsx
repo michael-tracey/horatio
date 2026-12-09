@@ -21,7 +21,9 @@ export function QuickStock({ name: typed, onAdd, onCancel }: { name: string; onA
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const offered = (kinds.data ?? []).filter((k) => !k.custom);
-  const most = offered.find((k) => k.key === kindKey)?.rating_max ?? 5;
+  const chosen = offered.find((k) => k.key === kindKey);
+  const most = chosen?.rating_max ?? 5;
+  const least = chosen?.rating_min ?? 1;
   const add = async () => {
     setPending(true);
     setError(null);
@@ -55,9 +57,9 @@ export function QuickStock({ name: typed, onAdd, onCancel }: { name: string; onA
             value={kindKey}
             onChange={(e) => {
               setKindKey(e.target.value);
-              // A rating above the new kind's highest comes down to it.
-              const max = offered.find((k) => k.key === e.target.value)?.rating_max;
-              if (max) setRating((r) => Math.min(r, max));
+              // A rating outside the new kind's comes in to it: a drone is always 5.
+              const next = offered.find((k) => k.key === e.target.value);
+              if (next) setRating((r) => Math.max(next.rating_min ?? 1, Math.min(r, next.rating_max)));
             }}
           >
             {groupedKinds(offered).map((g) => (
@@ -73,7 +75,7 @@ export function QuickStock({ name: typed, onAdd, onCancel }: { name: string; onA
         </Field>
         <Field label="Rating">
           <Select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-            {upTo(most).map((r) => (
+            {upTo(most).filter((r) => r >= least).map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>

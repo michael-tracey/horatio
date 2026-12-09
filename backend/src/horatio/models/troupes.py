@@ -118,6 +118,12 @@ class Troupe(Imported, Record):
     # player characters do (horatio.specializations). Off: staff may also name their
     # own. A kind without a list uses the catalogue either way.
     npcs_choose_from_lists: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Optional rule: Epic Stock NPCs, rated up to 10, with Willpower from 6 (Vol. 2
+    # p. 315; horatio.rules.stock, #1382). And the NPC kinds it plays by Volume 2's
+    # rewrite of them, by key ("hunter_arcanum"); every other by the core book's
+    # (horatio.rules.npc_kinds).
+    stock_epic: Mapped[bool] = mapped_column(default=False, server_default="false")
+    vol2_npc_kinds: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # Feeding (horatio.feeding): "book", tracked in downtimes as the core book has it,
     # or "off", left out of Horatio altogether. What was recorded while it was on is
     # kept, and comes back when it is switched on again.

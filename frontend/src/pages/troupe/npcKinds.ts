@@ -21,15 +21,25 @@ export function groupedKinds(kinds: NpcKind[]): { label: string; kinds: NpcKind[
   return KIND_GROUPS.map(([key, label]) => ({ label, kinds: kinds.filter((k) => k.group === key) })).filter((g) => g.kinds.length);
 }
 
-/** "Rage 10, up to 3 a turn, regains 1 every five turns"; "Blood 5, cannot be spent". */
-export function resourceText(resource: NpcKind["resource"]): string {
-  const spend = resource.per_turn === 0 ? "cannot be spent" : resource.per_turn === 1 ? "1 a turn" : `up to ${resource.per_turn} a turn`;
-  return [`${resource.name} ${resource.size}`, spend, resource.regains && `regains ${resource.regains}`].filter(Boolean).join(", ");
+/** How much a kind has by its NPC rating (#1382): "twice its rating". */
+const SIZED: Record<string, string> = { rating: "its rating", half_rating: "half its rating, rounded up", twice_rating: "twice its rating" };
+
+export function amountText(amount: string | number): string {
+  return typeof amount === "number" ? String(amount) : (SIZED[amount] ?? amount);
 }
 
-/** "pp. 494–495" or "p. 505". */
-export function kindPages(kind: Pick<NpcKind, "page" | "to_page">): string {
-  return kind.to_page ? `pp. ${kind.page}–${kind.to_page}` : `p. ${kind.page}`;
+/** "Rage 10, up to 3 a turn, regains 1 every five turns"; "Blood 5, cannot be spent"; "Mana twice its rating, …"; "Nothing to spend" for a drone. */
+export function resourceText(resource: NpcKind["resource"]): string {
+  if (!resource.name) return "Nothing to spend";
+  const spend = resource.per_turn === 0 ? "cannot be spent" : resource.per_turn === 1 ? "1 a turn" : `up to ${resource.per_turn} a turn`;
+  const size = resource.sized != null ? amountText(resource.sized) : resource.size;
+  return [`${resource.name} ${size}`, spend, resource.regains && `regains ${resource.regains}`].filter(Boolean).join(", ");
+}
+
+/** "pp. 494–495" or "p. 505", and Volume 2's kinds' "Vol. 2, pp. 316–319" (#1382). */
+export function kindPages(kind: Pick<NpcKind, "page" | "to_page"> & { book?: string }): string {
+  const pages = kind.to_page ? `pp. ${kind.page}–${kind.to_page}` : `p. ${kind.page}`;
+  return kind.book ? `${kind.book}, ${pages}` : pages;
 }
 
 export type NpcFilter = { kind: string; form: "" | NpcForm };

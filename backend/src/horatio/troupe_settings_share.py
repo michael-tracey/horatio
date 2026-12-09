@@ -59,6 +59,7 @@ from horatio import (
     influence_lookups,
     keywords,
     languages,
+    npcs,
     play_tabs,
     posts,
     quests,
@@ -692,6 +693,14 @@ SETTINGS: dict[str, Setting] = {
             "at_game",
             "Clans played by Volume 2's weakness, not the core book's",
             Annotated[list[str], Field(max_length=50)],
+            listing,
+        ),
+        Setting("stock_epic", "at_game", "Epic Stock NPCs, rated up to 10", bool, on_off),
+        Setting(
+            "vol2_npc_kinds",
+            "at_game",
+            "NPC kinds played by Volume 2's rewrite, not the core book's",
+            Annotated[list[str], Field(max_length=20)],
             listing,
         ),
         Setting(
@@ -2618,6 +2627,8 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             clan_weaknesses.set_lists(
                 db, user, troupe, now("core_weaknesses"), now("vol2_weaknesses")
             )
+        if touched("stock_epic", "vol2_npc_kinds"):
+            npcs.set_stock_options(db, user, troupe, now("stock_epic"), now("vol2_npc_kinds"))
         if touched("default_bloodlines"):
             troupe_settings.set_default_bloodlines(db, user, troupe, values["default_bloodlines"])
         if touched("influence_lookback_days"):

@@ -26,6 +26,8 @@ import { QuickStock } from "./QuickStock";
 import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
 import { hasStockPowers, StockPowers } from "./StockPowers";
+import { kindPools } from "./kindPools";
+import { attacksText } from "../troupe/stockNpcs";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
 import { usePlay } from "./usePlay";
@@ -572,7 +574,11 @@ function StockGlance({ stats }: { stats: NonNullable<Shown["stock"]>["stats"] })
           {stats.skill_pools.map((p) => `${p.name} ${p.pool}`).join(" · ")}
         </p>
       )}
-      <p className="text-xs text-mist">No Willpower: no retests unless it overbids</p>
+      <p className={stats.size ? "" : "text-xs text-mist"}>
+        {stats.size && <span className="text-gold">{stats.size.name} </span>}
+        {attacksText(stats.attacks)}
+      </p>
+      {stats.willpower === 0 && <p className="text-xs text-mist">No Willpower: no retests unless it overbids</p>}
     </div>
   );
 }
@@ -641,7 +647,14 @@ function StockCard({ pin, back, onRemove, onRank }: { pin: SceneOut["stock"][num
         <StockMembers view={shown} change={change} uses={uses} />
       ) : (
         <>
-          <Counter title={shown.blood_name} value={shown.blood.value} most={shown.blood.most} fill="border-blood bg-blood" onChange={(n) => change("blood", n)} />
+          {shown.blood.most > 0 && <Counter title={shown.blood_name} value={shown.blood.value} most={shown.blood.most} fill="border-blood bg-blood" onChange={(n) => change("blood", n)} />}
+          {/* An Epic Stock NPC's Willpower (Vol. 2 p. 315), and its kind's pools (#1382). */}
+          {shown.willpower.most > 0 && (
+            <Counter title="Willpower" value={shown.willpower.value} most={shown.willpower.most} fill="border-gold/70 bg-gold/70" onChange={(n) => change("willpower", n)} />
+          )}
+          {kindPools(shown).map(({ pool, left }) => (
+            <Counter key={pool.key} title={pool.name} value={left} most={pool.most} fill="border-ash bg-parchment/70" onChange={(n) => change(pool.key, n)} />
+          ))}
           <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
         </>
       )}

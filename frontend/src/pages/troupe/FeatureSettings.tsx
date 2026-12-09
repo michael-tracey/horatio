@@ -15,6 +15,7 @@ import { LocationRulesSection } from "./LocationRulesSection";
 import { PlayTabsSetting } from "./PlayTabsSetting";
 import { QuestSettings } from "./QuestSettings";
 import { RetainerRules } from "./RetainerRules";
+import { StockNpcSettings } from "./StockNpcSettings";
 import { SETTINGS_DIALOGS, type SettingsDialog } from "./settingsIndex";
 import { StatusAtCheckinSetting } from "./StatusSetting";
 import { TeacherRules } from "./TeacherRules";
@@ -118,7 +119,7 @@ type Place = Extract<SettingsDialog, "locations" | "quests" | "characters" | "ap
 /**
  * The house rules that set up a feature rather than a rule, behind the Settings button of the
  * tab where staff meet that feature (#785): Locations on Between games › Locations, Quests on Between games › Quests,
- * Retainers on Characters, and Backstories, Teachers and Free changes on Approvals, where what
+ * Retainers and Stock NPCs (#1382) on Characters, and Backstories, Teachers and Free changes on Approvals, where what
  * they ask for is reviewed. Running staff read them; storytellers change them, as under House rules.
  */
 export function PartSettings({ troupeId, place, canEdit }: { troupeId: string; place: Place; canEdit: boolean }) {
@@ -131,7 +132,12 @@ export function PartSettings({ troupeId, place, canEdit }: { troupeId: string; p
     <FeatureSettings tab={SETTINGS_DIALOGS[place].tab} single>
       {place === "locations" && part("locations", <LocationRulesSection troupeId={troupeId} canEdit={canEdit} />)}
       {place === "quests" && part("quests", <QuestSettings troupeId={troupeId} canEdit={canEdit} />)}
-      {place === "characters" && part("retainers", <RetainerRules troupeId={troupeId} canEdit={canEdit} />)}
+      {place === "characters" && (
+        <>
+          {part("retainers", <RetainerRules troupeId={troupeId} canEdit={canEdit} />)}
+          {part("stock-npcs", <StockNpcSettings troupeId={troupeId} canEdit={canEdit} />)}
+        </>
+      )}
       {place === "approvals" && (
         <>
           {part("backstories", <BackstorySettings troupeId={troupeId} />)}
