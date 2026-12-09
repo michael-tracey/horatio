@@ -76,6 +76,10 @@ NOTICE: frozenset[str] = frozenset(
         # NPCs given to players (horatio.troupe_fit).
         "npc.given",
         "npc.claimed",
+        # A character's XP history and change log from Yorick's database, its only copy
+        # (horatio.import_yorick_bundle, #1386).
+        "npc.yorick_xp",
+        "npc.yorick_change",
         # A character's old names, for imports (horatio.import_boons, import_influence_log).
         "character.renamed",
         # Reminders sent in a downtime cycle (horatio.downtimes).

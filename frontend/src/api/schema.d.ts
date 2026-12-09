@@ -15793,7 +15793,7 @@ export interface paths {
         put?: never;
         /**
          * Upload Page
-         * @description Keep the page, replacing any before, and start a dry run of it.
+         * @description Keep the page or bundle, replacing any before, and start a dry run of it.
          */
         post: operations["upload_page_api_yorick_imports__troupe_id__page_post"];
         /**
@@ -18777,7 +18777,7 @@ export interface components {
         Body_upload_page_api_yorick_imports__troupe_id__page_post: {
             /**
              * File
-             * @description The page saved from Yorick: a zip of it with its _files folder, or the .html alone.
+             * @description The page saved from Yorick: a zip of it with its _files folder, or the .html alone. Or a bundle exported from Yorick's database (tools/export_troupe.py), as it was zipped.
              */
             file: string;
         };
@@ -31394,6 +31394,11 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Source
+             * @enum {string}
+             */
+            source: "page" | "bundle";
+            /**
              * Uploaded At
              * Format: date-time
              */
@@ -35086,11 +35091,15 @@ export interface components {
             matches: components["schemas"]["horatio__api__yorick_imports__MatchOut"][];
             /** Name */
             name: string;
+            /** Notes */
+            notes: string[];
             /**
              * Outcome
              * @enum {string}
              */
             outcome: "made" | "updated" | "overwritten" | "skipped" | "undecided" | "failed";
+            /** Player Email */
+            player_email: string | null;
             /** Portrait */
             portrait: string;
             /** Problems */

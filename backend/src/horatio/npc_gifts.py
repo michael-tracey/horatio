@@ -186,10 +186,12 @@ def give(
     carried_reason: str = "",
     *,
     claimed: bool = False,
+    notify_player: bool = True,
 ) -> None:
     """Make the NPC `to_player`'s PC, at home and accepted in its troupe, as `actor`
     (staff, or the claimer if `claimed`), with any XP carried over. Callers check
-    that `actor` may."""
+    that `actor` may. The player is told, unless they claimed it or `notify_player`
+    is False (an import from Yorick's database, #1386)."""
     carried_xp, carried_reason = checked_carry(carried_xp, carried_reason)
     npc = lock_character(db, npc.id)
     why = refusal(db, npc, to_player)
@@ -308,7 +310,7 @@ def give(
         carried_xp=carried_xp,
         carried=carried,
     )
-    if not claimed:
+    if not claimed and notify_player:
         notify(
             db,
             [to_player.id],
