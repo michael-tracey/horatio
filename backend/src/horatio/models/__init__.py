@@ -69,6 +69,7 @@ from horatio.models.equipment import EquipmentEvent, EquipmentItem, ResponseItem
 from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
+from horatio.models.investigations import IdentityInvestigation, IdentityTest
 from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
@@ -259,6 +260,8 @@ __all__ = [
     "Base",
     "Character",
     "CharacterCondition",
+    "IdentityInvestigation",
+    "IdentityTest",
     "CharacterTitle",
     "TitleHolding",
     "CharacterTrait",

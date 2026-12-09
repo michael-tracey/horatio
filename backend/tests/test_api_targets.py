@@ -190,6 +190,7 @@ def test_a_havens_location_doubles_the_cost_unless_staff_say_it_isnt_against_the
         "located": True,
         "not_against": True,
         "paired": None,
+        "investigation": None,
     }
     assert (
         troupe.narrator.client.put(

@@ -4,6 +4,7 @@ import { api, unwrap } from "../../api/client";
 import type { CharacterOut, IdentityOut } from "../../api/types";
 import { Button, ErrorText, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { actionsText, testText } from "../../identityInvestigations";
 
 export function useIdentities(characterId: string) {
   return useQuery({
@@ -43,6 +44,7 @@ export function IdentityPanel({ character, detail }: { character: CharacterOut; 
   return (
     <div className="mb-1 ml-3 border-l border-ash pl-3 text-xs" aria-label={`About ${label}`}>
       <IdentityNote identity={identity} />
+      <Investigations identity={identity} />
       {accepted === null ? (
         data.data.can_edit &&
         detail && (
@@ -69,6 +71,33 @@ export function IdentityPanel({ character, detail }: { character: CharacterOut; 
         </form>
       )}
       <ErrorText error={save.error} />
+    </div>
+  );
+}
+
+/**
+ * Who is investigating the identity and how far each has got, and whether its cover
+ * was broken (#1376): sent only to the storytellers and assistant storytellers of a
+ * troupe where it is being investigated, never to its player.
+ */
+function Investigations({ identity }: { identity: IdentityOut }) {
+  const investigations = identity.investigations;
+  if (!identity.broken_by && !investigations?.length) return null;
+  return (
+    <div className="mt-0.5 flex flex-col gap-0.5" aria-label="Investigations">
+      {identity.broken_by && (
+        <p className="text-gold">
+          Its cover was broken by {identity.broken_by}
+          {identity.broken_in ? ` in ${identity.broken_in}` : ""}.
+        </p>
+      )}
+      {investigations?.map((i) => (
+        <p key={i.character_id} className="text-mist">
+          {i.character_name} is investigating it: {actionsText(i.spent)} of {identity.dots} spent toward the next test.
+          {i.tests.map((t) => ` ${testText(t)}`).join("")}
+        </p>
+      ))}
+      <p className="text-mist">Only storytellers and assistants see this.</p>
     </div>
   );
 }
