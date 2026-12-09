@@ -1277,6 +1277,7 @@ The **Participants** tab shows each character, its player, where its downtime st
 - **Remind those not submitted** sends each player a notification, and an email if they've chosen to. It names the cycle's **Due**, or once that has passed, its **Accepted until**, in the player's own time zone.
 - **Add a character** adds one whose home is this troupe that joined after the cycle opened.
 - A character's ⋯ shows its actions and where each comes from, as its player sees them, and lets you **Adjust** its allowance for this cycle with a reason, **Log influence**, **Accept late** (after the grace period, or when the troupe's absentee downtimes would shut it out), or **Remove from cycle**.
+- A character holding a flaw with upkeep, Humble Gardener or Spell Components (see [Players](players.md#upkeep-flaws-that-cost-an-action)), shows how it is paid: from its actions, by another character it names, or not, marked **upkeep not paid** on its row. Its ⋯ has **Waive it** for this cycle, while the cycle is open. When the cycle closes, each character still taking part that left one unpaid, or didn't submit, bears what follows: Humble Gardener's Beast trait at its next game, or Spell Components' reminder on its Play View. Each is in the character's log. A character not taking part isn't judged.
 
 ### Feeding in a cycle
 

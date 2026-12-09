@@ -1121,6 +1121,14 @@ amount = 1
 herd_factor = 0
 page = "Vol. 2, p. 281"
 
+# Feeding Fetish: an extra action to feed, or half Blood (Vol. 2, p. 274). Feeding from
+# Herd takes 5 more minutes out of game, which is the player's to keep.
+[[feeding_modifiers]]
+category = "flaws"
+trait = "Malkavian: Feeding Fetish"
+amount = 1
+page = "Vol. 2, p. 274"
+
 # Methuselah's Thirst: always enters a game at half Blood, whatever downtime is
 # spent, and cannot benefit from Herd.
 [[feeding_modifiers]]

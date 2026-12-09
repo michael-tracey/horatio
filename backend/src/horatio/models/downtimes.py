@@ -142,6 +142,9 @@ class CycleParticipant(Record):
     late_accepted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # The award for completing this downtime, once given: never given twice.
     completion_xp_entry_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("xp_entries.id"))
+    # Flaws whose upkeep staff waived this cycle, by name (horatio.flaw_upkeep): nothing
+    # follows from leaving it unpaid.
+    upkeep_waived: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class AllowanceAdjustment(Record):
@@ -309,6 +312,9 @@ class Submission(Record):
     # The player used Quick Hands, Quick Work this cycle (Vol. II Issue 1, p. 76): two
     # more general actions, no feeding, and the next game at half Blood.
     quick_hands: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # How each flaw's upkeep is paid this cycle (horatio.flaw_upkeep), by the flaw's
+    # name: {"paid": "self" | "delegated" | "no", "delegate": who does it for them}.
+    upkeep: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class Answer(Record):
