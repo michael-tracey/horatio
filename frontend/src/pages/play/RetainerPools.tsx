@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import type { RetainerOut, RetainerTrackOut } from "../../api/types";
 import { Rating } from "../../components/ui";
 import { useDates } from "../../dates";
-import { backText, LOST_WORDS, retainerName, retainerSource } from "../character/retainers";
+import { backText, benefitsOverText, followersText, LOST_WORDS, retainerName, retainerSource } from "../character/retainers";
 import { HEALTH_NOTE, NO_WILLPOWER, SPECIALTY_BONUS, bloodNote } from "./retainerPools";
 
 type Tap = (change: { tracker: string; amount: number; label: string }) => void;
@@ -10,7 +10,8 @@ type Tap = (change: { tracker: string; amount: number; label: string }) => void;
 /**
  * Each Retainer as the NPC it is at a game (MET: VtM core p. 105): its test
  * pool, its specialties at the pool and 5 more, a ghoul's discipline and the
- * powers it reaches, and its health levels and Blood to tap. Its dots show as
+ * powers it reaches, an animal's benefits (#1383) with the pools they raise, and
+ * its health levels and Blood to tap. Its dots show as
  * Settings shows ratings; health and Blood, spent rather than rated, stay marks. A Retainer staff
  * linked to an NPC opens that NPC's own sheet too.
  */
@@ -40,6 +41,7 @@ function RetainerBlock({ retainer: r, track, tap }: { retainer: RetainerOut; tra
             {" "}
             · Retainer <Rating value={r.dots} className="text-mist" />
             {r.ghoul ? " · ghoul" : ""}
+            {r.animal ? " · animal" : ""}
             {source ? ` · ${source}` : ""}
           </span>
         </h2>
@@ -74,6 +76,31 @@ function RetainerBlock({ retainer: r, track, tap }: { retainer: RetainerOut; tra
           ))}
         </ul>
       )}
+      {(r.bonuses ?? []).length > 0 && (
+        <ul className="mb-1 text-sm" aria-label={`${name}'s pools from its benefits`}>
+          {(r.bonuses ?? []).map((b) => (
+            <li key={`${b.benefit}/${b.label}`} className="flex justify-between gap-3">
+              <span>
+                {b.label} <span className="text-xs text-mist">({b.benefit}, +{b.bonus}{b.wild ? " wild card" : ""})</span>
+              </span>
+              <strong className="text-parchment">{b.pool}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(r.benefits ?? []).some((b) => b.in_effect !== false) && (
+        <ul className="mb-1 text-xs text-mist" aria-label={`${name}'s benefits`}>
+          {(r.benefits ?? [])
+            .filter((b) => b.in_effect !== false)
+            .map((b) => (
+              <li key={b.name}>
+                <span className="text-parchment">{b.name}</span>: {b.summary}
+              </li>
+            ))}
+        </ul>
+      )}
+      {benefitsOverText(r) && <p className="mb-1 text-xs text-blood-bright">{benefitsOverText(r)}</p>}
+      {followersText(r, dates.date) && <p className="mb-1 text-xs text-mist">{followersText(r, dates.date)}</p>}
       {r.discipline && (
         <div className="mb-1 text-sm">
           <p>

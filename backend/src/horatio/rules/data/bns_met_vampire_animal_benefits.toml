@@ -1,0 +1,151 @@
+# Animal Retainer benefits (issue #1383): MET: VTM Vol. II Issue 1, "Animal
+# Retainers", pp. 113–115. A Retainer bought as an animal is built as a Stock NPC
+# and picks benefits costing up to its Retainer dots (p. 114). Read by
+# horatio.rules.animal_benefits; not part of any rule set, so nothing here
+# changes what a character can buy.
+#
+# [[benefits]]
+#   name      the benefit's name, as the book has it.
+#   points    what it costs: 1, 2 or 3.
+#   page      the page it is described on.
+#   summary   what it does, short and in our own words.
+#   health    extra health levels it gives the Retainer.
+#   followers how many creatures of its kind follow it (Species Alpha).
+#   [[benefits.pools]]
+#             a bonus to some of its test pools: `label` says which, `bonus` how
+#             much, `skill` the skill whose specialty adds its +5 too, and `wild`
+#             for a wild card bonus.
+
+[[benefits]]
+name = "Brawny"
+points = 1
+page = 114
+summary = "Carries its own body weight, or pulls its body weight times its Stock NPC rating."
+
+[[benefits]]
+name = "Ferocious"
+points = 1
+page = 114
+summary = "Once an hour, uses a feral combat maneuver without spending Willpower."
+
+[[benefits]]
+name = "Fleet"
+points = 1
+page = 114
+summary = "Spending its simple and standard actions to move, it moves nine steps a round, not six."
+
+[[benefits]]
+name = "Huge"
+points = 1
+page = 114
+summary = "A large, lumbering one of its kind: 2 more Healthy wound levels."
+health = 2
+
+[[benefits]]
+name = "Imposing"
+points = 1
+page = 114
+summary = "Stock NPCs rated lower than it cannot attack or interfere with it unless supernaturally compelled."
+
+[[benefits]]
+name = "Stealthy"
+points = 1
+page = 114
+summary = "Naturally good at hiding: +3 to Stealth-based test pools."
+
+[[benefits.pools]]
+label = "Stealth"
+skill = "Stealth"
+bonus = 3
+
+[[benefits]]
+name = "Aquatic Combatant"
+points = 2
+page = 114
+summary = "Swims at its normal speed, and while submerged has a +2 wild card bonus to Brawl attack pools."
+
+[[benefits.pools]]
+label = "Brawl attacks, submerged"
+skill = "Brawl"
+bonus = 2
+wild = true
+
+[[benefits]]
+name = "Burrowing"
+points = 2
+page = 114
+summary = "Moves underground at normal speed, through earth only: not rock, water, concrete or thick roots."
+
+[[benefits]]
+name = "Climbing"
+points = 2
+page = 114
+summary = "Sticks to solid surfaces: climbs walls and walks upside-down on a ceiling."
+
+[[benefits]]
+name = "Grappler"
+points = 2
+page = 114
+summary = "Once an hour, uses the Grapple or Disarm combat maneuver (your choice) without spending Willpower."
+
+[[benefits]]
+name = "Hardened"
+points = 2
+page = 115
+summary = "Carapace, scales or hide: +3 to defend against Brawl or Melee attacks, +1 against Ranged."
+
+[[benefits.pools]]
+label = "Defending against Brawl or Melee"
+bonus = 3
+
+[[benefits.pools]]
+label = "Defending against Ranged"
+bonus = 1
+
+[[benefits]]
+name = "Natural Weapons"
+points = 2
+page = 115
+summary = "Tusks, claws or teeth: an exceptional success on a Brawl attack does 1 more damage."
+
+[[benefits]]
+name = "Ambush Predator"
+points = 3
+page = 115
+summary = "A +2 wild card bonus to Physical test pools when it attacks someone unaware of it."
+
+[[benefits.pools]]
+label = "Physical, attacking someone unaware"
+bonus = 2
+wild = true
+
+[[benefits]]
+name = "Combat Mount"
+points = 3
+page = 115
+summary = "Can carry you and still attack in rounds it has actions. It must be big enough to ride, as the Storyteller decides."
+
+[[benefits]]
+name = "Elusive"
+points = 3
+page = 115
+summary = "Cunning and hard to find: a +3 wild card bonus to all Dodge-based defence pools."
+
+[[benefits.pools]]
+label = "Dodge, defending"
+skill = "Dodge"
+bonus = 3
+wild = true
+
+[[benefits]]
+name = "Intelligent"
+points = 3
+page = 115
+summary = "Understands complex if/then tasks, and does its best to carry them out."
+
+[[benefits]]
+name = "Species Alpha"
+points = 3
+page = 115
+summary = "Two more of its kind follow its lead (rated the same or one lower) while within a mile; one lost is replaced at one a month. Not for unnatural creatures with animal qualities, such as Vozhd."
+followers = 2

@@ -1103,6 +1103,35 @@
         "title": "AllyOut",
         "type": "object"
       },
+      "AnimalBenefitOut": {
+        "description": "One benefit an animal Retainer can pick (Vol. II Issue 1 pp. 113\u2013115, #1383).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "points",
+          "page",
+          "summary"
+        ],
+        "title": "AnimalBenefitOut",
+        "type": "object"
+      },
       "AnswerIn": {
         "properties": {
           "body": {
@@ -4752,6 +4781,21 @@
       "BackupRetainer": {
         "additionalProperties": false,
         "properties": {
+          "animal": {
+            "default": false,
+            "title": "Animal",
+            "type": "boolean"
+          },
+          "benefits": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Benefits",
+            "type": "array"
+          },
           "description": {
             "default": "",
             "maxLength": 10000,
@@ -26205,6 +26249,50 @@
           "taken"
         ],
         "title": "FlawPlanOut",
+        "type": "object"
+      },
+      "FollowerIn": {
+        "properties": {
+          "lost": {
+            "title": "Lost",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lost"
+        ],
+        "title": "FollowerIn",
+        "type": "object"
+      },
+      "FollowersOut": {
+        "description": "Species Alpha's followers (Vol. II Issue 1 p. 115): `here` of `most`, the\nnext one lost back on `next_on`, one a month.",
+        "properties": {
+          "here": {
+            "title": "Here",
+            "type": "integer"
+          },
+          "most": {
+            "title": "Most",
+            "type": "integer"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next On"
+          }
+        },
+        "required": [
+          "most",
+          "here"
+        ],
+        "title": "FollowersOut",
         "type": "object"
       },
       "Forgot": {
@@ -53017,12 +53105,88 @@
         "title": "ResultOut",
         "type": "object"
       },
+      "RetainerBenefitOut": {
+        "properties": {
+          "in_effect": {
+            "default": true,
+            "title": "In Effect",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "points",
+          "page",
+          "summary"
+        ],
+        "title": "RetainerBenefitOut",
+        "type": "object"
+      },
+      "RetainerBonus": {
+        "description": "A pool an animal benefit raises (#1383): `pool` is its pool for most\nactions, with the specialty's +5 where it has one in `skill`, and the bonus.",
+        "properties": {
+          "benefit": {
+            "title": "Benefit",
+            "type": "string"
+          },
+          "bonus": {
+            "title": "Bonus",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pool": {
+            "title": "Pool",
+            "type": "integer"
+          },
+          "wild": {
+            "default": false,
+            "title": "Wild",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "benefit",
+          "label",
+          "bonus",
+          "pool"
+        ],
+        "title": "RetainerBonus",
+        "type": "object"
+      },
       "RetainerIn": {
         "properties": {
           "animal": {
             "default": false,
             "title": "Animal",
             "type": "boolean"
+          },
+          "benefits": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Benefits",
+            "type": "array"
           },
           "description": {
             "default": "",
@@ -53168,10 +53332,36 @@
             "title": "Banked Xp",
             "type": "integer"
           },
+          "benefit_points": {
+            "default": 0,
+            "title": "Benefit Points",
+            "type": "integer"
+          },
+          "benefits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RetainerBenefitOut"
+            },
+            "title": "Benefits",
+            "type": "array"
+          },
+          "benefits_over": {
+            "default": 0,
+            "title": "Benefits Over",
+            "type": "integer"
+          },
           "blood": {
             "default": 0,
             "title": "Blood",
             "type": "integer"
+          },
+          "bonuses": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RetainerBonus"
+            },
+            "title": "Bonuses",
+            "type": "array"
           },
           "bought": {
             "title": "Bought",
@@ -53189,6 +53379,16 @@
           "dots": {
             "title": "Dots",
             "type": "integer"
+          },
+          "followers": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowersOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "from_merit": {
             "title": "From Merit",
@@ -53541,6 +53741,14 @@
       },
       "RetainersOut": {
         "properties": {
+          "animal_benefits": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnimalBenefitOut"
+            },
+            "title": "Animal Benefits",
+            "type": "array"
+          },
           "can_edit": {
             "title": "Can Edit",
             "type": "boolean"
@@ -85315,6 +85523,70 @@
           }
         },
         "summary": "Remove Retainer",
+        "tags": [
+          "retainers"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/retainers/{retainer_id}/followers": {
+      "post": {
+        "description": "Species Alpha's followers (Vol. II Issue 1 p. 115): one lost, killed or bought\nas a Retainer of its own, or one back. The player and staff can.",
+        "operationId": "change_followers_api_characters__character_id__retainers__retainer_id__followers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "retainer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Retainer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetainersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Followers",
         "tags": [
           "retainers"
         ]
