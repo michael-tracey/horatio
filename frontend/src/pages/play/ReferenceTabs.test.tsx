@@ -18,6 +18,7 @@ const reference: PlayReference = {
   weaknesses: [],
   feeding_notes: [],
   other_powers: [],
+  rituals: [],
   notes: [],
   blood_per_turn: 1,
   retainers: [],

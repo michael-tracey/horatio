@@ -32264,6 +32264,11 @@ export interface components {
             pools: components["schemas"]["TestPool"][];
             /** Retainers */
             retainers: components["schemas"]["RetainerOut"][];
+            /**
+             * Rituals
+             * @default []
+             */
+            rituals: components["schemas"]["RitualKind"][];
             /** Traits */
             traits: components["schemas"]["PlayTrait"][];
             /**
@@ -35873,6 +35878,46 @@ export interface components {
              * Format: date-time
              */
             written_at: string;
+        };
+        /** Ritual */
+        Ritual: {
+            /**
+             * At Game
+             * @default true
+             */
+            at_game: boolean;
+            /**
+             * Blood
+             * @default 0
+             */
+            blood: number;
+            /** Level */
+            level: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Page */
+            page?: string | null;
+            /** Time */
+            time?: string | null;
+            /** Trait */
+            trait: string;
+        };
+        /** RitualKind */
+        RitualKind: {
+            /** Name */
+            name: string;
+            /** Page */
+            page?: string | null;
+            /** Pool */
+            pool?: string | null;
+            /** Rituals */
+            rituals: components["schemas"]["Ritual"][];
+            /** Rule */
+            rule?: string | null;
+            /** Test */
+            test?: string | null;
         };
         /**
          * Role

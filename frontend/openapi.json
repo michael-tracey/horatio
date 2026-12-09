@@ -41968,6 +41968,14 @@
             "title": "Retainers",
             "type": "array"
           },
+          "rituals": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RitualKind"
+            },
+            "title": "Rituals",
+            "type": "array"
+          },
           "traits": {
             "items": {
               "$ref": "#/components/schemas/PlayTrait"
@@ -51104,6 +51112,137 @@
           "published"
         ],
         "title": "ReviewedOut",
+        "type": "object"
+      },
+      "Ritual": {
+        "properties": {
+          "at_game": {
+            "default": true,
+            "title": "At Game",
+            "type": "boolean"
+          },
+          "blood": {
+            "default": 0,
+            "title": "Blood",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "trait",
+          "level"
+        ],
+        "title": "Ritual",
+        "type": "object"
+      },
+      "RitualKind": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "rituals": {
+            "items": {
+              "$ref": "#/components/schemas/Ritual"
+            },
+            "title": "Rituals",
+            "type": "array"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test"
+          }
+        },
+        "required": [
+          "name",
+          "rituals"
+        ],
+        "title": "RitualKind",
         "type": "object"
       },
       "Role": {
