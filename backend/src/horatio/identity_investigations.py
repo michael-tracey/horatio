@@ -150,7 +150,7 @@ def broken(db: Session, target_id: uuid.UUID, names: Collection[str]) -> dict[st
             IdentityTest.result == BROKEN,
             IdentityTest.identity.in_(list(names)),
         )
-        .order_by(IdentityTest.created_at)
+        .order_by(IdentityTest.created_at, IdentityTest.id)
     ):
         assert test.identity is not None
         found.setdefault(test.identity, test)
@@ -429,7 +429,7 @@ def on_identities(
             IdentityTest.troupe_id.in_(list(troupe_ids)),
             IdentityTest.identity.is_not(None),
         )
-        .order_by(IdentityTest.created_at)
+        .order_by(IdentityTest.created_at, IdentityTest.id)
     ):
         assert made.identity is not None
         progress(made.identity, made.troupe_id, made.investigator_id).tests.append(made)
