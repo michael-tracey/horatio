@@ -1365,6 +1365,74 @@ test("a power used on another of the home troupe: Fleshcraft's alien beauty reac
   await expect(t.getByRole("region", { name: "Powers used on others" })).toHaveCount(0);
 });
 
+test("a lasting condition: staff put Fear the Void Below on a character for two games, its player sees it on the Tracker, and a hidden Conditioning stays staff's (#1372)", async ({ browser }) => {
+  const custodian = await person(browser, "cond-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "cond-lead");
+  const player = await person(browser, "cond-player");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Lasting Marks ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  const mirela = await builtVampire(player.page, "Mirela", "Ventrue", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]], disciplines: [["Dominate", 2], ["Fortitude", 1], ["Presence", 1]] });
+  const asked = await player.page.request.post(`/api/characters/${mirela}/home-troupe`, { headers, data: { troupe_id: troupeId } });
+  expect(asked.status(), await asked.text()).toBeLessThan(300);
+  const approved = await lead.page.request.post(`/api/approvals/${(await asked.json()).id}/approve`, { headers, data: {} });
+  expect(approved.status(), await approved.text()).toBeLessThan(300);
+
+  // The storyteller puts Fear the Void Below on her from the book's list, which fills in its page and clock.
+  const l = lead.page;
+  await l.goto(`/characters/${mirela}`);
+  const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Conditions", exact: true }) });
+  await expect(card.getByText("None on Mirela now.")).toBeVisible();
+  await card.getByRole("button", { name: "Put one on" }).click();
+  let dialog = l.getByRole("dialog", { name: "A condition on Mirela" });
+  await dialog.getByLabel("From the book").selectOption({ label: "Fear the Void Below (p. 127)" });
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("Fear the Void Below");
+  await expect(dialog.getByRole("spinbutton", { name: "Games", exact: true })).toHaveValue("2");
+  await expect(dialog.getByRole("spinbutton", { name: "Months", exact: true })).toHaveValue("1");
+  await dialog.getByLabel("Put there by").fill("Prince Ottavio");
+  await dialog.getByRole("button", { name: "Put it on" }).click();
+  await expect(dialog).toBeHidden();
+  const shown = card.locator("li[data-condition='Fear the Void Below']");
+  await expect(shown).toContainText(/Ends after 2 more games, and not before/);
+  await expect(shown).toContainText("Daimoinon: Fear the Void Below · put there by Prince Ottavio · p. 127");
+
+  // Then a Conditioning she doesn't know of: hidden, until staff end it.
+  await card.getByRole("button", { name: "Put one on" }).click();
+  dialog = l.getByRole("dialog", { name: "A condition on Mirela" });
+  await dialog.getByLabel("From the book").selectOption({ label: "Conditioning (pp. 135-136)" });
+  await expect(dialog.getByRole("checkbox", { name: "Hidden from the player" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "When staff end it" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Put it on" }).click();
+  await expect(dialog).toBeHidden();
+  const hidden = card.locator("li[data-condition='Conditioning']");
+  await expect(hidden).toContainText("Hidden from the player");
+  await expect(hidden).toContainText("Until staff end it");
+  await l.screenshot(shots("conditions-staff"));
+
+  // Her player sees Fear the Void Below on the Tracker and her sheet, and nothing of the Conditioning.
+  const p = player.page;
+  await p.goto(`/play/characters/${mirela}?tab=tracker`);
+  const tracker = p.getByRole("region", { name: "Conditions" });
+  await expect(tracker.getByRole("listitem", { name: "Fear the Void Below" })).toContainText(/Ends after 2 more games/);
+  await expect(tracker.getByRole("listitem", { name: "Conditioning" })).toHaveCount(0);
+  await p.screenshot(shots("conditions-tracker"));
+  await p.goto(`/characters/${mirela}`);
+  const hers = p.locator("section").filter({ has: p.getByRole("heading", { name: "Conditions", exact: true }) });
+  await expect(hers.locator("li[data-condition='Fear the Void Below']")).toBeVisible();
+  await expect(hers.getByText("Conditioning")).toHaveCount(0);
+  await expect(hers.getByRole("button", { name: "Put one on" })).toHaveCount(0);
+
+  // Staff end it early: it goes from her Tracker, and stays in the card's history.
+  await shown.getByRole("button", { name: "End Fear the Void Below" }).click();
+  await shown.getByRole("button", { name: "End it" }).click();
+  await expect(card.getByText("Ended (1)")).toBeVisible();
+  await p.goto(`/play/characters/${mirela}?tab=tracker`);
+  await expect(p.getByRole("region", { name: "Conditions" })).toHaveCount(0);
+});
+
 test("timed powers as switches: Armor of Terra's own qualities under Dodge, and Fleshcraft's attack in Combat (#820)", async ({ browser }) => {
   const { page: p } = await person(browser, "terra-flesh");
   // A Gargoyle elder (Generation 3) with Visceratika 4.

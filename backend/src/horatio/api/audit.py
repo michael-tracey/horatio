@@ -70,7 +70,16 @@ GROUPS: dict[AuditGroup, tuple[str, tuple[str, ...]]] = {
     ),
     AuditGroup.SHEETS: (
         "Sheets",
-        ("sheet.", "character.", "picture.", "identity.", "retainer.", "embrace.", "bond."),
+        (
+            "sheet.",
+            "character.",
+            "picture.",
+            "identity.",
+            "retainer.",
+            "embrace.",
+            "bond.",
+            "condition.",
+        ),
     ),
     AuditGroup.CREATION: ("Character creation", ("creation.",)),
     AuditGroup.STATUS: (
