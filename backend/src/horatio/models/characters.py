@@ -82,6 +82,10 @@ class Character(Imported, Record):
     # Beast traits a diablerie adds to its next Play View game (horatio.diablerie),
     # which start there and are cleared when that game starts.
     beast_next_game: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Flaws whose upkeep went unpaid when its last downtime closed, by name
+    # (horatio.flaw_upkeep): the Play View reminds the player of what follows, until a
+    # cycle closes with it paid.
+    unpaid_upkeep: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # Retainer upkeep a downtime cycle's close charged (horatio.retainer_upkeep),
     # taken from its next Play View game as that night begins; None for none.
     upkeep_next_game: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

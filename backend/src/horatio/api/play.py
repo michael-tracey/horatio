@@ -20,6 +20,7 @@ from horatio import (
     domitors,
     embrace,
     equipment,
+    flaw_upkeep,
     house_traits,
     influence_log,
     npcs,
@@ -1286,6 +1287,8 @@ def read_reference(character_id: uuid.UUID, db: DbSession, user: CurrentUser) ->
     if settle:
         db.commit()
     found.pools = bond_effects.with_penalties(found.pools, felt)
+    # Upkeep left unpaid at the last downtime: Spell Components' Willpower (#1375).
+    found.notes = [*flaw_upkeep.play_notes(db, character), *found.notes]
     if found.without_weakness is not None:
         lifted = found.without_weakness
         lifted.pools = bond_effects.with_penalties(lifted.pools, felt)

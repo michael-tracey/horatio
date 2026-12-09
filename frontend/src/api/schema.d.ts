@@ -6457,6 +6457,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Waive Upkeep
+         * @description Waive a flaw's upkeep for a participant this cycle, or take the waiver back
+         *     (horatio.flaw_upkeep).
+         */
+        put: operations["waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/progress": {
         parameters: {
             query?: never;
@@ -16493,6 +16514,8 @@ export interface components {
             feeding?: components["schemas"]["FeedingIn"] | null;
             /** Quick Hands */
             quick_hands?: boolean | null;
+            /** Upkeep */
+            upkeep?: components["schemas"]["UpkeepIn"][] | null;
         };
         /** ApologyBoonIn */
         ApologyBoonIn: {
@@ -29975,6 +29998,11 @@ export interface components {
              * @default []
              */
             targets: components["schemas"]["TargetChoiceOut"][];
+            /**
+             * Upkeep
+             * @default []
+             */
+            upkeep: components["schemas"]["UpkeepOut"][];
         };
         /** MyFeedingOut */
         MyFeedingOut: {
@@ -31688,6 +31716,11 @@ export interface components {
             submitted_at: string | null;
             /** Submitted Late */
             submitted_late: boolean;
+            /**
+             * Upkeep
+             * @default []
+             */
+            upkeep: components["schemas"]["UpkeepOut"][];
         };
         /**
          * PartyIn
@@ -40996,6 +41029,56 @@ export interface components {
             /** Subscribed */
             subscribed: boolean;
         };
+        /** UpkeepIn */
+        UpkeepIn: {
+            /**
+             * Delegate
+             * @default
+             */
+            delegate: string;
+            /** Flaw */
+            flaw: string;
+            /**
+             * Paid
+             * @enum {string}
+             */
+            paid: "self" | "delegated" | "no";
+        };
+        /**
+         * UpkeepOut
+         * @description A flaw's upkeep (horatio.flaw_upkeep): one action each cycle, or what follows.
+         */
+        UpkeepOut: {
+            /** Action Kind */
+            action_kind: string;
+            /** Actions */
+            actions: number;
+            /** Delegable */
+            delegable: boolean;
+            /**
+             * Delegate
+             * @default
+             */
+            delegate: string;
+            /** Flaw */
+            flaw: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /**
+             * Paid
+             * @enum {string}
+             */
+            paid: "self" | "delegated" | "no";
+            /** Unpaid Text */
+            unpaid_text: string;
+            /**
+             * Waived
+             * @default false
+             */
+            waived: boolean;
+        };
         /** UpkeepRule */
         UpkeepRule: {
             /** Amount */
@@ -41022,6 +41105,13 @@ export interface components {
              * @enum {string}
              */
             pool: "blood" | "willpower";
+        };
+        /** UpkeepWaiverIn */
+        UpkeepWaiverIn: {
+            /** Flaw */
+            flaw: string;
+            /** Waived */
+            waived: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -54472,6 +54562,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CycleFeedingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpkeepWaiverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantOut"];
                 };
             };
             /** @description Validation Error */

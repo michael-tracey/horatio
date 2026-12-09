@@ -1305,6 +1305,20 @@
               }
             ],
             "title": "Quick Hands"
+          },
+          "upkeep": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UpkeepIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upkeep"
           }
         },
         "required": [
@@ -36124,6 +36138,14 @@
             },
             "title": "Targets",
             "type": "array"
+          },
+          "upkeep": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UpkeepOut"
+            },
+            "title": "Upkeep",
+            "type": "array"
           }
         },
         "required": [
@@ -40538,6 +40560,14 @@
           "submitted_late": {
             "title": "Submitted Late",
             "type": "boolean"
+          },
+          "upkeep": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UpkeepOut"
+            },
+            "title": "Upkeep",
+            "type": "array"
           }
         },
         "required": [
@@ -64228,6 +64258,105 @@
         "title": "Unsubscribe",
         "type": "object"
       },
+      "UpkeepIn": {
+        "properties": {
+          "delegate": {
+            "default": "",
+            "title": "Delegate",
+            "type": "string"
+          },
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "paid": {
+            "enum": [
+              "self",
+              "delegated",
+              "no"
+            ],
+            "title": "Paid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flaw",
+          "paid"
+        ],
+        "title": "UpkeepIn",
+        "type": "object"
+      },
+      "UpkeepOut": {
+        "description": "A flaw's upkeep (horatio.flaw_upkeep): one action each cycle, or what follows.",
+        "properties": {
+          "action_kind": {
+            "title": "Action Kind",
+            "type": "string"
+          },
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "delegable": {
+            "title": "Delegable",
+            "type": "boolean"
+          },
+          "delegate": {
+            "default": "",
+            "title": "Delegate",
+            "type": "string"
+          },
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "paid": {
+            "enum": [
+              "self",
+              "delegated",
+              "no"
+            ],
+            "title": "Paid",
+            "type": "string"
+          },
+          "unpaid_text": {
+            "title": "Unpaid Text",
+            "type": "string"
+          },
+          "waived": {
+            "default": false,
+            "title": "Waived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "flaw",
+          "name",
+          "page",
+          "action_kind",
+          "actions",
+          "delegable",
+          "unpaid_text",
+          "paid"
+        ],
+        "title": "UpkeepOut",
+        "type": "object"
+      },
       "UpkeepRule": {
         "properties": {
           "amount": {
@@ -64273,6 +64402,24 @@
           "pool"
         ],
         "title": "UpkeepRule",
+        "type": "object"
+      },
+      "UpkeepWaiverIn": {
+        "properties": {
+          "flaw": {
+            "title": "Flaw",
+            "type": "string"
+          },
+          "waived": {
+            "title": "Waived",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "flaw",
+          "waived"
+        ],
+        "title": "UpkeepWaiverIn",
         "type": "object"
       },
       "ValidationError": {
@@ -86438,6 +86585,70 @@
         "summary": "Set Feeding Numbers",
         "tags": [
           "feeding"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers": {
+      "put": {
+        "description": "Waive a flaw's upkeep for a participant this cycle, or take the waiver back\n(horatio.flaw_upkeep).",
+        "operationId": "waive_upkeep_api_cycles__cycle_id__participants__participant_id__upkeep_waivers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpkeepWaiverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Waive Upkeep",
+        "tags": [
+          "downtimes"
         ]
       }
     },
