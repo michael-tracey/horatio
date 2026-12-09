@@ -48,6 +48,7 @@ USES = {
     "horatio.play_influence": "reads by action",
     "horatio.import_boons": "reads by action",
     "horatio.import_influence_log": "reads by action",
+    "horatio.import_yorick_bundle": "reads by action",
     "horatio.auth.resets": "reads by action",
     "horatio.api.suspensions": "reads by action",
     "horatio.api.email_changes": "reads by action",

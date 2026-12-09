@@ -1554,7 +1554,7 @@ test("the custodian imports a troupe's characters from Yorick, matching a line a
   // which has no Troupe select on the Tools page, and see the choice held.
   await card("Import from Yorick").getByLabel("Troupe").selectOption({ label: troupeName });
   await expect(c).toHaveURL(new RegExp(`/custodian/tools/yorick-import\\?troupe=${troupeId}$`));
-  await c.getByLabel("Print Characters page").setInputFiles({ name: "Print Troupe Characters.html", mimeType: "text/html", buffer: Buffer.from(page) });
+  await c.getByLabel("Print Characters page or bundle").setInputFiles({ name: "Print Troupe Characters.html", mimeType: "text/html", buffer: Buffer.from(page) });
 
   // The dry run runs in the background, and saves nothing.
   const dry = card("Dry run");
@@ -1607,6 +1607,86 @@ test("the custodian imports a troupe's characters from Yorick, matching a line a
   await lead.page.goto(`${lead.page.url()}/sheet`);
   await expect(lead.page.locator('[data-free-choices="Auspicious"]')).toContainText("Rugged");
 });
+
+test("the custodian imports a bundle from Yorick's database, giving the character to its player with Yorick's free dots (#1386)", async ({ browser }) => {
+  const custodian = await person(browser, "ybndl-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "ybndl-lead");
+  const player = await person(browser, "ybndl-player");
+  const troupeName = `Court of Bundles ${run}`;
+  const c = custodian.page;
+  const card = (title: string) => c.locator("section").filter({ has: c.getByRole("heading", { name: title, exact: true }) });
+  await c.reload();
+  const created = await c.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name: troupeName, lead_handle: lead.handle } });
+  expect(created.status(), await created.text()).toBeLessThan(300);
+  const troupeId: string = (await created.json()).id;
+  const name = `Ida Marsh ${run}`;
+
+  await c.goto(`/custodian/tools/yorick-import?troupe=${troupeId}`);
+  await c.getByLabel("Print Characters page or bundle").setInputFiles({ name: "bundle.zip", mimeType: "application/zip", buffer: yorickBundle(`yb${run}`, name, player.email.toUpperCase()) });
+
+  // The dry run reads the bundle, and finds Ida's player by their email.
+  await expect(c.getByText("Bundle from Yorick's database")).toBeVisible({ timeout: 30_000 });
+  const dry = card("Dry run");
+  await expect(dry.getByText(/^1 character read from the bundle: 1 to be made/)).toBeVisible({ timeout: 30_000 });
+  await card("Each character (1)").getByText(name).click();
+  await expect(c.getByText(`To be given to its player, @${player.handle}, with 10 XP unspent in Yorick carried over.`)).toBeVisible();
+
+  await c.getByLabel("Backups aren't set up on this server: import without one").check();
+  await c.getByRole("button", { name: `Import into ${troupeName}` }).click();
+  await c.getByRole("dialog", { name: `Import into ${troupeName}?` }).getByRole("button", { name: "Import" }).click();
+  await expect(card("Imported").getByText(/^1 character read from the bundle: 1 made/)).toBeVisible({ timeout: 30_000 });
+
+  // Ida is the player's own now, among their characters.
+  await player.page.goto("/characters");
+  await expect(player.page.getByRole("link", { name })).toBeVisible();
+});
+
+/**
+ * A bundle as tools/export_troupe.py zips it from Yorick's database, made up for the test:
+ * one vampire, `name`, whose player in Yorick has `email`. Zipped with the backend's Python.
+ */
+function yorickBundle(id: string, name: string, email: string): Buffer {
+  const pointer = (className: string, objectId: string) => ({ __type: "Pointer", className, objectId });
+  const trait = (n: number, category: string, traitName: string, value: number, free: number) => ({
+    objectId: `${id}t${n}`,
+    owner: pointer("Vampire", `${id}v`),
+    category,
+    name: traitName,
+    value,
+    free_value: free,
+  });
+  const rows = {
+    Troupe: [{ objectId: `${id}T`, name: "Court of Bundles" }],
+    _User: [{ objectId: `${id}u`, username: "ida", email }],
+    staff: [],
+    Vampire: [
+      { objectId: `${id}v`, name, owner: pointer("_User", `${id}u`), type: "Vampire", clan: "Tremere", sect: "Camarilla", experience_earned: 40, experience_spent: 30 },
+    ],
+    SimpleTrait: [
+      trait(1, "attributes", "Physical", 3, 3),
+      trait(2, "attributes", "Social", 5, 5),
+      trait(3, "attributes", "Mental", 7, 7),
+      trait(4, "paths", "Humanity", 5, 5),
+      trait(5, "skills", "Occult", 3, 3),
+      trait(6, "disciplines", "Auspex", 2, 2),
+      trait(7, "backgrounds", "Generation", 1, 1),
+    ],
+  };
+  const manifest = { schema_version: 1, source: "yorick-parse", exported_at: "2026-12-08T12:00:00+00:00", troupe: { objectId: `${id}T`, name: "Court of Bundles" } };
+  const script = [
+    "import base64, io, json, sys, zipfile",
+    "data = json.loads(sys.argv[1])",
+    "out = io.BytesIO()",
+    "with zipfile.ZipFile(out, 'w') as z:",
+    "    z.writestr('bundle/manifest.json', json.dumps(data['manifest']))",
+    "    for name, rows in data['rows'].items():",
+    "        z.writestr(f'bundle/{name}.jsonl', ''.join(json.dumps(r) + '\\n' for r in rows))",
+    "print(base64.b64encode(out.getvalue()).decode())",
+  ].join("\n");
+  const out = execFileSync("uv", ["run", "python", "-c", script, JSON.stringify({ manifest, rows })], { cwd: "../backend", encoding: "utf8" });
+  return Buffer.from(out.trim(), "base64");
+}
 
 /**
  * A boon spreadsheet as the troupe's old sheet has it, made up for the test: Master, with a

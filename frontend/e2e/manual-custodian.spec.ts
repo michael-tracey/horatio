@@ -238,7 +238,7 @@ test("screenshots for the manual's Custodian part", async ({ browser }) => {
   // has a Troupe select too (#767).
   await card("Import from Yorick").getByLabel("Troupe").selectOption({ label: "Harbour Lights" });
   await expect(c).toHaveURL(/\/custodian\/tools\/yorick-import\?troupe=/);
-  await main.getByLabel("Print Characters page").setInputFiles({
+  await main.getByLabel("Print Characters page or bundle").setInputFiles({
     name: "Print Troupe Characters.html",
     mimeType: "text/html",
     buffer: readFileSync("../backend/tests/fixtures/yorick_print.html"),

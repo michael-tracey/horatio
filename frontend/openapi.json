@@ -7487,7 +7487,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
-            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone.",
+            "description": "The page saved from Yorick: a zip of it with its _files folder, or the .html alone. Or a bundle exported from Yorick's database (tools/export_troupe.py), as it was zipped.",
             "title": "File",
             "type": "string"
           }
@@ -41823,6 +41823,14 @@
             "title": "Name",
             "type": "string"
           },
+          "source": {
+            "enum": [
+              "page",
+              "bundle"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
           "uploaded_at": {
             "format": "date-time",
             "title": "Uploaded At",
@@ -41842,6 +41850,7 @@
         },
         "required": [
           "name",
+          "source",
           "uploaded_at",
           "uploaded_by",
           "expires_at"
@@ -51420,6 +51429,13 @@
             "title": "Name",
             "type": "string"
           },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "outcome": {
             "enum": [
               "made",
@@ -51431,6 +51447,17 @@
             ],
             "title": "Outcome",
             "type": "string"
+          },
+          "player_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Email"
           },
           "portrait": {
             "title": "Portrait",
@@ -51509,7 +51536,9 @@
           "split",
           "traits",
           "xp",
-          "portrait"
+          "portrait",
+          "notes",
+          "player_email"
         ],
         "title": "ReportCharacterOut",
         "type": "object"
@@ -119477,7 +119506,7 @@
         ]
       },
       "post": {
-        "description": "Keep the page, replacing any before, and start a dry run of it.",
+        "description": "Keep the page or bundle, replacing any before, and start a dry run of it.",
         "operationId": "upload_page_api_yorick_imports__troupe_id__page_post",
         "parameters": [
           {

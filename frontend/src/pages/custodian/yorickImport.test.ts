@@ -24,6 +24,8 @@ function character(name: string, sources: string[]): ReportCharacter {
     traits: 10,
     xp: 0,
     portrait: "none",
+    notes: [],
+    player_email: null,
   };
 }
 

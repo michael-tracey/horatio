@@ -1,6 +1,7 @@
 """The custodian's import from Yorick (horatio.yorick_imports): upload a troupe's Print
-Characters page, check it with a dry run, give unmatched lines their names, choose what
-to do with characters already here under a printed name, and import it."""
+Characters page or a bundle exported from Yorick's database, check it with a dry run,
+give unmatched lines their names, choose what to do with characters already here under
+a printed name, and import it."""
 
 import json
 import uuid
@@ -13,7 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import backups, yorick_imports
+from horatio import backups, import_yorick_bundle, yorick_imports
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, User, YorickImport
@@ -34,8 +35,10 @@ class StaffChoiceOut(BaseModel):
 
 
 class PageOut(BaseModel):
-    # The page's file, inside what was uploaded.
+    # The page's file, inside what was uploaded; for a bundle, its manifest.
     name: str
+    # The Print Characters page, or a bundle exported from Yorick's database (#1386).
+    source: Literal["page", "bundle"]
     uploaded_at: datetime
     uploaded_by: str | None
     # When it is deleted, if it has not been imported by then.
@@ -140,6 +143,10 @@ class ReportCharacterOut(BaseModel):
     traits: int
     xp: int
     portrait: str
+    # From Yorick's database: its player and XP, what became of them.
+    notes: list[str]
+    # Its player's email in Yorick, from its database, for the custodian to see who.
+    player_email: str | None
 
 
 class ReportOut(BaseModel):
@@ -235,6 +242,7 @@ def out(db: Session, troupe: Troupe, kept: YorickImport) -> YorickImportOut:
         by = db.get(User, kept.page_by) if kept.page_by else None
         page = PageOut(
             name=kept.page_name,
+            source=kept.source,  # type: ignore[arg-type]
             uploaded_at=kept.page_at,
             uploaded_by=by.handle if by else None,
             expires_at=kept.page_at + KEPT_FOR,
@@ -314,6 +322,8 @@ def character_out(c: dict[str, Any]) -> ReportCharacterOut:
         traits=len(c.get("traits", [])) - len(c.get("refused", [])),
         xp=c.get("xp", 0),
         portrait=c.get("portrait", "none"),
+        notes=c.get("notes", []),
+        player_email=c.get("player_email"),
     )
 
 
@@ -386,8 +396,12 @@ def download_characters(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) 
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no report yet.")
     record(db, user, "yorick_import.downloaded", troupe_id=troupe.id, file="characters.json")
     db.commit()
+    # A file to keep or pass on: players' emails stay in the custodian's own view (#1386).
+    characters = [
+        {k: v for k, v in c.items() if k != "player_email"} for c in kept.report["characters"]
+    ]
     return Response(
-        json.dumps(kept.report["characters"], indent=2, ensure_ascii=False) + "\n",
+        json.dumps(characters, indent=2, ensure_ascii=False) + "\n",
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="characters.json"'},
     )
@@ -433,24 +447,31 @@ def upload_page(
         UploadFile,
         File(
             description="The page saved from Yorick: a zip of it with its _files folder,"
-            " or the .html alone."
+            " or the .html alone. Or a bundle exported from Yorick's database"
+            " (tools/export_troupe.py), as it was zipped."
         ),
     ],
 ) -> YorickImportOut:
-    """Keep the page, replacing any before, and start a dry run of it."""
+    """Keep the page or bundle, replacing any before, and start a dry run of it."""
     troupe, kept = import_of(db, user, troupe_id)
     not_running(kept)
     data = file.file.read(yorick_imports.MAX_UPLOAD + 1)
     try:
-        page = yorick_imports.save_page(troupe.id, file.filename or "", data)
+        page = yorick_imports.save_page(
+            troupe.id,
+            file.filename or "",
+            data,
+            lambda bundle: import_yorick_bundle.troupe_refusal(db, troupe, bundle),
+        )
     except CannotUpload as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     kept.page_name, kept.page_at, kept.page_by = page.name, datetime.now(UTC), user.id
+    kept.source = page.source
     yorick_imports.clear_report(kept)
     record(
         db,
         user,
-        "yorick_import.uploaded",
+        "yorick_import.bundle_uploaded" if page.source == "bundle" else "yorick_import.uploaded",
         troupe_id=troupe.id,
         characters=page.characters,
         portraits=page.portraits,

@@ -622,6 +622,31 @@ Importing again updates the characters it made before, rather than making them t
 
 If the server restarts during a dry run or an import, the page says so. Nothing was saved: run it again.
 
+## Importing from Yorick's database
+
+Yorick's Print Characters page leaves a lot out: who plays each character, its free dots, its extra in-clan disciplines and its XP. Where you can read Yorick's database, export the troupe from it instead and upload the bundle in the same place as the page: **Custodian › Tools**, **Open the import**, the **Troupe**, then **Upload the page** with the bundle's zip. The rest works as [for the page](#importing-characters-from-yorick): the dry run, putting names to what matched nothing, choosing about characters already here under the same name, and the import. The troupe's names and choices serve both.
+
+What a bundle brings that the page doesn't:
+
+- **Its free dots** are put on each trait as Yorick has them, rather than fitted as creation picks.
+- **Its extra in-clan disciplines** come from the character itself, not from an "In clan:" line in its notes.
+- **Its player.** A character whose player has an account here under the same email as in Yorick (capitals aside) is given to them on import, at home in the troupe and accepted, as [giving an NPC](running-a-troupe.md#giving-an-npc-to-a-player) does. What Yorick says it has unspent is carried over as its own award, so its XP stands as it did. Players aren't told by Horatio: tell them the troupe has moved. A character whose player has no account here yet stays an NPC: once they sign up, upload a newer bundle and import it again, or give it to them by hand.
+- **Its XP history and change log** go in its log, a line each, as Yorick had them. Horatio's own XP history starts from the award for its sheet, as Yorick's prices aren't the troupe's.
+- **Its portrait**, at full size, if the bundle was exported with its pictures.
+
+The dry run also lists Yorick's characters of other kinds (werewolves and the like), which aren't imported, and the troupe's staff in Yorick with their accounts here: staff here are set by hand. Changes still waiting for approval in Yorick are listed on each character, for you to put through the troupe's approvals by hand. On import the troupe takes Yorick's id for the troupe, so a bundle of another troupe in Yorick can't be imported into it by mistake.
+
+The bundle holds players' emails and names. It's kept and deleted as the page is, and the report shows a player's email only to you, never in the report you download.
+
+### Exporting the bundle
+
+The exporter runs on your own computer, never on the server. It only ever reads from Yorick: every request it sends is a read, and it refuses anything else.
+
+1. You'll need [uv](https://docs.astral.sh/uv/) and a copy of Horatio's repository.
+2. Copy `tools/env-sample` to `tools/.env` and fill it in: the address of Yorick's Parse server, its application id, and either a key (best, a read-only master key) or the username and password of a Yorick account. `tools/.env` is never committed. Signed in as an account, you get only what that account may read in Yorick, and players' emails may be hidden, so fewer characters find their players.
+3. From the repository's folder, run `uv run tools/export_troupe.py`. It lists Yorick's troupes with how many characters each has; choose yours. `--troupe` names it instead, and `--pictures` brings the portraits at full size.
+4. It writes the bundle as a zip in `tools/exports/`, which is never committed either. Upload that zip, then delete it once imported.
+
 ## Importing a boon ledger
 
 A troupe that kept its boon ledger in a spreadsheet can bring it into Horatio's (see [Boons](running-a-troupe.md#boons)). The import reads the sheet's own layout: a **Master** tab with a boon on each row, and a **Characters** tab giving each character's **Canonical Name** and its aliases (**Alias 1** to **Alias 11**). Columns are found by their headings, wherever they are. The tabs worked out from Master (Active, Settled, Standings and so on) aren't read, except that a **Flagged for Harpy** tab's **Review Comments** become the note on a flagged boon's flag.

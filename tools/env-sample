@@ -1,0 +1,45 @@
+# Settings for export_troupe.py. Copy this file to `.env` beside the script and fill it in.
+# `.env` holds a master key: keep it out of git (add tools/.env to .gitignore).
+
+# --- Where the Parse server is ----------------------------------------------------------
+# The Parse server's public URL INCLUDING its mount path. This is the Yorick API app,
+# not the Parse dashboard app. Yorick mounts at /parse/1 unless MOUNT_PATH
+# says otherwise. Find it as `serverURL` in the dashboard's app settings, or from the
+# server app on Heroku:  heroku config:get MOUNT_PATH -a <parse-server-app>
+# Example: https://<your-yorick-app>.herokuapp.com/parse/1
+PARSE_SERVER_URL=
+
+# The app id: the server's APPLICATION_ID config var.
+#   heroku config:get APPLICATION_ID -a <parse-server-app>
+PARSE_APP_ID=
+
+# --- How to authenticate (pick ONE of the three) ------------------------------------------
+# Rows are locked by ACL to their owner, the troupe's staff, and the Administrator role.
+#
+# (a) PREFERRED: a READ-ONLY master key. Sees every troupe, and the server refuses any
+#     write made with it. Yorick's index.js doesn't set one today; to add one, put
+#         "readOnlyMasterKey": process.env.READ_ONLY_MASTER_KEY,
+#     into its parse-server settings, then
+#         heroku config:set READ_ONLY_MASTER_KEY=$(openssl rand -hex 32) -a <parse-server-app>
+#     and paste the same value here.
+PARSE_READ_ONLY_MASTER_KEY=
+
+# (b) The full master key (the server's MASTER_KEY config var). Sees everything. The
+#     script only ever sends GETs, but with this key the server won't stop a write.
+PARSE_MASTER_KEY=
+
+# (c) No master key? Sign in as yourself. The script logs in, gets a session token, and
+#     reads only what YOUR account may read: everything if your account holds the
+#     Administrator role, otherwise just your own characters and the troupes you staff.
+#     Player emails may be hidden under this mode. Fill both; leave the keys above blank.
+#     This is your own access, not a way around the keys — it can't read more than you can.
+PARSE_USERNAME=
+PARSE_PASSWORD=
+
+# Optional: the REST API key, only if the server was set up to require one.
+PARSE_REST_API_KEY=
+
+# --- Output -------------------------------------------------------------------------------
+# Where bundles go. Default: tools/exports/ (add it to .gitignore too).
+# Bundles hold players' emails: somewhere private, and delete them once imported.
+EXPORT_DIR=

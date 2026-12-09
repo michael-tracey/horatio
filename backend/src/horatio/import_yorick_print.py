@@ -26,6 +26,11 @@ it is not imported.
 
 The whole import is one transaction; a dry run is rolled back. No XP is written: a
 character's XP is set when it is given to its player (#481).
+
+A bundle exported from Yorick's database (horatio.yorick_bundle, #1386) is read into
+the same printed characters, as the page would print them, so it is matched and
+imported the same way. Its free dots are Yorick's own, put straight on the traits
+(`exact_free`) rather than fitted.
 """
 
 import uuid
@@ -107,6 +112,12 @@ class Result:
     matches: list[Match] = field(default_factory=list)
     # What the custodian chose for it, if they have.
     choice: str | None = None
+    # More it says about the character, for its report: from Yorick's database, its
+    # player and XP (horatio.yorick_bundle). Never an email.
+    notes: list[str] = field(default_factory=list[str])
+    # For the custodian's own view of the report only, never its text: the email of
+    # its player in Yorick, from Yorick's database.
+    player_email: str | None = None
 
     @property
     def clean(self) -> bool:
@@ -234,6 +245,36 @@ def name_primary_paths(db: Session, npc: Character) -> None:
     if named != npc.primary_paths:
         npc.primary_paths = named
         db.flush()
+
+
+def exact_free(
+    db: Session, npc: Character, traits: Sequence[Trait], free: Mapping[str, list[int]]
+) -> None:
+    """Put the free dots Yorick's database holds straight on the NPC's traits, instead
+    of fitting creation picks to its sheet (#1386): every pick and merit's place goes,
+    and each trait is free as Yorick has it, never past its rating, and never below
+    what grants give it. A trait with no free dots in Yorick, or one staff added by
+    hand, is free only by its grants."""
+    for trait in db.scalars(select(CharacterTrait).where(CharacterTrait.character_id == npc.id)):
+        trait.creation_pick = trait.pick_by = None
+        trait.grant_place = trait.place_grant = trait.place_by = None
+        trait.free_rating = trait.granted_rating or 0
+    db.flush()
+    rows = {r.key: r.trait for r in sheets.sheet_rows(db, npc)}
+    seen: Counter[str] = Counter()
+    for trait in traits:
+        # Two lines combined into one trait: the first says.
+        source = trait.source.split("; ")[0]
+        held = rows.get((trait.category, trait.name, trait.detail))
+        found = free.get(source, [])
+        index = seen[source]
+        seen[source] += 1
+        if held is None or held.rating is None or not found:
+            continue
+        # A line read as several traits ("Custom: French, Korean") gives each the same.
+        given = found[min(index, len(found) - 1)]
+        held.free_rating = max(min(given, held.rating), held.granted_rating or 0)
+    db.flush()
 
 
 def order(traits: Sequence[Trait]) -> list[Trait]:
@@ -405,8 +446,9 @@ class Importer:
             )
             npc.legacy_id = printed.legacy_id
         # Yorick doesn't print which dots were creation picks: they are fitted to the
-        # sheet once it is in, around any staff placed by hand (#527).
-        npc.fits_picks = True
+        # sheet once it is in, around any staff placed by hand (#527). Its database
+        # says which dots are free, so they are put straight on the traits (#1386).
+        npc.fits_picks = printed.free is None
         self.db.flush()
         npc_picks.unfit(self.db, npc)
         result.character_id = str(npc.id)
@@ -421,12 +463,15 @@ class Importer:
                 result.refused.append((trait.source, str(error.detail)))
                 continue
             savepoint.commit()
+        if printed.free is not None:
+            exact_free(self.db, npc, result.mapped.traits, printed.free)
         hold_fixed_values(self.db, npc, result)
         give_choices(self.db, npc, result.mapped.traits, result)
         name_primary_paths(self.db, npc)
         # What the sheet's merits and flaws give (Rugged's health levels), as when
         # staff set an NPC's ratings (horatio.sheets.checked).
         sheets.apply_grants(self.db, self.staff, npc, converts_before)
+        # Nothing to fit where the free dots are Yorick's own (fits_picks is off).
         npc_picks.fit(self.db, npc)
 
         result.problems = list(
@@ -497,16 +542,19 @@ def summary(
     dry_run: bool,
     left_out: Mapping[str, str] | None = None,
     by_hand: Collection[str] = (),
+    read_from: str = "the page",
+    about: Sequence[str] = (),
 ) -> list[str]:
     """The import as a whole, and every printed line it could not match. `left_out` is
     why the table leaves each heading to staff; `by_hand`, the printed lines ("Merits:
-    Arcane (1)") staff will put right by hand, listed apart."""
+    Arcane (1)") staff will put right by hand, listed apart; `about`, what a bundle
+    from Yorick's database says as a whole, after the counts."""
     outcomes = Counter(r.outcome for r in results)
     unmatched = [u for r in results for u in r.mapped.unmatched if u.source not in by_hand]
     handed = [u for r in results for u in r.mapped.unmatched if u.source in by_hand]
     refused = [(s, why) for r in results for s, why in r.refused]
     lines = [
-        f"{plural(len(results), 'character')} read from the page: "
+        f"{plural(len(results), 'character')} read from {read_from}: "
         f"{outcomes['made']} {'to be made' if dry_run else 'made'}, "
         f"{outcomes['updated']} {'to be updated' if dry_run else 'updated'}, "
         f"{outcomes['overwritten']} {'to be overwritten' if dry_run else 'overwritten'}, "
@@ -524,6 +572,7 @@ def summary(
         f"{'to be attached' if dry_run else 'attached'}.",
         f"{sum(r.xp for r in results)} XP in all at the troupe's prices "
         f"(none of it written: XP is set when a character is given to its player).",
+        *about,
     ]
     left = Counter(item.split(":")[0] for r in results for item in r.mapped.left_out)
     if left:
@@ -560,7 +609,7 @@ def character_report(result: Result) -> list[str]:
     printed = result.printed
     head = f"== {printed.name} (Yorick id {printed.legacy_id}"
     head += f"; labelled {printed.label})" if printed.label else ")"
-    lines = [head]
+    lines = [head, *(result.notes if result.outcome in ("skipped", "undecided", "failed") else [])]
     if result.matches:
         lines.append("Here under its name:")
         lines += [f"  {m.name}, {m.whose}" for m in result.matches]
@@ -593,7 +642,8 @@ def character_report(result: Result) -> list[str]:
             lines += [f"  {item}" for item in items]
     lines.append(f"XP at the troupe's prices: {result.xp}")
     lines.append(f"Portrait: {result.portrait}")
-    if printed.extended_text:
+    lines += result.notes
+    if printed.extended_text and printed.free is None:
         lines.append(
             "Its extended print text is not imported"
             + (", but for its In clan line" if printed.in_clan else "")
@@ -607,9 +657,11 @@ def report_text(
     dry_run: bool,
     left_out: Mapping[str, str],
     by_hand: Collection[str] = (),
+    read_from: str = "the page",
+    about: Sequence[str] = (),
 ) -> str:
     """The report: the summary, then each character's."""
-    text = summary(results, dry_run, left_out, by_hand)
+    text = summary(results, dry_run, left_out, by_hand, read_from, about)
     for result in results:
         text += ["", *character_report(result)]
     return "\n".join(text) + "\n"
@@ -635,4 +687,6 @@ def record_of(result: Result) -> dict[str, Any]:
         "xp": r.xp,
         "unpriced": r.unpriced,
         "portrait": r.portrait,
+        "notes": r.notes,
+        "player_email": r.player_email,
     }
