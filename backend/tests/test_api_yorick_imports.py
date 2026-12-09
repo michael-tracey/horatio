@@ -2,6 +2,7 @@
 Print Characters format (tests/fixtures/yorick_print.html), never the real one."""
 
 import io
+import os
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -238,6 +239,44 @@ def test_what_is_not_a_saved_page_is_refused(
     assert message in response.json()["detail"]
     assert not (kept / "evil.html").exists()
     assert troupe.custodian.client.get(f"/yorick-imports/{troupe.id}").json()["page"] is None
+
+
+def test_an_upload_over_the_limit_is_refused_as_it_comes(
+    troupe: Troupe, kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Copied to disk a piece at a time, and stopped at the limit (#1406).
+    monkeypatch.setattr(yorick_imports, "CHUNK", 1024)
+    monkeypatch.setattr(yorick_imports, "MAX_UPLOAD", 4096)
+
+    response = upload(troupe.custodian, troupe, b"PK\x03\x04" + b"x" * 8192)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "That file is over 50 MB."
+    assert list((kept / "uploads" / "yorick-imports").iterdir()) == []
+
+
+def test_what_an_upload_left_behind_in_a_restart_is_removed(troupe: Troupe, kept: Path) -> None:
+    # An upload the server stopped in the middle of leaves its files: players' names
+    # and emails. The troupe's next upload removes them, once they are an hour old.
+    imports = kept / "uploads" / "yorick-imports"
+    imports.mkdir(parents=True)
+    old = imports / f"{troupe.id}.{uuid.uuid4()}.new"
+    old.mkdir()
+    (old / "Vampire.jsonl").write_text("{}")
+    old_upload = imports / f"{troupe.id}.{uuid.uuid4()}.upload"
+    old_upload.write_bytes(b"PK")
+    recent = imports / f"{troupe.id}.{uuid.uuid4()}.new"
+    recent.mkdir()
+    other = imports / f"{uuid.uuid4()}.{uuid.uuid4()}.new"
+    other.mkdir()
+    hours_ago = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+    for path in (old, old_upload, other):
+        os.utime(path, (hours_ago, hours_ago))
+
+    uploaded(troupe)
+
+    assert not old.exists() and not old_upload.exists()
+    assert recent.exists() and other.exists()
 
 
 @pytest.mark.usefixtures("troupe")
