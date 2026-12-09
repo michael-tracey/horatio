@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { PlayView } from "../../api/types";
 import { afterSending, ITEM, loadQueue, makeTap, saveQueue, withPending, type Tap } from "./tracker";
+import { USE } from "../../production";
 
 // How often to look for taps from other devices, and to retry sending.
 const REFRESH = 15_000;
@@ -82,8 +83,8 @@ export function usePlay(characterId: string) {
       setFailed(false);
       setError(null);
       await accept(data);
-      // An item given or discarded, or brought back by Undo: the Equipment tabs ask again.
-      if (batch.some((t) => t.kind === "undo" || t.tracker.startsWith(ITEM))) void client.invalidateQueries({ queryKey: ["character-equipment"] });
+      // An item given, discarded or used (#1374), or brought back by Undo: the Equipment tabs ask again.
+      if (batch.some((t) => t.kind === "undo" || t.tracker.startsWith(ITEM) || t.tracker.startsWith(USE))) void client.invalidateQueries({ queryKey: ["character-equipment"] });
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         // Signed out (the session ended while offline): the taps wait, and go once signed in again.

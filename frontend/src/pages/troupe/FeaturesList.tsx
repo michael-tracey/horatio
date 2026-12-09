@@ -88,6 +88,8 @@ async function setFeature(troupe: TroupeOut, key: FeatureKey, on: boolean): Prom
           body: { on },
         }),
       );
+    case "production":
+      return unwrap(api.PUT("/api/troupes/{troupe_id}/production", { ...path, body: { on } }));
     case "whos_who":
     case "news":
     case "play_view":

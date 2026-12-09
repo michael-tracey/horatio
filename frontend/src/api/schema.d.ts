@@ -8808,6 +8808,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/responses/{response_id}/production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Production
+         * @description Approve a Produce action, putting its items on the response to reach the
+         *     character with the results, or refuse it, making none. Only the character's home
+         *     troupe's storytellers and assistant storytellers, who give equipment.
+         */
+        post: operations["decide_production_api_responses__response_id__production_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/responses/{response_id}/quest-result": {
         parameters: {
             query?: never;
@@ -9976,6 +9998,27 @@ export interface paths {
          *     what was recorded is kept, and comes back when it is switched on again.
          */
         put: operations["set_blood_bonds_api_troupes__troupe_id__blood_bonds_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/blood-held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Blood Held
+         * @description Who holds whose blood: Blood of a character made in downtime and held by the
+         *     troupe's home characters.
+         */
+        get: operations["blood_held_api_troupes__troupe_id__blood_held_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13840,6 +13883,28 @@ export interface paths {
          */
         get: operations["print_characters_api_troupes__troupe_id__print_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Downtime Production
+         * @description Switch on or off "Characters produce items in downtime" (horatio.production).
+         *     On, the troupe's draft and open cycles' forms gain the Produce action, as new
+         *     cycles' forms do. Off, nothing of it shows; items made stay as they are.
+         */
+        put: operations["set_downtime_production_api_troupes__troupe_id__production_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -18873,6 +18938,32 @@ export interface components {
              */
             setting: "off" | "staff" | "players_report" | "players_manage";
         };
+        /**
+         * BloodHeldOut
+         * @description Blood of a character one of the troupe's characters holds (horatio.production).
+         */
+        BloodHeldOut: {
+            /** Blood Of Id */
+            blood_of_id: string | null;
+            /** Blood Of Name */
+            blood_of_name: string;
+            /**
+             * Holder Id
+             * Format: uuid
+             */
+            holder_id: string;
+            /** Holder Name */
+            holder_name: string;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Points */
+            points: number | null;
+            /** Spoils On */
+            spoils_on: string | null;
+        };
         /** Body_add_table_api_yorick_imports__troupe_id__names_file_post */
         Body_add_table_api_yorick_imports__troupe_id__names_file_post: {
             /**
@@ -21060,6 +21151,14 @@ export interface components {
              * @default
              */
             staff_note: string;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /** ChannelIn */
         ChannelIn: {
@@ -23114,6 +23213,11 @@ export interface components {
             /** Completion Xp */
             completion_xp: number;
             /**
+             * Downtime Production
+             * @default false
+             */
+            downtime_production: boolean;
+            /**
              * Feeding
              * @default true
              */
@@ -24926,6 +25030,11 @@ export interface components {
              * @default []
              */
             attacks: string[];
+            /**
+             * Blood Of Name
+             * @default
+             */
+            blood_of_name: string;
             /** Can Change */
             can_change: boolean;
             /**
@@ -24993,6 +25102,13 @@ export interface components {
             troupe_id: string | null;
             /** Troupe Name */
             troupe_name: string | null;
+            /** Uses Left */
+            uses_left?: number | null;
+            /**
+             * Uses Unit
+             * @default
+             */
+            uses_unit: string;
         };
         /** EquipmentItemOut */
         EquipmentItemOut: {
@@ -25003,6 +25119,11 @@ export interface components {
              * @default []
              */
             attacks: string[];
+            /**
+             * Blood Of Name
+             * @default
+             */
+            blood_of_name: string;
             /** Can Change */
             can_change: boolean;
             /**
@@ -25068,6 +25189,13 @@ export interface components {
             troupe_id: string | null;
             /** Troupe Name */
             troupe_name: string | null;
+            /** Uses Left */
+            uses_left?: number | null;
+            /**
+             * Uses Unit
+             * @default
+             */
+            uses_unit: string;
         };
         /** EquipmentItemQuality */
         EquipmentItemQuality: {
@@ -26659,6 +26787,14 @@ export interface components {
             staff_note: string;
             /** Template */
             template?: string | null;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /** GiveOut */
         GiveOut: {
@@ -30526,6 +30662,11 @@ export interface components {
              */
             quests: components["schemas"]["QuestChoiceOut"][];
             quick_hands?: components["schemas"]["QuickHandsOut"] | null;
+            /**
+             * Recipes
+             * @default []
+             */
+            recipes: components["schemas"]["RecipeChoiceOut"][];
             /**
              * Remembrances
              * @default false
@@ -34531,6 +34672,103 @@ export interface components {
             /** Strength */
             strength: string;
         };
+        /** ProductionCharacterOut */
+        ProductionCharacterOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ProductionIn
+         * @description Approve a Produce action, with the numbers as the book has them or changed, or
+         *     refuse it.
+         */
+        ProductionIn: {
+            /** Blood Of Id */
+            blood_of_id?: string | null;
+            /**
+             * Count
+             * @default 1
+             */
+            count: number;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "refused";
+            /** Spoils On */
+            spoils_on?: string | null;
+            /** Uses */
+            uses?: number | null;
+        };
+        /**
+         * ProductionOut
+         * @description A Produce action (horatio.production), as staff decide it: what the book makes
+         *     of it for the character now, and what staff decided.
+         */
+        ProductionOut: {
+            /** Approved Count */
+            approved_count?: number | null;
+            /** Approved Spoils On */
+            approved_spoils_on?: string | null;
+            /** Approved Uses */
+            approved_uses?: number | null;
+            /** Blocked */
+            blocked: string | null;
+            /** Blood */
+            blood: boolean;
+            /** Cap */
+            cap: number | null;
+            /**
+             * Characters
+             * @default []
+             */
+            characters: components["schemas"]["ProductionCharacterOut"][];
+            /** Count */
+            count: number;
+            /** Decision */
+            decision: string | null;
+            /** Description */
+            description: string;
+            /** Given */
+            given: boolean;
+            /** Held */
+            held: number;
+            /** Items Expire */
+            items_expire: boolean;
+            /** Losing */
+            losing: string[];
+            /** Made */
+            made: string;
+            /** Page */
+            page: string;
+            /** Recipe */
+            recipe: string;
+            /** Spoils On */
+            spoils_on: string | null;
+            /** Unit */
+            unit: string;
+            /** Uses */
+            uses: number | null;
+            /** Whose */
+            whose: string;
+            /** Working */
+            working: string[];
+        };
+        /** ProductionSettingIn */
+        ProductionSettingIn: {
+            /** On */
+            on: boolean;
+        };
+        /** ProductionSettingOut */
+        ProductionSettingOut: {
+            /** On */
+            on: boolean;
+        };
         /** ProfileIn */
         ProfileIn: {
             /** Bio */
@@ -35294,7 +35532,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "action" | "custom" | "quest";
+            kind: "action" | "custom" | "quest" | "produce";
             /** Max Answers */
             max_answers?: number | null;
             /**
@@ -35338,7 +35576,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "action" | "custom" | "quest";
+            kind: "action" | "custom" | "quest" | "produce";
             /** Max Answers */
             max_answers?: number | null;
             /**
@@ -35631,6 +35869,31 @@ export interface components {
         RecentTabsOut: {
             /** Tabs */
             tabs: string[];
+        };
+        /**
+         * RecipeChoiceOut
+         * @description Something the character can make with a Produce action (horatio.production).
+         */
+        RecipeChoiceOut: {
+            /** Blood */
+            blood: boolean;
+            /** Description */
+            description: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["RecipeOptionOut"][];
+            /** Page */
+            page: string;
+        };
+        /** RecipeOptionOut */
+        RecipeOptionOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
         };
         /** RecipientOut */
         RecipientOut: {
@@ -36220,6 +36483,14 @@ export interface components {
             staff_note: string;
             /** Template */
             template?: string | null;
+            /**
+             * Unit
+             * @default
+             * @enum {string}
+             */
+            unit: "" | "use" | "dose" | "point" | "item";
+            /** Uses */
+            uses?: number | null;
         };
         /**
          * ResponseItemFieldsOut
@@ -36246,6 +36517,13 @@ export interface components {
             staff_note: string;
             /** Template */
             template: string | null;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Uses */
+            uses?: number | null;
         };
         /**
          * ResponseItemIn
@@ -40987,6 +41265,11 @@ export interface components {
             description: string;
             /** Diablerie Flaws */
             diablerie_flaws: string;
+            /**
+             * Downtime Production
+             * @default false
+             */
+            downtime_production: boolean;
             /** Downtime Xp */
             downtime_xp: number;
             /**
@@ -42314,6 +42597,7 @@ export interface components {
             keyword_key?: string | null;
             /** Npc Played By */
             npc_played_by?: string[] | null;
+            production?: components["schemas"]["ProductionOut"] | null;
             quest?: components["schemas"]["QuestActionOut"] | null;
             /** Question */
             question: string;
@@ -59587,6 +59871,41 @@ export interface operations {
             };
         };
     };
+    decide_production_api_responses__response_id__production_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_quest_result_api_responses__response_id__quest_result_post: {
         parameters: {
             query?: never;
@@ -61734,6 +62053,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blood_held_api_troupes__troupe_id__blood_held_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BloodHeldOut"][];
                 };
             };
             /** @description Validation Error */
@@ -69331,6 +69681,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintedSheet"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_downtime_production_api_troupes__troupe_id__production_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionSettingOut"];
                 };
             };
             /** @description Validation Error */

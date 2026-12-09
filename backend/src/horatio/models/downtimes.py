@@ -48,14 +48,16 @@ class DowntimeCycle(Record):
 
 class Question(Record):
     """One prompt on a cycle's downtime form. Each cycle owns its own questions: an
-    action question, a custom one, or the Quest action (horatio.quest_actions), which
-    names a quest and spends an action of its `action_kind`."""
+    action question, a custom one, the Quest action (horatio.quest_actions), which
+    names a quest and spends an action of its `action_kind`, or the Produce action
+    (horatio.production), which makes items and spends one too."""
 
     __tablename__ = "questions"
     __table_args__ = (
-        CheckConstraint("kind in ('action', 'custom', 'quest')", name="kind"),
+        CheckConstraint("kind in ('action', 'custom', 'quest', 'produce')", name="kind"),
         CheckConstraint(
-            "(kind in ('action', 'quest')) = (action_kind is not null)", name="action_has_kind"
+            "(kind in ('action', 'quest', 'produce')) = (action_kind is not null)",
+            name="action_has_kind",
         ),
         CheckConstraint(
             "answer_type in ('long_text', 'short_text', 'choice', 'number', 'yes_no')",
@@ -358,6 +360,9 @@ class Response(Record):
     influence_entry_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("influence_entries.id", ondelete="SET NULL"), index=True
     )
+    # A Produce action's staff decision (horatio.production): {"decision": "approved"
+    # or "refused", ...what was approved}. None until staff decide.
+    production: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class Delivery(Record):

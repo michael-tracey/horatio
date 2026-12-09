@@ -16,6 +16,7 @@ from horatio import (
     influence,
     keywords,
     pictures,
+    production,
     quest_actions,
     quests,
     rack,
@@ -54,8 +55,9 @@ Humor = Literal["choleric", "melancholic", "phlegmatic", "sanguine"]
 
 class QuestionIn(BaseModel):
     id: uuid.UUID | None = None
-    # An action question, a custom one, or the Quest action (horatio.quest_actions).
-    kind: Literal["action", "custom", "quest"]
+    # An action question, a custom one, the Quest action (horatio.quest_actions), or
+    # the Produce action (horatio.production).
+    kind: Literal["action", "custom", "quest", "produce"]
     # The kind of action it spends; for the Quest action, general unless the troupe
     # chooses another.
     action_kind: str | None = None
@@ -105,6 +107,9 @@ class CycleOut(BaseModel):
     action_kinds: dict[str, str] = {}
     # The troupe runs quests, so its form may have the Quest action.
     quests_enabled: bool = False
+    # The troupe has downtime production (horatio.production): the form can have the
+    # Produce action.
+    downtime_production: bool = False
     # The troupe tracks feeding (horatio.feeding), so the cycle has its Feeding tab.
     feeding: bool = True
     # The troupe uses Player Nominations (horatio.nominations), so the cycle has its
@@ -387,6 +392,25 @@ class QuestChoiceOut(BaseModel):
     scenario_count: int
 
 
+class RecipeOptionOut(BaseModel):
+    key: str
+    name: str
+
+
+class RecipeChoiceOut(BaseModel):
+    """Something the character can make with a Produce action (horatio.production)."""
+
+    key: str
+    name: str
+    # Where the book has it: "Vol. 2 p. 100".
+    page: str
+    # What is made, chosen with it (a Sanguine Harvest's kind); none to choose.
+    options: list[RecipeOptionOut]
+    # Blood of a character: the answer says whose, and how many points.
+    blood: bool
+    description: str
+
+
 class AnswersIn(BaseModel):
     answers: list[AnswerIn]
     # The Feeding section; left out, it stays as it was.
@@ -472,6 +496,8 @@ class MyDowntime(BaseModel):
     quick_hands: QuickHandsOut | None = None
     # The quests its Quest action can name, when the form has one.
     quests: list[QuestChoiceOut] = []
+    # What its Produce action can make, when the form shows one (horatio.production).
+    recipes: list[RecipeChoiceOut] = []
     # Who its actions can be aimed at, and whether it can mark one a Cancel or
     # Observe, with the Computer skill (horatio.targets).
     targets: list[TargetChoiceOut] = []
@@ -528,6 +554,7 @@ def cycle_out(db: DbSession, cycle: DowntimeCycle) -> CycleOut:
         questions=[question_out(q) for q in downtimes.questions(db, cycle)],
         action_kinds=downtimes.troupe_action_kinds(db, troupe),
         quests_enabled=troupe.quests_enabled,
+        downtime_production=troupe.downtime_production,
         feeding=feeding.tracked(troupe),
         player_nominations=troupe.player_nominations,
         remembrances=troupe.remembrances,
@@ -563,6 +590,20 @@ def quest_choices(
             )
         )
     return out
+
+
+def recipe_choices(db: DbSession, character: Character) -> list[RecipeChoiceOut]:
+    return [
+        RecipeChoiceOut(
+            key=r.key,
+            name=r.name,
+            page=r.page_text,
+            options=[RecipeOptionOut(key=c.key, name=c.name) for c in r.choices],
+            blood=r.blood,
+            description=r.description,
+        )
+        for r in production.choices(db, character)
+    ]
 
 
 def target_choices(
@@ -1099,6 +1140,9 @@ def my_downtime_out(
         else None,
         quests=quest_choices(db, character, cycle, submission)
         if any(q.kind == "quest" for q in questions)
+        else [],
+        recipes=recipe_choices(db, character)
+        if any(q.kind == "produce" for q in questions)
         else [],
         targets=target_choices(db, character, cycle, answers)
         if any(q.kind == "action" for q in questions)

@@ -78,9 +78,9 @@ from horatio.rules.store import read_troupe_rules
 from horatio.sheets import conflict, pending_disciplines, sheet_rows, unprocessable
 
 ANSWER_TYPES = ("long_text", "short_text", "choice", "number", "yes_no")
-# Questions that spend an action of their action kind: an action question, and the
-# Quest action (horatio.quest_actions).
-SPENDING = ("action", "quest")
+# Questions that spend an action of their action kind: an action question, the
+# Quest action (horatio.quest_actions) and the Produce action (horatio.production).
+SPENDING = ("action", "quest", "produce")
 
 
 def now() -> datetime:
@@ -161,6 +161,33 @@ def quest_question() -> QuestionSpec:
     )
 
 
+def produce_question() -> QuestionSpec:
+    """The Produce action (horatio.production), spending a general action."""
+    return QuestionSpec(
+        kind="produce",
+        action_kind="general",
+        prompt="Produce",
+        help_text="Make something your character's powers, rituals or skills let them make,"
+        " for the storytellers to approve.",
+    )
+
+
+def spec_of(q: Question) -> QuestionSpec:
+    """A question as it is, to write the form back with it."""
+    return QuestionSpec(
+        kind=q.kind,
+        action_kind=q.action_kind,
+        prompt=q.prompt,
+        help_text=q.help_text,
+        answer_type=q.answer_type,
+        options=q.options,
+        required=q.required,
+        max_answers=q.max_answers,
+        visible_to=q.visible_to,
+        id=q.id,
+    )
+
+
 def default_form(db: Session, troupe: Troupe) -> list[QuestionSpec]:
     return [
         QuestionSpec(kind="action", action_kind=key, prompt=name)
@@ -169,7 +196,7 @@ def default_form(db: Session, troupe: Troupe) -> list[QuestionSpec]:
 
 
 def check_question(spec: QuestionSpec, action_kinds: dict[str, str]) -> None:
-    if spec.kind not in ("action", "custom", "quest"):
+    if spec.kind not in ("action", "custom", "quest", "produce"):
         raise unprocessable(f"Unknown question kind {spec.kind!r}.")
     if spec.kind in SPENDING:
         if spec.action_kind not in action_kinds:
@@ -297,6 +324,8 @@ def create_cycle(
         ]
     if troupe.quests_enabled and not any(spec.kind == "quest" for spec in specs):
         specs.append(quest_question())
+    if troupe.downtime_production and not any(spec.kind == "produce" for spec in specs):
+        specs.append(produce_question())
     write_questions(db, staff, cycle, specs, troupe)
     audit.record(db, staff, "downtime.cycle_created", troupe_id=troupe.id, cycle_id=cycle.id)
     return cycle
@@ -975,9 +1004,14 @@ def visible_questions(
     db: Session, cycle: DowntimeCycle, character: Character, allowance: dict[str, int]
 ) -> list[Question]:
     """The questions this character is asked: custom ones for its splat, and action
-    ones for kinds it has actions of; the Quest action while the troupe runs quests."""
+    ones for kinds it has actions of; the Quest action while the troupe runs quests;
+    the Produce action while it has downtime production and the character can make
+    something (horatio.production)."""
+    from horatio import production
+
     troupe = db.get(Troupe, cycle.troupe_id)
     shown: list[Question] = []
+    makes: bool | None = None
     for q in questions(db, cycle):
         splats = (q.visible_to or {}).get("splats")
         if splats and character.splat not in splats:
@@ -986,6 +1020,13 @@ def visible_questions(
             continue
         if q.kind == "quest" and (troupe is None or not troupe.quests_enabled):
             continue
+        if q.kind == "produce":
+            if not production.on(troupe):
+                continue
+            if makes is None:
+                makes = bool(production.choices(db, character))
+            if not makes:
+                continue
         shown.append(q)
     return shown
 
@@ -1167,7 +1208,7 @@ def save_answers(
     actions. An action aimed at someone whose Haven has Location costs two
     (horatio.targets). `quick_hands` uses Quick Hands, Quick
     Work this cycle, or not; left out, it stays as it was."""
-    from horatio import projects, quest_actions
+    from horatio import production, projects, quest_actions
 
     ensure_can_submit(db, cycle, participant)
     suspensions.refuse_character(db, character)
@@ -1188,8 +1229,11 @@ def save_answers(
     show = feeding.shown(troupe)
 
     def names_quest(spec: AnswerSpec) -> bool:
+        """A Quest action naming its quest, or a Produce action naming what it makes."""
         question = shown.get(spec.question_id)
-        return question is not None and question.kind == "quest" and bool(spec.structured)
+        return (
+            question is not None and question.kind in ("quest", "produce") and bool(spec.structured)
+        )
 
     # An answer with a keyword is kept as it is filled in, its description still to come.
     kept = [
@@ -1321,6 +1365,15 @@ def save_answers(
             )
             # A quest chosen with nothing said is taken up as it stands.
             spec.body = spec.body.strip() or quest.name
+        if question.kind == "produce":
+            spec.structured, _ = production.check_answer(
+                db,
+                character,
+                question,
+                spec.structured or {},
+                existing.get((spec.question_id, spec.slot)),
+            )
+            spec.body = spec.body.strip() or production.answer_text(spec.structured)
         if question.kind in SPENDING:
             per_question[question.id] = per_question.get(question.id, 0) + 1
             if (
