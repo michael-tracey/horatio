@@ -3,7 +3,7 @@ investigating a character's Alternate Identity, and the Storyteller's secret tes
 of them, which use the actions up (#1376).
 
 Revision ID: 0317
-Revises: 0310
+Revises: 0319
 Create Date: 2026-12-09 15:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0317"
-down_revision: str | None = "0310"
+down_revision: str | None = "0319"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
