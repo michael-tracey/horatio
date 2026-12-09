@@ -109,6 +109,10 @@ _Avoid_: Encounter, group view
 A combat staff run in a scene, counted in turns: each an everyman round, in which everyone acts, then the Celerity rounds only the fast act in. Kept on the server with the scene, so all its staff see who has acted or holds, and how often each has been attacked that round. A character's player sees the turn and round on their Play View, and whether they've acted, never the scene. Rounds are counted, never timed.
 _Avoid_: Encounter, combat (in names), initiative tracker
 
+**Combat maneuver**:
+A fighting move a player declares on a challenge before its test (Disarm, Grapple, Pierce the Heart…), paid with a point of Willpower unless something makes it free: a Strength or Dexterity focus once a combat, Courageous, or an ally's Assist Attacker. It changes the pool and says what it does to the damage. A combat is the fight staff run in a scene, or else the game. Kept on the player's phone with the challenge, as throws are.
+_Avoid_: Move, special attack
+
 **Quick NPC**:
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra

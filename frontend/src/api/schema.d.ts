@@ -25632,6 +25632,11 @@ export interface components {
             bonus: boolean;
             /** Holding */
             holding: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Round */
             round: number;
             /** Round Name */

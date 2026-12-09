@@ -502,6 +502,9 @@ class FightLine(BaseModel):
     the turn and round, and its part in the round, for its player to know when they're
     up. Not the scene, or anyone else in it."""
 
+    # The fight's own id: a new fight is a new combat, for what is once a combat (a
+    # focus's free combat maneuver, #1370).
+    id: uuid.UUID
     turn: int
     round: int
     round_name: str
@@ -1074,6 +1077,7 @@ def fight_line(db: Session, character: Character, rows: list[sheets.SheetRow]) -
         )
     )
     return FightLine(
+        id=fight.id,
         turn=fight.turn,
         round=fight.round,
         round_name=fights.round_name(fight.round),

@@ -145,7 +145,10 @@ def test_a_player_sees_the_round_and_whether_they_have_acted(
     assert view(player, agnes)["fight"] is None
 
     ok(troupe.storyteller.client.post(f"{url}/fight", json={}))
-    assert view(player, agnes)["fight"] == {
+    line = view(player, agnes)["fight"]
+    assert line == {
+        # The fight's id, so a new fight is a new combat on the phone (#1370).
+        "id": line["id"],
         "turn": 1,
         "round": 0,
         "round_name": "Everyman round",
@@ -156,6 +159,10 @@ def test_a_player_sees_the_round_and_whether_they_have_acted(
     }
     ok(troupe.storyteller.client.patch(f"{url}/fight/cards/{agnes}", json={"acted": True}))
     assert view(player, agnes)["fight"]["acted"]
+    # A fight ended and another started is a new combat: a new id.
+    ok(troupe.storyteller.client.delete(f"{url}/fight"))
+    ok(troupe.storyteller.client.post(f"{url}/fight", json={}))
+    assert view(player, agnes)["fight"]["id"] != line["id"]
     # Unpinned, they are out of the fight.
     troupe.storyteller.client.delete(f"{url}/characters/{agnes}")
     assert view(player, agnes)["fight"] is None
