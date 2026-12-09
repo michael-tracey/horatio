@@ -12585,6 +12585,19 @@
             ],
             "title": "Cost"
           },
+          "into_debt": {
+            "default": false,
+            "title": "Into Debt",
+            "type": "boolean"
+          },
+          "moots": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MootOut"
+            },
+            "title": "Moots",
+            "type": "array"
+          },
           "needs_approval": {
             "title": "Needs Approval",
             "type": "boolean"
@@ -37237,6 +37250,45 @@
           "nominations"
         ],
         "title": "MonthOut",
+        "type": "object"
+      },
+      "MootOut": {
+        "description": "A flaw on the sheet the line's trait makes moot (horatio.moot_flaws): it must be\nbought off with it, into XP debt if need be.",
+        "properties": {
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "detail",
+          "rating",
+          "by",
+          "message"
+        ],
+        "title": "MootOut",
         "type": "object"
       },
       "Morality": {

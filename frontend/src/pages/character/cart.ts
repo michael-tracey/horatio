@@ -32,6 +32,9 @@ export type CartLine =
       picks?: FreePick[];
       /** The picks in words, for the cart to show. */
       picked?: string;
+      /** A flaw's buy-off the cart added because the trait this names makes the flaw
+       * moot (MET: VTM p. 236): made after it, into XP debt if need be. */
+      moot?: string;
     }
   | { kind: "swap"; category: string; from_name: string; to_name: string }
   | { kind: "pick"; category: string; name: string; detail: string; rating: number }
@@ -44,8 +47,11 @@ type Trait = { category: string; name: string; detail: string };
 const same = (a: Trait, b: Trait) => a.category === b.category && a.name === b.name && a.detail === b.detail;
 
 /** The order the changes are made in: picks taken back and ratings lowered
- * first, so what they free or refund is there for the rest; then as added. */
+ * first, so what they free or refund is there for the rest; then as added. A moot
+ * flaw's buy-off goes last, after the purchase that makes it moot, as only then may it
+ * go into XP debt. */
 function rank(line: CartLine): number {
+  if (line.kind === "set" && line.moot) return 3;
   if (line.kind === "unpick") return 0;
   if (line.kind === "set" && line.to < line.from) return 1;
   return 2;
@@ -82,8 +88,26 @@ export function setRating(
     ...((trait.picks ?? found?.picks)?.length ? { picks: trait.picks ?? found?.picks, picked: trait.picked ?? found?.picked } : {}),
     // Asked as an exception: it stays asked at the new rating, which is judged again when spent.
     ...((trait.exception ?? found?.exception) && to > from ? { exception: trait.exception ?? found?.exception } : {}),
+    // Still the buy-off the cart added for a moot flaw, while it is bought off.
+    ...(found?.moot && to === 0 ? { moot: found.moot } : {}),
   };
   return found ? lines.map((l) => (l === found ? line : l)) : [...lines, line];
+}
+
+type Moot = components["schemas"]["MootOut"];
+
+/** The cart with the buy-off of each flaw the priced lines say their trait makes moot,
+ * where it is not in the cart already (MET: VTM p. 236). The same cart if none is new. */
+export function withBuyOffs(lines: CartLine[], moots: Moot[]): CartLine[] {
+  const adding = moots.filter((m, i) => !lines.some((l) => l.kind === "set" && same(l, m)) && moots.findIndex((n) => same(n, m)) === i);
+  if (!adding.length) return lines;
+  return [...lines, ...adding.map((m): CartLine => ({ kind: "set", category: m.category, name: m.name, detail: m.detail, from: m.rating, to: 0, moot: m.by }))];
+}
+
+/** The cart without a line; taking out a purchase takes out the buy-offs it brought in. */
+export function without(lines: CartLine[], line: CartLine): CartLine[] {
+  const brought = line.kind === "set" && line.to > line.from ? line.name : null;
+  return lines.filter((l) => l !== line && !(brought && l.kind === "set" && l.moot === brought));
 }
 
 /** Choose who teaches a line a troupe's teacher rule asks a teacher for. */
@@ -289,7 +313,7 @@ export function useCart(characterId: string): Cart {
   return {
     lines,
     update: (change) => write(ordered(change(read(characterId)))),
-    remove: (line) => write(read(characterId).filter((l) => l !== line)),
+    remove: (line) => write(without(read(characterId), line)),
     clear: () => write([]),
   };
 }
