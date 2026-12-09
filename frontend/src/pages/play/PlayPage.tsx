@@ -39,6 +39,7 @@ import { useChosenThrowImages } from "./chosenThrows";
 import { load } from "./challenge";
 import { DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
+import { FightNotice } from "./Fight";
 import { usePlay, type Play, type Sync } from "./usePlay";
 import { useEquipment } from "./useEquipment";
 import { useForeignReference, useReference } from "./useReference";
@@ -141,6 +142,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
       {/* Blood, Willpower and health on every other tab, where powers are read and paid
           for; with the Tracker, so a troupe that switches it off has neither. */}
       {shown && tab !== "tracker" && showing.includes("tracker") && <TrackerStrip view={shown} tap={tap} open={() => choose("tracker")} />}
+      {/* A fight staff are running in a scene it is in (#1369): the round, and whether it has acted. */}
+      {view.data?.fight && <FightNotice fight={view.data.fight} />}
     </>
   );
   // Opened from a Scene view's card: the way back is to that scene. A link from

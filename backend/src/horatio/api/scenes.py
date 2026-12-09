@@ -9,6 +9,7 @@ for its Quick NPCs (horatio.quick_npcs), made in it, which are retired with it.
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
@@ -16,7 +17,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from horatio import audit, motif_tags, npcs, play_tabs, quick_npcs
+from horatio import audit, fights, motif_tags, npcs, play_tabs, quick_npcs
 from horatio.api.downtimes import staff_troupe
 from horatio.api.motif_tags import MotifTagOut, MotifTagsIn, refused, tags_out
 from horatio.api.play import PlayReference, PlayView, read_play, read_reference
@@ -24,9 +25,14 @@ from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.viewing import read_only
 from horatio.models import (
     Character,
+    CharacterTrait,
     Scene,
     SceneCharacter,
+    SceneFight,
+    SceneFightCard,
     StockNpc,
+    TraitCategory,
+    TraitDefinition,
     Troupe,
     TroupeMembership,
     User,
@@ -106,6 +112,42 @@ class QuickNpcIn(BaseModel):
         return name
 
 
+class FightCardOut(BaseModel):
+    """A character's part in the round now (horatio.fights)."""
+
+    character_id: uuid.UUID
+    # It has actions in the round now.
+    acts: bool
+    acted: bool
+    # Gave up both actions this round, for +5 initiative the next round it acts in.
+    holding: bool
+    # +5 initiative from a hold, for the next round it acts in: this one, if `acts`.
+    bonus: bool
+    # The Celerity rounds it acts in: staff's count, or else its sheet's.
+    celerity_rounds: int
+    sheet_celerity_rounds: int
+    set_by_staff: bool
+    # Attacks at it this round, by kind, against the most the book allows (`limits`).
+    physical: int
+    mental: int
+    social: int
+
+
+class FightOut(BaseModel):
+    """A fight under way in the scene (issue #1369): its turn and round, 0 for the
+    everyman round and 1 to 3 for the Celerity rounds, and a card a pinned character."""
+
+    turn: int
+    round: int
+    round_name: str
+    # The turn's last round: the last Celerity round anyone in the fight acts in.
+    last_round: int
+    # Who started it, with a surprise action before the initiative order.
+    started_by_id: uuid.UUID | None
+    cards: list[FightCardOut]
+    limits: dict[fights.Attack, int] = fights.LIMITS
+
+
 class SceneOut(SceneSummary):
     # The pinned characters, in order.
     characters: list[uuid.UUID]
@@ -113,6 +155,35 @@ class SceneOut(SceneSummary):
     stock: list[StockPin]
     # The troupe's themes and moods staff tagged it with (horatio.motif_tags).
     tags: list[MotifTagOut] = []
+    # The fight under way in it, if one is.
+    fight: FightOut | None = None
+
+
+class FightStart(BaseModel):
+    # The character whose action started it, and takes a surprise action; none if
+    # staff don't say.
+    started_by: uuid.UUID | None = None
+
+
+class FightNext(BaseModel):
+    """Move the fight on from the turn and round the one asking sees: to the next round,
+    or to the next turn's everyman round."""
+
+    turn: int
+    round: int
+    to: Literal["round", "turn"] = "round"
+
+
+class FightCardIn(BaseModel):
+    """A change to one card: any of these given. `celerity_rounds` given as null goes
+    back to the sheet's. `attacked` counts one more attack of that kind, or one fewer
+    with `by` -1."""
+
+    acted: bool | None = None
+    holding: bool | None = None
+    celerity_rounds: int | None = Field(default=None, ge=0, le=fights.LAST_ROUND)
+    attacked: fights.Attack | None = None
+    by: Literal[1, -1] = 1
 
 
 class Cleared(BaseModel):
@@ -248,9 +319,98 @@ def summaries(db: Session, user: User, troupe: Troupe, scenes: list[Scene]) -> l
     ]
 
 
+def sheet_celerity(db: Session, character_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """The Celerity rounds each character's sheet gives (horatio.fights); a Stock NPC,
+    with no sheet, none."""
+    rows: dict[uuid.UUID, list[tuple[str, str, int | None]]] = {}
+    for character_id, category, name, rating in db.execute(
+        select(
+            CharacterTrait.character_id,
+            TraitCategory.key,
+            TraitDefinition.name,
+            CharacterTrait.rating,
+        )
+        .join(TraitDefinition, CharacterTrait.trait_definition_id == TraitDefinition.id)
+        .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
+        .where(
+            CharacterTrait.character_id.in_(character_ids),
+            TraitDefinition.name.in_(["Celerity", fights.QUICKNESS]),
+        )
+    ):
+        rows.setdefault(character_id, []).append((category, name, rating))
+    return {c: fights.sheet_celerity_rounds(rows.get(c, [])) for c in character_ids}
+
+
+def scene_fight(db: Session, scene_id: uuid.UUID, *, lock: bool = False) -> SceneFight | None:
+    query = select(SceneFight).where(SceneFight.scene_id == scene_id)
+    return db.scalar(query.with_for_update() if lock else query)
+
+
+def fight_cards(
+    db: Session, fight: SceneFight, characters: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[SceneFightCard | None, fights.Card]]:
+    """Each pinned character's card row, if it has one, and its part in the round."""
+    rows = {
+        c.character_id: c
+        for c in db.scalars(select(SceneFightCard).where(SceneFightCard.fight_id == fight.id))
+    }
+    sheet = sheet_celerity(db, characters)
+    out: dict[uuid.UUID, tuple[SceneFightCard | None, fights.Card]] = {}
+    for character_id in characters:
+        row = rows.get(character_id)
+        rounds = sheet[character_id]
+        if row is None:
+            out[character_id] = (None, fights.Card(rounds=rounds))
+            continue
+        if row.celerity_rounds is not None:
+            rounds = row.celerity_rounds
+        out[character_id] = (
+            row,
+            fights.Card(
+                rounds=rounds,
+                acted=row.acted,
+                holding=row.holding,
+                bonus=row.bonus,
+                physical=row.physical,
+                mental=row.mental,
+                social=row.social,
+            ),
+        )
+    return out
+
+
+def fight_out(db: Session, fight: SceneFight, characters: list[uuid.UUID]) -> FightOut:
+    cards = fight_cards(db, fight, characters)
+    sheet = sheet_celerity(db, characters)
+    return FightOut(
+        turn=fight.turn,
+        round=fight.round,
+        round_name=fights.round_name(fight.round),
+        last_round=fights.last_round([card.rounds for _, card in cards.values()]),
+        started_by_id=fight.started_by_id,
+        cards=[
+            FightCardOut(
+                character_id=character_id,
+                acts=fights.acts_in(fight.round, card.rounds),
+                acted=card.acted,
+                holding=card.holding,
+                bonus=card.bonus,
+                celerity_rounds=card.rounds,
+                sheet_celerity_rounds=sheet[character_id],
+                set_by_staff=row is not None and row.celerity_rounds is not None,
+                physical=card.physical,
+                mental=card.mental,
+                social=card.social,
+            )
+            for character_id, (row, card) in cards.items()
+        ],
+    )
+
+
 def scene_out(db: Session, user: User, troupe: Troupe, scene: Scene) -> SceneOut:
     (summary,) = summaries(db, user, troupe, [scene])
     characters = pinned(db, scene.id)
+    fight = scene_fight(db, scene.id)
     stock = [
         StockPin(character_id=character_id, name=name, rating=rating, count=count, quick=quick)
         for character_id, name, rating, count, quick in db.execute(
@@ -266,6 +426,7 @@ def scene_out(db: Session, user: User, troupe: Troupe, scene: Scene) -> SceneOut
         characters=characters,
         stock=stock,
         tags=tags_out(motif_tags.of_scene(db, scene.id)),
+        fight=fight_out(db, fight, characters) if fight else None,
     )
 
 
@@ -501,6 +662,134 @@ def unpin(
             SceneCharacter.scene_id == scene.id, SceneCharacter.character_id == character_id
         )
     )
+    db.execute(
+        delete(SceneFightCard).where(
+            SceneFightCard.character_id == character_id,
+            SceneFightCard.fight_id.in_(
+                select(SceneFight.id).where(SceneFight.scene_id == scene.id)
+            ),
+        )
+    )
+    if (fight := scene_fight(db, scene.id)) and fight.started_by_id == character_id:
+        fight.started_by_id = None
     used(scene)
+    db.commit()
+    return scene_out(db, user, troupe, scene)
+
+
+def running_fight(db: Session, scene: Scene) -> SceneFight:
+    """The scene's fight, held until the commit so two changes at once go one after the
+    other."""
+    fight = scene_fight(db, scene.id, lock=True)
+    if fight is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No fight is under way in this scene.")
+    return fight
+
+
+@router.post("/{scene_id}/fight", status_code=status.HTTP_201_CREATED)
+def start_fight(
+    troupe_id: uuid.UUID, scene_id: uuid.UUID, body: FightStart, db: DbSession, user: CurrentUser
+) -> SceneOut:
+    """Start a fight in the scene: turn 1, the everyman round, nobody acted yet."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
+    scene = troupe_scene(db, troupe, scene_id)
+    db.execute(select(Scene.id).where(Scene.id == scene.id).with_for_update())
+    if scene_fight(db, scene.id) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A fight is already under way here.")
+    if body.started_by is not None and body.started_by not in pinned(db, scene.id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "They aren't in the scene.")
+    db.add(SceneFight(scene_id=scene.id, started_by_id=body.started_by))
+    used(scene)
+    db.commit()
+    return scene_out(db, user, troupe, scene)
+
+
+@router.delete("/{scene_id}/fight")
+def end_fight(
+    troupe_id: uuid.UUID, scene_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> SceneOut:
+    """End the fight: its turns, rounds and every card's part in them are gone. Nothing
+    on the characters changes."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
+    scene = troupe_scene(db, troupe, scene_id)
+    db.execute(delete(SceneFight).where(SceneFight.scene_id == scene.id))
+    db.commit()
+    return scene_out(db, user, troupe, scene)
+
+
+@router.post("/{scene_id}/fight/next")
+def next_fight_round(
+    troupe_id: uuid.UUID, scene_id: uuid.UUID, body: FightNext, db: DbSession, user: CurrentUser
+) -> SceneOut:
+    """Move the fight to the next round, or the next turn: who acted and the attacks
+    start again, and a hold gives its +5 (horatio.fights). Refused if someone else
+    moved it on first, so two storytellers pressing at once move it once."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
+    scene = troupe_scene(db, troupe, scene_id)
+    fight = running_fight(db, scene)
+    if (fight.turn, fight.round) != (body.turn, body.round):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone has moved the fight on already.")
+    characters = pinned(db, scene.id)
+    cards = fight_cards(db, fight, characters)
+    for character_id, (row, card) in cards.items():
+        left = fights.leave_round(card, fight.round)
+        if row is None:
+            if left.bonus:
+                db.add(SceneFightCard(fight_id=fight.id, character_id=character_id, bonus=True))
+            continue
+        row.acted, row.holding, row.bonus = False, False, left.bonus
+        row.physical = row.mental = row.social = 0
+    fight.turn, fight.round = fights.next_round(
+        fight.turn, fight.round, [card.rounds for _, card in cards.values()], body.to
+    )
+    db.commit()
+    return scene_out(db, user, troupe, scene)
+
+
+@router.patch("/{scene_id}/fight/cards/{character_id}")
+def change_fight_card(
+    troupe_id: uuid.UUID,
+    scene_id: uuid.UUID,
+    character_id: uuid.UUID,
+    body: FightCardIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> SceneOut:
+    """Tick a card Acted or Holds (one takes back the other), count an attack at it, or
+    set its Celerity rounds."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
+    scene = troupe_scene(db, troupe, scene_id)
+    fight = running_fight(db, scene)
+    if character_id not in pinned(db, scene.id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "They aren't in the scene.")
+    row = db.scalar(
+        select(SceneFightCard).where(
+            SceneFightCard.fight_id == fight.id, SceneFightCard.character_id == character_id
+        )
+    )
+    if row is None:
+        row = SceneFightCard(
+            fight_id=fight.id,
+            character_id=character_id,
+            acted=False,
+            holding=False,
+            bonus=False,
+            physical=0,
+            mental=0,
+            social=0,
+        )
+        db.add(row)
+    if body.acted is not None:
+        row.acted = body.acted
+        if body.acted:
+            row.holding = False
+    if body.holding is not None:
+        row.holding = body.holding
+        if body.holding:
+            row.acted = False
+    if "celerity_rounds" in body.model_fields_set:
+        row.celerity_rounds = body.celerity_rounds
+    if body.attacked is not None:
+        setattr(row, body.attacked, max(getattr(row, body.attacked) + body.by, 0))
     db.commit()
     return scene_out(db, user, troupe, scene)

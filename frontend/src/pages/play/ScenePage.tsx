@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { EquipmentItemOut, PlayConditionOut, PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
+import type { EquipmentItemOut, FightCardOut, FightOut, PlayConditionOut, PlayReference, QuickNpcIn, QuickNpcOut, RosterEntry, SceneOut, TestPool } from "../../api/types";
 import { atGameCrumbs, Breadcrumb } from "../../components/Breadcrumb";
 import { LinesVeilsNote } from "../../components/LinesVeils";
 import { PutConditionButton } from "../../components/Conditions";
@@ -24,6 +24,8 @@ import { formsOn, healthMost, onKeys } from "./powers";
 import { FOCUSES, PoolRow } from "./ReferenceTabs";
 import { byInitiative, findPins, loadOpen, loadSorted, quickName, saveOpen, saveSorted, stockRank, toggleOpen, unpin, type Rank, type Section } from "./scene";
 import { QuickStock } from "./QuickStock";
+import { FightBar, FightStrip } from "./Fight";
+import { changed, fightOrder, upNext, type CardChange } from "./fight";
 import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
 import { hasStockPowers, StockPowers } from "./StockPowers";
@@ -128,9 +130,61 @@ export function ScenePage() {
       void client.invalidateQueries({ queryKey: ["scenes", troupeId] });
     },
   });
+  // The round tracker (#1369): the server keeps the fight, so every storyteller on the scene sees the same.
+  const fightPath = { params: { path: { troupe_id: troupeId, scene_id: sceneId } } };
+  const fighting = useMutation({
+    scope: { id: `scene-fight-${sceneId}` },
+    mutationFn: (change: { start: string | null } | { next: "round" | "turn"; turn: number; round: number } | { end: true }) =>
+      unwrap(
+        "start" in change
+          ? api.POST("/api/troupes/{troupe_id}/scenes/{scene_id}/fight", { ...fightPath, body: { started_by: change.start } })
+          : "next" in change
+            ? api.POST("/api/troupes/{troupe_id}/scenes/{scene_id}/fight/next", { ...fightPath, body: { turn: change.turn, round: change.round, to: change.next } })
+            : api.DELETE("/api/troupes/{troupe_id}/scenes/{scene_id}/fight", fightPath),
+      ),
+    onSuccess: (data) => client.setQueryData(sceneKey, data),
+    // Someone else moved it on first: show where it is now.
+    onError: () => client.invalidateQueries({ queryKey: sceneKey }),
+  });
+  // A tick shows at once, and the server's answer settles it; one at a time, in order.
+  const ticking = useMutation({
+    scope: { id: `scene-fight-${sceneId}` },
+    mutationFn: ({ id, change }: { id: string; change: CardChange }) =>
+      unwrap(api.PATCH("/api/troupes/{troupe_id}/scenes/{scene_id}/fight/cards/{character_id}", { params: { path: { troupe_id: troupeId, scene_id: sceneId, character_id: id } }, body: { by: 1, ...change } })),
+    onMutate: async ({ id, change }) => {
+      await client.cancelQueries({ queryKey: sceneKey });
+      client.setQueryData<SceneOut>(sceneKey, (now) =>
+        now?.fight ? { ...now, fight: { ...now.fight, cards: now.fight.cards.map((c) => (c.character_id === id ? changed(c, change) : c)) } } : now,
+      );
+    },
+    onSuccess: (data) => client.setQueryData(sceneKey, data),
+    onError: () => client.invalidateQueries({ queryKey: sceneKey }),
+  });
   const pinned = scene.data?.characters ?? [];
-  const shown = sorted ? byInitiative(pinned, ranks) : pinned;
+  const fight = scene.data?.fight ?? null;
+  // In a fight the cards go in the order they act this round.
+  const shown = fight ? fightOrder(pinned, ranks, fight) : sorted ? byInitiative(pinned, ranks) : pinned;
+  const fightCards = new Map((fight?.cards ?? []).map((c) => [c.character_id, c]));
+  const next = fight ? upNext(shown, fight) : null;
   const stock = new Map((scene.data?.stock ?? []).map((s) => [s.character_id, s]));
+  const names = new Map<string, string>([
+    ...(roster.data ?? []).map((c): [string, string] => [c.character_id, c.character_name]),
+    ...(quick.data ?? []).map((q): [string, string] => [q.character_id, q.name]),
+    ...(scene.data?.stock ?? []).map((s): [string, string] => [s.character_id, s.name]),
+  ]);
+  const fightOf = (id: string): CardFight | undefined => {
+    const card = fightCards.get(id);
+    return fight && card
+      ? {
+          card,
+          limits: fight.limits,
+          surprise: fight.turn === 1 && fight.round === 0 && fight.started_by_id === id,
+          next: next === id,
+          online,
+          onChange: (change) => ticking.mutate({ id, change }),
+        }
+      : undefined;
+  };
   const list = `/play/troupes/${troupeId}/scenes`;
   // Full view comes back here.
   const back = `?troupe=${troupeId}&scene=${sceneId}`;
@@ -218,7 +272,18 @@ export function ScenePage() {
                 <NeedsSignal />
               </div>
             )}
-            {pinned.length > 1 && (
+            <FightBar
+              fight={fight}
+              pinned={pinned}
+              names={names}
+              online={online}
+              pending={fighting.isPending}
+              error={fighting.error ?? ticking.error}
+              onStart={(start) => fighting.mutate({ start })}
+              onNext={(to) => fight && fighting.mutate({ next: to, turn: fight.turn, round: fight.round })}
+              onEnd={() => fighting.mutate({ end: true })}
+            />
+            {pinned.length > 1 && !fight && (
               <button
                 type="button"
                 aria-pressed={sorted}
@@ -238,9 +303,10 @@ export function ScenePage() {
                 {shown.map((id) => {
                   const remove = online ? () => pinning.mutate({ id, on: false }) : undefined;
                   const stocked = stock.get(id);
+                  const inFight = fightOf(id);
                   return (
-                    <li key={id} className="min-w-0">
-                      {stocked ? <StockCard pin={stocked} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} /> : <SceneCard characterId={id} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} />}
+                    <li key={id} className={cx("min-w-0", inFight && !inFight.card.acts && "opacity-60")}>
+                      {stocked ? <StockCard pin={stocked} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} fight={inFight} /> : <SceneCard characterId={id} sceneId={sceneId} back={back} onRemove={remove} onRank={ranked} fight={inFight} />}
                     </li>
                   );
                 })}
@@ -259,6 +325,16 @@ export function ScenePage() {
     </div>
   );
 }
+
+/** A card's part in the fight, with what changes it (#1369). */
+type CardFight = {
+  card: FightCardOut;
+  limits: FightOut["limits"];
+  surprise: boolean;
+  next: boolean;
+  online: boolean;
+  onChange: (change: CardChange) => void;
+};
 
 /** One character the scene's search can pin. */
 type Findable = { character_id: string; character_name: string; label: string; npc: boolean };
@@ -592,12 +668,14 @@ function StockCard({
   back,
   onRemove,
   onRank,
+  fight,
 }: {
   pin: SceneOut["stock"][number];
   sceneId: string;
   back: string;
   onRemove?: () => void;
   onRank: (id: string, rank: Rank | undefined) => void;
+  fight?: CardFight;
 }) {
   const characterId = pin.character_id;
   const { view, shown, tap, sync, accept } = usePlay(characterId);
@@ -649,6 +727,7 @@ function StockCard({
         </div>
         <SyncStatus sync={sync} />
       </header>
+      {fight && <FightStrip name={name} {...fight} />}
       {/* Above a group's members, which run long on a phone. */}
       <StockGlance stats={stock.stats} />
       {group ? (
@@ -739,12 +818,14 @@ function SceneCard({
   back,
   onRemove,
   onRank,
+  fight,
 }: {
   characterId: string;
   sceneId: string;
   back: string;
   onRemove?: () => void;
   onRank: (id: string, rank: Rank | undefined) => void;
+  fight?: CardFight;
 }) {
   const { view, shown, tap, sync, accept } = usePlay(characterId);
   const loaded = useReference(characterId).reference;
@@ -823,6 +904,7 @@ function SceneCard({
         </div>
         <SyncStatus sync={sync} />
       </header>
+      {fight && <FightStrip name={name} {...fight} />}
       {/* A ghoul's spendable Blood is its vitae; the human Blood beside it can't be spent. */}
       <Counter title={shown.vitae ? "Vitae" : "Blood"} value={shown.blood.value} most={shown.blood.most} fill="border-blood bg-blood" onChange={(n) => change("blood", n)} />
       {shown.vitae && <p className="-mt-2 text-xs text-mist">{shown.vitae.human} human Blood, which can't be spent</p>}

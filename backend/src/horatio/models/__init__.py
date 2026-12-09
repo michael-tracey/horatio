@@ -125,7 +125,7 @@ from horatio.models.rules import (
     TraitDefinition,
     TraitOverride,
 )
-from horatio.models.scenes import Scene, SceneCharacter
+from horatio.models.scenes import Scene, SceneCharacter, SceneFight, SceneFightCard
 from horatio.models.server_settings import ServerSetting
 from horatio.models.setting_style import ChronicleMotif
 from horatio.models.shared_backgrounds import SharedBackground, SharedBackgroundEntry
@@ -286,6 +286,8 @@ __all__ = [
     "CalendarFeed",
     "Scene",
     "SceneCharacter",
+    "SceneFight",
+    "SceneFightCard",
     "Session",
     "Suspension",
     "RecoveryCode",
