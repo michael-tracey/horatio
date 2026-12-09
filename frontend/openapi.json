@@ -13220,6 +13220,17 @@
             ],
             "title": "Home Troupe Id"
           },
+          "home_troupe_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Troupe Name"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/EquipmentItemOut"
@@ -62017,9 +62028,14 @@
             },
             "title": "Not Shown",
             "type": "object"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
           }
         },
         "required": [
+          "troupe_name",
           "items",
           "characters",
           "givers",

@@ -271,6 +271,10 @@ _Avoid_: Perk, tag, trait (a trait is on the sheet)
 The items a character holds: weapons, protective gear and miscellaneous gear, each with its qualities, and Vampiric Texts. Only the character's home troupe's storytellers and assistant storytellers give it equipment, change it or take it back, and an item belongs to the character, going with it to a new home troupe. Its player gives an item to another character of the same home troupe, or discards it, and staff restore a discarded item. At a game its player equips items on the Play View (any but a Vampiric Text), within the book's limits (two hands of weapons, one piece of protective gear), and an equipped item's qualities change the test pools. A troupe can let its staff give items that expire: on a day, after a number of the holder's games, or at the end of the downtime cycle; an expired item is taken back. Every item keeps its history.
 _Avoid_: Inventory, gear (for the whole), loot
 
+**Item Card**:
+An item of equipment printed on a card, as the book has items brought to play (MET: VTM p. 515): its statistics, what its qualities and special effects do, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Printed from a character's Equipment tab, or for several characters from the troupe's Roster; never with the staff note.
+_Avoid_: Item tag, prop card
+
 **Vampiric Text**:
 A book of Kindred lore a character owns, such as the Book of Nod: an item of equipment, given by storytellers from the catalogue's texts or by a name of the troupe's own, never chosen by a player. It has no qualities, isn't equipped at a game and changes no test pool, but is passed on, discarded and restored as any item is.
 _Avoid_: Tome, book (for the kind as a whole)

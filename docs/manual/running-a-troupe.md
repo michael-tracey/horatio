@@ -188,12 +188,13 @@ Under **NPCs**, the table has each NPC's kind, form, Stock rating and whether it
 - Each condition shows as a chip you can remove with ×; **Clear all** clears them. The filter is kept in the page's address, so you can bookmark or share it with other staff.
 - **Show their equipment** opens the Equipment tab on the items the characters shown hold.
 
-### Printing sheets and badges
+### Printing sheets, badges and item cards
 
 Tick characters, or **Select all shown**, then choose **Print…**:
 
 - **Sheets**: **Print selected** or **Print all**, for the printable sheets.
 - **Game badges**: **Badges for selected** or **Badges for all**, and **Storyteller badges** for the staff. What badges print is set in At game's **Settings** (see [A feature's own settings](#a-features-own-settings)).
+- **Item cards**: **Item cards for selected** or **Item cards for all**, for the equipment the characters hold, NPCs' too, one card each, as the book has them (MET: VTM p. 515). Each card gives the item's statistics and what its qualities do at the table, whose it is, the troupe, the day printed and a line for the storyteller who checks it. Never the staff note. Untick an item at the top to leave it out. A visiting character's items are its home troupe's to print. Only running staff, who give equipment, see this.
 
 Printing opens in a new tab, so what you ticked stays.
 

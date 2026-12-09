@@ -17,23 +17,27 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 148: the hand-made segmented rows moved to `Segmented` (#1221).
   // 149: the × on an NPC's "Assigned to" chip (#1341), as a title pill's ×.
   // 150: the × on a "Someone not listed" target's chip (#1362), as a target's ×.
-  { what: "<button", pattern: /<button\b/g, max: 150, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
+  // 151: Print on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
+  { what: "<button", pattern: /<button\b/g, max: 151, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
   // 162: the blog article's hidden picture input (#1156), opened by a Button, as a post's is.
   // 163: the slider sizing a blog article's hero picture (#1157), as the crop dialog's does.
   // 164: the file chooser for a picture in a blog article's words (#1163), which `Input` doesn't take.
   // 127: the radio buttons moved to `RadioList` (#1221).
+  // 128: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
   {
     what: "<input",
     pattern: /<input\b/g,
-    max: 127,
+    max: 128,
     use: "`Input` (components/ui.tsx), or `Checkbox`, `Toggle`, `RadioList` or `Segmented` for a checkbox or radio",
   },
-  { what: "<select", pattern: /<select\b/g, max: 7, use: "`Select` (components/ui.tsx)" },
+  // 8: the size on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
+  { what: "<select", pattern: /<select\b/g, max: 8, use: "`Select` (components/ui.tsx)" },
   { what: "<textarea", pattern: /<textarea\b/g, max: 2, use: "`Textarea` (components/ui.tsx)" },
   {
     what: 'type="checkbox"',
     pattern: /type="checkbox"/g,
-    max: 101,
+    // 102: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
+    max: 102,
     use: "`Checkbox` (components/Checkbox.tsx) or `Toggle` (components/Toggle.tsx)",
   },
   {
