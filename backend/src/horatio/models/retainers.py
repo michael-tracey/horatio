@@ -39,6 +39,12 @@ class Retainer(Record):
     # An animal (issue #854): Beast's Vigor moves damage onto an animal ghoul Retainer
     # only (Vol. 2 Issue 1 pp. 58-59).
     animal: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # An animal's benefits (issue #1383, horatio.rules.animal_benefits), by name, in
+    # the order they were picked: costing up to its dots (Vol. II Issue 1 p. 114).
+    animal_benefits: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Species Alpha's followers lost (p. 115): the day each was, oldest first, until
+    # it is replaced, one a month (horatio.retainers.followers).
+    followers_lost: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # One specialty a dot (p. 105): skills, each +5 to the pool, and for a ghoul
     # perhaps one discipline in-clan for its domitor, to its dots.
     specialties: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")

@@ -5120,6 +5120,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/retainers/{retainer_id}/followers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Followers
+         * @description Species Alpha's followers (Vol. II Issue 1 p. 115): one lost, killed or bought
+         *     as a Retainer of its own, or one back. The player and staff can.
+         */
+        post: operations["change_followers_api_characters__character_id__retainers__retainer_id__followers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/retainers/{retainer_id}/neglected": {
         parameters: {
             query?: never;
@@ -16874,6 +16895,20 @@ export interface components {
             /** Out */
             out: boolean;
         };
+        /**
+         * AnimalBenefitOut
+         * @description One benefit an animal Retainer can pick (Vol. II Issue 1 pp. 113–115, #1383).
+         */
+        AnimalBenefitOut: {
+            /** Name */
+            name: string;
+            /** Page */
+            page: number;
+            /** Points */
+            points: number;
+            /** Summary */
+            summary: string;
+        };
         /** AnswerIn */
         AnswerIn: {
             /** Body */
@@ -18402,6 +18437,16 @@ export interface components {
         };
         /** BackupRetainer */
         BackupRetainer: {
+            /**
+             * Animal
+             * @default false
+             */
+            animal: boolean;
+            /**
+             * Benefits
+             * @default []
+             */
+            benefits: string[];
             /**
              * Description
              * @default
@@ -26436,6 +26481,24 @@ export interface components {
             setting: string;
             /** Taken */
             taken: number;
+        };
+        /** FollowerIn */
+        FollowerIn: {
+            /** Lost */
+            lost: boolean;
+        };
+        /**
+         * FollowersOut
+         * @description Species Alpha's followers (Vol. II Issue 1 p. 115): `here` of `most`, the
+         *     next one lost back on `next_on`, one a month.
+         */
+        FollowersOut: {
+            /** Here */
+            here: number;
+            /** Most */
+            most: number;
+            /** Next On */
+            next_on?: string | null;
         };
         /** Forgot */
         Forgot: {
@@ -37203,6 +37266,42 @@ export interface components {
              */
             updated: boolean;
         };
+        /** RetainerBenefitOut */
+        RetainerBenefitOut: {
+            /**
+             * In Effect
+             * @default true
+             */
+            in_effect: boolean;
+            /** Name */
+            name: string;
+            /** Page */
+            page: number;
+            /** Points */
+            points: number;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * RetainerBonus
+         * @description A pool an animal benefit raises (#1383): `pool` is its pool for most
+         *     actions, with the specialty's +5 where it has one in `skill`, and the bonus.
+         */
+        RetainerBonus: {
+            /** Benefit */
+            benefit: string;
+            /** Bonus */
+            bonus: number;
+            /** Label */
+            label: string;
+            /** Pool */
+            pool: number;
+            /**
+             * Wild
+             * @default false
+             */
+            wild: boolean;
+        };
         /** RetainerIn */
         RetainerIn: {
             /**
@@ -37210,6 +37309,11 @@ export interface components {
              * @default false
              */
             animal: boolean;
+            /**
+             * Benefits
+             * @default []
+             */
+            benefits: string[];
             /**
              * Description
              * @default
@@ -37275,10 +37379,30 @@ export interface components {
              */
             banked_xp: number;
             /**
+             * Benefit Points
+             * @default 0
+             */
+            benefit_points: number;
+            /**
+             * Benefits
+             * @default []
+             */
+            benefits: components["schemas"]["RetainerBenefitOut"][];
+            /**
+             * Benefits Over
+             * @default 0
+             */
+            benefits_over: number;
+            /**
              * Blood
              * @default 0
              */
             blood: number;
+            /**
+             * Bonuses
+             * @default []
+             */
+            bonuses: components["schemas"]["RetainerBonus"][];
             /** Bought */
             bought: boolean;
             /** Description */
@@ -37290,6 +37414,7 @@ export interface components {
             discipline: string;
             /** Dots */
             dots: number;
+            followers?: components["schemas"]["FollowersOut"] | null;
             /** From Merit */
             from_merit: string;
             /**
@@ -37413,6 +37538,11 @@ export interface components {
         };
         /** RetainersOut */
         RetainersOut: {
+            /**
+             * Animal Benefits
+             * @default []
+             */
+            animal_benefits: components["schemas"]["AnimalBenefitOut"][];
             /** Can Edit */
             can_edit: boolean;
             /** Can Link */
@@ -53585,6 +53715,42 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetainersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_followers_api_characters__character_id__retainers__retainer_id__followers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                retainer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowerIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

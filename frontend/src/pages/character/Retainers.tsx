@@ -2,14 +2,29 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { CharacterOut, RetainerOut, RetainersOut } from "../../api/types";
+import type { AnimalBenefitOut, CharacterOut, RetainerOut, RetainersOut } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { Button, ErrorText, Input, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { pageLabel } from "../../components/TraitInfo";
-import { backText, growthText, LOST_NOTE, LOST_WORDS, neglectText, retainerName, retainerSource } from "./retainers";
+import {
+  backText,
+  benefitPoints,
+  benefitsLeft,
+  benefitsOf,
+  benefitsOverText,
+  BENEFITS_NOTE,
+  BENEFITS_PAGES,
+  followersText,
+  growthText,
+  LOST_NOTE,
+  LOST_WORDS,
+  neglectText,
+  retainerName,
+  retainerSource,
+} from "./retainers";
 
 export function useRetainers(characterId: string) {
   return useQuery({
@@ -32,6 +47,8 @@ type Draft = {
   ghoul: boolean;
   // An animal (#854: Beast's Vigor moves damage onto animal ghouls only).
   animal: boolean;
+  // An animal's benefits, by name, in the order picked (#1383).
+  benefits: string[];
   specialties: string[];
   discipline: string;
   // Given by its merit's rules: its dots, kind, being a ghoul and an animal are the merit's.
@@ -52,6 +69,7 @@ const blank = (merit: string): Draft => ({
   npc_id: "",
   ghoul: false,
   animal: false,
+  benefits: [],
   specialties: [],
   discipline: "",
   given: false,
@@ -71,6 +89,7 @@ const draftOf = (r: RetainerOut): Draft => ({
   npc_id: r.npc_id ?? "",
   ghoul: r.ghoul,
   animal: r.animal ?? false,
+  benefits: (r.benefits ?? []).map((b) => b.name),
   specialties: r.specialties,
   discipline: r.discipline,
   given: r.given ?? false,
@@ -107,8 +126,19 @@ export function RetainerLines({ retainers }: { retainers: RetainerOut[] }) {
   );
 }
 
-/** One Retainer in a list; staff can clear a neglect with `onClear`. */
-function RetainerLine({ retainer: r, onClear }: { retainer: RetainerOut; onClear?: (retainerId: string) => void }) {
+/**
+ * One Retainer in a list; staff can clear a neglect with `onClear`, and the player
+ * and staff mark Species Alpha's followers lost or back with `onFollower`.
+ */
+function RetainerLine({
+  retainer: r,
+  onClear,
+  onFollower,
+}: {
+  retainer: RetainerOut;
+  onClear?: (retainerId: string) => void;
+  onFollower?: (retainerId: string, lost: boolean) => void;
+}) {
   const dates = useDates();
   return (
     <>
@@ -119,6 +149,7 @@ function RetainerLine({ retainer: r, onClear }: { retainer: RetainerOut; onClear
       {r.animal && !(r.given && /animal/i.test(r.kind ?? "")) && <span className="text-mist"> · animal</span>}
       {retainerSource(r) && <span className="text-mist"> · {retainerSource(r)}</span>}
       {specialtiesOf(r) && <span className="text-mist"> · {specialtiesOf(r)}</span>}
+      {r.animal && benefitsOf(r) && <span className="text-mist"> · {benefitsOf(r)}</span>}
       {r.lost && (
         <span className="text-blood-bright">
           {" "}
@@ -140,6 +171,36 @@ function RetainerLine({ retainer: r, onClear }: { retainer: RetainerOut; onClear
         </p>
       )}
       {growthText(r) && <p className="text-xs text-mist">{growthText(r)}</p>}
+      {benefitsOverText(r) && <p className="text-xs text-blood-bright">{benefitsOverText(r)}</p>}
+      {followersText(r, dates.date) && (
+        <p className="text-xs text-mist">
+          {followersText(r, dates.date)}
+          {onFollower && r.id && r.followers && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ml-2 min-h-6 px-1.5 text-xs"
+                aria-label={`One of ${retainerName(r)}'s followers lost`}
+                disabled={r.followers.here === 0}
+                onClick={() => onFollower(r.id!, true)}
+              >
+                One lost
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-6 px-1.5 text-xs"
+                aria-label={`One of ${retainerName(r)}'s followers back`}
+                disabled={r.followers.here === r.followers.most}
+                onClick={() => onFollower(r.id!, false)}
+              >
+                One back
+              </Button>
+            </>
+          )}
+        </p>
+      )}
       {r.description && <p className="text-xs text-mist">{r.description}</p>}
       {r.given && r.note && (
         <p className="text-xs text-mist">
@@ -164,6 +225,17 @@ export function RetainerSection({ character, retainers, label, merit }: { charac
   const clear = useAction((retainerId: string) =>
     unwrap(api.DELETE("/api/characters/{character_id}/retainers/{retainer_id}/neglected", { params: { path: { character_id: character.id, retainer_id: retainerId } } })),
   );
+  const client = useQueryClient();
+  const follower = useAction(async ({ retainerId, lost }: { retainerId: string; lost: boolean }) => {
+    const saved = await unwrap(
+      api.POST("/api/characters/{character_id}/retainers/{retainer_id}/followers", {
+        params: { path: { character_id: character.id, retainer_id: retainerId } },
+        body: { lost },
+      }),
+    );
+    client.setQueryData(["retainers", character.id], saved);
+    return saved;
+  });
   if (!data.data) return null;
   const { can_edit, can_link } = data.data;
   if (retainers.length === 0 && !(can_edit && merit)) return null;
@@ -179,7 +251,11 @@ export function RetainerSection({ character, retainers, label, merit }: { charac
               editor(draftOf(r))
             ) : (
               <>
-                <RetainerLine retainer={r} onClear={can_link ? (id) => clear.mutate(id) : undefined} />
+                <RetainerLine
+                  retainer={r}
+                  onClear={can_link ? (id) => clear.mutate(id) : undefined}
+                  onFollower={can_edit ? (id, lost) => follower.mutate({ retainerId: id, lost }) : undefined}
+                />
                 {can_edit && editing === null && (r.name || !r.bought) && (
                   <button
                     type="button"
@@ -196,7 +272,7 @@ export function RetainerSection({ character, retainers, label, merit }: { charac
         ))}
         {editing === "new" && merit && <li className="py-1">{editor(blank(merit))}</li>}
       </ul>
-      <ErrorText error={clear.error} />
+      <ErrorText error={clear.error ?? follower.error} />
       {retainers.some((r) => r.lost) && editing === null && <p className="mt-1 text-mist">{LOST_NOTE}</p>}
       {unnamed && can_edit && <p className="mt-1 text-mist">Name it on the sheet to say more about it here.</p>}
       {merit && can_edit && editing === null && (
@@ -254,6 +330,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
           npc_id: d.npc_id || null,
           ghoul: d.ghoul,
           animal: d.animal,
+          benefits: d.animal ? d.benefits : [],
           specialties: d.specialties,
           discipline: d.ghoul || d.given_disciplines.length ? d.discipline : "",
         },
@@ -301,6 +378,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
         )}
       </div>
       <Specialties draft={d} label={label} skills={data.data?.skills ?? []} disciplines={data.data?.disciplines ?? []} onChange={change} />
+      {d.animal && <Benefits draft={d} label={label} catalogue={data.data?.animal_benefits ?? []} onChange={change} />}
       <Input aria-label={`About ${label}`} value={d.description} onChange={(e) => change({ description: e.target.value })} placeholder="Who they are, what they do" className="min-h-7 py-0.5 text-xs" />
       <div className="flex flex-wrap items-center gap-1.5">
         <Select aria-label={`Status of ${label}`} value={d.lost} onChange={(e) => change({ lost: e.target.value, lost_on: e.target.value ? d.lost_on || new Date().toISOString().slice(0, 10) : "" })} className="min-h-7 w-32 py-0.5 text-xs">
@@ -391,7 +469,13 @@ function Specialties({
         Ghoul
       </label>
       <label className="flex items-center gap-1 text-mist">
-        <input type="checkbox" aria-label={`${label} is an animal`} checked={draft.animal} disabled={draft.given} onChange={(e) => onChange({ animal: e.target.checked })} />
+        <input
+          type="checkbox"
+          aria-label={`${label} is an animal`}
+          checked={draft.animal}
+          disabled={draft.given}
+          onChange={(e) => onChange({ animal: e.target.checked, benefits: e.target.checked ? draft.benefits : [] })}
+        />
         Animal
       </label>
       <span className={taken > draft.dots ? "text-blood-bright" : "text-mist"}>
@@ -428,6 +512,67 @@ function Specialties({
           ))}
         </Select>
       )}
+    </div>
+  );
+}
+
+/**
+ * An animal Retainer's benefits (Vol. II Issue 1 pp. 113–115, #1383): picked up to
+ * its dots, each once. Those picked show what they do; only those that still fit
+ * are offered. Once its dots fall below them, the count shows red until some go.
+ */
+function Benefits({ draft, label, catalogue, onChange }: { draft: Draft; label: string; catalogue: AnimalBenefitOut[]; onChange: (patch: Partial<Draft>) => void }) {
+  const spent = benefitPoints(draft.benefits, catalogue);
+  const left = benefitsLeft(draft.benefits, draft.dots, catalogue);
+  const picked = draft.benefits.map((name) => catalogue.find((b) => b.name === name)).filter((b): b is AnimalBenefitOut => !!b);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={spent > draft.dots ? "text-blood-bright" : "text-mist"}>
+          Animal benefits, {spent} of {draft.dots} points:
+        </span>
+        {picked.map((b) => (
+          <span key={b.name} className="inline-flex items-center gap-1 rounded border border-ash px-1">
+            {b.name} <span className="text-mist">· {b.points}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-5 px-1 text-xs text-mist hover:text-blood-bright"
+              aria-label={`Remove ${b.name} from ${label}`}
+              onClick={() => onChange({ benefits: draft.benefits.filter((x) => x !== b.name) })}
+            >
+              ×
+            </Button>
+          </span>
+        ))}
+        {left.length > 0 && (
+          <Select
+            aria-label={`Add a benefit for ${label}`}
+            value=""
+            onChange={(e) => e.target.value && onChange({ benefits: [...draft.benefits, e.target.value] })}
+            className="min-h-7 w-48 py-0.5 text-xs"
+          >
+            <option value="">+ A benefit…</option>
+            {left.map((b) => (
+              <option key={b.name} value={b.name}>
+                {b.name} ({b.points} {b.points === 1 ? "point" : "points"})
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      {picked.length > 0 && (
+        <ul className="pl-2 text-mist">
+          {picked.map((b) => (
+            <li key={b.name}>
+              <span className="text-parchment">{b.name}</span>: {b.summary} (p. {b.page})
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-mist">
+        {BENEFITS_NOTE} {spent > draft.dots ? "Remove some to save it. " : ""}({BENEFITS_PAGES})
+      </p>
     </div>
   );
 }

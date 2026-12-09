@@ -12,7 +12,7 @@ import { HEALTH_RULE, healthRows } from "../health";
 import { DEFAULT_PREFERENCES, useMe, usePreferences } from "../hooks";
 import { PAPERS, pageRule } from "../paper";
 import { choiceName } from "./character/creation/logic";
-import { backText, retainerName, retainerSource } from "./character/retainers";
+import { backText, benefitsOf, retainerName, retainerSource } from "./character/retainers";
 import { NO_WILLPOWER, poolLine } from "./play/retainerPools";
 import { equipmentModifiers } from "./play/equipped";
 import { changing, damageShort, situations, total, type Modifier } from "./play/pools";
@@ -296,12 +296,15 @@ function PrintedRetainer({ retainer: r }: { retainer: PrintedSheet["retainers"][
       <p className="border-b border-dotted border-neutral-400 text-[11px]">
         <strong>{retainerName(r)}</strong> · Retainer {r.dots}
         {r.ghoul && " · ghoul"}
+        {r.animal && " · animal"}
         {source && ` · ${source}`}
         {r.lost && ` · ${r.lost}`}
       </p>
       {r.description && <p className="text-neutral-600">{r.description}</p>}
       {backText(r, dates.date) && <p>{backText(r, dates.date)}</p>}
       <p>{poolLine(r)}</p>
+      {r.animal && benefitsOf(r) && <p>Benefits: {benefitsOf(r)}</p>}
+      {(r.bonuses ?? []).length > 0 && <p>{(r.bonuses ?? []).map((b) => `${b.label} ${b.pool}`).join(" · ")}</p>}
       {r.discipline && (
         <p>
           {r.discipline} to {r.dots}: {r.powers.map((p) => p.name).join(", ")}

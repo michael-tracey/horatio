@@ -1273,7 +1273,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
             RetainerTrack(
                 key=retainers.tracker(r),
                 name=r.name or (r.given.kind if r.given else ""),
-                health=r.dots,
+                health=retainers.health(r),
                 blood=retainers.GHOUL_BLOOD if r.ghoul else 0,
                 animal=r.animal,
             )

@@ -98,3 +98,47 @@ export function growthText(r: Pick<RetainerOut, "banked_xp" | "npc_xp" | "npc_na
   if (r.npc_xp != null) parts.push(`${r.npc_name ?? "Its NPC"} has ${r.npc_xp} XP to spend`);
   return parts.length ? parts.join(" · ") : null;
 }
+
+/** Where the book has animal Retainers' benefits (#1383). */
+export const BENEFITS_PAGES = "Vol. II Issue 1 pp. 113–115";
+
+/** What an animal Retainer's benefits are, by the rules: "a number of benefits … up to the number of dots" (p. 114). */
+export const BENEFITS_NOTE = "An animal Retainer picks benefits costing up to its dots.";
+
+type Benefit = { name: string; points: number };
+
+/** What the benefits named cost, those the catalogue has. */
+export function benefitPoints(names: string[], catalogue: Benefit[]): number {
+  return names.reduce((sum, n) => sum + (catalogue.find((b) => b.name === n)?.points ?? 0), 0);
+}
+
+/** The benefits still to pick from: not picked yet, and costing no more than the points left. */
+export function benefitsLeft<B extends Benefit>(picked: string[], dots: number, catalogue: B[]): B[] {
+  const left = dots - benefitPoints(picked, catalogue);
+  return catalogue.filter((b) => !picked.includes(b.name) && b.points <= left);
+}
+
+/** An animal Retainer's benefits in short, those counting now: "Fleet, Climbing". */
+export function benefitsOf(r: Pick<RetainerOut, "benefits">): string {
+  return (r.benefits ?? [])
+    .filter((b) => b.in_effect !== false)
+    .map((b) => b.name)
+    .join(", ");
+}
+
+/** Once its dots fall below what its benefits cost: what to do, and what doesn't count meanwhile; null while they fit. */
+export function benefitsOverText(r: Pick<RetainerOut, "benefits" | "benefit_points" | "benefits_over" | "dots">): string | null {
+  if (!r.benefits_over) return null;
+  const off = (r.benefits ?? []).filter((b) => b.in_effect === false).map((b) => b.name);
+  const dots = r.dots === 1 ? "1 dot" : `${r.dots} dots`;
+  const meanwhile = off.length ? ` Until then ${off.join(", ")} ${off.length === 1 ? "doesn't" : "don't"} count.` : "";
+  return `Its benefits cost ${r.benefit_points} points, more than its ${dots}: edit it to choose which go.${meanwhile}`;
+}
+
+/** Species Alpha's followers (p. 115), in words; null for none. */
+export function followersText(r: Pick<RetainerOut, "followers">, date: (iso: string) => string): string | null {
+  const f = r.followers;
+  if (!f) return null;
+  const next = f.next_on ? ` Another arrives on ${date(f.next_on)}, one a month.` : "";
+  return `Followers: ${f.here} of ${f.most}.${next}`;
+}
