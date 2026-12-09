@@ -117,6 +117,10 @@ _Avoid_: Move, special attack
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
 
+**Request**:
+What a player asks the storytellers at a game from their Play View, where the troupe has it switched on: a scene, a rules question, a Contacts or Allies use (which spends one of that background's uses for the game) or something else. Only a character checked in to the game asks. Any member of staff, narrators too, claims one and answers it, or closes it with no answer; the lead storyteller can hand one to another member of staff. The answer goes in the character's log. Its player can withdraw it, getting a Contacts or Allies use back if no one had claimed it; one still open when the game ends is unanswered. Not to be confused with a quest request, asked in a downtime.
+_Avoid_: Ticket, queue item, call
+
 **Title**:
 A position a character holds in one troupe, such as Prince or Primogen. Its player chooses it from that troupe's titles of the character's sect, and the troupe's storytellers and assistant storytellers are told; they can also give and take titles, and a troupe can keep titles to them alone. Several characters may hold a title, unless the troupe holds it to one holder at a time as a house rule; then, while someone holds it, it is staff's to give. Of the titles a character holds in a troupe, at most one is active, and only that one gives status. A title means nothing outside its troupe.
 _Avoid_: Rank, office, court position
