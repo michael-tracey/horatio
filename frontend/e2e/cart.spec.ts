@@ -722,6 +722,36 @@ test("a cart is judged by the sheet it ends with, so a technique may go in befor
   await expect(p.locator("main").getByText("Fearful Blow", { exact: true })).toBeVisible();
 });
 
+test("Blind the Sun makes Deep Sleeper moot, so the cart brings in the flaw's buy-off with it (p. 236)", async ({ browser }) => {
+  const { page: p } = await person(browser, "moot-sleeper");
+  // A True Brujah Ancilla, who takes no Empathy, with Temporis and Fortitude at 2 and Deep Sleeper.
+  const skills = ATTRIBUTES_AND_FOCUSES.skills!.map(([name, rating]): [string, number] => [name === "Empathy" ? "Survival" : name, rating]);
+  const id = await builtVampire(
+    p,
+    "Dormouse",
+    "Brujah: True Brujah",
+    { ...ATTRIBUTES_AND_FOCUSES, skills, backgrounds: [["Fame", 3], ["Generation", 2], ["Herd", 1]], disciplines: [["Temporis", 2], ["Potence", 1], ["Presence", 1]] },
+    [
+      ["disciplines", "Fortitude", 2],
+      ["flaws", "Deep Sleeper", 2],
+    ],
+  );
+
+  // Blind the Sun goes in the cart, and the flaw's buy-off follows it in.
+  const lines = [{ kind: "set", category: "techniques", name: "Blind the Sun", detail: "", from: 0, to: 1, fixed: true }];
+  await p.evaluate(([key, value]) => localStorage.setItem(key, value), [`horatio.cart.${id}`, JSON.stringify(lines)]);
+  await p.goto(`/characters/${id}`);
+  const cart = p.getByRole("list", { name: "Changes in the cart" });
+  await expect(cart.getByRole("listitem")).toHaveText([/^Add Blind the Sun/, /^Remove Deep Sleeper/], { timeout: 15_000 });
+  await expect(cart.getByRole("listitem").filter({ hasText: "Deep Sleeper" })).toContainText("Blind the Sun makes it moot, so it is bought off with it (p. 236).");
+  await expect(p.getByText("A change can't be made; see the line marked.")).toHaveCount(0);
+
+  await p.getByRole("button", { name: "Spend XP" }).click();
+  await expect(p.getByText(/^Spent \d+ XP\./)).toBeVisible();
+  await expect(p.locator("main").getByText("Blind the Sun", { exact: true })).toBeVisible();
+  await expect(p.locator('li[data-trait="Deep Sleeper"]')).toHaveCount(0);
+});
+
 test("a Neonate Crusader with Hard as Steel buys one Fortitude elder power through the cart, for 20 XP", async ({ browser }) => {
   const { page: p } = await person(browser, "steel-crusader");
   // A Neonate (Generation 1), whose blood is too thin for elder powers but for the one Hard as Steel opens.

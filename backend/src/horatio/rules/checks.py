@@ -28,6 +28,9 @@ Condition vocabulary (every key in one table must hold):
                                     level 1 one, p. 202)
     parent = { category, rating }   the trait named before the subject's ":" (an
                                     elder power's discipline) is held at `rating`
+    same_discipline = { category }  the sheet holds a trait of that category named
+                                    for the subject's discipline, the part before its
+                                    ":" (a luminary power's elder power, Vol. 2 p. 192)
     self = { names?, name_prefix?, rating?, has_detail?, given?, detail_without_field? }
                                     the subject itself: one of these names, a name
                                     starting with `name_prefix`, its rating,
@@ -112,6 +115,11 @@ is for before and after creation alike.
 
 A check's message can name its subject as {name}: "{name} is not in-clan".
 
+A check with `buy_off = true` is about a flaw that another trait makes moot (p. 236:
+Deep Sleeper with Blind the Sun). Holding both breaks it, as any check, but the flaw
+must be bought off at once: the cart offers its buy-off with the purchase that made it
+moot, and that buy-off may go into XP debt (horatio.moot_flaws).
+
 A "complete" check can also name a creation `step`, the category whose picks
 must meet it: the wizard does not move on from that step until it holds (a
 vampire's Generation, on Backgrounds).
@@ -134,7 +142,7 @@ CONDITION_KEYS = frozenset(
      "count", "one_below", "parent", "self", "copies", "in_clan", "detail_in_clan", "accepted",
      "finished", "npc", "more_than_dots", "over_points_limit",
      "above_in_clan", "same_value", "excess_over_generation", "any_of", "not",
-     "kind", "tagged", "dots", "domitor_clan", "domitor_has"}
+     "kind", "tagged", "dots", "domitor_clan", "domitor_has", "same_discipline"}
 )  # fmt: skip
 
 
@@ -210,6 +218,9 @@ class CheckData:
     step: str | None = None
     # The strength once the character's creation is finished, where it differs.
     once_finished: Strength | None = None
+    # The subject is a flaw another trait makes moot: it must be bought off, into XP
+    # debt if need be (p. 236).
+    buy_off: bool = False
 
     def about(self, trait: SheetTrait) -> bool:
         if trait.category != self.category or (trait.rating == 0):
@@ -380,6 +391,14 @@ def matches(
             parent = subject.name.split(":")[0].strip()
             ok = holds_trait(
                 sheet, {"category": test["category"], "name": parent, "rating": test["rating"]}
+            )
+        elif key == "same_discipline":
+            discipline = subject.name.split(":")[0].strip()
+            ok = any(
+                t.category == test["category"]
+                and t.name.split(":")[0].strip() == discipline
+                and (t.rating or 0) > 0
+                for t in sheet
             )
         elif key == "self":
             ok = (
@@ -708,11 +727,12 @@ def check_from_dict(raw: Mapping[str, Any]) -> CheckData:
         page=raw.get("page"),
         step=raw.get("step"),
         once_finished=raw.get("once_finished"),
+        buy_off=bool(raw.get("buy_off", False)),
     )
 
 
 def check_to_dict(check: CheckData) -> dict[str, Any]:
-    return {k: v for k, v in vars(check).items() if v is not None and v != ""}
+    return {k: v for k, v in vars(check).items() if v is not None and v != "" and v is not False}
 
 
 def ban_check(change: TraitChangeData) -> CheckData:

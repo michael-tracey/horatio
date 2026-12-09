@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -11,6 +12,7 @@ from horatio import identities, reference, retainer_upkeep, retainers, sheets
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Retainer, User
 from horatio.permissions import visible_character
+from horatio.rules import animal_benefits
 
 router = APIRouter(prefix="/characters/{character_id}", tags=["retainers"])
 
@@ -19,6 +21,41 @@ class RetainerPower(BaseModel):
     level: int
     name: str
     note: str
+
+
+class AnimalBenefitOut(BaseModel):
+    """One benefit an animal Retainer can pick (Vol. II Issue 1 pp. 113–115, #1383)."""
+
+    name: str
+    points: int
+    page: int
+    summary: str
+
+
+class RetainerBenefitOut(AnimalBenefitOut):
+    # False once its dots fall below what its benefits cost, until the player
+    # chooses which go: it does not count meanwhile.
+    in_effect: bool = True
+
+
+class RetainerBonus(BaseModel):
+    """A pool an animal benefit raises (#1383): `pool` is its pool for most
+    actions, with the specialty's +5 where it has one in `skill`, and the bonus."""
+
+    benefit: str
+    label: str
+    bonus: int
+    pool: int
+    wild: bool = False
+
+
+class FollowersOut(BaseModel):
+    """Species Alpha's followers (Vol. II Issue 1 p. 115): `here` of `most`, the
+    next one lost back on `next_on`, one a month."""
+
+    most: int
+    here: int
+    next_on: date | None = None
 
 
 class RetainerOut(BaseModel):
@@ -43,6 +80,14 @@ class RetainerOut(BaseModel):
     ghoul: bool = False
     # An animal (issue #854: Beast's Vigor's animal ghoul Retainers).
     animal: bool = False
+    # An animal's benefits, in the order picked (#1383): what they cost in all, and
+    # by how much that is over its dots (0 while they fit). The pools they raise, and
+    # the followers Species Alpha gives, count only those in effect.
+    benefits: list[RetainerBenefitOut] = []
+    benefit_points: int = 0
+    benefits_over: int = 0
+    bonuses: list[RetainerBonus] = []
+    followers: FollowersOut | None = None
     specialties: list[str] = []
     discipline: str = ""
     powers: list[RetainerPower] = []
@@ -88,6 +133,8 @@ class RetainersOut(BaseModel):
     # for the character it serves.
     skills: list[str] = []
     disciplines: list[str] = []
+    # What an animal Retainer can pick, in the book's order (#1383).
+    animal_benefits: list[AnimalBenefitOut] = []
 
 
 class RetainerIn(BaseModel):
@@ -105,6 +152,8 @@ class RetainerIn(BaseModel):
     animal: bool = False
     specialties: list[str] = Field(default=[], max_length=10)
     discipline: str = Field(default="", max_length=100)
+    # An animal's benefits, by name, in the order picked (#1383).
+    benefits: list[str] = Field(default=[], max_length=20)
 
 
 class RetainersIn(BaseModel):
@@ -142,11 +191,12 @@ def listed(
                 npc_name=npc.name if npc else None,
                 ghoul=e.ghoul,
                 animal=e.animal,
+                **benefits_of(e, today),
                 specialties=list(r.specialties) if r else [],
                 discipline=r.discipline if r else "",
                 powers=powers(r.discipline, e.dots) if r and r.discipline else [],
                 pool=e.dots * 2,
-                health=e.dots,
+                health=retainers.health(e),
                 blood=retainers.GHOUL_BLOOD if e.ghoul else 0,
                 tracker=retainers.tracker(e),
                 back_from=e.back.earliest if e.back else None,
@@ -165,6 +215,46 @@ def listed(
             )
         )
     return out
+
+
+def benefits_of(e: retainers.Listed, today: date) -> dict[str, Any]:
+    """An animal Retainer's benefits, the pools they raise and its followers (#1383)."""
+    if not e.animal or e.row is None or not e.row.animal_benefits:
+        return {}
+    known = animal_benefits.benefits()
+    picked = [known[n] for n in e.row.animal_benefits if n in known]
+    counting = set(retainers.benefits_in_effect(e))
+    pool = e.dots * 2
+    specialties = set(e.row.specialties)
+    cost = sum(b.points for b in picked)
+    followers = retainers.followers(e, today)
+    return {
+        "benefits": [
+            RetainerBenefitOut(
+                name=b.name,
+                points=b.points,
+                page=b.page,
+                summary=b.summary,
+                in_effect=b.name in counting,
+            )
+            for b in picked
+        ],
+        "benefit_points": cost,
+        "benefits_over": max(0, cost - e.dots),
+        "bonuses": [
+            RetainerBonus(
+                benefit=b.name,
+                label=p.label,
+                bonus=p.bonus,
+                pool=pool + (retainers.SPECIALTY_BONUS if p.skill in specialties else 0) + p.bonus,
+                wild=p.wild,
+            )
+            for b in picked
+            if b.name in counting
+            for p in b.pools
+        ],
+        "followers": FollowersOut(**vars(followers)) if followers else None,
+    }
 
 
 def powers(discipline: str, dots: int) -> list[RetainerPower]:
@@ -189,6 +279,10 @@ def retainers_out(db: Session, character: Character, user: User) -> RetainersOut
         can_link=retainers.can_link(db, user, character),
         skills=retainers.skills(db, character),
         disciplines=retainers.domitor_disciplines(db, character),
+        animal_benefits=[
+            AnimalBenefitOut(name=b.name, points=b.points, page=b.page, summary=b.summary)
+            for b in animal_benefits.benefits().values()
+        ],
     )
 
 
@@ -253,6 +347,27 @@ def editable(db: Session, user: User, character_id: uuid.UUID) -> Character:
             status.HTTP_403_FORBIDDEN, "Only the character's player or its staff can change this."
         )
     return sheets.lock_character(db, character.id)
+
+
+class FollowerIn(BaseModel):
+    # One lost, or (False) the last one lost back before its month is out.
+    lost: bool
+
+
+@router.post("/retainers/{retainer_id}/followers")
+def change_followers(
+    character_id: uuid.UUID,
+    retainer_id: uuid.UUID,
+    body: FollowerIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> RetainersOut:
+    """Species Alpha's followers (Vol. II Issue 1 p. 115): one lost, killed or bought
+    as a Retainer of its own, or one back. The player and staff can."""
+    character = editable(db, user, character_id)
+    retainers.follower(db, user, character, retainer_id, lost=body.lost)
+    db.commit()
+    return retainers_out(db, character, user)
 
 
 @router.delete("/retainers/{retainer_id}/neglected")

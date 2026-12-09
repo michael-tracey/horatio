@@ -506,6 +506,29 @@ page = "Vol. 2 Issue 1, p. 46"
 
 # --- free dots ----------------------------------------------------------------------
 
+# The first dot of Rituals teaches the Creation Rites, the Vaulderie and the Monomacy,
+# and one ritus more of the player's choosing (p. 452).
+[[grants]]
+source = { category = "backgrounds", name = "Rituals" }
+kind = "free_up_to"
+target = { category = "sabbat_rituals", name = "Creation Rite" }
+amount = 1
+page = "452"
+
+[[grants]]
+source = { category = "backgrounds", name = "Rituals" }
+kind = "free_up_to"
+target = { category = "sabbat_rituals", name = "Vaulderie" }
+amount = 1
+page = "452"
+
+[[grants]]
+source = { category = "backgrounds", name = "Rituals" }
+kind = "free_up_to"
+target = { category = "sabbat_rituals", name = "Monomacy" }
+amount = 1
+page = "452"
+
 [[grants]]
 source = { category = "merits", name = "Personal Cult" }
 kind = "free_up_to"
