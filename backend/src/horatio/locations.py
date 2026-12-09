@@ -152,6 +152,8 @@ class Draft:
     haven_of_id: uuid.UUID | None = None
     haven_advantages: list[str] = field(default_factory=list[str])
     elysium_since: int | None = None
+    # An Elysium's prohibitions (p. 130), which players see on a game held here.
+    prohibitions: str = ""
     notes: str = ""
     # The qualities Damaged has switched off, as staff chose them (p. 127).
     damaged_off: list[str] = field(default_factory=list[str])
@@ -179,6 +181,7 @@ SCALARS = (
     "locked",
     "haven_of_id",
     "elysium_since",
+    "prohibitions",
     "notes",
 )
 
@@ -205,8 +208,10 @@ def tidied(draft: Draft) -> Draft:
     draft.name = tidy(draft.name)
     for key in ("controller_name", "joint_name", "heir_name", "influence_area", "feeding_block"):
         setattr(draft, key, tidy(getattr(draft, key)))
-    for key in ("address", "description", "web_address", "map_link", "notes"):
+    for key in ("address", "description", "web_address", "map_link", "prohibitions", "notes"):
         setattr(draft, key, getattr(draft, key).strip())
+    if draft.elysium_since is None:
+        draft.prohibitions = ""
     draft.qualities = [QualityIn(tidy(q.name), tidy(q.detail)) for q in draft.qualities]
     draft.negatives = [
         NegativeIn(tidy(n.name), n.level, n.secret, tidy(n.by)) for n in draft.negatives
@@ -945,6 +950,7 @@ LABELS = {
     "locked": "locked",
     "haven_of_id": "Haven",
     "elysium_since": "Elysium",
+    "prohibitions": "prohibitions",
     "notes": "notes",
 }
 

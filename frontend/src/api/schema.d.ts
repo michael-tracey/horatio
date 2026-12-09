@@ -4568,6 +4568,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/play/soothing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Soothe
+         * @description At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1
+         *     p. 132). It is a tap in the game's log, whose Undo gives it back.
+         */
+        post: operations["soothe_api_characters__character_id__play_soothing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/play/status": {
         parameters: {
             query?: never;
@@ -12475,6 +12496,48 @@ export interface paths {
          * @description Take back your answer, saying nothing either way.
          */
         delete: operations["take_back_api_troupes__troupe_id__games__game_id__rsvp_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/games/{game_id}/venue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Venue
+         * @description Where the game is held: one of the troupe's locations, a place named, or neither.
+         */
+        put: operations["set_venue_api_troupes__troupe_id__games__game_id__venue_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/games/{game_id}/venue/give": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Venue
+         * @description Give those chosen of the characters at the game what one of its Elysium's
+         *     qualities gives: Traditional's Courteous, Old Boy's Club's Fame. Those already
+         *     given it are skipped; any it can't go to are said, with why.
+         */
+        post: operations["give_venue_api_troupes__troupe_id__games__game_id__venue_give_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -21875,6 +21938,7 @@ export interface components {
             troupe_id: string;
             /** Troupe Name */
             troupe_name: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
         };
         /** CheckInState */
         CheckInState: {
@@ -26179,6 +26243,24 @@ export interface components {
              * Format: uuid
              */
             troupe_id: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
+            /**
+             * Venue Choices
+             * @default []
+             */
+            venue_choices: components["schemas"]["VenueChoiceOut"][];
+            /** Venue Location Id */
+            venue_location_id?: string | null;
+            /**
+             * Venue Name
+             * @default
+             */
+            venue_name: string;
+            /**
+             * Venue Offers
+             * @default []
+             */
+            venue_offers: components["schemas"]["VenueOfferOut"][];
             xp: components["schemas"]["GameXp"];
             /**
              * Xp Lines
@@ -26242,6 +26324,32 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+            venue?: components["schemas"]["GameVenueOut"] | null;
+        };
+        /** GameVenueOut */
+        GameVenueOut: {
+            /** Elysium */
+            elysium: boolean;
+            /** Name */
+            name: string;
+            /** Prohibitions */
+            prohibitions: string;
+            /** Qualities */
+            qualities: components["schemas"]["GameVenueQualityOut"][];
+        };
+        /**
+         * GameVenueQualityOut
+         * @description One of an Elysium's qualities, and what it does at a game held there.
+         */
+        GameVenueQualityOut: {
+            /** Effect */
+            effect: ("remove_beast" | "reminder" | "status" | "background") | null;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+            /** Text */
+            text: string;
         };
         /** GameXp */
         GameXp: {
@@ -28902,6 +29010,11 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
+            /**
              * Qualities
              * @default []
              */
@@ -29013,6 +29126,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -29144,6 +29262,11 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
+            /**
              * Qualities
              * @default []
              */
@@ -29266,6 +29389,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -33119,6 +33247,11 @@ export interface components {
             /** Sect */
             sect: string | null;
             /**
+             * Soothed
+             * @default false
+             */
+            soothed: boolean;
+            /**
              * Splat
              * @default vampire
              */
@@ -33153,6 +33286,7 @@ export interface components {
              *     ]
              */
             tabs: ("sheet" | "tracker" | "pools" | "status" | "equipment" | "throws" | "boons")[];
+            venue?: components["schemas"]["GameVenueOut"] | null;
             vitae?: components["schemas"]["VitaeOut"] | null;
             willpower: components["schemas"]["Tracker"];
             /** Willpower Lent */
@@ -36660,6 +36794,11 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
             /** Qualities */
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
@@ -41446,6 +41585,80 @@ export interface components {
              */
             region: string;
         };
+        /** VenueCandidateOut */
+        VenueCandidateOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Given */
+            given: boolean;
+            /** Held Back */
+            held_back: string;
+        };
+        /**
+         * VenueChoiceOut
+         * @description One of the troupe's locations a game can be held at, for staff.
+         */
+        VenueChoiceOut: {
+            /** Elysium */
+            elysium: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** VenueGiveIn */
+        VenueGiveIn: {
+            /** Character Ids */
+            character_ids?: string[];
+            /** Quality */
+            quality: string;
+        };
+        /** VenueGivenOut */
+        VenueGivenOut: {
+            /** Given */
+            given: string[];
+            /** Refused */
+            refused: components["schemas"]["VenueRefusedOut"][];
+        };
+        /** VenueIn */
+        VenueIn: {
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Venue Name
+             * @default
+             */
+            venue_name: string;
+        };
+        /**
+         * VenueOfferOut
+         * @description An Elysium quality's gift to those at the game, for staff to confirm.
+         */
+        VenueOfferOut: {
+            /** Candidates */
+            candidates: components["schemas"]["VenueCandidateOut"][];
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "status" | "background";
+            /** Gives */
+            gives: string;
+            /** Page */
+            page: string | null;
+            /** Quality */
+            quality: string;
+            /** Text */
+            text: string;
+        };
         /** VenueOut */
         VenueOut: {
             /** Access */
@@ -41458,6 +41671,13 @@ export interface components {
             name: string;
             /** Region */
             region: string;
+        };
+        /** VenueRefusedOut */
+        VenueRefusedOut: {
+            /** Character Name */
+            character_name: string;
+            /** Why */
+            why: string;
         };
         /** VesselIn */
         VesselIn: {
@@ -51234,6 +51454,37 @@ export interface operations {
                 "application/json": components["schemas"]["horatio__api__play__ResetIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    soothe_api_characters__character_id__play_soothing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -66349,6 +66600,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameRsvpsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_venue_api_troupes__troupe_id__games__game_id__venue_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameNight"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_venue_api_troupes__troupe_id__games__game_id__venue_give_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VenueGiveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VenueGivenOut"];
                 };
             };
             /** @description Validation Error */

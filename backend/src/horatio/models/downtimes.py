@@ -531,12 +531,15 @@ class BackgroundChange(Record):
     and three months have passed, whichever is later, half that once three downtime
     actions go on recovering (p. 103). Staff lower any other background for a while
     (#1373): a dot back every two games or a month, whichever is longer (p. 98), all
-    back on a date, or when staff say."""
+    back on a date, or when staff say. An Old Boy's Club Elysium gives a dot of Fame
+    for two games or a month, whichever is longer (source "elysium", horatio.venues;
+    Vol. II Issue 1 p. 132)."""
 
     __tablename__ = "background_changes"
     __table_args__ = (
         CheckConstraint(
-            "source in ('crafts', 'performance', 'overtaxed', 'lowered')", name="source"
+            "source in ('crafts', 'performance', 'overtaxed', 'lowered', 'elysium')",
+            name="source",
         ),
         CheckConstraint(
             "(source = 'lowered') = (recovery is not null)"

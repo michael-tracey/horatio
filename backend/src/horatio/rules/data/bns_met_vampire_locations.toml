@@ -28,7 +28,13 @@
 #     `levels` go by the location's rating, lowest first, as the troupe's sheet
 #     writes them ("Crafts [2,3,4]"); `expend` spends the trait rather than tests
 #     it; `detail` is the specialisation or area it wants; `alternative` is what
-#     can stand in for it.
+#     can stand in for it;
+#   - `at_game`: what an Elysium quality does at a game held there (#1379), with
+#     the `text` its players read, and an `effect`: "remove_beast" (a Beast trait
+#     off, once a game), "reminder" (only the text), "status" (staff offered to give
+#     everyone there `status`, once every `every` games) or "background" (staff
+#     offered to raise `trait` by `delta` for `games` games or `months` months,
+#     whichever is longer).
 #
 # [[limits]]: a house option's limit on one quality: `min_rating`, the lowest
 #   rating that can take it; or `per_qualities`, one more of it for each that
@@ -547,6 +553,7 @@ name = "Holy Ground"
 kind = "elysium"
 page = "132"
 text = "A spiritual aura: anyone who willingly violates it loses a Morality trait. It triggers Repelled by Religion."
+at_game = { effect = "reminder", text = "Anyone who willingly violates Elysium here loses a Morality trait." }
 
 [[qualities]]
 name = "Intimidating Ground"
@@ -554,12 +561,14 @@ kind = "elysium"
 page = "132"
 text = "So daunting that violating it costs a point of Willpower."
 excludes = ["Arena", "Traditional"]
+at_game = { effect = "reminder", text = "Taking an action that would violate Elysium here costs a point of Willpower first." }
 
 [[qualities]]
 name = "Old Boy's Club"
 kind = "elysium"
 page = "132"
 text = "Close to mortal elite society: an evening without a Masquerade incident gives every attendee 1 dot of Fame for a month or two games, whichever is longer."
+at_game = { effect = "background", trait = "Fame", delta = 1, games = 2, months = 1, text = "If the whole evening passes without a Masquerade incident, everyone there gains 1 dot of Fame for a month or two games, whichever is longer." }
 
 [[qualities]]
 name = "Quarantined"
@@ -579,6 +588,7 @@ name = "Soothing"
 kind = "elysium"
 page = "132"
 text = "Once a game, 10 calm minutes here removes a Beast trait. Visiting often may justify buying Morality."
+at_game = { effect = "remove_beast", text = "Once this game, after 10 calm minutes here (taking in the art, quiet conversation), remove a Beast trait." }
 
 [[qualities]]
 name = "Traditional"
@@ -586,12 +596,14 @@ kind = "elysium"
 page = "132"
 text = "A bastion of the Camarilla's traditions: those attending a gathering here gain the fleeting status Courteous, once every three games."
 excludes = ["Arena", "Intimidating Ground"]
+at_game = { effect = "status", status = "Courteous", every = 3, text = "Everyone attending gains the fleeting status Courteous, once every three games." }
 
 [[qualities]]
 name = "Universal Acceptance"
 kind = "elysium"
 page = "132"
 text = "Respected by every sect: violating it always earns the negative status Disgraced from one's own sect."
+at_game = { effect = "reminder", text = "Violating Elysium here earns the negative status Disgraced from your own sect's officers." }
 
 # --- negative qualities (pp. 127-129) -----------------------------------------
 
