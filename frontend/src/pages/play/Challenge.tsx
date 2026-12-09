@@ -21,6 +21,7 @@ import {
   type RetestBy,
   type Side,
 } from "./challenge";
+import { CountedIn } from "./Maneuvers";
 import type { ThrowImages } from "./throwImages";
 import { THROW_NAMES, THROWS } from "./throws";
 
@@ -94,6 +95,7 @@ export function ChallengeSetup({ c, update }: { c: Challenge; update: Challengin
         <div className="min-w-0">
           <h2 className="text-base text-gold">Throwing {c.pool.name}</h2>
           {c.pool.breakdown && <p className="text-xs text-mist">{c.pool.breakdown}</p>}
+          <CountedIn c={c} />
         </div>
         <button type="button" className="shrink-0 text-xs text-mist underline hover:text-parchment" onClick={() => update(() => null)}>
           Clear
