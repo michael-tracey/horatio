@@ -2515,6 +2515,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Conditions */
+        get: operations["read_conditions_api_characters__character_id__conditions_get"];
+        put?: never;
+        /** Add Condition */
+        post: operations["add_condition_api_characters__character_id__conditions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/conditions/{condition_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End Condition */
+        post: operations["end_condition_api_characters__character_id__conditions__condition_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/creation": {
         parameters: {
             query?: never;
@@ -16879,6 +16914,11 @@ export interface components {
              * Format: date-time
              */
             checked_in_at: string;
+            /**
+             * Conditions
+             * @default []
+             */
+            conditions: components["schemas"]["AttendeeCondition"][];
             /** Home */
             home: boolean;
             /**
@@ -16904,6 +16944,26 @@ export interface components {
              * @default false
              */
             status_to_choose: boolean;
+        };
+        /**
+         * AttendeeCondition
+         * @description A lasting condition on someone checked in (horatio.lasting_conditions), hidden
+         *     ones too, as running staff see them at the door; or one that has just ended.
+         */
+        AttendeeCondition: {
+            /** Ended */
+            ended: boolean;
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Standing */
+            standing: string;
         };
         /**
          * AttributeChange
@@ -22155,6 +22215,56 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** ConditionIn */
+        ConditionIn: {
+            /**
+             * Effect
+             * @default
+             */
+            effect: string;
+            /**
+             * Ends
+             * @default staff
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Ends On */
+            ends_on?: string | null;
+            /** Flaw */
+            flaw?: string | null;
+            /** Games */
+            games?: number | null;
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /** Months */
+            months?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Page
+             * @default
+             */
+            page: string;
+            /** Preset */
+            preset?: string | null;
+            /** Response Id */
+            response_id?: string | null;
+            /** Scene Id */
+            scene_id?: string | null;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Source By
+             * @default
+             */
+            source_by: string;
+        };
         /**
          * ConditionOut
          * @description Status the source's title gives only as chosen for the game: one of `options`
@@ -22177,6 +22287,49 @@ export interface components {
             options: string[];
             /** Title */
             title: string;
+        };
+        /** ConditionPresetOut */
+        ConditionPresetOut: {
+            /** Effect */
+            effect: string;
+            /**
+             * Ends
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Flaw */
+            flaw: string | null;
+            /** Games */
+            games: number | null;
+            /** Hidden */
+            hidden: boolean;
+            /** Key */
+            key: string;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+        };
+        /** ConditionsOut */
+        ConditionsOut: {
+            /** Can Manage */
+            can_manage: boolean;
+            /** Conditions */
+            conditions: components["schemas"]["LastingConditionOut"][];
+            /**
+             * Flaws
+             * @default []
+             */
+            flaws: string[];
+            /**
+             * Presets
+             * @default []
+             */
+            presets: components["schemas"]["ConditionPresetOut"][];
         };
         /** ConfirmFor */
         ConfirmFor: {
@@ -28063,6 +28216,72 @@ export interface components {
             /** Size */
             size: number;
         };
+        /** LastingConditionOut */
+        LastingConditionOut: {
+            /** Added By */
+            added_by?: string | null;
+            /**
+             * Began On
+             * Format: date
+             */
+            began_on: string;
+            /** Effect */
+            effect: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Ended How */
+            ended_how: ("clock" | "date" | "staff") | null;
+            /**
+             * Ends
+             * @enum {string}
+             */
+            ends: "clock" | "date" | "staff";
+            /** Ends On */
+            ends_on: string | null;
+            /** Flaw */
+            flaw: string | null;
+            /** Flaw Page */
+            flaw_page?: string | null;
+            /**
+             * From Response
+             * @default false
+             */
+            from_response: boolean;
+            /**
+             * From Scene
+             * @default false
+             */
+            from_scene: boolean;
+            /** Games */
+            games: number | null;
+            /** Games Left */
+            games_left?: number | null;
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lasts */
+            lasts: string;
+            /** Months */
+            months: number | null;
+            /** Name */
+            name: string;
+            /** Not Before */
+            not_before?: string | null;
+            /** Over */
+            over: boolean;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+            /** Source By */
+            source_by: string;
+            /** Standing */
+            standing: string;
+        };
         /** LearnIn */
         LearnIn: {
             /**
@@ -32161,6 +32380,32 @@ export interface components {
             troupe_name: string;
         };
         /**
+         * PlayConditionOut
+         * @description A lasting condition on the character (horatio.lasting_conditions), for the
+         *     Tracker: what it is and does, and when it ends.
+         */
+        PlayConditionOut: {
+            /** Effect */
+            effect: string;
+            /** Flaw */
+            flaw: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lasts */
+            lasts: string;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string;
+            /** Source */
+            source: string;
+            /** Standing */
+            standing: string;
+        };
+        /**
          * PlayEffectOut
          * @description An effect on the character that lasts until undone (issue #822): kept through
          *     Reset until it is turned off.
@@ -32476,6 +32721,11 @@ export interface components {
             charges: components["schemas"]["ChargeOut"][];
             /** Clan */
             clan: string | null;
+            /**
+             * Conditions
+             * @default []
+             */
+            conditions: components["schemas"]["PlayConditionOut"][];
             derangements: components["schemas"]["Derangements"];
             /**
              * Effects
@@ -46684,6 +46934,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_conditions_api_characters__character_id__conditions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_condition_api_characters__character_id__conditions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_condition_api_characters__character_id__conditions__condition_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+                condition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionsOut"];
+                };
             };
             /** @description Validation Error */
             422: {

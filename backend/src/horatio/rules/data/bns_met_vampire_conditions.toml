@@ -1,0 +1,89 @@
+# Lasting conditions the core book (MET: VTM) puts on a character, for staff to set in
+# one go (horatio.lasting_conditions). Each fills in a condition's name, what it does,
+# its source, the book's page and when it ends:
+#   ends = "clock": after `games` games or `months` months, whichever is longer
+#   ends = "staff": until staff end it
+# `hidden`: seen by running staff only, never by the player. `flaw`: a flaw the
+# character has for as long as it lasts. Descriptions are in our own words.
+
+[[presets]]
+key = "fear_the_void_below"
+name = "Fear the Void Below"
+source = "Daimoinon: Fear the Void Below"
+effect = "A promise bound by the power: breaking it means a challenge against the infernal, or Hell's retribution."
+page = "p. 127"
+ends = "clock"
+games = 2
+months = 1
+
+[[presets]]
+key = "voice_of_madness"
+name = "Voice of Madness derangement"
+source = "Dementation: Voice of Madness, exceptional success"
+effect = "The derangement Voice of Madness inflicted."
+page = "p. 130"
+ends = "clock"
+games = 2
+months = 1
+
+[[presets]]
+key = "mesmerism"
+name = "Implanted Mesmerism"
+source = "Dominate: Mesmerism"
+effect = "A command waiting for its trigger. Untriggered, it fades after a month."
+page = "p. 133"
+ends = "clock"
+games = 0
+months = 1
+hidden = true
+
+[[presets]]
+key = "mesmerism_intelligence"
+name = "Implanted Mesmerism (Intelligence focus)"
+source = "Dominate: Mesmerism, Focus [Intelligence]"
+effect = "A command waiting for its trigger. Untriggered, it fades after three months; once triggered it lasts up to two hours."
+page = "p. 133"
+ends = "clock"
+games = 0
+months = 3
+hidden = true
+
+[[presets]]
+key = "conditioning"
+name = "Conditioning"
+source = "Dominate: Conditioning"
+effect = "A compulsion that stays until broken. A supernatural victim may try to break it after three months untriggered (six against an Intelligence focus); a mortal after a year (three years)."
+page = "pp. 135-136"
+ends = "staff"
+hidden = true
+
+[[presets]]
+key = "addiction"
+name = "Addiction"
+source = "Path of Corruption: Addiction, exceptional success"
+effect = "A Compulsion or Obsession derangement for the thing the victim is addicted to."
+page = "p. 192"
+ends = "clock"
+games = 2
+months = 1
+
+[[presets]]
+key = "dependence"
+name = "Dependence"
+source = "Path of Corruption: Dependence, exceptional success"
+effect = "The victim's psyche is bonded to the user's."
+page = "p. 193"
+ends = "clock"
+games = 2
+months = 1
+
+[[presets]]
+key = "stained_sight"
+name = "Stained Sight"
+source = "Necromancy ritual: Stained Sight"
+effect = "The victim sees the world around them decaying, and has the Death Sight flaw."
+page = "p. 183"
+ends = "clock"
+games = 2
+months = 1
+flaw = "Death Sight"

@@ -2232,6 +2232,14 @@
             "title": "Checked In At",
             "type": "string"
           },
+          "conditions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AttendeeCondition"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
           "home": {
             "title": "Home",
             "type": "boolean"
@@ -2296,6 +2304,41 @@
           "month_xp"
         ],
         "title": "Attendee",
+        "type": "object"
+      },
+      "AttendeeCondition": {
+        "description": "A lasting condition on someone checked in (horatio.lasting_conditions), hidden\nones too, as running staff see them at the door; or one that has just ended.",
+        "properties": {
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "standing": {
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "hidden",
+          "standing",
+          "ended"
+        ],
+        "title": "AttendeeCondition",
         "type": "object"
       },
       "AttributeChange": {
@@ -16384,6 +16427,146 @@
         "title": "Code",
         "type": "object"
       },
+      "ConditionIn": {
+        "properties": {
+          "effect": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Effect",
+            "type": "string"
+          },
+          "ends": {
+            "default": "staff",
+            "enum": [
+              "clock",
+              "date",
+              "staff"
+            ],
+            "title": "Ends",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "flaw": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Page",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preset"
+          },
+          "response_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Id"
+          },
+          "scene_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene Id"
+          },
+          "source": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_by": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Source By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ConditionIn",
+        "type": "object"
+      },
       "ConditionOut": {
         "description": "Status the source's title gives only as chosen for the game: one of `options`\n(\"choose\", a Bishop's Blessed or Enforcer), or `options` while the holder of\n`absent_title` is away (\"absent\").",
         "properties": {
@@ -16442,6 +16625,127 @@
           "away"
         ],
         "title": "ConditionOut",
+        "type": "object"
+      },
+      "ConditionPresetOut": {
+        "properties": {
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "ends": {
+            "enum": [
+              "clock",
+              "date",
+              "staff"
+            ],
+            "title": "Ends",
+            "type": "string"
+          },
+          "flaw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "source",
+          "effect",
+          "page",
+          "ends",
+          "games",
+          "months",
+          "hidden",
+          "flaw"
+        ],
+        "title": "ConditionPresetOut",
+        "type": "object"
+      },
+      "ConditionsOut": {
+        "properties": {
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/LastingConditionOut"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "flaws": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Flaws",
+            "type": "array"
+          },
+          "presets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConditionPresetOut"
+            },
+            "title": "Presets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "conditions",
+          "can_manage"
+        ],
+        "title": "ConditionsOut",
         "type": "object"
       },
       "ConfirmFor": {
@@ -31587,6 +31891,215 @@
         "title": "LargeSymbol",
         "type": "object"
       },
+      "LastingConditionOut": {
+        "properties": {
+          "added_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Added By"
+          },
+          "began_on": {
+            "format": "date",
+            "title": "Began On",
+            "type": "string"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "clock",
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended How"
+          },
+          "ends": {
+            "enum": [
+              "clock",
+              "date",
+              "staff"
+            ],
+            "title": "Ends",
+            "type": "string"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends On"
+          },
+          "flaw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw"
+          },
+          "flaw_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw Page"
+          },
+          "from_response": {
+            "default": false,
+            "title": "From Response",
+            "type": "boolean"
+          },
+          "from_scene": {
+            "default": false,
+            "title": "From Scene",
+            "type": "boolean"
+          },
+          "games": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games"
+          },
+          "games_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Games Left"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lasts": {
+            "title": "Lasts",
+            "type": "string"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
+          "over": {
+            "title": "Over",
+            "type": "boolean"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_by": {
+            "title": "Source By",
+            "type": "string"
+          },
+          "standing": {
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effect",
+          "source",
+          "source_by",
+          "page",
+          "flaw",
+          "hidden",
+          "began_on",
+          "ends",
+          "games",
+          "months",
+          "ends_on",
+          "lasts",
+          "standing",
+          "over",
+          "ended_at",
+          "ended_how"
+        ],
+        "title": "LastingConditionOut",
+        "type": "object"
+      },
       "LearnIn": {
         "properties": {
           "id": {
@@ -41737,6 +42250,63 @@
         "title": "PlayBoonsOut",
         "type": "object"
       },
+      "PlayConditionOut": {
+        "description": "A lasting condition on the character (horatio.lasting_conditions), for the\nTracker: what it is and does, and when it ends.",
+        "properties": {
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "flaw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flaw"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lasts": {
+            "title": "Lasts",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "standing": {
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "effect",
+          "source",
+          "page",
+          "flaw",
+          "lasts",
+          "standing"
+        ],
+        "title": "PlayConditionOut",
+        "type": "object"
+      },
       "PlayEffectOut": {
         "description": "An effect on the character that lasts until undone (issue #822): kept through\nReset until it is turned off.",
         "properties": {
@@ -42541,6 +43111,14 @@
               }
             ],
             "title": "Clan"
+          },
+          "conditions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlayConditionOut"
+            },
+            "title": "Conditions",
+            "type": "array"
           },
           "derangements": {
             "$ref": "#/components/schemas/Derangements"
@@ -74098,6 +74676,153 @@
         "summary": "Make Claim Link",
         "tags": [
           "npcs"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/conditions": {
+      "get": {
+        "operationId": "read_conditions_api_characters__character_id__conditions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Conditions",
+        "tags": [
+          "conditions"
+        ]
+      },
+      "post": {
+        "operationId": "add_condition_api_characters__character_id__conditions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConditionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Condition",
+        "tags": [
+          "conditions"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/conditions/{condition_id}/end": {
+      "post": {
+        "operationId": "end_condition_api_characters__character_id__conditions__condition_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "condition_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Condition Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConditionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Condition",
+        "tags": [
+          "conditions"
         ]
       }
     },

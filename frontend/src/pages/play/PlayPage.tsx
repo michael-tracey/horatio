@@ -24,6 +24,7 @@ import { KindBadge } from "../character/NpcKindBadge";
 import { asShown, switchesShown } from "./lifted";
 import { bloodPerTurn, boxes, countedOptions, healthMost, onKeys } from "./powers";
 import { OnOthers } from "./OnOthers";
+import { PlayConditions } from "./Conditions";
 import { PowersBanner } from "./Powers";
 import { PoolsTab, SheetTab } from "./ReferenceTabs";
 import { PlayBondReports } from "../character/BondReports";
@@ -221,6 +222,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
         <>
           <TeachingAsks characterId={characterId} />
           <PlayBondReports characterId={characterId} name={shown.character_name} online={sync.online} />
+          <PlayConditions conditions={shown.conditions ?? []} />
           <div className="grid gap-3 md:grid-cols-2">
             {shown.vitae ? (
               <VitaeTracker

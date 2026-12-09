@@ -1033,6 +1033,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "boons": PLAY,
     "chronicle_motifs": "the chronicle's setting is its own",
     "calendar_feeds": "people's own calendar links",
+    "character_conditions": PLAY,
     "character_titles": PLAY,
     "characters": PLAY,
     "diableries": PLAY,
