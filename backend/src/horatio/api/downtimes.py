@@ -13,6 +13,7 @@ from horatio import (
     downtime_players,
     downtimes,
     feeding,
+    flaw_upkeep,
     influence,
     keywords,
     pictures,
@@ -155,6 +156,27 @@ class PlayerRefOut(BaseModel):
     handle: str
 
 
+class UpkeepOut(BaseModel):
+    """A flaw's upkeep (horatio.flaw_upkeep): one action each cycle, or what follows."""
+
+    # The flaw on the sheet, "Tzimisce: Humble Gardener", and without its clan.
+    flaw: str
+    name: str
+    page: str | None
+    action_kind: str
+    actions: int
+    # Another character may do it for them.
+    delegable: bool
+    # What follows, left unpaid: "Starts the next game with 1 Beast trait".
+    unpaid_text: str
+    # How it is paid this cycle: by the character, by another, or not.
+    paid: Literal["self", "delegated", "no"]
+    # Who does it for them, when delegated.
+    delegate: str = ""
+    # Staff waived it this cycle: nothing follows from leaving it unpaid.
+    waived: bool = False
+
+
 class ParticipantOut(BaseModel):
     id: uuid.UUID
     character_id: uuid.UUID
@@ -182,6 +204,19 @@ class ParticipantOut(BaseModel):
     submitted_at: datetime | None
     # The XP given for completing this downtime, once submitted.
     completion_xp_awarded: int | None
+    # Its flaws' upkeep this cycle, and how it is paid (horatio.flaw_upkeep).
+    upkeep: list[UpkeepOut] = []
+
+
+class UpkeepIn(BaseModel):
+    flaw: str
+    paid: Literal["self", "delegated", "no"]
+    delegate: str = ""
+
+
+class UpkeepWaiverIn(BaseModel):
+    flaw: str
+    waived: bool
 
 
 class CharacterChoice(BaseModel):
@@ -417,6 +452,8 @@ class AnswersIn(BaseModel):
     feeding: FeedingIn | None = None
     # Use Quick Hands, Quick Work this cycle; left out, it stays as it was.
     quick_hands: bool | None = None
+    # How each flaw's upkeep is paid (horatio.flaw_upkeep); left out, it stays as it was.
+    upkeep: list[UpkeepIn] | None = None
 
 
 class QuickHandsOut(BaseModel):
@@ -498,6 +535,9 @@ class MyDowntime(BaseModel):
     quests: list[QuestChoiceOut] = []
     # What its Produce action can make, when the form shows one (horatio.production).
     recipes: list[RecipeChoiceOut] = []
+    # Its flaws' upkeep, each paid from the allowance, by another, or not
+    # (horatio.flaw_upkeep).
+    upkeep: list[UpkeepOut] = []
     # Who its actions can be aimed at, and whether it can mark one a Cancel or
     # Observe, with the Computer skill (horatio.targets).
     targets: list[TargetChoiceOut] = []
@@ -620,6 +660,33 @@ def target_choices(
     return [TargetChoiceOut(id=c.id, name=c.name, cost=2 if c.id in located else 1) for c in found]
 
 
+def upkeep_out(
+    upkeeps: list[flaw_upkeep.Upkeep],
+    submission: Submission | None,
+    participant: CycleParticipant,
+) -> list[UpkeepOut]:
+    chosen = flaw_upkeep.choices(submission)
+    waived = participant.upkeep_waived or []
+    out: list[UpkeepOut] = []
+    for u in upkeeps:
+        choice = chosen.get(u.flaw, flaw_upkeep.Choice())
+        out.append(
+            UpkeepOut(
+                flaw=u.flaw,
+                name=u.name,
+                page=u.page,
+                action_kind=u.action_kind,
+                actions=u.actions,
+                delegable=u.delegable,
+                unpaid_text=u.unpaid_text,
+                paid=choice.paid,
+                delegate=choice.delegate,
+                waived=u.flaw in waived,
+            )
+        )
+    return out
+
+
 def completion_awarded(db: DbSession, p: CycleParticipant) -> int | None:
     if p.completion_xp_entry_id is None:
         return None
@@ -630,9 +697,10 @@ def participant_out(
     db: DbSession,
     p: CycleParticipant,
     found: tuple[Character, list[User], Submission | None] | None = None,
+    upkeeps: list[flaw_upkeep.Upkeep] | None = None,
 ) -> ParticipantOut:
     """`found`, when the caller has them already: the character, who plays it
-    (horatio.downtime_players) and the submission."""
+    (horatio.downtime_players) and the submission; `upkeeps`, its flaws' upkeep."""
     if found is None:
         character = db.get_one(Character, p.character_id)
         found = (
@@ -641,6 +709,9 @@ def participant_out(
             downtimes.submission_for(db, p),
         )
     character, players, submission = found
+    if upkeeps is None:
+        cycle = db.get_one(DowntimeCycle, p.cycle_id)
+        upkeeps = flaw_upkeep.held(db, character, cycle.troupe_id)
     return ParticipantOut(
         id=p.id,
         character_id=p.character_id,
@@ -663,6 +734,7 @@ def participant_out(
         saved_at=submission.updated_at if submission else None,
         submitted_at=submission.submitted_at if submission else None,
         completion_xp_awarded=completion_awarded(db, p),
+        upkeep=upkeep_out(upkeeps, submission, p),
     )
 
 
@@ -968,7 +1040,8 @@ def list_participants(
         .order_by(Character.name)
     ).all()
     players = downtime_players.players_of(db, [c for _, c, _ in rows])
-    return [participant_out(db, p, (c, players[c.id], s)) for p, c, s in rows]
+    upkeeps = flaw_upkeep.held_by(db, [c for _, c, _ in rows], cycle.troupe_id)
+    return [participant_out(db, p, (c, players[c.id], s), upkeeps[c.id]) for p, c, s in rows]
 
 
 @router.get("/cycles/{cycle_id}/participant-choices")
@@ -1036,6 +1109,23 @@ def adjust_allowance(
     downtimes.adjust_allowance(
         db, user, participant, troupe, body.action_kind, body.delta, body.reason
     )
+    db.commit()
+    return participant_out(db, participant)
+
+
+@router.put("/cycles/{cycle_id}/participants/{participant_id}/upkeep-waivers")
+def waive_upkeep(
+    cycle_id: uuid.UUID,
+    participant_id: uuid.UUID,
+    body: UpkeepWaiverIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> ParticipantOut:
+    """Waive a flaw's upkeep for a participant this cycle, or take the waiver back
+    (horatio.flaw_upkeep)."""
+    cycle, _ = staff_cycle(db, user, cycle_id, TroupeAction.ADJUST_ALLOWANCES)
+    participant = cycle_participant(db, cycle, participant_id)
+    flaw_upkeep.set_waived(db, user, cycle, participant, body.flaw, body.waived)
     db.commit()
     return participant_out(db, participant)
 
@@ -1144,6 +1234,9 @@ def my_downtime_out(
         recipes=recipe_choices(db, character)
         if any(q.kind == "produce" for q in questions)
         else [],
+        upkeep=upkeep_out(
+            flaw_upkeep.held(db, character, cycle.troupe_id), submission, participant
+        ),
         targets=target_choices(db, character, cycle, answers)
         if any(q.kind == "action" for q in questions)
         else [],
@@ -1204,6 +1297,9 @@ def save_answers(
         [downtimes.AnswerSpec(**a.model_dump()) for a in body.answers],
         feeding_answer(body.feeding) if body.feeding is not None else None,
         body.quick_hands,
+        {u.flaw: flaw_upkeep.Choice(paid=u.paid, delegate=u.delegate) for u in body.upkeep}
+        if body.upkeep is not None
+        else None,
     )
     db.commit()
     return my_downtime_out(db, character, cycle, participant)

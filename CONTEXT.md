@@ -483,6 +483,10 @@ _Avoid_: Bonus, modifier
 A storyteller's or assistant storyteller's change to one character's action allowance for one cycle, with a stated reason.
 _Avoid_: Override
 
+**Upkeep**:
+An action a flaw asks for in every downtime cycle, such as Humble Gardener's tending, paid from the character's action allowance, by another character where the flaw allows it, or left unpaid, with what the flaw says follows at the next game. Not a Retainer's upkeep, which is Blood or Willpower.
+_Avoid_: Tax, chore, flaw cost
+
 **Submission**:
 A character's answers to one downtime cycle's form.
 _Avoid_: Entry, form response

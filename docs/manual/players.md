@@ -401,6 +401,17 @@ A character with the technique Quick Hands, Quick Work gets a choice at the top 
 
 While it's on, the character has two more general actions, shown as "Quick Hands, Quick Work" in **Your actions**. It can't spend actions feeding, use its own Herd or take Herd from others, so the Feeding section is closed, but it can still give its Herd to others. Its next game starts at half Blood.
 
+### Upkeep: flaws that cost an action
+
+A few clan flaws ask for a downtime action every cycle, and the form has an **Upkeep** card for each the character holds:
+
+- **Humble Gardener** (Tzimisce, Vol. 2, p. 278): one action tending your homeland's plants, or the next game starts with a Beast trait.
+- **Spell Components** (Tremere, Vol. 2, p. 277): one action gathering them, which another character may do for you, or using Thaumaturgy costs 1 Willpower for an hour's use. Left unpaid, the Play View's **Also** reminds you until a later cycle closes with it paid.
+
+Choose **Pay it**, which takes the action from **Your actions**, **Another character does it for them** (Spell Components only: name who, for the storytellers to see), or **Leave it unpaid**. It saves at once. What follows comes when the cycle closes, and a downtime not submitted leaves it unpaid. The storytellers can waive it for a cycle.
+
+**Feeding Fetish** (Malkavian, Vol. 2, p. 274) is part of feeding instead: you need one more feeding action, or the next game starts at half Blood. The Feeding section counts it as "Malkavian: Feeding Fetish +1".
+
 ### Actions, influence and quests
 
 Each action question has **Add an action** with how many are left of that kind, and **Remove this action** (with **Undo**) under each one. Where the troupe uses the optional rule, learning a dot of a rare discipline from a teacher costs two actions, not one.

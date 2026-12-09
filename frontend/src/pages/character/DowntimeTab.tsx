@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
-import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut } from "../../api/types";
+import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
@@ -19,6 +19,8 @@ import { baseCost, feedingFromAnswers, keywordOf, withKeywordFeeding } from "./k
 import { ProjectsCard } from "./Projects";
 import { NominationsForm } from "../nominations/NominationsForm";
 import { RemembrancesForm } from "../nominations/RemembrancesForm";
+import { pending, upkeepSpent, withChoice } from "./upkeep";
+import { UpkeepCard } from "./UpkeepCard";
 
 /** Action questions, the Quest action and the Produce action each spend an action of their kind. */
 const spends = (q: QuestionOut) => q.kind === "action" || q.kind === "quest" || q.kind === "produce";
@@ -100,6 +102,19 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
       api.PUT("/api/characters/{character_id}/downtime/answers", {
         ...path,
         body: { answers: toAnswers(form.draft), feeding: fed, quick_hands: on },
+      }),
+    );
+    client.setQueryData(key, saved);
+    setSavedAt(new Date());
+    return saved;
+  });
+  // A flaw's upkeep (#1375) goes up at once too, with the form as it stands: it spends actions.
+  const upkeep = useAction(async (change: UpkeepIn) => {
+    const d = downtime.data!;
+    const saved = await unwrap(
+      api.PUT("/api/characters/{character_id}/downtime/answers", {
+        ...path,
+        body: { answers: toAnswers(form.draft), feeding: d.feeding && form.feeding ? form.feeding : null, upkeep: withChoice(d.upkeep ?? [], change) },
       }),
     );
     client.setQueryData(key, saved);
@@ -222,10 +237,14 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
   const requiredMissing = (d.required_keywords ?? []).filter((k) => !answered.some((f) => keywordOf(f) === k));
   const learnKey = keywords.find((k) => k.effect === "learn")?.key;
   const readyIn = (key: string | undefined) => (key ? d.questions.find((q) => (offeredBy[q.id] ?? []).includes(key))?.id : undefined);
+  // Each flaw's upkeep, as just chosen while that saves.
+  const upkeepLines = pending(d.upkeep ?? [], upkeep.isPending && upkeep.variables ? withChoice(d.upkeep ?? [], upkeep.variables) : undefined);
   const used = (kind: string) =>
     d.questions
       .filter((q) => q.action_kind === kind)
-      .reduce((n, q) => n + (draft[q.id] ?? []).reduce((m, _a, i) => m + costOf(q, i), 0), 0) + (kind === "general" ? fed : 0);
+      .reduce((n, q) => n + (draft[q.id] ?? []).reduce((m, _a, i) => m + costOf(q, i), 0), 0) +
+    (kind === "general" ? fed : 0) +
+    upkeepSpent(upkeepLines, kind);
   const active = (projects.data?.projects ?? []).filter((p) => p.status === "active");
   const setAnswers = (question: string, answers: Answers) => change({ type: "answers", question, answers });
   const remove = (question: string, index: number) => {
@@ -278,6 +297,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
             onChange={(on) => quick.mutate(on)}
           />
         )}
+        {upkeepLines.length > 0 && <UpkeepCard lines={upkeepLines} busy={upkeep.isPending || saving} error={upkeep.error} onChange={(change) => upkeep.mutate(change)} />}
         {d.feeding && feeding && (
           <FeedingCard
             quickHands={d.quick_hands?.on ?? false}
