@@ -16,6 +16,7 @@ import { checkedInText } from "./checkin";
 import { byAnswer, countsText, webcal } from "./games";
 import { MissedGames } from "./MissedGames";
 import { RsvpButtons } from "./RsvpButtons";
+import { WarningsNote } from "./ContentWarnings";
 import { VenueLine } from "./Venue";
 
 /**
@@ -24,7 +25,8 @@ import { VenueLine } from "./Venue";
  * to put the troupe's games and downtime dates in their own calendar. While a
  * game's check-in is open, players check in from here; its running staff open each
  * game's night, and the games just played, to see who came and award the XP (#421).
- * Each game says where it is held, with an Elysium's prohibitions (#1379).
+ * Each game says where it is held, with an Elysium's prohibitions (#1379), and its
+ * content warnings (#1380).
  */
 export function GamesCard({ troupe, canAddGames, running }: { troupe: TroupeOut; canAddGames: boolean; running: boolean }) {
   const [subscribing, setSubscribing] = useState(false);
@@ -89,6 +91,7 @@ function GameRow({ troupeId, game, running }: { troupeId: string; game: GameRsvp
         <span className="text-sm text-mist">{countsText(game)}</span>
       </div>
       {game.venue && <VenueLine venue={game.venue} />}
+      <WarningsNote warnings={game.content_warnings} tell={game.tell} />
       <RsvpButtons troupeId={troupeId} gameId={game.id} when={when} answer={game.my_answer} />
       {(game.checkin_open || game.my_checked_in.length > 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

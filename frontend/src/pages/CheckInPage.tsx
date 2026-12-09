@@ -10,6 +10,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, PageTitle } from "../co
 import { useDates } from "../dates";
 import { useAction } from "../hooks";
 import { checkInPath, statusQuestion, tidyCode } from "./troupe/checkin";
+import { WarningsNote } from "./troupe/ContentWarnings";
 import { VenueLine } from "./troupe/Venue";
 
 /**
@@ -118,7 +119,13 @@ export function CheckInForm({ offer }: { offer: CheckInOffer }) {
     </p>
   );
   // Where it is, with an Elysium's prohibitions to read before going in (#1379).
-  const venue = offer.venue && <VenueLine venue={offer.venue} />;
+  const venue = (
+    <>
+      {offer.venue && <VenueLine venue={offer.venue} />}
+      {/* What tonight may hold, and whom to tell on stepping out of a scene (#1380). */}
+      <WarningsNote warnings={offer.content_warnings} tell={offer.tell} />
+    </>
+  );
   if (offer.characters.length === 0)
     return (
       <div className="flex flex-col gap-3">

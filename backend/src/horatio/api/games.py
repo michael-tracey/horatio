@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import checkin, venues
+from horatio import checkin, content_warnings, venues
 from horatio.api.troupe_profiles import ProfilePerson, someone, upcoming
 from horatio.api.venues import GameVenueOut, venue_out
 from horatio.auth.deps import CurrentUser, DbSession
@@ -68,6 +68,10 @@ class GameRsvpsOut(BaseModel):
     # Where it is held, with an Elysium's prohibitions (horatio.venues); None for
     # nowhere set. Only members see it: the profile, which may be public, never does.
     venue: GameVenueOut | None = None
+    # What staff warn its players of (horatio.content_warnings), and who to tell on
+    # stepping out of a scene: the lead storyteller. Members only, as the venue.
+    content_warnings: list[str] = []
+    tell: str = ""
 
 
 def member_troupe(db: Session, user: User, troupe_id: uuid.UUID) -> Troupe:
@@ -119,6 +123,7 @@ def games_out(
         ):
             characters.setdefault(player_id, []).append(name)
 
+    lead = content_warnings.tell(db, troupe)
     out: list[GameRsvpsOut] = []
     for game in games:
         said = [r for r in rsvps if r.game_id == game.id]
@@ -151,6 +156,8 @@ def games_out(
                 checked_in=len(came),
                 my_checked_in=[name for name, player in came if player == user.id],
                 venue=venue_out(venues.venue_of(db, game)),
+                content_warnings=game.content_warnings,
+                tell=lead if game.content_warnings else "",
             )
         )
     return out
