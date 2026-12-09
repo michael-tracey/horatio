@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { added, askable, askException, costText, describe as describeLine, loadCart, ordered, pick, plannedRating, setRating, swap, toChange, unaskable, unpick, type CartLine } from "./cart";
+import { added, askable, askException, costText, describe as describeLine, loadCart, ordered, pick, plannedRating, setRating, swap, toChange, unaskable, unpick, withBuyOffs, without, type CartLine } from "./cart";
 
 const brawl = { category: "skills", name: "Brawl", detail: "", rating: 2 };
 
@@ -58,6 +58,27 @@ describe("ordered", () => {
   });
 });
 
+describe("a flaw made moot (p. 236)", () => {
+  const sun = setRating([], { category: "techniques", name: "Blind the Sun", detail: "", rating: 0 }, 1)[0]!;
+  const sleeper = { category: "flaws", name: "Deep Sleeper", detail: "", rating: 2, by: "Blind the Sun", message: "Blind the Sun makes Deep Sleeper moot." };
+
+  it("adds the flaw's buy-off once, after the purchase", () => {
+    const lines = withBuyOffs([sun], [sleeper, sleeper]);
+    expect(lines.map(describeLine)).toEqual(["Add Blind the Sun 1", "Remove Deep Sleeper"]);
+    expect(lines[1]).toMatchObject({ from: 2, to: 0, moot: "Blind the Sun" });
+    expect(withBuyOffs(lines, [sleeper])).toBe(lines);
+    // Lowered ratings go first, but a moot flaw's buy-off after what makes it moot.
+    const lower = setRating([], { ...brawl, name: "Dodge" }, 1)[0]!;
+    expect(ordered([...lines, lower])).toEqual([lower, sun, lines[1]]);
+  });
+
+  it("goes when the purchase that brought it does", () => {
+    const lines = withBuyOffs([sun, setRating([], brawl, 3)[0]!], [sleeper]);
+    expect(without(lines, sun).map(describeLine)).toEqual(["Brawl 2 → 3"]);
+    expect(without(lines, lines[2]!).map(describeLine)).toEqual(["Add Blind the Sun 1", "Brawl 2 → 3"]);
+  });
+});
+
 describe("toChange", () => {
   it("sends a rating with the one it was made from", () => {
     expect(toChange(setRating([], brawl, 3)[0]!)).toEqual({ kind: "set", category: "skills", name: "Brawl", detail: "", rating: 3, from_rating: 2, teacher: "" });
@@ -94,6 +115,8 @@ describe("askable", () => {
     cost: 2,
     refused: "Bloodline: Creeps can only be chosen during character creation.",
     needs_approval: false,
+    into_debt: false,
+    moots: [],
     breaks: [],
     repriced: [],
     askable: true,

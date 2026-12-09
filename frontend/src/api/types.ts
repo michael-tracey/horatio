@@ -16,6 +16,7 @@ export type DomitorIn = Schemas["DomitorIn"];
 export type DomitorChoiceOut = Schemas["DomitorChoiceOut"];
 export type RetainerOut = Schemas["RetainerOut"];
 export type RetainersOut = Schemas["RetainersOut"];
+export type AnimalBenefitOut = Schemas["AnimalBenefitOut"];
 export type RetainerTrackOut = Schemas["RetainerTrackOut"];
 export type SummonOut = Schemas["SummonOut"];
 export type AllyOut = Schemas["AllyOut"];

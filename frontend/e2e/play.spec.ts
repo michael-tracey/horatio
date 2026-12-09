@@ -770,6 +770,8 @@ test("Mantle of Sutekh's tithes are kept past the Blood pool while it lasts, and
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Serpentis", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Serpentis: Dust Devil", 1],
       ["luminary_disciplines", "Serpentis: Mantle of Sutekh", 1],
     ],
   );
@@ -947,6 +949,8 @@ test("defences that aren't a flat bonus: Rampart of Faith follows Morality and B
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Visceratika", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Visceratika: Furnace of Steel", 1],
       ["luminary_disciplines", "Visceratika: Rockheart", 1],
     ],
   );
@@ -1169,6 +1173,8 @@ test("a power's own options: Mythic Form's two qualities picked each use, Tough'
       ["backgrounds", "Generation", 4],
       ["backgrounds", "Generation", 5],
       ["disciplines", "Protean", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Protean: Earth Control", 1],
       ["luminary_disciplines", "Protean: Mythic Form", 1],
     ],
   );
@@ -1592,6 +1598,8 @@ test("Azhi Dahaka gives every attribute focus: on the sheet and the Play View, f
     [
       ["disciplines", "Vicissitude", 5],
       ["backgrounds", "Generation", 5],
+      // A luminary power needs an elder power of its discipline (Vol. 2 p. 192).
+      ["elder_disciplines", "Vicissitude: Cocoon", 1],
       ["luminary_disciplines", "Vicissitude: Azhi Dahaka", 1],
     ],
   );
