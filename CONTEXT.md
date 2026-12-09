@@ -581,6 +581,10 @@ _Avoid_: Elysium rules, bans (that is status)
 What a scheduled game may hold that could upset someone, put on the game by its running staff in a few words, as lines and veils are written (Vol. II Issue 1, pp. 148, 150). Its troupe's members read them on the game and at check-in, with a line saying they can step out of any scene and whom to tell. Staff see whose lines or veils they touch among those checked in. A new one is told before the game, privately, to each player whose line or veil it touches (the notice names neither), and once the game is on, to everyone checked in.
 _Avoid_: Trigger warning, content note (that is the troupe profile's)
 
+**Breach of Elysium**:
+Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 386). The violator gains Disgraced for a year and a day, whatever their intent, and the site is never an Elysium again: it loses its Elysium qualities, and Horatio refuses to make it one. If the Kindred public knows and no punishment comes within 30 days, staff disgrace the troupe's PCs in play for three months, or six, or spare them; Horatio shows them the clock, and does nothing unasked.
+_Avoid_: Elysium violation (in names), incident
+
 ### Quests
 
 **Quest**:

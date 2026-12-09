@@ -746,6 +746,7 @@ MESSAGES: dict[str, str] = {
     "status.cleared": "{actor} made {character} {sect}, so it lost the status it held: {statuses}.",
     "status.resolved": "{actor} took {status} off {character}: nothing gives it now{because}.",
     "status.ban_marked": "{actor} marked the status ban “{ban}” for {character}: {mark}{because}.",
+    "status.sect_dates": "{actor} recorded {character}'s sect dates: {dates}{because}.",
     "troupe.status_by": "{actor} set Status on sheets: {setting}.",
     "troupe.titles_by": "{actor} set Titles on sheets: {setting}.",
     "troupe.status_at_checkin": "{actor} set the night's status source: {setting}.",
@@ -1195,6 +1196,14 @@ MESSAGES: dict[str, str] = {
     "location.quest_completed": "The quest {quest} was completed for {location}: {change}.",
     "location.negative_removed": "{actor} removed {negative} from {location}: {spent}.",
     "location.forfeit": "{actor} confirmed {location} forfeit; nobody controls it now.",
+    "location.breached": "{actor} recorded a breach of Elysium at {location} by {violator}, on"
+    " {happened_on}: it is never an Elysium again.",
+    "location.breach_punished": "{actor} said the breach of Elysium at {location} by {violator}"
+    " was punished: the domain is spared.",
+    "location.breach_spared": "{actor} spared the domain's residents for the breach of Elysium at"
+    " {location} by {violator}, unpunished.",
+    "location.breach_unpunished": "{actor} gave the domain's residents Disgraced for {months}"
+    " months, as the breach of Elysium at {location} went unpunished: {residents}.",
     "location.out_of_code": "{said}",
     "house.location_option": "{actor} switched the location house option {option} {setting}.",
     "house.items_expire": "{actor} switched Items can expire {setting}.",

@@ -67,6 +67,11 @@ page = "404"
 # `{clans}` where the troupe's go. It applies to a character of one of the clans or
 # their bloodlines, or with `outside`, of none of them. `presets` are lists a troupe
 # can pick at once. A troupe that names no clans has no such ban.
+#
+# A ban that lapses with time has `since`: "joined", within `years` of the character
+# joining the sect, or "left", within `years` of its leaving one of the `former` sects.
+# They are judged by the dates on the character (horatio.sect_status, #1381); with no
+# dates, staff judge them as any other.
 
 [[sects]]
 name = "Camarilla"
@@ -104,6 +109,9 @@ page = "403"
 [[sects.bans]]
 level = "lesser"
 applies_to = "A member of the Sabbat within the past 10 years."
+since = "left"
+years = 10
+former = ["Sabbat"]
 page = "403"
 
 [[sects.bans]]
@@ -129,6 +137,8 @@ page = "405"
 [[sects.bans]]
 level = "greater"
 applies_to = "Joined the Camarilla within the last year."
+since = "joined"
+years = 1
 page = "403"
 
 [[sects]]
@@ -186,6 +196,9 @@ page = "484"
 [[sects.bans]]
 level = "lesser"
 applies_to = "A member of the Camarilla or the Sabbat within the past 10 years."
+since = "left"
+years = 10
+former = ["Camarilla", "Sabbat"]
 page = "484"
 
 [[sects.bans]]
@@ -607,7 +620,8 @@ page = "Vol. 2, p. 266"
 # --- general status (pp. 313-317) ------------------------------------------------------------
 #
 # Status is used on characters in the user's jurisdiction: within the last 30 days in
-# her domain, salon or martial action (p. 314).
+# her domain, salon or martial action (p. 314). Horatio warns when the character has
+# not checked in at the troupe in 30 days (horatio.sect_status.jurisdiction, #1381).
 
 [[traits]]
 category = "status_traits"

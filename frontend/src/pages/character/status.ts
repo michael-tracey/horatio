@@ -1,4 +1,4 @@
-import type { DerivedOut, EndingOut, PatronChoiceOut, SuppressionOut } from "../../api/types";
+import type { BanOut, DerivedOut, EndingOut, JurisdictionOut, PatronChoiceOut, SectDatesOut, SuppressionOut } from "../../api/types";
 
 /** What a status no book describes (the Independent Alliance's) does. */
 export const NO_RULES_YET = "No rules yet: no book describes it, so the storytellers say what it does.";
@@ -118,4 +118,28 @@ export function findPatrons<T extends Pick<PatronChoiceOut, "name" | "title">>(c
   const found = choices.filter((c) => patronLabel(c).toLocaleLowerCase().includes(q));
   const starts = (c: T) => (c.name.toLocaleLowerCase().startsWith(q) ? 0 : 1);
   return [...found].sort((a, b) => starts(a) - starts(b));
+}
+
+/**
+ * Status is used only on characters in the user's jurisdiction in the last 30 days
+ * (MET: VTM p. 314): the warning when the character has not checked in at the troupe
+ * in that time, or null when it has. Never a refusal.
+ */
+export function jurisdictionText(name: string, j: JurisdictionOut | null | undefined, day: (d: string) => string): string | null {
+  if (!j || j.within) return null;
+  const last = j.last_check_in ? `last checked in at ${j.troupe_name} on ${day(j.last_check_in)}` : `has never checked in at ${j.troupe_name}`;
+  return `${name} ${last}. Status is used only on characters in the user's jurisdiction in the last 30 days (MET: VTM p. 314): be sure ${name} was.`;
+}
+
+/** A character's sect dates in a line, or null when none is recorded: "Joined 3 Mar 2026 · before that Sabbat, left 1 Feb 2026". */
+export function sectDatesText(dates: SectDatesOut | null | undefined, day: (d: string) => string): string | null {
+  if (!dates) return null;
+  const parts = [dates.joined_on ? `Joined ${day(dates.joined_on)}` : "", dates.former_sect && dates.left_on ? `before that ${dates.former_sect}, left ${day(dates.left_on)}` : ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** Why a ban judged by the sect dates holds or not. */
+export function datedBanText(name: string, ban: Pick<BanOut, "by_sheet" | "lapses_on">, day: (d: string) => string): string {
+  if (ban.by_sheet && ban.lapses_on) return `It applies by ${name}'s sect dates, until ${day(ban.lapses_on)}: then it lapses by itself.`;
+  return `It does not apply: ${name}'s sect dates say so.`;
 }
