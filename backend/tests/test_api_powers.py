@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from horatio.models import CharacterTrait, TraitCategory, TraitDefinition, XpEntry
 from tests.api_helpers import Troupe, new_character
+from tests.test_purchase_checks import give
 
 
 @pytest.fixture
@@ -154,7 +155,21 @@ def test_a_technique_held_when_generation_rises_shows_as_a_problem(
 
 
 def test_what_costs_rule_out_is_unavailable_too(troupe: Troupe) -> None:
-    luminary = vampire(troupe, "Brujah", 5)
+    # An elder power of each, which a luminary power of it needs (Vol. 2 p. 192): only
+    # the cost rules rule the out-of-clan one out.
+    luminary = vampire(
+        troupe,
+        "Brujah",
+        5,
+        ("disciplines", "Celerity", 5),
+        ("elder_disciplines", "Celerity: Zephyr", 1),
+    )
+    give(
+        troupe.session,
+        luminary,
+        ("disciplines", "Dominate", 5),
+        ("elder_disciplines", "Dominate: Chain of Command", 1),
+    )
 
     found = unavailable(troupe, luminary, "luminary_disciplines")
     names = [t["name"] for t in catalogue(troupe, "luminary_disciplines")]

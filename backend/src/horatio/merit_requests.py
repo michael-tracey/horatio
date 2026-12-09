@@ -37,7 +37,16 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, free_changes, free_choices, notifications, quests, sheets, xp_debt
+from horatio import (
+    audit,
+    free_changes,
+    free_choices,
+    moot_flaws,
+    notifications,
+    quests,
+    sheets,
+    xp_debt,
+)
 from horatio.models import (
     Approval,
     Character,
@@ -164,15 +173,23 @@ def ask(
             raise sheets.conflict(f"{name} is bought off whole, not in part.")
         asked = replace(asked, free=free_changes.refunds(db, character, category.key, name))
         cost = removal_cost(db, character, asked, existing)
-    if cost > 0:
-        balance = sheets.xp_balance(db, character)
-        if balance < cost:
-            raise sheets.conflict(xp_debt.short_of(balance, cost))
+    # A flaw a purchase made moot is bought off at once, into XP debt if need be (p. 236).
+    moot = (
+        moot_flaws.made_moot(db, character, (category.key, name, detail))
+        if asked.flaw and not rating
+        else None
+    )
+    balance = sheets.xp_balance(db, character)
+    if cost > 0 and balance < cost and moot is None:
+        raise sheets.conflict(xp_debt.short_of(balance, cost))
     reviewed = try_on(db, player, character, asked)
 
     assert character.home_troupe_id is not None
     if cost > 0:
-        db.add(xp_line(character, player, asked, -cost, quote.rule.describe() if quote else {}))
+        line = xp_line(character, player, asked, -cost, quote.rule.describe() if quote else {})
+        if moot is not None and balance < cost:
+            line.reason += f", {moot_flaws.into_debt(moot)}"
+        db.add(line)
     approval = Approval(
         character_id=character.id,
         troupe_id=character.home_troupe_id,
