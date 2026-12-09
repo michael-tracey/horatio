@@ -14089,6 +14089,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Fight
+         * @description Start a fight in the scene: turn 1, the everyman round, nobody acted yet.
+         */
+        post: operations["start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post"];
+        /**
+         * End Fight
+         * @description End the fight: its turns, rounds and every card's part in them are gone. Nothing
+         *     on the characters changes.
+         */
+        delete: operations["end_fight_api_troupes__troupe_id__scenes__scene_id__fight_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/cards/{character_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change Fight Card
+         * @description Tick a card Acted or Holds (one takes back the other), count an attack at it, or
+         *     set its Celerity rounds.
+         */
+        patch: operations["change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch"];
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/scenes/{scene_id}/fight/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Next Fight Round
+         * @description Move the fight to the next round, or the next turn: who acted and the attacks
+         *     start again, and a hold gives its +5 (horatio.fights). Refused if someone else
+         *     moved it on first, so two storytellers pressing at once move it once.
+         */
+        post: operations["next_fight_round_api_troupes__troupe_id__scenes__scene_id__fight_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/scenes/{scene_id}/quick-npcs": {
         parameters: {
             query?: never;
@@ -25280,6 +25348,133 @@ export interface components {
             label: string;
         };
         /**
+         * FightCardIn
+         * @description A change to one card: any of these given. `celerity_rounds` given as null goes
+         *     back to the sheet's. `attacked` counts one more attack of that kind, or one fewer
+         *     with `by` -1.
+         */
+        FightCardIn: {
+            /** Acted */
+            acted?: boolean | null;
+            /** Attacked */
+            attacked?: ("physical" | "mental" | "social") | null;
+            /**
+             * By
+             * @default 1
+             * @enum {integer}
+             */
+            by: 1 | -1;
+            /** Celerity Rounds */
+            celerity_rounds?: number | null;
+            /** Holding */
+            holding?: boolean | null;
+        };
+        /**
+         * FightCardOut
+         * @description A character's part in the round now (horatio.fights).
+         */
+        FightCardOut: {
+            /** Acted */
+            acted: boolean;
+            /** Acts */
+            acts: boolean;
+            /** Bonus */
+            bonus: boolean;
+            /** Celerity Rounds */
+            celerity_rounds: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Holding */
+            holding: boolean;
+            /** Mental */
+            mental: number;
+            /** Physical */
+            physical: number;
+            /** Set By Staff */
+            set_by_staff: boolean;
+            /** Sheet Celerity Rounds */
+            sheet_celerity_rounds: number;
+            /** Social */
+            social: number;
+        };
+        /**
+         * FightLine
+         * @description A fight the character is in, in a scene its staff are running (issue #1369):
+         *     the turn and round, and its part in the round, for its player to know when they're
+         *     up. Not the scene, or anyone else in it.
+         */
+        FightLine: {
+            /** Acted */
+            acted: boolean;
+            /** Acts */
+            acts: boolean;
+            /** Bonus */
+            bonus: boolean;
+            /** Holding */
+            holding: boolean;
+            /** Round */
+            round: number;
+            /** Round Name */
+            round_name: string;
+            /** Turn */
+            turn: number;
+        };
+        /**
+         * FightNext
+         * @description Move the fight on from the turn and round the one asking sees: to the next round,
+         *     or to the next turn's everyman round.
+         */
+        FightNext: {
+            /** Round */
+            round: number;
+            /**
+             * To
+             * @default round
+             * @enum {string}
+             */
+            to: "round" | "turn";
+            /** Turn */
+            turn: number;
+        };
+        /**
+         * FightOut
+         * @description A fight under way in the scene (issue #1369): its turn and round, 0 for the
+         *     everyman round and 1 to 3 for the Celerity rounds, and a card a pinned character.
+         */
+        FightOut: {
+            /** Cards */
+            cards: components["schemas"]["FightCardOut"][];
+            /** Last Round */
+            last_round: number;
+            /**
+             * Limits
+             * @default {
+             *       "mental": 1,
+             *       "physical": 2,
+             *       "social": 1
+             *     }
+             */
+            limits: {
+                [key: string]: number;
+            };
+            /** Round */
+            round: number;
+            /** Round Name */
+            round_name: string;
+            /** Started By Id */
+            started_by_id: string | null;
+            /** Turn */
+            turn: number;
+        };
+        /** FightStart */
+        FightStart: {
+            /** Started By */
+            started_by?: string | null;
+        };
+        /**
          * FillTableItem
          * @description A fill table: its entries, one per line, `[Table]` references kept as written.
          */
@@ -32499,6 +32694,7 @@ export interface components {
             equipped: string[];
             /** Expendables */
             expendables: components["schemas"]["ExpendableOut"][];
+            fight?: components["schemas"]["FightLine"] | null;
             /**
              * Forms
              * @default 1
@@ -36190,6 +36386,7 @@ export interface components {
             created_by_id: string;
             /** Created By Name */
             created_by_name: string;
+            fight?: components["schemas"]["FightOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -69096,6 +69293,147 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_fight_api_troupes__troupe_id__scenes__scene_id__fight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_fight_api_troupes__troupe_id__scenes__scene_id__fight_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightCardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SceneOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_fight_round_api_troupes__troupe_id__scenes__scene_id__fight_next_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FightNext"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

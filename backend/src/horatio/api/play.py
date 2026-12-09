@@ -20,6 +20,7 @@ from horatio import (
     domitors,
     embrace,
     equipment,
+    fights,
     house_traits,
     influence_log,
     npcs,
@@ -57,6 +58,9 @@ from horatio.models import (
     PlayEvent,
     PlayGame,
     PoolModifier,
+    SceneCharacter,
+    SceneFight,
+    SceneFightCard,
     Troupe,
     User,
 )
@@ -477,6 +481,22 @@ class PlayTrait(BaseModel):
     granted_by: list[str] = []
 
 
+class FightLine(BaseModel):
+    """A fight the character is in, in a scene its staff are running (issue #1369):
+    the turn and round, and its part in the round, for its player to know when they're
+    up. Not the scene, or anyone else in it."""
+
+    turn: int
+    round: int
+    round_name: str
+    # It has actions in this round.
+    acts: bool
+    acted: bool
+    holding: bool
+    # +5 initiative from a hold, for the next round it acts in: this one, if `acts`.
+    bonus: bool
+
+
 class PlayView(BaseModel):
     character_id: uuid.UUID
     character_name: str
@@ -568,6 +588,9 @@ class PlayView(BaseModel):
     # Its sect status at the game (horatio.play_status); None for a character with
     # none, as its sect has no status rules or it has no sect.
     status: PlayStatusOut | None = None
+    # The fight it is in, if staff are running one in a scene it is in; the latest
+    # started, if it is in more than one.
+    fight: FightLine | None = None
     # The game now; None before the character's first tap.
     game: GameOut | None
     # The game's log, newest first.
@@ -992,6 +1015,39 @@ def stock_items(db: Session, character: Character) -> list[EquipmentItemOut]:
     return [reader.item(item, character) for item in equipment.items_of(db, character)]
 
 
+def fight_line(db: Session, character: Character, rows: list[sheets.SheetRow]) -> FightLine | None:
+    fight = db.scalar(
+        select(SceneFight)
+        .join(SceneCharacter, SceneCharacter.scene_id == SceneFight.scene_id)
+        .where(SceneCharacter.character_id == character.id)
+        .order_by(SceneFight.created_at.desc(), SceneFight.id.desc())
+        .limit(1)
+    )
+    if fight is None:
+        return None
+    card = db.scalar(
+        select(SceneFightCard).where(
+            SceneFightCard.fight_id == fight.id, SceneFightCard.character_id == character.id
+        )
+    )
+    rounds = (
+        card.celerity_rounds
+        if card is not None and card.celerity_rounds is not None
+        else fights.sheet_celerity_rounds(
+            (r.category.key, r.definition.name, r.trait.rating) for r in rows
+        )
+    )
+    return FightLine(
+        turn=fight.turn,
+        round=fight.round,
+        round_name=fights.round_name(fight.round),
+        acts=fights.acts_in(fight.round, rounds),
+        acted=card is not None and card.acted,
+        holding=card is not None and card.holding,
+        bonus=card is not None and card.bonus,
+    )
+
+
 def play_view(db: Session, character: Character, viewer: User | None = None) -> PlayView:
     game = play.current_game(db, character)
     limits = play.limits(db, character, game)
@@ -1195,6 +1251,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         equipped=[uuid.UUID(key) for key, _ in limits.still_equipped(state["equipped"])],
         influence=[standing_out(s) for s in play_influence.standings(db, character)],
         status=play_status_out(db, character, game, events),
+        fight=fight_line(db, character, rows),
         game=game_out(db, game, events) if game else None,
         log=log_out(db, character, limits, events),
         tabs=play_tabs.character_tabs(db, character),

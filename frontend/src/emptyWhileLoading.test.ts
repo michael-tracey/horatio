@@ -29,6 +29,7 @@ const CHECKED: Record<string, number> = {
   "pages/play/OnOthers.tsx": 1, // "No one else" only once answered
   "pages/play/Others.tsx": 1, // "No one" only once answered
   "pages/play/QuickStock.tsx": 1, // a menu's options
+  "pages/play/ScenePage.tsx": 2, // names for Who started it?, a menu's options (#1369)
   "pages/rules/RulesPage.tsx": 1, // a menu's options
   "pages/settings/PreferencesPage.tsx": 1, // every tab offered until the troupes are in
   "pages/troupe/BookTraitsSection.tsx": 1, // isLoading first
