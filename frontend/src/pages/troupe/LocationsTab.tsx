@@ -425,6 +425,7 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
     ...(l.map_link ? [["Map", <WebLink key="m" url={l.map_link} className="text-gold hover:text-parchment">Open the map</WebLink>] as [string, ReactNode]] : []),
     ...(l.haven_of ? [["Haven of", l.haven_of.name] as [string, string]] : []),
     ...(l.elysium_since != null ? [["Elysium", `Unviolated since ${l.elysium_since}: ${l.elysium_qualities} Elysium ${l.elysium_qualities === 1 ? "quality" : "qualities"}`] as [string, string]] : []),
+    ...(l.prohibitions ? [["Prohibitions", <span key="pr" className="whitespace-pre-line">{l.prohibitions}</span>] as [string, ReactNode]] : []),
   ];
   return (
     <Card

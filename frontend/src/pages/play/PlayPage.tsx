@@ -41,6 +41,7 @@ import { load } from "./challenge";
 import { DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
 import { FightNotice } from "./Fight";
+import { TonightsVenue } from "./Venue";
 import { usePlay, type Play, type Sync } from "./usePlay";
 import { useEquipment } from "./useEquipment";
 import { useForeignReference, useReference } from "./useReference";
@@ -239,6 +240,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
           <TeachingAsks characterId={characterId} />
           <PlayBondReports characterId={characterId} name={shown.character_name} online={sync.online} />
           <PlayConditions conditions={shown.conditions ?? []} />
+          <TonightsVenue view={shown} online={sync.online} onChange={accept} />
           <div className="grid gap-3 md:grid-cols-2">
             {shown.vitae ? (
               <VitaeTracker

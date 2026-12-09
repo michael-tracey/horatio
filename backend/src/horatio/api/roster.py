@@ -464,6 +464,7 @@ MESSAGES: dict[str, str] = {
     "troupe.public": "{actor} made the troupe's profile {state}.",
     "troupe.game_added": "{actor} added a game to the troupe's schedule.",
     "troupe.game_removed": "{actor} took a game off the troupe's schedule.",
+    "troupe.game_venue": "{actor} set where a game is held: {venue}.",
     "troupe.portrait_uploaded": "{actor} gave the troupe a portrait.",
     "troupe.portrait_replaced": "{actor} gave the troupe a new portrait.",
     "troupe.portrait_cropped": "{actor} moved the crop of the troupe's portrait.",
@@ -1118,6 +1119,8 @@ MESSAGES: dict[str, str] = {
     "yorick_import.table_added": "{actor} added {count} names for import from Yorick from a table.",
     "yorick_import.decided": "{actor} chose what to do with {name}, imported from Yorick under a"
     " name already here: {choice}.",
+    "play.venue_gave": "{actor} gave {character} {what} for the game at {venue}, a {quality}"
+    " Elysium.",
     "play.reset": "{actor} reset {character} for the next game (game {game} kept).",
     "play.effect_started": "{actor} used {power} on {character}, kept until undone.",
     "play.effect_ended": "{actor} ended {power} on {character} ({how}).",

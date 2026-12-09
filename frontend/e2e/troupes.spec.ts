@@ -3288,6 +3288,90 @@ test("players check in at the door and land in their Play View, and staff award 
   await expect(p.getByRole("list", { name: "Games attended" })).toContainText(troupeName);
 });
 
+test("staff hold a game at a Soothing Elysium; a player reads its prohibitions, checks in and takes a Beast trait off once (#1379)", async ({ browser }) => {
+  const custodian = await person(browser, "venue-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "venue-lead");
+  const player = await person(browser, "venue-player");
+  const troupeName = `Gallery Court ${run}`;
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  // A game under way, and an Elysium a century old with two qualities and its prohibitions.
+  const start = new Date(Date.now() - 60 * 60_000);
+  const { id: gameId } = await send(lead.page, "POST", `/api/troupes/${troupeId}/games`, {
+    starts_at: start.toISOString(),
+    ends_at: new Date(start.getTime() + 5 * 60 * 60_000).toISOString(),
+  });
+  await send(lead.page, "POST", `/api/troupes/${troupeId}/locations`, {
+    name: "The Athenaeum",
+    rating: 3,
+    elysium_since: 1900,
+    qualities: [{ name: "Soothing" }, { name: "Intimidating Ground" }],
+    prohibitions: "No weapons on the grounds.\nNo hunting within three blocks.",
+  });
+  // Odile visits the troupe: a vampire, with the Beast.
+  const { id: odile } = await send(player.page, "POST", "/api/characters", { splat: "vampire", name: "Odile" });
+  await send(player.page, "POST", `/api/characters/${odile}/troupes`, { troupe_id: troupeId });
+
+  // The lead holds the game there, from the game's page.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/games/${gameId}`);
+  await expect(l.getByRole("heading", { name: "Game night" })).toBeVisible();
+  await l.getByLabel("Held at").selectOption({ label: "The Athenaeum (Elysium)" });
+  await l.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(l.getByText("Venue saved.")).toBeVisible();
+  await expect(l.getByText("What players read:")).toBeVisible();
+  await expect(l.getByRole("region", { name: "Prohibitions" })).toContainText("No hunting within three blocks.");
+  await l.screenshot(shots("game-venue"));
+  await send(l, "PUT", `/api/troupes/${troupeId}/games/${gameId}/checkin`);
+
+  // The player reads where it is and its prohibitions on the game, then checks in.
+  const p = player.page;
+  await p.goto(`/troupes/${troupeId}`);
+  const game = p.getByRole("list", { name: "Games to come" }).getByRole("listitem").first();
+  await game.getByText("The Athenaeum").click();
+  await expect(game.getByRole("region", { name: "Prohibitions" }).getByRole("listitem")).toHaveText(["No weapons on the grounds.", "No hunting within three blocks."]);
+  await expect(game.getByRole("region", { name: "Its Elysium qualities" })).toContainText("costs a point of Willpower");
+  await game.getByRole("button", { name: "Check in" }).click();
+  const dialog = p.getByRole("dialog", { name: /^Check in: / });
+  await expect(dialog.getByText("The Athenaeum")).toBeVisible();
+  await dialog.getByRole("button", { name: "Check in Odile" }).click();
+  await expect(p.getByRole("heading", { name: "Odile" })).toBeVisible();
+
+  // On the Tracker: tonight's Elysium, its reminder, and Soothing once there is a Beast trait to take off.
+  const venue = p.getByRole("region", { name: "Tonight's venue" });
+  await expect(venue).toContainText("Elysium: The Athenaeum");
+  await expect(venue).toContainText("Intimidating Ground:");
+  const soothing = venue.getByRole("button", { name: "Soothing ground" });
+  await expect(soothing).toBeDisabled();
+  await venue.getByRole("button", { name: "Prohibitions and qualities" }).click();
+  await expect(p.getByRole("dialog", { name: "Elysium: The Athenaeum" })).toContainText("No weapons on the grounds.");
+  await p.getByRole("dialog", { name: "Elysium: The Athenaeum" }).getByRole("button", { name: "Close" }).last().click();
+  await Promise.all([
+    p.waitForResponse((r) => r.url().includes(`/api/characters/${odile}/play/taps`) && r.ok()),
+    p.getByRole("button", { name: "Gain a Beast traits point" }).click(),
+  ]);
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  await soothing.click();
+  await expect(p.getByLabel("Beast traits: 0 of 5")).toBeVisible();
+  await expect(venue).toContainText("Used this game: a Beast trait came off.");
+  await expect(soothing).toBeDisabled();
+  await p.screenshot(shots("play-soothing"));
+  // Once a game: a second trait stays.
+  await Promise.all([
+    p.waitForResponse((r) => r.url().includes(`/api/characters/${odile}/play/taps`) && r.ok()),
+    p.getByRole("button", { name: "Gain a Beast traits point" }).click(),
+  ]);
+  await expect(p.getByLabel("Beast traits: 1 of 5")).toBeVisible();
+  await expect(soothing).toBeDisabled();
+});
+
 test("with Retainer upkeep on, checking in starts the night with the upkeep as its own line in the log (#442)", async ({ browser }) => {
   const custodian = await person(browser, "tithe-custodian");
   makeCustodian(custodian.email);

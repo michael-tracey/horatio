@@ -37,6 +37,7 @@ type Draft = {
   haven_advantages: string[];
   elysium: boolean;
   elysium_since: string;
+  prohibitions: string;
   notes: string;
 };
 
@@ -72,6 +73,7 @@ function draftOf(l: LocationOut | null): Draft {
     haven_advantages: l?.haven_advantages ?? [],
     elysium: l?.elysium_since != null,
     elysium_since: l?.elysium_since != null ? String(l.elysium_since) : String(new Date().getFullYear()),
+    prohibitions: l?.prohibitions ?? "",
     notes: l?.notes ?? "",
   };
 }
@@ -108,6 +110,7 @@ function bodyOf(d: Draft): LocationIn {
     haven_of_id: d.haven_of_id || null,
     haven_advantages: d.haven_of_id ? d.haven_advantages : [],
     elysium_since: d.elysium && d.elysium_since ? Number(d.elysium_since) : null,
+    prohibitions: d.elysium ? d.prohibitions : "",
     notes: d.notes,
   };
 }
@@ -457,6 +460,16 @@ export function LocationForm({
                 <Input type="number" inputMode="numeric" value={d.elysium_since} className="w-32" onChange={(e) => set({ elysium_since: e.target.value })} />
               </Field>
             )}
+          </div>
+        )}
+        {d.kind !== "haven" && d.elysium && (
+          <div className="sm:col-span-2">
+            <Field
+              label="Prohibitions"
+              hint="Under the domain's courtesies, one a line: no weapons, no powers on other guests, no hunting nearby (p. 130). Players read them on a game held here."
+            >
+              <Textarea value={d.prohibitions} onChange={(e) => set({ prohibitions: e.target.value })} />
+            </Field>
           </div>
         )}
       </fieldset>

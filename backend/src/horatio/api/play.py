@@ -36,6 +36,7 @@ from horatio import (
     sect_status,
     sheets,
     teaching,
+    venues,
     vinculum,
 )
 from horatio.api.downtime_effects import BackgroundNowOut, background_changes
@@ -50,6 +51,7 @@ from horatio.api.roster import roster
 from horatio.api.rules import WeaknessOut, weakness_of
 from horatio.api.sect_status import StatusIn
 from horatio.api.troupe_equipment import EquipmentItemOut, Reader
+from horatio.api.venues import GameVenueOut, venue_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.viewing import read_only
 from horatio.influence import InfluenceType
@@ -615,6 +617,12 @@ class PlayView(BaseModel):
     fight: FightLine | None = None
     # The game now; None before the character's first tap.
     game: GameOut | None
+    # Where the scheduled game it checked in to is held, for the night's line
+    # (horatio.venues, #1379); None for a game not begun by a check-in, or nowhere
+    # set. And whether it has taken its Beast trait off there already, at a Soothing
+    # Elysium.
+    venue: GameVenueOut | None = None
+    soothed: bool = False
     # The game's log, newest first.
     log: list[LogEntryOut]
     # The tabs it shows (horatio.play_tabs): its troupe's, every one on an NPC, none
@@ -1103,6 +1111,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         return next((r.definition.name for r in rows if r.category.key == category), None)
 
     assigned = viewer is not None and assigned_only(db, viewer, character)
+    night = venues.night_of(db, character, game)
     stock = stock_out(db, character) if character.npc_form == "stock" else None
     if stock is not None and assigned:
         stock = stock.model_copy(update={"notes": ""})
@@ -1298,6 +1307,8 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         status=play_status_out(db, character, game, events),
         fight=fight_line(db, character, rows),
         game=game_out(db, game, events) if game else None,
+        venue=venue_out(night.venue) if night else None,
+        soothed=night is not None and venues.soothed(db, night.attendance),
         log=log_out(db, character, limits, events),
         tabs=play_tabs.character_tabs(db, character),
     )
@@ -1575,6 +1586,16 @@ def add_status_at_game(
         override=body.override,
         game_id=game.id,
     )
+    db.commit()
+    return play_view(db, character, user)
+
+
+@router.post("/characters/{character_id}/play/soothing")
+def soothe(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> PlayView:
+    """At a Soothing Elysium, take a Beast trait off, once a game (Vol. II Issue 1
+    p. 132). It is a tap in the game's log, whose Undo gives it back."""
+    character = sheets.lock_character(db, playable_character(db, user, character_id).id)
+    venues.soothe(db, user, character)
     db.commit()
     return play_view(db, character, user)
 
