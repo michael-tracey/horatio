@@ -30574,6 +30574,20 @@
       },
       "ImportIn": {
         "properties": {
+          "selected_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Ids"
+          },
           "without_backup": {
             "default": false,
             "title": "Without Backup",

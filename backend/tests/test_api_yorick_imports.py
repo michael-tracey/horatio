@@ -450,6 +450,70 @@ def test_the_import_makes_sheeted_npcs_after_a_backup_and_deletes_the_page(
     assert event.data["made"] == 3 and event.data["backup"].endswith("-manual.sql.gz")
 
 
+@pytest.mark.usefixtures("kept")
+def test_selected_imports_keep_the_page_until_every_pending_character_is_imported(
+    troupe: Troupe, session: Session, kept: Path
+) -> None:
+    uploaded(troupe)
+    first = by_name(report(troupe))["Agnes Wren"]["legacy_id"]
+
+    state = import_now(troupe, selected_ids=[first])
+
+    assert state["page"] is not None
+    assert sorted(imported(session)) == ["Agnes Wren"]
+    assert [c["legacy_id"] for c in report(troupe)["characters"]] == [first]
+    assert (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+    state = dry_run(troupe)
+    assert state["page"] is not None
+    pending = by_name(report(troupe))
+    assert pending["Agnes Wren"]["outcome"] == "updated"
+    assert pending["Thaddeus Ashby"]["outcome"] == "made"
+    assert pending["Mystery Woman"]["outcome"] == "made"
+
+    remaining = [
+        pending["Thaddeus Ashby"]["legacy_id"],
+        pending["Mystery Woman"]["legacy_id"],
+    ]
+    state = import_now(troupe, selected_ids=remaining)
+
+    assert state["page"] is None
+    assert sorted(imported(session)) == ["Agnes Wren", "Mystery Woman", "Thaddeus Ashby"]
+    assert not (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+
+@pytest.mark.usefixtures("kept")
+def test_selected_import_can_leave_an_unresolved_name_conflict_for_later(
+    troupe: Troupe, session: Session, kept: Path
+) -> None:
+    troupe.lead.client.post(f"/troupes/{troupe.id}/npcs", json={"name": "Agnes Wren"})
+    session.commit()
+    uploaded(troupe)
+    found = by_name(report(troupe))
+    assert found["Agnes Wren"]["outcome"] == "undecided"
+    chosen = [found[name]["legacy_id"] for name in ("Thaddeus Ashby", "Mystery Woman")]
+
+    refused = troupe.custodian.client.post(
+        f"/yorick-imports/{troupe.id}/import", json={"selected_ids": ["not-in-the-report"]}
+    )
+    assert refused.status_code == 422
+
+    state = import_now(troupe, selected_ids=chosen)
+
+    assert state["page"] is not None
+    assert state["report_kind"] == "import"
+    assert sorted(imported(session)) == ["Mystery Woman", "Thaddeus Ashby"]
+    assert set(c["name"] for c in report(troupe)["characters"]) == {
+        "Mystery Woman",
+        "Thaddeus Ashby",
+    }
+    assert (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+    state = dry_run(troupe)
+    assert state["undecided"] == 1
+    assert by_name(report(troupe))["Agnes Wren"]["outcome"] == "undecided"
+
+
 def test_the_job_ends_and_the_page_goes_in_one_commit(
     troupe: Troupe, session: Session, kept: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -28324,6 +28324,8 @@ export interface components {
         };
         /** ImportIn */
         ImportIn: {
+            /** Selected Ids */
+            selected_ids?: string[] | null;
             /**
              * Without Backup
              * @default false
