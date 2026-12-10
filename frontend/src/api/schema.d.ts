@@ -16273,7 +16273,7 @@ export interface paths {
         put?: never;
         /**
          * Run Import
-         * @description Import the page for real: a backup first, then every character in one go.
+         * @description Import the selected characters, or every character when none are selected.
          */
         post: operations["run_import_api_yorick_imports__troupe_id__import_post"];
         delete?: never;
