@@ -449,7 +449,14 @@ def check_stopped(record: YorickImport) -> bool:
 
 
 def start(
-    db: Session, user: User, troupe: Troupe, record: YorickImport, kind: str, *, backup: bool = True
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    record: YorickImport,
+    kind: str,
+    *,
+    backup: bool = True,
+    selected_ids: list[str] | None = None,
 ) -> None:
     """Start a dry run or the import of the troupe's page in the background."""
     with _lock:
@@ -465,14 +472,21 @@ def start(
             _running.pop(troupe.id, None)
         raise
     troupe_id, user_id = troupe.id, user.id
-    launch(lambda: run_job(troupe_id, user_id, kind, backup=backup))
+    launch(lambda: run_job(troupe_id, user_id, kind, backup=backup, selected_ids=selected_ids))
 
 
-def run_job(troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool) -> None:
+def run_job(
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    *,
+    backup: bool,
+    selected_ids: list[str] | None = None,
+) -> None:
     try:
         with open_session() as db:
             try:
-                run(db, troupe_id, user_id, kind, backup=backup)
+                run(db, troupe_id, user_id, kind, backup=backup, selected_ids=selected_ids)
             except Exception as error:
                 log.exception("Yorick import for troupe %s", troupe_id)
                 db.rollback()
@@ -487,17 +501,25 @@ def run_job(troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool
             _running.pop(troupe_id, None)
 
 
-def run(db: Session, troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool) -> None:
+def run(
+    db: Session,
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    *,
+    backup: bool,
+    selected_ids: list[str] | None = None,
+) -> None:
     record = db.scalars(select(YorickImport).where(YorickImport.troupe_id == troupe_id)).one()
     path = page_path(record)
     if path is None:
         raise RuntimeError("The page has gone; upload it again.")
     if record.source != "bundle":
-        run_on(db, troupe_id, user_id, kind, path, None, backup=backup)
+        run_on(db, troupe_id, user_id, kind, path, None, backup=backup, selected_ids=selected_ids)
         return
     # Its rows on disk while it is read, never all in memory (#1406).
     with yorick_bundle.open_bundle(path) as bundle:
-        run_on(db, troupe_id, user_id, kind, path, bundle, backup=backup)
+        run_on(db, troupe_id, user_id, kind, path, bundle, backup=backup, selected_ids=selected_ids)
 
 
 def run_on(
@@ -509,6 +531,7 @@ def run_on(
     bundle: yorick_bundle.Bundle | None,
     *,
     backup: bool,
+    selected_ids: list[str] | None = None,
 ) -> None:
     record = db.scalars(select(YorickImport).where(YorickImport.troupe_id == troupe_id)).one()
     troupe = db.get_one(Troupe, troupe_id)
@@ -518,7 +541,15 @@ def run_on(
         why = import_yorick_bundle.troupe_refusal(db, troupe, bundle.manifest)
         if why is not None:
             raise RuntimeError(why)
-    printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
+    all_printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
+    selected = set(selected_ids) if selected_ids is not None else None
+    printed = [c for c in all_printed if selected is None or c.legacy_id in selected]
+    pending = {
+        c["printed"]["legacy_id"]
+        for c in (record.report or {}).get("characters", [])
+        if c["outcome"] in {"made", "overwritten", "undecided", "failed"}
+    }
+    complete = selected is None or pending <= selected
     table = table_for(record)
     by_hand = list(record.by_hand or [])
     made_backup: str | None = None
@@ -579,13 +610,14 @@ def run_on(
             # Imported: the page goes, its report stays a while. In the same commit as
             # the report and the end of the job, so nobody ever sees the job done with
             # the page still there: the import page stops asking once the job ends (#841).
-            record.page_name = record.page_at = record.page_by = None
+            if complete:
+                record.page_name = record.page_at = record.page_by = None
         db.commit()
     except BaseException:
         db.rollback()
         importer.undo_pictures()
         raise
-    if not dry_run and not failed:
+    if not dry_run and not failed and complete:
         # The file itself only once the record no longer names it.
         folder = page_folder(troupe_id)
         if folder is not None:

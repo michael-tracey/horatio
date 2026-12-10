@@ -30574,6 +30574,20 @@
       },
       "ImportIn": {
         "properties": {
+          "selected_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Ids"
+          },
           "without_backup": {
             "default": false,
             "title": "Without Backup",
@@ -119555,7 +119569,7 @@
     },
     "/api/yorick-imports/{troupe_id}/import": {
       "post": {
-        "description": "Import the page for real: a backup first, then every character in one go.",
+        "description": "Import the selected characters, or every character when none are selected.",
         "operationId": "run_import_api_yorick_imports__troupe_id__import_post",
         "parameters": [
           {

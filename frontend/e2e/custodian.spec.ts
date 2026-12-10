@@ -1554,21 +1554,22 @@ test("the custodian imports a troupe's characters from Yorick, matching a line a
   // which has no Troupe select on the Tools page, and see the choice held.
   await card("Import from Yorick").getByLabel("Troupe").selectOption({ label: troupeName });
   await expect(c).toHaveURL(new RegExp(`/custodian/tools/yorick-import\\?troupe=${troupeId}$`));
-  await c.getByLabel("Print Characters page or bundle").setInputFiles({ name: "Print Troupe Characters.html", mimeType: "text/html", buffer: Buffer.from(page) });
+  await card("Step 1 · Choose a Yorick file").getByRole("button", { name: "Choose Print screen file…" }).click();
+  await c.getByLabel("Yorick Print screen HTML").setInputFiles({ name: "Print Troupe Characters.html", mimeType: "text/html", buffer: Buffer.from(page) });
 
   // The dry run runs in the background, and saves nothing.
   const dry = card("Dry run");
   await expect(dry.getByText(/^3 characters read from the page: 2 to be made/)).toBeVisible({ timeout: 30_000 });
-  await expect(c.getByRole("button", { name: `Import into ${troupeName}` })).toBeDisabled();
-  await expect(c.getByText("1 printed character share a name with a character here: choose what to do with each first.")).toBeVisible();
+  await expect(c.getByRole("button", { name: "Import all (3)" })).toBeDisabled();
+  await expect(c.getByText("1 selected character needs a choice above.")).toBeVisible();
 
   // Agnes is here already: overwrite the NPC the lead made.
-  const shared = card("Already here under the same name");
+  const shared = card("Step 2 · Resolve existing-name conflicts");
   await shared.getByLabel(agnes).selectOption({ label: `Overwrite ${agnes}` });
   await expect(shared.getByText("Needs a choice")).toBeHidden();
 
   // Police is Law Enforcement; the other unmatched line staff fix by hand.
-  const unmatched = card("Printed lines that matched nothing");
+  const unmatched = card("Step 2 · Map unmatched values");
   await unmatched.getByRole("button", { name: "Match Influences: The Underworld: Police x1 to…" }).click();
   const dialog = c.getByRole("dialog", { name: "Match to…" });
   await dialog.getByLabel("Horatio's Influence area").fill("Law Enforcement");
@@ -1583,11 +1584,21 @@ test("the custodian imports a troupe's characters from Yorick, matching a line a
   await expect(unmatched.getByText("Influences: The Underworld: Police x1")).toBeHidden();
 
   // No backups here: say to go ahead without one, and import.
+  // Import a chosen subset first. The file stays available for another dry run.
+  await c.getByRole("checkbox", { name: `Import ${agnes}` }).uncheck();
   await c.getByLabel("Backups aren't set up on this server: import without one").check();
-  await c.getByRole("button", { name: `Import into ${troupeName}` }).click();
+  await c.getByRole("button", { name: "Import selected (2)" }).click();
   await c.getByRole("dialog", { name: `Import into ${troupeName}?` }).getByRole("button", { name: "Import" }).click();
   const done = card("Imported");
-  await expect(done.getByText(/^3 characters read from the page: 2 made, 0 updated, 1 overwritten/)).toBeVisible({ timeout: 30_000 });
+  await expect(done.getByText(/^2 characters read from the page: 2 made/)).toBeVisible({ timeout: 30_000 });
+  await expect(c.getByText("Print Troupe Characters.html")).toBeVisible();
+  await done.getByRole("button", { name: "Run the dry run again" }).click();
+  const refreshed = card("Dry run");
+  await expect(refreshed.getByText(/^3 characters read from the page: 0 to be made, 2 to be updated, 1 to be overwritten/)).toBeVisible({ timeout: 30_000 });
+  await c.getByLabel("Backups aren't set up on this server: import without one").check();
+  await c.getByRole("button", { name: "Import all (3)" }).click();
+  await c.getByRole("dialog", { name: `Import into ${troupeName}?` }).getByRole("button", { name: "Import" }).click();
+  await expect(card("Imported").getByText(/^3 characters read from the page: 0 made, 2 updated, 1 overwritten/)).toBeVisible({ timeout: 30_000 });
   await expect(c.getByText("No page uploaded: the last one was imported, and deleted.")).toBeVisible();
 
   // The lead finds them among the troupe's NPCs, Agnes once.
@@ -1623,17 +1634,19 @@ test("the custodian imports a bundle from Yorick's database, giving the characte
   const name = `Ida Marsh ${run}`;
 
   await c.goto(`/custodian/tools/yorick-import?troupe=${troupeId}`);
-  await c.getByLabel("Print Characters page or bundle").setInputFiles({ name: "bundle.zip", mimeType: "application/zip", buffer: yorickBundle(`yb${run}`, name, player.email.toUpperCase()) });
+  await card("Step 1 · Choose a Yorick file").getByRole("button", { name: "Choose database dump…" }).click();
+  await expect(card("Step 1 · Choose a Yorick file").getByRole("button", { name: "Choose database dump…" })).toBeVisible();
+  await c.getByLabel("Yorick database dump").setInputFiles({ name: "bundle.zip", mimeType: "application/zip", buffer: yorickBundle(`yb${run}`, name, player.email.toUpperCase()) });
 
   // The dry run reads the bundle, and finds Ida's player by their email.
   await expect(c.getByText("Bundle from Yorick's database")).toBeVisible({ timeout: 30_000 });
   const dry = card("Dry run");
   await expect(dry.getByText(/^1 character read from the bundle: 1 to be made/)).toBeVisible({ timeout: 30_000 });
-  await card("Each character (1)").getByText(name).click();
+  await card("Step 3 · Characters (1)").getByText(name, { exact: true }).click();
   await expect(c.getByText(`To be given to its player, @${player.handle}, with 10 XP unspent in Yorick carried over.`)).toBeVisible();
 
   await c.getByLabel("Backups aren't set up on this server: import without one").check();
-  await c.getByRole("button", { name: `Import into ${troupeName}` }).click();
+  await c.getByRole("button", { name: "Import all (1)" }).click();
   await c.getByRole("dialog", { name: `Import into ${troupeName}?` }).getByRole("button", { name: "Import" }).click();
   await expect(card("Imported").getByText(/^1 character read from the bundle: 1 made/)).toBeVisible({ timeout: 30_000 });
 
