@@ -17547,6 +17547,60 @@
         "title": "ConnectorOut",
         "type": "object"
       },
+      "ConsequenceOut": {
+        "description": "A consequence of the quest's category (Vol. II Issue 1, pp. 103-105).",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "backgrounds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Backgrounds",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "kind",
+          "page",
+          "amount",
+          "backgrounds",
+          "needs"
+        ],
+        "title": "ConsequenceOut",
+        "type": "object"
+      },
       "ContentWarningsIn": {
         "properties": {
           "warnings": {
@@ -23866,6 +23920,17 @@
             "title": "Name",
             "type": "string"
           },
+          "out_of_use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of Use"
+          },
           "player_name": {
             "anyOf": [
               {
@@ -24124,6 +24189,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "out_of_use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Of Use"
           },
           "player_name": {
             "anyOf": [
@@ -25076,6 +25152,33 @@
           "counter_id"
         ],
         "title": "ExpendableOut",
+        "type": "object"
+      },
+      "ExpendedIn": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Detail",
+            "type": "string"
+          },
+          "dots": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Dots",
+            "type": "integer"
+          },
+          "trait": {
+            "maxLength": 200,
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trait",
+          "dots"
+        ],
+        "title": "ExpendedIn",
         "type": "object"
       },
       "ExpiryIn": {
@@ -36693,6 +36796,48 @@
         "title": "LookupOut",
         "type": "object"
       },
+      "LosableBackgroundOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "trait": {
+            "title": "Trait",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trait",
+          "detail",
+          "dots"
+        ],
+        "title": "LosableBackgroundOut",
+        "type": "object"
+      },
+      "LosableItemOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "LosableItemOut",
+        "type": "object"
+      },
       "LossOut": {
         "description": "A technique lost to the new Generation, and the XP it gives back.",
         "properties": {
@@ -46152,6 +46297,14 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "yours": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PlayerThrowOut"
+            },
+            "title": "Yours",
+            "type": "array"
           }
         },
         "required": [
@@ -46235,6 +46388,40 @@
           "reset_expires_at"
         ],
         "title": "PlayerSummary",
+        "type": "object"
+      },
+      "PlayerThrowOut": {
+        "description": "The character's own test in a run of the scenario, and what it cost.",
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "consequence_name": {
+            "title": "Consequence Name",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt",
+          "outcome",
+          "consequence_name",
+          "detail",
+          "effect"
+        ],
+        "title": "PlayerThrowOut",
         "type": "object"
       },
       "PlayerVaulderieIn": {
@@ -49924,6 +50111,14 @@
             ],
             "title": "Closed At"
           },
+          "consequences": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConsequenceOut"
+            },
+            "title": "Consequences",
+            "type": "array"
+          },
           "deliveries": {
             "items": {
               "$ref": "#/components/schemas/QuestDeliveryOut"
@@ -50052,6 +50247,14 @@
             "title": "Requirements",
             "type": "array"
           },
+          "run_party": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunMemberOut"
+            },
+            "title": "Run Party",
+            "type": "array"
+          },
           "scenarios": {
             "items": {
               "$ref": "#/components/schemas/ScenarioOut"
@@ -50133,6 +50336,14 @@
               }
             ],
             "title": "Unlock Scenario"
+          },
+          "warnings": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -55119,6 +55330,98 @@
         "title": "RulesBrowserOut",
         "type": "object"
       },
+      "RunIn": {
+        "properties": {
+          "ends": {
+            "default": false,
+            "title": "Ends",
+            "type": "boolean"
+          },
+          "overruled": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Overruled",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "passed",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "throws": {
+            "items": {
+              "$ref": "#/components/schemas/ThrowIn"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Throws",
+            "type": "array"
+          }
+        },
+        "required": [
+          "throws"
+        ],
+        "title": "RunIn",
+        "type": "object"
+      },
+      "RunMemberOut": {
+        "description": "A party member as staff run a scenario: what the item and backgrounds\nconsequences could take.",
+        "properties": {
+          "backgrounds": {
+            "items": {
+              "$ref": "#/components/schemas/LosableBackgroundOut"
+            },
+            "title": "Backgrounds",
+            "type": "array"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LosableItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "items",
+          "backgrounds"
+        ],
+        "title": "RunMemberOut",
+        "type": "object"
+      },
       "SampleOut": {
         "properties": {
           "character_id": {
@@ -55486,6 +55789,11 @@
             "title": "Number",
             "type": "integer"
           },
+          "overruled": {
+            "default": "",
+            "title": "Overruled",
+            "type": "string"
+          },
           "resources": {
             "default": [],
             "items": {
@@ -55524,6 +55832,14 @@
           "success_text": {
             "title": "Success Text",
             "type": "string"
+          },
+          "throws": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ThrowOut"
+            },
+            "title": "Throws",
+            "type": "array"
           }
         },
         "required": [
@@ -64086,6 +64402,125 @@
         "title": "ThrowImagesOut",
         "type": "object"
       },
+      "ThrowIn": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "consequence": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consequence"
+          },
+          "detail": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Detail",
+            "type": "string"
+          },
+          "expended": {
+            "items": {
+              "$ref": "#/components/schemas/ExpendedIn"
+            },
+            "maxItems": 10,
+            "title": "Expended",
+            "type": "array"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "outcome": {
+            "enum": [
+              "win",
+              "tie",
+              "loss"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "outcome"
+        ],
+        "title": "ThrowIn",
+        "type": "object"
+      },
+      "ThrowOut": {
+        "description": "One party member's test in a run of the scenario (horatio.quest_runs).",
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "consequence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consequence"
+          },
+          "consequence_name": {
+            "title": "Consequence Name",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt",
+          "character_id",
+          "character_name",
+          "outcome",
+          "consequence",
+          "consequence_name",
+          "detail",
+          "effect"
+        ],
+        "title": "ThrowOut",
+        "type": "object"
+      },
       "ThrowSetOut": {
         "description": "A troupe's whole set, as a person may choose it for their Throws tab.",
         "properties": {
@@ -66398,6 +66833,25 @@
             "default": false,
             "title": "Feeding Territories",
             "type": "boolean"
+          },
+          "former_names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Former Names",
+            "type": "array"
+          },
+          "formerly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerly"
           },
           "golconda_enlightened": {
             "default": false,
@@ -96374,6 +96828,69 @@
           }
         },
         "summary": "Send Result",
+        "tags": [
+          "quests"
+        ]
+      }
+    },
+    "/api/quests/{quest_id}/scenarios/{number}/run": {
+      "post": {
+        "description": "Record each party member's test in the scenario, apply the consequences, and\nsend its result: the half rule's, or staff's with why (Vol. II Issue 1, p. 101).",
+        "operationId": "run_scenario_api_quests__quest_id__scenarios__number__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quest_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quest Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Scenario",
         "tags": [
           "quests"
         ]

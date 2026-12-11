@@ -1094,6 +1094,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "teachings": PLAY,
     "title_holdings": PLAY,
     "troupe_connectors": "connectors (tokens, Discord channels) are never carried",
+    "troupe_former_names": "the names it went by are its own history, as its name is",
     "troupe_location_qualities": "house location qualities aren't carried",
     "troupe_memberships": PLAY,
     "troupe_requests": "how the troupe began",

@@ -10,7 +10,7 @@ import { BackLink } from "../../components/BackLink";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { NEGATIVES, REQUEST_KINDS, type RequestKind } from "../quests/locationQuests";
-import { outcomeText, questStatus, questType, requestStatus, requirementsMetText, resultText, roleText } from "../quests/quests";
+import { outcomeText, questStatus, questType, requestStatus, requirementsMetText, resultText, roleText, testedText } from "../quests/quests";
 
 /**
  * The character's quests: the ones under way, requests, past quests, and asking for one.
@@ -391,6 +391,19 @@ function OneQuest({ characterId, staffOf }: { characterId: string; staffOf?: str
                   {!r.sent_at && <span className="text-mist"> (not sent yet)</span>}
                 </p>
                 <RichText text={r.text} />
+                {r.yours.map((t) => (
+                  <p key={t.attempt} className="mt-1 text-xs">
+                    {testedText("You", t.outcome)}
+                    {r.yours.length > 1 && <span className="text-mist"> (run {t.attempt})</span>}
+                    {t.consequence_name && (
+                      <span className="text-mist">
+                        : {t.consequence_name}
+                        {t.detail ? `, ${t.detail}` : ""}
+                        {t.effect ? `. ${t.effect}.` : ""}
+                      </span>
+                    )}
+                  </p>
+                ))}
               </li>
             ))}
           </ol>
