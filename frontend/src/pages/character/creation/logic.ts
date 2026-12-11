@@ -96,6 +96,28 @@ export function move(
   return { picks: next, key, holder: "off" };
 }
 
+/** What ranking an attribute did to the one that held the rank: took the rank it left (a swap), or was left without one. */
+export type Ranked = { picks: Picks; holder: string | null; how: "swapped" | "off" | null };
+
+/**
+ * Rank `name` at `rating` (Physical at 7), as the Attributes & focuses step's buttons do.
+ * One holding that rank already gives it up: it takes the rank `name` left when it fits
+ * there (`fits`: not barred at that rating), a swap, or is left without a rank. So
+ * Physical 7 / Mental 3 becomes Mental 7 / Physical 3. Choosing the rank it has, or one
+ * the rules don't give, leaves the picks as they were.
+ */
+export function rank(picks: Picks, allowed: Allowed, name: string, rating: number, fits: (name: string, rating: number) => boolean = () => true): Ranked {
+  const unchanged: Ranked = { picks, holder: null, how: null };
+  if (picks[name] === rating || !(rating in allowed)) return unchanged;
+  const holder = left(clear(picks, name), allowed, rating) > 0 ? null : (Object.keys(picks).find((k) => k !== name && picks[k] === rating) ?? null);
+  if (name in picks) {
+    const moved = move(picks, allowed, rating, holder, name, fits);
+    return { picks: moved.picks, holder, how: moved.holder };
+  }
+  const chosen = choose(picks, allowed, rating, holder, name);
+  return chosen.picks === picks ? unchanged : { picks: chosen.picks, holder, how: holder === null ? null : "off" };
+}
+
 /**
  * The picks at one rating laid out in its `slots`, each kept in the slot it was
  * in (`seated`, the last layout) so choosing one doesn't shuffle the others. New

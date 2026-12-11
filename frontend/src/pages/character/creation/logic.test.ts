@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut } from "../../../api/types";
 import { detailNeed, fieldSkills } from "../fields";
-import { canTapDots, choiceName, choose, clear, move, copyKey, fieldProblems, identityChoices, isRanking, keyed, keysOf, left, nextCopy, pastBudgetText, picksLeft, pointsText, seatPicks, tapDots, togglePoints, traitOf, xpText, xpWith } from "./logic";
+import { canTapDots, choiceName, choose, clear, move, copyKey, fieldProblems, identityChoices, isRanking, keyed, keysOf, left, nextCopy, pastBudgetText, picksLeft, pointsText, rank, seatPicks, tapDots, togglePoints, traitOf, xpText, xpWith } from "./logic";
 
 const SKILLS = { 4: 1, 3: 2, 2: 3, 1: 4 };
 const ATTRIBUTES = { 7: 1, 5: 1, 3: 1 };
@@ -103,6 +103,28 @@ describe("move", () => {
     expect(move(picks, SKILLS, 3, null, "Brawl").picks).toBe(picks);
     expect(move(picks, SKILLS, 4, null, "Brawl").picks).toBe(picks);
     expect(move(picks, SKILLS, 5, null, "Brawl").picks).toBe(picks);
+  });
+});
+
+describe("rank", () => {
+  const ATTRIBUTES = { 7: 1, 5: 1, 3: 1 };
+  it("places an attribute at a rank no one holds", () => {
+    expect(rank({ Physical: 7 }, ATTRIBUTES, "Social", 5)).toEqual({ picks: { Physical: 7, Social: 5 }, holder: null, how: null });
+  });
+  it("swaps two attributes when one takes the other's rank", () => {
+    expect(rank({ Physical: 7, Social: 5, Mental: 3 }, ATTRIBUTES, "Mental", 7)).toEqual({ picks: { Physical: 3, Social: 5, Mental: 7 }, holder: "Physical", how: "swapped" });
+  });
+  it("leaves the holder without a rank where it can't go (Childlike's Physical at 7)", () => {
+    const notPhysical7 = (name: string, rating: number) => !(name === "Physical" && rating === 7);
+    expect(rank({ Mental: 7, Physical: 5 }, ATTRIBUTES, "Mental", 5, notPhysical7)).toEqual({ picks: { Mental: 5 }, holder: "Physical", how: "off" });
+  });
+  it("takes the rank from its holder for an attribute not ranked yet", () => {
+    expect(rank({ Physical: 7 }, ATTRIBUTES, "Social", 7)).toEqual({ picks: { Social: 7 }, holder: "Physical", how: "off" });
+  });
+  it("does nothing for the rank it has, or one the rules don't give", () => {
+    const picks = { Physical: 7 };
+    expect(rank(picks, ATTRIBUTES, "Physical", 7).picks).toBe(picks);
+    expect(rank(picks, ATTRIBUTES, "Physical", 6).picks).toBe(picks);
   });
 });
 

@@ -410,7 +410,7 @@ export async function creatingVampire(p: Page, name: string, clan: string, inCla
   return id as string;
 }
 
-/** Below `lg` the creation steps are one line, "Step 3 of 8 · Focuses", that opens their list in a dialog (#916). */
+/** Below `lg` the creation steps are one line, "Step 3 of 7 · Skills", that opens their list in a dialog (#916). */
 const stepsInDialog = (p: Page) => (p.viewportSize()?.width ?? 1280) < 1024;
 
 /**
@@ -441,12 +441,43 @@ export function slotsAt(p: Page, section: string, rating: number) {
   return p.getByRole("group", { name: `${section} at ${rating}`, exact: true });
 }
 
-/** What the slots at one rating hold, for `expect.poll`: each slot's trait, or "" while empty. */
+/** What the slots at one rating hold, for `expect.poll`: each slot's trait, or "" while empty.
+ * For "Attributes", the attribute ranked there, as if in a slot of its own (#1422). */
 export function pickedAt(p: Page, section: string, rating: number) {
+  if (section === "Attributes") return async () => [(await rankedAt(p, rating)) ?? ""];
   return () =>
     slotsAt(p, section, rating)
       .getByRole("combobox")
       .evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).value));
+}
+
+/** An attribute's block on the creation wizard's Attributes & focuses step: its rank, its focuses, and what the rules say of them (#1422). */
+export function attributeBlock(p: Page, attribute: string) {
+  return p.getByRole("region", { name: attribute, exact: true });
+}
+
+/** Ranks an attribute at `rating` on Attributes & focuses: a rank another holds swaps the two. */
+export async function rankAttribute(p: Page, attribute: string, rating: number) {
+  const choice = rankOf(p, attribute, rating);
+  await choice.scrollIntoViewIfNeeded();
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+}
+
+/** An attribute's choice of one rank on Attributes & focuses, to check or tap. */
+export function rankOf(p: Page, attribute: string, rating: number) {
+  return p.getByRole("radiogroup", { name: `${attribute} rank`, exact: true }).getByRole("radio", { name: String(rating), exact: true });
+}
+
+/** The attribute ranked at `rating`, or null while none is. */
+async function rankedAt(p: Page, rating: number) {
+  const ranks = p.getByRole("radiogroup", { name: / rank$/ });
+  const names = await ranks.evaluateAll(
+    (groups, rating) =>
+      groups.filter((g) => [...g.querySelectorAll('[role="radio"]')].some((r) => r.getAttribute("aria-checked") === "true" && r.textContent === rating)).map((g) => g.getAttribute("aria-label")!),
+    String(rating),
+  );
+  return names[0]?.replace(/ rank$/, "") ?? null;
 }
 
 /** Opens a slot's list of traits (the `nth` at that rating), returning the list. */
@@ -504,8 +535,10 @@ function slotStates(slots: Locator) {
 
 /** Chooses `trait` in a slot at `rating`: the first empty one, or the `nth`, swapping or
  * replacing what is there. A trait picked at another rating is offered as "Brawl (at 3)",
- * and moves. Typing narrows the list, as a player would on a long one. */
+ * and moves. Typing narrows the list, as a player would on a long one. "Attributes" are
+ * ranked by their buttons instead (`rankAttribute`). */
 export async function choosePick(p: Page, section: string, rating: number, trait: string, nth?: number) {
+  if (section === "Attributes") return rankAttribute(p, trait, rating);
   const slots = slotsAt(p, section, rating).getByRole("combobox");
   await expect(slots.first()).toBeVisible();
   const states = await slotStates(slots);
@@ -525,10 +558,15 @@ export async function choosePicks(p: Page, section: string, picks: [string, numb
 }
 
 /** Chooses each "Trait N" (such as "Brawl 4") in an empty slot at N, in whichever of the
- * step's categories offers it: a quick way through a whole step (Focuses has three). */
+ * step's categories offers it: a quick way through a whole step (Attributes & focuses has
+ * four). An attribute ("Physical 7") is ranked by its button. */
 export async function chooseDots(p: Page, ...dots: string[]) {
   for (const dot of dots) {
     const [, trait, rating] = dot.match(/^(.*) (\d+)$/)!;
+    if (await p.getByRole("radiogroup", { name: `${trait} rank`, exact: true }).count()) {
+      await rankAttribute(p, trait!, Number(rating));
+      continue;
+    }
     const groups = p.getByRole("group", { name: new RegExp(` at ${rating}$`) });
     await expect(groups.first()).toBeVisible();
     let chosen = false;
@@ -540,7 +578,7 @@ export async function chooseDots(p: Page, ...dots: string[]) {
       const slot = slots.nth(at);
       await slot.fill(trait!);
       const option = p.locator(`[id="${states[at]!.list}"]`).getByRole("option", { name: trait, exact: true });
-      // Another category's slots (Focuses: Physical, Social, Mental) may not offer it.
+      // Another category's slots (the focuses: Physical, Social, Mental) may not offer it.
       if (!(await option.count())) {
         await p.keyboard.press("Escape");
         continue;

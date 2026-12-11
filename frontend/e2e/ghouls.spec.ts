@@ -214,8 +214,8 @@ test("a ghoul with Stolen Potential naming Mental takes no Mental focus, and fin
   // Nothing waits on a Mental focus.
   await expect(p.getByText(/Mental Focus at 1/)).toHaveCount(0);
 
-  // Focuses says why there is none, as a vampire's does.
-  await goToStep(p, /Focuses/);
+  // Attributes & focuses says why there is none, as a vampire's does.
+  await goToStep(p, /Attributes & focuses/);
   const mental = slotsAt(p, "Mental Focus", 1);
   await expect(mental).toContainText("Taken away");
   await expect(mental).toContainText("Because of Stolen Potential (Merits & flaws).");

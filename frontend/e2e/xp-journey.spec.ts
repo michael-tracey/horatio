@@ -573,7 +573,7 @@ test("the wizard's starting-XP notice counts a merit bought after it, and goes o
 
   // Gone on leaving the step, and not back on returning to it.
   await goToStep(p, /Attributes/);
-  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
   await goToStep(p, /Concept/);
   await expect(p.getByLabel("Which troupe will you play in?")).toBeVisible();
   await expect(notice).toHaveCount(0);

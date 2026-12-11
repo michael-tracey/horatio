@@ -48,6 +48,34 @@ describe("Segmented", () => {
     expect(checked("US Letter")).toBe("true");
   });
 
+  it("greys an option that can't be chosen, and the arrow keys pass over it", () => {
+    function Rank() {
+      const [rank, setRank] = useState<number | null>(null);
+      return (
+        <Segmented
+          label="Physical rank"
+          value={rank}
+          options={[
+            { value: 7, label: "7", disabled: true },
+            { value: 5, label: "5" },
+            { value: 3, label: "3" },
+          ]}
+          onChange={setRank}
+        />
+      );
+    }
+    render(<Rank />);
+    expect((screen.getByRole("radio", { name: "7" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByRole("radio").map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+    fireEvent.keyDown(screen.getByRole("radio", { name: "5" }), { key: "ArrowRight" });
+    expect(checked("3")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("radio", { name: "3" }), { key: "ArrowRight" });
+    expect(checked("5")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("radio", { name: "5" }), { key: "Home" });
+    expect(checked("5")).toBe("true");
+    expect(checked("7")).toBe("false");
+  });
+
   it("with nothing chosen, Tab reaches the first", () => {
     render(<Paper start="tabloid" />);
     expect(screen.getAllByRole("radio").map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
