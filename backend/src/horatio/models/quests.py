@@ -244,6 +244,9 @@ class QuestScenario(Record):
     )
     # The party when it passed ([character id]): who it unlocks other quests for.
     party: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Why staff's result differs from the half rule on the members' throws
+    # (horatio.quest_runs): empty when it follows the rule, or no throws were recorded.
+    overruled: Mapped[str] = mapped_column(default="", server_default="")
     # Resources spent on it on a location quest, each {character_id, name, dots,
     # successes} (Vol. II Issue 1, p. 120).
     resources: Mapped[list[dict[str, Any]]] = mapped_column(
@@ -261,3 +264,42 @@ class QuestLogEntry(Record):
     )
     actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     text: Mapped[str]
+
+
+class QuestThrow(Record):
+    """One party member's test in a run of a quest's scenario (CONTEXT.md: Quest Throw;
+    MET: VTM Vol. II Issue 1, p. 101): a win, a tie (succeeds, with a consequence) or a
+    loss (fails, with a consequence), and what applying the consequence did
+    (horatio.quest_runs). A scenario tried again has a later `attempt`."""
+
+    __tablename__ = "quest_throws"
+    __table_args__ = (
+        UniqueConstraint("scenario_id", "attempt", "character_id"),
+        CheckConstraint("outcome in ('win', 'tie', 'loss')", name="outcome"),
+    )
+
+    quest_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quests.id", ondelete="CASCADE"), index=True
+    )
+    scenario_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quest_scenarios.id", ondelete="CASCADE"), index=True
+    )
+    # 1 for the scenario's first run, 2 once it is tried again, and so on.
+    attempt: Mapped[int]
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    character_name: Mapped[str]
+    outcome: Mapped[str]
+    # The consequence chosen, by its key in the category's list, and its words then;
+    # none for a win.
+    consequence: Mapped[str | None]
+    consequence_name: Mapped[str] = mapped_column(default="", server_default="")
+    # What staff named with it: the derangement.
+    detail: Mapped[str] = mapped_column(default="", server_default="")
+    # What applying it did, to undo or release it: {"condition_id": ...,
+    # "background_change_ids": [...], "item_id": ..., "item_name": ..., "beast": n}.
+    applied: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Its expended backgrounds given back, or its item back in use: when.
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recorded_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

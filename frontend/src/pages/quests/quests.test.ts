@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, guidanceText, questsCrumbs, meetsNow, optionFrom, optionsFrom, questChoiceText, questType, requestStatus, requirementsMetText, resultText } from "./quests";
+import { emptyDraft, guidanceText, halfRule, halfRuleText, questsCrumbs, meetsNow, optionFrom, optionsFrom, questChoiceText, questType, refusedWhy, requestStatus, requirementsMetText, resultText, testedText, usedCounts } from "./quests";
 
 describe("quest requirements", () => {
   it("builds a trait with a specialisation, and influence to expend", () => {
@@ -69,5 +69,30 @@ describe("requirements met, at a glance", () => {
 describe("the trail to Quests (#1344)", () => {
   it("leads back to the troupe, then its Quests, from the list of quests, a quest or a new one", () => {
     expect(questsCrumbs("t1", "The Night Court")).toEqual([{ label: "The Night Court", to: "/troupes/t1" }, { label: "Quests", to: "/troupes/t1/quests" }]);
+  });
+});
+
+describe("running a scenario", () => {
+  it("passes when at least half the party succeed (p. 101)", () => {
+    expect(halfRule(["win", "tie", "loss"])).toBe("passed");
+    expect(halfRule(["tie", "loss"])).toBe("passed");
+    expect(halfRule(["win", "loss", "loss"])).toBe("failed");
+    expect(halfRuleText(["win", "tie", "loss"])).toBe("2 of 3 succeed: it passes");
+    expect(testedText("Bram", "tie")).toBe("Bram tied");
+  });
+
+  it("holds back a consequence already suffered until every one has been", () => {
+    const plain = (key: string) => ({ key, amount: 0, backgrounds: [], needs: null });
+    const notoriety = plain("notoriety");
+    const magnet = plain("trouble_magnet");
+    const item = { key: "item", amount: 0, backgrounds: [], needs: "item" };
+    const all = [notoriety, magnet, item];
+    const none = { items: [], backgrounds: [] };
+    const used = usedCounts(["notoriety", null]);
+    expect(refusedWhy(notoriety, all, used, none)).toBe("suffered already");
+    expect(refusedWhy(magnet, all, used, none)).toBeNull();
+    // The item one counts only for a member with an item, so it never holds the others back.
+    expect(refusedWhy(item, all, {}, none)).toBe("nothing to lose");
+    expect(refusedWhy(notoriety, all, usedCounts(["notoriety", "trouble_magnet"]), none)).toBeNull();
   });
 });
