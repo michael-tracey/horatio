@@ -9,13 +9,16 @@ import { EquipmentTab } from "./Equipment";
 import { StockMembers } from "./StockMembers";
 import type { Damage } from "./tracker";
 import type { Play, Sync } from "./usePlay";
+import { kindPools, poolHint } from "./kindPools";
 import { useKeepAwake } from "./wakeLock";
 
 /**
  * A Stock NPC's Play View (MET: VTM pp. 489–490; issue #215), simpler than a
  * sheet's: its kind's resource and its health levels to tap, the book's stat
  * block and its kind's rules card, what it carries (#1043), and the game's log
- * with Undo. A Stock NPC has no Willpower, so nothing else needs tracking. Taps
+ * with Undo. A Stock NPC has no Willpower, but an Epic one does (Vol. 2 p. 315),
+ * and some kinds have pools of their own, such as a hunter of faith's miracles a
+ * night (#1382): a single one's are tracked here too. Taps
  * go through the same queue and endpoints as everyone's, and Reset starts the
  * next game the same way. A group of them (#1056) has each member's resource,
  * health and items in place of its own.
@@ -65,8 +68,25 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
         <StockMembers view={shown} change={(tracker, amount, damage) => record({ tracker, amount, damage })} big />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          <BoxTracker title={shown.blood_name} tracker="blood" value={shown.blood.value} most={shown.blood.most} hint={resourceText(stock.stats.resource)} record={record} loud />
+          {/* A drone has nothing to spend (Vol. 2 p. 324). */}
+          {shown.blood.most > 0 && (
+            <BoxTracker title={shown.blood_name} tracker="blood" value={shown.blood.value} most={shown.blood.most} hint={resourceText(stock.stats.resource)} record={record} loud />
+          )}
           <HealthTracker view={shown} record={record} />
+          {shown.willpower.most > 0 && (
+            <BoxTracker title="Willpower" tracker="willpower" value={shown.willpower.value} most={shown.willpower.most} hint="Epic: to retest with (Vol. 2 p. 315)" record={record} />
+          )}
+          {kindPools(shown).map(({ pool, left }) => (
+            <BoxTracker
+              key={pool.key}
+              title={pool.name}
+              tracker={pool.key}
+              value={left}
+              most={pool.most}
+              hint={poolHint(pool)}
+              record={record}
+            />
+          ))}
         </div>
       )}
       <div className="grid gap-3 md:grid-cols-2">

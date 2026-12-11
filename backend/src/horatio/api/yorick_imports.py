@@ -183,6 +183,8 @@ class DecisionIn(BaseModel):
 class ImportIn(BaseModel):
     # Where backups are not set up: go ahead without one.
     without_backup: bool = False
+    # Omit to import every character in the dry run.
+    selected_ids: list[str] | None = None
 
 
 class TableAddedOut(BaseModel):
@@ -212,11 +214,15 @@ def report_of(kept: YorickImport) -> dict[str, Any]:
     return kept.report or {"summary": [], "characters": []}
 
 
-def undecided(kept: YorickImport) -> int:
-    return sum(c["outcome"] == "undecided" for c in report_of(kept)["characters"])
+def undecided(kept: YorickImport, selected_ids: set[str] | None = None) -> int:
+    return sum(
+        c["outcome"] == "undecided"
+        and (selected_ids is None or c["printed"]["legacy_id"] in selected_ids)
+        for c in report_of(kept)["characters"]
+    )
 
 
-def cannot_import(kept: YorickImport) -> str | None:
+def cannot_import(kept: YorickImport, selected_ids: set[str] | None = None) -> str | None:
     if kept.job is not None:
         return "A dry run or import is running."
     if kept.page_name is None:
@@ -225,7 +231,7 @@ def cannot_import(kept: YorickImport) -> str | None:
         return "Run the dry run first."
     if kept.report_stale:
         return "Names or choices have changed since the dry run: run it again first."
-    waiting = undecided(kept)
+    waiting = undecided(kept, selected_ids)
     if waiting:
         return (
             f"{waiting} printed character{'s' if waiting != 1 else ''} share a name with a"
@@ -427,10 +433,17 @@ def not_running(kept: YorickImport) -> None:
 
 
 def begin(
-    db: Session, user: User, troupe: Troupe, kept: YorickImport, kind: str, *, backup: bool = True
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    kept: YorickImport,
+    kind: str,
+    *,
+    backup: bool = True,
+    selected_ids: list[str] | None = None,
 ) -> None:
     try:
-        yorick_imports.start(db, user, troupe, kept, kind, backup=backup)
+        yorick_imports.start(db, user, troupe, kept, kind, backup=backup, selected_ids=selected_ids)
     except Busy:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "A dry run or import is running; wait for it to finish."
@@ -455,13 +468,13 @@ def upload_page(
     """Keep the page or bundle, replacing any before, and start a dry run of it."""
     troupe, kept = import_of(db, user, troupe_id)
     not_running(kept)
-    data = file.file.read(yorick_imports.MAX_UPLOAD + 1)
     try:
+        # The upload is copied to disk a piece at a time, never read whole (#1406).
         page = yorick_imports.save_page(
             troupe.id,
             file.filename or "",
-            data,
-            lambda bundle: import_yorick_bundle.troupe_refusal(db, troupe, bundle),
+            file.file,
+            lambda manifest: import_yorick_bundle.troupe_refusal(db, troupe, manifest),
         )
     except CannotUpload as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
@@ -509,9 +522,17 @@ def dry_run(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> YorickImp
 def run_import(
     troupe_id: uuid.UUID, body: ImportIn, db: DbSession, user: CurrentUser
 ) -> YorickImportOut:
-    """Import the page for real: a backup first, then every character in one go."""
+    """Import the selected characters, or every character when none are selected."""
     troupe, kept = import_of(db, user, troupe_id)
-    why = cannot_import(kept)
+    selected_ids = set(body.selected_ids) if body.selected_ids is not None else None
+    characters = report_of(kept)["characters"]
+    known_ids = {c["printed"]["legacy_id"] for c in characters}
+    if selected_ids is not None and (not selected_ids or not selected_ids <= known_ids):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Choose at least one character from the dry run.",
+        )
+    why = cannot_import(kept, selected_ids)
     if why is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, why)
     backup = backups.backup_dir() is not None
@@ -520,7 +541,7 @@ def run_import(
             status.HTTP_409_CONFLICT,
             "Backups are not set up here, so none can be made first: say to go ahead without one.",
         )
-    begin(db, user, troupe, kept, "import", backup=backup)
+    begin(db, user, troupe, kept, "import", backup=backup, selected_ids=body.selected_ids)
     _, kept = import_of(db, user, troupe_id)
     return out(db, troupe, kept)
 

@@ -15,7 +15,9 @@
 #   resource      { name, size, per_turn, regains? }: what it spends on its powers.
 #                 Left out, it is Blood: 5 for a mortal or partly mortal NPC, 10
 #                 for a supernatural one, 1 a turn (p. 490); a mortal cannot spend
-#                 its Blood (per_turn 0), as only ghouls can.
+#                 its Blood (per_turn 0), as only ghouls can. `sized` in place of
+#                 `size` makes it go by the rating: "rating", "half_rating" or
+#                 "twice_rating". `resource = false` for none at all (a drone).
 #   specializations
 #                 what its discipline specializations may be: "any" for any
 #                 discipline or path in the Vampire rule set, or a list of names.
@@ -24,7 +26,9 @@
 #                 what the book calls those for this kind ("Hedge Magic").
 #   [[kinds.numina]]
 #                 numina of its own, not in the Vampire rule set, it can take as a
-#                 specialization: { name, page, levels = [what each dot does] }.
+#                 specialization: { name, page, levels = [what each dot does] }, and
+#                 `dots = "half_rating"` where it gives half the rating, rounded up
+#                 (Volume 2's True Faith), not the rating.
 #   [[kinds.powers]]
 #                 what every NPC of the kind has: `dots` of a discipline (a number,
 #                 or "rating" for its NPC rating), or a power or merit by `name`,
@@ -32,8 +36,23 @@
 #                 makes it come only at that rating or above. `note`: in our words.
 #   health_per_rating
 #                 health levels for each point of rating (1 if left out, p. 490).
-#   rating_max    the highest NPC rating it can have (5 if left out, p. 489).
+#   rating_max    the highest NPC rating it can have (5 if left out, p. 489). A
+#                 troupe playing Epic Stock NPCs takes a kind of 5 to 10 (Vol. 2
+#                 p. 315); `rating_min` the lowest (1 if left out).
 #   notes         its special rules, short and in our own words.
+#   book          the book its pages are in: left out for the core book, or
+#                 "Vol. 2".
+#   paths_max     the most discipline or path specializations it may take, if it
+#                 has a limit (its numina don't count).
+#   [[kinds.pools]]
+#                 counters of its own beside its resource, on its Play View:
+#                 { name, most, needs?, from_rating?, per_turn?, regains?, note?,
+#                 page? }. `most` is a number or an amount by rating, as `sized`;
+#                 `needs` the specializations, any one of which gives it.
+#
+# A kind with `variant = "vol2"`, after the kind with its key, is Volume 2's
+# rewrite of that kind (Vol. 2 pp. 316-325). A troupe plays the core book's
+# unless it chooses Volume 2's.
 
 # --- Vampires and ghouls (pp. 489–490) ---------------------------------------
 
@@ -140,6 +159,191 @@ notes = [
   "A US government agency with wide powers of surveillance.",
   "Psychic Numina are shown as specialisations in Auspex, Dominate and set Thaumaturgy paths, fuelled by focus.",
   "Uses its Thaumaturgy paths with the mind alone: no words or gestures.",
+]
+
+# --- Volume 2's hunters (Vol. 2 pp. 316-325) ---------------------------------
+#
+# Volume 2's hunters of faith and Arcanum "supersede the antagonist entry" of the
+# core book, and its Project Twilight adds to it. Each is a variant of the core
+# kind, for a troupe that chooses Volume 2's.
+
+[[kinds]]
+key = "hunter_inquisition"
+variant = "vol2"
+name = "Vampire Hunter: Faith"
+group = "hunter"
+nature = "mortal"
+page = 316
+to_page = 319
+specialization_label = "Theurgy"
+specializations = [
+  "Necromancy: Sepulchre Path",
+  "Valeren",
+  "Obeah",
+  "Presence",
+  "Auspex",
+  "Dominate",
+  "Thaumaturgy: Lure of Flames",
+]
+paths_max = 2
+resource = { name = "Mana", sized = "twice_rating", per_turn = 2, regains = "every morning" }
+notes = [
+  "Devout mortals of any faith, alone or in a group, who plan and spy rather than charge in (Vol. 2 p. 316).",
+  "A True Faith specialisation gives True Faith at half the NPC rating, rounded up, and as many True Faith traits: spent as Blood, back at the end of the night (p. 317).",
+  "Someone with True Faith cannot be Embraced: they die instead (p. 317).",
+  "Minor Miracles, one a night for each True Faith level, each for an hour; a True Faith trait pays any Blood or Gnosis cost (p. 317): In Bestia (Control the Savage Beast), Domine Exaltetur Manus Ignis (Burning Wrath), Praesidium ab Ignis (Flame's Bane, not infernal), Verum Percutiens (Bull's Eye), Terribilis Atque Ictu (Fearful Blow), Manu Dei (Razor Claws), Spatia Medicabilis Dextera Dei (Mother's Touch), Celeritate est Contra Naturam (Bullet Time), Ultima Forum (Final Strike), Lux Dei (Ursa's Light).",
+  "At rating 6 or more, one Major Miracle a night, for an hour (p. 318): Irae Dei, Praesidii Dei or Celeritatis Dei give Potence, Fortitude or Celerity up to its rating, 5 at most; Gratiae Dei gives Unicorn's Grace.",
+  "Theurgy, up to two paths, fuelled by Mana (pp. 318-319): Via Necromantiae (Sepulchre Path), Via Vindicta (Valeren), Via Praesidium (Obeah), Via Societas (Presence), Via Veritas (Auspex), Via Praeceptum (Dominate), Via Ignis (Lure of Flames). Valeren and Obeah open no third eye.",
+  "With True Faith 3 or more, it can bless a weapon with Strange Composition: Holy for 24 hours: aggravated damage to every supernatural, and no supernatural or awakened mortal can wield it (p. 319). Give it as an item that expires.",
+]
+
+[[kinds.numina]]
+name = "True Faith"
+page = 317
+dots = "half_rating"
+levels = [
+  "Wards off a vampire with a holy symbol: a Social challenge, rating × 2 (+5 with Intimidation) against the vampire's Social + Willpower; a loser flees for the scene.",
+  "Senses a vampire nearby when in quiet surroundings, without an action.",
+  "Immune to Dominate and Dementation.",
+  "Cannot be made a ghoul; immune to Presence and Obfuscate.",
+  "A vampire touched by them or hearing them pray makes a frenzy challenge at difficulty 30 or flees; one that cannot flee can only defend itself.",
+]
+
+[[kinds.pools]]
+name = "True Faith traits"
+most = "half_rating"
+needs = ["True Faith"]
+per_turn = 1
+regains = "at the end of the night"
+note = "Spent as Blood: one pays a miracle's Blood or Gnosis cost."
+page = 317
+
+[[kinds.pools]]
+name = "Minor Miracles"
+most = "half_rating"
+needs = ["True Faith"]
+regains = "each night"
+note = "One a night for each True Faith level, each for an hour."
+page = 317
+
+[[kinds.pools]]
+name = "Major Miracle"
+most = 1
+needs = ["True Faith"]
+from_rating = 6
+regains = "each night"
+note = "One a night, for an hour."
+page = 318
+
+[[kinds]]
+key = "hunter_arcanum"
+variant = "vol2"
+name = "Vampire Hunter: Arcanum"
+group = "hunter"
+nature = "mortal"
+page = 320
+to_page = 322
+specialization_label = "Psychic Numina or Hedge Magic"
+specializations = [
+  "Auspex",
+  "Dominate",
+  "Obfuscate",
+  "Thaumaturgy: Movement of the Mind",
+  "Thaumaturgy: Path of Technomancy",
+  "Thaumaturgy: Lure of Flames",
+  "Thaumaturgy: Path of Conjuring",
+  "Thaumaturgy: Path of Corruption",
+  "Thaumaturgy: Green Path",
+  "Thaumaturgy: Path of Neptune's Might",
+  "Thaumaturgy: Path of Caelestikinesis",
+  "Thaumaturgy: Path of Weather Mastery",
+  "Necromancy: Ash Path",
+  "Necromancy: Bone Path",
+  "Necromancy: Sepulchre Path",
+  "Necromancy: Path of Grief",
+]
+resource = { name = "Mana", sized = "twice_rating", per_turn = 2, regains = "every morning" }
+notes = [
+  "Secretive occult scholars, as likely to be researchers as hunters (Vol. 2 p. 320).",
+  "Psychic Numina: specialisations in Auspex, Dominate, Obfuscate, Movement of the Mind or Technomancy, fuelled by Focus (p. 320).",
+  "Hedge Magic: specialisations in set Thaumaturgy and Necromancy paths, fuelled by Mana (pp. 320-321).",
+  "Imbued Items, as many as its rating: 1 Mana to use one, spent after one use, and fading after a month unless 1 Mana renews it; renewing takes a night's study (p. 321). Give them as items that expire.",
+  "Only someone with Mana can use its items: taken from it, they do nothing (p. 321).",
+  "At rating 6 or more, one simulacrum: a construct Stock NPC that serves it as a Retainer (p. 322; the Arcanum simulacrum kind).",
+]
+
+[[kinds.pools]]
+name = "Focus"
+most = "twice_rating"
+needs = [
+  "Auspex",
+  "Dominate",
+  "Obfuscate",
+  "Thaumaturgy: Movement of the Mind",
+  "Thaumaturgy: Path of Technomancy",
+]
+per_turn = 2
+regains = "every morning"
+note = "For its Psychic Numina, as Mana is for Hedge Magic."
+page = 320
+
+[[kinds]]
+key = "hunter_twilight"
+variant = "vol2"
+name = "Vampire Hunter: Project Twilight"
+group = "hunter"
+nature = "mortal"
+page = 323
+to_page = 325
+notes = [
+  "Government operatives with national reach and the latest technology: when they're sent to a city, something has gone badly wrong (Vol. 2 p. 323).",
+  "Weapons that do aggravated damage to what it hunts: silver, stakes, flamethrowers (p. 323).",
+  "S.I.D. drones it controls by remote, each a Stock NPC of its own (the Project Twilight drone kind), acting as Retainers (p. 324).",
+  "At rating 6 or more, serums: 1 dose a month for each rating point. Injecting one is a simple action, for an hour: Iron Blood (Fortitude), Faeremones (Presence), Quicksilver (Celerity) or Riot Juice (Potence) up to its rating, 5 at most, with no Blood to spend; or Smarties, +3 to one Mental or Social skill. One serum at a time, 2 at rating 6 or more, 3 at rating 10 (p. 324).",
+  "An hour of withdrawal after a serum wears off, unless it takes another; serums do nothing for supernaturals, ghouls or kinfolk (p. 325).",
+  "No Psychic Numina: Volume 2 gives them to the Arcanum (p. 320).",
+]
+
+[[kinds.pools]]
+name = "Serum doses"
+most = "rating"
+from_rating = 6
+regains = "each month"
+note = "1 dose a month for each rating point; one serum at a time, 2 at rating 6 or more, 3 at rating 10."
+page = 324
+
+[[kinds]]
+key = "twilight_drone"
+name = "Project Twilight drone"
+group = "hunter"
+nature = "mortal"
+book = "Vol. 2"
+page = 324
+to_page = 325
+rating_min = 5
+rating_max = 5
+resource = false
+notes = [
+  "Always a rating-5 Stock NPC, flown by remote by its Project Twilight agent as a Retainer (Vol. 2 p. 324).",
+  "Goes inert after two weeks unless recharged at a Project Twilight base station.",
+  "Immune to Mental and Social powers that work on the living, such as Animalism, Dominate and Presence; a machine for Technomancy and other powers over machines.",
+  "Uses aerial combat maneuvers once a turn with no Willpower; can carry ranged weapons, and take Animal Retainer qualities for what it does (the sample WASP drone: Fleet, Stealthy, Intelligent).",
+  "Never made, captured or kept by player characters.",
+]
+
+[[kinds]]
+key = "arcanum_simulacrum"
+name = "Arcanum simulacrum"
+group = "hunter"
+nature = "mortal"
+book = "Vol. 2"
+page = 322
+resource = false
+notes = [
+  "A semi-sentient magical construct an Arcanist rated 6 or more makes and controls, serving as a Retainer (Vol. 2 p. 322).",
+  "Dormant until its Arcanist spends 1 Mana; its magic doesn't fade after a month.",
+  "Mind-controlling powers such as Dominate work on it; emotion-altering ones such as Presence do not.",
+  "May have a giant monster's size and Animal Retainer qualities (the sample B.I.R.D.: rating 4, Fleet, Intelligent).",
 ]
 
 # --- Other supernaturals (pp. 494–503) ---------------------------------------

@@ -12,11 +12,11 @@ import { GiveEquipment } from "../character/GiveEquipment";
 import { CharacterPicture } from "../character/Picture";
 import { TitlesCard } from "../character/StatusTitlesTab";
 import { ConditionsCard } from "../../components/Conditions";
-import { type NpcKind, groupedKinds, kindPages, resourceText } from "./npcKinds";
+import { type NpcKind, amountText, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { NpcAssignmentsCard } from "./NpcAssignments";
 import { rosterLevelCrumbs } from "./roster";
 import { useStaffing } from "./StaffActions";
-import { allowedPowers, expandPower, GROUP_MAX, INFERNAL_INVESTMENT } from "./stockNpcs";
+import { allowedPowers, attacksText, ELDER, expandPower, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
 
 type StockNpc = components["schemas"]["StockNpcOut"];
@@ -35,7 +35,12 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
   const path = { params: { path: { character_id: characterId } } };
   const character = useQuery({ queryKey: ["character", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}", path)) });
   const stock = useQuery({ queryKey: ["stock-npc", characterId], queryFn: () => unwrap(api.GET("/api/characters/{character_id}/npc/stock", path)) });
-  const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
+  // As the troupe plays them: Volume 2's hunters, and Epic ratings (#1382).
+  const kinds = useQuery({
+    queryKey: ["npc-kinds", troupeId],
+    queryFn: () => unwrap(api.GET("/api/npc-kinds", { params: { query: { troupe_id: troupeId } } })),
+    staleTime: Infinity,
+  });
   const catalogue = useCatalogue("vampire", troupeId);
   const back = <Breadcrumb crumbs={rosterLevelCrumbs(troupeId, troupeName, "npcs")} />;
   if (character.isPending || stock.isPending || kinds.isPending || catalogue.isPending) return <Loading />;
@@ -103,7 +108,7 @@ function Builder({
   useEffect(() => setNotes(stock.notes), [stock.notes]);
 
   // Each change goes to the server with the rest as it is saved.
-  const save = useAction(async (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string }>) => {
+  const save = useAction(async (changes: Partial<{ npc_kind: string; rating: number; count: number; specializations: Specialization[]; notes: string; size: StockSize }>) => {
     await unwrap(
       api.PUT("/api/characters/{character_id}/npc/stock", {
         ...path,
@@ -179,9 +184,9 @@ function Builder({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Rating" hint={`1 to ${kind.rating_max}`}>
+                <Field label="Rating" hint={kind.rating_min === kind.rating_max ? `Always ${kind.rating_max}` : `1 to ${kind.rating_max}`}>
                   <Select value={stock.rating} disabled={save.isPending} onChange={(e) => save.mutate({ rating: Number(e.target.value) })}>
-                    {Array.from({ length: kind.rating_max }, (_, i) => i + 1).map((r) => (
+                    {ratings(kind, stock.rating).map((r) => (
                       <option key={r} value={r}>
                         {r}
                       </option>
@@ -193,6 +198,16 @@ function Builder({
                     {Array.from({ length: GROUP_MAX }, (_, i) => i + 1).map((n) => (
                       <option key={n} value={n}>
                         {n}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Size" hint="A giant monster takes more Physical attacks a round (Issue 1 p. 113).">
+                  <Select value={stock.stats.size?.key ?? ""} disabled={save.isPending} onChange={(e) => save.mutate({ size: e.target.value as StockSize })}>
+                    <option value="">Human-sized (2 attacks a round)</option>
+                    {SIZES.map((z) => (
+                      <option key={z.key} value={z.key}>
+                        {z.name}: {z.like} ({z.attacks === null ? "any number" : z.attacks})
                       </option>
                     ))}
                   </Select>
@@ -246,7 +261,10 @@ function Builder({
                 <div className="flex-1">
                   <Field
                     label="Add a specialisation"
-                    hint={kind.specialization_label ? `${kind.specialization_label}: a skill, or one of the kind's list.` : "A skill, or a power from the kind's list."}
+                    hint={
+                      (kind.specialization_label ? `${kind.specialization_label}: a skill, or one of the kind's list.` : "A skill, or a power from the kind's list.") +
+                      (kind.paths_max ? ` ${kind.paths_max} from the list at most.` : "")
+                    }
                   >
                     <Select value={pick} onChange={(e) => setPick(e.target.value)}>
                       <option value="">Choose…</option>
@@ -264,6 +282,11 @@ function Builder({
                               {n}
                             </option>
                           ))}
+                        </optgroup>
+                      )}
+                      {kind.elder && (
+                        <optgroup label="Epic (Issue 1 p. 113)">
+                          <option value={`power:${ELDER}`}>{ELDER}: 3 to 5 more rating, and its disciplines' elder powers</option>
                         </optgroup>
                       )}
                       <optgroup label="Infernal (V20 LARP SRD)">
@@ -457,11 +480,30 @@ export function StatBlock({ stock }: { stock: StockNpc }) {
           </li>
         ))}
         <li>{resourceText(s.resource)}</li>
+        {s.pools.map((p) => (
+          <li key={p.key}>
+            {p.name} {p.most}
+            {p.regains && `, back ${p.regains}`}
+          </li>
+        ))}
         <li>{s.health} health</li>
-        <li className="text-mist">No Willpower: no retests unless it overbids</li>
+        {s.willpower > 0 ? <li>Willpower {s.willpower}, to retest with (Epic, Vol. 2 p. 315)</li> : <li className="text-mist">No Willpower: no retests unless it overbids</li>}
+        <li className={s.size ? "" : "text-mist"}>
+          {s.size && `${s.size.name}, the size of ${s.size.like}: `}
+          {attacksText(s.attacks)}
+        </li>
       </ul>
     </Card>
   );
+}
+
+type StockSize = "" | "alpha" | "beta" | "delta" | "omega";
+
+/** The ratings its kind has here, and the one it has now if that is past them (a troupe that stopped playing Epic Stock NPCs). */
+function ratings(kind: NpcKind, now: number): number[] {
+  const from = kind.rating_min ?? 1;
+  const found = Array.from({ length: kind.rating_max - from + 1 }, (_, i) => i + from);
+  return found.includes(now) ? found : [...found, now].sort((a, b) => a - b);
 }
 
 /** The kind's rules, short, with where the book has them. */
@@ -482,6 +524,15 @@ export function RulesCard({ kind }: { kind: NpcKind }) {
           <li key={p.name}>
             {p.name}
             {p.note && `: ${p.note}`}
+          </li>
+        ))}
+        {(kind.pools ?? []).map((p) => (
+          <li key={p.name}>
+            {p.name}: {amountText(p.most)}
+            {p.from_rating ? ` from rating ${p.from_rating}` : ""}
+            {p.needs.length > 0 && `, with ${p.needs.length === 1 ? p.needs[0] : "one of its list"}`}
+            {p.note && `. ${p.note}`}
+            {p.page && ` (p. ${p.page})`}
           </li>
         ))}
       </ul>

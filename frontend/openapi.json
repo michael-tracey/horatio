@@ -4935,7 +4935,7 @@
       },
       "BackupStock": {
         "additionalProperties": false,
-        "description": "What a Stock NPC has in place of a sheet: its rating and specializations, and\nhow many it stands for (issue #1056).",
+        "description": "What a Stock NPC has in place of a sheet: its rating and specializations, how\nmany it stands for (issue #1056), and a giant monster's size (#1382).",
         "properties": {
           "count": {
             "default": 1,
@@ -4949,6 +4949,23 @@
             "minimum": 1.0,
             "title": "Rating",
             "type": "integer"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alpha",
+                  "beta",
+                  "delta",
+                  "omega"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
           },
           "specializations": {
             "default": [],
@@ -30765,6 +30782,20 @@
       },
       "ImportIn": {
         "properties": {
+          "selected_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Ids"
+          },
           "without_backup": {
             "default": false,
             "title": "Without Backup",
@@ -33324,6 +33355,91 @@
           "counted"
         ],
         "title": "KindOut",
+        "type": "object"
+      },
+      "KindPoolOut": {
+        "description": "A counter of a kind's own beside its resource (#1382).",
+        "properties": {
+          "from_rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Rating"
+          },
+          "most": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rating",
+                  "half_rating",
+                  "twice_rating"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Most"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "per_turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Turn"
+          },
+          "regains": {
+            "title": "Regains",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "most",
+          "needs",
+          "from_rating",
+          "per_turn",
+          "regains",
+          "note",
+          "page"
+        ],
+        "title": "KindPoolOut",
         "type": "object"
       },
       "KnownBondOut": {
@@ -40268,13 +40384,28 @@
             "title": "Any Discipline",
             "type": "boolean"
           },
+          "book": {
+            "default": "",
+            "title": "Book",
+            "type": "string"
+          },
           "custom": {
             "title": "Custom",
+            "type": "boolean"
+          },
+          "elder": {
+            "default": false,
+            "title": "Elder",
             "type": "boolean"
           },
           "group": {
             "title": "Group",
             "type": "string"
+          },
+          "has_vol2": {
+            "default": false,
+            "title": "Has Vol2",
+            "type": "boolean"
           },
           "health_per_rating": {
             "title": "Health Per Rating",
@@ -40318,6 +40449,25 @@
           "panels": {
             "$ref": "#/components/schemas/PanelsOut"
           },
+          "paths_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paths Max"
+          },
+          "pools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KindPoolOut"
+            },
+            "title": "Pools",
+            "type": "array"
+          },
           "powers": {
             "items": {
               "$ref": "#/components/schemas/BuiltInPowerOut"
@@ -40327,6 +40477,11 @@
           },
           "rating_max": {
             "title": "Rating Max",
+            "type": "integer"
+          },
+          "rating_min": {
+            "default": 1,
+            "title": "Rating Min",
             "type": "integer"
           },
           "resource": {
@@ -40353,6 +40508,16 @@
               }
             ],
             "title": "To Page"
+          },
+          "vol2": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VariantOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -41111,6 +41276,15 @@
       },
       "NuminaOut": {
         "properties": {
+          "dots": {
+            "default": "rating",
+            "enum": [
+              "rating",
+              "half_rating"
+            ],
+            "title": "Dots",
+            "type": "string"
+          },
           "levels": {
             "items": {
               "type": "string"
@@ -52917,6 +53091,25 @@
           "size": {
             "title": "Size",
             "type": "integer"
+          },
+          "sized": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rating",
+                  "half_rating",
+                  "twice_rating"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sized"
           }
         },
         "required": [
@@ -59841,6 +60034,18 @@
       "StatBlockOut": {
         "description": "What the book prints for a Stock NPC (MET: VTM p. 490).",
         "properties": {
+          "attacks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 2,
+            "title": "Attacks"
+          },
           "built_in": {
             "items": {
               "$ref": "#/components/schemas/BuiltInPowerOut"
@@ -59855,6 +60060,14 @@
           "pool": {
             "title": "Pool",
             "type": "integer"
+          },
+          "pools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StockPoolOut"
+            },
+            "title": "Pools",
+            "type": "array"
           },
           "powers": {
             "items": {
@@ -59880,6 +60093,16 @@
             },
             "title": "Rules",
             "type": "array"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StockSizeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "skill_pools": {
             "items": {
@@ -60767,6 +60990,27 @@
             "title": "Rating",
             "type": "integer"
           },
+          "size": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alpha",
+                  "beta",
+                  "delta",
+                  "omega"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
           "specializations": {
             "default": [],
             "items": {
@@ -60818,6 +61062,28 @@
           "blood"
         ],
         "title": "StockMemberOut",
+        "type": "object"
+      },
+      "StockNpcOptionsIn": {
+        "properties": {
+          "epic": {
+            "title": "Epic",
+            "type": "boolean"
+          },
+          "vol2_kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Vol2 Kinds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "epic"
+        ],
+        "title": "StockNpcOptionsIn",
         "type": "object"
       },
       "StockNpcOut": {
@@ -60946,6 +61212,106 @@
           "rating"
         ],
         "title": "StockPin",
+        "type": "object"
+      },
+      "StockPoolOut": {
+        "description": "A kind's counter as a Stock NPC has it: kept on its Play View as `key`.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "most": {
+            "title": "Most",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "per_turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Turn"
+          },
+          "regains": {
+            "title": "Regains",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "most",
+          "per_turn",
+          "regains",
+          "note",
+          "page"
+        ],
+        "title": "StockPoolOut",
+        "type": "object"
+      },
+      "StockSizeOut": {
+        "description": "A giant monster's size (Issue 1 p. 113).",
+        "properties": {
+          "attacks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attacks"
+          },
+          "key": {
+            "enum": [
+              "alpha",
+              "beta",
+              "delta",
+              "omega"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "like": {
+            "title": "Like",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "like",
+          "attacks"
+        ],
+        "title": "StockSizeOut",
         "type": "object"
       },
       "StoryBibleLocaleOut": {
@@ -66172,6 +66538,11 @@
             "title": "Status By",
             "type": "string"
           },
+          "stock_epic": {
+            "default": false,
+            "title": "Stock Epic",
+            "type": "boolean"
+          },
           "time_zone": {
             "title": "Time Zone",
             "type": "string"
@@ -66194,6 +66565,14 @@
           "titles_by": {
             "title": "Titles By",
             "type": "string"
+          },
+          "vol2_npc_kinds": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Vol2 Npc Kinds",
+            "type": "array"
           },
           "whos_who": {
             "title": "Whos Who",
@@ -67380,6 +67759,37 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VariantOut": {
+        "description": "Volume 2's rewrite of a kind (#1382): what it is called there, and its pages.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "to_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Page"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "to_page"
+        ],
+        "title": "VariantOut",
         "type": "object"
       },
       "VariantQuality": {
@@ -92846,8 +93256,27 @@
     },
     "/api/npc-kinds": {
       "get": {
-        "description": "Every kind an NPC can be, from the rules data (MET: VTM pp. 489\u2013505).",
+        "description": "Every kind an NPC can be, from the rules data (MET: VTM pp. 489\u2013505), as the core\nbook has them; or, for a troupe's staff, as the troupe plays them: Volume 2's\nhunters where it chooses them, and to rating 10 with Epic Stock NPCs (#1382).",
         "operationId": "list_npc_kinds_api_npc_kinds_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "troupe_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Troupe Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -92862,6 +93291,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Npc Kinds",
@@ -117209,6 +117648,60 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/stock-npcs": {
+      "put": {
+        "description": "Switch Epic Stock NPCs on or off, and choose the NPC kinds played by Volume 2.\nNPCs already rated above what the troupe now allows keep their ratings.",
+        "operationId": "set_stock_npc_options_api_troupes__troupe_id__stock_npcs_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockNpcOptionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TroupeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Stock Npc Options",
+        "tags": [
+          "house rules"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/story-bible": {
       "get": {
         "description": "The troupe's story bible: its chronicle, NPCs and locations as Horatio holds\nthem, and staff's own notes. For its running staff only.",
@@ -120179,7 +120672,7 @@
     },
     "/api/yorick-imports/{troupe_id}/import": {
       "post": {
-        "description": "Import the page for real: a backup first, then every character in one go.",
+        "description": "Import the selected characters, or every character when none are selected.",
         "operationId": "run_import_api_yorick_imports__troupe_id__import_post",
         "parameters": [
           {

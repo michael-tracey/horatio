@@ -20,7 +20,12 @@ const NEW_CUSTOM: Custom = { name: "", nature: "supernatural", resource: { name:
 export function NewNpc({ troupeId }: { troupeId: string }) {
   const navigate = useNavigate();
   const path = { params: { path: { troupe_id: troupeId } } };
-  const kinds = useQuery({ queryKey: ["npc-kinds"], queryFn: () => unwrap(api.GET("/api/npc-kinds")), staleTime: Infinity });
+  // As the troupe plays them: Volume 2's hunters, and Epic ratings (#1382).
+  const kinds = useQuery({
+    queryKey: ["npc-kinds", troupeId],
+    queryFn: () => unwrap(api.GET("/api/npc-kinds", { params: { query: { troupe_id: troupeId } } })),
+    staleTime: Infinity,
+  });
   const [name, setName] = useState("");
   const [kindKey, setKindKey] = useState("vampire");
   const [form, setForm] = useState<NpcForm>("sheeted");
@@ -60,9 +65,9 @@ export function NewNpc({ troupeId }: { troupeId: string }) {
           value={kindKey}
           onChange={(e) => {
             setKindKey(e.target.value);
-            // A rating above the new kind's highest comes down to it.
-            const max = kinds.data?.find((k) => k.key === e.target.value)?.rating_max;
-            if (max) setRating((r) => Math.min(r, max));
+            // A rating outside the new kind's comes in to it: a drone is always 5.
+            const next = kinds.data?.find((k) => k.key === e.target.value);
+            if (next) setRating((r) => Math.max(next.rating_min ?? 1, Math.min(r, next.rating_max)));
           }}
         >
           {groupedKinds(kinds.data ?? []).map((g) => (
@@ -89,9 +94,9 @@ export function NewNpc({ troupeId }: { troupeId: string }) {
       </div>
       {form === "stock" && (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Rating" hint={`1 to ${kind?.rating_max ?? 5}: its test pool is twice this (p. 489).`}>
+          <Field label="Rating" hint={`${kind?.rating_min ?? 1} to ${kind?.rating_max ?? 5}: its test pool is twice this (p. 489).`}>
             <Select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-              {upTo(1, kind?.rating_max ?? 5).map((r) => (
+              {upTo(kind?.rating_min ?? 1, kind?.rating_max ?? 5).map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>

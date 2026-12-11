@@ -39,9 +39,8 @@ import zipfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from io import BytesIO
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, BinaryIO
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -69,6 +68,11 @@ KEPT_FOR = timedelta(days=30)
 # The upload, and what a zip may unpack to.
 MAX_UPLOAD = 50 * 1024 * 1024
 MAX_UNPACKED = 200 * 1024 * 1024
+# How much of an upload is read at a time.
+CHUNK = 1024 * 1024
+# How long what an upload left behind, when the server stopped in the middle of it, is
+# kept before the troupe's next upload removes it: longer than any upload takes.
+LEFT_FOR = timedelta(hours=1)
 PAGE_SUFFIXES = (".html", ".htm")
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".gif", ".webp")
 # The table's parts a name can be given in, from the custodian's Match to...
@@ -127,11 +131,11 @@ def safe_parts(name: str) -> tuple[str, ...] | None:
     return path.parts
 
 
-def unpack(data: bytes, into: Path) -> str:
+def unpack(zipped: Path, into: Path) -> str:
     """Unpack a zip of the saved page into `into`: its one `.html` and the images
     beside it, nothing else. The page's path inside it."""
     try:
-        archive = zipfile.ZipFile(BytesIO(data))
+        archive = zipfile.ZipFile(zipped)
     except zipfile.BadZipFile as error:
         raise CannotUpload("That zip can't be opened.") from error
     with archive:
@@ -163,37 +167,73 @@ def unpack(data: bytes, into: Path) -> str:
         return "/".join(found[0])
 
 
+def receive(upload: BinaryIO, to: Path) -> None:
+    """Copy the upload into the file `to` a piece at a time, at most `MAX_UPLOAD`: never
+    the whole of it in memory (#1406)."""
+    size = 0
+    with to.open("wb") as out:
+        while chunk := upload.read(CHUNK):
+            size += len(chunk)
+            if size > MAX_UPLOAD:
+                raise CannotUpload("That file is over 50 MB.")
+            out.write(chunk)
+
+
+def sweep(troupe_id: uuid.UUID) -> None:
+    """Remove what an upload of the troupe's left behind when the server stopped in the
+    middle of it: it may hold players' names and emails."""
+    kept = root()
+    if kept is None or not kept.is_dir():
+        return
+    cutoff = datetime.now(UTC).timestamp() - LEFT_FOR.total_seconds()
+    for left in kept.glob(f"{troupe_id}.*"):
+        try:
+            if left.stat().st_mtime >= cutoff:
+                continue
+            if left.is_dir():
+                shutil.rmtree(left, ignore_errors=True)
+            else:
+                left.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
 def save_page(
     troupe_id: uuid.UUID,
     filename: str,
-    data: bytes,
-    check_bundle: Callable[[yorick_bundle.Bundle], str | None] | None = None,
+    upload: BinaryIO,
+    check_bundle: Callable[[Mapping[str, Any]], str | None] | None = None,
 ) -> Page:
     """Keep the upload as the troupe's page, replacing any before, once it reads as
     Yorick's Print Characters page, or as a bundle from Yorick's database that
-    `check_bundle` doesn't refuse (it says why)."""
+    `check_bundle` doesn't refuse (given its manifest, it says why)."""
     folder = page_folder(troupe_id)
     if folder is None:
         raise CannotUpload("Uploads are not set up here.")
-    if len(data) > MAX_UPLOAD:
-        raise CannotUpload("That file is over 50 MB.")
     suffix = PurePosixPath(filename).suffix.lower()
     folder.parent.mkdir(parents=True, exist_ok=True)
+    sweep(troupe_id)
     new = folder.parent / f"{troupe_id}.{uuid.uuid4()}.new"
+    received = new.with_suffix(".upload")
     new.mkdir()
     try:
-        if (suffix == ".zip" or data[:4] == b"PK\x03\x04") and yorick_bundle.is_bundle(data):
-            page = save_bundle(data, new, check_bundle)
+        receive(upload, received)
+        with received.open("rb") as start:
+            zipped = suffix == ".zip" or start.read(4) == b"PK\x03\x04"
+        if zipped and yorick_bundle.is_bundle(received):
+            page = save_bundle(received, new, check_bundle)
+            received.unlink()
             shutil.rmtree(folder, ignore_errors=True)
             new.rename(folder)
             return page
-        if suffix == ".zip" or data[:4] == b"PK\x03\x04":
-            name = unpack(data, new)
+        if zipped:
+            name = unpack(received, new)
+            received.unlink()
         elif suffix in PAGE_SUFFIXES:
             name = PurePosixPath(filename).name
             if safe_parts(name) is None:
                 raise CannotUpload("That file's name can't be used.")
-            (new / name).write_bytes(data)
+            received.rename(new / name)
         else:
             raise CannotUpload(
                 "Upload the page saved from Yorick: a zip of the .html and its _files folder,"
@@ -210,24 +250,25 @@ def save_page(
         new.rename(folder)
     except BaseException:
         shutil.rmtree(new, ignore_errors=True)
+        received.unlink(missing_ok=True)
         raise
     return Page(name, len(printed), portraits)
 
 
 def save_bundle(
-    data: bytes, into: Path, check: Callable[[yorick_bundle.Bundle], str | None] | None
+    zipped: Path, into: Path, check: Callable[[Mapping[str, Any]], str | None] | None
 ) -> Page:
-    """Unpack a bundle from Yorick's database into `into`, once it reads."""
+    """Unpack a bundle from Yorick's database into `into`, once it reads. Only looked
+    over here, a row at a time: the dry run reads it in full."""
     try:
-        name = yorick_bundle.unpack(data, into, safe_parts, MAX_UNPACKED)
-        bundle = yorick_bundle.read_bundle(into / name)
+        name = yorick_bundle.unpack(zipped, into, safe_parts, MAX_UNPACKED)
+        outline = yorick_bundle.look_over(into / name)
     except yorick_bundle.CannotRead as error:
         raise CannotUpload(str(error)) from error
-    why = check(bundle) if check is not None else None
+    why = check(outline.manifest) if check is not None else None
     if why is not None:
         raise CannotUpload(why)
-    portraits = sum(1 for c in bundle.vampires if c.printed.portrait)
-    return Page(name, len(bundle.vampires), portraits, "bundle")
+    return Page(name, outline.vampires, outline.portraits, "bundle")
 
 
 def delete_page(record: YorickImport) -> None:
@@ -408,7 +449,14 @@ def check_stopped(record: YorickImport) -> bool:
 
 
 def start(
-    db: Session, user: User, troupe: Troupe, record: YorickImport, kind: str, *, backup: bool = True
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    record: YorickImport,
+    kind: str,
+    *,
+    backup: bool = True,
+    selected_ids: list[str] | None = None,
 ) -> None:
     """Start a dry run or the import of the troupe's page in the background."""
     with _lock:
@@ -424,14 +472,21 @@ def start(
             _running.pop(troupe.id, None)
         raise
     troupe_id, user_id = troupe.id, user.id
-    launch(lambda: run_job(troupe_id, user_id, kind, backup=backup))
+    launch(lambda: run_job(troupe_id, user_id, kind, backup=backup, selected_ids=selected_ids))
 
 
-def run_job(troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool) -> None:
+def run_job(
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    *,
+    backup: bool,
+    selected_ids: list[str] | None = None,
+) -> None:
     try:
         with open_session() as db:
             try:
-                run(db, troupe_id, user_id, kind, backup=backup)
+                run(db, troupe_id, user_id, kind, backup=backup, selected_ids=selected_ids)
             except Exception as error:
                 log.exception("Yorick import for troupe %s", troupe_id)
                 db.rollback()
@@ -446,20 +501,55 @@ def run_job(troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool
             _running.pop(troupe_id, None)
 
 
-def run(db: Session, troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, backup: bool) -> None:
+def run(
+    db: Session,
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    *,
+    backup: bool,
+    selected_ids: list[str] | None = None,
+) -> None:
+    record = db.scalars(select(YorickImport).where(YorickImport.troupe_id == troupe_id)).one()
+    path = page_path(record)
+    if path is None:
+        raise RuntimeError("The page has gone; upload it again.")
+    if record.source != "bundle":
+        run_on(db, troupe_id, user_id, kind, path, None, backup=backup, selected_ids=selected_ids)
+        return
+    # Its rows on disk while it is read, never all in memory (#1406).
+    with yorick_bundle.open_bundle(path) as bundle:
+        run_on(db, troupe_id, user_id, kind, path, bundle, backup=backup, selected_ids=selected_ids)
+
+
+def run_on(
+    db: Session,
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    kind: str,
+    path: Path,
+    bundle: yorick_bundle.Bundle | None,
+    *,
+    backup: bool,
+    selected_ids: list[str] | None = None,
+) -> None:
     record = db.scalars(select(YorickImport).where(YorickImport.troupe_id == troupe_id)).one()
     troupe = db.get_one(Troupe, troupe_id)
     user = db.get_one(User, user_id)
     dry_run = kind == "dry_run"
-    path = page_path(record)
-    if path is None:
-        raise RuntimeError("The page has gone; upload it again.")
-    bundle = yorick_bundle.read_bundle(path) if record.source == "bundle" else None
     if bundle is not None:
-        why = import_yorick_bundle.troupe_refusal(db, troupe, bundle)
+        why = import_yorick_bundle.troupe_refusal(db, troupe, bundle.manifest)
         if why is not None:
             raise RuntimeError(why)
-    printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
+    all_printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
+    selected = set(selected_ids) if selected_ids is not None else None
+    printed = [c for c in all_printed if selected is None or c.legacy_id in selected]
+    pending = {
+        c["printed"]["legacy_id"]
+        for c in (record.report or {}).get("characters", [])
+        if c["outcome"] in {"made", "overwritten", "undecided", "failed"}
+    }
+    complete = selected is None or pending <= selected
     table = table_for(record)
     by_hand = list(record.by_hand or [])
     made_backup: str | None = None
@@ -520,13 +610,14 @@ def run(db: Session, troupe_id: uuid.UUID, user_id: uuid.UUID, kind: str, *, bac
             # Imported: the page goes, its report stays a while. In the same commit as
             # the report and the end of the job, so nobody ever sees the job done with
             # the page still there: the import page stops asking once the job ends (#841).
-            record.page_name = record.page_at = record.page_by = None
+            if complete:
+                record.page_name = record.page_at = record.page_by = None
         db.commit()
     except BaseException:
         db.rollback()
         importer.undo_pictures()
         raise
-    if not dry_run and not failed:
+    if not dry_run and not failed and complete:
         # The file itself only once the record no longer names it.
         folder = page_folder(troupe_id)
         if folder is not None:

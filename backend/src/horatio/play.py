@@ -787,6 +787,8 @@ def known_tracker(tracker: str) -> bool:
         or tracker.startswith(("trait:", "counter:", RETAINER))
         or (tracker.startswith(ALLY) and "#" in tracker)
         or (tracker.startswith(MEMBER) and "/" in tracker)
+        # A Stock NPC's kind's pools (#1382): "pool:Minor Miracles".
+        or (tracker.startswith(npcs.POOL) and len(tracker) > len(npcs.POOL))
         or (tracker.startswith(reference.CHARGE) and len(tracker) > len(reference.CHARGE))
         or (tracker.startswith(SWITCH) and len(tracker) > len(SWITCH))
         or (tracker.startswith(PICK) and "/" in tracker)
@@ -1298,22 +1300,36 @@ def lent_teaching(db: Session, character: Character, game: PlayGame | None) -> i
 def stock_limits(db: Session, character: Character) -> Limits:
     """A Stock NPC's trackers, from its stat block (MET: VTM p. 490): its kind's
     resource, full at each game and spent as the kind says, and its health levels
-    (twice its rating for a werewolf or a Blood Brother); for a group, each member's."""
+    (twice its rating for a werewolf or a Blood Brother); for a group, each member's.
+    An Epic one has Willpower too, and one of a kind with pools of its own (True
+    Faith traits, miracles a night) has each, full as a game starts (#1382): a single
+    one, as a group's members share its stat block but not these."""
     row, block = npcs.stat_block(db, character)
     resource = block.resource
     group = row.count > 1
+    trackers = STOCK_TRACKERS | ({"willpower"} if block.willpower else set())
     return Limits(
         generation=0,
         blood=resource.size,
         blood_per_turn=resource.per_turn,
         starting_blood=resource.size,
-        willpower=0,
+        willpower=0 if group else block.willpower,
         health=((STOCK_HEALTH, block.health),),
         morality=0,
         morality_name=None,
-        blood_name=resource.name,
+        # A kind with nothing to spend (a drone) has a pool of 0, which the Play View leaves out.
+        blood_name=resource.name or "Blood",
+        expendables=()
+        if group
+        else tuple(
+            Expendable(
+                key=npcs.pool_key(p.name), name=p.name, detail="", group="Stock", uses=p.most
+            )
+            for p in block.pools
+            if p.most > 0
+        ),
         # A group's members each have their own (issue #1056), and it none of its own.
-        trackers=frozenset() if group else STOCK_TRACKERS,
+        trackers=frozenset() if group else frozenset(trackers),
         members=row.count if group else 0,
     )
 

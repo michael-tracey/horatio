@@ -56,7 +56,7 @@ describe("a Stock NPC's powers on its Scene card", () => {
   });
 
   it("lists a numina's levels from its kind, and a single power with its note", () => {
-    const faith = [{ name: "True Faith", page: 491, levels: ["Wards off vampires.", "Senses a vampire.", "Immune to Dominate."] }];
+    const faith = [{ name: "True Faith", page: 491, levels: ["Wards off vampires.", "Senses a vampire.", "Immune to Dominate."], dots: "rating" as const }];
     shown(stock({ powers: [{ name: "True Faith", dots: 2 }], built_in: [{ name: "Feral Claws", dots: null, discipline: "Protean", category: null, from_rating: null, note: "Aggravated claws" }] }, faith));
     const numina = screen.getByRole("listitem", { name: "True Faith" });
     expect(within(numina).getByText(/Senses a vampire/)).toBeTruthy();

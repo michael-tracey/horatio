@@ -23,7 +23,8 @@ A dry run does all of this but give the characters, and says what it would do.
 
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session
 from horatio import audit, npc_gifts
 from horatio.import_yorick_print import Result, plural
 from horatio.models import AuditEvent, Character, Troupe, User
-from horatio.yorick_bundle import Bundle, BundleCharacter, Owner, kinds
+from horatio.yorick_bundle import Bundle, BundleCharacter, History, Owner, kinds, troupe_id_of
 
 XP_HISTORY = "npc.yorick_xp"
 CHANGE_LOG = "npc.yorick_change"
@@ -40,15 +41,17 @@ CARRIED_REASON = "unspent in Yorick"
 DONE = ("made", "updated", "overwritten")
 
 
-def troupe_refusal(db: Session, troupe: Troupe, bundle: Bundle) -> str | None:
-    """Why the bundle can't be imported into this troupe, or None if it can."""
-    if troupe.legacy_id is not None and troupe.legacy_id != bundle.troupe_id:
+def troupe_refusal(db: Session, troupe: Troupe, manifest: Mapping[str, Any]) -> str | None:
+    """Why the bundle with this manifest can't be imported into this troupe, or None if
+    it can."""
+    troupe_id = troupe_id_of(manifest)
+    if troupe.legacy_id is not None and troupe.legacy_id != troupe_id:
         return (
-            f"This bundle is of another troupe in Yorick ({bundle.manifest['troupe'].get('name')})"
+            f"This bundle is of another troupe in Yorick ({manifest['troupe'].get('name')})"
             f" than the one {troupe.name} was brought across from."
         )
     other = db.scalar(
-        select(Troupe.name).where(Troupe.legacy_id == bundle.troupe_id, Troupe.id != troupe.id)
+        select(Troupe.name).where(Troupe.legacy_id == troupe_id, Troupe.id != troupe.id)
     )
     if other is not None:
         return f"{other} here was brought across from that troupe in Yorick already."
@@ -66,7 +69,7 @@ def accounts(db: Session, people: Sequence[Owner]) -> dict[str, User]:
     return {u.email.casefold(): u for u in found}
 
 
-def keep_history(db: Session, npc: Character, character: BundleCharacter) -> int:
+def keep_history(db: Session, npc: Character, history: History) -> int:
     """Its XP history and change log from Yorick in its log, the lines not kept before.
     How many lines it added."""
     kept = set(
@@ -77,7 +80,7 @@ def keep_history(db: Session, npc: Character, character: BundleCharacter) -> int
         )
     )
     added = 0
-    for notation in character.notations:
+    for notation in history.notations:
         if notation.object_id not in kept:
             audit.record(
                 db,
@@ -89,7 +92,7 @@ def keep_history(db: Session, npc: Character, character: BundleCharacter) -> int
                 text=notation.text,
             )
             added += 1
-    for change in character.changes:
+    for change in history.changes:
         if change.object_id not in kept:
             audit.record(
                 db,
@@ -104,15 +107,15 @@ def keep_history(db: Session, npc: Character, character: BundleCharacter) -> int
     return added
 
 
-def xp_notes(character: BundleCharacter) -> list[str]:
+def xp_notes(character: BundleCharacter, history: History) -> list[str]:
     earned, spent = character.earned, character.spent
     if earned is None or spent is None:
         return ["Yorick's XP: the bundle doesn't say what it earned and spent."]
     notes = [f"Yorick's XP: {earned} earned, {spent} spent, {earned - spent} unspent."]
-    if character.notations:
+    if history.notations:
         summed = (
-            sum(n.earned for n in character.notations),
-            sum(n.spent for n in character.notations),
+            sum(n.earned for n in history.notations),
+            sum(n.spent for n in history.notations),
         )
         if summed != (earned, spent):
             notes.append(
@@ -140,10 +143,12 @@ def finish(
     players = accounts(db, [c.owner for c in bundle.vampires if c.owner is not None])
     for result in results:
         character = by_id[result.printed.legacy_id]
+        # Read now, a character at a time: the bundle's history is most of it (#1406).
+        history = bundle.history(character)
         owner = character.owner
         result.player_email = owner.email if owner else None
-        result.notes += xp_notes(character)
-        waiting = sum(c.approved is False for c in character.changes)
+        result.notes += xp_notes(character, history)
+        waiting = sum(c.approved is False for c in history.changes)
         if waiting:
             result.notes.append(
                 f"{plural(waiting, 'change')} waiting for approval in Yorick: put"
@@ -152,7 +157,7 @@ def finish(
         if result.outcome not in DONE or result.character_id is None:
             continue
         npc = db.get_one(Character, uuid.UUID(result.character_id))
-        added = keep_history(db, npc, character)
+        added = keep_history(db, npc, history)
         if added:
             result.notes.append(
                 f"{plural(added, 'line')} of Yorick's history {'to be ' if dry_run else ''}kept in"
