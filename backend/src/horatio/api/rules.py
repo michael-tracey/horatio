@@ -138,6 +138,12 @@ class TraitOut(Lean):
     # A skill bought once per field, such as Performance: Singing (p. 92): one
     # the catalogue says needs a specialisation.
     needs_field: bool = False
+    # A merit or flaw whose effect turns on a particular, named in its detail when it is
+    # taken (issue #1412): what to ask ("Intolerant of whom?") and an example of an
+    # answer. One with `choices` picks from those instead.
+    needs_detail: bool = False
+    detail_asks: str | None = None
+    detail_example: str | None = None
     # A trait bought once for each of several, each named in its detail with its
     # own dots (Retainers, Alternate Identity, pp. 98-99, 104): what one is called.
     instance: str | None = None
@@ -287,6 +293,10 @@ def catalogue_of(
                 requirement=t.properties.get("requirement"),
                 needs_field=t.category == "skills"
                 and bool(t.properties.get("requires_specialization")),
+                needs_detail=t.category in ("merits", "flaws")
+                and bool(t.properties.get("requires_specialization")),
+                detail_asks=t.properties.get("detail_asks"),
+                detail_example=t.properties.get("detail_example"),
                 instance=t.properties.get("instance"),
                 house=house_out(rules.house_trait(t.category, t.name)),
                 written_rules=[

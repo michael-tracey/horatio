@@ -93,13 +93,25 @@ def test_the_specialisation_flag_is_its_own_property() -> None:
         if category in ("merits", "flaws") and trait.properties.get("requires_specialization")
     }
     assert flagged == {
+        "Acute Sense",
+        "Adaptive",
+        "Become the Slasher",
+        "Cursed",
         "Derangement",
         "Eerie Presence",
+        "Gangrel: Species Speech",
+        "Intolerance",
         "Keeper of a Sacred Text",
         "Made",
+        "Nagaraja: Offal Appetite",
         "Necromantic Prowess",
         "Necromantic Training",
+        "Pied Piper",
+        "Power Object",
+        "Prey Exclusion",
+        "Spellslinger",
         "Thaumaturgic Training",
+        "The Friendly Folk",
     }
 
 
