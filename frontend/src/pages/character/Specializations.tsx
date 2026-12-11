@@ -257,7 +257,7 @@ export function SetField({
     return (
       <div className="-mt-0.5 mb-1 ml-3 flex flex-wrap items-center gap-1.5 border-l border-blood/60 pl-3 text-xs">
         <span className="text-blood-bright">
-          {detailNeeded(trait.name)}. {asks.detail_asks}
+          {detailNeeded(trait.name)}.{asks.detail_asks && ` ${asks.detail_asks}`}
         </span>
         {asks.choices ? (
           <ChoiceSelect label={`${trait.name} detail`} className="min-h-8 py-1 text-xs" choices={asks.choices} fields={NO_FIELDS} value={field} onChange={setField} />
