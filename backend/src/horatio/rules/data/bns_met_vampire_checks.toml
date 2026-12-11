@@ -1086,17 +1086,20 @@ page = "92"
 # Intolerance is of, the skill Cursed is tied to (issue #1412). The names are the merits
 # and flaws the catalogue marks `requires_specialization` (a test keeps them so). The
 # Merits & flaws step asks for it. A character finished without one keeps the trait,
-# and its sheet asks for the detail. Their keys are their own, so the merits' and
-# flaws' other checks keep theirs.
+# and its sheet asks for the detail. One another trait gives takes its detail there
+# (To the Manor Born's code is its Code of Honor's). Their keys are their own, so the
+# merits' and flaws' other checks keep theirs. Some merits ask a detail without
+# needing one (`detail_asks` alone: Infernal Power's gift); no check asks for those.
 [[checks]]
 key = "merits/needs-detail"
 category = "merits"
 requires = { any_of = [
   { self = { has_detail = true } },
   { not = { self = { names = [
-    "Acute Sense", "Adaptive", "Become the Slasher", "Keeper of a Sacred Text", "Made",
-    "Necromantic Prowess", "Necromantic Training", "Power Object", "Spellslinger",
-    "Thaumaturgic Training", "The Friendly Folk",
+    "Acute Sense", "Adaptive", "Become the Slasher", "Code of Honor",
+    "Keeper of a Sacred Text", "Made", "Necromantic Prowess", "Necromantic Training",
+    "Power Object", "Spellslinger", "Thaumaturgic Training", "The Friendly Folk",
+    "To the Manor Born",
   ] } } },
   { self = { given = true } },
 ] }
@@ -1111,8 +1114,9 @@ category = "flaws"
 requires = { any_of = [
   { self = { has_detail = true } },
   { not = { self = { names = [
-    "Cursed", "Derangement", "Eerie Presence", "Gangrel: Species Speech", "Intolerance",
-    "Nagaraja: Offal Appetite", "Pied Piper", "Prey Exclusion",
+    "Cursed", "Dark Secret", "Derangement", "Eerie Presence", "Gangrel: Species Speech",
+    "Haunted", "Hunted", "Intolerance", "Nagaraja: Offal Appetite", "Pied Piper",
+    "Prey Exclusion",
   ] } } },
   { self = { given = true } },
 ] }

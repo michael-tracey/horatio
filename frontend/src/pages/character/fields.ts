@@ -77,6 +77,13 @@ export function detailNeed(trait: Needing | undefined | null): DetailNeed | null
   return null;
 }
 
+/** For a merit or flaw that asks its detail without needing it (Infernal Power's gift,
+ * #1412): its box's words. Null for any other trait. */
+export function detailAsked(trait: Pick<TraitOut, "needs_detail" | "detail_asks" | "detail_example"> | undefined | null): Pick<DetailNeed, "label" | "hint" | "placeholder"> | null {
+  if (!trait?.detail_asks || trait.needs_detail) return null;
+  return { label: trait.detail_asks, hint: "Optional.", placeholder: trait.detail_example ? `Such as ${trait.detail_example}` : "" };
+}
+
 /** The catalogue's entry for a merit or flaw held for a particular, which the sheet
  * asks to name when it is held without one (#1412). */
 export function asksDetail(catalogue: CatalogueOut | undefined, category: string, name: string): TraitOut | undefined {

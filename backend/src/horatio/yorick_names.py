@@ -202,7 +202,10 @@ def catalogue_of(
     detailed: set[tuple[str, str]] = set()
     for (category, name), trait in rule_set.traits.items():
         names.setdefault(category, set()).add(name)
-        if trait.properties.get("requires_specialization") or trait.properties.get("instance"):
+        # A merit that asks a detail without needing one keeps it too (Infernal
+        # Power's gift, issue #1412).
+        p = trait.properties
+        if p.get("requires_specialization") or p.get("instance") or p.get("detail_asks"):
             detailed.add((category, name))
     clans = {
         name: (*trait.properties.get("in_clan", []), *trait.properties.get("choices", []))

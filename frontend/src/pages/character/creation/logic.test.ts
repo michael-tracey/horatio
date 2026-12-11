@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut } from "../../../api/types";
-import { asksDetail, detailNeed, fieldSkills } from "../fields";
+import { asksDetail, detailAsked, detailNeed, fieldSkills } from "../fields";
 import { canTapDots, choiceName, choose, clear, move, copyKey, fieldProblems, identityChoices, isRanking, keyed, keysOf, left, nextCopy, pastBudgetText, picksLeft, pointsText, seatPicks, tapDots, togglePoints, traitOf, xpText, xpWith } from "./logic";
 
 const SKILLS = { 4: 1, 3: 2, 2: 3, 1: 4 };
@@ -289,6 +289,14 @@ describe("more than one field of a skill", () => {
     } as unknown as CatalogueOut;
     expect(asksDetail(catalogue, "flaws", "Intolerance")?.name).toBe("Intolerance");
     expect(asksDetail(catalogue, "merits", "Rugged")).toBeUndefined();
+  });
+
+  it("asks an optional detail of a merit that only asks it, never needing it (#1412)", () => {
+    const power = { name: "Infernal Power", needs_field: false, instance: null, detail_asks: "Which infernal gift?", detail_example: "Demonic Fire" };
+    expect(detailNeed(power)).toBeNull();
+    expect(detailAsked(power)).toEqual({ label: "Which infernal gift?", hint: "Optional.", placeholder: "Such as Demonic Fire" });
+    expect(detailAsked({ needs_detail: true, detail_asks: "Intolerant of whom?" })).toBeNull();
+    expect(detailAsked({})).toBeNull();
   });
 });
 

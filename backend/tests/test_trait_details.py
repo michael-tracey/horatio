@@ -2,6 +2,7 @@
 whom Intolerance is of, the skill Cursed is tied to. It is chosen when the trait is
 taken; a character that has one without it keeps it, and its sheet asks for it."""
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -9,7 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio.badges import wording
+from horatio.badges import visible_to_others, wording
+from horatio.models import Character
 from horatio.reference import Sheet, effects
 from horatio.rules.files import DATA_DIR, load_rule_set
 from tests.api_helpers import Troupe, new_character
@@ -134,3 +136,64 @@ def test_pied_piper_says_which_animals_on_the_badge() -> None:
     said = rules().traits[("flaws", "Pied Piper")].properties["visible"]
     assert wording(said, "Rats") == "Animals flock to them (Pied Piper: Rats)"
     assert wording(said, "") == "Animals flock to them (Pied Piper)"
+
+
+def test_to_the_manor_born_gives_its_code_to_its_code_of_honor(troupe: Troupe) -> None:
+    """The code of the player's choosing is To the Manor Born's detail, and the Code of
+    Honor it gives takes it: named once, filled in later moves the grant with it."""
+    character_id = new_character(troupe, troupe.player, clan="Ventrue: Crusader")
+    give(troupe, character_id, ("merits", "To the Manor Born", 1, ""))
+    client = troupe.player.client
+
+    def held(sheet: dict[str, Any]) -> list[tuple[str, str]]:
+        return sorted(
+            (t["name"], t["detail"])
+            for t in sheet["traits"]
+            if t["name"] in ("Code of Honor", "To the Manor Born") and t["rating"]
+        )
+
+    # Changed through the sheet, so its grants are brought into line.
+    named = client.put(
+        f"/characters/{character_id}/traits/detail",
+        json={"category": "merits", "name": "To the Manor Born", "detail": "Never lie"},
+    )
+    assert named.status_code == 200, named.text
+    assert held(named.json()) == [
+        ("Code of Honor", "Never lie"),
+        ("To the Manor Born", "Never lie"),
+    ]
+    # The given Code of Honor has its detail, so neither asks for one.
+    assert not [p for p in named.json()["problems"] if "needs its detail" in p["message"]]
+
+
+def test_an_optional_detail_is_asked_but_never_needed(troupe: Troupe) -> None:
+    catalogue = troupe.player.client.get("/rules/vampire").json()
+    [power] = [t for t in catalogue["traits"] if t["name"] == "Infernal Power"]
+    assert (power.get("needs_detail"), power["detail_asks"]) == (None, "Which infernal gift?")
+
+    character_id = new_character(troupe, troupe.player)
+    give(troupe, character_id, ("merits", "Infernal Power", 3, ""))
+    sheet = troupe.player.client.get(f"/characters/{character_id}/sheet").json()
+    assert not [p for p in sheet["problems"] if p["name"] == "Infernal Power"]
+    building = creating(troupe)
+    saved = troupe.player.client.put(
+        f"/characters/{building}/creation/categories/merits",
+        json={"picks": [{"name": "Infernal Power"}]},
+    )
+    assert saved.status_code == 200, saved.text
+    assert needs(troupe, building) == []
+
+
+def test_a_dark_secret_stays_off_what_others_see(troupe: Troupe) -> None:
+    """On the sheet, for its player and staff; never on the badge or to another player."""
+    character_id = new_character(troupe, troupe.player)
+    give(troupe, character_id, ("flaws", "Dark Secret", 1, "Sold her sire"))
+    assert "visible" not in rules().traits[("flaws", "Dark Secret")].properties
+
+    sheet = troupe.player.client.get(f"/characters/{character_id}/sheet").json()
+    assert ("Dark Secret", "Sold her sire") in [(t["name"], t["detail"]) for t in sheet["traits"]]
+    other = troupe.stranger.client.get(f"/characters/{character_id}/sheet")
+    assert other.status_code == 404
+    # What the badge and Who's Who say others can see or sense.
+    character = troupe.session.get_one(Character, uuid.UUID(character_id))
+    assert visible_to_others(troupe.session, [character])[character.id] == []

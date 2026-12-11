@@ -96,10 +96,14 @@ def test_the_specialisation_flag_is_its_own_property() -> None:
         "Acute Sense",
         "Adaptive",
         "Become the Slasher",
+        "Code of Honor",
         "Cursed",
+        "Dark Secret",
         "Derangement",
         "Eerie Presence",
         "Gangrel: Species Speech",
+        "Haunted",
+        "Hunted",
         "Intolerance",
         "Keeper of a Sacred Text",
         "Made",
@@ -112,6 +116,7 @@ def test_the_specialisation_flag_is_its_own_property() -> None:
         "Spellslinger",
         "Thaumaturgic Training",
         "The Friendly Folk",
+        "To the Manor Born",
     }
 
 

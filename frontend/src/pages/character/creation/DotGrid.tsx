@@ -5,7 +5,7 @@ import { HouseMark, HouseSummary } from "../../../components/HouseMark";
 import type { TraitOut } from "../../../api/types";
 import { Badge, Input, Select } from "../../../components/ui";
 import { applyFilter, filterChoices } from "../traitFilter";
-import { detailNeed } from "../fields";
+import { detailAsked, detailNeed } from "../fields";
 import { ChoiceSelect } from "../ChoiceSelect";
 import { canTapDots, clear, fieldProblems, keysOf, traitOf, nextCopy, pastBudgetText, pointsText, spent, tapDots, togglePoints, type Picks } from "./logic";
 import { HouseWording } from "../../../components/TroupeChange";
@@ -399,13 +399,14 @@ export function PointsList({
                       />
                     </span>
                   )}
-                  {/* One whose effect turns on a particular names it as it is ticked: whom Intolerance is of (#1412). */}
-                  {chosen && !t.choices && t.needs_detail && onDetail && (
+                  {/* One whose effect turns on a particular names it as it is ticked: whom Intolerance is of.
+                      One that asks without needing it (Infernal Power's gift) may (#1412). */}
+                  {chosen && !t.choices && t.detail_asks && onDetail && (
                     <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mist">
                       {t.detail_asks}
                       <Input
                         aria-label={`${named(t.name)}: ${t.detail_asks ?? "detail"}`}
-                        placeholder={detailNeed(t)?.placeholder}
+                        placeholder={(detailNeed(t) ?? detailAsked(t))?.placeholder}
                         value={details[t.name] ?? ""}
                         onChange={(e) => onDetail(t.name, e.target.value)}
                         className="h-8 w-48 py-0"

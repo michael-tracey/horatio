@@ -1784,7 +1784,7 @@ category = "flaws"
 name = "Dark Secret"
 description = "A secret from character's past that would cause great embarrassment if uncovered."
 page_reference = "261"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "What is the secret?", detail_example = "You sold your sire to the Inquisition" }
 
 [[traits]]
 category = "flaws"
@@ -1994,14 +1994,14 @@ category = "flaws"
 name = "Haunted"
 description = "Vengeful ghost out to make character's eternity as uncomfortable as possible. Character can hear and see the ghost."
 page_reference = "263"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Whose ghost?", detail_example = "Your drowned sister" }
 
 [[traits]]
 category = "flaws"
 name = "Hunted"
 description = "Must spend 2 downtime actions a month just to avoid the individuals who want character's Final Death. If character doesn't spend the actions, enters game w/ Healthy wound track full of aggravated damage."
 page_reference = "263"
-properties = { rating = 4, type = "General" }
+properties = { rating = 4, type = "General", requires_specialization = true, detail_asks = "Who hunts you?", detail_example = "The Society of Leopold" }
 
 [[traits]]
 category = "flaws"
@@ -3134,7 +3134,7 @@ category = "merits"
 name = "Absent Sway"
 description = "Allows character to create art or performance that invokes a specific emotion. Viewers who wish to ignore or run counter to the emotion may spend 1 Willpower to ignore for an hour."
 page_reference = "243"
-properties = { rating = 3, type = "Clan", requirement = "Toreador" }
+properties = { rating = 3, type = "Clan", requirement = "Toreador", detail_asks = "Which emotion?", detail_example = "Longing" }
 
 [[traits]]
 category = "merits"
@@ -3220,7 +3220,7 @@ category = "merits"
 name = "Aquatic Predator"
 description = "Shape of the Beast gains a third form, a sea creature of your choosing with the Aquatic template; with the Wits focus it can take another template."
 page_reference = "Vol. 2 Issue 1, p. 33"
-properties = { rating = 1, type = "Clan", requirement = "Gangrel: Noiad" }
+properties = { rating = 1, type = "Clan", requirement = "Gangrel: Noiad", detail_asks = "Which sea creature?", detail_example = "A shark" }
 
 [[traits]]
 category = "merits"
@@ -3656,7 +3656,7 @@ category = "merits"
 name = "Code of Honor"
 description = "Once per hour, gain a +2 wild card bonus to resist Social or Mental power use with the intent to force character to violate Personal Code of Ethics."
 page_reference = "249"
-properties = { rating = 2, type = "General", pools = [{ pool = "defense", amount = 2, when = "against powers forcing you to break your code (once an hour)" }] }
+properties = { rating = 2, type = "General", requires_specialization = true, detail_asks = "What is your code?", detail_example = "Never strike an unarmed foe", pools = [{ pool = "defense", amount = 2, when = "against powers forcing you to break your code (once an hour)" }] }
 
 [[traits]]
 category = "merits"
@@ -3961,7 +3961,7 @@ category = "merits"
 name = "Infernal Power"
 description = "A demonic master grants one infernal gift, with a minor and a major effect. Disobey and you lose it and take 5 unpreventable aggravated damage until you complete a vile task."
 page_reference = "250"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", detail_asks = "Which infernal gift?", detail_example = "Demonic Fire" }
 
 [[traits]]
 category = "merits"
@@ -4749,7 +4749,7 @@ category = "merits"
 name = "Runic Woads"
 description = "Inscribe a blood rune of the Lhiannan's lost Ogham, such as the war-spirit Crimson Woad, for its lasting benefit. One woad at a time; changing it takes a downtime ceremony in your territory."
 page_reference = "Vol. 2, p. 54"
-properties = { rating = 1, type = "Clan", requirement = "Lhiannan" }
+properties = { rating = 1, type = "Clan", requirement = "Lhiannan", detail_asks = "Which woad?", detail_example = "Crimson Woad" }
 
 [[traits]]
 category = "merits"
@@ -5036,7 +5036,7 @@ category = "merits"
 name = "Talisman"
 description = "Rigid item between 5 inches and 6 feet long. Gain +2 to Thaumaturgy pools when touching it. Telyavic Tremere can build an Athame which has Concealable and Fast, Silver or Cold Iron weapon properties."
 page_reference = "243"
-properties = { rating = 3, type = "Clan", requirement = "Tremere", pools = [{ pool = "discipline:Thaumaturgy", amount = 2, when = "holding or touching your talisman" }] }
+properties = { rating = 3, type = "Clan", requirement = "Tremere", detail_asks = "What is your talisman?", detail_example = "A silver-tipped staff", pools = [{ pool = "discipline:Thaumaturgy", amount = 2, when = "holding or touching your talisman" }] }
 
 [[traits]]
 category = "merits"
@@ -5142,7 +5142,7 @@ category = "merits"
 name = "To the Manor Born"
 description = "Gain Code of Honor with a code of your choosing, and optionally the Path of Honorable Accord or Path of Chivalry merit at no cost."
 page_reference = "Vol. 2 Issue 1, p. 45"
-properties = { rating = 1, type = "Clan", requirement = "Ventrue: Crusader" }
+properties = { rating = 1, type = "Clan", requirement = "Ventrue: Crusader", requires_specialization = true, detail_asks = "What is your code of honour?", detail_example = "Never strike an unarmed foe" }
 
 [[traits]]
 category = "merits"
@@ -5192,7 +5192,7 @@ category = "merits"
 name = "Unnatural Adaptation"
 description = "Choose two special abilities from List 8."
 page_reference = "242"
-properties = { rating = 4, type = "Clan", requirement = "Nosferatu" }
+properties = { rating = 4, type = "Clan", requirement = "Nosferatu", detail_asks = "Which two abilities?", detail_example = "Patagia, Webbed Fingers" }
 
 [[traits]]
 category = "merits"
