@@ -221,6 +221,9 @@ test("running a scenario: staff record a win, a tie and a loss for a Complex que
   await l.goto(`/troupes/${troupeId}/quests/${quest.id}`);
   const form = l.getByRole("form", { name: "Run scenario 1" });
   const test1 = (name: string) => form.getByRole("group", { name: `${name}'s test` });
+  // The leader, then the party in the order it was added (#1426): Wren's choices count Tobin's,
+  // as he is listed above her, whatever order the database returns the members in.
+  await expect(form.getByRole("group", { name: /'s test$/ }).locator(":scope > legend")).toHaveText(["Ysolde", "Tobin", "Wren"]);
   await test1("Ysolde").getByLabel("Test").selectOption("win");
   await test1("Tobin").getByLabel("Test").selectOption("tie");
   await test1("Tobin").getByLabel("Consequence").selectOption("notoriety");

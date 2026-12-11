@@ -1263,6 +1263,15 @@ def share_choices(
     ]
 
 
+def chosen_characters(db: DbSession, ids: list[uuid.UUID]) -> list[Character]:
+    """The characters asked for, once each, in the order asked (#1426): members added
+    together join the party in that order, so the party's order is fixed."""
+    found = {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(ids)))}
+    if len(found) != len(set(ids)):
+        raise not_found("character")
+    return [found[i] for i in dict.fromkeys(ids)]
+
+
 @router.post("/characters/{character_id}/quests/{quest_id}/share")
 def share_quest(
     character_id: uuid.UUID, quest_id: uuid.UUID, body: ShareIn, db: DbSession, user: CurrentUser
@@ -1274,9 +1283,7 @@ def share_quest(
     if role != "leader":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only its leader shares a quest.")
     quests.ensure_active(quest)
-    chosen = list(db.scalars(select(Character).where(Character.id.in_(body.character_ids))))
-    if len(chosen) != len(set(body.character_ids)):
-        raise not_found("character")
+    chosen = chosen_characters(db, body.character_ids)
     quests.add_members(db, user, quest, chosen, joined=False)
     db.commit()
     return player_quest_out(db, character, quest, role)
@@ -1578,9 +1585,7 @@ def send_quest(quest_id: uuid.UUID, db: DbSession, user: CurrentUser) -> QuestOu
 def add_members(quest_id: uuid.UUID, body: MembersIn, db: DbSession, user: CurrentUser) -> QuestOut:
     """Offer the quest to characters, who may join; or put them in its party."""
     quest, troupe = running_quest(db, user, quest_id)
-    chosen = list(db.scalars(select(Character).where(Character.id.in_(body.character_ids))))
-    if len(chosen) != len(set(body.character_ids)):
-        raise not_found("character")
+    chosen = chosen_characters(db, body.character_ids)
     quests.add_members(db, user, quest, chosen, joined=body.joined)
     db.commit()
     return quest_out(db, user, troupe, quest)
