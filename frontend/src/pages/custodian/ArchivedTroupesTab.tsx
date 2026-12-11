@@ -3,12 +3,14 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
+import { NeedsAccess } from "../../components/CustodianAccess";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
 import { Badge, Button, Card, Empty, ErrorText, Field, Loading, Notice, Textarea } from "../../components/ui";
 import { useCustodianOn } from "../../custodianAccess";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { RenameTroupeById } from "../troupe/RenameTroupe";
 
 type ArchivedTroupe = components["schemas"]["ArchivedTroupeOut"];
 type ArchivedCharacter = components["schemas"]["ArchivedCharacter"];
@@ -16,7 +18,7 @@ type ArchivedCharacter = components["schemas"]["ArchivedCharacter"];
 /**
  * Troupes that have been archived, latest first: when, by whom and why, and the
  * characters each had then. Each can be read (its page and log stay open to the
- * custodian) and reopened. One archived before archiving settled its characters
+ * custodian), renamed (#1405) and reopened. One archived before archiving settled its characters
  * can be settled here. Its characters, page and log are its contents, so they need
  * custodian access; settling and reopening it don't (#1320).
  */
@@ -37,7 +39,7 @@ export function ArchivedTroupesTab() {
 function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
   const dates = useDates();
   const on = useCustodianOn();
-  const [acting, setActing] = useState<"reopen" | "settle" | null>(null);
+  const [acting, setActing] = useState<"reopen" | "settle" | "rename" | null>(null);
   const home = t.characters.filter((c) => c.kind === "pc" && c.home);
   const visiting = t.characters.filter((c) => c.kind === "pc" && !c.home);
   const npcs = t.characters.filter((c) => c.kind === "npc");
@@ -58,6 +60,9 @@ function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
                 </Link>
               </>
             )}
+            <Button variant="secondary" onClick={() => setActing("rename")}>
+              Rename…<span className="sr-only"> {t.name}</span>
+            </Button>
             {t.unsettled && (
               <Button variant="secondary" onClick={() => setActing("settle")}>
                 Settle…
@@ -107,7 +112,15 @@ function ArchivedCard({ troupe: t }: { troupe: ArchivedTroupe }) {
       </Card>
       {/* Only while open: a closed dialog still carries its title as a label, and
           this list sits beside the New troupe form under Troupe management (#759). */}
-      {acting && (
+      {acting === "rename" && (
+        <Dialog title={`Rename ${t.name}`} open onClose={() => setActing(null)}>
+          {/* An archived troupe is open only on custodian access (#1320, #1405). */}
+          <NeedsAccess what="Renaming a troupe" as="inline">
+            <RenameTroupeById troupeId={t.id} onDone={() => setActing(null)} />
+          </NeedsAccess>
+        </Dialog>
+      )}
+      {(acting === "reopen" || acting === "settle") && (
         <Dialog title={acting === "settle" ? `Settle ${t.name}` : `Reopen ${t.name}`} open onClose={() => setActing(null)}>
           <Act troupe={t} what={acting} onDone={() => setActing(null)} />
         </Dialog>

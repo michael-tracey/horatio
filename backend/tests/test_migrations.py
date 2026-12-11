@@ -1247,3 +1247,75 @@ def test_the_incentive_troupe_migration_reads_the_starting_entries(
                 connection.execute(text("delete from characters where id = :id"), {"id": ids[name]})
             connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
             connection.execute(text("delete from users where id = :id"), {"id": user})
+
+
+def test_the_former_names_migration_reads_the_renames_in_the_log(
+    engine: Engine, alembic_config: Config
+) -> None:
+    """Migration 0324 (#1405): each name a later rename replaced is a former name, from
+    when it was replaced; a save of the same name, and a rename of no troupe, are not."""
+    command.downgrade(alembic_config, "0324-1")
+    user, troupe = uuid.uuid4(), uuid.uuid4()
+    renames = [
+        ("2026-01-01", "Court of Ashes"),
+        ("2026-02-01", "Court of Ashes"),
+        ("2026-03-01", "Court of Embers"),
+        ("2026-04-01", "Lords of the Night"),
+    ]
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "insert into users (id, email, display_name, handle)"
+                    " values (:id, 'ash@example.com', 'Ash', 'ash')"
+                ),
+                {"id": user},
+            )
+            connection.execute(
+                text(
+                    "insert into troupes (id, name, lead_user_id)"
+                    " values (:id, 'Lords of the Night', :lead)"
+                ),
+                {"id": troupe, "lead": user},
+            )
+            for at, name in [*renames, ("2026-05-01", None)]:
+                connection.execute(
+                    text(
+                        "insert into audit_events (action, level, troupe_id, data, created_at)"
+                        " values ('troupe.renamed', 'info', :troupe, :data, :at)"
+                    ),
+                    {
+                        "troupe": troupe if name else None,
+                        "data": json.dumps({"name": name or "Elsewhere"}),
+                        "at": at,
+                    },
+                )
+
+        command.upgrade(alembic_config, "head")
+
+        with engine.connect() as connection:
+            former = connection.execute(
+                text(
+                    "select name, renamed_at::date::text from troupe_former_names"
+                    " where troupe_id = :id order by renamed_at"
+                ),
+                {"id": troupe},
+            ).all()
+        assert [tuple(row) for row in former] == [
+            ("Court of Ashes", "2026-03-01"),
+            ("Court of Embers", "2026-04-01"),
+        ]
+    finally:
+        command.upgrade(alembic_config, "head")
+        with engine.begin() as connection:
+            connection.execute(
+                text("delete from troupe_former_names where troupe_id = :id"), {"id": troupe}
+            )
+            connection.execute(
+                text(
+                    "delete from audit_events where action = 'troupe.renamed'"
+                    " and created_at < '2026-06-01'"
+                )
+            )
+            connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
+            connection.execute(text("delete from users where id = :id"), {"id": user})

@@ -9,12 +9,13 @@ import { PersonPicker } from "../../components/PersonPicker";
 import { Button, Card, Empty, ErrorText, Field, Input, Loading, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { RenameTroupe } from "../troupe/RenameTroupe";
 import { ArchivedTroupesTab } from "./ArchivedTroupesTab";
 import { TroupeRequestsTab } from "./TroupeRequestsTab";
 
 /**
  * Everything the custodian does with troupes as a whole, in one place (#759):
- * setting one up with its lead storyteller, changing a troupe's lead, the new
+ * setting one up with its lead storyteller, renaming one (#1405), changing a troupe's lead, the new
  * troupes people ask for, and the troupes that have been archived. The old
  * Troupe requests and Archived troupes addresses land on their sections here.
  */
@@ -96,7 +97,7 @@ function NewTroupe() {
   );
 }
 
-/** The troupes still running, each with a way to appoint a new lead storyteller. */
+/** The troupes still running, each with a way to rename it and to appoint a new lead storyteller. */
 function RunningTroupes() {
   const troupes = useQuery({ queryKey: ["troupes", "management"], queryFn: () => unwrap(api.GET("/api/troupes")) });
   if (troupes.isPending) return <Loading />;
@@ -114,23 +115,37 @@ function RunningTroupes() {
 }
 
 function RunningTroupe({ troupe: t }: { troupe: TroupeOut }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<"lead" | "rename" | null>(null);
+  const close = () => setOpen(null);
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <Link to={`/troupes/${t.id}`} className="font-medium text-parchment hover:text-gold">
         {t.name}
       </Link>
-      {/* Named by its text, not an aria-label: a label holding "lead storyteller" on
-          every row would answer to the New troupe form's own field label. */}
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        Appoint a new lead…<span className="sr-only"> for {t.name}</span>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setOpen("rename")}>
+          Rename…<span className="sr-only"> {t.name}</span>
+        </Button>
+        {/* Named by its text, not an aria-label: a label holding "lead storyteller" on
+            every row would answer to the New troupe form's own field label. */}
+        <Button variant="secondary" onClick={() => setOpen("lead")}>
+          Appoint a new lead…<span className="sr-only"> for {t.name}</span>
+        </Button>
+      </div>
       {/* Only while open, as a closed dialog's title still labels it (see above). */}
-      {open && (
-        <Dialog title={`New lead for ${t.name}`} open onClose={() => setOpen(false)}>
+      {open === "lead" && (
+        <Dialog title={`New lead for ${t.name}`} open onClose={close}>
           {/* A new lead could loosen its rules for a player (#1320). */}
           <NeedsAccess what="Appointing a troupe's lead" as="inline">
-            <AppointLead troupe={t} onDone={() => setOpen(false)} />
+            <AppointLead troupe={t} onDone={close} />
+          </NeedsAccess>
+        </Dialog>
+      )}
+      {open === "rename" && (
+        <Dialog title={`Rename ${t.name}`} open onClose={close}>
+          {/* A change to the troupe, as its lead's own (#1405). */}
+          <NeedsAccess what="Renaming a troupe" as="inline">
+            <RenameTroupe troupe={t} onDone={close} />
           </NeedsAccess>
         </Dialog>
       )}
