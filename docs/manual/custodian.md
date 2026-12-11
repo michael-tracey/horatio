@@ -100,7 +100,7 @@ The account stays as it is, with its characters and any staff roles; only the cu
 
 ## Troupe management
 
-**Custodian › Troupe management** holds what you do with troupes as a whole, one section under another: **New troupe**, to [make one yourself](#making-a-troupe-yourself); **Troupes**, every troupe still running, to [appoint a lead storyteller](#appointing-a-lead-storyteller); **Requests**, for [troupe requests](#troupe-requests); and **Archived troupes**, to [reopen one](#reopening-a-troupe). The tab shows how many requests are waiting.
+**Custodian › Troupe management** holds what you do with troupes as a whole, one section under another: **New troupe**, to [make one yourself](#making-a-troupe-yourself); **Troupes**, every troupe still running, to [rename one](#renaming-a-troupe) or [appoint a lead storyteller](#appointing-a-lead-storyteller); **Requests**, for [troupe requests](#troupe-requests); and **Archived troupes**, to [reopen one](#reopening-a-troupe). The tab shows how many requests are waiting.
 
 ![The Troupe management tab: New troupe, the troupes, requests and archived troupes](images/custodian/troupe-management.png)
 
@@ -132,6 +132,16 @@ Each troupe has one lead storyteller. Only you can change who it is, for example
 
 The new lead takes over at once. If they were already on the troupe's staff, their old role gives way to lead. The previous lead leaves the staff, with no role in the troupe, as the card says before you confirm; the troupe's log records who they were. If they're staying on, add them back under **Add staff** with a role. What each role can do is in [Running a troupe](running-a-troupe.md#staff-roles).
 
+### Renaming a troupe
+
+A troupe's lead storyteller renames it under **Setting up › Settings › Names**. With custodian access on, you can rename any troupe, archived ones included:
+
+1. On **Custodian › Troupe management**, choose **Rename…** on the troupe's row under **Troupes**, or on its card under **Archived troupes**. (Or open the troupe, then **Setting up › Settings › Names**, and choose **Rename…** on the **Name** card.)
+2. Type the **New name**. The dialog says what follows the name, warns if another troupe has it already, and, where the troupe goes by an abbreviation made from its name, offers to **Keep** it.
+3. Choose **Rename**.
+
+The old name is kept, so a search for it still finds the troupe. The troupe's staff and you are told in the bell; its players aren't. The rename goes in the troupe's log.
+
 ## Archived troupes
 
 Archiving is how a troupe ends (see [Archiving a troupe](#archiving-a-troupe)). Troupes are never truly deleted.
@@ -149,7 +159,7 @@ Once archived, the troupe is closed to everyone but you.
 
 ### Reopening a troupe
 
-**Custodian › Troupe management**, under **Archived troupes**, lists every archived troupe, the latest first: when and by whom it was archived, why, its lead storyteller, and the characters it had then. **Open** and **Log** take you to its pages, which stay readable to you.
+**Custodian › Troupe management**, under **Archived troupes**, lists every archived troupe, the latest first: when and by whom it was archived, why, its lead storyteller, and the characters it had then. **Open** and **Log** take you to its pages, which stay readable to you, and **Rename…** [renames it](#renaming-a-troupe).
 
 ![An archived troupe under Archived troupes, with who archived it and why](images/custodian/archived-troupes.png)
 

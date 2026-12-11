@@ -23,6 +23,7 @@ from horatio import (
     setting_notices,
     titles,
     troupe_abbreviations,
+    troupe_renames,
     troupe_settings,
     troupe_zones,
     xp_range,
@@ -64,6 +65,11 @@ class TroupeOut(BaseModel):
     abbreviation: str
     abbreviation_set: str | None
     abbreviation_default: str
+    # The names it went by before it was renamed, the latest first, for a search to
+    # find it by (#1405); and the latest while its Overview says "Formerly …"
+    # (horatio.troupe_renames), else None.
+    former_names: list[str] = []
+    formerly: str | None = None
     # Its time zone (horatio.troupe_zones), such as "America/New_York": the one its
     # staff chose, else its lead storyteller's, else UTC; the one they chose, None for
     # none; and its zone with none chosen.
@@ -373,6 +379,7 @@ def troupes_out(db: DbSession, user: User, troupes: Sequence[Troupe]) -> list[Tr
     assigned = assigned_npcs(db, user, troupes)
     abbreviations = troupe_abbreviations.effective(db)
     zones = troupe_zones.names(db, troupes)
+    former = troupe_renames.former_names(db, [t.id for t in troupes])
     return [
         one_out(
             t,
@@ -383,6 +390,7 @@ def troupes_out(db: DbSession, user: User, troupes: Sequence[Troupe]) -> list[Tr
             t.id in whos_who,
             mine.get(t.id, []),
             my_npcs=assigned.get(t.id, 0),
+            former_names=former.get(t.id, []),
             reads_nominations=(t.player_nominations or t.remembrances)
             and (
                 (t.archived_at is None and (roles[t.id] is not None or bool(mine.get(t.id))))
@@ -438,6 +446,7 @@ def one_out(
     my_characters: list[str],
     *,
     my_npcs: int = 0,
+    former_names: Sequence[tuple[str, datetime]] = (),
     reads_nominations: bool = False,
 ) -> TroupeOut:
     profile = Profile.model_validate(troupe.profile)
@@ -447,6 +456,8 @@ def one_out(
         abbreviation=goes_by.abbreviation,
         abbreviation_set=troupe.abbreviation,
         abbreviation_default=goes_by.default,
+        former_names=list(dict.fromkeys(n for n, _ in former_names if n != troupe.name)),
+        formerly=troupe_renames.formerly(former_names),
         time_zone=zones.zone,
         time_zone_set=troupe.time_zone,
         time_zone_default=zones.default,
@@ -631,8 +642,7 @@ def change_troupe(
     troupe = get_troupe(db, troupe_id)
     if body.name is not None:
         require_troupe_action(db, user, troupe, TroupeAction.RENAME)
-        troupe.name = body.name
-        audit.record(db, user, "troupe.renamed", troupe_id=troupe.id, name=body.name)
+        troupe_renames.rename(db, user, troupe, body.name)
     if body.abbreviation is not None:
         # Whoever may rename the troupe (#1153).
         require_troupe_action(db, user, troupe, TroupeAction.RENAME)

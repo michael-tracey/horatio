@@ -5,10 +5,11 @@ signed in or not. Each is only what its public profile shows already
 where and when it plays, whether it takes new players, and its age and content notes.
 Its profile is at /t/<troupe id>.
 
-The directory searches and filters them here, from the profile's own fields: its name,
-its place (the venue's region and name, and the setting's city, never the street
-address, which only people signed in see), the day and how often it plays (from the
-schedule, which its storytellers write as words), new players and the minimum age.
+The directory searches and filters them here, from the profile's own fields: its name
+(or one it went by before it was renamed, #1405), its place (the venue's region and
+name, and the setting's city, never the street address, which only people signed in
+see), the day and how often it plays (from the schedule, which its storytellers write
+as words), new players and the minimum age.
 A day is also found from its games to come (#1206): one in the next eight weeks on
 that weekday, in the troupe's time zone (horatio.troupe_zones, #1211).
 """
@@ -33,7 +34,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from horatio import pictures, troupe_abbreviations, troupe_zones
+from horatio import pictures, troupe_abbreviations, troupe_renames, troupe_zones
 from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import DbSession
 from horatio.models import ScheduledGame, Troupe
@@ -156,6 +157,8 @@ def filters(
             or_(
                 containing(Troupe.name, name),
                 func.lower(Troupe.abbreviation) == name.lower(),
+                # Or one it went by before it was renamed (#1405).
+                troupe_renames.formerly_called(name),
             )
         )
     if place := place.strip():

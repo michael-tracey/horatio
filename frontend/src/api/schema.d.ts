@@ -42736,6 +42736,13 @@ export interface components {
              */
             feeding_territories: boolean;
             /**
+             * Former Names
+             * @default []
+             */
+            former_names: string[];
+            /** Formerly */
+            formerly?: string | null;
+            /**
              * Golconda Enlightened
              * @default false
              */
