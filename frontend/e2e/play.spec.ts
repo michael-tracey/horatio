@@ -3132,3 +3132,40 @@ test("a Malkavian names her derangement with the clan: the wizard asks, her shee
   const check = l.locator("section").filter({ has: l.getByRole("heading", { name: "Derangement flaws to check" }) });
   await expect(check.getByRole("listitem").filter({ hasText: "Ilinca Moraru" })).toContainText("Derangement flaw: Phobia: mirrors. Named for the Malkavian weakness: Phobia: mirrors.");
 });
+
+test("a flaw held without whom it is about: the sheet asks for it, then the sheet and the Play View name it (#1412)", async ({ browser }) => {
+  const player = await person(browser, "grudge-player");
+  const p = player.page;
+  const id = await builtVampire(p, "Henrike Haldane", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Resources", 3], ["Allies", 2], ["Generation", 1]],
+    disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  // Intolerance taken before it asked whom, as an older sheet has it: kept, not refused.
+  const response = await p.request.fetch(`/api/characters/${id}/traits`, {
+    method: "PUT",
+    headers: { "X-Horatio": "1" },
+    data: { category: "flaws", name: "Intolerance", detail: "", rating: 1 },
+  });
+  expect(response.status(), await response.text()).toBeLessThan(300);
+
+  // The Play View says the −2 without whom it is for.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText(/forced to work with someone you're intolerant of/i).first()).toBeVisible();
+
+  // The sheet asks for whom, and the player names it.
+  await p.goto(`/characters/${id}`);
+  const flaw = p.locator('[data-trait="Intolerance"]');
+  await expect(flaw.getByText("Intolerance needs its detail. Intolerant of whom?")).toBeVisible();
+  await flaw.getByLabel("Intolerance detail").fill("Tremere");
+  await flaw.getByRole("button", { name: "Set" }).click();
+  await expect(flaw.getByText("Intolerance needs its detail")).toHaveCount(0);
+  await expect(flaw).toContainText("Intolerance: Tremere");
+
+  // The Play View names them.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText(/forced to work with Tremere/i).first()).toBeVisible();
+  await expect(p.getByText(/someone you're intolerant of/i)).toHaveCount(0);
+});

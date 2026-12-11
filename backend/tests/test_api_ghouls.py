@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio.models import Character
-from tests.api_helpers import Person, Troupe, new_character
+from tests.api_helpers import NAMED, Person, Troupe, new_character
 
 # Every ghoul creation pick but the disciplines: a vampire's, without Generation.
 BUILD = [
@@ -63,7 +63,7 @@ def ghoul_of(person: Person, domitor: dict[str, Any], **body: Any) -> str:
 def pick(person: Person, character_id: str, category: str, name: str, rating: int = 1) -> Any:
     return person.client.put(
         f"/characters/{character_id}/creation/picks",
-        json={"category": category, "name": name, "rating": rating},
+        json={"category": category, "name": name, "rating": rating, "detail": NAMED.get(name, "")},
     )
 
 

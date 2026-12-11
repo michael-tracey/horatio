@@ -101,7 +101,9 @@ per track, so its grants say `when = { has = { ..., name = "Stamina" } }`.
 The target is fixed (`name`, and perhaps `detail`), every trait of some names
 (`names`) or of the whole category, or the player's choice: with `choose`, the
 source trait's detail says which, as "Resources" or "Performance: Singing".
-`choose = "any"` allows any trait in the target's categories.
+`choose = "any"` allows any trait in the target's categories. A fixed target with
+`detail_from_source = true` takes the source's detail as its own: To the Manor Born's
+code of honour is its Code of Honor's (issue #1412).
 
 A `cost_percent` grant with no name in its target prices every trait of the
 category at that percent (Chosen of Cappadocius: rituals at half, ×1 XP a dot).
@@ -562,7 +564,11 @@ def effects(
             else:
                 category = grant.target["category"]
                 name = grant.target["name"]
-                detail = grant.target.get("detail", "")
+                detail = (
+                    trait.detail
+                    if grant.target.get("detail_from_source")
+                    else grant.target.get("detail", "")
+                )
             key = (category, name, detail)
             if grant.kind == "add":
                 found.added[key] = found.added.get(key, 0) + grant.amount

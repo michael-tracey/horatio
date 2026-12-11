@@ -214,7 +214,8 @@ def test_clans_that_cannot_take_a_flaw(flaw: str, barred: str, allowed: str) -> 
                     SheetTrait("flaws", flaw, 1),
                 ]
             )
-            if "is only for" not in m
+            # Species Speech's and Prey Exclusion's detail is another check's (#1412).
+            if "is only for" not in m and "needs its detail" not in m
         ]
 
     assert broken(barred)

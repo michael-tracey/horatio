@@ -104,7 +104,7 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   // A search looks through them all, and opens the group it finds the check in.
   await l.getByLabel("Search checks").fill("Calm Heart");
   await expect(l.getByRole("group", { name: "Checks by kind" }).locator("details")).toHaveCount(1);
-  await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 30 checks");
+  await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 31 checks");
   await l.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Off" });
   await expect(l.getByText("Saved: Calm Heart is now Off")).toBeVisible();
   await expect(l.getByRole("radio", { name: "House rules (1)" })).toBeVisible();

@@ -1,4 +1,7 @@
 # Local development database. `docker compose up -d`, then run migrations from backend/.
+# Every port is published on 127.0.0.1 only, like compose.e2e.yaml: the database's
+# password is in this file and the mail inbox has no sign-in, so nothing else on the
+# network should reach them.
 services:
   db:
     image: postgres:18
@@ -8,7 +11,7 @@ services:
       POSTGRES_DB: horatio
     ports:
       # Not 5432, so it does not clash with a Postgres already running locally.
-      - "54329:5432"
+      - "127.0.0.1:54329:5432"
     volumes:
       - db-data:/var/lib/postgresql
 
@@ -17,8 +20,8 @@ services:
   mail:
     image: axllent/mailpit:v1.27
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   db-data:
