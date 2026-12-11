@@ -1,6 +1,7 @@
 import type { EquipmentItemOut } from "../api/types";
 import type { Dates } from "../dates";
 import type { Paper } from "../paper";
+import { usesLeftText } from "../production";
 import { fitGrid } from "./badgeLayout";
 import { combatFirst, factsText, kindText, playText } from "./troupe/equipment";
 import { expiryText } from "./troupe/expiry";
@@ -36,6 +37,11 @@ export type ItemCard = {
   /** The troupe's own special effects: "Blessed: +1 against the Sabbat". */
   effects: string[];
   description: string;
+  /** Whose blood a Blood of item is: "Blood of Agnes"; empty for any other item. */
+  bloodOf: string;
+  /** Its uses left as of printing, as paper can't keep count: "3 doses left on 9 Dec 2026",
+   * or "Used up". Null for an item that isn't used up. */
+  uses: string | null;
   /** Whose it is. */
   holder: string;
   troupe: string | null;
@@ -54,11 +60,30 @@ export function cardOf(item: EquipmentItemOut, troupe: string | null, dates: Dat
     qualities: item.qualities.map(playText),
     effects: item.effects.map((e) => `${e.name}: ${e.effect}`),
     description: item.description.trim(),
+    bloodOf: item.blood_of_name ? `Blood of ${item.blood_of_name}` : "",
+    uses: usesOn(item, printedOn(dates, now)),
     holder: item.character_name,
     troupe,
     expiry: item.expiry ? expiryText(item.expiry, dates, now) : null,
     expiryNote: item.expiry?.note ?? "",
   };
+}
+
+/** An item's uses left on the day it's printed: "3 doses left on 9 Dec 2026", or "Used up". */
+function usesOn(item: EquipmentItemOut, day: string): string | null {
+  const left = usesLeftText(item.uses_left, item.uses_unit);
+  return left && item.uses_left ? `${left} on ${day}` : left;
+}
+
+/** Whether an item's uses are all spent: it's still held, but there's nothing left to use. */
+export function usedUp(item: EquipmentItemOut): boolean {
+  return item.uses_left === 0;
+}
+
+/** The items ticked to print at first: those asked for by id, as one printed on its own,
+ * or else all but the used up. */
+export function firstTicked(items: EquipmentItemOut[], chosen?: string[]): string[] {
+  return chosen?.length ? chosen : items.filter((i) => !usedUp(i)).map((i) => i.id);
 }
 
 /** The items to print: those held, weapons then armour then the rest, by holder. */
