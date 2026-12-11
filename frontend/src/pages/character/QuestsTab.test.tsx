@@ -23,7 +23,7 @@ const QUEST: PlayerQuestOut = {
     { label: "Auspex 6", met: false, met_by_name: "" },
   ],
   scenario_count: 2,
-  results: [{ number: 1, result: "passed", text: "Asheville.", sent_at: null }],
+  results: [{ number: 1, result: "passed", text: "Asheville.", sent_at: null, yours: [] }],
   ended_on: null,
   finished_by: [],
   close_note: "",

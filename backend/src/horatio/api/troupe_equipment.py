@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, equipment, item_expiry, production
+from horatio import audit, equipment, item_expiry, production, quest_runs
 from horatio.api.downtimes import staff_troupe
 from horatio.api.equipment import (
     EquipmentFactsOut,
@@ -162,6 +162,9 @@ class EquipmentItemOut(BaseModel):
     # When it expires, while it is held and its holder's home troupe lets items
     # expire; None if it doesn't.
     expiry: ExpiryOut | None = None
+    # Why it is out of use: a quest's consequence has it until the quest is over
+    # (horatio.quest_runs). None while it can be used.
+    out_of_use: str | None = None
 
 
 class EventDowntimeOut(BaseModel):
@@ -382,6 +385,7 @@ class Reader:
         self.managing: dict[uuid.UUID, bool] = {}
         self.rules: dict[tuple[str, uuid.UUID | None], EquipmentRules] = {}
         self.names: dict[uuid.UUID, str] = {}
+        self.unusable: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
 
     def troupe(self, troupe_id: uuid.UUID) -> Troupe:
         if troupe_id not in self.troupes:
@@ -397,6 +401,12 @@ class Reader:
         if home not in self.managing:
             self.managing[home] = equipment.can_manage(self.db, self.user, self.troupe(home))
         return self.managing[home]
+
+    def out_of_use(self, character: Character) -> dict[uuid.UUID, str]:
+        """The holder's items a quest's consequence has out of use (horatio.quest_runs)."""
+        if character.id not in self.unusable:
+            self.unusable[character.id] = quest_runs.out_of_use(self.db, [character.id])
+        return self.unusable[character.id]
 
     def rules_for(self, character: Character) -> EquipmentRules:
         key = (character.splat, equipment.home_of(character))
@@ -466,6 +476,7 @@ class Reader:
             can_change=manages and item.status == "held",
             discarded=self.discarded(item) if item.status == "discarded" else None,
             expiry=self.expiry(item, character),
+            out_of_use=self.out_of_use(character).get(item.id) if item.status == "held" else None,
         )
 
     def expiry(self, item: EquipmentItem, character: Character) -> ExpiryOut | None:
