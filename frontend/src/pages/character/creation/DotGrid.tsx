@@ -399,6 +399,19 @@ export function PointsList({
                       />
                     </span>
                   )}
+                  {/* One whose effect turns on a particular names it as it is ticked: whom Intolerance is of (#1412). */}
+                  {chosen && !t.choices && t.needs_detail && onDetail && (
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mist">
+                      {t.detail_asks}
+                      <Input
+                        aria-label={`${named(t.name)}: ${t.detail_asks ?? "detail"}`}
+                        placeholder={detailNeed(t)?.placeholder}
+                        value={details[t.name] ?? ""}
+                        onChange={(e) => onDetail(t.name, e.target.value)}
+                        className="h-8 w-48 py-0"
+                      />
+                    </span>
+                  )}
                   {bookSummary(t.description, t.changed) && <span className="mt-0.5 block text-xs text-mist">{named(t.description)}</span>}
                   <HouseWording change={t.changed} className="mt-1 text-xs" />
                   <HouseSummary summary={t.house?.summary} />

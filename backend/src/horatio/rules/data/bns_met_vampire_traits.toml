@@ -2038,7 +2038,7 @@ category = "flaws"
 name = "Intolerance"
 description = "Unreasoning dislike of a clan, bloodline or type of person. Suffer -2 to all non-defensive test pools if forced to work with one."
 page_reference = "263"
-properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Intolerant of whom: a clan, bloodline or type of person?", detail_example = "Tremere", pools = [{ pool = "all_but_defense", amount = -2, when = "forced to work with {detail}", unnamed = "someone you're intolerant of" }] }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Intolerant of whom?", detail_example = "Tremere", pools = [{ pool = "all_but_defense", amount = -2, when = "forced to work with {detail}", unnamed = "someone you're intolerant of" }] }
 
 [[traits]]
 category = "flaws"
