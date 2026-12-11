@@ -160,7 +160,8 @@ def test_npc_ratings_are_still_checked_against_the_catalogue(troupe: Troupe) -> 
     npc = make_npc(troupe)["id"]
 
     assert rate(troupe.storyteller, npc, "skills", "Juggling", 1).status_code == 422
-    assert rate(troupe.storyteller, npc, "skills", "Brawl", 11).status_code == 422
+    # Past the skills' 10 only warns on an NPC (#1411), but a rating still ends.
+    assert rate(troupe.storyteller, npc, "skills", "Brawl", 21).status_code == 422
     assert rate(troupe.storyteller, npc, "merits", "Acute Sense", 3).status_code == 422
 
 

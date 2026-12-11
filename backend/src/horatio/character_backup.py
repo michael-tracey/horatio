@@ -83,6 +83,7 @@ from horatio.sheets import (
     EARNED_KINDS,
     earned_and_spent,
     find_definition,
+    highest_rating,
     house_refusal,
     replace_choice,
     rules_for,
@@ -842,8 +843,10 @@ def put(db: Session, character: Character, item: BackupTrait, troupe_name: str) 
     )
     if refused is not None:
         raise unprocessable(refused)
-    if category.max_rating is not None and (item.rating or 0) > category.max_rating:
-        raise unprocessable(f"{category.name} go no higher than {category.max_rating}.")
+    # An NPC's may be past its category's highest, as its staff built it (#1411).
+    highest = highest_rating(character, category)
+    if highest is not None and (item.rating or 0) > highest:
+        raise unprocessable(f"{category.name} go no higher than {highest}.")
     held = {(r.definition.id, r.trait.detail) for r in sheet_rows(db, character)}
     if (definition.id, item.detail) in held:
         raise unprocessable(f"{item.label()} is in the file twice.")
