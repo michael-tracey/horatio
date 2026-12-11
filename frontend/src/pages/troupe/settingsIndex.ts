@@ -282,6 +282,13 @@ export const SETTINGS = {
     "characters",
   ),
 
+  stockNpcs: card(
+    "stockNpcRules",
+    "Stock NPCs",
+    "Optional rules for Stock NPCs, each off unless chosen: Epic Stock NPCs, rated up to 10 with Willpower (Vol. 2 p. 315), and Volume 2's rewrites of the core book's vampire hunters (Vol. 2 pp. 316–325).",
+    "characters",
+  ),
+
   backstoryRules: card(
     "backstoryRules",
     "Backstories",

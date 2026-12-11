@@ -58,6 +58,7 @@ def test_npc_kinds_come_from_the_rules_data(troupe: Troupe) -> None:
         "size": 10,
         "per_turn": 3,
         "regains": "1 every five turns",
+        "sized": None,
     }
     assert "Obeah" in werewolf["specializations"] and not werewolf["any_discipline"]
     assert kinds["vampire"]["any_discipline"]
@@ -142,7 +143,13 @@ def test_a_stock_npc_is_changed_as_the_rules_allow(troupe: Troupe) -> None:
 
     body = stock(st, npc_id, npc_kind="mortal", rating=3, specializations=specs("Brawl")).json()
     assert body["stats"]["pool"] == 6
-    assert body["stats"]["resource"] == {"name": "Blood", "size": 5, "per_turn": 0, "regains": ""}
+    assert body["stats"]["resource"] == {
+        "name": "Blood",
+        "size": 5,
+        "per_turn": 0,
+        "regains": "",
+        "sized": None,
+    }
 
     refused = stock(st, npc_id, npc_kind="mortal", rating=3, specializations=specs("+Potence"))
     assert refused.status_code == 422
@@ -200,7 +207,7 @@ def test_a_custom_kind_is_named_and_set_up_by_staff(troupe: Troupe) -> None:
     body = troupe.storyteller.client.get(f"/characters/{npc['id']}/npc/stock").json()
     assert body["custom_kind"] == ANGEL
     assert body["kind"]["name"] == "Angel"
-    assert body["stats"]["resource"] == ANGEL["resource"]
+    assert body["stats"]["resource"] == {**ANGEL["resource"], "sized": None}
     assert body["stats"]["powers"] == [{"name": "Presence", "dots": 2}]
     # A mortal custom kind takes skills only.
     hermit = {**ANGEL, "name": "Hermit", "nature": "mortal"}

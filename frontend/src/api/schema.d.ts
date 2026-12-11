@@ -7556,7 +7556,9 @@ export interface paths {
         };
         /**
          * List Npc Kinds
-         * @description Every kind an NPC can be, from the rules data (MET: VTM pp. 489–505).
+         * @description Every kind an NPC can be, from the rules data (MET: VTM pp. 489–505), as the core
+         *     book has them; or, for a troupe's staff, as the troupe plays them: Volume 2's
+         *     hunters where it chooses them, and to rating 10 with Epic Stock NPCs (#1382).
          */
         get: operations["list_npc_kinds_api_npc_kinds_get"];
         put?: never;
@@ -15209,6 +15211,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/stock-npcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Stock Npc Options
+         * @description Switch Epic Stock NPCs on or off, and choose the NPC kinds played by Volume 2.
+         *     NPCs already rated above what the troupe now allows keep their ratings.
+         */
+        put: operations["set_stock_npc_options_api_troupes__troupe_id__stock_npcs_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/story-bible": {
         parameters: {
             query?: never;
@@ -18508,8 +18531,8 @@ export interface components {
         };
         /**
          * BackupStock
-         * @description What a Stock NPC has in place of a sheet: its rating and specializations, and
-         *     how many it stands for (issue #1056).
+         * @description What a Stock NPC has in place of a sheet: its rating and specializations, how
+         *     many it stands for (issue #1056), and a giant monster's size (#1382).
          */
         BackupStock: {
             /**
@@ -18519,6 +18542,8 @@ export interface components {
             count: number;
             /** Rating */
             rating: number;
+            /** Size */
+            size?: ("alpha" | "beta" | "delta" | "omega") | null;
             /**
              * Specializations
              * @default []
@@ -29218,6 +29243,28 @@ export interface components {
             /** Parent Rating */
             parent_rating: number;
         };
+        /**
+         * KindPoolOut
+         * @description A counter of a kind's own beside its resource (#1382).
+         */
+        KindPoolOut: {
+            /** From Rating */
+            from_rating: number | null;
+            /** Most */
+            most: ("rating" | "half_rating" | "twice_rating") | number;
+            /** Name */
+            name: string;
+            /** Needs */
+            needs: string[];
+            /** Note */
+            note: string;
+            /** Page */
+            page: number | null;
+            /** Per Turn */
+            per_turn: number | null;
+            /** Regains */
+            regains: string;
+        };
         /** KnownBondOut */
         KnownBondOut: {
             /** Level */
@@ -32017,10 +32064,25 @@ export interface components {
         NpcKindOut: {
             /** Any Discipline */
             any_discipline: boolean;
+            /**
+             * Book
+             * @default
+             */
+            book: string;
             /** Custom */
             custom: boolean;
+            /**
+             * Elder
+             * @default false
+             */
+            elder: boolean;
             /** Group */
             group: string;
+            /**
+             * Has Vol2
+             * @default false
+             */
+            has_vol2: boolean;
             /** Health Per Rating */
             health_per_rating: number;
             /** Key */
@@ -32039,10 +32101,22 @@ export interface components {
             /** Page */
             page: number;
             panels: components["schemas"]["PanelsOut"];
+            /** Paths Max */
+            paths_max?: number | null;
+            /**
+             * Pools
+             * @default []
+             */
+            pools: components["schemas"]["KindPoolOut"][];
             /** Powers */
             powers: components["schemas"]["BuiltInPowerOut"][];
             /** Rating Max */
             rating_max: number;
+            /**
+             * Rating Min
+             * @default 1
+             */
+            rating_min: number;
             resource: components["schemas"]["ResourceOut"];
             /** Specialization Label */
             specialization_label: string;
@@ -32050,6 +32124,7 @@ export interface components {
             specializations: string[];
             /** To Page */
             to_page: number | null;
+            vol2?: components["schemas"]["VariantOut"] | null;
         };
         /** NpcOut */
         NpcOut: {
@@ -32302,6 +32377,12 @@ export interface components {
         };
         /** NuminaOut */
         NuminaOut: {
+            /**
+             * Dots
+             * @default rating
+             * @enum {string}
+             */
+            dots: "rating" | "half_rating";
             /** Levels */
             levels: string[];
             /** Name */
@@ -37055,6 +37136,8 @@ export interface components {
             regains: string;
             /** Size */
             size: number;
+            /** Sized */
+            sized?: ("rating" | "half_rating" | "twice_rating") | number | null;
         };
         /** ResourcesIn */
         ResourcesIn: {
@@ -39683,12 +39766,22 @@ export interface components {
          * @description What the book prints for a Stock NPC (MET: VTM p. 490).
          */
         StatBlockOut: {
+            /**
+             * Attacks
+             * @default 2
+             */
+            attacks: number | null;
             /** Built In */
             built_in: components["schemas"]["BuiltInPowerOut"][];
             /** Health */
             health: number;
             /** Pool */
             pool: number;
+            /**
+             * Pools
+             * @default []
+             */
+            pools: components["schemas"]["StockPoolOut"][];
             /** Powers */
             powers: components["schemas"]["PowerDots"][];
             /** Rating */
@@ -39698,6 +39791,7 @@ export interface components {
             retests: boolean;
             /** Rules */
             rules: string[];
+            size?: components["schemas"]["StockSizeOut"] | null;
             /** Skill Pools */
             skill_pools: components["schemas"]["SkillPool"][];
             /** Willpower */
@@ -40043,6 +40137,8 @@ export interface components {
             npc_kind: string;
             /** Rating */
             rating: number;
+            /** Size */
+            size?: ("alpha" | "beta" | "delta" | "omega") | "" | null;
             /**
              * Specializations
              * @default []
@@ -40069,6 +40165,16 @@ export interface components {
              * @default false
              */
             struck: boolean;
+        };
+        /** StockNpcOptionsIn */
+        StockNpcOptionsIn: {
+            /** Epic */
+            epic: boolean;
+            /**
+             * Vol2 Kinds
+             * @default []
+             */
+            vol2_kinds: string[];
         };
         /** StockNpcOut */
         StockNpcOut: {
@@ -40130,6 +40236,43 @@ export interface components {
             quick: boolean;
             /** Rating */
             rating: number;
+        };
+        /**
+         * StockPoolOut
+         * @description A kind's counter as a Stock NPC has it: kept on its Play View as `key`.
+         */
+        StockPoolOut: {
+            /** Key */
+            key: string;
+            /** Most */
+            most: number;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Page */
+            page: number | null;
+            /** Per Turn */
+            per_turn: number | null;
+            /** Regains */
+            regains: string;
+        };
+        /**
+         * StockSizeOut
+         * @description A giant monster's size (Issue 1 p. 113).
+         */
+        StockSizeOut: {
+            /** Attacks */
+            attacks: number | null;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "alpha" | "beta" | "delta" | "omega";
+            /** Like */
+            like: string;
+            /** Name */
+            name: string;
         };
         /** StoryBibleLocaleOut */
         StoryBibleLocaleOut: {
@@ -42202,6 +42345,11 @@ export interface components {
             status_at_checkin: boolean;
             /** Status By */
             status_by: string;
+            /**
+             * Stock Epic
+             * @default false
+             */
+            stock_epic: boolean;
             /** Time Zone */
             time_zone: string;
             /** Time Zone Default */
@@ -42210,6 +42358,11 @@ export interface components {
             time_zone_set: string | null;
             /** Titles By */
             titles_by: string;
+            /**
+             * Vol2 Npc Kinds
+             * @default []
+             */
+            vol2_npc_kinds: string[];
             /** Whos Who */
             whos_who: boolean;
             /** Whos Who Negative */
@@ -42662,6 +42815,18 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VariantOut
+         * @description Volume 2's rewrite of a kind (#1382): what it is called there, and its pages.
+         */
+        VariantOut: {
+            /** Name */
+            name: string;
+            /** Page */
+            page: number;
+            /** To Page */
+            to_page: number | null;
         };
         /**
          * VariantQuality
@@ -58270,7 +58435,9 @@ export interface operations {
     };
     list_npc_kinds_api_npc_kinds_get: {
         parameters: {
-            query?: never;
+            query?: {
+                troupe_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -58284,6 +58451,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NpcKindOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -73251,6 +73427,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusRulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_stock_npc_options_api_troupes__troupe_id__stock_npcs_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockNpcOptionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroupeOut"];
                 };
             };
             /** @description Validation Error */

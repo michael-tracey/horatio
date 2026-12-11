@@ -117,6 +117,10 @@ _Avoid_: Move, special attack
 A Stock NPC a troupe's storytellers or assistant storytellers make straight from a scene, pinned there at once. It is left out of the troupe's lists of NPCs and its pickers, found under Quick NPCs on its roster, until staff **Keep** it as one of the troupe's NPCs. When the scene it goes with is removed, it goes with another scene it is in, or is retired.
 _Avoid_: Temporary NPC, scene NPC (in names), extra
 
+**Epic Stock NPC**:
+A Stock NPC rated 6 to 10, in a troupe that plays the optional Epic Stock NPC rules (Vol. 2 p. 315). It has Willpower equal to its rating, to retest with, which no other Stock NPC has.
+_Avoid_: Boss, elite NPC
+
 **Request**:
 What a player asks the storytellers at a game from their Play View, where the troupe has it switched on: a scene, a rules question, a Contacts or Allies use (which spends one of that background's uses for the game) or something else. Only a character checked in to the game asks. Any member of staff, narrators too, claims one and answers it, or closes it with no answer; the lead storyteller can hand one to another member of staff. The answer goes in the character's log. Its player can withdraw it, getting a Contacts or Allies use back if no one had claimed it; one still open when the game ends is unanswered. Not to be confused with a quest request, asked in a downtime.
 _Avoid_: Ticket, queue item, call

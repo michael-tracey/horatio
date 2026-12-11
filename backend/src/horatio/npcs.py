@@ -34,7 +34,7 @@ from horatio.models import (
     User,
 )
 from horatio.rules import stock
-from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, npc_kinds
+from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, kinds_for, vol2_variants
 from horatio.rules.pricing import NotAllowed, PricingError, trait_cost
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import (
@@ -54,10 +54,11 @@ from horatio.sheets import (
 Form = Literal["sheeted", "stock"]
 
 
-def resolve_kind(key: str, custom: Mapping[str, Any] | None) -> NpcKind:
+def resolve_kind(key: str, custom: Mapping[str, Any] | None, vol2: Collection[str] = ()) -> NpcKind:
     """The kind with `key`, and for the custom kind, as `custom` sets it up:
-    {"name", "nature", "resource": {"name", "size", "per_turn", "regains"?}}."""
-    kind = npc_kinds().get(key)
+    {"name", "nature", "resource": {"name", "size", "per_turn", "regains"?}}. Volume 2's
+    rewrite of it for a troupe that plays the kinds in `vol2` by Volume 2 (#1382)."""
+    kind = kinds_for(vol2).get(key)
     if kind is None:
         raise unprocessable(f"There is no NPC kind {key!r}.")
     if not kind.custom:
@@ -71,11 +72,62 @@ def resolve_kind(key: str, custom: Mapping[str, Any] | None) -> NpcKind:
     return custom_kind(kind, custom["name"], custom["nature"], Resource(**custom["resource"]))
 
 
-def kind_of(npc: Character) -> NpcKind:
+def kind_of(npc: Character, vol2: Collection[str] = ()) -> NpcKind:
     """The NPC's kind, with a custom kind as staff set it up for it."""
     if npc.npc_kind is None:
         raise conflict("Only an NPC has a kind.")
-    return resolve_kind(npc.npc_kind, npc.npc_custom_kind)
+    return resolve_kind(npc.npc_kind, npc.npc_custom_kind, vol2)
+
+
+def troupe_of(db: Session, npc: Character) -> Troupe | None:
+    return db.get(Troupe, npc.owner_troupe_id) if npc.owner_troupe_id else None
+
+
+def vol2_of(troupe: Troupe | None) -> list[str]:
+    """The NPC kinds a troupe plays by Volume 2's rewrite of them (#1382)."""
+    return list(troupe.vol2_npc_kinds) if troupe is not None else []
+
+
+def troupe_kind(db: Session, npc: Character) -> NpcKind:
+    """The NPC's kind as its troupe plays it: the core book's, or Volume 2's."""
+    return kind_of(npc, vol2_of(troupe_of(db, npc)))
+
+
+def set_stock_options(
+    db: Session, user: User, troupe: Troupe, epic: bool, vol2: Collection[str]
+) -> None:
+    """Whether the troupe plays Epic Stock NPCs (Vol. 2 p. 315), and the NPC kinds it
+    plays by Volume 2's rewrite of them (#1382). An NPC rated above what it now allows
+    keeps its rating until it is changed; one of a kind switched between books plays
+    by the other book's from now on."""
+    variants = vol2_variants()
+    unknown = [k for k in vol2 if k not in variants]
+    if unknown:
+        raise unprocessable(f"Volume 2 doesn't rewrite the NPC kind {unknown[0]!r}.")
+    chosen = [k for k in variants if k in vol2]
+    if troupe.stock_epic == epic and list(troupe.vol2_npc_kinds) == chosen:
+        return
+    troupe.stock_epic = epic
+    troupe.vol2_npc_kinds = chosen
+    audit.record(
+        db,
+        user,
+        "house.stock_npcs",
+        troupe_id=troupe.id,
+        epic="on" if epic else "off",
+        vol2=", ".join(variants[k].name for k in chosen) or "none",
+    )
+
+
+def elder_powers(db: Session, npc: Character) -> dict[str, list[str]]:
+    """Each discipline's elder powers in the NPC's troupe's rule set, by discipline:
+    "Potence": ["Potence: Force", ...], for the elder specialisation (Issue 1 p. 113)."""
+    rule_set = read_troupe_rules(db, "vampire", npc.owner_troupe_id).rule_set
+    found: dict[str, list[str]] = {}
+    for category, name in rule_set.traits:
+        if category == "elder_disciplines" and ": " in name:
+            found.setdefault(name.split(": ", 1)[0], []).append(name)
+    return found
 
 
 def splat_for(kind: str) -> str:
@@ -156,7 +208,15 @@ def specializations_of(row: StockNpc) -> list[stock.Specialization]:
 
 def stat_block(db: Session, npc: Character) -> tuple[StockNpc, stock.StatBlock]:
     row = stock_of(db, npc)
-    return row, stock.stat_block(kind_of(npc), row.rating, specializations_of(row))
+    specializations = specializations_of(row)
+    elder = stock.Specialization("power", stock.ELDER) in specializations
+    return row, stock.stat_block(
+        troupe_kind(db, npc),
+        row.rating,
+        specializations,
+        elder_powers(db, npc) if elder else None,
+        row.size,
+    )
 
 
 def set_stock(
@@ -169,23 +229,29 @@ def set_stock(
     specializations: Sequence[stock.Specialization],
     notes: str,
     count: int = 1,
+    size: str | None = None,
 ) -> None:
     """Change a Stock NPC: its kind, rating, specializations and notes, as the
-    Stock NPC rules allow them (horatio.rules.stock), and how many it stands for
-    (issue #1056). Its skills, disciplines and paths are the Vampire rule set's,
-    under its troupe's house rules. Items a member gone from a smaller group
-    carried are the group's."""
+    Stock NPC rules allow them (horatio.rules.stock), how many it stands for
+    (issue #1056), and a giant monster's size (#1382). Its skills, disciplines and
+    paths are the Vampire rule set's, under its troupe's house rules, and its kind
+    and rating as its troupe plays them: Volume 2's hunters, and Epic Stock NPCs.
+    Items a member gone from a smaller group carried are the group's."""
     row = stock_of(db, npc)
     if not 1 <= count <= stock.GROUP_MAX:
         raise unprocessable(f"A group of Stock NPCs has 1 to {stock.GROUP_MAX} members.")
-    kind = resolve_kind(npc_kind, custom)
+    troupe = troupe_of(db, npc)
+    kind = resolve_kind(npc_kind, custom, vol2_of(troupe))
     rule_set = read_troupe_rules(db, "vampire", npc.owner_troupe_id).rule_set
     names = {
         category: {name for (c, name) in rule_set.traits if c == category}
         for category in ("skills", "disciplines")
     }
+    epic = troupe is not None and troupe.stock_epic
     try:
-        stock.check(kind, rating, specializations, names["skills"], names["disciplines"])
+        stock.check(
+            kind, rating, specializations, names["skills"], names["disciplines"], epic, size
+        )
     except stock.StockError as error:
         raise unprocessable(str(error)) from error
     held = sheet_rows(db, npc) if splat_for(npc_kind) != npc.splat else []
@@ -199,6 +265,7 @@ def set_stock(
     row.specializations = [{"type": s.type, "name": s.name} for s in specializations]
     row.notes = notes
     row.count = count
+    row.size = size
     row.item_members = {k: n for k, n in row.item_members.items() if n <= count}
     db.flush()
     audit.record(db, staff, "npc.stock_changed", troupe_id=npc.owner_troupe_id, character_id=npc.id)
@@ -218,6 +285,15 @@ def carry_traits(db: Session, staff: User, npc: Character, held: Sequence[SheetR
     db.flush()
     if any(r.category.key == "sect" for r in held) and chosen(db, npc, "sect") is None:
         sect_status.clear(db, staff, npc, None)
+
+
+# A Stock NPC's kind's pool on the Play View, as a tracker of its own (#1382):
+# "pool:Minor Miracles".
+POOL = "pool:"
+
+
+def pool_key(name: str) -> str:
+    return POOL + name
 
 
 def member_name(number: int) -> str:
@@ -504,7 +580,7 @@ def make_sheeted(db: Session, staff: User, npc: Character) -> Conversion:
         raise conflict(
             f"{npc.name} is a group of {row.count}: make it one Stock NPC before giving it a sheet."
         )
-    kind = kind_of(npc)
+    kind = troupe_kind(db, npc)
     specializations = specializations_of(row)
     rules = rules_for(db, npc)
     made = conversion(block, specializations, set(rules.rule_set.traits))

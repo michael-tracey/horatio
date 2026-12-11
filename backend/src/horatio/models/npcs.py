@@ -19,6 +19,7 @@ class StockNpc(Record):
     __table_args__ = (
         CheckConstraint("rating >= 1", name="rating"),
         CheckConstraint("count >= 1", name="count"),
+        CheckConstraint("size in ('alpha', 'beta', 'delta', 'omega')", name="size"),
     )
 
     character_id: Mapped[uuid.UUID] = mapped_column(
@@ -36,6 +37,9 @@ class StockNpc(Record):
     # In a group, the member who carries each item, by the item's id: {"<id>": 2}. An
     # item not here is carried by the group as a whole.
     item_members: Mapped[dict[str, int]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # A giant monster's size (Issue 1 p. 113; horatio.rules.stock.SIZES), which sets
+    # how many Physical attacks it can take a round; None for a human's (#1382).
+    size: Mapped[str | None]
 
 
 class NpcClaim(Record):

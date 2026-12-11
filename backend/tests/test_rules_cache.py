@@ -273,6 +273,8 @@ def test_every_change_to_a_troupes_rules_changes_its_version(
     walk.call("PUT", "/rare-disciplines", {"on": True}, changes=False)
     # Read from the troupe as it is checked, as the rare disciplines option is (#1360).
     walk.call("PUT", "/npc-specializations", {"on": True}, changes=False)
+    # Read from the troupe as a Stock NPC is checked, as that is (#1382).
+    walk.call("PUT", "/stock-npcs", {"epic": True, "vol2_kinds": ["hunter_arcanum"]}, changes=False)
     walk.call("PUT", "/feeding", {"feeding": "off"}, changes=False)
     walk.call("PUT", "/clan-names", {"assamite": "Assamite"}, changes=False)
     walk.call("PUT", "/clan-rarity", {"rarities": {"Toreador": "rare"}}, changes=False)
