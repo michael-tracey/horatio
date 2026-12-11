@@ -11554,6 +11554,35 @@
         "title": "BreakingOut",
         "type": "object"
       },
+      "BrokenOut": {
+        "description": "A rule the NPC breaks, which would refuse a player's character (#1411).",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "detail",
+          "message"
+        ],
+        "title": "BrokenOut",
+        "type": "object"
+      },
       "BudgetChange": {
         "description": "What changes a category's starting picks: the merits and flaws held that its\ncreation rules depend on (Thin Blooded, for the starting disciplines).",
         "properties": {
@@ -62105,6 +62134,14 @@
       },
       "Tally": {
         "properties": {
+          "broken": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BrokenOut"
+            },
+            "title": "Broken",
+            "type": "array"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TallyLineOut"
@@ -82669,7 +82706,7 @@
     },
     "/api/characters/{character_id}/npc/tally": {
       "get": {
-        "description": "What the NPC's sheet would be worth in experience under its troupe's rules.",
+        "description": "What the NPC's sheet would be worth in experience under its troupe's rules, and\nevery rule it breaks.",
         "operationId": "tally_api_characters__character_id__npc_tally_get",
         "parameters": [
           {

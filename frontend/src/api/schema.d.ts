@@ -4047,7 +4047,8 @@ export interface paths {
         };
         /**
          * Tally
-         * @description What the NPC's sheet would be worth in experience under its troupe's rules.
+         * @description What the NPC's sheet would be worth in experience under its troupe's rules, and
+         *     every rule it breaks.
          */
         get: operations["tally_api_characters__character_id__npc_tally_get"];
         put?: never;
@@ -21007,6 +21008,20 @@ export interface components {
             character_id: string;
             /** Kind */
             kind: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BrokenOut
+         * @description A rule the NPC breaks, which would refuse a player's character (#1411).
+         */
+        BrokenOut: {
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
             /** Message */
             message: string;
             /** Name */
@@ -40730,6 +40745,11 @@ export interface components {
         };
         /** Tally */
         Tally: {
+            /**
+             * Broken
+             * @default []
+             */
+            broken: components["schemas"]["BrokenOut"][];
             /** Lines */
             lines: components["schemas"]["TallyLineOut"][];
             /** Total */
