@@ -181,6 +181,74 @@ test("quests: a player asks for one, staff build it Complex 2 and send it, it is
   await s.screenshot(shots("quest-player"));
 });
 
+test("running a scenario: staff record a win, a tie and a loss for a Complex quest's party, it passes by the half rule, and the tie's Notoriety shows on Tobin's sheet with its end (#1378)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "qrun-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "qrun-lead");
+  const players = [await person(browser, "qrun-ysolde"), await person(browser, "qrun-tobin"), await person(browser, "qrun-wren")];
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Trials ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  const l = lead.page;
+  const send = async (url: string, data: object, status = 200) => {
+    const response = await l.request.post(url, { headers, data });
+    expect(response.status(), await response.text()).toBe(status);
+    return response.json();
+  };
+  const disciplines: [string, number][] = [["Celerity", 2], ["Potence", 1], ["Presence", 1]];
+  const ids: string[] = [];
+  for (const [i, name] of ["Ysolde", "Tobin", "Wren"].entries()) {
+    const p = players[i].page;
+    const id = await builtVampire(p, name, "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]], disciplines });
+    const asked = await p.request.post(`/api/characters/${id}/home-troupe`, { headers, data: { troupe_id: troupeId } });
+    expect(asked.status(), await asked.text()).toBe(201);
+    await send(`/api/approvals/${(await asked.json()).id}/approve`, {});
+    ids.push(id);
+  }
+  const [ysolde, tobin, wren] = ids;
+  // A Complex 1 quest led by Ysolde, sent, with Tobin and Wren in its party.
+  const settings = await l.request.put(`/api/troupes/${troupeId}/quest-settings`, { headers, data: { enabled: true, requests_per_cycle: 1 } });
+  expect(settings.status(), await settings.text()).toBe(200);
+  const quest = await send(`/api/troupes/${troupeId}/quests`, { name: "The Drowned Chapel", category: "complex", difficulty: 1, leader_id: ysolde }, 201);
+  await send(`/api/quests/${quest.id}/requirements`, { options: [{ kind: "text", text: "A boat by night" }] }, 201);
+  await send(`/api/quests/${quest.id}/send`, {});
+  await send(`/api/quests/${quest.id}/members`, { character_ids: [tobin, wren], joined: true });
+
+  // Each member's test: Ysolde wins, Tobin ties and gains Notoriety; Wren loses, and Notoriety waits until every other has been.
+  await l.goto(`/troupes/${troupeId}/quests/${quest.id}`);
+  const form = l.getByRole("form", { name: "Run scenario 1" });
+  const test1 = (name: string) => form.getByRole("group", { name: `${name}'s test` });
+  await test1("Ysolde").getByLabel("Test").selectOption("win");
+  await test1("Tobin").getByLabel("Test").selectOption("tie");
+  await test1("Tobin").getByLabel("Consequence").selectOption("notoriety");
+  await test1("Wren").getByLabel("Test").selectOption("loss");
+  await expect(test1("Wren").getByLabel("Consequence").locator('option[value="notoriety"]')).toBeDisabled();
+  await test1("Wren").getByLabel("Consequence").selectOption("trouble_magnet");
+  await expect(form.getByLabel("By the tests")).toHaveText("By the tests: 2 of 3 succeed: it passes.");
+  await form.getByRole("button", { name: "Record scenario 1's tests" }).click();
+
+  // It passes, the quest's only scenario, so it is completed; each test and its cost is listed.
+  await expect(l.getByText("Completed", { exact: true })).toBeVisible();
+  const tests = l.getByRole("listitem", { name: "Scenario 1" }).getByRole("list", { name: "Tests, run 1" });
+  await expect(tests.getByRole("listitem")).toHaveText([
+    "Ysolde won",
+    /^Tobin tied · Gaining the flaw Notoriety for 60 days \(Notoriety until \d+ \w+ \d{4}\)$/,
+    /^Wren lost · Gaining the flaw Trouble Magnet for 60 days \(Trouble Magnet until \d+ \w+ \d{4}\)$/,
+  ]);
+
+  // Tobin's player sees Notoriety on his sheet, ending in 60 days, and his own test on the quest.
+  const t = players[1].page;
+  await t.goto(`/characters/${tobin}`);
+  const notoriety = t.getByRole("region", { name: "Conditions on Tobin" }).locator('li[data-condition="Notoriety"]');
+  await expect(notoriety).toContainText(/Ends \d+ \w+ \d{4}/);
+  await expect(notoriety).toContainText("Has the flaw Notoriety while it lasts");
+  await t.goto(`/characters/${tobin}/quests/${quest.id}`);
+  await expect(t.getByText(/^You tied: Gaining the flaw Notoriety for 60 days\. Notoriety until \d+ \w+ \d{4}\.$/)).toBeVisible();
+});
+
 test("a character's quests for staff: the lead storyteller opens Morgan, sees the quest she leads with its requirements, and follows it to the troupe's Quests", async ({ browser }) => {
   // #614: staff saw only a Projects tab on the character, not its quest.
   const custodian = await person(browser, "staffq-custodian");

@@ -37,9 +37,9 @@ export function ownFirst(troupes: TroupeOut[]): TroupeOut[] {
   return [...troupes].sort((a, b) => own(a) - own(b) || a.name.localeCompare(b.name));
 }
 
-/** Whether a troupe's name, place or description holds every word searched for. */
+/** Whether a troupe's name, a name it had before (#1405), its place or description holds every word searched for. */
 export function matches(troupe: TroupeOut, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = `${troupe.name} ${troupe.place} ${troupe.description}`.toLowerCase();
+  const text = `${troupe.name} ${troupe.former_names.join(" ")} ${troupe.place} ${troupe.description}`.toLowerCase();
   return words.every((w) => text.includes(w));
 }

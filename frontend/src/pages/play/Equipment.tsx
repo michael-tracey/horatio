@@ -316,6 +316,7 @@ function ItemCard({
           <ExpiryLine expiry={item.expiry} />
         </div>
       )}
+      {item.out_of_use && <p className="mt-1 text-xs text-blood-bright">{item.out_of_use}</p>}
       {more && (
         <div
           className={cx(

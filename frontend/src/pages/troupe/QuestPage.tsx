@@ -2,11 +2,27 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { QuestCharacterChoice, QuestOut, QuestRequirementOut } from "../../api/types";
+import type { QuestCharacterChoice, QuestConsequenceOut, QuestOut, QuestRequirementOut, QuestRunMemberOut, QuestThrowIn, QuestThrowOut } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, RichText, Select, Textarea } from "../../components/ui";
+import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { guidanceText, meetsNow, offerText, questStatus, questType, resultText, type Option } from "../quests/quests";
+import {
+  guidanceText,
+  halfRule,
+  halfRuleText,
+  meetsNow,
+  offerText,
+  OUTCOMES,
+  questStatus,
+  questType,
+  refusedWhy,
+  resultText,
+  testedText,
+  usedCounts,
+  type Option,
+  type Outcome,
+} from "../quests/quests";
 import { RequirementBuilder } from "../quests/RequirementBuilder";
 import { MotifTags } from "./MotifTags";
 import { QuestFields, type QuestDraft } from "./QuestsTab";
@@ -438,6 +454,8 @@ function Scenarios({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCha
                   </>
                 )}
                 {s.awaiting_delivery && <p className="mt-1 text-xs text-mist">Recorded in {s.cycle_name}; it goes out with that cycle's delivery.</p>}
+                {s.throws.length > 0 && <Throws throws={s.throws} />}
+                {s.overruled && <p className="mt-1 text-xs text-mist">Marked {s.result} against the tests: {s.overruled}</p>}
                 {s.resources.map((r, i) => (
                   <p key={i} className="mt-1 text-xs text-gold">
                     {r.name} expended Resources {r.dots}: {r.successes} {r.successes === 1 ? "success" : "successes"}.
@@ -452,7 +470,10 @@ function Scenarios({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCha
                   (q.downtime_only ? (
                     <p className="mt-2 text-xs text-mist">Downtime only: its result is recorded from a Quest action, in a downtime cycle's responses.</p>
                   ) : (
-                    <SendResult quest={q} number={s.number} success={s.success_text} fail={s.fail_text} />
+                    <>
+                      {q.run_party.length > 0 && <RunScenario quest={q} number={s.number} success={s.success_text} fail={s.fail_text} earlier={s.throws} />}
+                      <SendResult quest={q} number={s.number} success={s.success_text} fail={s.fail_text} alone={q.run_party.length > 0} />
+                    </>
                   ))}
               </li>
             ))}
@@ -460,6 +481,224 @@ function Scenarios({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCha
         </>
       )}
     </Card>
+  );
+}
+
+/** Each member's test in each run of the scenario, and what it cost. */
+function Throws({ throws }: { throws: QuestThrowOut[] }) {
+  const runs = [...new Set(throws.map((t) => t.attempt))];
+  return (
+    <div className="mt-2 flex flex-col gap-1 text-xs">
+      {runs.map((attempt) => (
+        <ul key={attempt} aria-label={`Tests, run ${attempt}`} className="flex flex-col gap-0.5">
+          {runs.length > 1 && <li className="text-mist">Run {attempt}</li>}
+          {throws
+            .filter((t) => t.attempt === attempt)
+            .map((t) => (
+              <li key={t.character_id}>
+                {testedText(t.character_name, t.outcome)}
+                {t.consequence_name && (
+                  <span className="text-mist">
+                    {" "}
+                    · {t.consequence_name}
+                    {t.detail ? `: ${t.detail}` : ""}
+                    {t.effect ? ` (${t.effect})` : ""}
+                  </span>
+                )}
+              </li>
+            ))}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
+type ThrowDraft = { outcome: Outcome | ""; consequence: string; detail: string; item_id: string; expended: Record<string, number> };
+
+const blankThrow: ThrowDraft = { outcome: "", consequence: "", detail: "", item_id: "", expended: {} };
+
+function backgroundKey(b: { trait: string; detail: string }): string {
+  return `${b.trait}|${b.detail}`;
+}
+
+/**
+ * Run the scenario as the book does (Vol. II Issue 1, p. 101): each member's win, tie or loss,
+ * a consequence for each tie and loss, and the result by the half rule, or staff's with why.
+ */
+function RunScenario({ quest: q, number, success, fail, earlier }: { quest: QuestOut; number: number; success: string; fail: string; earlier: QuestThrowOut[] }) {
+  const [drafts, setDrafts] = useState<Record<string, ThrowDraft>>({});
+  const [result, setResult] = useState<"" | "passed" | "failed">("");
+  const [overruled, setOverruled] = useState("");
+  const [text, setText] = useState<string | null>(null);
+  const [ends, setEnds] = useState(false);
+  const members = q.run_party;
+  const draft = (id: string) => drafts[id] ?? blankThrow;
+  const set = (id: string, change: Partial<ThrowDraft>) => setDrafts({ ...drafts, [id]: { ...draft(id), ...change } });
+  const outcomes = members.map((m) => draft(m.character_id).outcome).filter((o): o is Outcome => o !== "");
+  const complete = members.length > 0 && outcomes.length === members.length;
+  const byRule = complete ? halfRule(outcomes) : null;
+  const chosen = result || byRule;
+  const against = chosen !== null && byRule !== null && chosen !== byRule;
+  const shownText = text ?? (chosen === "failed" ? fail : success);
+  const run = useAction(() => {
+    const throws: QuestThrowIn[] = members.map((m) => {
+      const d = draft(m.character_id);
+      const c = q.consequences.find((x) => x.key === d.consequence);
+      return {
+        character_id: m.character_id,
+        outcome: d.outcome as Outcome,
+        consequence: d.outcome === "win" ? null : d.consequence || null,
+        detail: c?.kind === "derangement" ? d.detail : "",
+        item_id: c?.kind === "item" ? d.item_id || null : null,
+        expended:
+          c?.kind === "backgrounds"
+            ? m.backgrounds
+                .map((b) => ({ trait: b.trait, detail: b.detail, dots: d.expended[backgroundKey(b)] ?? 0 }))
+                .filter((e) => e.dots > 0)
+            : [],
+      };
+    });
+    return unwrap(
+      api.POST("/api/quests/{quest_id}/scenarios/{number}/run", {
+        params: { path: { quest_id: q.id, number } },
+        body: { throws, result: result || null, overruled: against ? overruled : "", text: shownText, ends: chosen === "failed" && ends },
+      }),
+    );
+  });
+  return (
+    <form
+      aria-label={`Run scenario ${number}`}
+      className="mt-3 flex flex-col gap-3 border-t border-ash pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        run.mutate(undefined);
+      }}
+    >
+      <p className="text-xs text-mist">
+        Each member tests: a win succeeds, a tie succeeds with a consequence, a loss fails with one. A consequence already suffered in this scenario waits until every one has been (Vol. II Issue 1, p. 101).
+      </p>
+      {members.map((m, i) => {
+        // Chosen in earlier runs of the scenario, and for the members above this one.
+        const used = usedCounts([...earlier.map((t) => t.consequence), ...members.slice(0, i).map((o) => (draft(o.character_id).outcome === "win" ? "" : draft(o.character_id).consequence))]);
+        return <MemberThrow key={m.character_id} member={m} draft={draft(m.character_id)} consequences={q.consequences} used={used} onChange={(change) => set(m.character_id, change)} />;
+      })}
+      <p className="text-sm" aria-label="By the tests">
+        {complete ? `By the tests: ${halfRuleText(outcomes)}.` : "Record each member's test to see the result."}
+      </p>
+      <Field label="Result">
+        <Select value={result} onChange={(e) => setResult(e.target.value as "" | "passed" | "failed")} className="w-auto">
+          <option value="">As the tests say</option>
+          <option value="passed">Passed</option>
+          <option value="failed">Failed</option>
+        </Select>
+      </Field>
+      {against && (
+        <Field label="Why, against the tests">
+          <Textarea rows={2} value={overruled} onChange={(e) => setOverruled(e.target.value)} />
+        </Field>
+      )}
+      <Field label="What the party is told">
+        <Textarea rows={3} value={shownText} onChange={(e) => setText(e.target.value)} />
+      </Field>
+      {chosen === "failed" && <Checkbox label="The quest fails (otherwise they try the scenario again)" checked={ends} onChange={setEnds} />}
+      <div>
+        <Button type="submit" disabled={!complete || run.isPending}>
+          Record scenario {number}'s tests
+        </Button>
+      </div>
+      <ErrorText error={run.error} />
+    </form>
+  );
+}
+
+/** One member's test, and the consequence of a tie or a loss. */
+function MemberThrow({
+  member: m,
+  draft: d,
+  consequences,
+  used,
+  onChange,
+}: {
+  member: QuestRunMemberOut;
+  draft: ThrowDraft;
+  consequences: QuestConsequenceOut[];
+  used: Record<string, number>;
+  onChange: (change: Partial<ThrowDraft>) => void;
+}) {
+  const chosen = consequences.find((c) => c.key === d.consequence);
+  const expendedTotal = Object.values(d.expended).reduce((n, x) => n + x, 0);
+  return (
+    <fieldset aria-label={`${m.name}'s test`} className="flex flex-col gap-2 rounded-md border border-ash p-3">
+      <legend className="px-1 text-sm text-parchment">{m.name}</legend>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Test">
+          <Select value={d.outcome} onChange={(e) => onChange({ outcome: e.target.value as Outcome | "" })} className="w-auto">
+            <option value="">Choose</option>
+            {OUTCOMES.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {(d.outcome === "tie" || d.outcome === "loss") && (
+          <Field label="Consequence">
+            <Select value={d.consequence} onChange={(e) => onChange({ consequence: e.target.value })} className="w-auto">
+              <option value="">Choose one</option>
+              {consequences.map((c) => {
+                const why = refusedWhy(c, consequences, used, m);
+                return (
+                  <option key={c.key} value={c.key} disabled={why !== null}>
+                    {c.name}
+                    {why ? ` (${why})` : ""}
+                  </option>
+                );
+              })}
+            </Select>
+          </Field>
+        )}
+      </div>
+      {chosen?.kind === "derangement" && d.outcome !== "win" && (
+        <Field label="Which derangement">
+          <Input value={d.detail} onChange={(e) => onChange({ detail: e.target.value })} className="max-w-xs" />
+        </Field>
+      )}
+      {chosen?.kind === "item" && d.outcome !== "win" && (
+        <Field label="The item out of use">
+          <Select value={d.item_id} onChange={(e) => onChange({ item_id: e.target.value })} className="w-auto">
+            <option value="">Choose an item</option>
+            {m.items.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {chosen?.kind === "backgrounds" && d.outcome !== "win" && (
+        <div className="flex flex-col gap-1">
+          <p className="text-xs text-mist">
+            Expend {chosen.amount} dots in all ({expendedTotal} chosen): back once the scenario is completed.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {m.backgrounds
+              .filter((b) => chosen.backgrounds.includes(b.trait))
+              .map((b) => (
+                <Field key={backgroundKey(b)} label={`${b.detail ? `${b.trait} (${b.detail})` : b.trait}, at ${b.dots}`}>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={b.dots}
+                    value={d.expended[backgroundKey(b)] ?? 0}
+                    onChange={(e) => onChange({ expended: { ...d.expended, [backgroundKey(b)]: Number(e.target.value) } })}
+                    className="w-20"
+                  />
+                </Field>
+              ))}
+          </div>
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -503,7 +742,8 @@ function ExpendResources({ quest: q, number, everyone }: { quest: QuestOut; numb
   );
 }
 
-function SendResult({ quest: q, number, success, fail }: { quest: QuestOut; number: number; success: string; fail: string }) {
+/** The result alone: for a scenario run without each member's test, as the Storyteller's prerogative allows (p. 100). */
+function SendResult({ quest: q, number, success, fail, alone = false }: { quest: QuestOut; number: number; success: string; fail: string; alone?: boolean }) {
   const [result, setResult] = useState<"passed" | "failed">("passed");
   const [text, setText] = useState(success);
   const [ends, setEnds] = useState(false);
@@ -519,6 +759,7 @@ function SendResult({ quest: q, number, success, fail }: { quest: QuestOut; numb
         send.mutate(undefined);
       }}
     >
+      {alone && <p className="text-xs text-mist">Or send the result alone, without each member's test.</p>}
       <Field label="Result">
         <Select
           value={result}
@@ -568,6 +809,13 @@ function Party({ quest: q, everyone }: { quest: QuestOut; everyone: QuestCharact
   return (
     <Card title="Party">
       <p className="mb-2 text-sm">Leader: {q.leader?.name ?? "no one yet: the first to join leads it"}</p>
+      {q.warnings.length > 0 && (
+        <ul aria-label="Party warnings" className="mb-3 flex flex-col gap-1 text-sm text-blood-bright">
+          {q.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
       {q.members.length > 0 && (
         <ul className="mb-3 flex flex-col gap-1 text-sm">
           {q.members.map((m) => (
