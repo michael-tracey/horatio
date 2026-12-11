@@ -1,5 +1,5 @@
 /**
- * Merits and flaws that change the Focuses, Skills and Backgrounds steps (#192, part 3):
+ * Merits and flaws that change the Attributes & focuses, Skills and Backgrounds steps (#192, part 3):
  * which to offer on each, and the cross-step notices for what they give. What a merit
  * gives, and whether a pick is spent for nothing, is the server's to say (the creation
  * pools' `freed_by` and `given`, and the free traits a held merit offers); this words
