@@ -65978,6 +65978,25 @@
             "title": "Feeding Territories",
             "type": "boolean"
           },
+          "former_names": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Former Names",
+            "type": "array"
+          },
+          "formerly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formerly"
+          },
           "golconda_enlightened": {
             "default": false,
             "title": "Golconda Enlightened",
