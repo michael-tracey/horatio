@@ -96,9 +96,10 @@ The rest of the staff are told in the bell as you turn it on. Anyone on the staf
 
 ### Renaming or archiving the troupe
 
-Only the lead storyteller (and the custodian) can do these, on the troupe's **Overview**:
+Only the lead storyteller (and the custodian) can do these:
 
-- **Name and description**: choose **Edit profile** on the **Profile** card, then **Edit** on **Name and description**; change them and choose **Save**. The description is the first thing on the profile, and its first lines show on the troupe list.
+- **Rename the troupe**: under **Setting up › Settings › Names**, choose **Rename…** on the **Name** card (see [Names](#names)). Typing *rename* in **Find a setting** finds it.
+- **Description**: on the troupe's **Overview**, choose **Edit profile** on the **Profile** card, then **Edit** on **Name and description**; change it and choose **Save**. The description is the first thing on the profile, and its first lines show on the troupe list. The name can be changed there too.
 - **Abbreviation**: the troupe's short name, under **Setting up › Settings › Names** (see [Names](#names)).
 - **Archive the troupe**, at the foot of the Overview: choose **Archive troupe…**. Horatio first lists what archiving settles: the characters it is home to are left with no home troupe, visits end, an open downtime cycle ends without being answered, and games under way end. Give a **Reason**: everyone affected sees it. The troupe's history is kept, and the custodian can reopen it (see [Custodian](custodian.md#archived-troupes)).
 
@@ -770,6 +771,14 @@ NPCs are never limited by either.
 Switching feeding off only hides it. What was recorded is kept and comes back if you switch it on again.
 
 ### Names
+
+**Name** is the troupe's name. The lead storyteller (and the custodian, with custodian access on) chooses **Rename…**, types the **New name** and chooses **Rename**; the rest of the staff see it here. Before you rename, the dialog says what follows the name:
+
+- the troupe list, its pages, its calendar feed's events, emails and its Discord invites use the new name at once;
+- settings files already exported from the troupe keep the old name in their text;
+- if the troupe goes by an abbreviation made from its name (see **Abbreviation** below), that changes too, unless you tick **Keep** to keep the old one, which sets it as the troupe's own.
+
+The old name is kept for good, with the date: the Troupes page's search and the troupe directory still find the troupe by it, the **Name** card lists it, and for 90 days the troupe's Overview says "Formerly …". Its staff and the custodian are told in the bell; its players aren't. Each rename goes in the troupe's log. Another troupe may have the same name, as two cities may each run a "Court of Ashes": the dialog warns you, but lets you.
 
 **Abbreviation** is the troupe's short name, shown beside its name: what it goes by where the full name won't fit, such as the pill on a search result when someone searches from another troupe, and on its profile. The lead storyteller (and the custodian) sets it; the rest of the staff see it here. It is 1 to 10 letters, digits, hyphens (`-`), underscores (`_`) or full stops, with no spaces, and no two troupes on the site can have the same one, whatever the case: Horatio says which troupe has it if yours is taken. Leave it empty and the troupe goes by the first letters of its name, upper case but for small words such as *of*, *the* and *and* ("Court of Ashes" is **CoA**, "Land of the Sky" **LotS**); the hint under the box says what that is. If another troupe has set those letters, or would make the same ones from its own name, the troupe goes by its full name until you set one. Each change is kept in the troupe's log.
 

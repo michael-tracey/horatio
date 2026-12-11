@@ -54,10 +54,10 @@ describe("the troupe's abbreviation (#1153)", () => {
     );
   });
 
-  it("shows the lead the name beside it, the default as a hint, and saves it trimmed", async () => {
+  it("shows the lead the default as a hint, the name left to the Name card beside it, and saves it trimmed", async () => {
     const saved = vi.spyOn(api, "PATCH").mockResolvedValue({ data: TROUPE, response: new Response(null, { status: 200 }) } as never);
     const card = draw();
-    expect(card.textContent).toContain("Name: Court of Ashes");
+    expect(card.textContent).not.toContain("Court of Ashes");
     const box = within(card).getByRole("textbox", { name: "Abbreviation" });
     expect(box.getAttribute("placeholder")).toBe("CoA");
     expect(box.getAttribute("aria-describedby")).toBeTruthy();
