@@ -2,13 +2,15 @@
 Print Characters format (tests/fixtures/yorick_print.html), never the real one."""
 
 import io
+import itertools
 import os
+import time
 import uuid
 import zipfile
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 from fastapi.testclient import TestClient
@@ -75,6 +77,18 @@ def kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, connection: Connection
     monkeypatch.setattr(get_settings(), "backup_dir", str(directory))
     monkeypatch.setattr(get_settings(), "upload_dir", str(tmp_path / "uploads"))
     monkeypatch.setattr(backups, "PG_DUMP", str(fake))
+    # Each backup a second after the last. A backup is named to the second and a second
+    # one in the same second is refused (backups.make), and a test that imports twice
+    # can do so within a second once the run is warm: it did in the full suite (#1418).
+    ticks = itertools.count()
+    started = time.time()
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> Self:
+            return cls.fromtimestamp(started + next(ticks), tz)
+
+    monkeypatch.setattr(backups, "datetime", Clock)
     monkeypatch.setattr(yorick_imports, "launch", lambda work: work())
     monkeypatch.setattr(
         yorick_imports,
@@ -477,6 +491,7 @@ def test_selected_imports_keep_the_page_until_every_pending_character_is_importe
     ]
     state = import_now(troupe, selected_ids=remaining)
 
+    assert state["error"] is None, state["error"]
     assert state["page"] is None
     assert sorted(imported(session)) == ["Agnes Wren", "Mystery Woman", "Thaddeus Ashby"]
     assert not (kept / "uploads" / "yorick-imports" / troupe.id).exists()
