@@ -19,8 +19,8 @@ from tests.test_api_creation import build, creating, creation, pick, sheet
 # Creation XP banked on acceptance is another matter.
 pytestmark = pytest.mark.usefixtures("without_bank")
 
-# Rugged 3, Iron Will 3 and Acute Sense 1: 7 points of merits.
-SEVEN_MERITS = [("Rugged", 3), ("Iron Will", 3), ("Acute Sense", 1)]
+# Rugged 3, Iron Will 3 and Light Sleeper 1: 7 points of merits.
+SEVEN_MERITS = [("Rugged", 3), ("Iron Will", 3), ("Light Sleeper", 1)]
 # Hunted 4, Slow Healing 3: 7 points of flaws.
 SEVEN_FLAWS = [("Hunted", 4), ("Slow Healing", 3)]
 
