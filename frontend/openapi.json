@@ -65472,6 +65472,28 @@
             ],
             "title": "Description"
           },
+          "detail_asks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Asks"
+          },
+          "detail_example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Example"
+          },
           "fixed_rating": {
             "anyOf": [
               {
@@ -65543,6 +65565,10 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "needs_detail": {
+            "title": "Needs Detail",
+            "type": "boolean"
           },
           "needs_field": {
             "title": "Needs Field",

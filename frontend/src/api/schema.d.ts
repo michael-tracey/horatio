@@ -42228,6 +42228,10 @@ export interface components {
             choices?: string[] | null;
             /** Description */
             description?: string | null;
+            /** Detail Asks */
+            detail_asks?: string | null;
+            /** Detail Example */
+            detail_example?: string | null;
             /** Fixed Rating */
             fixed_rating?: number | null;
             house?: components["schemas"]["HouseOut"] | null;
@@ -42241,6 +42245,8 @@ export interface components {
             kind?: string | null;
             /** Name */
             name: string;
+            /** Needs Detail */
+            needs_detail?: boolean;
             /** Needs Field */
             needs_field?: boolean;
             /** Page Reference */

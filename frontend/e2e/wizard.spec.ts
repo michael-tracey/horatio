@@ -79,6 +79,8 @@ test("flaws can go past 7 points, 7 of them paying XP, and the sheet flags them 
     await box.scrollIntoViewIfNeeded();
     await box.check();
   }
+  // Hunted asks who hunts the character as it is ticked (#1412).
+  await flaws.getByLabel("Hunted: Who hunts you?").fill("The Society of Leopold");
   await expect(flaws).toContainText("8 points, 7 XP paid out");
   await expect(xp).toHaveText("30 XP to start, 7 from flaws: 37 left.");
   // Past 7 points, a flaw can still be ticked.
@@ -86,6 +88,7 @@ test("flaws can go past 7 points, 7 of them paying XP, and the sheet flags them 
   const darkSecret = flaws.getByRole("checkbox", { name: /^Dark Secret/ });
   await expect(darkSecret).toBeEnabled();
   await darkSecret.check();
+  await flaws.getByLabel("Dark Secret: What is the secret?").fill("She sold her sire");
   await expect(flaws).toContainText("9 points, 7 XP paid out");
   // Merits stop at 7: with 6 taken, a 4-point one is greyed out.
   const merits = p.getByRole("region", { name: "Merits", exact: true });

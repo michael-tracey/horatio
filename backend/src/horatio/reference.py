@@ -833,6 +833,9 @@ class Effect:
     others: tuple[str, ...] = ()
     # A switch that must be on as well as `when` (issue #1286).
     needs: str | None = None
+    # For a merit or flaw whose `when` names its detail: the words in its place when
+    # it is held without one (issue #1412).
+    unnamed: str | None = None
 
 
 @dataclass
@@ -862,6 +865,9 @@ class Sheet:
     # Techniques, elder and luminary powers: (category name, name).
     others: list[tuple[str, str, str]] = field(default_factory=list)
     traits: list[tuple[str, str, Mapping[str, Any]]] = field(default_factory=list)
+    # The details a merit or flaw is held with, by category and name: whom Intolerance
+    # is of (issue #1412), for its pool change to say.
+    details: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     # What was chosen when buying powers, by discipline and power (horatio.api.power_choices).
     choices: dict[str, Mapping[str, Mapping[str, str]]] = field(default_factory=dict)
     # Each skill held, by name and detail ("Crafts", "Painting"): its rating, and the
@@ -907,6 +913,7 @@ class Sheet:
             disciplines=self.disciplines,
             others=self.others,
             traits=self.traits,
+            details=self.details,
             choices=self.choices,
             skills=self.skills,
             weaknesses=self.weaknesses,
@@ -984,6 +991,8 @@ class Sheet:
         properties = rule_set.trait_properties(category, name)
         if properties and first:
             self.traits.append((category, name, properties))
+        if detail and category in ("merits", "flaws"):
+            self.details.setdefault(key, []).append(detail)
         if category == "skills":
             held = self.skills.get((name, detail), (0, None))[0]
             self.skills[(name, detail)] = (max(held, rating), (properties or {}).get("attribute"))
@@ -1183,6 +1192,7 @@ def _effects(
                 difficulty=e.get("difficulty", 0),
                 swap=_swap(e.get("swap"), sheet, source),
                 unless=e.get("unless"),
+                unnamed=e.get("unnamed"),
             )
         )
     return found
@@ -1197,8 +1207,19 @@ def effects(sheet: Sheet, bases: Mapping[str, set[str]]) -> list[Effect]:
         found += [replace(e, weakness=True) for e in made] if owner.weakness else made
     for category, name, properties in sheet.traits:
         if category in ("merits", "flaws"):
-            found += _effects(properties.get("pools", []), name, {}, sheet, bases)
+            made = _effects(properties.get("pools", []), name, {}, sheet, bases)
+            held = sheet.details.get((category, name), [])
+            found += [replace(e, when=_named(e.when, e.unnamed, held)) for e in made]
     return found
+
+
+def _named(when: str | None, unnamed: str | None, details: Sequence[str]) -> str | None:
+    """A merit or flaw's `when` with its detail in it: "forced to work with Tremere".
+    Held without one, its `unnamed` words stand in ("someone you're intolerant of");
+    held for several, they are joined ("Occult or Melee", Cursed)."""
+    if when is None or "{detail}" not in when:
+        return when
+    return when.replace("{detail}", " or ".join(details) if details else unnamed or "it")
 
 
 def _damage_effects(owner: Owner, sheet: Sheet) -> list[DamageEffect]:

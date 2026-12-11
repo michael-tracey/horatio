@@ -271,10 +271,12 @@ target = { category = "merits", name = "Reputation" }
 amount = 2
 page = "Vol. 2 Issue 1, p. 35"
 
+# The code of the player's choosing is To the Manor Born's detail, and its Code of
+# Honor's (issue #1412).
 [[grants]]
 source = { category = "merits", name = "To the Manor Born" }
 kind = "free_up_to"
-target = { category = "merits", name = "Code of Honor" }
+target = { category = "merits", name = "Code of Honor", detail_from_source = true }
 amount = 2
 page = "Vol. 2 Issue 1, p. 45"
 
