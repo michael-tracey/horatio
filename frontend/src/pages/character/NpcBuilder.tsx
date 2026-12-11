@@ -52,8 +52,8 @@ function npcMax(catalogue: CatalogueOut, category: string): number {
   return Math.max(catalogue.categories.find((c) => c.key === category)?.max_rating ?? 0, NPC_RATING_MAX);
 }
 
-/** Why each trait the NPC holds breaks the rules, by category, name and detail. */
-type Marks = Map<string, string>;
+/** The rules each trait the NPC holds breaks, by category, name and detail. */
+type Marks = Map<string, string[]>;
 const markKey = (category: string, name: string, detail = "") => `${category}/${name}/${detail}`;
 
 /** A card that spans both columns, as the sheet's long parts do. */
@@ -98,7 +98,7 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
     for (const b of tally.data?.broken ?? []) {
       if (!b.name) continue;
       const key = markKey(b.category, b.name, b.detail);
-      found.set(key, found.has(key) ? `${found.get(key)} ${b.message}` : b.message);
+      found.set(key, [...(found.get(key) ?? []), b.message]);
     }
     return found;
   }, [tally.data]);
@@ -535,8 +535,8 @@ function Row({
   aside?: ReactNode;
   /** A power (technique, ritual...): held or not, at its level if it has one. */
   power?: boolean;
-  /** Which rule it breaks on the NPC, held; it is allowed all the same (#1411). */
-  mark?: string;
+  /** The rules it breaks on the NPC, held; it is allowed all the same (#1411). */
+  mark?: string[];
   /** Shown just after the name, such as the button that changes its detail. */
   nameAside?: ReactNode;
   /** Shown under the row, such as the box its detail is set in. */
@@ -570,7 +570,7 @@ function Row({
           </span>
           {trait.fixed_rating && <Badge className="shrink-0">{trait.fixed_rating}</Badge>}
         </div>
-        {mark && on && <Mark className="ml-6">{named(mark)}</Mark>}
+        {on && mark?.map((m) => <Mark key={m} className="ml-6">{named(m)}</Mark>)}
         {about}
         {children}
       </li>
@@ -619,14 +619,14 @@ function Row({
           ))}
         </span>
       </div>
-      {mark && rating > 0 && <Mark>{named(mark)}</Mark>}
+      {rating > 0 && mark?.map((m) => <Mark key={m}>{named(m)}</Mark>)}
       {about}
       {children}
     </li>
   );
 }
 
-/** A warning under a trait held against the rules, saying which rule it breaks (#1411). */
+/** A warning under a trait held against the rules, saying one rule it breaks (#1411). */
 function Mark({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <p className={`text-xs text-blood-bright ${className}`} data-testid="rule-mark">

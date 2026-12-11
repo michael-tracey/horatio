@@ -109,6 +109,19 @@ def test_an_npcs_ratings_still_end_and_its_merits_keep_their_points(troupe: Trou
     assert rate(troupe.storyteller, npc, "merits", "Acute Sense", 3).status_code == 422
 
 
+def test_the_rest_of_the_app_reads_a_rule_breaking_npc(troupe: Troupe) -> None:
+    npc = rule_breaking_npc(troupe)
+    st = troupe.storyteller.client
+
+    for path in ("sheet", "play", "play/reference", "badge", "backup", "backup/sheet"):
+        response = st.get(f"/characters/{npc}/{path}")
+        assert response.status_code == 200, f"{path}: {response.text}"
+    brawl = next(
+        t for t in st.get(f"/characters/{npc}/sheet").json()["traits"] if t["name"] == "Brawl"
+    )
+    assert brawl["rating"] == 12
+
+
 def test_a_players_character_is_still_refused_what_an_npc_is_given(troupe: Troupe) -> None:
     character_id = new_character(troupe, troupe.player, clan="Brujah")
     troupe.custodian.client.post(
