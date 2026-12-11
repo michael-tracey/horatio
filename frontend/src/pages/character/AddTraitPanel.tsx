@@ -12,7 +12,7 @@ import { AskStaff } from "./AskStaff";
 import type { CartLine, Exception } from "./cart";
 import { foundElsewhere, shownChips, useBarred, useChoices } from "./choices";
 import { QuickPicks } from "./creation/DotGrid";
-import { detailNeed, fieldSkills, isInstance } from "./fields";
+import { detailAsked, detailNeed, fieldSkills, isInstance } from "./fields";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { FreeChoicesFields } from "./FreeChoices";
 import { later, sayable, summary, toSend, type FreePick } from "./freeChoices";
@@ -115,6 +115,8 @@ export function AddTraitPanel({
   // Skills bought once per field, such as Performance: Singing (MET: VTM p. 92), and
   // a Retainer or identity, each bought with its own name (pp. 98-99, 104).
   const need = detailNeed(trait);
+  // Or one that asks its detail without needing it: Infernal Power's gift (#1412).
+  const asked = detailAsked(trait);
   // After acceptance, discipline dots wait on the home troupe, who will want to know the teacher.
   const asksTeacher = category === "disciplines" && character.home_troupe_id !== null;
   // A merit that gives free traits the player chooses: choose them as it goes in.
@@ -315,8 +317,8 @@ export function AddTraitPanel({
               <ChoiceSelect required choices={trait.choices} fields={fieldSkills(catalogue)} value={detail} onChange={setDetail} />
             </Field>
           ) : (
-            <Field label={need?.label ?? "Detail"} hint={need?.hint ?? "Optional: a specialisation, subject, or name."}>
-              <Input required={!!need} placeholder={need?.placeholder} value={detail} onChange={(e) => setDetail(e.target.value)} />
+            <Field label={need?.label ?? asked?.label ?? "Detail"} hint={need?.hint ?? asked?.hint ?? "Optional: a specialisation, subject, or name."}>
+              <Input required={!!need} placeholder={need?.placeholder ?? asked?.placeholder} value={detail} onChange={(e) => setDetail(e.target.value)} />
             </Field>
           )}
           {cat?.rated && fixed === null && (

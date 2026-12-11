@@ -1,15 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
-import type { CharacterOut, SheetTraitOut } from "../../api/types";
+import type { CharacterOut, SheetTraitOut, TraitOut } from "../../api/types";
 import { Button, ErrorText, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { ruleAbout } from "../troupe/teacherRules";
-import { detailNeed, FIELD_PLACEHOLDER, fieldNeeded } from "./fields";
+import { ChoiceSelect } from "./ChoiceSelect";
+import { detailNeed, detailNeeded, FIELD_PLACEHOLDER, fieldNeeded } from "./fields";
 import { TeacherPicker, useTeacherOptions, type Bought } from "./TeacherPicker";
 import { hasTeacher, NO_TEACHER, teacherFields, type TeacherChoice } from "./teachers";
 
 const CUSTOM = "Custom";
+const NO_FIELDS = new Set<string>();
 
 export function useSpecializations(characterId: string) {
   return useQuery({
@@ -228,8 +230,20 @@ export function orphanedKinds(kinds: Kind[], traits: Pick<SheetTraitOut, "catego
 }
 
 /** A Crafts, Performance or Science held without its field: set one. Or a Retainer
- * or identity held without a name, from before each was named: name it (`named`). */
-export function SetField({ character, trait, named }: { character: CharacterOut; trait: Pick<SheetTraitOut, "category" | "name">; named?: string }) {
+ * or identity held without a name, from before each was named: name it (`named`).
+ * Or a merit or flaw held without the particular it turns on, from before it was
+ * asked: name it (`asks`, its catalogue entry: whom Intolerance is of, #1412). */
+export function SetField({
+  character,
+  trait,
+  named,
+  asks,
+}: {
+  character: CharacterOut;
+  trait: Pick<SheetTraitOut, "category" | "name">;
+  named?: string;
+  asks?: TraitOut;
+}) {
   const [field, setField] = useState("");
   const save = useAction(() =>
     unwrap(
@@ -239,6 +253,30 @@ export function SetField({ character, trait, named }: { character: CharacterOut;
       }),
     ),
   );
+  if (asks) {
+    return (
+      <div className="-mt-0.5 mb-1 ml-3 flex flex-wrap items-center gap-1.5 border-l border-blood/60 pl-3 text-xs">
+        <span className="text-blood-bright">
+          {detailNeeded(trait.name)}.{asks.detail_asks && ` ${asks.detail_asks}`}
+        </span>
+        {asks.choices ? (
+          <ChoiceSelect label={`${trait.name} detail`} className="min-h-8 py-1 text-xs" choices={asks.choices} fields={NO_FIELDS} value={field} onChange={setField} />
+        ) : (
+          <Input
+            aria-label={`${trait.name} detail`}
+            value={field}
+            onChange={(e) => setField(e.target.value)}
+            placeholder={detailNeed(asks)?.placeholder}
+            className="min-h-8 w-48 py-1 text-xs"
+          />
+        )}
+        <Button variant="secondary" className="min-h-8 px-2 py-1 text-xs" disabled={!field.trim() || save.isPending} onClick={() => save.mutate(undefined)}>
+          Set
+        </Button>
+        <ErrorText error={save.error} />
+      </div>
+    );
+  }
   return (
     <div className={`-mt-0.5 mb-1 ml-3 flex flex-wrap items-center gap-1.5 border-l pl-3 text-xs ${named ? "border-ash" : "border-blood/60"}`}>
       <span className={named ? "text-mist" : "text-blood-bright"}>{named ? `Name this ${named}` : fieldNeeded(trait.name)}:</span>

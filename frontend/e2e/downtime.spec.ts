@@ -126,6 +126,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await p.getByLabel("Show Merits").selectOption({ label: "What this character can take" });
   await p.getByLabel("Search Merits").fill("Acute");
   await p.getByLabel(/Acute Sense/).check();
+  // It asks which sense as it is ticked (#1412).
+  await p.getByLabel("Acute Sense: which?").selectOption("Sight");
   await next("Review");
   await p.screenshot(shots("review"));
   await p.getByRole("button", { name: "Finish creation" }).click();
