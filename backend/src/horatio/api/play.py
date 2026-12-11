@@ -33,6 +33,7 @@ from horatio import (
     play_on_others,
     play_status,
     play_tabs,
+    quest_runs,
     reference,
     sect_status,
     sheets,
@@ -573,8 +574,9 @@ class PlayView(BaseModel):
     # Blood started at half: the character fed short last downtime.
     half_blood: bool = False
     willpower: Tracker
-    # Willpower out teaching that rest does not bring back yet (horatio.teaching), in
-    # words: "1 Willpower out teaching Firearms 2 to Elmer: back after 2 more games".
+    # Willpower out teaching that rest does not bring back yet (horatio.teaching), or
+    # held by an Epic quest (horatio.quest_runs), in words: "1 Willpower out teaching
+    # Firearms 2 to Elmer: back after 2 more games".
     willpower_lent: str | None = None
     health: Health
     morality: Morality | None
@@ -935,6 +937,13 @@ def sheet_traits(db: Session, character: Character) -> list[PlayTrait]:
     ]
 
 
+def held_willpower_text(db: Session, character: Character) -> str | None:
+    """Willpower rest doesn't bring back, in words: out teaching, or held by an Epic
+    quest (The Burden of Heroism, horatio.quest_runs)."""
+    parts = (teaching.lent_text(db, character), quest_runs.willpower_held_text(db, character))
+    return "; ".join(p for p in parts if p) or None
+
+
 def vitae_out(
     db: Session, character: Character, limits: play.Limits, state: dict[str, Any]
 ) -> VitaeOut | None:
@@ -1173,7 +1182,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         willpower=Tracker(
             value=state["willpower"], most=limits.willpower, start=limits.starting_willpower()
         ),
-        willpower_lent=teaching.lent_text(db, character),
+        willpower_lent=held_willpower_text(db, character),
         health=Health(
             levels=[HealthLevel(name=n, boxes=b) for n, b in limits.health],
             marks=state["health"],

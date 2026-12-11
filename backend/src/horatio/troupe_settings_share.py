@@ -1071,6 +1071,8 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "game_requests": PLAY,
     "held_statuses": PLAY,
     "home_troupe_changes": PLAY,
+    "identity_investigations": PLAY,
+    "identity_tests": PLAY,
     "in_character_messages": "what NPCs said on the troupe's Discord is its own",
     "influence_effects": PLAY,
     "influence_entries": "the influence log is the troupe's own",

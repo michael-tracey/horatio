@@ -43,6 +43,19 @@ const ATTRIBUTES: [string, string][] = [
 /** A focus's choice when none is held. */
 const NO_FOCUS = "No focus";
 
+/** The most any of an NPC's traits goes to, as horatio.sheets.NPC_RATING_MAX: past its
+ * category's highest only warns on an NPC (#1411), but a rating still ends somewhere. */
+const NPC_RATING_MAX = 20;
+
+/** How high a trait of `category` goes in the builder. */
+function npcMax(catalogue: CatalogueOut, category: string): number {
+  return Math.max(catalogue.categories.find((c) => c.key === category)?.max_rating ?? 0, NPC_RATING_MAX);
+}
+
+/** The rules each trait the NPC holds breaks, by category, name and detail. */
+type Marks = Map<string, string[]>;
+const markKey = (category: string, name: string, detail = "") => `${category}/${name}/${detail}`;
+
 /** A card that spans both columns, as the sheet's long parts do. */
 const WIDE = "md:col-span-2";
 
@@ -63,7 +76,9 @@ const SECTIONS: { title: string; categories: string[]; split?: boolean; powers?:
  * Settings shows ratings, and tapping one sets the rating there and then (tap
  * the one held again to lower it by one).
  * Nothing is spent; the tally shows what the build would be worth in this
- * troupe.
+ * troupe. The rules only warn (#1411): staff may give any trait at any rating,
+ * and one that breaks a rule a player's character would be refused by is marked,
+ * with every rule broken listed beside the tally.
  */
 export function NpcBuilder({ character }: { character: CharacterOut }) {
   const path = { params: { path: { character_id: character.id } } };
@@ -77,9 +92,20 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
   const hasDomitor = useHasDomitor(character.splat);
   const set = useAction((body: Change) => unwrap(api.PUT("/api/characters/{character_id}/npc/ratings", { ...path, body: { ...body, detail: body.detail ?? "" } })));
   const rename = useAction((body: Rename) => unwrap(api.PUT("/api/characters/{character_id}/npc/detail", { ...path, body })));
+  const named = useClanName();
+  const marks = useMemo(() => {
+    const found: Marks = new Map();
+    for (const b of tally.data?.broken ?? []) {
+      if (!b.name) continue;
+      const key = markKey(b.category, b.name, b.detail);
+      found.set(key, [...(found.get(key) ?? []), b.message]);
+    }
+    return found;
+  }, [tally.data]);
 
   if (sheet.isPending || catalogue.isPending) return <Loading />;
   if (!sheet.data || !catalogue.data) return <ErrorText error={sheet.error ?? catalogue.error} />;
+  const broken = tally.data?.broken ?? [];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_16rem]">
@@ -99,8 +125,10 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
           wide={panels?.morality === false}
           onChange={(c) => set.mutate(c)}
         />
-        {panels?.morality !== false && <Morality sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} onChange={(c) => set.mutate(c)} />}
-        <Attributes sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} onChange={(c) => set.mutate(c)} />
+        {panels?.morality !== false && (
+          <Morality sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
+        )}
+        <Attributes sheet={sheet.data} catalogue={catalogue.data} troupeId={rulesTroupe(character)} marks={marks} onChange={(c) => set.mutate(c)} />
         {SECTIONS.map((section) => (
           <Section
             key={section.title}
@@ -110,6 +138,7 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
             character={character}
             sheet={sheet.data}
             catalogue={catalogue.data}
+            marks={marks}
             onChange={(c) => set.mutate(c)}
             onRename={(r) => rename.mutate(r)}
             busy={set.isPending || rename.isPending}
@@ -128,16 +157,16 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
         <Card title="Worth">
           <p className="font-display text-3xl text-gold">{tally.data?.total ?? "…"} XP</p>
           <p className="mt-1 text-xs text-mist">What this build would cost a player character here. Starting traits and creation picks are free.</p>
-          {tally.data?.lines.some((l) => l.cost === null) && (
-            <ul className="mt-2 text-xs text-blood-bright">
-              {tally.data.lines
-                .filter((l) => l.cost === null)
-                .map((l) => (
-                  <li key={l.name}>
-                    {l.name}: {l.note}
-                  </li>
+          {broken.length > 0 && (
+            <section aria-labelledby={`${character.id}-broken`} className="mt-3 border-t border-ash pt-2">
+              <SectionLabel id={`${character.id}-broken`}>Rules it breaks</SectionLabel>
+              <p className="mt-0.5 text-xs text-mist">Allowed on an NPC; a player&apos;s character would be refused.</p>
+              <ul className="mt-1 space-y-1 text-xs text-blood-bright">
+                {broken.map((b, i) => (
+                  <li key={i}>{named(b.message)}</li>
                 ))}
-            </ul>
+              </ul>
+            </section>
           )}
         </Card>
         <NpcPicks character={character} />
@@ -204,8 +233,20 @@ function Identity({
 }
 
 /** Attributes, each with its focus beside it: one of three, chosen like a PC's. */
-function Attributes({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut; catalogue: CatalogueOut; troupeId?: string; onChange: (c: Change) => void }) {
-  const max = catalogue.categories.find((c) => c.key === "attributes")?.max_rating ?? 10;
+function Attributes({
+  sheet,
+  catalogue,
+  troupeId,
+  marks,
+  onChange,
+}: {
+  sheet: SheetOut;
+  catalogue: CatalogueOut;
+  troupeId?: string;
+  marks: Marks;
+  onChange: (c: Change) => void;
+}) {
+  const max = npcMax(catalogue, "attributes");
   return (
     <Card dense title="Attributes" className={WIDE}>
       <ul className="@container">
@@ -221,6 +262,7 @@ function Attributes({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut;
               trait={trait}
               rating={rating}
               max={max}
+              mark={marks.get(markKey("attributes", name))}
               onChange={onChange}
               aside={
                 options.length > 0 && (
@@ -254,7 +296,19 @@ function Attributes({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut;
  * another moves the NPC to it, keeping the rating. Willpower and health levels
  * follow as dots.
  */
-function Morality({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut; catalogue: CatalogueOut; troupeId?: string; onChange: (c: Change) => void }) {
+function Morality({
+  sheet,
+  catalogue,
+  troupeId,
+  marks,
+  onChange,
+}: {
+  sheet: SheetOut;
+  catalogue: CatalogueOut;
+  troupeId?: string;
+  marks: Marks;
+  onChange: (c: Change) => void;
+}) {
   // With no Morality held, the choice waits here for its first dot.
   const [chosen, setChosen] = useState<string | null>(null);
   const options = moralityOptions(catalogue);
@@ -262,7 +316,6 @@ function Morality({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut; c
   const name = held.rating ? held.name : (chosen ?? held.name);
   const trait = options.find((t) => t.name === name);
   const rest = willpowerAndHealth(catalogue);
-  const maxOf = (category: string) => catalogue.categories.find((c) => c.key === category)?.max_rating ?? 5;
   if (!trait && !rest.length) return null;
   return (
     <Card dense title="Morality & willpower">
@@ -272,7 +325,8 @@ function Morality({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut; c
             trait={trait}
             label="Morality"
             rating={held.rating}
-            max={maxOf(MORALITY)}
+            max={npcMax(catalogue, MORALITY)}
+            mark={marks.get(markKey(MORALITY, name))}
             onChange={onChange}
             aside={
               <ChoiceBox
@@ -297,7 +351,8 @@ function Morality({ sheet, catalogue, troupeId, onChange }: { sheet: SheetOut; c
             key={`${t.category}/${t.name}`}
             trait={t}
             rating={sheet.traits.find((s) => s.category === t.category && s.name === t.name)?.rating ?? 0}
-            max={maxOf(t.category)}
+            max={npcMax(catalogue, t.category)}
+            mark={marks.get(markKey(t.category, t.name))}
             onChange={onChange}
           />
         ))}
@@ -316,6 +371,7 @@ function Section({
   inClan,
   sheet,
   catalogue,
+  marks,
   onChange,
   onRename,
   busy,
@@ -328,10 +384,12 @@ function Section({
   title: string;
   categories: string[];
   split?: boolean;
-  /** Powers are held or not, in one tap; staff may give any, and one whose prerequisites are unmet is marked. */
+  /** Powers are held or not, in one tap. */
   powers?: boolean;
   sheet: SheetOut;
   catalogue: CatalogueOut;
+  /** Why each trait held breaks the rules: staff may give any, and it is marked. */
+  marks: Marks;
   onChange: (c: Change) => void;
   onRename: (r: Rename) => void;
   busy: boolean;
@@ -349,13 +407,6 @@ function Section({
     });
     return found;
   }, [categories, refusedFirst.data, refusedSecond.data]);
-  // From the sheet's problems, why each power held is out of order.
-  const marks = useMemo(() => {
-    const found = new Map<string, string>();
-    if (!powers) return found;
-    for (const p of sheet.problems) if (categories.includes(p.category)) found.set(`${p.category}/${p.name}`, p.message);
-    return found;
-  }, [powers, categories, sheet.problems]);
   // Each trait held, once for each detail it is held with (Crafts: Painting and Crafts: Pottery).
   const held = useMemo(() => {
     const found = new Map<string, { detail: string; rating: number }[]>();
@@ -439,11 +490,11 @@ function Section({
                     character={character}
                     trait={t}
                     held={held.get(`${t.category}/${t.name}`) ?? []}
-                    max={catalogue.categories.find((c) => c.key === t.category)?.max_rating ?? 5}
+                    max={npcMax(catalogue, t.category)}
                     onChange={onChange}
                     onRename={onRename}
                     power={powers}
-                    mark={marks.get(`${t.category}/${t.name}`)}
+                    marks={marks}
                     sheet={sheet}
                     catalogue={catalogue}
                     busy={busy}
@@ -484,8 +535,8 @@ function Row({
   aside?: ReactNode;
   /** A power (technique, ritual...): held or not, at its level if it has one. */
   power?: boolean;
-  /** Why this one is out of order for the NPC; it is allowed all the same. */
-  mark?: string;
+  /** The rules it breaks on the NPC, held; it is allowed all the same (#1411). */
+  mark?: string[];
   /** Shown just after the name, such as the button that changes its detail. */
   nameAside?: ReactNode;
   /** Shown under the row, such as the box its detail is set in. */
@@ -519,12 +570,7 @@ function Row({
           </span>
           {trait.fixed_rating && <Badge className="shrink-0">{trait.fixed_rating}</Badge>}
         </div>
-        {mark && (
-          <p className="ml-6 text-xs text-blood-bright" data-testid="power-mark">
-            {on ? "Marked: " : ""}
-            {named(mark)}
-          </p>
-        )}
+        {on && mark?.map((m) => <Mark key={m} className="ml-6">{named(m)}</Mark>)}
         {about}
         {children}
       </li>
@@ -573,9 +619,19 @@ function Row({
           ))}
         </span>
       </div>
+      {rating > 0 && mark?.map((m) => <Mark key={m}>{named(m)}</Mark>)}
       {about}
       {children}
     </li>
+  );
+}
+
+/** A warning under a trait held against the rules, saying one rule it breaks (#1411). */
+function Mark({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={`text-xs text-blood-bright ${className}`} data-testid="rule-mark">
+      Marked: {children}
+    </p>
   );
 }
 
@@ -595,7 +651,7 @@ function Held({
   onChange,
   onRename,
   power,
-  mark,
+  marks,
   sheet,
   catalogue,
   busy,
@@ -607,7 +663,7 @@ function Held({
   onChange: (c: Change) => void;
   onRename: (r: Rename) => void;
   power?: boolean;
-  mark?: string;
+  marks: Marks;
   sheet: SheetOut;
   catalogue: CatalogueOut;
   busy: boolean;
@@ -639,7 +695,7 @@ function Held({
             max={max}
             onChange={onChange}
             power={power}
-            mark={mark}
+            mark={marks.get(markKey(trait.category, trait.name, h.detail))}
             splat={character.splat}
             nameAside={
               detailed &&

@@ -548,8 +548,12 @@ The order staff resolve a cycle's actions in, by step: influence conflicts first
 _Avoid_: Priority, initiative
 
 **Target**:
-A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
+A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on. Staff can count an action toward investigating one of its target's Alternate Identities: an **Investigation**, below.
 _Avoid_: Victim, subject, mark
+
+**Investigation**:
+Downtime actions staff count toward uncovering one of a target's Alternate Identities (Vol. II Issue 1 p. 88), tallied per investigator and identity across cycles. Once the tally meets the identity's dots, the Storyteller can test in secret; a test uses the actions up, and a successful one breaks the cover. Only running staff see it.
+_Avoid_: Tally (for the whole), probe, inquiry
 
 **Project**:
 Work a character does over several downtime cycles, such as a Path change: a number of actions it takes, and perhaps a least number each cycle or it starts over. Its player proposes it and staff confirm it, or staff start it. Actions count toward it when a cycle completes.
@@ -614,6 +618,10 @@ _Avoid_: Prereq, prerequisite (that is a check's)
 **Scenario**:
 One test of a quest, numbered from 1, with its success and fail text. Staff send each one's result to the party; a failed one is tried again unless it ends the quest.
 _Avoid_: Stage, step, round
+
+**Quest Throw**:
+One party member's test in a run of a scenario: a win (succeeds), a tie (succeeds, with a consequence) or a loss (fails, with a consequence), and what the consequence did, such as a flaw for 60 days or background dots expended until the scenario is completed. The scenario passes if at least half the party succeed; staff can overrule that, saying why (Vol. II Issue 1, p. 101).
+_Avoid_: Roll, test result
 
 **Quest Action**:
 The downtime form's question, added to new forms while the troupe runs quests, in which a character names one quest it can take part in; submitting it joins the party. It spends an action of the kind the troupe chooses, general unless it chooses another. Staff record the scenario's result on the quest once, and it is the response to every member's Quest action on that scenario, sent with the cycle's delivery. For a Complex or Epic quest, a party member with no Quest action that cycle shows to staff as not having spent the action the scenario needs (Vol. II Issue 1, p. 102).

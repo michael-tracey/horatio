@@ -164,14 +164,17 @@ def fixed_rating(
     return book
 
 
-def trait_cost(rules: TroupeRules, sheet: Sequence[SheetTrait], trait: SheetTrait) -> Quote:
-    """What the character has paid for this trait at its current rating."""
+def trait_cost(
+    rules: TroupeRules, sheet: Sequence[SheetTrait], trait: SheetTrait, *, capped: bool = True
+) -> Quote:
+    """What the character has paid for this trait at its current rating. With `capped`
+    False, a rating past its category's highest is priced too: an NPC's (#1411)."""
     category = rules.rule_set.categories.get(trait.category)
     if category is None:
         raise UnknownCategory(f"{trait.category!r} is not a {rules.splat} category")
     if not category.rated or trait.rating is None:
         raise PricingError(f"{trait.category} {trait.name!r} has no rating to price")
-    if category.max_rating is not None and trait.rating > category.max_rating:
+    if capped and category.max_rating is not None and trait.rating > category.max_rating:
         raise RatingOutOfRange(f"{trait.category} cannot go above {category.max_rating}")
     if not 0 <= trait.free_rating <= trait.rating:
         raise RatingOutOfRange("the free rating must be between 0 and the rating")
