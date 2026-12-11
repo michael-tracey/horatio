@@ -6,11 +6,27 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import identities, reference, retainer_upkeep, retainers, sheets
+from horatio import (
+    identities,
+    identity_investigations,
+    reference,
+    responses,
+    retainer_upkeep,
+    retainers,
+    sheets,
+)
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import Character, Retainer, User
+from horatio.models import (
+    Character,
+    IdentityInvestigation,
+    IdentityTest,
+    Retainer,
+    Troupe,
+    User,
+)
 from horatio.permissions import visible_character
 from horatio.rules import animal_benefits
 
@@ -388,6 +404,23 @@ def clear_neglect(
     return retainers_out(db, character, user)
 
 
+class IdentityTestedOut(BaseModel):
+    # holds | broken
+    result: str
+    actions: int
+    cycle_name: str | None
+
+
+class IdentityInvestigatorOut(BaseModel):
+    """Someone investigating an identity, and how far they have got (#1376)."""
+
+    character_id: uuid.UUID
+    character_name: str
+    # Actions counted toward it that no test has used up yet.
+    spent: int
+    tests: list[IdentityTestedOut]
+
+
 class IdentityOut(BaseModel):
     # Its name on the sheet ("" for one held without), its dots, and what that
     # rating means (p. 99).
@@ -396,6 +429,12 @@ class IdentityOut(BaseModel):
     line: str
     # The sect or group that has Accepted it (p. 310); empty for none.
     accepted_by: str
+    # For the storytellers and assistant storytellers of a troupe where it is being
+    # investigated only (#1376): who is, and how far each has got; and whether a
+    # test broke its cover. Never for its player.
+    investigations: list[IdentityInvestigatorOut] = []
+    broken_by: str | None = None
+    broken_in: str | None = None
 
 
 class IdentitiesOut(BaseModel):
@@ -417,11 +456,70 @@ def identities_out(db: Session, character: Character) -> list[IdentityOut]:
     return [IdentityOut(**vars(i)) for i in identities.read(db, character)]
 
 
+def investigating_troupes(db: Session, user: User, character: Character) -> set[uuid.UUID]:
+    """The troupes where `user` runs downtimes and the character's identities are being
+    investigated: never any for the character's own player."""
+    if character.player_id == user.id:
+        return set()
+    found = set(
+        db.scalars(
+            select(IdentityInvestigation.troupe_id).where(
+                IdentityInvestigation.target_id == character.id
+            )
+        )
+    ) | set(
+        db.scalars(select(IdentityTest.troupe_id).where(IdentityTest.target_id == character.id))
+    )
+    return {t for t in found if responses.is_running(db, user, db.get_one(Troupe, t))}
+
+
+def identities_for_staff(db: Session, user: User, character: Character) -> list[IdentityOut]:
+    """The identities, with who is investigating each for running staff (#1376)."""
+    found = identities_out(db, character)
+    troupes = investigating_troupes(db, user, character)
+    if not troupes:
+        return found
+    progress = identity_investigations.on_identities(db, character, troupes)
+    tests = [t for held in progress.values() for p in held for t in p.tests]
+    names = identity_investigations.cycle_names(db, [t.cycle_id for t in tests])
+    for identity in found:
+        held = progress.get(identity.name, [])
+        identity.investigations = [
+            IdentityInvestigatorOut(
+                character_id=p.investigator.id,
+                character_name=p.investigator.name,
+                spent=p.spent,
+                tests=[
+                    IdentityTestedOut(
+                        result=t.result,
+                        actions=t.actions,
+                        cycle_name=names.get(t.cycle_id) if t.cycle_id else None,
+                    )
+                    for t in p.tests
+                ],
+            )
+            for p in held
+        ]
+        broke = next(
+            (
+                (p.investigator.name, t)
+                for p in held
+                for t in p.tests
+                if t.result == identity_investigations.BROKEN
+            ),
+            None,
+        )
+        if broke is not None:
+            identity.broken_by = broke[0]
+            identity.broken_in = names.get(broke[1].cycle_id) if broke[1].cycle_id else None
+    return found
+
+
 @router.get("/identities")
 def read_identities(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> IdentitiesOut:
     character = visible_character(db, user, character_id)
     return IdentitiesOut(
-        identities=identities_out(db, character),
+        identities=identities_for_staff(db, user, character),
         page=identities.PAGE,
         can_edit=retainers.can_edit(db, user, character),
     )

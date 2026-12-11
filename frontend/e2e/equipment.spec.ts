@@ -289,15 +289,25 @@ test("a player prints item cards for their character's equipment, and the lead p
   const give = (item: object) => send(lead.page, "POST", `/api/troupes/${troupe.id}/equipment`, { character_id: odile, grade: "standard", ...item });
   await give({ name: "Flak Vest", kind: "protective", qualities: [{ name: "Ballistic" }, { name: "Chest Plate" }] });
   await give({ name: "Silver Dagger", kind: "melee", qualities: [{ name: "Concealable" }, { name: "Silver" }], description: "Her sire's.", staff_note: "Cursed" });
+  await give({ name: "Sleeping Draught", kind: "miscellaneous", uses: 3, unit: "dose" });
+  await give({ name: "Hand of Glory", kind: "miscellaneous", uses: 0, unit: "use" });
 
-  // From her Equipment tab, in a tab of its own: a card for each item, the dagger first.
+  // From her Equipment tab, in a tab of its own: a card for each item, the dagger first,
+  // and none for the used-up Hand of Glory until it's ticked (#1404).
   const p = player.page;
   await p.goto(`/characters/${odile}/equipment`);
   const opened = p.context().waitForEvent("page");
   await p.getByRole("button", { name: "Print item cards" }).click();
   const cards = await opened;
-  await expect(cards.getByRole("article")).toHaveCount(2);
-  await expect(cards.getByRole("article").getByRole("heading")).toHaveText(["Silver Dagger", "Flak Vest"]);
+  await expect(cards.getByRole("article")).toHaveCount(3);
+  await expect(cards.getByRole("article").getByRole("heading")).toHaveText(["Silver Dagger", "Flak Vest", "Sleeping Draught"]);
+  await expect(cards.getByRole("checkbox", { name: "Hand of Glory (used up)" })).not.toBeChecked();
+  // Paper can't keep count: the draught's doses as of the day it's printed (#1404).
+  await expect(cards.getByRole("article", { name: "Sleeping Draught" })).toContainText(/3 doses left on .*\d{4}/);
+  await expect(cards.getByRole("article", { name: "Silver Dagger" })).not.toContainText(" left on ");
+  await cards.getByRole("checkbox", { name: "Hand of Glory (used up)" }).check();
+  await expect(cards.getByRole("article", { name: "Hand of Glory" })).toContainText("Used up");
+  await cards.getByRole("checkbox", { name: "Hand of Glory (used up)" }).uncheck();
   const dagger = cards.getByRole("article", { name: "Silver Dagger" });
   await expect(dagger).toContainText("Melee weapon · 1 hand · 1 damage · range 2 steps");
   const qualities = dagger.getByRole("list", { name: "Silver Dagger's qualities" });
@@ -313,8 +323,8 @@ test("a player prints item cards for their character's equipment, and the lead p
   await expect(cards.getByRole("article", { name: "Flak Vest" }).getByRole("list", { name: "Flak Vest's qualities" })).toContainText("Ballistic: +3 defence against firearms, +1 against the rest");
   // Only the items ticked print.
   await cards.getByRole("checkbox", { name: "Flak Vest" }).uncheck();
-  await expect(cards.getByRole("article")).toHaveCount(1);
-  await expect(cards.getByText("1 card ·")).toBeVisible();
+  await expect(cards.getByRole("article")).toHaveCount(2);
+  await expect(cards.getByText("2 cards ·")).toBeVisible();
   await cards.screenshot(shots("item-cards"));
   await cards.close();
 
@@ -325,8 +335,9 @@ test("a player prints item cards for their character's equipment, and the lead p
   const fromRoster = l.context().waitForEvent("page");
   await l.getByRole("button", { name: /^Item cards for all/ }).click();
   const troupeCards = await fromRoster;
-  await expect(troupeCards.getByRole("article")).toHaveCount(2);
+  await expect(troupeCards.getByRole("article")).toHaveCount(3);
   await expect(troupeCards.getByRole("checkbox", { name: "Silver Dagger" })).toBeChecked();
+  await expect(troupeCards.getByRole("checkbox", { name: "Hand of Glory (used up)" })).not.toBeChecked();
   await expect(troupeCards.getByRole("article", { name: "Silver Dagger" }).getByText(troupeName)).toBeVisible();
   await expect(troupeCards.getByText("Cursed")).toHaveCount(0);
 });

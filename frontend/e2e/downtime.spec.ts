@@ -1596,6 +1596,99 @@ test("a player aims at a listed NPC and someone not listed, and staff link the w
 });
 
 /**
+ * Investigating an Alternate Identity (Vol. II Issue 1 p. 88, #1376): over two cycles a
+ * player aims actions at a character with a 2-dot identity. Staff count each toward it;
+ * on the second there are enough to test, and staff record the cover broken. Only staff
+ * ever see the tally: the investigator's results hold only staff's words.
+ */
+test("staff count aimed actions toward an Alternate Identity over two cycles, and break its cover (#1376)", async ({ browser }) => {
+  const custodian = await person(browser, "dtident-cust");
+  const lead = await person(browser, "dtident-lead");
+  const bramPlayer = await person(browser, "dtident-bram");
+  const agnesPlayer = await person(browser, "dtident-agnes");
+  const { troupe, bram, agnes, cycle, open, send } = await feedingTroupe(custodian, lead, bramPlayer, `Hidden Faces ${run}`, agnesPlayer);
+  const l = lead.page;
+  await send(l, "POST", `/api/characters/${agnes}/give`, {
+    category: "backgrounds",
+    name: "Alternate Identity",
+    detail: "Mr Smith",
+    rating: 2,
+    free: true,
+    reason: "Her cover",
+  });
+  await open();
+
+  const b = bramPlayer.page;
+  // Bram's action at Agnes, submitted; its response's card.
+  const investigate = async (cycleId: string, text: string) => {
+    const form = await send(b, "GET", `/api/characters/${bram}/downtime`);
+    const general = form.questions.find((q: { prompt: string }) => q.prompt === "Downtime action").id;
+    await send(b, "PUT", `/api/characters/${bram}/downtime/answers`, {
+      answers: [{ question_id: general, slot: 1, body: text, structured: { aimed_at: [agnes] } }],
+    });
+    await send(b, "POST", `/api/characters/${bram}/downtime/submit`);
+    const responses = await send(l, "GET", `/api/cycles/${cycleId}/responses`);
+    const id = responses.find((r: { answer: string }) => r.answer === text).id;
+    await l.goto(`/troupes/${troupe}/downtimes/${cycleId}/responses`);
+    return l.locator(`#response-${id}`);
+  };
+  const count = async (card: ReturnType<Page["locator"]>) => {
+    await card.getByRole("button", { name: "Counts as investigating an identity…" }).click();
+    const form = card.getByRole("form", { name: "Count as investigating an identity" });
+    await form.getByLabel("Agnes's identity").selectOption({ label: "Mr Smith (2 dots)" });
+    await form.getByRole("button", { name: "Count it" }).click();
+  };
+
+  const first = await investigate(cycle, "Dig through the county records for Agnes.");
+  await count(first);
+  const counted = first.getByRole("region", { name: "Investigating an identity" });
+  await expect(counted.getByText("Agnes's Mr Smith (2 dots): this counts for 1 action; 1 of 2 spent so far.")).toBeVisible();
+  await expect(counted.getByText("Enough to test")).toHaveCount(0);
+  await send(l, "POST", `/api/cycles/${cycle}/close`, { add_to_ceiling: false });
+  await send(l, "POST", `/api/cycles/${cycle}/complete`);
+
+  const now = Date.now();
+  const next = await send(l, "POST", `/api/troupes/${troupe}/cycles`, {
+    name: "Second month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${next.id}/open`);
+  const second = await investigate(next.id, "Ask at the bank where Mr Smith's money comes from.");
+  await count(second);
+  const ready = second.getByRole("region", { name: "Investigating an identity" });
+  await expect(ready.getByText("2 of 2 spent so far", { exact: false })).toBeVisible();
+  await expect(ready.getByText("Enough to test")).toBeVisible();
+  await expect(ready.getByText("Bram: Mental 3 + Investigation 1 = 4, against Agnes: Mental 3 + Subterfuge 0 = 3.", { exact: false })).toBeVisible();
+  await l.screenshot(shots("response-identity-investigation"));
+  await ready.getByRole("button", { name: "It's broken" }).click();
+  await expect(ready.getByText("Cover broken")).toBeVisible();
+  await expect(ready.getByText("Tested in Second month: the cover was broken after 2 actions.")).toBeVisible();
+  await second.getByRole("textbox", { name: "Response to Bram" }).fill("The bank's ledgers lead to a woman who signs as Agnes.");
+  await second.getByRole("button", { name: "Save response" }).click();
+
+  // The Aimed at tab shows it beside the action, and Agnes's sheet marks the identity, for staff.
+  await l.goto(`/troupes/${troupe}/downtimes/${next.id}/aimed`);
+  await expect(l.getByRole("region", { name: "Aimed at Agnes" }).getByText("the cover was broken after 2 actions", { exact: false })).toBeVisible();
+  await l.goto(`/characters/${agnes}`);
+  await expect(l.getByLabel("About Mr Smith").getByText("Its cover was broken by Bram in Second month.")).toBeVisible();
+  const a = agnesPlayer.page;
+  await a.goto(`/characters/${agnes}`);
+  await expect(a.getByLabel("About Mr Smith")).toBeVisible();
+  await expect(a.getByText("Its cover was broken", { exact: false })).toHaveCount(0);
+
+  // Bram's results hold staff's words and nothing of the tally.
+  await send(l, "POST", `/api/cycles/${next.id}/close`, { add_to_ceiling: false });
+  await send(l, "POST", `/api/cycles/${next.id}/deliver`, { partial: true });
+  const results = await send(b, "GET", `/api/characters/${bram}/downtime/results`);
+  const message = results.map((r: { message: string }) => r.message).join("\n");
+  expect(message).toContain("The bank's ledgers lead to a woman who signs as Agnes.");
+  expect(message).not.toMatch(/investigat|Mr Smith's cover|Enough to test|Subterfuge/i);
+  await b.goto(`/characters/${bram}/downtime`);
+  await expect(b.getByText("Enough to test")).toHaveCount(0);
+});
+
+/**
  * A project over two cycles (#507): the player proposes it, staff confirm it, and
  * each completed cycle counts the actions spent on it until it finishes.
  */
@@ -2318,6 +2411,10 @@ test("a player produces an item in downtime, staff approve it, and the player us
   await used.getByRole("button", { name: /^Undo Used Blood of Bram/ }).click();
   await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/equipment`)).items[0].uses_left).toBe(2);
   await expect(blood.getByLabel("Uses left")).toHaveText("Blood of Bram · 2 points left");
+
+  // Her printed card names whose blood it is, with its points as of printing (#1404).
+  await p.goto(`/print/characters/${id}/item-cards`);
+  await expect(p.getByRole("article", { name: "Blood of Bram" })).toContainText(/Blood of Bram · 2 points left on .*\d{4}/);
 });
 
 /**

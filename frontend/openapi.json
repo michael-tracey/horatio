@@ -578,6 +578,16 @@
             ],
             "title": "Counter"
           },
+          "investigation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "located": {
             "title": "Located",
             "type": "boolean"
@@ -655,6 +665,16 @@
               }
             ],
             "title": "Counter"
+          },
+          "investigation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "located": {
             "title": "Located",
@@ -11552,6 +11572,35 @@
           "message"
         ],
         "title": "BreakingOut",
+        "type": "object"
+      },
+      "BrokenOut": {
+        "description": "A rule the NPC breaks, which would refuse a player's character (#1411).",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "detail",
+          "message"
+        ],
+        "title": "BrokenOut",
         "type": "object"
       },
       "BudgetChange": {
@@ -30540,6 +30589,24 @@
         "title": "IdentitiesOut",
         "type": "object"
       },
+      "IdentityChoiceOut": {
+        "properties": {
+          "dots": {
+            "title": "Dots",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "dots"
+        ],
+        "title": "IdentityChoiceOut",
+        "type": "object"
+      },
       "IdentityIn": {
         "properties": {
           "accepted_by": {
@@ -30561,15 +30628,78 @@
         "title": "IdentityIn",
         "type": "object"
       },
+      "IdentityInvestigatorOut": {
+        "description": "Someone investigating an identity, and how far they have got (#1376).",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityTestedOut"
+            },
+            "title": "Tests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "spent",
+          "tests"
+        ],
+        "title": "IdentityInvestigatorOut",
+        "type": "object"
+      },
       "IdentityOut": {
         "properties": {
           "accepted_by": {
             "title": "Accepted By",
             "type": "string"
           },
+          "broken_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken By"
+          },
+          "broken_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broken In"
+          },
           "dots": {
             "title": "Dots",
             "type": "integer"
+          },
+          "investigations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/IdentityInvestigatorOut"
+            },
+            "title": "Investigations",
+            "type": "array"
           },
           "line": {
             "title": "Line",
@@ -30587,6 +30717,96 @@
           "accepted_by"
         ],
         "title": "IdentityOut",
+        "type": "object"
+      },
+      "IdentityTestIn": {
+        "properties": {
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "IdentityTestIn",
+        "type": "object"
+      },
+      "IdentityTestOut": {
+        "description": "The Storyteller's test of an investigation into an Alternate Identity (#1376).",
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "cycle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Name"
+          },
+          "here": {
+            "title": "Here",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "investigator_name": {
+            "title": "Investigator Name",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "result",
+          "actions",
+          "investigator_name",
+          "cycle_name",
+          "here"
+        ],
+        "title": "IdentityTestOut",
+        "type": "object"
+      },
+      "IdentityTestedOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "cycle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycle Name"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "actions",
+          "cycle_name"
+        ],
+        "title": "IdentityTestedOut",
         "type": "object"
       },
       "ImportIn": {
@@ -32116,6 +32336,170 @@
           "specializations"
         ],
         "title": "InfluenceTypeChoices",
+        "type": "object"
+      },
+      "InvestigationIn": {
+        "description": "Count an action as investigating one of its target's Alternate Identities.",
+        "properties": {
+          "actions": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Actions",
+            "type": "integer"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_id",
+          "identity",
+          "actions"
+        ],
+        "title": "InvestigationIn",
+        "type": "object"
+      },
+      "InvestigationOut": {
+        "description": "An action counted as investigating an Alternate Identity, and the tally it adds\nto (horatio.identity_investigations). For storytellers and assistant storytellers\nonly: no player or narrator is ever sent it.",
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "broken": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dots"
+          },
+          "enough": {
+            "title": "Enough",
+            "type": "boolean"
+          },
+          "identity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity"
+          },
+          "identity_name": {
+            "title": "Identity Name",
+            "type": "string"
+          },
+          "page": {
+            "title": "Page",
+            "type": "string"
+          },
+          "pools": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestPoolsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spent": {
+            "title": "Spent",
+            "type": "integer"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityTestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "target_id",
+          "target_name",
+          "identity",
+          "identity_name",
+          "actions",
+          "dots",
+          "spent",
+          "enough",
+          "pools",
+          "test",
+          "broken",
+          "page"
+        ],
+        "title": "InvestigationOut",
+        "type": "object"
+      },
+      "InvestigationTargetOut": {
+        "description": "A character an action is aimed at, with the identities it could be counted\nagainst.",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityChoiceOut"
+            },
+            "title": "Identities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "identities"
+        ],
+        "title": "InvestigationTargetOut",
         "type": "object"
       },
       "Invite": {
@@ -62105,6 +62489,14 @@
       },
       "Tally": {
         "properties": {
+          "broken": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BrokenOut"
+            },
+            "title": "Broken",
+            "type": "array"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/TallyLineOut"
@@ -63485,6 +63877,35 @@
           "total"
         ],
         "title": "TestPool",
+        "type": "object"
+      },
+      "TestPoolsOut": {
+        "description": "The test (Vol. II Issue 1 p. 88): Mental + Investigation against Mental + Subterfuge.",
+        "properties": {
+          "investigator": {
+            "title": "Investigator",
+            "type": "integer"
+          },
+          "investigator_parts": {
+            "title": "Investigator Parts",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "target_parts": {
+            "title": "Target Parts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "investigator",
+          "investigator_parts",
+          "target",
+          "target_parts"
+        ],
+        "title": "TestPoolsOut",
         "type": "object"
       },
       "TextIn": {
@@ -82695,7 +83116,7 @@
     },
     "/api/characters/{character_id}/npc/tally": {
       "get": {
-        "description": "What the NPC's sheet would be worth in experience under its troupe's rules.",
+        "description": "What the NPC's sheet would be worth in experience under its troupe's rules, and\nevery rule it breaks.",
         "operationId": "tally_api_characters__character_id__npc_tally_get",
         "parameters": [
           {
@@ -96841,6 +97262,102 @@
         ]
       }
     },
+    "/api/responses/{response_id}/identity-test": {
+      "delete": {
+        "description": "Undo the test recorded on this response: the actions it used up count again.",
+        "operationId": "undo_identity_test_api_responses__response_id__identity_test_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Identity Test",
+        "tags": [
+          "targets"
+        ]
+      },
+      "post": {
+        "description": "Record the Storyteller's secret test: the cover holds, or it's broken. It uses\nup the actions counted toward the investigation.",
+        "operationId": "record_identity_test_api_responses__response_id__identity_test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Identity Test",
+        "tags": [
+          "targets"
+        ]
+      }
+    },
     "/api/responses/{response_id}/influence-entry": {
       "delete": {
         "description": "Take an answer back off the log.",
@@ -96927,6 +97444,150 @@
         "summary": "Log Answer",
         "tags": [
           "influence log"
+        ]
+      }
+    },
+    "/api/responses/{response_id}/investigation": {
+      "delete": {
+        "description": "The action doesn't count toward an investigation after all.",
+        "operationId": "remove_investigation_api_responses__response_id__investigation_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Investigation",
+        "tags": [
+          "targets"
+        ]
+      },
+      "put": {
+        "description": "Count the action as investigating one of its target's Alternate Identities, or\nnone, for a number of actions (Vol. II Issue 1 p. 88). No player learns of it.",
+        "operationId": "set_investigation_api_responses__response_id__investigation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Investigation",
+        "tags": [
+          "targets"
+        ]
+      }
+    },
+    "/api/responses/{response_id}/investigation/targets": {
+      "get": {
+        "description": "Whom the action could be counted as investigating: the characters it is aimed\nat, each with its Alternate Identities.",
+        "operationId": "investigation_targets_api_responses__response_id__investigation_targets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvestigationTargetOut"
+                  },
+                  "title": "Response Investigation Targets Api Responses  Response Id  Investigation Targets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Investigation Targets",
+        "tags": [
+          "targets"
         ]
       }
     },

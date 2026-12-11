@@ -499,6 +499,14 @@ MESSAGES: dict[str, str] = {
     " is aimed at, to {target}.",
     "downtime.named_unlinked": "{actor} took the link off “{words}”, whom {character}'s action"
     " “{question}” is aimed at.",
+    "downtime.identity_counted": "{actor} counted {character}'s action “{question}” toward"
+    " investigating {target} ({identity}; it counts for {actions}).",
+    "downtime.identity_uncounted": "{actor} said {character}'s action “{question}” doesn't count"
+    " toward investigating {target} after all.",
+    "downtime.identity_tested": "{actor} tested {character}'s investigation of {target}"
+    " ({identity}): {result}, after {actions} actions.",
+    "downtime.identity_test_undone": "{actor} undid the test of {character}'s investigation of"
+    " {target} ({identity}).",
     "project.started": "{actor} started the project {name} for {character}.",
     "project.proposed": "{actor} proposed the project {name} for {character}.",
     "project.confirmed": "{actor} confirmed {character}'s project {name}.",
