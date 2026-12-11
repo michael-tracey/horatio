@@ -30,6 +30,8 @@ class AuditEvent(Record):
         Index("ix_audit_events_created_at_id", "created_at", "id"),
         # The purge, and the search by level.
         Index("ix_audit_events_level_created_at", "level", "created_at"),
+        # A character's timeline, a page at a time back to its creation (#1358).
+        Index("ix_audit_events_character_id_created_at_id", "character_id", "created_at", "id"),
         CheckConstraint("level in ('debug', 'info', 'notice')", name="level"),
     )
 
