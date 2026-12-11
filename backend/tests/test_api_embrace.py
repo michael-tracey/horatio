@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.api_helpers import Person, Troupe, new_character
+from tests.api_helpers import NAMED, Person, Troupe, new_character
 from tests.test_api_cart import lines, rating, sheet, spend
 from tests.test_api_generation_until_accepted import buy, give_xp, make_home
 from tests.test_api_ghouls import BUILD, allow, complete, ghoul_of, place, typed
@@ -118,7 +118,7 @@ def award(troupe: Troupe, character_id: str, amount: int, reason: str = "Game") 
 
 VIVIAN = {
     "two_dots": "Auspex",
-    "remove": [{"category": "merits", "name": "Code of Honor"}],
+    "remove": [{"category": "merits", "name": "Code of Honor", "detail": NAMED["Code of Honor"]}],
     "buy_back": [{"name": "Quietus", "rating": 2}],
     "buy_back_into_debt": True,
     "weakness": "Her primary derangement: paranoia",
@@ -156,7 +156,9 @@ def test_vivian_is_embraced_as_the_book_has_it(troupe: Troupe) -> None:
     # Step four: a Neonate's skills and backgrounds cost what they did.
     assert [xp for _, xp in by_step["reprice"]] == [0]
     # Finishing touches: Code of Honor no longer suits her, 2 XP back.
-    assert ("Code of Honor taken off, its XP refunded", 2) in by_step["finishing"]
+    assert (f"Code of Honor: {NAMED['Code of Honor']} taken off, its XP refunded", 2) in by_step[
+        "finishing"
+    ]
     # Step six: 3 left over, then Quietus 2 out of clan for 12, into debt.
     assert by_step["debt"][:2] == [
         ("Refunds and saved XP pay the costs: 3 XP left over", 0),
@@ -384,7 +386,7 @@ def test_over_the_merit_limit_merits_come_off_or_the_character_dies(troupe: Trou
         troupe.storyteller,
         ghoul,
         clan_merits=["Rare Clan"],
-        remove=[{"category": "merits", "name": "Code of Honor"}],
+        remove=[{"category": "merits", "name": "Code of Honor", "detail": NAMED["Code of Honor"]}],
     ).json()
     assert within["refused"] is None, within["refused"]
 

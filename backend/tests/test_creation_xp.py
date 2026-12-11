@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from horatio.models import Character, XpEntry
 from horatio.rules.model import CreationRuleData
 from horatio.rules.store import set_house_creation_rules
-from tests.api_helpers import Person, Troupe
+from tests.api_helpers import NAMED, Person, Troupe
 from tests.test_api_creation import build, creating, creation, pick, sheet
 
 # Creation XP banked on acceptance is another matter.
@@ -35,14 +35,14 @@ def set_picks(
 ) -> Any:
     return person.client.put(
         f"/characters/{character_id}/creation/categories/{category}",
-        json={"picks": [{"name": n, "rating": r} for n, r in picks]},
+        json={"picks": [{"name": n, "rating": r, "detail": NAMED.get(n, "")} for n, r in picks]},
     )
 
 
 def unpick(person: Person, character_id: str, category: str, name: str) -> Any:
     return person.client.post(
         f"/characters/{character_id}/creation/picks/remove",
-        json={"category": category, "name": name},
+        json={"category": category, "name": name, "detail": NAMED.get(name, "")},
     )
 
 
@@ -100,7 +100,7 @@ def test_each_merit_and_flaw_is_a_line_in_the_xp_history(troupe: Troupe) -> None
 
     assert lines(troupe.session, character_id) == [
         (-3, "Iron Will 0 → 3, taken in creation"),
-        (1, "Dark Secret 0 → 1, taken in creation"),
+        (1, "Dark Secret: She sold her sire 0 → 1, taken in creation"),
     ]
     history = troupe.player.client.get(f"/characters/{character_id}/xp").json()
     assert [(e["kind"], e["amount"]) for e in history] == [
@@ -144,7 +144,7 @@ def test_flaws_past_seven_give_no_more(troupe: Troupe) -> None:
     assert left(troupe.player, character_id) == 37
     past = ": 0 XP of its 1 point, flaws giving at most 7 (p. 85)"
     assert lines(troupe.session, character_id)[-2:] == [
-        (0, f"Dark Secret 0 → 1, taken in creation{past}"),
+        (0, f"Dark Secret: She sold her sire 0 → 1, taken in creation{past}"),
         (0, f"Amnesia 0 → 1, taken in creation{past}"),
     ]
     # Taking one that gave XP off makes room for the next.
@@ -152,7 +152,7 @@ def test_flaws_past_seven_give_no_more(troupe: Troupe) -> None:
     assert left(troupe.player, character_id) == 36
     assert lines(troupe.session, character_id)[-3:] == [
         (-3, "Slow Healing 3 → 0, taken back in creation"),
-        (1, "Dark Secret: now gives 1 XP, flaws giving at most 7 (p. 85)"),
+        (1, "Dark Secret: She sold her sire: now gives 1 XP, flaws giving at most 7 (p. 85)"),
         (1, "Amnesia: now gives 1 XP, flaws giving at most 7 (p. 85)"),
     ]
 
@@ -231,8 +231,8 @@ def test_a_flaw_whose_xp_is_spent_cannot_come_off(troupe: Troupe) -> None:
 
     assert refused.status_code == 409
     assert refused.json()["detail"] == (
-        "Taking Hunted off takes back the 4 XP it gave, and only 1 XP is unspent."
-        " Undo some spends first."
+        "Taking Hunted: The Society of Leopold off takes back the 4 XP it gave,"
+        " and only 1 XP is unspent. Undo some spends first."
     )
     assert unpick(troupe.player, character_id, "merits", "Iron Will").status_code == 200
     assert unpick(troupe.player, character_id, "flaws", "Hunted").status_code == 200
