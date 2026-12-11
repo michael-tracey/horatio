@@ -46,6 +46,7 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/QuestPage.tsx": 1, // menus' options
   "pages/troupe/QuestsTab.tsx": 1, // a menu's options
   "pages/troupe/QuickNpcs.tsx": 1, // nothing shown for none
+  "pages/troupe/RenameTroupe.tsx": 1, // a warning, shown when another troupe has the name
   "pages/troupe/ResponsesTab.tsx": 1, // menus' options
   "pages/troupe/RosterTab.tsx": 1, // only once the search has answered
   "pages/troupe/SettingStyle.tsx": 1, // a menu's options

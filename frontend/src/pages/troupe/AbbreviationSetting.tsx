@@ -26,7 +26,7 @@ export function abbreviationDefaultText(troupe: Pick<TroupeOut, "name" | "abbrev
 }
 
 /**
- * The troupe's abbreviation (#1153), beside its name, first of Settings › Names: the short
+ * The troupe's abbreviation (#1153), beside its name in Settings › Names (#1405): the short
  * name it goes by where its full name won't fit, such as the pill on another troupe's
  * search hit. Whoever may rename the troupe sets it (its lead, and the custodian); its other
  * running staff read it. Unique on the site; empty goes by the one made from its name.
@@ -37,27 +37,18 @@ export function AbbreviationSetting({ troupe }: { troupe: TroupeOut }) {
   const form = useSettingForm({ abbreviation: troupe.abbreviation_set ?? "" }, ({ abbreviation }) =>
     unwrap(api.PATCH("/api/troupes/{troupe_id}", { params: { path: { troupe_id: troupe.id } }, body: { abbreviation: abbreviation.trim() } })),
   );
-  const name = (
-    <p className="text-sm">
-      <span className="text-mist">Name:</span> {troupe.name}
-    </p>
-  );
   if (!canEdit)
     return (
       <SettingCard setting={SETTINGS.abbreviation} readOnly="The troupe's lead storyteller changes this.">
-        <div className="flex flex-col gap-1">
-          {name}
-          <p className="text-sm">
-            <span className="text-mist">Goes by:</span> {troupe.abbreviation}
-            {!troupe.abbreviation_set && <span className="text-mist"> (none set)</span>}
-          </p>
-        </div>
+        <p className="text-sm">
+          <span className="text-mist">Goes by:</span> {troupe.abbreviation}
+          {!troupe.abbreviation_set && <span className="text-mist"> (none set)</span>}
+        </p>
       </SettingCard>
     );
   return (
     <SettingCard setting={SETTINGS.abbreviation}>
       <SettingForm form={form} problem={abbreviationProblem(form.value.abbreviation)}>
-        {name}
         <Field label="Abbreviation" hint={abbreviationDefaultText(troupe)}>
           <Input
             value={form.value.abbreviation}

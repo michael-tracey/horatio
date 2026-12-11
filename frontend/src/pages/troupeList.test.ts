@@ -3,7 +3,7 @@ import type { TroupeOut } from "../api/types";
 import { excerpt, matches, ownFirst } from "./troupeList";
 
 const troupe = (name: string, mine: Partial<TroupeOut> = {}) =>
-  ({ name, place: "", description: "", my_role: null, my_characters: [], ...mine }) as TroupeOut;
+  ({ name, place: "", description: "", my_role: null, my_characters: [], former_names: [], ...mine }) as TroupeOut;
 
 describe("excerpt", () => {
   it("keeps a short description as it is", () => {
@@ -39,6 +39,13 @@ describe("matches", () => {
     expect(matches(t, "lords leeds")).toBe(true);
     expect(matches(t, "SABBAT")).toBe(true);
     expect(matches(t, "  ")).toBe(true);
+    expect(matches(t, "york")).toBe(false);
+  });
+
+  it("finds a troupe by a name it had before it was renamed (#1405)", () => {
+    const t = troupe("Court of Embers", { former_names: ["Court of Ashes", "Lords of the Night"] });
+    expect(matches(t, "ashes")).toBe(true);
+    expect(matches(t, "lords night")).toBe(true);
     expect(matches(t, "york")).toBe(false);
   });
 });

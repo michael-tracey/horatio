@@ -77,8 +77,8 @@ test("the top bar finds a character and a boon, each opening its page (#1046)", 
   // Its lead gives the troupe an abbreviation, beside its name in Settings › Names (#1153).
   const abbreviation = `Q${run.slice(-9)}`;
   await l.goto(`/troupes/${troupe.id}/settings/names`);
+  await expect(l.getByRole("region", { name: "Name", exact: true })).toContainText(court);
   const setting = l.getByRole("region", { name: "Abbreviation" });
-  await expect(setting).toContainText(`Name: ${court}`);
   await setting.getByRole("textbox", { name: "Abbreviation" }).fill(abbreviation);
   await setting.getByRole("button", { name: "Save" }).click();
   await expect(setting.getByText("Not saved yet")).toBeHidden();

@@ -186,6 +186,12 @@ export const SETTINGS = {
     (t) => t.feeding !== "off" && t.feeding_territories,
   ),
 
+  name: card(
+    "name",
+    "Name",
+    "The troupe's name, on its pages, the troupe list, its calendar feed, emails and Discord invites. Its lead storyteller renames it, and the custodian; the name it had is kept, so a search for it still finds the troupe.",
+    "names",
+  ),
   abbreviation: card(
     "abbreviation",
     "Abbreviation",

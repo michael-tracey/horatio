@@ -521,6 +521,18 @@ class XpRangeEntry(Record):
     cycle_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("downtime_cycles.id"))
 
 
+class TroupeFormerName(Record):
+    """A name a troupe went by before it was renamed (#1405), and when it was renamed
+    from it. Kept for good, so a search for the old name still finds the troupe
+    (horatio.troupe_renames)."""
+
+    __tablename__ = "troupe_former_names"
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    name: Mapped[str]
+    renamed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class TroupeRequest(Record):
     """Someone asking the custodian for a new troupe, which they would lead. Kept
     after it is decided or withdrawn, as the record of how the troupe began."""

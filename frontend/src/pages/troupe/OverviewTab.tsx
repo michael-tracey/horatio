@@ -21,7 +21,8 @@ import { useWaiting, WaitingList } from "./WaitingList";
 import { XpRangeCard } from "./XpRange";
 
 /**
- * The troupe's front page, its Overview (#781, About and Profile in one): for its
+ * The troupe's front page, its Overview (#781, About and Profile in one): what it was
+ * called, for 90 days after it was renamed (#1405); for its
  * lead storyteller and storytellers, getting the troupe ready until they hide it
  * (#1049); for its staff, what is waiting on them; for its members, its pinned announcements,
  * the latest of its news and the games to come; then its profile, as its players
@@ -41,6 +42,12 @@ export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnTyp
   );
   return (
     <div className="flex flex-col gap-6">
+      {/* For 90 days after it was renamed (#1405). */}
+      {troupe.formerly && (
+        <p className="text-sm text-mist">
+          Formerly <span className="text-parchment">{troupe.formerly}</span>.
+        </p>
+      )}
       <div className="grid gap-6 md:grid-cols-2 empty:hidden">
         {change && <GettingReadyCard troupeId={troupe.id} />}
         {can.staff && !troupe.archived && <WaitingCard troupeId={troupe.id} onStaff={!!troupe.my_role} />}
@@ -66,7 +73,7 @@ export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnTyp
         }
       />
       {can.running && <RecentLog troupeId={troupe.id} />}
-      {/* The lead's own, at the foot: archiving is rare. Renaming is under Edit profile. */}
+      {/* The lead's own, at the foot: archiving is rare. Renaming is in Settings › Names, and under Edit profile. */}
       {leading && <ArchiveTroupe troupe={troupe} />}
     </div>
   );

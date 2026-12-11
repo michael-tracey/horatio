@@ -28,6 +28,7 @@ IDENTITY: dict[str, tuple[int, str]] = {
     "account_merges.py": (1, "a custodian's account is never merged away"),
     "suspensions.py": (2, "the last custodian can't be suspended"),
     "email_changes.py": (1, "naming the custodians to ask"),
+    "troupe_renames.py": (1, "naming the custodians to tell of a rename"),
     "notifications.py": (5, "the custodians' own bell and email: the work waiting on them"),
     "api/notification_settings.py": (1, "the custodian's own notification settings"),
     "posts.py": (1, "a post signed by the custodian"),
