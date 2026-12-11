@@ -34,20 +34,28 @@ from horatio.models import (
     User,
 )
 from horatio.rules import stock
+from horatio.rules.grants import raised_by
+from horatio.rules.model import TroupeRules
 from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, kinds_for, vol2_variants
 from horatio.rules.pricing import NotAllowed, PricingError, trait_cost
 from horatio.rules.store import read_troupe_rules
 from horatio.sheets import (
+    NPC_RATING_MAX,
     SheetRow,
     chosen,
     conflict,
     ensure_offered,
     find_definition,
     held_at,
+    held_beyond_limit,
+    held_points,
+    highest_rating,
     rename_detail,
     replace_choice,
     rules_for,
+    sheet_effects,
     sheet_rows,
+    sheet_violations,
     unprocessable,
 )
 
@@ -374,8 +382,10 @@ def set_rating(
         return
     if rating is None or rating < 0:
         raise unprocessable(f"{category.name} needs a rating.")
-    if category.max_rating is not None and rating > category.max_rating:
-        raise unprocessable(f"{category.name} cannot go above {category.max_rating}.")
+    # Past the category's highest is allowed and only warned of (#1411), to a point.
+    highest = highest_rating(npc, category)
+    if highest is not None and rating > highest:
+        raise unprocessable(f"{category.name} cannot go above {highest}.")
     fixed = held_at(db, npc, category.key, definition.name)
     if fixed is not None and rating not in (0, fixed):
         raise unprocessable(f"{name} is always rated {fixed}.")
@@ -508,7 +518,7 @@ def tally(db: Session, npc: Character) -> tuple[int, list[TallyLine]]:
             lines.append(line)
             continue
         try:
-            line.cost = trait_cost(rules, sheet, row.as_rules_trait()).cost
+            line.cost = trait_cost(rules, sheet, row.as_rules_trait(), capped=False).cost
             if row.trait.creation_pick is not None:
                 line.note = "starting dots"
         except NotAllowed:
@@ -523,6 +533,91 @@ def tally(db: Session, npc: Character) -> tuple[int, list[TallyLine]]:
             line.note = str(error)
         lines.append(line)
     return sum(line.cost or 0 for line in lines), lines
+
+
+@dataclass(frozen=True)
+class Broken:
+    """A rule an NPC's sheet breaks. Its staff are warned of it, never stopped as a
+    player would be (#1411)."""
+
+    category: str
+    name: str
+    detail: str
+    message: str
+
+
+def broken_rules(db: Session, npc: Character, lines: Sequence[TallyLine]) -> list[Broken]:
+    """Every rule the NPC's sheet breaks that would refuse a player's character: its
+    checks (prerequisites, clan and sect limits, forbidden combinations), ratings past
+    the most the rules allow, points past a category's limit, and, from its `tally`,
+    the traits its troupe's costs don't sell."""
+    rules = rules_for(db, npc)
+    found = [
+        Broken(v.subject.category, v.subject.name, v.subject.detail, v.on_sheet)
+        for v in sheet_violations(db, npc)
+    ]
+    effects = sheet_effects(db, npc)
+    for row in sheet_rows(db, npc):
+        rating = row.trait.rating or 0
+        category = row.category
+        if not category.rated or not rating or row.trait.granted_rating >= rating:
+            continue
+        highest = category.max_rating
+        if category.usual_max is not None:
+            raised = raised_by(effects, category.key, row.definition.name, row.trait.detail)
+            highest = min(category.usual_max + raised, highest or NPC_RATING_MAX)
+        if highest is not None and rating > highest:
+            found.append(
+                Broken(
+                    category.key,
+                    row.definition.name,
+                    row.trait.detail,
+                    f"{shown(row.definition.name, row.trait.detail)} is rated {rating};"
+                    f" the rules allow at most {highest}.",
+                )
+            )
+    for key, count in held_beyond_limit(db, npc).items():
+        category = rules.rule_set.categories[key]
+        found.append(
+            Broken(
+                key,
+                "",
+                "",
+                f"It holds {count} {category.name.lower()}; a character holds"
+                f" {category.max_held}, and only merits grant more.",
+            )
+        )
+    for category in rules.rule_set.categories.values():
+        if category.points_limit is None or pays_out(rules, category.key):
+            continue
+        used = held_points(db, npc, category.key)
+        if used > category.points_limit:
+            found.append(
+                Broken(
+                    category.key,
+                    "",
+                    "",
+                    f"Its {category.name.lower()} come to {used} points; a character holds"
+                    f" at most {category.points_limit}.",
+                )
+            )
+    found += [
+        Broken(
+            line.category, line.name, line.detail, f"{shown(line.name, line.detail)}: {line.note}."
+        )
+        for line in lines
+        if line.cost is None
+    ]
+    return found
+
+
+def pays_out(rules: TroupeRules, category: str) -> bool:
+    """Whether a category's traits give XP rather than cost it (flaws): its points
+    limit is only the most it pays, and holding more breaks no rule (p. 106)."""
+    return any(
+        r.category == category and r.trait is None and (r.rate or 0) < 0
+        for r in rules.rule_set.cost_rules
+    )
 
 
 # A converted Stock NPC's attributes: Physical, Social and Mental each at its pool,

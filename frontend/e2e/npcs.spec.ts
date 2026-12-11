@@ -1227,6 +1227,56 @@ test("storytellers give an NPC powers, and one out of order is marked until it i
   await slowly(p.getByRole("checkbox", { name: "An Da Shealladh" })).toHaveCount(0);
 });
 
+test("staff give an NPC what the rules refuse a player, and are warned of each rule it breaks (#1411)", async ({ browser }) => {
+  const custodian = await person(browser, "npcrules-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcrules-lead");
+  await custodian.page.reload();
+  // Brawl at 5, as high as a player's character buys a skill.
+  const { npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Loose Rules", "Margrave Ulm");
+  const headers = { "X-Horatio": "1" };
+  for (const [category, name, rating] of [
+    ["clan", "Brujah", null],
+    ["backgrounds", "Generation", 1],
+  ] as const) {
+    const rated = await custodian.page.request.put(`/api/characters/${npcId}/npc/ratings`, { headers, data: { category, name, rating } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+
+  const p = lead.page;
+  const slowly = expect.configure({ timeout: 20_000 });
+  await p.goto(`/characters/${npcId}`);
+  await slowly(p.getByRole("heading", { name: "Merits & flaws", exact: true })).toBeVisible();
+  const broken = p.getByRole("region", { name: "Rules it breaks" });
+  await expect(p.getByRole("button", { name: "Brawl 5", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(broken).toHaveCount(0);
+
+  // A sixth dot of Brawl, past the 5 a skill is bought to: taken, and marked.
+  await p.getByRole("button", { name: "Brawl 6", exact: true }).click();
+  await slowly(p.getByRole("button", { name: "Brawl 6", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await slowly(p.getByText("Marked: Brawl is rated 6; the rules allow at most 5.")).toBeVisible();
+  await expect(broken.getByRole("listitem")).toHaveText(["Brawl is rated 6; the rules allow at most 5."]);
+
+  // A merit no Brujah may take: the drop-down says why, and staff take it all the same.
+  await p.getByRole("combobox", { name: "Search Merits & flaws" }).fill("Calm Heart");
+  const calm = p.getByRole("option", { name: "Calm Heart", exact: true });
+  await slowly(calm).toHaveAccessibleDescription(/Brujah cannot take Calm Heart/);
+  await calm.hover();
+  await expect(p.getByText("Staff can give it all the same.")).toBeVisible();
+  await calm.click();
+  await slowly(p.getByRole("checkbox", { name: "Calm Heart" })).toBeChecked();
+  await slowly(p.getByText("Marked: Brujah cannot take Calm Heart (True Brujah can). (p. 249)")).toBeVisible();
+  await expect(broken.getByRole("listitem")).toHaveText(["Brujah cannot take Calm Heart (True Brujah can). (p. 249)", "Brawl is rated 6; the rules allow at most 5."]);
+  await p.screenshot(shots("npc-rules-broken"));
+
+  // Brawl back to 5 clears its mark; the merit's stays, after a reload too.
+  await p.getByRole("button", { name: "Brawl 5", exact: true }).click();
+  await slowly(p.getByText("Marked: Brawl is rated 6")).toHaveCount(0);
+  await p.reload();
+  await slowly(p.getByRole("checkbox", { name: "Calm Heart" })).toBeChecked();
+  await slowly(broken.getByRole("listitem")).toHaveText(["Brujah cannot take Calm Heart (True Brujah can). (p. 249)"]);
+});
+
 test("staff build a Sabbat NPC in a Camarilla troupe and give it a ritus (#1238)", async ({ browser }) => {
   const custodian = await person(browser, "ritae-cust");
   makeCustodian(custodian.email);
