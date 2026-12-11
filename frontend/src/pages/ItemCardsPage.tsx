@@ -11,9 +11,9 @@ import { useTitle } from "../title";
 import { pages, perPageText } from "./badgeLayout";
 import { CharacterWayBack } from "./character/CharacterWayBack";
 import { CutMarks } from "./CutMarks";
-import { CARD_SIZES, cardGrid, cardItems, cardOf, printedOn, type CardSize, type ItemCard } from "./itemCards";
+import { CARD_SIZES, cardGrid, cardItems, cardOf, firstTicked, printedOn, usedUp, type CardSize, type ItemCard } from "./itemCards";
 
-/** One character's item cards, from its Equipment tab: all it holds, or those in `?items=`. */
+/** One character's item cards, from its Equipment tab: all it holds but the used up, or those in `?items=`. */
 export function CharacterItemCardsPage() {
   const { characterId = "" } = useParams();
   const [params] = useSearchParams();
@@ -61,8 +61,9 @@ export function TroupeItemCardsPage() {
 /**
  * The cards on paper (#1377), as the book has them (MET: VTM p. 515): each item's
  * statistics on a card for a storyteller to check and sign before play. On screen, Back,
- * the size and Print above, and a tick for each item; printed, as many to a page as
- * the person's paper holds, touching, with cut marks along every cut line.
+ * the size and Print above, and a tick for each item, a used-up one unticked at first
+ * (#1404); printed, as many to a page as the person's paper holds, touching, with cut
+ * marks along every cut line.
  */
 function Cards({
   items,
@@ -84,7 +85,7 @@ function Cards({
   const dates = useDates();
   const [size, setSize] = useState<CardSize>("index");
   const all = cardItems(items);
-  const [ticked, setTicked] = useState<Set<string>>(() => new Set(chosen?.length ? chosen : all.map((i) => i.id)));
+  const [ticked, setTicked] = useState<Set<string>>(() => new Set(firstTicked(all, chosen)));
   const cards = all.filter((i) => ticked.has(i.id)).map((i) => cardOf(i, troupe, dates));
   const paper = PAPERS[prefs.paper];
   const { columns, perPage } = cardGrid(size, prefs.paper);
@@ -133,6 +134,7 @@ function Cards({
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={ticked.has(i.id)} onChange={(e) => tick(i.id, e.target.checked)} />
                     {several ? `${i.name}, held by ${i.character_name}` : i.name}
+                    {usedUp(i) && <span className="text-neutral-600">{" (used up)"}</span>}
                   </label>
                 </li>
               ))}
@@ -232,6 +234,7 @@ function Card({ card, size, printed }: { card: ItemCard; size: CardSize; printed
       {card.effects.map((e) => (
         <p key={e}>★ {e}</p>
       ))}
+      {(card.bloodOf || card.uses) && <p className="mt-0.5 font-semibold">{[card.bloodOf, card.uses].filter(Boolean).join(" · ")}</p>}
       {card.description && <p className="mt-0.5 italic">{card.description}</p>}
       {card.expiry && (
         <p className="mt-0.5">

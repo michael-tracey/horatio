@@ -70,6 +70,7 @@ from horatio.models.game_requests import GameRequest
 from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
+from horatio.models.investigations import IdentityInvestigation, IdentityTest
 from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
@@ -107,6 +108,7 @@ from horatio.models.quests import (
     QuestRequest,
     QuestRequirement,
     QuestScenario,
+    QuestThrow,
 )
 from horatio.models.recent_tabs import RecentTroupeTabs
 from horatio.models.retainers import AlternateIdentity, Retainer, RetainerGrowth
@@ -257,6 +259,7 @@ __all__ = [
     "QuestRequest",
     "QuestRequirement",
     "QuestScenario",
+    "QuestThrow",
     "Submission",
     "TroupeConnector",
     "Approval",
@@ -268,6 +271,8 @@ __all__ = [
     "Base",
     "Character",
     "CharacterCondition",
+    "IdentityInvestigation",
+    "IdentityTest",
     "CharacterTitle",
     "TitleHolding",
     "CharacterTrait",

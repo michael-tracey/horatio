@@ -553,6 +553,27 @@ The troupe's house options for locations are under [Location rules](#location-ru
 
 Narrators see the requests and quests assigned to them; storytellers and assistant storytellers see them all. Storytellers and assistant storytellers can tag a quest with the setting's themes and moods, at any point in its life (see [Theme and mood tags](#theme-and-mood-tags)). A merit or flaw request can also be answered with a quest (see [Merit and flaw requests](#merit-and-flaw-requests)).
 
+#### Running a scenario
+
+Storytellers and assistant storytellers run a quest's next scenario from its page, under **Scenarios**, as the book does (Vol. II Issue 1, pp. 101-105):
+
+1. For each member of the party, choose their **Test**: a win succeeds, a tie succeeds with a consequence, a loss fails with one.
+2. For each tie and loss, choose a **Consequence** from the quest's category's list. One already suffered in this scenario is greyed out until every one has been. The item and backgrounds ones show only for a character with something to lose. Name the derangement, choose the item, or say which backgrounds the 3 dots come from.
+3. Horatio says the result by the half rule: the scenario passes if at least half the party succeed. Leave **Result** as **As the tests say**, or choose the other and say why.
+4. Choose **Record scenario *n*'s tests**. The party is told the result, as when you send it alone.
+
+Each consequence is applied straight away:
+
+- **A flaw for 60 days**, or **a derangement** for a week or 60 days, is a lasting condition on the character (its **Conditions** card on the sheet), ending on that day, with the flaw while it lasts.
+- **Beast traits** are added to the character's next game.
+- **Background dots expended** are lowered until the scenario is completed: they come back by themselves once it passes, once the quest ends, or once you take the character off it. Influence isn't offered; spend it with an influence attack instead.
+- **An item** is out of use until the quest is over: its holder can't equip it at a game, and it is marked so on their sheet and Play View.
+- **The rest** (Blood, Willpower, time and Humanity) is recorded and told to the player, for you to apply at the table or on the sheet.
+
+Each member's test and its consequence stay on the scenario, run by run if it is tried again, and each player sees their own on the quest. **Or send the result alone** sends a result without the tests, as before.
+
+The costs come with them. A Complex or Epic scenario run at a game takes a downtime action from each member, owed to their next cycle, unless they put in a Quest action for it this cycle (Nothing's Simple, p. 102); it is taken once a scenario, however often it is tried. Each member of an Epic quest under way has 1 Willpower held on the Play View until it ends or they leave (The Burden of Heroism). The **Party** card warns you when a character is already on another Complex or Epic quest under way, or the party is bigger than its leader's Leadership allows (two others for each dot, p. 101). You can go ahead anyway.
+
 On a character's page, its home troupe's storytellers and assistant storytellers, and the custodian, also have a **Quests** tab, beside **Projects**, while the troupe runs quests. It shows the quests the character leads or has joined, those still being built too, with how many of each one's requirements are met, and the character's quest requests and how they were answered. Open a quest for its objective, party, each requirement (met or not, and by whom) and its results so far, including any not yet sent. Nothing changes there: **Manage it in the troupe's Quests** opens it under **Between games › Quests**. On your own character there is one **Quests** tab, the player's, where you ask for a quest.
 
 ## Shared backgrounds
@@ -1335,6 +1356,7 @@ A player can aim an action at one or more characters of the troupe, home or visi
 - **A Haven's Location** (MET: VTM p. 102). An action aimed at a character whose Haven, on the troupe's [Locations](#locations), has the Location advantage costs two actions. The player sees only "This costs 2 actions". If it isn't against them, such as a friendly visit, or they no longer stay in their Haven, tick the box under it on its response and it costs 1; the player gets the action back.
 - **Someone not listed.** A player can also name someone in words, such as "the new Harpy's ghoul". Those actions are listed under **Someone not listed** at the top of the **Aimed at** tab, and on the response, each with **Who they mean**: choose the character, any in the troupe, NPC or player character, listed or not. From then on it's listed under that character as if the player had chosen them, though what it costs the player stays as they aimed it. The player never learns whom you linked it to. **Not linked yet** takes the link off.
 - **Cancel and Observe** (p. 93). A character with the Computer skill can make one action a month a **Cancel** or an **Observe** of one character's actions, by its keyword. On the **Aimed at** tab, choose which of that character's actions it works on; the two then show together, there and on both responses. Whether it works is yours to judge.
+- **Investigating an Alternate Identity** (Vol. II Issue 1 p. 88). To find out whether a character is living under a cover, an investigator spends downtime actions on them, then tests Mental + Investigation against the target's Mental + Subterfuge. The cover breaks only if the test succeeds and the actions spent meet or exceed the identity's dots; otherwise, or if there's no cover, it appears legitimate. The book has you test in secret, and never say how many actions it takes. On the response to an action aimed at a character, choose **Counts as investigating an identity…**, then which of the target's identities (or **No identity: nothing to find**) and how many actions it counts for, and **Count it**. Horatio adds up each investigator's actions against each identity over the cycles. Once they meet its dots, the response says **Enough to test** and shows both pools; record **It's broken** or **The cover holds**. You can record that it holds sooner, as the investigator chooses when to test. A test uses up the actions counted toward it, so investigating again starts from nothing; **Undo the test** gives them back. A broken cover is marked under the identity on its character's sheet, with who broke it and in which cycle, and the sheet lists who is investigating each identity and how far they've got. The **Aimed at** tab shows the tally beside each such action. Only storytellers and assistant storytellers see any of it: never the investigator, the identity's player, a narrator, or whoever an NPC is assigned to. What the investigator learns is the response you write.
 
 ### Projects
 

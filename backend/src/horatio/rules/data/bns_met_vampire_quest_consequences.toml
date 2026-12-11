@@ -1,0 +1,136 @@
+# The consequences a quest member suffers on a tie or a loss in a scenario
+# (horatio.quest_runs; MET: VTM Vol. II Issue 1, pp. 101-105), one list for each
+# category of quest. Each names what Horatio does when staff apply it:
+#   kind = "beast":       `amount` Beast traits added to the character's next game
+#   kind = "flaw":        the flaw `flaw` for `days` days, as a lasting condition
+#   kind = "derangement": a derangement staff name, for `days` days, as a lasting
+#                         condition giving the flaw Derangement
+#   kind = "backgrounds": `amount` dots expended among `backgrounds`, lowered until the
+#                         scenario is completed or the quest ends. The book also
+#                         names Influence; influences have attacks of their own
+#                         (horatio.influence_effects), so staff use those for it
+#   kind = "item":        one of the character's items out of use until the quest ends
+#   kind = "note":        recorded and told to the player; staff apply it at the table
+#                         or on the sheet (Blood, Willpower, time, Humanity)
+# `needs`: "item" or "backgrounds", when the book allows it only if the character has
+# something to lose. Wording is ours; the page is the book's.
+
+[[simple]]
+key = "beast_2"
+name = "Gaining 2 Beast traits"
+kind = "beast"
+amount = 2
+page = "p. 103"
+
+[[simple]]
+key = "blood_3"
+name = "Losing 3 points of Blood"
+kind = "note"
+page = "p. 103"
+
+[[simple]]
+key = "derangement_week"
+name = "A temporary derangement for the next week"
+kind = "derangement"
+days = 7
+page = "p. 103"
+
+[[simple]]
+key = "time_15"
+name = "Losing 15 minutes of time"
+kind = "note"
+page = "p. 103"
+
+[[simple]]
+key = "backgrounds_3"
+name = "Temporarily expending 3 dots of Allies, Contacts, Herd or Resources"
+kind = "backgrounds"
+amount = 3
+backgrounds = ["Allies", "Contacts", "Herd", "Resources"]
+needs = "backgrounds"
+page = "p. 103"
+
+[[simple]]
+key = "item"
+name = "Losing the use of a piece of equipment until the quest is over and it is repaired"
+kind = "item"
+needs = "item"
+page = "p. 103"
+
+[[complex]]
+key = "beast_next_3"
+name = "Entering the next game with 3 Beast traits"
+kind = "beast"
+amount = 3
+page = "p. 104"
+
+[[complex]]
+key = "humanity_1"
+name = "Losing 1 point of Humanity"
+kind = "note"
+page = "p. 104"
+
+[[complex]]
+key = "notoriety"
+name = "Gaining the flaw Notoriety for 60 days"
+kind = "flaw"
+flaw = "Notoriety"
+days = 60
+page = "p. 104"
+
+[[complex]]
+key = "blood_willpower_3"
+name = "Expending 3 points of Blood and 3 points of Willpower"
+kind = "note"
+page = "p. 104"
+
+[[complex]]
+key = "trouble_magnet"
+name = "Gaining the flaw Trouble Magnet for 60 days"
+kind = "flaw"
+flaw = "Trouble Magnet"
+days = 60
+page = "p. 104"
+
+[[epic]]
+key = "derangement_60"
+name = "Gaining a derangement for the next 60 days"
+kind = "derangement"
+days = 60
+page = "p. 105"
+
+[[epic]]
+key = "infamous_brood"
+name = "Gaining the flaw Infamous Brood for 60 days"
+kind = "flaw"
+flaw = "Infamous Brood"
+days = 60
+page = "p. 105"
+
+[[epic]]
+key = "humanity_2"
+name = "Losing 2 points of Humanity"
+kind = "note"
+page = "p. 105"
+
+[[epic]]
+key = "hunted"
+name = "Gaining the flaw Hunted for 60 days"
+kind = "flaw"
+flaw = "Hunted"
+days = 60
+page = "p. 105"
+
+[[epic]]
+key = "permanent_wound"
+name = "Gaining the flaw Permanent Wound for 60 days"
+kind = "flaw"
+flaw = "Permanent Wound"
+days = 60
+page = "p. 105"
+
+[[epic]]
+key = "half_blood_willpower"
+name = "Losing half of the character's remaining Blood and Willpower"
+kind = "note"
+page = "p. 105"

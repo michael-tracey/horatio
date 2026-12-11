@@ -15,6 +15,7 @@ from horatio import (
     motif_tags,
     quest_actions,
     quest_requirements,
+    quest_runs,
     quests,
 )
 from horatio.api.motif_tags import MotifTagOut, MotifTagsIn, refused, tags_out
@@ -155,6 +156,22 @@ class ResourcesOut(BaseModel):
     successes: int
 
 
+class ThrowOut(BaseModel):
+    """One party member's test in a run of the scenario (horatio.quest_runs)."""
+
+    attempt: int
+    character_id: uuid.UUID
+    character_name: str
+    # win | tie | loss
+    outcome: str
+    # Its key in the category's list, and its words; none for a win.
+    consequence: str | None
+    consequence_name: str
+    detail: str
+    # What applying it did: "Notoriety until 7 February 2027".
+    effect: str
+
+
 class ScenarioOut(BaseModel):
     number: int
     success_text: str
@@ -168,6 +185,46 @@ class ScenarioOut(BaseModel):
     cycle_name: str | None = None
     awaiting_delivery: bool = False
     resources: list[ResourcesOut] = []
+    # Each member's test in each run of it, and why staff's result differs from the
+    # half rule, if it does.
+    throws: list[ThrowOut] = []
+    overruled: str = ""
+
+
+class ConsequenceOut(BaseModel):
+    """A consequence of the quest's category (Vol. II Issue 1, pp. 103-105)."""
+
+    key: str
+    name: str
+    # beast | flaw | derangement | backgrounds | item | note
+    kind: str
+    page: str
+    amount: int
+    backgrounds: list[str]
+    # item | backgrounds: given only to a character with that to lose.
+    needs: str | None
+
+
+class LosableItemOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class LosableBackgroundOut(BaseModel):
+    trait: str
+    detail: str
+    # The dots it stands at now.
+    dots: int
+
+
+class RunMemberOut(BaseModel):
+    """A party member as staff run a scenario: what the item and backgrounds
+    consequences could take."""
+
+    character_id: uuid.UUID
+    name: str
+    items: list[LosableItemOut]
+    backgrounds: list[LosableBackgroundOut]
 
 
 class MemberOut(BaseModel):
@@ -277,6 +334,12 @@ class QuestOut(BaseModel):
     answers: list[QuestAnswersOut] = []
     # The troupe's themes and moods staff tagged it with (horatio.motif_tags).
     tags: list[MotifTagOut] = []
+    # For running staff while it is under way: its category's consequences and the
+    # party to run the next scenario for (horatio.quest_runs).
+    consequences: list[ConsequenceOut] = []
+    run_party: list[RunMemberOut] = []
+    # What the book says the party may not be, for staff to see and pass (p. 101).
+    warnings: list[str] = []
     # The reader may change it, assign it, send it and check sheets against it; and
     # tag it, at any point in its life.
     can_edit: bool
@@ -305,11 +368,24 @@ class PlayerRequirementOut(BaseModel):
     met_by_name: str
 
 
+class PlayerThrowOut(BaseModel):
+    """The character's own test in a run of the scenario, and what it cost."""
+
+    attempt: int
+    # win | tie | loss
+    outcome: str
+    consequence_name: str
+    detail: str
+    effect: str
+
+
 class PlayerScenarioOut(BaseModel):
     number: int
     result: str
     text: str
     sent_at: datetime | None
+    # The character's own tests in it.
+    yours: list[PlayerThrowOut] = []
 
 
 class PlayerQuestOut(BaseModel):
@@ -432,6 +508,36 @@ class MembersIn(BaseModel):
 
 class ResultIn(BaseModel):
     result: Literal["passed", "failed"]
+    # The success or fail text, if changed as it is sent.
+    text: str | None = Field(default=None, max_length=8000)
+    # A failed result ends the quest as failed, rather than to be tried again.
+    ends: bool = False
+
+
+class ExpendedIn(BaseModel):
+    trait: str = Field(max_length=200)
+    detail: str = Field(default="", max_length=200)
+    dots: int = Field(ge=1, le=10)
+
+
+class ThrowIn(BaseModel):
+    character_id: uuid.UUID
+    outcome: Literal["win", "tie", "loss"]
+    # The consequence's key, for a tie or a loss.
+    consequence: str | None = Field(default=None, max_length=100)
+    # The derangement, for one that gives a derangement.
+    detail: str = Field(default="", max_length=200)
+    # The item put out of use, for that consequence.
+    item_id: uuid.UUID | None = None
+    # The backgrounds expended, for that consequence.
+    expended: list[ExpendedIn] = Field(default_factory=list[ExpendedIn], max_length=10)
+
+
+class RunIn(BaseModel):
+    throws: list[ThrowIn] = Field(min_length=1, max_length=50)
+    # Staff's result, if not the half rule's; then `overruled` says why.
+    result: Literal["passed", "failed"] | None = None
+    overruled: str = Field(default="", max_length=2000)
     # The success or fail text, if changed as it is sent.
     text: str | None = Field(default=None, max_length=8000)
     # A failed result ends the quest as failed, rather than to be tried again.
@@ -682,7 +788,53 @@ def scenario_out(db: DbSession, s: QuestScenario) -> ScenarioOut:
         cycle_name=cycle.name if cycle else None,
         awaiting_delivery=quests.awaiting_delivery(s),
         resources=[ResourcesOut(**r) for r in s.resources],
+        throws=[
+            ThrowOut(
+                attempt=t.attempt,
+                character_id=t.character_id,
+                character_name=t.character_name,
+                outcome=t.outcome,
+                consequence=t.consequence,
+                consequence_name=t.consequence_name,
+                detail=t.detail,
+                effect=quest_runs.effect_text(t, db),
+            )
+            for t in quest_runs.throws_of(db, s)
+        ],
+        overruled=s.overruled,
     )
+
+
+def run_party_out(db: DbSession, quest: Quest) -> list[RunMemberOut]:
+    out = []
+    for c in quests.party(db, quest):
+        has = quest_runs.losable(db, c, quest.category)
+        out.append(
+            RunMemberOut(
+                character_id=c.id,
+                name=c.name,
+                items=[LosableItemOut(id=i, name=n) for i, n in has.items],
+                backgrounds=[
+                    LosableBackgroundOut(trait=t, detail=d, dots=n) for t, d, n in has.backgrounds
+                ],
+            )
+        )
+    return out
+
+
+def consequences_out(category: str) -> list[ConsequenceOut]:
+    return [
+        ConsequenceOut(
+            key=c.key,
+            name=c.name,
+            kind=c.kind,
+            page=c.page,
+            amount=c.amount,
+            backgrounds=list(c.backgrounds),
+            needs=c.needs,
+        )
+        for c in quest_runs.consequences(category)
+    ]
 
 
 def downtime_out(db: DbSession, quest: Quest) -> QuestDowntimeOut | None:
@@ -735,6 +887,7 @@ def quest_out(db: DbSession, user: User, troupe: Troupe, quest: Quest) -> QuestO
     requirements_, scenarios_ = quests.guidance(quest.category, quest.difficulty)
     may_work = quests.may_work_on(db, user, troupe, quest)
     open_ = quest.status in ("draft", "active")
+    under_way = quest.status == "active"
     return QuestOut(
         id=quest.id,
         troupe_id=quest.troupe_id,
@@ -801,6 +954,9 @@ def quest_out(db: DbSession, user: User, troupe: Troupe, quest: Quest) -> QuestO
         location=location_out(db, quest) if running else None,
         answers=answers_out(db, quest) if running else [],
         tags=tags_out(motif_tags.of_quest(db, quest.id)),
+        consequences=consequences_out(quest.category) if running and under_way else [],
+        run_party=run_party_out(db, quest) if running and under_way else [],
+        warnings=quest_runs.warnings(db, quest) if running else [],
         can_edit=may_work and open_,
         can_assign=running and open_,
         can_send=running and open_,
@@ -887,7 +1043,21 @@ def player_quest_out(
         scenario_count=len(all_scenarios),
         results=[
             PlayerScenarioOut(
-                number=s.number, result=s.result or "", text=s.result_text, sent_at=s.sent_at
+                number=s.number,
+                result=s.result or "",
+                text=s.result_text,
+                sent_at=s.sent_at,
+                yours=[
+                    PlayerThrowOut(
+                        attempt=t.attempt,
+                        outcome=t.outcome,
+                        consequence_name=t.consequence_name,
+                        detail=t.detail,
+                        effect=quest_runs.effect_text(t, db),
+                    )
+                    for t in quest_runs.throws_of(db, s)
+                    if t.character_id == character.id
+                ],
             )
             for s in sent
         ]
@@ -1443,6 +1613,48 @@ def send_result(
     if scenario is None:
         raise not_found("scenario")
     quests.send_result(db, user, quest, scenario, body.result, body.text, ends=body.ends)
+    db.commit()
+    return quest_out(db, user, troupe, quest)
+
+
+@router.post("/quests/{quest_id}/scenarios/{number}/run")
+def run_scenario(
+    quest_id: uuid.UUID, number: int, body: RunIn, db: DbSession, user: CurrentUser
+) -> QuestOut:
+    """Record each party member's test in the scenario, apply the consequences, and
+    send its result: the half rule's, or staff's with why (Vol. II Issue 1, p. 101)."""
+    quest, troupe = running_quest(db, user, quest_id)
+    scenario = db.scalar(
+        select(QuestScenario).where(
+            QuestScenario.quest_id == quest.id, QuestScenario.number == number
+        )
+    )
+    if scenario is None:
+        raise not_found("scenario")
+    quest_runs.run(
+        db,
+        user,
+        quest,
+        scenario,
+        [
+            quest_runs.Asked(
+                character_id=t.character_id,
+                outcome=t.outcome,
+                consequence=t.consequence or None,
+                detail=t.detail,
+                item_id=t.item_id,
+                expended=tuple(
+                    quest_runs.Expended(trait=e.trait, detail=e.detail, dots=e.dots)
+                    for e in t.expended
+                ),
+            )
+            for t in body.throws
+        ],
+        result=body.result,
+        overruled=body.overruled,
+        text=body.text,
+        ends=body.ends,
+    )
     db.commit()
     return quest_out(db, user, troupe, quest)
 

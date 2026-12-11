@@ -4047,7 +4047,8 @@ export interface paths {
         };
         /**
          * Tally
-         * @description What the NPC's sheet would be worth in experience under its troupe's rules.
+         * @description What the NPC's sheet would be worth in experience under its troupe's rules, and
+         *     every rule it breaks.
          */
         get: operations["tally_api_characters__character_id__npc_tally_get"];
         put?: never;
@@ -8655,6 +8656,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quests/{quest_id}/scenarios/{number}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Scenario
+         * @description Record each party member's test in the scenario, apply the consequences, and
+         *     send its result: the half rule's, or staff's with why (Vol. II Issue 1, p. 101).
+         */
+        post: operations["run_scenario_api_quests__quest_id__scenarios__number__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quests/{quest_id}/send": {
         parameters: {
             query?: never;
@@ -8924,6 +8946,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/responses/{response_id}/identity-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Identity Test
+         * @description Record the Storyteller's secret test: the cover holds, or it's broken. It uses
+         *     up the actions counted toward the investigation.
+         */
+        post: operations["record_identity_test_api_responses__response_id__identity_test_post"];
+        /**
+         * Undo Identity Test
+         * @description Undo the test recorded on this response: the actions it used up count again.
+         */
+        delete: operations["undo_identity_test_api_responses__response_id__identity_test_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/responses/{response_id}/influence-entry": {
         parameters: {
             query?: never;
@@ -8943,6 +8990,52 @@ export interface paths {
          * @description Take an answer back off the log.
          */
         delete: operations["unlog_answer_api_responses__response_id__influence_entry_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/investigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Investigation
+         * @description Count the action as investigating one of its target's Alternate Identities, or
+         *     none, for a number of actions (Vol. II Issue 1 p. 88). No player learns of it.
+         */
+        put: operations["set_investigation_api_responses__response_id__investigation_put"];
+        post?: never;
+        /**
+         * Remove Investigation
+         * @description The action doesn't count toward an investigation after all.
+         */
+        delete: operations["remove_investigation_api_responses__response_id__investigation_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/investigation/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Investigation Targets
+         * @description Whom the action could be counted as investigating: the characters it is aimed
+         *     at, each with its Alternate Identities.
+         */
+        get: operations["investigation_targets_api_responses__response_id__investigation_targets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -16721,6 +16814,7 @@ export interface components {
         AimOut: {
             /** Counter */
             counter: string | null;
+            investigation?: components["schemas"]["InvestigationOut"] | null;
             /** Located */
             located: boolean;
             /**
@@ -16752,6 +16846,7 @@ export interface components {
             character_name: string;
             /** Counter */
             counter: string | null;
+            investigation?: components["schemas"]["InvestigationOut"] | null;
             /** Located */
             located: boolean;
             /** Not Against */
@@ -21037,6 +21132,20 @@ export interface components {
             name: string;
         };
         /**
+         * BrokenOut
+         * @description A rule the NPC breaks, which would refuse a player's character (#1411).
+         */
+        BrokenOut: {
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * BudgetChange
          * @description What changes a category's starting picks: the merits and flaws held that its
          *     creation rules depend on (Thin Blooded, for the starting disciplines).
@@ -23217,6 +23326,26 @@ export interface components {
             test_mode: boolean;
             /** Unavailable */
             unavailable: string | null;
+        };
+        /**
+         * ConsequenceOut
+         * @description A consequence of the quest's category (Vol. II Issue 1, pp. 103-105).
+         */
+        ConsequenceOut: {
+            /** Amount */
+            amount: number;
+            /** Backgrounds */
+            backgrounds: string[];
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Needs */
+            needs: string | null;
+            /** Page */
+            page: string;
         };
         /** ContentWarningsIn */
         ContentWarningsIn: {
@@ -25563,6 +25692,8 @@ export interface components {
             modifiers: components["schemas"]["EquipmentModifierOut"][];
             /** Name */
             name: string;
+            /** Out Of Use */
+            out_of_use?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Qualities */
@@ -25650,6 +25781,8 @@ export interface components {
             modifiers: components["schemas"]["EquipmentModifierOut"][];
             /** Name */
             name: string;
+            /** Out Of Use */
+            out_of_use?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Qualities */
@@ -25987,6 +26120,18 @@ export interface components {
             owed: number;
             /** Uses */
             uses: number;
+        };
+        /** ExpendedIn */
+        ExpendedIn: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Trait */
+            trait: string;
         };
         /**
          * ExpiryIn
@@ -28350,6 +28495,13 @@ export interface components {
             /** Page */
             page: string;
         };
+        /** IdentityChoiceOut */
+        IdentityChoiceOut: {
+            /** Dots */
+            dots: number;
+            /** Name */
+            name: string;
+        };
         /** IdentityIn */
         IdentityIn: {
             /**
@@ -28360,16 +28512,77 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * IdentityInvestigatorOut
+         * @description Someone investigating an identity, and how far they have got (#1376).
+         */
+        IdentityInvestigatorOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Spent */
+            spent: number;
+            /** Tests */
+            tests: components["schemas"]["IdentityTestedOut"][];
+        };
         /** IdentityOut */
         IdentityOut: {
             /** Accepted By */
             accepted_by: string;
+            /** Broken By */
+            broken_by?: string | null;
+            /** Broken In */
+            broken_in?: string | null;
             /** Dots */
             dots: number;
+            /**
+             * Investigations
+             * @default []
+             */
+            investigations: components["schemas"]["IdentityInvestigatorOut"][];
             /** Line */
             line: string;
             /** Name */
             name: string;
+        };
+        /** IdentityTestIn */
+        IdentityTestIn: {
+            /** Result */
+            result: string;
+        };
+        /**
+         * IdentityTestOut
+         * @description The Storyteller's test of an investigation into an Alternate Identity (#1376).
+         */
+        IdentityTestOut: {
+            /** Actions */
+            actions: number;
+            /** Cycle Name */
+            cycle_name: string | null;
+            /** Here */
+            here: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Investigator Name */
+            investigator_name: string;
+            /** Result */
+            result: string;
+        };
+        /** IdentityTestedOut */
+        IdentityTestedOut: {
+            /** Actions */
+            actions: number;
+            /** Cycle Name */
+            cycle_name: string | null;
+            /** Result */
+            result: string;
         };
         /** ImportIn */
         ImportIn: {
@@ -28906,6 +29119,69 @@ export interface components {
              * @enum {string}
              */
             type: "elite" | "underworld";
+        };
+        /**
+         * InvestigationIn
+         * @description Count an action as investigating one of its target's Alternate Identities.
+         */
+        InvestigationIn: {
+            /** Actions */
+            actions: number;
+            /** Identity */
+            identity: string | null;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+        };
+        /**
+         * InvestigationOut
+         * @description An action counted as investigating an Alternate Identity, and the tally it adds
+         *     to (horatio.identity_investigations). For storytellers and assistant storytellers
+         *     only: no player or narrator is ever sent it.
+         */
+        InvestigationOut: {
+            /** Actions */
+            actions: number;
+            broken: components["schemas"]["IdentityTestOut"] | null;
+            /** Dots */
+            dots: number | null;
+            /** Enough */
+            enough: boolean;
+            /** Identity */
+            identity: string | null;
+            /** Identity Name */
+            identity_name: string;
+            /** Page */
+            page: string;
+            pools: components["schemas"]["TestPoolsOut"] | null;
+            /** Spent */
+            spent: number;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Target Name */
+            target_name: string;
+            test: components["schemas"]["IdentityTestOut"] | null;
+        };
+        /**
+         * InvestigationTargetOut
+         * @description A character an action is aimed at, with the identities it could be counted
+         *     against.
+         */
+        InvestigationTargetOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Identities */
+            identities: components["schemas"]["IdentityChoiceOut"][];
         };
         /** Invite */
         Invite: {
@@ -30577,6 +30853,25 @@ export interface components {
              */
             type: "elite" | "underworld";
             window: components["schemas"]["WindowOut"];
+        };
+        /** LosableBackgroundOut */
+        LosableBackgroundOut: {
+            /** Detail */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Trait */
+            trait: string;
+        };
+        /** LosableItemOut */
+        LosableItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * LossOut
@@ -34415,6 +34710,11 @@ export interface components {
             sent_at: string | null;
             /** Text */
             text: string;
+            /**
+             * Yours
+             * @default []
+             */
+            yours: components["schemas"]["PlayerThrowOut"][];
         };
         /** PlayerSummary */
         PlayerSummary: {
@@ -34453,6 +34753,22 @@ export interface components {
              * @default false
              */
             two_step: boolean;
+        };
+        /**
+         * PlayerThrowOut
+         * @description The character's own test in a run of the scenario, and what it cost.
+         */
+        PlayerThrowOut: {
+            /** Attempt */
+            attempt: number;
+            /** Consequence Name */
+            consequence_name: string;
+            /** Detail */
+            detail: string;
+            /** Effect */
+            effect: string;
+            /** Outcome */
+            outcome: string;
         };
         /** PlayerVaulderieIn */
         PlayerVaulderieIn: {
@@ -35976,6 +36292,11 @@ export interface components {
             close_note: string;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Consequences
+             * @default []
+             */
+            consequences: components["schemas"]["ConsequenceOut"][];
             /** Deliveries */
             deliveries: components["schemas"]["QuestDeliveryOut"][];
             /** Difficulty */
@@ -36013,6 +36334,11 @@ export interface components {
             request: components["schemas"]["QuestRequestOut"] | null;
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
+            /**
+             * Run Party
+             * @default []
+             */
+            run_party: components["schemas"]["RunMemberOut"][];
             /** Scenarios */
             scenarios: components["schemas"]["ScenarioOut"][];
             /** Sent At */
@@ -36041,6 +36367,11 @@ export interface components {
             unlock_quest_name: string | null;
             /** Unlock Scenario */
             unlock_scenario: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** QuestRequestOut */
         QuestRequestOut: {
@@ -37945,6 +38276,43 @@ export interface components {
             /** Written Rules */
             written_rules?: components["schemas"]["WrittenRuleOut"][];
         };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Ends
+             * @default false
+             */
+            ends: boolean;
+            /**
+             * Overruled
+             * @default
+             */
+            overruled: string;
+            /** Result */
+            result?: ("passed" | "failed") | null;
+            /** Text */
+            text?: string | null;
+            /** Throws */
+            throws: components["schemas"]["ThrowIn"][];
+        };
+        /**
+         * RunMemberOut
+         * @description A party member as staff run a scenario: what the item and backgrounds
+         *     consequences could take.
+         */
+        RunMemberOut: {
+            /** Backgrounds */
+            backgrounds: components["schemas"]["LosableBackgroundOut"][];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Items */
+            items: components["schemas"]["LosableItemOut"][];
+            /** Name */
+            name: string;
+        };
         /** SampleOut */
         SampleOut: {
             /**
@@ -38075,6 +38443,11 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Overruled
+             * @default
+             */
+            overruled: string;
+            /**
              * Resources
              * @default []
              */
@@ -38087,6 +38460,11 @@ export interface components {
             sent_at: string | null;
             /** Success Text */
             success_text: string;
+            /**
+             * Throws
+             * @default []
+             */
+            throws: components["schemas"]["ThrowOut"][];
         };
         /** SceneName */
         SceneName: {
@@ -40773,6 +41151,11 @@ export interface components {
         };
         /** Tally */
         Tally: {
+            /**
+             * Broken
+             * @default []
+             */
+            broken: components["schemas"]["BrokenOut"][];
             /** Lines */
             lines: components["schemas"]["TallyLineOut"][];
             /** Total */
@@ -41399,6 +41782,20 @@ export interface components {
              */
             willpower_floor: number;
         };
+        /**
+         * TestPoolsOut
+         * @description The test (Vol. II Issue 1 p. 88): Mental + Investigation against Mental + Subterfuge.
+         */
+        TestPoolsOut: {
+            /** Investigator */
+            investigator: number;
+            /** Investigator Parts */
+            investigator_parts: string;
+            /** Target */
+            target: number;
+            /** Target Parts */
+            target_parts: string;
+        };
         /** TextIn */
         TextIn: {
             /** Text */
@@ -41458,6 +41855,55 @@ export interface components {
             rock: string | null;
             /** Scissors */
             scissors: string | null;
+        };
+        /** ThrowIn */
+        ThrowIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Consequence */
+            consequence?: string | null;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Expended */
+            expended?: components["schemas"]["ExpendedIn"][];
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "win" | "tie" | "loss";
+        };
+        /**
+         * ThrowOut
+         * @description One party member's test in a run of the scenario (horatio.quest_runs).
+         */
+        ThrowOut: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Consequence */
+            consequence: string | null;
+            /** Consequence Name */
+            consequence_name: string;
+            /** Detail */
+            detail: string;
+            /** Effect */
+            effect: string;
+            /** Outcome */
+            outcome: string;
         };
         /**
          * ThrowSetOut
@@ -60570,6 +61016,42 @@ export interface operations {
             };
         };
     };
+    run_scenario_api_quests__quest_id__scenarios__number__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     send_quest_api_quests__quest_id__send_post: {
         parameters: {
             query?: never;
@@ -61159,6 +61641,72 @@ export interface operations {
             };
         };
     };
+    record_identity_test_api_responses__response_id__identity_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_identity_test_api_responses__response_id__identity_test_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     log_answer_api_responses__response_id__influence_entry_post: {
         parameters: {
             query?: never;
@@ -61211,6 +61759,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_investigation_api_responses__response_id__investigation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_investigation_api_responses__response_id__investigation_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigation_targets_api_responses__response_id__investigation_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationTargetOut"][];
+                };
             };
             /** @description Validation Error */
             422: {
