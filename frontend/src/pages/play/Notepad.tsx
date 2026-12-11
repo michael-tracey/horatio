@@ -128,7 +128,7 @@ function Writing({ characterId, notepad, online }: { characterId: string; notepa
       />
       <p id={hintId} className="mt-1 flex flex-wrap justify-between gap-x-3 text-xs text-mist">
         <span>Kept from game to game. Only you and your troupe's storytellers can read it. It never changes a pool.</span>
-        <span role="status" className={saving.state === "refused" ? "text-blood-bright" : undefined}>
+        <span aria-live="polite" className={saving.state === "refused" ? "text-blood-bright" : undefined}>
           {status}
         </span>
       </p>

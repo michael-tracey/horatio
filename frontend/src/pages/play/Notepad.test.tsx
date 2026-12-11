@@ -31,8 +31,8 @@ describe("the notepad on the Pools tab (#1410)", () => {
     show({ text: "", writes: true, saved_at: null });
     fireEvent.change(screen.getByRole("textbox", { name: "Notepad" }), { target: { value: "Owes the Sheriff a favour" } });
     expect(waitingNotepad(AGNES)).toBe("Owes the Sheriff a favour");
-    expect(screen.getByRole("status").textContent).toBe("Not saved yet");
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saved"), { timeout: 3000 });
+    expect(screen.getByText("Not saved yet")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy(), { timeout: 3000 });
     expect(put).toHaveBeenCalledTimes(1);
     expect(put.mock.calls[0]?.[1]).toMatchObject({ body: { text: "Owes the Sheriff a favour" } });
     expect(waitingNotepad(AGNES)).toBeNull();
@@ -42,7 +42,7 @@ describe("the notepad on the Pools tab (#1410)", () => {
     vi.spyOn(api, "PUT").mockRejectedValue(new TypeError("Failed to fetch"));
     show({ text: "", writes: true, saved_at: null }, false);
     fireEvent.change(screen.getByRole("textbox", { name: "Notepad" }), { target: { value: "Feared by ghouls" } });
-    expect(screen.getByRole("status").textContent).toBe("Kept on this device; it saves when there's a signal");
+    expect(screen.getByText("Kept on this device; it saves when there's a signal")).toBeTruthy();
     expect(waitingNotepad(AGNES)).toBe("Feared by ghouls");
   });
 

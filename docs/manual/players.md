@@ -558,6 +558,8 @@ The **Pools** tab works out the character's test pools from its sheet: attacks, 
 
 **Forms, powers and modifiers**, at the foot of the screen, opens a drawer of switches: the forms and powers in use, the equipment the character has equipped, and modifiers of your own. The pools count whatever is switched on.
 
+**Notepad.** Under the pools is a notepad of your own, for the special things the rules don't cover: a bonus a storyteller gave you for the night, a favour you're owed, what your contact said. It's kept from game to game (one per character, not one per game), and saves as you type. With no signal it's kept on your phone and saved once there's signal again, as taps are. Only you and the storytellers of your character's troupes can read it: they see it on your Play View and on your sheet. It's text only: a note never changes a pool, so add a bonus or penalty that should count as a modifier of your own, in **Forms, powers and modifiers**.
+
 A power that lasts a while (an hour of Armor of Terra, a turn of Split Second) is a switch that says how long it lasts and what it does; the Play View doesn't time it, so switch it off when it ends. One that gives equipment qualities, such as Armor of Terra's Hardened and Ballistic, counts them under the defences while it's on, as worn gear's do. One that attacks through a test of its own, such as Fleshcraft, adds its attack to the Combat pools while it's on.
 
 A power that counts a discipline higher, such as Mercurial Vitality's extra dot of Potence and of Fortitude for the turn, never past 5, says what it counts as while it's on, and what the powers it gains do counts too: Might's extra damage shows in the attacks. One that makes another power free, such as Quickened Blood for Celerity, changes that power's **Use** button to say it's free while it's on: switch Quickened Blood on once you've paid for Celerity two turns running.
@@ -619,7 +621,7 @@ The same tab shows what's kept now (the characters, when they were last updated 
 
 **With no signal.** A line under the menu says you're offline and how old what you're seeing is: *Offline · your characters as of 7:42 pm*. On the Play View, the saved pill's wifi fan is struck through and it says **Offline** with the taps waiting, and *Your sheet as of…* under it. Other screens, such as downtimes, Spend XP, other characters and every staff screen (but for the scenes staff keep; see [Scenes at a game with no signal](running-a-troupe.md#scenes-at-a-game-with-no-signal)), say they need a connection, with a link back to your character. Nothing but Play View taps waits to be sent: anything else you try offline says **Needs a connection.**
 
-**Signing out** clears everything kept for you on the device, taps not yet sent included. If any are waiting, Horatio asks first. If your session ends while you're offline, your sheet still shows and your taps still wait; they're sent once you sign in again.
+**Signing out** clears everything kept for you on the device, taps and notepads not yet sent included. If any are waiting, Horatio asks first. If your session ends while you're offline, your sheet still shows and your taps still wait; they're sent once you sign in again.
 
 **Installing it on your phone.** Horatio works best from your home screen, where it opens like an app. On Android, Chrome offers to install it, or choose **Add to Home screen** from its menu. On an iPhone there's no install prompt: open Horatio in Safari, then choose **Share › Add to Home Screen**.
 
