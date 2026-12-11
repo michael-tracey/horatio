@@ -3,7 +3,7 @@ each with when, so a search for an old name still finds it. Filled from the rena
 the audit log still holds: each name a later rename replaced.
 
 Revision ID: 0324
-Revises: 0316
+Revises: 0318
 Create Date: 2026-12-10 12:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0324"
-down_revision: str | None = "0316"
+down_revision: str | None = "0318"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
