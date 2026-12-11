@@ -488,6 +488,13 @@ GROUPS = (
                 ("troupe.left_home",),
             ),
             Topic(
+                "troupe_renames",
+                "Troupes renamed",
+                "A troupe you run being given a new name, by its lead storyteller or the"
+                " custodian. The custodian hears of every troupe's.",
+                ("troupe.renamed",),
+            ),
+            Topic(
                 "posts_missed",
                 "Posts not published",
                 "A scheduled story or announcement whose time came while the troupe was archived.",

@@ -2245,6 +2245,51 @@ test("the troupe list says what each troupe is, whether it takes new players and
   await expect(theirs.getByText("You play here", { exact: true })).toHaveCount(0);
 });
 
+test("the lead renames the troupe from Settings › Names: the new name shows on its Overview, the troupe list and its log, and the custodian hears of it (#1405)", async ({ browser }) => {
+  const custodian = await person(browser, "trename-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "trename-lead");
+  const before = `Court of the Lamplighters ${run}`;
+  const after = `Lamplighters of the Quay ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name: before, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+
+  // Settings finds the Name card under "rename", first of Names, beside the abbreviation.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings`);
+  await l.getByRole("searchbox", { name: "Find a setting" }).fill("rename");
+  await l.getByRole("list", { name: "Settings found" }).getByRole("link", { name: /^Name\b/ }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/names#`));
+  const card = l.getByRole("region", { name: "Name", exact: true });
+  await expect(card).toContainText(before);
+
+  // The dialog says what follows the name, and offers to keep the abbreviation made from it.
+  await card.getByRole("button", { name: "Rename…" }).click();
+  const dialog = l.getByRole("dialog", { name: `Rename ${before}` });
+  await expect(dialog).toContainText("settings files exported from it already keep the old name");
+  await expect(dialog.getByRole("checkbox", { name: /^Keep “/ })).not.toBeChecked();
+  await dialog.getByRole("textbox", { name: "New name" }).fill(after);
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText(after);
+  await expect(card).toContainText(`Formerly ${before}.`);
+
+  // Its Overview says what it was called; the troupe list and its log have the new name.
+  await l.goto(`/troupes/${troupeId}`);
+  await expect(l.getByRole("heading", { level: 1 })).toContainText(after);
+  await expect(l.getByText(`Formerly ${before}.`)).toBeVisible();
+  await l.goto("/troupes");
+  await expect(l.locator("main ul").first().getByRole("listitem").filter({ hasText: after })).toBeVisible();
+  await expect(l.locator("main ul").first().getByRole("listitem").filter({ hasText: before })).toHaveCount(0);
+  await l.goto(`/troupes/${troupeId}/log`);
+  await expect(l.getByText(`trename-lead renamed the troupe to ${after}.`)).toBeVisible();
+
+  // The custodian is told in the bell.
+  const told = (await (await custodian.page.request.get("/api/notifications")).json()) as { items: { summary: string }[] };
+  expect(told.items.map((i) => i.summary)).toContain(`trename-lead renamed ${before} to ${after}`);
+});
+
 test("someone asks for a troupe of their own, and the custodian approves it", async ({ browser }) => {
   const custodian = await person(browser, "requests-custodian");
   makeCustodian(custodian.email);
