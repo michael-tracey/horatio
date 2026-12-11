@@ -2409,6 +2409,10 @@ test("a player produces an item in downtime, staff approve it, and the player us
   await used.getByRole("button", { name: /^Undo Used Blood of Bram/ }).click();
   await expect.poll(async () => (await send(p, "GET", `/api/characters/${id}/equipment`)).items[0].uses_left).toBe(2);
   await expect(blood.getByLabel("Uses left")).toHaveText("Blood of Bram · 2 points left");
+
+  // Her printed card names whose blood it is, with its points as of printing (#1404).
+  await p.goto(`/print/characters/${id}/item-cards`);
+  await expect(p.getByRole("article", { name: "Blood of Bram" })).toContainText(/Blood of Bram · 2 points left on .*\d{4}/);
 });
 
 /**
