@@ -36,9 +36,8 @@ test("storytellers log influence for PCs, NPCs and names only, and a player read
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
   const tap = (...dots: string[]) => chooseDots(p, ...dots);
-  await next("Attributes");
+  await next("Attributes & focuses");
   await tap("Physical 7", "Social 5", "Mental 3");
-  await next("Focuses");
   await tap("Strength 1", "Wits 1", "Charisma 1");
   await next("Skills");
   await tap("Brawl 4", "Dodge 3", "Athletics 3", "Awareness 2", "Empathy 2", "Firearms 2");
@@ -287,9 +286,8 @@ test("influence spent at a game goes in the troupe's influence log, and comes of
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
   const tap = (...dots: string[]) => chooseDots(p, ...dots);
-  await next("Attributes");
+  await next("Attributes & focuses");
   await tap("Physical 7", "Social 5", "Mental 3");
-  await next("Focuses");
   await tap("Strength 1", "Wits 1", "Charisma 1");
   await next("Skills");
   await tap("Brawl 4", "Dodge 3", "Athletics 3", "Awareness 2", "Empathy 2", "Firearms 2");
@@ -425,9 +423,8 @@ test("Gossip is filled from the influence log, and a discovery block hides an en
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
   const tap = (...dots: string[]) => chooseDots(p, ...dots);
-  await next("Attributes");
+  await next("Attributes & focuses");
   await tap("Physical 7", "Social 5", "Mental 3");
-  await next("Focuses");
   await tap("Strength 1", "Wits 1", "Charisma 1");
   await next("Skills");
   await tap("Brawl 4", "Dodge 3", "Athletics 3", "Awareness 2", "Empathy 2", "Firearms 2");

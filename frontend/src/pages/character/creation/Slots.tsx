@@ -53,9 +53,13 @@ export function SlotGrid({
   bought = new Set(),
   misfits = new Set(),
   splat,
+  rowLabel,
 }: {
   title: string;
   showTitle?: boolean;
+  /** A word beside the slots in place of their rating ("Focus", in an attribute's block),
+   * where the rating says nothing. The empty slot says a pick is left, so no line does. */
+  rowLabel?: string;
   traits: TraitOut[];
   allowed: Allowed;
   /** The rule set's splat: a discipline's choice says what powers the slot's dots give. */
@@ -195,6 +199,7 @@ export function SlotGrid({
       title={title}
       showTitle={showTitle}
       widest={widest}
+      rowLabel={rowLabel}
       rows={ratings.map((rating) => {
         const slots = allowed[rating] ?? 0;
         const row = layout[rating]!;
@@ -259,9 +264,11 @@ export function SlotGrid({
       })}
       after={(indent) => (
         <>
-          <p className="text-sm text-mist" style={indent} aria-live="polite">
-            {left ?? (anywhere && !toMove ? "Every pick placed." : null)}
-          </p>
+          {!rowLabel && (
+            <p className="text-sm text-mist" style={indent} aria-live="polite">
+              {left ?? (anywhere && !toMove ? "Every pick placed." : null)}
+            </p>
+          )}
           {heldHere.length > 0 && (
             <ul aria-label={`${title} held without a pick`} className="flex flex-col gap-1" style={indent}>
               {heldHere.map(([name, gift]) => (
@@ -292,9 +299,12 @@ export function SlotRows({
   widest,
   rows,
   after,
+  rowLabel,
 }: {
   title: string;
   showTitle?: boolean;
+  /** Said beside every row in place of its rating. */
+  rowLabel?: string;
   /** Whether the title is a heading: not where the page has headings by that name (an NPC's sheet has a Skills card). */
   heading?: boolean;
   /** What the rows are called, for a screen reader, where the title alone would be ambiguous. */
@@ -304,15 +314,21 @@ export function SlotRows({
   after?: (indent: CSSProperties) => ReactNode;
 }) {
   const { ratings: shown } = usePreferences();
-  const labelWidth = shown === "pips" ? pipsWidth(widest) : 1.5;
+  const labelWidth = rowLabel ? 3 : shown === "pips" ? pipsWidth(widest) : 1.5;
   return (
     <section aria-label={label} className="flex flex-col gap-3">
       {showTitle && (heading ? <CardHeading>{title}</CardHeading> : <p className="text-base text-gold">{title}</p>)}
       {rows.map(({ rating, slots }) => (
         <div key={rating} role="group" aria-label={`${title} at ${rating}`} className="flex items-start gap-3">
-          <span className="shrink-0 pt-3 text-right text-gold" style={{ width: `${labelWidth}rem` }}>
-            <Rating value={rating} of={rating} className={shown === "pips" ? "text-sm leading-none" : "font-display text-base leading-none"} />
-          </span>
+          {rowLabel ? (
+            <span className="shrink-0 pt-2.5 text-sm text-mist" style={{ width: `${labelWidth}rem` }}>
+              {rowLabel}
+            </span>
+          ) : (
+            <span className="shrink-0 pt-3 text-right text-gold" style={{ width: `${labelWidth}rem` }}>
+              <Rating value={rating} of={rating} className={shown === "pips" ? "text-sm leading-none" : "font-display text-base leading-none"} />
+            </span>
+          )}
           <ul className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">{slots}</ul>
         </div>
       ))}
