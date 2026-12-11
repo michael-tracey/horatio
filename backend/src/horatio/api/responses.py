@@ -14,6 +14,7 @@ from horatio import (
     downtime_players,
     downtimes,
     equipment,
+    identity_investigations,
     influence,
     influence_log,
     keywords,
@@ -40,9 +41,11 @@ from horatio.auth.deps import CurrentUser, DbSession
 from horatio.equipment import EquipmentRefused, ItemQuality
 from horatio.models import (
     Answer,
+    Character,
     CycleParticipant,
     Delivery,
     DowntimeCycle,
+    IdentityTest,
     InfluenceEntry,
     Quest,
     QuestScenario,
@@ -183,6 +186,56 @@ class NamedOut(BaseModel):
     character_name: str | None
 
 
+class IdentityTestOut(BaseModel):
+    """The Storyteller's test of an investigation into an Alternate Identity (#1376)."""
+
+    id: uuid.UUID
+    # holds | broken
+    result: str
+    # The actions it used up.
+    actions: int
+    investigator_name: str
+    cycle_name: str | None
+    # Recorded on the response being read, where it can be undone.
+    here: bool
+
+
+class TestPoolsOut(BaseModel):
+    """The test (Vol. II Issue 1 p. 88): Mental + Investigation against Mental + Subterfuge."""
+
+    investigator: int
+    investigator_parts: str
+    target: int
+    target_parts: str
+
+
+class InvestigationOut(BaseModel):
+    """An action counted as investigating an Alternate Identity, and the tally it adds
+    to (horatio.identity_investigations). For storytellers and assistant storytellers
+    only: no player or narrator is ever sent it."""
+
+    target_id: uuid.UUID
+    target_name: str
+    # The identity by its name on the target's sheet ("" for one held without a
+    # name); None for no identity, nothing to find.
+    identity: str | None
+    identity_name: str
+    # The actions this response counts for.
+    actions: int
+    # The identity's dots, and the actions counted toward it so far, across cycles;
+    # once a test has used them up, the actions that test used.
+    dots: int | None
+    spent: int
+    # The actions spent meet the dots: the Storyteller can test, in secret.
+    enough: bool
+    pools: TestPoolsOut | None
+    # The test that used this action up, if one has.
+    test: IdentityTestOut | None
+    # The identity's cover was broken, by this investigation or another.
+    broken: IdentityTestOut | None
+    page: str
+
+
 class AimOut(BaseModel):
     """Who an action is aimed at, for storytellers and assistant storytellers only
     (horatio.targets)."""
@@ -199,6 +252,8 @@ class AimOut(BaseModel):
     not_against: bool
     # A Cancel or Observe: the target's action staff paired it with.
     paired: PairOut | None
+    # Counted as investigating one of a target's Alternate Identities (#1376).
+    investigation: InvestigationOut | None = None
 
 
 class ResponseItemFieldsIn(EquipmentItemFieldsIn):
@@ -541,7 +596,57 @@ def aim_out(db: DbSession, item: responses.WorkItem) -> AimOut | None:
         located=bool(targets.with_location(db, item.cycle.troupe_id, aimed)),
         not_against=item.answer.not_against,
         paired=pair_out(paired) if paired else None,
+        investigation=investigation_out(db, item.response.id),
     )
+
+
+def identity_test_out(
+    db: DbSession, test: IdentityTest, response_id: uuid.UUID | None
+) -> IdentityTestOut:
+    names = identity_investigations.cycle_names(db, [test.cycle_id])
+    return IdentityTestOut(
+        id=test.id,
+        result=test.result,
+        actions=test.actions,
+        investigator_name=db.get_one(Character, test.investigator_id).name,
+        cycle_name=names.get(test.cycle_id) if test.cycle_id else None,
+        here=response_id is not None and test.response_id == response_id,
+    )
+
+
+def summary_out(
+    db: DbSession, summary: identity_investigations.Summary, response_id: uuid.UUID | None
+) -> InvestigationOut:
+    count = summary.count
+    p = summary.pools
+    return InvestigationOut(
+        target_id=summary.target.id,
+        target_name=summary.target.name,
+        identity=count.identity,
+        identity_name=identity_investigations.identity_words(count.identity),
+        actions=count.actions,
+        dots=summary.dots,
+        spent=summary.spent,
+        enough=summary.enough,
+        pools=TestPoolsOut(
+            investigator=p.investigator,
+            investigator_parts=p.investigator_parts,
+            target=p.target,
+            target_parts=p.target_parts,
+        )
+        if p
+        else None,
+        test=identity_test_out(db, summary.test, response_id) if summary.test else None,
+        broken=identity_test_out(db, summary.broken_by, response_id) if summary.broken_by else None,
+        page=identity_investigations.PAGE,
+    )
+
+
+def investigation_out(db: DbSession, response_id: uuid.UUID) -> InvestigationOut | None:
+    count = identity_investigations.count_on(db, response_id)
+    if count is None:
+        return None
+    return summary_out(db, identity_investigations.summarise(db, count), response_id)
 
 
 def response_item_out(row: ResponseItem, gives: bool) -> ResponseItemOut:

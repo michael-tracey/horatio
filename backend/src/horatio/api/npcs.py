@@ -446,9 +446,21 @@ class TallyLineOut(BaseModel):
     note: str
 
 
+class BrokenOut(BaseModel):
+    """A rule the NPC breaks, which would refuse a player's character (#1411)."""
+
+    category: str
+    # The trait that breaks it; "" for a whole category's (its merits' points).
+    name: str
+    detail: str
+    message: str
+
+
 class Tally(BaseModel):
     total: int
     lines: list[TallyLineOut]
+    # Every rule it breaks: its staff are warned, never stopped.
+    broken: list[BrokenOut] = []
 
 
 @router.get("/npc-kinds")
@@ -729,7 +741,8 @@ def set_detail(
 
 @router.get("/characters/{character_id}/npc/tally")
 def tally(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Tally:
-    """What the NPC's sheet would be worth in experience under its troupe's rules."""
+    """What the NPC's sheet would be worth in experience under its troupe's rules, and
+    every rule it breaks."""
     npc = players_character(db, user, character_id)
     if npc.kind != "npc":
         raise HTTPException(status.HTTP_409_CONFLICT, "Only NPCs have a tally.")
@@ -746,6 +759,10 @@ def tally(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Tally:
                 note=line.note,
             )
             for line in lines
+        ],
+        broken=[
+            BrokenOut(category=b.category, name=b.name, detail=b.detail, message=b.message)
+            for b in npcs.broken_rules(db, npc, lines)
         ],
     )
 

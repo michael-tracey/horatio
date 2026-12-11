@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EquipmentItemOut } from "../api/types";
 import { datesFor } from "../dates";
-import { cardGrid, cardItems, cardOf, printedOn } from "./itemCards";
+import { cardGrid, cardItems, cardOf, firstTicked, printedOn } from "./itemCards";
 
 const dates = datesFor({ time_zone: "UTC", date_format: "day_month", clock: "12" });
 const NOW = new Date("2026-12-09T12:00:00Z");
@@ -65,6 +65,8 @@ describe("an item's card", () => {
       qualities: ["Concealable: Hidden until searched", "Silver: Aggravated damage to werewolves"],
       effects: ["Blessed: +1 against the Sabbat"],
       description: "Her sire's.",
+      bloodOf: "",
+      uses: null,
       holder: "Agnes",
       troupe: "Lords of the Night",
       expiry: null,
@@ -83,6 +85,18 @@ describe("an item's card", () => {
     const card = cardOf(blessing, null, dates, NOW);
     expect([card.expiry, card.expiryNote]).toEqual(["Expires after 2 more games", "The blessing fades."]);
   });
+
+  it("gives its uses left as of the day it's printed, in its unit, or Used up (#1404)", () => {
+    const vial = (uses_left: number, uses_unit: string) => cardOf(item({ name: "Vial", kind: "miscellaneous", uses_left, uses_unit }), null, dates, NOW).uses;
+    expect(vial(3, "dose")).toBe("3 doses left on 9 Dec 2026");
+    expect(vial(1, "use")).toBe("1 use left on 9 Dec 2026");
+    expect(vial(0, "dose")).toBe("Used up");
+  });
+
+  it("names whose blood a Blood of item is (#1404)", () => {
+    const blood = cardOf(item({ name: "Blood of Bram", blood_of_name: "Bram", uses_left: 2, uses_unit: "point" }), null, dates, NOW);
+    expect([blood.bloodOf, blood.uses]).toEqual(["Blood of Bram", "2 points left on 9 Dec 2026"]);
+  });
 });
 
 describe("the cards to print", () => {
@@ -95,6 +109,12 @@ describe("the cards to print", () => {
       item({ id: "dagger", name: "Silver Dagger" }),
     ];
     expect(cardItems(items).map((i) => i.id)).toEqual(["dagger", "vest", "car", "stake"]);
+  });
+
+  it("leave out a used-up item at first, unless it's asked for on its own (#1404)", () => {
+    const items = [item({ id: "dagger" }), item({ id: "empty", name: "Empty Vial", uses_left: 0, uses_unit: "dose" }), item({ id: "vial", uses_left: 2 })];
+    expect(firstTicked(items)).toEqual(["dagger", "vial"]);
+    expect(firstTicked(items, ["empty"])).toEqual(["empty"]);
   });
 
   it("go three index cards or eight playing cards to a US Letter page", () => {

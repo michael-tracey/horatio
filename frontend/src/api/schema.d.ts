@@ -4047,7 +4047,8 @@ export interface paths {
         };
         /**
          * Tally
-         * @description What the NPC's sheet would be worth in experience under its troupe's rules.
+         * @description What the NPC's sheet would be worth in experience under its troupe's rules, and
+         *     every rule it breaks.
          */
         get: operations["tally_api_characters__character_id__npc_tally_get"];
         put?: never;
@@ -8921,6 +8922,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/responses/{response_id}/identity-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Identity Test
+         * @description Record the Storyteller's secret test: the cover holds, or it's broken. It uses
+         *     up the actions counted toward the investigation.
+         */
+        post: operations["record_identity_test_api_responses__response_id__identity_test_post"];
+        /**
+         * Undo Identity Test
+         * @description Undo the test recorded on this response: the actions it used up count again.
+         */
+        delete: operations["undo_identity_test_api_responses__response_id__identity_test_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/responses/{response_id}/influence-entry": {
         parameters: {
             query?: never;
@@ -8940,6 +8966,52 @@ export interface paths {
          * @description Take an answer back off the log.
          */
         delete: operations["unlog_answer_api_responses__response_id__influence_entry_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/investigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Investigation
+         * @description Count the action as investigating one of its target's Alternate Identities, or
+         *     none, for a number of actions (Vol. II Issue 1 p. 88). No player learns of it.
+         */
+        put: operations["set_investigation_api_responses__response_id__investigation_put"];
+        post?: never;
+        /**
+         * Remove Investigation
+         * @description The action doesn't count toward an investigation after all.
+         */
+        delete: operations["remove_investigation_api_responses__response_id__investigation_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/responses/{response_id}/investigation/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Investigation Targets
+         * @description Whom the action could be counted as investigating: the characters it is aimed
+         *     at, each with its Alternate Identities.
+         */
+        get: operations["investigation_targets_api_responses__response_id__investigation_targets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -16718,6 +16790,7 @@ export interface components {
         AimOut: {
             /** Counter */
             counter: string | null;
+            investigation?: components["schemas"]["InvestigationOut"] | null;
             /** Located */
             located: boolean;
             /**
@@ -16749,6 +16822,7 @@ export interface components {
             character_name: string;
             /** Counter */
             counter: string | null;
+            investigation?: components["schemas"]["InvestigationOut"] | null;
             /** Located */
             located: boolean;
             /** Not Against */
@@ -21028,6 +21102,20 @@ export interface components {
             character_id: string;
             /** Kind */
             kind: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BrokenOut
+         * @description A rule the NPC breaks, which would refuse a player's character (#1411).
+         */
+        BrokenOut: {
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
             /** Message */
             message: string;
             /** Name */
@@ -28383,6 +28471,13 @@ export interface components {
             /** Page */
             page: string;
         };
+        /** IdentityChoiceOut */
+        IdentityChoiceOut: {
+            /** Dots */
+            dots: number;
+            /** Name */
+            name: string;
+        };
         /** IdentityIn */
         IdentityIn: {
             /**
@@ -28393,16 +28488,77 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * IdentityInvestigatorOut
+         * @description Someone investigating an identity, and how far they have got (#1376).
+         */
+        IdentityInvestigatorOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Spent */
+            spent: number;
+            /** Tests */
+            tests: components["schemas"]["IdentityTestedOut"][];
+        };
         /** IdentityOut */
         IdentityOut: {
             /** Accepted By */
             accepted_by: string;
+            /** Broken By */
+            broken_by?: string | null;
+            /** Broken In */
+            broken_in?: string | null;
             /** Dots */
             dots: number;
+            /**
+             * Investigations
+             * @default []
+             */
+            investigations: components["schemas"]["IdentityInvestigatorOut"][];
             /** Line */
             line: string;
             /** Name */
             name: string;
+        };
+        /** IdentityTestIn */
+        IdentityTestIn: {
+            /** Result */
+            result: string;
+        };
+        /**
+         * IdentityTestOut
+         * @description The Storyteller's test of an investigation into an Alternate Identity (#1376).
+         */
+        IdentityTestOut: {
+            /** Actions */
+            actions: number;
+            /** Cycle Name */
+            cycle_name: string | null;
+            /** Here */
+            here: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Investigator Name */
+            investigator_name: string;
+            /** Result */
+            result: string;
+        };
+        /** IdentityTestedOut */
+        IdentityTestedOut: {
+            /** Actions */
+            actions: number;
+            /** Cycle Name */
+            cycle_name: string | null;
+            /** Result */
+            result: string;
         };
         /** ImportIn */
         ImportIn: {
@@ -28939,6 +29095,69 @@ export interface components {
              * @enum {string}
              */
             type: "elite" | "underworld";
+        };
+        /**
+         * InvestigationIn
+         * @description Count an action as investigating one of its target's Alternate Identities.
+         */
+        InvestigationIn: {
+            /** Actions */
+            actions: number;
+            /** Identity */
+            identity: string | null;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+        };
+        /**
+         * InvestigationOut
+         * @description An action counted as investigating an Alternate Identity, and the tally it adds
+         *     to (horatio.identity_investigations). For storytellers and assistant storytellers
+         *     only: no player or narrator is ever sent it.
+         */
+        InvestigationOut: {
+            /** Actions */
+            actions: number;
+            broken: components["schemas"]["IdentityTestOut"] | null;
+            /** Dots */
+            dots: number | null;
+            /** Enough */
+            enough: boolean;
+            /** Identity */
+            identity: string | null;
+            /** Identity Name */
+            identity_name: string;
+            /** Page */
+            page: string;
+            pools: components["schemas"]["TestPoolsOut"] | null;
+            /** Spent */
+            spent: number;
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /** Target Name */
+            target_name: string;
+            test: components["schemas"]["IdentityTestOut"] | null;
+        };
+        /**
+         * InvestigationTargetOut
+         * @description A character an action is aimed at, with the identities it could be counted
+         *     against.
+         */
+        InvestigationTargetOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Identities */
+            identities: components["schemas"]["IdentityChoiceOut"][];
         };
         /** Invite */
         Invite: {
@@ -40889,6 +41108,11 @@ export interface components {
         };
         /** Tally */
         Tally: {
+            /**
+             * Broken
+             * @default []
+             */
+            broken: components["schemas"]["BrokenOut"][];
             /** Lines */
             lines: components["schemas"]["TallyLineOut"][];
             /** Total */
@@ -41514,6 +41738,20 @@ export interface components {
              * @default 0
              */
             willpower_floor: number;
+        };
+        /**
+         * TestPoolsOut
+         * @description The test (Vol. II Issue 1 p. 88): Mental + Investigation against Mental + Subterfuge.
+         */
+        TestPoolsOut: {
+            /** Investigator */
+            investigator: number;
+            /** Investigator Parts */
+            investigator_parts: string;
+            /** Target */
+            target: number;
+            /** Target Parts */
+            target_parts: string;
         };
         /** TextIn */
         TextIn: {
@@ -61294,6 +61532,72 @@ export interface operations {
             };
         };
     };
+    record_identity_test_api_responses__response_id__identity_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_identity_test_api_responses__response_id__identity_test_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     log_answer_api_responses__response_id__influence_entry_post: {
         parameters: {
             query?: never;
@@ -61346,6 +61650,103 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_investigation_api_responses__response_id__investigation_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_investigation_api_responses__response_id__investigation_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigation_targets_api_responses__response_id__investigation_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationTargetOut"][];
+                };
             };
             /** @description Validation Error */
             422: {

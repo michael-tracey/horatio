@@ -73,7 +73,13 @@ from horatio.rules.grants import (
     set_aside,
 )
 from horatio.rules.house_effects import either
-from horatio.rules.model import FreeChoice, RuleSetData, SheetTrait, TroupeRules
+from horatio.rules.model import (
+    DEFAULT_MAX_RATING,
+    FreeChoice,
+    RuleSetData,
+    SheetTrait,
+    TroupeRules,
+)
 from horatio.rules.pricing import (
     NotAllowed,
     PricingError,
@@ -481,6 +487,20 @@ def house_refusal(rules: TroupeRules, category: str, name: str, *, staff: bool) 
     if own.availability == "staff" and not staff:
         return f"{name} is given by {own.troupe_name}'s staff only."
     return None
+
+
+# The most any trait of an NPC goes to. Past its category's highest only warns on an
+# NPC (#1411), but a rating still has to end somewhere.
+NPC_RATING_MAX = DEFAULT_MAX_RATING
+
+
+def highest_rating(character: Character, category: TraitCategory) -> int | None:
+    """The most a trait in `category` can go to on the character: the category's
+    highest for a player's character; for an NPC, whose staff are only warned past
+    it (#1411), NPC_RATING_MAX. None for no limit."""
+    if category.max_rating is None or character.kind != "npc":
+        return category.max_rating
+    return max(category.max_rating, NPC_RATING_MAX)
 
 
 def ensure_offered(db: Session, character: Character, category: str, name: str) -> None:

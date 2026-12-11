@@ -10,6 +10,7 @@ import { questType } from "../pages/quests/quests";
 import { npcNote, STATUS_NAMES } from "../pages/troupe/responsesList";
 import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./InfluenceLookupTools";
 import { PutConditionButton } from "./Conditions";
+import { IdentityInvestigation } from "./IdentityInvestigation";
 import { NamedLink } from "./NamedLink";
 import { ProductionDecision } from "./ProductionDecision";
 import { ResponseEffects } from "./ResponseEffects";
@@ -132,7 +133,8 @@ export function ResponseEditor({
 /**
  * Who an action is aimed at, and the Cancels and Observes paired with it (#507): for
  * storytellers and assistants only, as the server sends it to no one else. A Haven's
- * Location doubles its cost unless they say it isn't against them.
+ * Location doubles its cost unless they say it isn't against them. An action aimed at a
+ * character can count toward investigating one of its Alternate Identities (#1376).
  */
 function AimNote({ item }: { item: WorkItemOut }) {
   const aim = item.aim;
@@ -160,6 +162,8 @@ function AimNote({ item }: { item: WorkItemOut }) {
           {aim.not_against ? "Not against them: it costs 1 action." : "Their Haven's Location makes it cost 2 actions. Tick if it isn't against them."}
         </label>
       )}
+      {/* Investigating one of a target's Alternate Identities: a character it's aimed at, listed or linked (#1376). */}
+      {aim && (aim.targets.length > 0 || aim.named?.some((n) => n.character_id)) && <IdentityInvestigation item={item} />}
       {item.countered_by?.map((c) => (
         <p key={c.response_id} className="text-gold">
           {c.counter ? COUNTER_NAMES[c.counter as Counter] : "Paired"} by {c.character_name}: {c.answer}

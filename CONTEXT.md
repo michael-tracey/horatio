@@ -548,8 +548,12 @@ The order staff resolve a cycle's actions in, by step: influence conflicts first
 _Avoid_: Priority, initiative
 
 **Target**:
-A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on.
+A character a downtime action is aimed at, chosen by its player from the troupe's characters, home or visiting, not retired: its player characters, and the NPCs its Who's Who shows players. Someone not listed is named in words, and staff link the words to the character they mean; the player never learns which. Only the troupe's storytellers and assistant storytellers see it; the target's player, the person an NPC target is assigned to, and narrators never do. Aimed at someone whose Haven has Location, an action costs two, unless staff say it isn't against them. A character with Computer can make one action a cycle a **Cancel** or **Observe** of its target's actions, which staff pair with the action it works on. Staff can count an action toward investigating one of its target's Alternate Identities: an **Investigation**, below.
 _Avoid_: Victim, subject, mark
+
+**Investigation**:
+Downtime actions staff count toward uncovering one of a target's Alternate Identities (Vol. II Issue 1 p. 88), tallied per investigator and identity across cycles. Once the tally meets the identity's dots, the Storyteller can test in secret; a test uses the actions up, and a successful one breaks the cover. Only running staff see it.
+_Avoid_: Tally (for the whole), probe, inquiry
 
 **Project**:
 Work a character does over several downtime cycles, such as a Path change: a number of actions it takes, and perhaps a least number each cycle or it starts over. Its player proposes it and staff confirm it, or staff start it. Actions count toward it when a cycle completes.
