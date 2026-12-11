@@ -6,6 +6,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { NamedLink } from "../../components/NamedLink";
 import { Badge, Card, ErrorText, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { investigationText, testText } from "../../identityInvestigations";
 import { COUNTER_NAMES, type Counter } from "../character/aim";
 import { cyclePath } from "./cycles";
 import { STATUS_NAMES } from "./responsesList";
@@ -14,7 +15,8 @@ import { STATUS_NAMES } from "./responsesList";
  * The cycle's actions aimed at characters, by the character they are aimed at
  * (#507): who, which question and the answer, each linking to its response. Where
  * staff resolve spying, cancelling and observing. Players never see it. Actions aimed
- * at someone not listed come first, for staff to say whom they mean (#1362).
+ * at someone not listed come first, for staff to say whom they mean (#1362). An action
+ * counted toward investigating an Alternate Identity shows its tally (#1376).
  */
 export function AimedTab({ cycle }: { cycle: CycleOut }) {
   const aimed = useQuery({
@@ -121,6 +123,13 @@ function AimedAction({ cycle, target, action: a }: { cycle: CycleOut; target: Ta
             ))}
           </Select>
         </label>
+      )}
+      {a.investigation && (
+        <p className={a.investigation.enough ? "text-gold" : "text-mist"}>
+          Investigating {investigationText(a.investigation)}
+          {a.investigation.enough && " Enough to test: see its response."}
+          {a.investigation.test && ` ${testText(a.investigation.test)}`}
+        </p>
       )}
       {a.paired && (
         <p className="rounded-md border border-gold/60 p-2">
