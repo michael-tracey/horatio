@@ -3,7 +3,7 @@ consequence and what applying it did; quest_scenarios.overruled: why staff's res
 differs from the half rule (#1378).
 
 Revision ID: 0318
-Revises: 0315
+Revises: 0316
 Create Date: 2026-12-09 14:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0318"
-down_revision: str | None = "0315"
+down_revision: str | None = "0316"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
