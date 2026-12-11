@@ -27,6 +27,7 @@ import { OnOthers } from "./OnOthers";
 import { PlayConditions } from "./Conditions";
 import { PowersBanner } from "./Powers";
 import { PoolsTab, SheetTab } from "./ReferenceTabs";
+import { Notepad } from "./Notepad";
 import { PlayBondReports } from "../character/BondReports";
 import { RetainerPools } from "./RetainerPools";
 import { Allies } from "./Allies";
@@ -213,6 +214,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
                   }
                 : undefined
             }
+            notepad={shown.notepad && <Notepad characterId={characterId} notepad={shown.notepad} name={shown.character_name} online={sync.online} />}
           />
         ))}
       {tab === "status" && (
