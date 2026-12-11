@@ -647,6 +647,7 @@ MESSAGES: dict[str, str] = {
     " {cycle}: {result}.",
     "quest.result_delivered": "{actor} sent scenario {scenario} of the quest {quest} with"
     " {cycle}'s delivery.",
+    "quest.run": "{actor} ran scenario {scenario} of the quest {quest}{on_attempt}: {result}.",
     "quest.closed": "{actor} closed the quest {quest}: {note}",
     "quest.joined": "{character} joined the quest {quest}.",
     "npc.created": "{actor} made an NPC, {character}.",
@@ -1442,6 +1443,11 @@ def message(
         f" {'leads' if len(aliases) == 1 else 'lead'} there now."
         if isinstance(aliases, list) and aliases
         else ""
+    )
+    # A scenario tried again: " (attempt 2)"; the first attempt says nothing (#1378).
+    attempt = data.get("attempt")
+    values["on_attempt"] = (
+        f" (attempt {attempt})" if isinstance(attempt, int) and attempt > 1 else ""
     )
     # Given at a Play View game: " at game 3".
     values["at_game"] = f" at game {data['game']}" if data.get("game") else ""

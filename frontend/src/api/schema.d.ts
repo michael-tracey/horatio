@@ -8654,6 +8654,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quests/{quest_id}/scenarios/{number}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Scenario
+         * @description Record each party member's test in the scenario, apply the consequences, and
+         *     send its result: the half rule's, or staff's with why (Vol. II Issue 1, p. 101).
+         */
+        post: operations["run_scenario_api_quests__quest_id__scenarios__number__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/quests/{quest_id}/send": {
         parameters: {
             query?: never;
@@ -23310,6 +23331,26 @@ export interface components {
             /** Unavailable */
             unavailable: string | null;
         };
+        /**
+         * ConsequenceOut
+         * @description A consequence of the quest's category (Vol. II Issue 1, pp. 103-105).
+         */
+        ConsequenceOut: {
+            /** Amount */
+            amount: number;
+            /** Backgrounds */
+            backgrounds: string[];
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Needs */
+            needs: string | null;
+            /** Page */
+            page: string;
+        };
         /** ContentWarningsIn */
         ContentWarningsIn: {
             /** Warnings */
@@ -25655,6 +25696,8 @@ export interface components {
             modifiers: components["schemas"]["EquipmentModifierOut"][];
             /** Name */
             name: string;
+            /** Out Of Use */
+            out_of_use?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Qualities */
@@ -25742,6 +25785,8 @@ export interface components {
             modifiers: components["schemas"]["EquipmentModifierOut"][];
             /** Name */
             name: string;
+            /** Out Of Use */
+            out_of_use?: string | null;
             /** Player Name */
             player_name: string | null;
             /** Qualities */
@@ -26079,6 +26124,18 @@ export interface components {
             owed: number;
             /** Uses */
             uses: number;
+        };
+        /** ExpendedIn */
+        ExpendedIn: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Trait */
+            trait: string;
         };
         /**
          * ExpiryIn
@@ -30801,6 +30858,25 @@ export interface components {
             type: "elite" | "underworld";
             window: components["schemas"]["WindowOut"];
         };
+        /** LosableBackgroundOut */
+        LosableBackgroundOut: {
+            /** Detail */
+            detail: string;
+            /** Dots */
+            dots: number;
+            /** Trait */
+            trait: string;
+        };
+        /** LosableItemOut */
+        LosableItemOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /**
          * LossOut
          * @description A technique lost to the new Generation, and the XP it gives back.
@@ -34619,6 +34695,11 @@ export interface components {
             sent_at: string | null;
             /** Text */
             text: string;
+            /**
+             * Yours
+             * @default []
+             */
+            yours: components["schemas"]["PlayerThrowOut"][];
         };
         /** PlayerSummary */
         PlayerSummary: {
@@ -34657,6 +34738,22 @@ export interface components {
              * @default false
              */
             two_step: boolean;
+        };
+        /**
+         * PlayerThrowOut
+         * @description The character's own test in a run of the scenario, and what it cost.
+         */
+        PlayerThrowOut: {
+            /** Attempt */
+            attempt: number;
+            /** Consequence Name */
+            consequence_name: string;
+            /** Detail */
+            detail: string;
+            /** Effect */
+            effect: string;
+            /** Outcome */
+            outcome: string;
         };
         /** PlayerVaulderieIn */
         PlayerVaulderieIn: {
@@ -36180,6 +36277,11 @@ export interface components {
             close_note: string;
             /** Closed At */
             closed_at: string | null;
+            /**
+             * Consequences
+             * @default []
+             */
+            consequences: components["schemas"]["ConsequenceOut"][];
             /** Deliveries */
             deliveries: components["schemas"]["QuestDeliveryOut"][];
             /** Difficulty */
@@ -36217,6 +36319,11 @@ export interface components {
             request: components["schemas"]["QuestRequestOut"] | null;
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
+            /**
+             * Run Party
+             * @default []
+             */
+            run_party: components["schemas"]["RunMemberOut"][];
             /** Scenarios */
             scenarios: components["schemas"]["ScenarioOut"][];
             /** Sent At */
@@ -36245,6 +36352,11 @@ export interface components {
             unlock_quest_name: string | null;
             /** Unlock Scenario */
             unlock_scenario: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** QuestRequestOut */
         QuestRequestOut: {
@@ -38149,6 +38261,43 @@ export interface components {
             /** Written Rules */
             written_rules?: components["schemas"]["WrittenRuleOut"][];
         };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Ends
+             * @default false
+             */
+            ends: boolean;
+            /**
+             * Overruled
+             * @default
+             */
+            overruled: string;
+            /** Result */
+            result?: ("passed" | "failed") | null;
+            /** Text */
+            text?: string | null;
+            /** Throws */
+            throws: components["schemas"]["ThrowIn"][];
+        };
+        /**
+         * RunMemberOut
+         * @description A party member as staff run a scenario: what the item and backgrounds
+         *     consequences could take.
+         */
+        RunMemberOut: {
+            /** Backgrounds */
+            backgrounds: components["schemas"]["LosableBackgroundOut"][];
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Items */
+            items: components["schemas"]["LosableItemOut"][];
+            /** Name */
+            name: string;
+        };
         /** SampleOut */
         SampleOut: {
             /**
@@ -38279,6 +38428,11 @@ export interface components {
             /** Number */
             number: number;
             /**
+             * Overruled
+             * @default
+             */
+            overruled: string;
+            /**
              * Resources
              * @default []
              */
@@ -38291,6 +38445,11 @@ export interface components {
             sent_at: string | null;
             /** Success Text */
             success_text: string;
+            /**
+             * Throws
+             * @default []
+             */
+            throws: components["schemas"]["ThrowOut"][];
         };
         /** SceneName */
         SceneName: {
@@ -41681,6 +41840,55 @@ export interface components {
             rock: string | null;
             /** Scissors */
             scissors: string | null;
+        };
+        /** ThrowIn */
+        ThrowIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Consequence */
+            consequence?: string | null;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Expended */
+            expended?: components["schemas"]["ExpendedIn"][];
+            /** Item Id */
+            item_id?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "win" | "tie" | "loss";
+        };
+        /**
+         * ThrowOut
+         * @description One party member's test in a run of the scenario (horatio.quest_runs).
+         */
+        ThrowOut: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Consequence */
+            consequence: string | null;
+            /** Consequence Name */
+            consequence_name: string;
+            /** Detail */
+            detail: string;
+            /** Effect */
+            effect: string;
+            /** Outcome */
+            outcome: string;
         };
         /**
          * ThrowSetOut
@@ -60840,6 +61048,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_scenario_api_quests__quest_id__scenarios__number__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quest_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
             };
         };
         responses: {

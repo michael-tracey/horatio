@@ -1034,6 +1034,14 @@ def send_result(
         quest.finished_by = [{"id": str(c.id), "name": c.name} for c in members_now]
         log(db, quest, staff, f"marked it {ended}")
     db.flush()
+    # What consequences hold until the scenario is completed or the quest is over
+    # comes back (horatio.quest_runs).
+    from horatio import quest_runs  # imports this module
+
+    if ended is not None:
+        quest_runs.release(db, staff, quest)
+    elif result == "passed":
+        quest_runs.release(db, staff, quest, scenario=scenario)
     if ended == "completed" and quest.location_id is not None:
         # A location quest changes its location (horatio.location_quests).
         from horatio import location_quests
@@ -1090,6 +1098,9 @@ def close(db: Session, staff: User, quest: Quest, note: str) -> None:
     quest.close_note = note
     log(db, quest, staff, f"closed it: {note}")
     db.flush()
+    from horatio import quest_runs  # imports this module
+
+    quest_runs.release(db, staff, quest)
     request = request_of(db, quest)
     if request is not None and request.status not in ("answered", "withdrawn"):
         finish_request(db, staff, request, "refused", note)
@@ -1157,6 +1168,9 @@ def remove_member(db: Session, staff: User, quest: Quest, character: Character) 
     db.delete(member)
     log(db, quest, staff, f"took {character.name} off it")
     db.flush()
+    from horatio import quest_runs  # imports this module
+
+    quest_runs.release(db, staff, quest, character_id=character.id)
 
 
 def join(db: Session, user: User, quest: Quest, character: Character) -> None:

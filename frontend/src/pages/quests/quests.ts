@@ -238,3 +238,61 @@ export function resultText(r: { number: number; result: string | null }): string
 export function meetsNow(checks: { name: string; meets: (boolean | null)[] }[], option: number): string[] {
   return checks.filter((c) => c.meets[option] === true).map((c) => c.name);
 }
+
+// --- running a scenario (#1378; Vol. II Issue 1, pp. 101-105) ---------------------------------
+
+export type Outcome = "win" | "tie" | "loss";
+
+export const OUTCOMES: { value: Outcome; label: string }[] = [
+  { value: "win", label: "Win: succeeds" },
+  { value: "tie", label: "Tie: succeeds, with a consequence" },
+  { value: "loss", label: "Loss: fails, with a consequence" },
+];
+
+const SAID: Record<string, string> = { win: "won", tie: "tied", loss: "lost" };
+
+/** "Bram tied". */
+export function testedText(name: string, outcome: string): string {
+  return `${name} ${SAID[outcome] ?? outcome}`;
+}
+
+/** The book's half rule (p. 101): passed if at least half the party succeed, by a win or a tie. */
+export function halfRule(outcomes: string[]): "passed" | "failed" {
+  const successes = outcomes.filter((o) => o === "win" || o === "tie").length;
+  return successes * 2 >= outcomes.length ? "passed" : "failed";
+}
+
+/** "2 of 3 succeed: it passes". */
+export function halfRuleText(outcomes: string[]): string {
+  const successes = outcomes.filter((o) => o === "win" || o === "tie").length;
+  return `${successes} of ${outcomes.length} succeed: it ${halfRule(outcomes) === "passed" ? "passes" : "fails"}`;
+}
+
+type Consequence = { key: string; needs?: string | null; amount: number; backgrounds: string[] };
+type Losable = { items: unknown[]; backgrounds: { trait: string; dots: number }[] };
+
+/** Whether the book lets this member be given it: the item and backgrounds ones only to one with that to lose. */
+export function canLose(c: Consequence, member: Losable): boolean {
+  if (c.needs === "item") return member.items.length > 0;
+  if (c.needs === "backgrounds") return member.backgrounds.filter((b) => c.backgrounds.includes(b.trait)).reduce((n, b) => n + b.dots, 0) >= c.amount;
+  return true;
+}
+
+/**
+ * Why a consequence can't be chosen for this member now, or null if it can: a type already
+ * suffered in the scenario waits until every type has been (p. 101), counting only those the
+ * member could be given.
+ */
+export function refusedWhy(c: Consequence, all: Consequence[], used: Record<string, number>, member: Losable): string | null {
+  if (!canLose(c, member)) return "nothing to lose";
+  const counts = all.filter((x) => canLose(x, member)).map((x) => used[x.key] ?? 0);
+  const least = Math.min(...counts);
+  return (used[c.key] ?? 0) > least ? "suffered already" : null;
+}
+
+/** How often each consequence has been suffered: in earlier runs of the scenario, and chosen above. */
+export function usedCounts(keys: (string | null | undefined)[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of keys) if (k) out[k] = (out[k] ?? 0) + 1;
+  return out;
+}
