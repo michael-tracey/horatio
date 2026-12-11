@@ -3,8 +3,26 @@
 import pytest
 
 from horatio.rules.files import DATA_DIR, all_rule_set_files, load_rule_set
-from horatio.rules.npc_kinds import NpcKind, Resource, custom_kind, npc_kinds, stock_blood
-from horatio.rules.stock import Specialization, StockError, check, stat_block
+from horatio.rules.npc_kinds import (
+    VOL2,
+    NpcKind,
+    Resource,
+    custom_kind,
+    kinds_for,
+    npc_kinds,
+    stock_blood,
+    vol2_variants,
+)
+from horatio.rules.stock import (
+    ELDER,
+    EPIC_RULE,
+    STOCK_RULES,
+    Specialization,
+    StockError,
+    check,
+    rating_max,
+    stat_block,
+)
 
 VAMPIRE = load_rule_set(DATA_DIR / "bns_met_vampire.toml")
 SKILLS = {name for (category, name) in VAMPIRE.traits if category == "skills"}
@@ -20,13 +38,19 @@ def power(name: str) -> Specialization:
     return Specialization("power", name)
 
 
-def allowed(kind: str, rating: int, *specializations: Specialization) -> str | None:
+def allowed(
+    kind: str | NpcKind, rating: int, *specializations: Specialization, epic: bool = False
+) -> str | None:
     """None if the rules allow it, else the reason they do not."""
+    found = KINDS[kind] if isinstance(kind, str) else kind
     try:
-        check(KINDS[kind], rating, specializations, SKILLS, DISCIPLINES)
+        check(found, rating, specializations, SKILLS, DISCIPLINES, epic)
     except StockError as error:
         return str(error)
     return None
+
+
+VOL2_KINDS = kinds_for(list(vol2_variants()))
 
 
 # --- the rules data --------------------------------------------------------------------
@@ -34,10 +58,17 @@ def allowed(kind: str, rating: int, *specializations: Specialization) -> str | N
 
 def test_every_kind_has_a_page_a_resource_and_a_nature() -> None:
     assert len(KINDS) >= 14
-    for kind in KINDS.values():
-        assert 489 <= kind.page <= 505, kind.key
-        assert kind.to_page is None or kind.page < kind.to_page <= 505, kind.key
-        assert kind.resource.name and kind.resource.size >= 1, kind.key
+    for kind in [*KINDS.values(), *vol2_variants().values()]:
+        # The core book's chapter 12, or Volume 2's Hunters Expanded (pp. 314-325).
+        first, last = (314, 325) if kind.book == VOL2 else (489, 505)
+        assert first <= kind.page <= last, kind.key
+        assert kind.to_page is None or kind.page < kind.to_page <= last, kind.key
+        # A drone and a simulacrum have nothing to spend.
+        assert (
+            (kind.resource.name and kind.resource.size >= 1)
+            or kind.resource.sized
+            or (kind.key in ("twilight_drone", "arcanum_simulacrum") and kind.resource.size == 0)
+        ), kind.key
         assert kind.nature in ("mortal", "partly_mortal", "supernatural"), kind.key
 
 
@@ -63,6 +94,16 @@ def test_the_book_kinds_are_all_there() -> None:
 
 def test_the_kinds_file_is_not_a_rule_set() -> None:
     assert "bns_met_npc_kinds.toml" not in [p.name for p in all_rule_set_files()]
+
+
+def test_every_name_in_volume_2s_kinds_is_a_discipline_or_its_own_numina() -> None:
+    for kind in vol2_variants().values():
+        own = {n.name for n in kind.numina}
+        names = [] if kind.specializations == "any" else list(kind.specializations)
+        for pool in kind.pools:
+            names += [n for n in pool.needs if n not in own]
+        for name in names:
+            assert name in DISCIPLINES, (kind.key, name)
 
 
 def test_every_name_in_the_kinds_is_a_discipline_or_its_own_numina() -> None:
@@ -248,3 +289,107 @@ def test_only_vampiric_kinds_have_the_beast_humanity_and_generation_panels() -> 
         assert all(vars(kinds[key].panels).values()), key
     for key in ("mortal", "werewolf", "mage", "fae", "wraith", "demon", "hunter_arcanum", "custom"):
         assert not any(vars(kinds[key].panels).values()), key
+
+
+# --- Epic Stock NPCs, elders and giant monsters (Vol. 2 p. 315; Issue 1 p. 113) ---------
+
+
+def test_epic_stock_npcs_go_to_10_only_where_the_troupe_plays_them() -> None:
+    assert "Epic Stock NPCs" in (allowed("vampire", 8) or "")
+    assert allowed("vampire", 8, epic=True) is None
+    assert allowed("vampire", 10, epic=True) is None
+    assert "rated 1 to 10" in (allowed("vampire", 11, epic=True) or "")
+    # A Blood Brothers' gestalt goes higher already, and a drone is always 5.
+    assert rating_max(KINDS["blood_brother"], True) == 20
+    assert "always rated 5" in (allowed("twilight_drone", 4, epic=True) or "")
+    assert allowed("twilight_drone", 5) is None
+
+
+def test_an_epic_stock_npc_has_willpower_equal_to_its_rating() -> None:
+    block = stat_block(KINDS["vampire"], 8, [])
+    assert (block.pool, block.health, block.willpower, block.retests) == (16, 8, 8, True)
+    assert block.rules[0] == EPIC_RULE
+    # Not rated past its kind's top: no Willpower, as the core book has it; nor a
+    # Blood Brothers' gestalt, which isn't Epic.
+    assert stat_block(KINDS["vampire"], 5, []).willpower == 0
+    assert stat_block(KINDS["vampire"], 5, []).rules == STOCK_RULES
+    assert stat_block(KINDS["blood_brother"], 8, []).willpower == 0
+
+
+def test_the_elder_specialisation_gives_its_disciplines_elder_powers() -> None:
+    elder = [power(ELDER), power("Potence")]
+    assert "doesn't play" in (allowed("vampire", 5, *elder) or "")
+    assert allowed("vampire", 8, *elder, epic=True) is None
+    assert "rate it 4 or more" in (allowed("vampire", 3, *elder, epic=True) or "")
+    assert "supernatural" in (allowed("ghoul", 8, power(ELDER), epic=True) or "")
+    block = stat_block(
+        KINDS["vampire"], 8, elder, {"Potence": ["Potence: Force", "Potence: Flick"]}
+    )
+    assert [p.name for p in block.built_in] == ["Potence: Force", "Potence: Flick"]
+    assert ("Potence", 5) in block.powers
+    assert "Elder powers" in block.rules[1]
+
+
+def test_a_giant_monsters_size_sets_the_physical_attacks_it_takes() -> None:
+    assert stat_block(KINDS["werewolf"], 5, []).attacks == 2
+    assert stat_block(KINDS["werewolf"], 5, [], size="alpha").attacks == 3
+    assert stat_block(KINDS["werewolf"], 5, [], size="beta").attacks == 5
+    assert stat_block(KINDS["werewolf"], 5, [], size="delta").attacks == 10
+    assert stat_block(KINDS["werewolf"], 5, [], size="omega").attacks is None
+    with pytest.raises(StockError):
+        check(KINDS["werewolf"], 5, [], SKILLS, DISCIPLINES, size="gamma")
+
+
+# --- Volume 2's hunters (Vol. 2 pp. 316-325) ---------------------------------------------
+
+
+def test_volume_2_rewrites_the_three_hunters_and_a_troupe_chooses_which() -> None:
+    assert set(vol2_variants()) == {"hunter_inquisition", "hunter_arcanum", "hunter_twilight"}
+    assert kinds_for()["hunter_arcanum"] is KINDS["hunter_arcanum"]
+    assert kinds_for(["hunter_arcanum"])["hunter_arcanum"].book == VOL2
+    assert kinds_for(["hunter_arcanum"])["hunter_twilight"] is KINDS["hunter_twilight"]
+
+
+def test_father_nathanial_ober_a_hunter_of_faith() -> None:
+    """Vol. 2 p. 319's Epic sample: rating 8, two paths of Theurgy."""
+    faith = VOL2_KINDS["hunter_inquisition"]
+    specs = [power("True Faith"), power("Valeren"), power("Thaumaturgy: Lure of Flames")]
+    assert allowed(faith, 8, *specs, epic=True) is None
+    block = stat_block(faith, 8, specs)
+    assert block.resource == Resource("Mana", 16, 2, "every morning")
+    assert block.willpower == 8
+    assert block.health == 8
+    assert ("True Faith", 4) in block.powers
+    pools = {p.name: p.most for p in block.pools}
+    assert pools == {"True Faith traits": 4, "Minor Miracles": 4, "Major Miracle": 1}
+    # Up to two paths of Theurgy (p. 316).
+    three = [*specs, power("Auspex")]
+    assert "2 Theurgy specialisations at most" in (allowed(faith, 8, *three, epic=True) or "")
+
+
+def test_shamus_glass_has_no_major_miracle_below_6() -> None:
+    """Vol. 2 p. 319: rating 4, True Faith 2, Mana 8."""
+    faith = VOL2_KINDS["hunter_inquisition"]
+    block = stat_block(faith, 4, [power("True Faith"), power("Auspex")])
+    assert block.resource.size == 8
+    assert ("True Faith", 2) in block.powers
+    assert {p.name: p.most for p in block.pools} == {"True Faith traits": 2, "Minor Miracles": 2}
+    # No True Faith, no miracles.
+    assert stat_block(faith, 4, [power("Auspex")]).pools == ()
+
+
+def test_the_arcanum_has_focus_for_psychic_numina_and_mana_for_hedge_magic() -> None:
+    arcanum = VOL2_KINDS["hunter_arcanum"]
+    hedge = stat_block(arcanum, 3, [power("Necromancy: Sepulchre Path")])
+    assert hedge.resource.size == 6 and hedge.pools == ()
+    psychic = stat_block(arcanum, 3, [power("Obfuscate")])
+    assert [(p.name, p.most, p.per_turn) for p in psychic.pools] == [("Focus", 6, 2)]
+    # Volume 2 moves Psychic Numina from Project Twilight to the Arcanum (p. 320).
+    assert allowed(VOL2_KINDS["hunter_twilight"], 3, power("Auspex")) is not None
+    assert allowed("hunter_twilight", 3, power("Auspex")) is None
+
+
+def test_an_epic_project_twilight_agent_has_serums() -> None:
+    twilight = VOL2_KINDS["hunter_twilight"]
+    assert stat_block(twilight, 5, []).pools == ()
+    assert [(p.name, p.most) for p in stat_block(twilight, 7, []).pools] == [("Serum doses", 7)]

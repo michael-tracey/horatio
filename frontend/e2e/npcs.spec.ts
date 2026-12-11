@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { characterTab, closeContextsAfterEach, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, closeTabSettings, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, tabSettings, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -910,6 +910,71 @@ test("storytellers build a Stock NPC from the NPCs tab and see the book's stat b
   await add("skill:Melee");
   await expect(p.getByText("as many specialisations as its rating")).toBeVisible();
   await expect(p.getByRole("listitem", { name: "Melee" })).toHaveCount(0);
+});
+
+test("staff switch on Epic Stock NPCs and Volume 2's hunters, and a rating-8 hunter of faith plays with Willpower, True Faith and miracles (#1382)", async ({ browser }) => {
+  const custodian = await person(browser, "epicst-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "epicst-lead");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Court of Vigils ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  const p = lead.page;
+
+  // The Roster's Settings, at the Stock NPCs card: both off until chosen.
+  await p.goto(`/troupes/${troupeId}/roster#settings-stock-npcs`);
+  const dialog = await tabSettings(p, "Roster");
+  const options = dialog.getByRole("region", { name: "Stock NPCs", exact: true });
+  await expect(options.getByLabel("Epic Stock NPCs")).not.toBeChecked();
+  await options.getByLabel("Epic Stock NPCs").check();
+  await options.getByLabel("Vampire Hunter: Inquisition: play Volume 2's").check();
+  await options.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(p.getByText("Saved.", { exact: true })).toBeVisible();
+  await closeTabSettings(dialog);
+
+  // A rating-8 hunter of faith: Volume 2's, rated past 5.
+  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.getByRole("button", { name: "New NPC" }).click();
+  await p.getByLabel("Name").fill("Father Ignatius");
+  await p.getByLabel("Kind", { exact: true }).selectOption({ label: "Vampire Hunter: Faith" });
+  await p.getByRole("radio", { name: "Stock" }).click();
+  await p.getByLabel("Rating").selectOption("8");
+  await p.getByRole("button", { name: "Make Stock NPC" }).click();
+  await expect(p.getByRole("heading", { name: "Father Ignatius" })).toBeVisible();
+  const add = async (choice: string) => {
+    await p.getByLabel("Add a specialisation").selectOption(choice);
+    await p.getByRole("button", { name: "Add", exact: true }).click();
+  };
+  await add("power:True Faith");
+  await add("power:Valeren");
+  const block = p.getByRole("list", { name: "Stat block" });
+  await expect(block.getByText("Test pool 16 in most challenges")).toBeVisible();
+  await expect(block.getByText("True Faith up to 4")).toBeVisible();
+  await expect(block.getByText("Mana 16, up to 2 a turn, regains every morning")).toBeVisible();
+  await expect(block.getByText("Minor Miracles 4, back each night")).toBeVisible();
+  await expect(block.getByText("Major Miracle 1, back each night")).toBeVisible();
+  await expect(block.getByText("Willpower 8, to retest with (Epic, Vol. 2 p. 315)")).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Vampire Hunter: Faith rules card" })).toBeVisible();
+  // A giant monster's size sets the attacks it takes a round.
+  await expect(block.getByText("Takes 2 Physical attacks a round")).toBeVisible();
+  await p.getByLabel("Size").selectOption("alpha");
+  await expect(block.getByText("Alpha, the size of a small car: Takes 3 Physical attacks a round")).toBeVisible();
+  await p.getByLabel("Size").selectOption("");
+  await expect(block.getByText("Takes 2 Physical attacks a round")).toBeVisible();
+
+  // Its Play View: Willpower to retest with, and a miracle spent and back.
+  const npc = new URL(p.url()).pathname.split("/").pop()!;
+  await p.goto(`/play/characters/${npc}`);
+  await expect(p.getByLabel("Willpower: 8 of 8")).toBeVisible();
+  await expect(p.getByLabel("Mana: 16 of 16")).toBeVisible();
+  await expect(p.getByLabel("True Faith traits: 4 of 4")).toBeVisible();
+  await expect(p.getByLabel("Major Miracle: 1 of 1")).toBeVisible();
+  await p.getByRole("button", { name: "Spend Minor Miracles" }).click();
+  await expect(p.getByLabel("Minor Miracles: 3 of 4")).toBeVisible();
+  await p.getByRole("button", { name: "Spend Willpower" }).click();
+  await expect(p.getByLabel("Willpower: 7 of 8")).toBeVisible();
+  await p.screenshot(shots("stock-npc-epic-faith"));
 });
 
 test("a storyteller gives a Stock NPC a weapon from its page, and its Play View and Scene card show what it does (#1043)", async ({ browser }) => {

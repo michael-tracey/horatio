@@ -300,14 +300,23 @@ def set_stock(
         if kind_of not in ("skill", "power") or not name:
             raise unprocessable("Its specializations can't be read.")
         chosen.append(stock.Specialization(type=kind_of, name=name))
-    kind = npcs.resolve_kind(npc.npc_kind or "vampire", npc.npc_custom_kind)
+    # As this troupe plays it: Volume 2's hunters, and Epic Stock NPCs (#1382).
+    kind = npcs.resolve_kind(npc.npc_kind or "vampire", npc.npc_custom_kind, npcs.vol2_of(troupe))
     rule_set = read_troupe_rules(db, "vampire", troupe.id).rule_set
     names = {
         category: {name for (c, name) in rule_set.traits if c == category}
         for category in ("skills", "disciplines")
     }
     try:
-        stock.check(kind, found.rating, chosen, names["skills"], names["disciplines"])
+        stock.check(
+            kind,
+            found.rating,
+            chosen,
+            names["skills"],
+            names["disciplines"],
+            troupe.stock_epic,
+            found.size,
+        )
     except stock.StockError as error:
         raise unprocessable(str(error)) from error
     row = db.scalar(select(StockNpc).where(StockNpc.character_id == npc.id))
@@ -317,6 +326,7 @@ def set_stock(
     row.rating = found.rating
     row.specializations = [{"type": s.type, "name": s.name} for s in chosen]
     row.count = found.count
+    row.size = found.size
 
 
 def fields_of(item: backup.BackupEquipment) -> equipment.ItemFields:

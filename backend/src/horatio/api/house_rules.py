@@ -24,6 +24,7 @@ from horatio import (
     free_changes,
     game_xp,
     keywords,
+    npcs,
     play_status,
     rack,
     resonance,
@@ -1043,6 +1044,25 @@ def set_npc_specializations(
     What they hold already stays."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
     specializations.set_npcs_choose(db, user, troupe, body.on)
+    db.commit()
+    return troupe_out(db, user, troupe)
+
+
+class StockNpcOptionsIn(BaseModel):
+    # Epic Stock NPCs, rated up to 10 with Willpower from 6 (Vol. 2 p. 315), and the NPC
+    # kinds played by Volume 2's rewrite of them, by key (#1382).
+    epic: bool
+    vol2_kinds: list[str] = Field(default=[], max_length=20)
+
+
+@router.put("/stock-npcs")
+def set_stock_npc_options(
+    troupe_id: uuid.UUID, body: StockNpcOptionsIn, db: DbSession, user: CurrentUser
+) -> TroupeOut:
+    """Switch Epic Stock NPCs on or off, and choose the NPC kinds played by Volume 2.
+    NPCs already rated above what the troupe now allows keep their ratings."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+    npcs.set_stock_options(db, user, troupe, body.epic, body.vol2_kinds)
     db.commit()
     return troupe_out(db, user, troupe)
 

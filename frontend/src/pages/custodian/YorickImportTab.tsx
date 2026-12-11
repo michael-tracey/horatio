@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { Dialog } from "../../components/Dialog";
 import { SectionLabel } from "../../components/Headings";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select } from "../../components/ui";
+import { Checkbox } from "../../components/Checkbox";
 import { useDates } from "../../dates";
 import { useAction, useRulesAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
@@ -93,7 +94,6 @@ function ImportPanel({ troupeId }: { troupeId: string }) {
       {report.data && <ReportCards state={s} report={report.data} />}
       <ErrorText error={report.error} />
       <NamesCard state={s} />
-      {s.page && <ImportCard state={s} />}
     </>
   );
 }
@@ -102,6 +102,7 @@ function PageCard({ state }: { state: YorickImport }) {
   const dates = useDates();
   const path = { params: { path: { troupe_id: state.troupe_id } } };
   const input = useRef<HTMLInputElement>(null);
+  const [uploadKind, setUploadKind] = useState<"print" | "dump">("print");
   const [deleting, setDeleting] = useState(false);
   const upload = useAction((file: File) => {
     const form = new FormData();
@@ -114,12 +115,9 @@ function PageCard({ state }: { state: YorickImport }) {
 
   return (
     <Card
-      title="The page"
+      title="Step 1 · Choose a Yorick file"
       actions={
         <span className="flex flex-wrap gap-2">
-          <Button type="button" disabled={running || upload.isPending} onClick={() => input.current?.click()}>
-            {upload.isPending ? "Uploading…" : state.page ? "Upload a newer page" : "Upload the page"}
-          </Button>
           {state.page && (
             <Button type="button" variant="danger" disabled={running} onClick={() => setDeleting(true)}>
               Delete the page
@@ -131,8 +129,8 @@ function PageCard({ state }: { state: YorickImport }) {
       <input
         ref={input}
         type="file"
-        accept=".zip,.html,.htm,application/zip,text/html"
-        aria-label="Print Characters page or bundle"
+        accept={uploadKind === "print" ? ".html,.htm,.zip,text/html,application/zip" : ".zip,application/zip"}
+        aria-label={uploadKind === "print" ? "Yorick Print screen HTML" : "Yorick database dump"}
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -153,20 +151,47 @@ function PageCard({ state }: { state: YorickImport }) {
       ) : (
         <Empty>No page uploaded{state.report_kind === "import" ? ": the last one was imported, and deleted" : ""}.</Empty>
       )}
-      <p className="mb-3 text-sm text-mist">
-        In Yorick, open the troupe's <strong className="text-parchment">Print Characters</strong> page and save it from the browser as a complete web page. That
-        gives an .html file and a folder of the same name ending in <code>_files</code>, which holds the portraits. Zip the two together and upload the zip; the
-        .html alone works too, without portraits. The page holds players' names and emails: it's kept only for this import, seen only by you, and deleted once
-        imported, when you delete it, or after 30 days.
-      </p>
-      <p className="mb-3 text-sm text-mist">
-        Or upload a <strong className="text-parchment">bundle from Yorick's database</strong>, the zip <code>tools/export_troupe.py</code> makes: it brings
-        each character's free dots and XP as Yorick has them, and gives each to its player where they have an account here under the same email. It's kept
-        the same way.{" "}
-        <Link to={manualLink("custodian", "importing-from-yoricks-database")} className="text-gold hover:underline">
-          How to export one
-        </Link>
-      </p>
+      <div className="mb-4 grid gap-3 md:grid-cols-2">
+        <section className="rounded-md border border-ash bg-night/40 p-3">
+          <h3 className="text-sm font-medium text-parchment">Yorick Print screen HTML</h3>
+          <p className="mb-3 mt-1 text-xs text-mist">
+            Save the troupe's Print Characters screen as a complete web page. Upload the .html alone, or zip it with its _files folder to include portraits.
+            Player names and emails are kept only for this import and any follow-up batches.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={running || upload.isPending}
+            onClick={() => {
+              setUploadKind("print");
+              window.setTimeout(() => input.current?.click(), 0);
+            }}
+          >
+            {upload.isPending ? "Uploading…" : "Choose Print screen file…"}
+          </Button>
+        </section>
+        <section className="rounded-md border border-ash bg-night/40 p-3">
+          <h3 className="text-sm font-medium text-parchment">Yorick database dump</h3>
+          <p className="mb-3 mt-1 text-xs text-mist">
+            Upload the .zip exported from Yorick's database. It carries free dots and XP, and can match characters to their players by email.{" "}
+            <Link to={manualLink("custodian", "importing-from-yoricks-database")} className="text-gold hover:underline">
+              How to export one
+            </Link>
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={running || upload.isPending}
+            onClick={() => {
+              setUploadKind("dump");
+              window.setTimeout(() => input.current?.click(), 0);
+            }}
+          >
+            {upload.isPending ? "Uploading…" : "Choose database dump…"}
+          </Button>
+        </section>
+      </div>
+      {!state.page && <p className="mb-3 text-xs text-mist">Uploaded files are private and deleted after all characters are imported, when deleted here, or after 30 days.</p>}
       <Field label="The NPCs are made by" hint="Imported NPCs are made by this storyteller, as if they had made them.">
         <Select value={state.staff_id} disabled={running || staff.isPending} onChange={(e) => staff.mutate(e.target.value)} className="max-w-md">
           {state.staff.map((p) => (
@@ -214,6 +239,10 @@ function Progress({ state }: { state: YorickImport }) {
 }
 
 function ReportCards({ state, report }: { state: YorickImport; report: YorickReport }) {
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => report.characters.map((c) => c.legacy_id));
+  useEffect(() => {
+    setSelectedIds(report.characters.map((c) => c.legacy_id));
+  }, [report.at]);
   const dates = useDates();
   const path = { params: { path: { troupe_id: state.troupe_id } } };
   const again = useAction(() => unwrap(api.POST("/api/yorick-imports/{troupe_id}/dry-run", path)));
@@ -255,7 +284,12 @@ function ReportCards({ state, report }: { state: YorickImport; report: YorickRep
       </Card>
       {shared.length > 0 && <SharedNames state={state} characters={shared} />}
       {(waiting.length > 0 || handed.length > 0) && <UnmatchedCard state={state} waiting={waiting} handed={handed} />}
-      <CharactersCard report={report} />
+      <CharactersCard
+        report={report}
+        selectedIds={new Set(selectedIds)}
+        onSelect={(legacyId, checked) => setSelectedIds((ids) => checked ? [...new Set([...ids, legacyId])] : ids.filter((id) => id !== legacyId))}
+      />
+      {dry && <ImportCard state={state} report={report} selectedIds={selectedIds} />}
     </>
   );
 }
@@ -264,10 +298,10 @@ function ReportCards({ state, report }: { state: YorickImport; report: YorickRep
 function SharedNames({ state, characters }: { state: YorickImport; characters: ReportCharacter[] }) {
   const choices = new Map(state.decisions.map((d) => [d.legacy_id, d]));
   return (
-    <Card title="Already here under the same name">
+    <Card title="Step 2 · Resolve existing-name conflicts">
       <p className="mb-3 text-sm text-mist">
         Each of these has the name of a character already in the troupe, not one this import made. Choose what to do with each before importing. Only one of the
-        troupe's sheeted NPCs can be overwritten: a player's character changes through the troupe's approvals.
+        troupe's sheeted NPCs can be overwritten: a player's character changes through the troupe's approvals. Run the dry run again after choosing.
       </p>
       <ul className="divide-y divide-ash">
         {characters.map((c) => (
@@ -334,10 +368,10 @@ function SharedName({ state, character, chosen }: { state: YorickImport; charact
 function UnmatchedCard({ state, waiting, handed }: { state: YorickImport; waiting: UnmatchedLine[]; handed: UnmatchedLine[] }) {
   const [matching, setMatching] = useState<UnmatchedLine | null>(null);
   return (
-    <Card title="Printed lines that matched nothing">
+    <Card title="Step 2 · Map unmatched values">
       <p className="mb-3 text-sm text-mist">
-        Give each a name of Horatio's with <strong className="text-parchment">Match to…</strong>: it's kept in the troupe's names, for every character that printed
-        it, and for later pages. Or leave it for the troupe's staff to put right on the sheets by hand. Then run the dry run again.
+        Match a Yorick value to Horatio's value once and the mapping applies to every character listed here and future uploads. If there is no matching value,
+        leave it for the troupe's staff to correct on the sheets by hand. Run the dry run again after changing mappings.
       </p>
       {waiting.length ? (
         <ul className="divide-y divide-ash">
@@ -373,9 +407,16 @@ function UnmatchedRow({ state, line, onMatch, handed = false }: { state: YorickI
   return (
     <li className="flex flex-col gap-2 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <span className="text-parchment">{line.source}</span>
-        <span className="block text-xs text-mist">
-          {line.reason} · {count === 1 ? line.characters[0] : `${count} characters`}
+        <span className="text-xs text-mist">{categoryWord(line.category)} · {line.reason}</span>
+        <span className="block text-parchment">{line.source}</span>
+        <span className="mt-1 block text-xs text-mist">Affects {count} {count === 1 ? "character" : "characters"}:</span>
+        <span className="mt-1 flex flex-wrap gap-1">
+          {line.characters.slice(0, 8).map((name) => (
+            <Badge key={name} tone="mist">
+              {name}
+            </Badge>
+          ))}
+          {count > 8 && <span className="self-center text-xs text-mist">and {count - 8} more</span>}
         </span>
         <ErrorText error={mark.error} />
       </div>
@@ -421,6 +462,10 @@ function MatchForm({ state, line, onDone }: { state: YorickImport; line: Unmatch
       <p className="text-sm">
         Yorick's <strong>“{line.key}”</strong>, as a {categoryWord(line.category)}, is Horatio's:
       </p>
+      <p className="text-xs text-mist">
+        This mapping applies to {line.characters.length === 1 ? line.characters[0] : `${line.characters.length} characters`}: {line.characters.slice(0, 6).join(", ")}
+        {line.characters.length > 6 ? `, and ${line.characters.length - 6} more` : ""}.
+      </p>
       {options.isPending ? (
         <Loading />
       ) : options.data?.length ? (
@@ -448,23 +493,32 @@ function MatchForm({ state, line, onDone }: { state: YorickImport; line: Unmatch
   );
 }
 
-function CharactersCard({ report }: { report: YorickReport }) {
+function CharactersCard({
+  report,
+  selectedIds,
+  onSelect,
+}: {
+  report: YorickReport;
+  selectedIds: Set<string>;
+  onSelect: (legacyId: string, checked: boolean) => void;
+}) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = report.characters.filter((c) => !q || c.name.toLowerCase().includes(q));
   const dry = report.kind === "dry_run";
   return (
-    <Card title={`Each character (${report.characters.length})`}>
+    <Card title={`Step 3 · Characters (${report.characters.length})`}>
       <Input type="search" aria-label="Find a character" placeholder="Name…" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-3 max-w-sm" />
       <ul className="divide-y divide-ash">
         {shown.map((c) => (
-          <li key={c.legacy_id} className="py-2">
-            <details>
-              <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
+          <li key={c.legacy_id} className="flex items-start gap-3 py-2">
+            {dry && <Checkbox label={`Import ${c.name}`} hideLabel checked={selectedIds.has(c.legacy_id)} onChange={(checked) => onSelect(c.legacy_id, checked)} className="shrink-0" />}
+            <details className="min-w-0 flex-1">
+              <summary className="flex min-h-10 cursor-pointer flex-wrap items-center gap-2 text-sm">
                 <span className="text-parchment">{c.name}</span>
                 {c.label && <span className="text-xs text-mist">{c.label}</span>}
                 <Badge tone={OUTCOMES[c.outcome].tone}>{dry ? OUTCOMES[c.outcome].dry : OUTCOMES[c.outcome].done}</Badge>
-                {c.unmatched.length + c.refused.length > 0 && <span className="text-xs text-mist">{c.unmatched.length + c.refused.length} lines unmatched</span>}
+                {c.unmatched.length + c.refused.length > 0 && <span className="text-xs text-mist">{c.unmatched.length + c.refused.length} values to resolve</span>}
                 {c.problems.length > 0 && <span className="text-xs text-mist">{c.problems.length} rule checks</span>}
               </summary>
               <CharacterDetail character={c} />
@@ -472,6 +526,7 @@ function CharactersCard({ report }: { report: YorickReport }) {
           </li>
         ))}
       </ul>
+      {dry && <p className="mt-3 text-xs text-mist">Selected: {selectedIds.size} of {report.characters.length}. Open a character to review what the dry run found.</p>}
     </Card>
   );
 }
@@ -587,19 +642,35 @@ function NamesCard({ state }: { state: YorickImport }) {
   );
 }
 
-function ImportCard({ state }: { state: YorickImport }) {
+function ImportCard({ state, report, selectedIds }: { state: YorickImport; report: YorickReport; selectedIds: string[] }) {
   const [confirming, setConfirming] = useState(false);
   const [withoutBackup, setWithoutBackup] = useState(false);
-  const run = useRulesAction(() =>
-    unwrap(api.POST("/api/yorick-imports/{troupe_id}/import", { params: { path: { troupe_id: state.troupe_id } }, body: { without_backup: withoutBackup } })),
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const run = useRulesAction((ids: string[]) =>
+    unwrap(api.POST("/api/yorick-imports/{troupe_id}/import", { params: { path: { troupe_id: state.troupe_id } }, body: { without_backup: withoutBackup, selected_ids: ids } })),
   );
-  const blocked = state.cannot_import ?? (!state.backups_available && !withoutBackup ? "Backups are not set up here: tick to go ahead without one." : null);
+  const selectedCharacters = report.characters.filter((c) => selectedIds.includes(c.legacy_id));
+  const allIds = report.characters.map((c) => c.legacy_id);
+  const unresolved = (ids: string[]) => report.characters.filter((c) => ids.includes(c.legacy_id) && c.outcome === "undecided").length;
+  const blocker = (ids: string[]) => {
+    if (!ids.length) return "Select at least one character to import.";
+    if (unresolved(ids)) return `${unresolved(ids)} selected ${unresolved(ids) === 1 ? "character needs" : "characters need"} a choice above.`;
+    if (state.report_stale) return "Names or choices changed since the dry run. Run it again first.";
+    if (!state.backups_available && !withoutBackup) return "Backups are not set up here: choose to continue without one.";
+    return null;
+  };
+  const blocked = !state.page || state.report_kind !== "dry_run" ? (state.cannot_import ?? "Run a dry run first.") : blocker(selectedIds);
+  const importAllBlocked = unresolved(allIds) ? `${unresolved(allIds)} characters need a name-conflict choice before they can all be imported.` : null;
+  const begin = (ids: string[]) => {
+    setPendingIds(ids);
+    setConfirming(true);
+  };
   return (
-    <Card title="Import">
+    <Card title="Step 4 · Import">
       <p className="mb-3 text-sm text-mist">
-        The import makes a backup first, then saves every character at once, or none if one fails. Each becomes a sheeted NPC of {state.troupe_name}, flagged
-        wherever its sheet breaks a rule check. Nothing is given to players and no XP is written: that happens when a storyteller gives each one to its player.
-        Afterwards the page is deleted.
+        Selected characters are saved together in one transaction: if one fails, none are saved. A backup is made first. Print screen characters become sheeted
+        NPCs; characters from a database dump can also be given to a player matched by email. A partial import keeps the file so you can run another dry run and
+        import the remaining characters.
       </p>
       {!state.backups_available && (
         <label className="mb-3 flex items-center gap-2 text-sm">
@@ -607,20 +678,25 @@ function ImportCard({ state }: { state: YorickImport }) {
           Backups aren't set up on this server: import without one
         </label>
       )}
-      {blocked && <p className="mb-3 text-sm text-mist">{blocked}</p>}
-      <Button type="button" disabled={!!blocked || run.isPending} onClick={() => setConfirming(true)}>
-        Import into {state.troupe_name}
-      </Button>
+      {(blocked || importAllBlocked) && <p className="mb-3 text-sm text-mist">{blocked ?? importAllBlocked}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" disabled={!!blocker(selectedIds) || !!state.job || run.isPending} onClick={() => begin(selectedIds)}>
+          Import selected ({selectedCharacters.length})
+        </Button>
+        <Button type="button" variant="secondary" disabled={!!blocker(allIds) || !!state.job || run.isPending} onClick={() => begin(allIds)}>
+          Import all ({allIds.length})
+        </Button>
+      </div>
       <ErrorText error={run.error} />
       <Dialog title={`Import into ${state.troupe_name}?`} open={confirming} onClose={() => setConfirming(false)}>
         <p className="mb-4 text-sm">
-          The characters the dry run found are saved as NPCs of {state.troupe_name}, as the dry run showed. {state.backups_available ? "A backup is made first." : ""}
+          Import {pendingIds.length} {pendingIds.length === 1 ? "character" : "characters"} into {state.troupe_name}? They are saved together, or none if one fails. {state.backups_available ? "A backup is made first." : "No backup will be made."}
         </p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setConfirming(false)}>
             Not yet
           </Button>
-          <Button type="button" disabled={run.isPending} onClick={() => run.mutate(undefined, { onSuccess: () => setConfirming(false) })}>
+          <Button type="button" disabled={run.isPending || !!blocker(pendingIds)} onClick={() => run.mutate(pendingIds, { onSuccess: () => setConfirming(false) })}>
             Import
           </Button>
         </div>

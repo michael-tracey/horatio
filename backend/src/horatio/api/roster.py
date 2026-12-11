@@ -823,6 +823,8 @@ MESSAGES: dict[str, str] = {
     "house.rare_disciplines": "{actor} set the house option: rare disciplines take {setting}.",
     "house.npc_specializations": "{actor} set the house option: NPCs choose specialisations"
     " {setting}.",
+    "house.stock_npcs": "{actor} set the Stock NPC options: Epic Stock NPCs {epic}; kinds"
+    " played by Volume 2: {vol2}.",
     "house.languages": "{actor} set how many languages Linguistics gives: {setting}.",
     "house.clan_names": "{actor} chose to call the Assamites {name}.",
     "house.feeding": "{actor} set feeding to {feeding}, with optional rules: {rules}.",

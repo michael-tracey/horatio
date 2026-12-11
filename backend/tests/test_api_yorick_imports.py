@@ -2,6 +2,7 @@
 Print Characters format (tests/fixtures/yorick_print.html), never the real one."""
 
 import io
+import os
 import uuid
 import zipfile
 from collections.abc import Callable
@@ -240,6 +241,44 @@ def test_what_is_not_a_saved_page_is_refused(
     assert troupe.custodian.client.get(f"/yorick-imports/{troupe.id}").json()["page"] is None
 
 
+def test_an_upload_over_the_limit_is_refused_as_it_comes(
+    troupe: Troupe, kept: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Copied to disk a piece at a time, and stopped at the limit (#1406).
+    monkeypatch.setattr(yorick_imports, "CHUNK", 1024)
+    monkeypatch.setattr(yorick_imports, "MAX_UPLOAD", 4096)
+
+    response = upload(troupe.custodian, troupe, b"PK\x03\x04" + b"x" * 8192)
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "That file is over 50 MB."
+    assert list((kept / "uploads" / "yorick-imports").iterdir()) == []
+
+
+def test_what_an_upload_left_behind_in_a_restart_is_removed(troupe: Troupe, kept: Path) -> None:
+    # An upload the server stopped in the middle of leaves its files: players' names
+    # and emails. The troupe's next upload removes them, once they are an hour old.
+    imports = kept / "uploads" / "yorick-imports"
+    imports.mkdir(parents=True)
+    old = imports / f"{troupe.id}.{uuid.uuid4()}.new"
+    old.mkdir()
+    (old / "Vampire.jsonl").write_text("{}")
+    old_upload = imports / f"{troupe.id}.{uuid.uuid4()}.upload"
+    old_upload.write_bytes(b"PK")
+    recent = imports / f"{troupe.id}.{uuid.uuid4()}.new"
+    recent.mkdir()
+    other = imports / f"{uuid.uuid4()}.{uuid.uuid4()}.new"
+    other.mkdir()
+    hours_ago = (datetime.now(UTC) - timedelta(hours=2)).timestamp()
+    for path in (old, old_upload, other):
+        os.utime(path, (hours_ago, hours_ago))
+
+    uploaded(troupe)
+
+    assert not old.exists() and not old_upload.exists()
+    assert recent.exists() and other.exists()
+
+
 @pytest.mark.usefixtures("troupe")
 def test_without_uploads_nothing_can_be_uploaded(troupe: Troupe) -> None:
     state = troupe.custodian.client.get(f"/yorick-imports/{troupe.id}").json()
@@ -409,6 +448,70 @@ def test_the_import_makes_sheeted_npcs_after_a_backup_and_deletes_the_page(
         select(AuditEvent).where(AuditEvent.action == "yorick_import.imported")
     ).one()
     assert event.data["made"] == 3 and event.data["backup"].endswith("-manual.sql.gz")
+
+
+@pytest.mark.usefixtures("kept")
+def test_selected_imports_keep_the_page_until_every_pending_character_is_imported(
+    troupe: Troupe, session: Session, kept: Path
+) -> None:
+    uploaded(troupe)
+    first = by_name(report(troupe))["Agnes Wren"]["legacy_id"]
+
+    state = import_now(troupe, selected_ids=[first])
+
+    assert state["page"] is not None
+    assert sorted(imported(session)) == ["Agnes Wren"]
+    assert [c["legacy_id"] for c in report(troupe)["characters"]] == [first]
+    assert (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+    state = dry_run(troupe)
+    assert state["page"] is not None
+    pending = by_name(report(troupe))
+    assert pending["Agnes Wren"]["outcome"] == "updated"
+    assert pending["Thaddeus Ashby"]["outcome"] == "made"
+    assert pending["Mystery Woman"]["outcome"] == "made"
+
+    remaining = [
+        pending["Thaddeus Ashby"]["legacy_id"],
+        pending["Mystery Woman"]["legacy_id"],
+    ]
+    state = import_now(troupe, selected_ids=remaining)
+
+    assert state["page"] is None
+    assert sorted(imported(session)) == ["Agnes Wren", "Mystery Woman", "Thaddeus Ashby"]
+    assert not (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+
+@pytest.mark.usefixtures("kept")
+def test_selected_import_can_leave_an_unresolved_name_conflict_for_later(
+    troupe: Troupe, session: Session, kept: Path
+) -> None:
+    troupe.lead.client.post(f"/troupes/{troupe.id}/npcs", json={"name": "Agnes Wren"})
+    session.commit()
+    uploaded(troupe)
+    found = by_name(report(troupe))
+    assert found["Agnes Wren"]["outcome"] == "undecided"
+    chosen = [found[name]["legacy_id"] for name in ("Thaddeus Ashby", "Mystery Woman")]
+
+    refused = troupe.custodian.client.post(
+        f"/yorick-imports/{troupe.id}/import", json={"selected_ids": ["not-in-the-report"]}
+    )
+    assert refused.status_code == 422
+
+    state = import_now(troupe, selected_ids=chosen)
+
+    assert state["page"] is not None
+    assert state["report_kind"] == "import"
+    assert sorted(imported(session)) == ["Mystery Woman", "Thaddeus Ashby"]
+    assert set(c["name"] for c in report(troupe)["characters"]) == {
+        "Mystery Woman",
+        "Thaddeus Ashby",
+    }
+    assert (kept / "uploads" / "yorick-imports" / troupe.id).exists()
+
+    state = dry_run(troupe)
+    assert state["undecided"] == 1
+    assert by_name(report(troupe))["Agnes Wren"]["outcome"] == "undecided"
 
 
 def test_the_job_ends_and_the_page_goes_in_one_commit(

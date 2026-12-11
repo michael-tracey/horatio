@@ -109,6 +109,10 @@ class TroupeOut(BaseModel):
     # House option: the troupe's NPCs choose specialisations from its lists, as its
     # player characters do (#1360).
     npcs_choose_from_lists: bool = False
+    # Optional rule: Epic Stock NPCs, rated up to 10 (Vol. 2 p. 315); and the NPC kinds
+    # played by Volume 2's rewrite of them, by key (#1382).
+    stock_epic: bool = False
+    vol2_npc_kinds: list[str] = []
     # Feeding (horatio.feeding): "book", tracked in downtimes, or "off", left out of
     # Horatio; and the optional rule Blood Resonance, played while it is tracked.
     feeding: Literal["off", "book"] = "book"
@@ -465,6 +469,8 @@ def one_out(
         golconda_enlightened=troupe.golconda_enlightened,
         rare_disciplines_two_actions=troupe.rare_disciplines_two_actions,
         npcs_choose_from_lists=troupe.npcs_choose_from_lists,
+        stock_epic=troupe.stock_epic,
+        vol2_npc_kinds=list(troupe.vol2_npc_kinds),
         feeding=troupe.feeding,  # type: ignore[arg-type]  # checked by the database
         feeding_resonance=troupe.feeding_resonance,
         feeding_territories=troupe.feeding_territories,
