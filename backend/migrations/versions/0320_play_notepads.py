@@ -2,7 +2,7 @@
 who see the sheet can read (#1410).
 
 Revision ID: 0320
-Revises: 0316
+Revises: 0318
 Create Date: 2026-12-10 12:00:00.000000
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0320"
-down_revision: str | None = "0316"
+down_revision: str | None = "0318"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
