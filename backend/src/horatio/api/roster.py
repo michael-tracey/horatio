@@ -536,6 +536,11 @@ MESSAGES: dict[str, str] = {
     "connector.changed": "{actor} turned the {connector} connector {state}.",
     "connector.discord_connected": "{actor} connected the Discord server {server}.",
     "connector.discord_disconnected": "{actor} disconnected the Discord server {server}.",
+    "connector.google_connected": "{actor} connected the Google account {account} for the"
+    " troupe's archives, in the Drive folder {folder}.",
+    "connector.google_folder": "{actor} started the Drive folder {folder} for the troupe's"
+    " archives.",
+    "connector.google_disconnected": "{actor} disconnected the Google account {account}.",
     "connector.discord_permissions": "{actor} updated the Horatio bot's permissions on the"
     " Discord server {server}.",
     "connector.discord_managed": "{actor} turned Horatio making the troupe's Discord character"

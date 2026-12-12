@@ -6500,6 +6500,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/google-doc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Drive Doc
+         * @description The Google Doc the cycle was last exported to, if it has been.
+         */
+        get: operations["read_drive_doc_api_cycles__cycle_id__google_doc_get"];
+        put?: never;
+        /**
+         * Export To Drive
+         * @description The cycle's archive in the troupe's Drive folder: the cycle's Google Doc, made
+         *     the first time and rewritten in place after. A doc or folder that's gone is made
+         *     again, and `notes` says so. Goes in the troupe's log.
+         */
+        post: operations["export_to_drive_api_cycles__cycle_id__google_doc_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/nominations": {
         parameters: {
             query?: never;
@@ -13097,6 +13123,74 @@ export interface paths {
          *     characters playing by the troupe's rules gain or lose it at once.
          */
         put: operations["set_golconda_api_troupes__troupe_id__golconda_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/google-drive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Drive
+         * @description Which Google account and Drive folder the troupe's archives go to, if any.
+         */
+        get: operations["read_drive_api_troupes__troupe_id__google_drive_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect Drive
+         * @description Forget the troupe's Google account and folder, and take back Horatio's access.
+         *     The folder and the docs in it stay in that Drive.
+         */
+        delete: operations["disconnect_drive_api_troupes__troupe_id__google_drive_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/google-drive/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect Drive
+         * @description Google's page for a storyteller to connect a Google account, or another one in
+         *     place of the one connected. Google sends them back to `/api/google/callback`.
+         */
+        post: operations["connect_drive_api_troupes__troupe_id__google_drive_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/google-drive/folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * New Folder
+         * @description A new folder, with the name a storyteller gives, in the connected account: the
+         *     troupe's archives go there from now on, each cycle as a new doc. The old folder
+         *     and its docs stay in Drive.
+         */
+        put: operations["new_folder_api_troupes__troupe_id__google_drive_folder_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -23358,6 +23452,11 @@ export interface components {
             /** Email */
             email: string;
         };
+        /** ConnectOut */
+        ConnectOut: {
+            /** Url */
+            url: string;
+        };
         /** ConnectedTroupe */
         ConnectedTroupe: {
             /** Archived */
@@ -24920,6 +25019,61 @@ export interface components {
              * @enum {string}
              */
             source: "game" | "downtime" | "staff";
+        };
+        /** DriveDocOut */
+        DriveDocOut: {
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Exported By */
+            exported_by: string | null;
+            /** Url */
+            url: string;
+        };
+        /** DriveExportIn */
+        DriveExportIn: {
+            /**
+             * Include Unanswered
+             * @default true
+             */
+            include_unanswered: boolean;
+        };
+        /** DriveExportOut */
+        DriveExportOut: {
+            /** Created */
+            created: boolean;
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Notes */
+            notes: string[];
+            /** Url */
+            url: string;
+        };
+        /** DriveOut */
+        DriveOut: {
+            /** Account Email */
+            account_email: string | null;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Connected */
+            connected: boolean;
+            /** Connected At */
+            connected_at: string | null;
+            /** Connected By */
+            connected_by: string | null;
+            /** Folder Name */
+            folder_name: string | null;
+            /** Folder Url */
+            folder_url: string | null;
+            /** Needs */
+            needs: string[];
+            /** Unavailable */
+            unavailable: string | null;
         };
         /** DuplicateOut */
         DuplicateOut: {
@@ -26815,6 +26969,11 @@ export interface components {
             setting: string;
             /** Taken */
             taken: number;
+        };
+        /** FolderIn */
+        FolderIn: {
+            /** Name */
+            name: string;
         };
         /** FollowerIn */
         FollowerIn: {
@@ -57218,6 +57377,72 @@ export interface operations {
             };
         };
     };
+    read_drive_doc_api_cycles__cycle_id__google_doc_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveDocOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_to_drive_api_cycles__cycle_id__google_doc_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveExportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cycle_nominations_api_cycles__cycle_id__nominations_get: {
         parameters: {
             query?: never;
@@ -69865,6 +70090,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_drive_api_troupes__troupe_id__google_drive_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_drive_api_troupes__troupe_id__google_drive_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_drive_api_troupes__troupe_id__google_drive_connect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_folder_api_troupes__troupe_id__google_drive_folder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveOut"];
                 };
             };
             /** @description Validation Error */
