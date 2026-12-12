@@ -17741,6 +17741,37 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * AssigneeProgress
+         * @description The responses with one assignee (#1431). `key` is what the Responses tab filters
+         *     by: a staff member's id, "any" for any narrator, or "none" for unassigned.
+         */
+        AssigneeProgress: {
+            /**
+             * Assigned
+             * @default 0
+             */
+            assigned: number;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Unassigned
+             * @default 0
+             */
+            unassigned: number;
+            /**
+             * Written
+             * @default 0
+             */
+            written: number;
+        };
         /** Assignment */
         Assignment: {
             /**
@@ -29866,6 +29897,35 @@ export interface components {
             /** Regains */
             regains: string;
         };
+        /**
+         * KindProgress
+         * @description The responses of one kind (#1431): an action kind, "quest" or "custom", as
+         *     `WorkItemOut.progress_kind` has it.
+         */
+        KindProgress: {
+            /**
+             * Assigned
+             * @default 0
+             */
+            assigned: number;
+            /** Kind */
+            kind: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Unassigned
+             * @default 0
+             */
+            unassigned: number;
+            /**
+             * Written
+             * @default 0
+             */
+            written: number;
+        };
         /** KnownBondOut */
         KnownBondOut: {
             /** Level */
@@ -36120,6 +36180,11 @@ export interface components {
         Progress: {
             /** Assigned */
             assigned: number;
+            /**
+             * Assignees
+             * @default []
+             */
+            assignees: components["schemas"]["AssigneeProgress"][];
             /** By Action Kind */
             by_action_kind: {
                 [key: string]: {
@@ -36132,6 +36197,11 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /**
+             * Kinds
+             * @default []
+             */
+            kinds: components["schemas"]["KindProgress"][];
             /** Participants */
             participants: number;
             /** Responses */
@@ -44534,6 +44604,11 @@ export interface components {
             /** Npc Played By */
             npc_played_by?: string[] | null;
             production?: components["schemas"]["ProductionOut"] | null;
+            /**
+             * Progress Kind
+             * @default custom
+             */
+            progress_kind: string;
             quest?: components["schemas"]["QuestActionOut"] | null;
             /** Question */
             question: string;

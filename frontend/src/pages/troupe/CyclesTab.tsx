@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { DateInput } from "../../components/DateInput";
@@ -8,6 +8,24 @@ import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../com
 import { useDates, type Dates } from "../../dates";
 import { useAction } from "../../hooks";
 import { cycleLine, cyclePath, cycleStatus } from "./cycles";
+
+// The dashboard draws with the chart kit, so d3 loads only when Downtimes is opened.
+const DowntimeDashboard = lazy(() => import("./DowntimeDashboard").then((m) => ({ default: m.DowntimeDashboard })));
+
+/**
+ * The troupe's Downtimes, for its storytellers and assistant storytellers: the dashboard
+ * of how the current cycle is going first (#1431), then every cycle, and the next to start.
+ */
+export function DowntimesPage({ troupeId }: { troupeId: string }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <Suspense fallback={<Loading />}>
+        <DowntimeDashboard troupeId={troupeId} />
+      </Suspense>
+      <CyclesTab troupeId={troupeId} />
+    </div>
+  );
+}
 
 /** A datetime input's value some days from now, on the storyteller's clock. */
 function inDays(days: number, dates: Dates): string {
