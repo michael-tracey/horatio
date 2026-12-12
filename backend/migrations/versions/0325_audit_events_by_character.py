@@ -2,7 +2,7 @@
 its history a page at a time, back to its creation (#1358).
 
 Revision ID: 0325
-Revises: 0318
+Revises: 0320
 Create Date: 2026-12-11 12:00:00.000000
 """
 
@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "0325"
-down_revision: str | None = "0318"
+down_revision: str | None = "0320"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
