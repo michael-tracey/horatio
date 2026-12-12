@@ -5732,7 +5732,9 @@ export interface paths {
         get?: never;
         /**
          * Set Detail
-         * @description Fill in a trait's missing detail, such as a Crafts bought without a field.
+         * @description Fill in a trait's missing detail, such as a Crafts bought without a field or a
+         *     Haunted from before it asked whom: for its player, an NPC's running staff, and a
+         *     player's character's home troupe's running staff (`can_fill_in_detail`, #1433).
          */
         put: operations["set_detail_api_characters__character_id__traits_detail_put"];
         post?: never;
@@ -35956,6 +35958,8 @@ export interface components {
         ProblemOut: {
             /** Category */
             category: string;
+            /** Key */
+            key?: string | null;
             /**
              * Looks At
              * @default []

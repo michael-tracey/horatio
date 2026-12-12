@@ -136,3 +136,14 @@ export function loneChoice(
   );
   return held.length === 1 ? held[0]! : null;
 }
+
+/** The checks that ask a merit or flaw's missing detail (bns_met_vampire_checks.toml). */
+const DETAIL_CHECKS = new Set(["merits/needs-detail", "flaws/needs-detail"]);
+
+/** A problem on the sheet as its viewer reads it. One asking for a missing detail says
+ * who can fill it in to someone who can't (#1433), rather than asking them to. */
+export function missingDetail(problem: { key?: string | null; name: string; message: string }, viewer: { fillsIn: boolean; npc: boolean }): string {
+  if (viewer.fillsIn || !problem.key || !DETAIL_CHECKS.has(problem.key)) return problem.message;
+  const who = viewer.npc ? "The staff who run it can fill it in." : "Its player or the troupe's staff can fill it in.";
+  return `${detailNeeded(problem.name)}: whom or what it is about. ${who}`;
+}
