@@ -111,8 +111,9 @@ test("the wizard's Merits & flaws takes Thaumaturgic Expertise again for another
   await merits.getByLabel("Thaumaturgic Expertise: which?").selectOption(LURE);
   await merits.getByRole("button", { name: "Take Thaumaturgic Expertise again (1)" }).click();
   const second = merits.getByLabel("Thaumaturgic Expertise 2: which?");
-  // The second can't be for the path the first is.
-  await expect(second.getByRole("option", { name: `${LURE} (taken)` })).toBeDisabled();
+  // The second can't be for the path the first is (its row is a label, so the option's
+  // own attribute says so).
+  await expect(second.getByRole("option", { name: `${LURE} (taken)` })).toHaveAttribute("disabled", "");
   await second.selectOption(MIND);
   await expect(p.getByText("2 of 7 points")).toBeVisible();
   await p.screenshot(shots("expertise-twice-wizard"));
