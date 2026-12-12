@@ -53,6 +53,7 @@ import { HouseTraitsCard } from "./HouseTraitsCard";
 import { HeldLocationsCard } from "./HeldLocationsCard";
 import { BondsCard } from "./BondsCard";
 import { BoonsCard } from "./BoonsCard";
+import { NotepadCard } from "./NotepadCard";
 import { LocationsCard } from "./LocationsCard";
 import { rulesTroupe } from "./rules";
 import { asksDetail, fieldSkills } from "./fields";
@@ -798,6 +799,7 @@ export function SheetTab({
         <HeldLocationsCard characterId={character.id} mine={mine} />
         <BondsCard characterId={character.id} name={character.name} mine={mine} />
         {!mine && <BoonsCard characterId={character.id} />}
+        {!mine && character.kind === "pc" && <NotepadCard characterId={character.id} name={character.name} />}
         {(character.creation_complete || !mine) && (
           <TroupesCard character={character} sheet={s} mine={mine} />
         )}

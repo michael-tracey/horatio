@@ -138,8 +138,9 @@ export function keepsQuery(key: QueryKey, mine: Mine): boolean {
 /** Taps waiting to be sent are kept as `horatio.play.<character id>` (play/tracker.ts). */
 const QUEUE = /^horatio\.play\.[0-9a-f-]{36}$/;
 /** What else the Play View has kept about a character on the device: its reference and
- * equipment (before #502), the modifiers set on it, and a feeding under way. */
-const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers)\.|feed\.[0-9a-f-]{36}$)/;
+ * equipment (before #502), the modifiers set on it, its notepad not yet saved (#1410),
+ * and a feeding under way. */
+const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad)\.|feed\.[0-9a-f-]{36}$)/;
 
 function keysOf(storage: Storage | undefined): string[] {
   try {

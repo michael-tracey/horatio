@@ -30,6 +30,7 @@ from horatio import (
     play,
     play_effects,
     play_influence,
+    play_notepads,
     play_on_others,
     play_status,
     play_tabs,
@@ -74,6 +75,7 @@ from horatio.permissions import (
     TroupeAction,
     assigned_only,
     can_see_lines_veils,
+    can_view_character,
     playable_character,
     require_troupe_action,
     sees_home_court,
@@ -520,6 +522,21 @@ class FightLine(BaseModel):
     bonus: bool
 
 
+class NotepadOut(BaseModel):
+    """A player's notepad on the Pools tab (horatio.play_notepads): text of their own,
+    which never changes a pool."""
+
+    text: str
+    # Whether the reader writes it: its player. The staff who see the sheet read it.
+    writes: bool
+    # When it was last saved; None before its first save.
+    saved_at: datetime | None = None
+
+
+class NotepadIn(BaseModel):
+    text: str = Field(max_length=play_notepads.MAX_LENGTH)
+
+
 class PlayView(BaseModel):
     character_id: uuid.UUID
     character_name: str
@@ -628,6 +645,9 @@ class PlayView(BaseModel):
     soothed: bool = False
     # The game's log, newest first.
     log: list[LogEntryOut]
+    # A PC's notepad, for its player and the staff who see its sheet (#1410); None for
+    # an NPC, which has none.
+    notepad: NotepadOut | None = None
     # The tabs it shows (horatio.play_tabs): its troupe's, every one on an NPC, none
     # for a PC whose troupe doesn't use the Play View for players. Status shows only
     # with `status` too.
@@ -1322,6 +1342,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         venue=venue_out(night.venue) if night else None,
         soothed=night is not None and venues.soothed(db, night.attendance),
         log=log_out(db, character, limits, events),
+        notepad=notepad_out(db, viewer, character) if viewer is not None else None,
         tabs=play_tabs.character_tabs(db, character),
     )
 
@@ -1513,6 +1534,50 @@ def remove_modifier(
     db.delete(modifier)
     db.commit()
     return modifiers_out(db, character)
+
+
+def notepad_out(db: Session, user: User, character: Character) -> NotepadOut | None:
+    """The notepad as `user` sees it: None for an NPC, or anyone but its player and the
+    staff who see the sheet."""
+    if not play_notepads.has_notepad(character) or not can_view_character(db, user, character):
+        return None
+    notepad = play_notepads.notepad_of(db, character)
+    return NotepadOut(
+        text=notepad.text if notepad else "",
+        writes=play_notepads.writes(user, character),
+        saved_at=notepad.updated_at if notepad else None,
+    )
+
+
+def readable_notepad(
+    db: Session, user: User, character_id: uuid.UUID
+) -> tuple[Character, NotepadOut]:
+    character = playable_character(db, user, character_id)
+    notepad = notepad_out(db, user, character)
+    if notepad is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No notepad here.")
+    return character, notepad
+
+
+@router.get("/characters/{character_id}/play/notepad")
+def read_notepad(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> NotepadOut:
+    """The character's notepad, for its player and the staff who see its sheet."""
+    return readable_notepad(db, user, character_id)[1]
+
+
+@router.put("/characters/{character_id}/play/notepad")
+def save_notepad(
+    character_id: uuid.UUID, body: NotepadIn, db: DbSession, user: CurrentUser
+) -> NotepadOut:
+    """Save the notepad, replacing what was there. Only its player may; its staff read it."""
+    character, _ = readable_notepad(db, user, character_id)
+    if not play_notepads.writes(user, character):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only its player writes the notepad.")
+    play_notepads.save(db, user, character, body.text)
+    db.commit()
+    notepad = notepad_out(db, user, character)
+    assert notepad is not None
+    return notepad
 
 
 @router.post("/characters/{character_id}/play/taps")
