@@ -1277,6 +1277,47 @@ test("staff give an NPC what the rules refuse a player, and are warned of each r
   await slowly(broken.getByRole("listitem")).toHaveText(["Brujah cannot take Calm Heart (True Brujah can). (p. 249)"]);
 });
 
+test("staff fill in an NPC's flaw held without its detail, which the narrator it's assigned to is told is theirs to do (#1433)", async ({ browser }) => {
+  const custodian = await person(browser, "npcdetail-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcdetail-lead");
+  const narrator = await person(browser, "npcdetail-narr");
+  await custodian.page.reload();
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Restless Dead", "Ottilie Brand");
+  const headers = { "X-Horatio": "1" };
+  // Haunted from before the sheet asked whose ghost, as an imported NPC has it.
+  const rated = await custodian.page.request.put(`/api/characters/${npcId}/npc/ratings`, { headers, data: { category: "flaws", name: "Haunted", rating: 1 } });
+  expect(rated.status(), await rated.text()).toBe(200);
+  const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: narrator.handle, role: "narrator" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+  const me: { id: string } = await (await narrator.page.request.get("/api/auth/me")).json();
+  const assigned = await lead.page.request.post(`/api/troupes/${troupeId}/npc-assignments`, { headers, data: { character_id: npcId, user_id: me.id } });
+  expect(assigned.status(), await assigned.text()).toBe(201);
+  const missing = "Haunted needs its detail: whom or what it is about. The staff who run it can fill it in.";
+
+  // The narrator reads it: told who fills it in, with no box of their own.
+  const n = narrator.page;
+  await n.goto(`/characters/${npcId}`);
+  const rules = n.locator("section").filter({ has: n.getByRole("heading", { name: "Against the rules" }) });
+  await expect(rules.getByText(missing)).toBeVisible();
+  await expect(n.getByLabel("Haunted detail")).toHaveCount(0);
+
+  // Its running staff fill it in from its sheet, and the sheet stops asking.
+  const p = lead.page;
+  await p.goto(`/characters/${npcId}/sheet`);
+  const flaw = p.locator('[data-trait="Haunted"]');
+  await expect(flaw.getByText("Haunted needs its detail. Whose ghost?")).toBeVisible();
+  await expect(p.getByText("Haunted needs its detail: say whom or what it is about.")).toBeVisible();
+  await flaw.getByLabel("Haunted detail").fill("Her drowned sister");
+  await flaw.getByRole("button", { name: "Set" }).click();
+  await expect(flaw).toContainText("Haunted: Her drowned sister");
+  await expect(p.getByText(/Haunted needs its detail/)).toHaveCount(0);
+
+  await n.reload();
+  await expect(n.locator('[data-trait="Haunted"]')).toContainText("Haunted: Her drowned sister");
+  await expect(n.getByText(/Haunted needs its detail/)).toHaveCount(0);
+});
+
 test("staff build a Sabbat NPC in a Camarilla troupe and give it a ritus (#1238)", async ({ browser }) => {
   const custodian = await person(browser, "ritae-cust");
   makeCustodian(custodian.email);
