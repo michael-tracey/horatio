@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { Loading, PageTitle, Tabs } from "../../components/ui";
-import { NeedsAccess } from "../../components/CustodianAccess";
+import { NeedsAccess, SwitchOnButton } from "../../components/CustodianAccess";
 import { BackLink } from "../../components/BackLink";
 import { useMe } from "../../hooks";
 import { AuditTab } from "./AuditTab";
@@ -18,7 +18,7 @@ import { YorickImportTab } from "./YorickImportTab";
 
 /** What only the custodian can do, in one place. Anyone else is sent away. Its upkeep
  * works with custodian access off; what could give the custodian an edge as a player
- * asks to switch it on where it is (#1320). */
+ * asks to switch it on where it is (#1320), or from the button over its menu (#1445). */
 export function CustodianPage() {
   const me = useMe();
   const custodian = !!me.data?.is_custodian;
@@ -29,7 +29,10 @@ export function CustodianPage() {
 
   return (
     <>
-      <PageTitle subtitle="Looking after Horatio as a whole: its people, its troupes and its data.">Custodian</PageTitle>
+      {/* Over its menu, while custodian access is off (#1445). */}
+      <PageTitle subtitle="Looking after Horatio as a whole: its people, its troupes and its data." actions={<SwitchOnButton />}>
+        Custodian
+      </PageTitle>
       <Tabs
         tabs={[
           { to: "/custodian/people", label: "People" },
