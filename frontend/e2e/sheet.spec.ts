@@ -1247,6 +1247,8 @@ test("a character's log goes back to its creation, under the games it went to, n
   // A jump to the first game starts at it: its heading first.
   await p.getByLabel("Jump to").selectOption({ value: `game:${first}` });
   expect(new URL(p.url()).searchParams.get("game")).toBe(first);
+  // Everything, chosen just before, stays chosen: the jump builds on it (#1440).
+  expect(new URL(p.url()).searchParams.getAll("kind")).toEqual([]);
   await expect(groups).toHaveCount(2);
   await expect(groups.first().getByText("Investigation 1 → 2 · 2 XP", { exact: true })).toBeVisible();
   await expect(groups.last()).toHaveAccessibleName("Before its first game");

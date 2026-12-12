@@ -1,4 +1,4 @@
-import type { TimelineChange, TimelineEntry, TimelineGame } from "../../api/types";
+import type { TimelineChange, TimelineEntry, TimelineGame, TimelineKindKey } from "../../api/types";
 
 /** A run of the timeline under one game: the changes after it, newest first. No game for those before the first. */
 export type TimelineGroup = { game: TimelineGame | null; entries: TimelineEntry[] };
@@ -36,4 +36,27 @@ export function monthsBack(newest: string, oldest: string): string[] {
 export function changeText(change: TimelineChange): string {
   const xp = change.xp ? ` · ${Math.abs(change.xp)} XP${change.xp < 0 ? " back" : ""}` : "";
   return `${change.name} ${change.before} → ${change.after}${xp}`;
+}
+
+/**
+ * The address with a kind of change chosen, or put back if it was chosen; with none
+ * of them (Everything) for null. Built from the address as it now is (#1440).
+ */
+export function withKind(now: URLSearchParams, kind: TimelineKindKey | null): URLSearchParams {
+  const next = new URLSearchParams(now);
+  const chosen = next.getAll("kind");
+  next.delete("kind");
+  if (kind === null) return next;
+  for (const k of chosen.includes(kind) ? chosen.filter((k) => k !== kind) : [...chosen, kind]) next.append("kind", k);
+  return next;
+}
+
+/** The address jumped to "game:<id>" or "month:2025-03", or back to the newest for anything else. */
+export function jumpedTo(now: URLSearchParams, to: string): URLSearchParams {
+  const next = new URLSearchParams(now);
+  next.delete("game");
+  next.delete("month");
+  const [what, value] = to.split(":");
+  if ((what === "game" || what === "month") && value) next.set(what, value);
+  return next;
 }
