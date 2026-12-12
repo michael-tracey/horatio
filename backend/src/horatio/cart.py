@@ -200,6 +200,13 @@ def make(db: Session, user: User, character: Character, change: Change) -> sheet
                 raise sheets.unprocessable("An exception is for adding a trait or raising one.")
         if change.from_rating is not None:
             now = held_rating(db, character, change)
+            if change.from_rating == 0 and now > 0 and change.detail:
+                # Another copy of a merit taken more than once is for something else
+                # (Thaumaturgic Expertise for another path, issue #1434).
+                raise sheets.conflict(
+                    f"{change.name} is held for {change.detail} already;"
+                    " another must be for something else."
+                )
             if now != change.from_rating:
                 raise sheets.conflict(
                     f"{change.name} is at {now} now, not {change.from_rating}: "

@@ -66418,6 +66418,10 @@
             "title": "Needs Field",
             "type": "boolean"
           },
+          "once_only": {
+            "title": "Once Only",
+            "type": "boolean"
+          },
           "page_reference": {
             "anyOf": [
               {
@@ -66428,6 +66432,10 @@
               }
             ],
             "title": "Page Reference"
+          },
+          "repeatable": {
+            "title": "Repeatable",
+            "type": "boolean"
           },
           "requirement": {
             "anyOf": [

@@ -99,8 +99,7 @@ export function foundElsewhere(choices: Choices[], current: string, query: strin
     .filter((c) => c.key !== current)
     .flatMap((c) =>
       c.traits
-        .filter((t) => withClanNames(t.name).toLowerCase().includes(q) && !held.some
-((h) => h.category === c.key && h.name === t.name && !h.detail))
+        .filter((t) => withClanNames(t.name).toLowerCase().includes(q) && (!!t.repeatable || !held.some((h) => h.category === c.key && h.name === t.name && !h.detail)))
         .map((t) => ({ category: c, trait: t, canTake: c.canTake.includes(t) })),
     );
 }

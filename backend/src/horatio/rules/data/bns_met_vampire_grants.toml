@@ -814,7 +814,9 @@ amount = 50
 page = "247"
 
 # An extra path learned at in-clan cost, though not in-clan; the merit's detail
-# names the path (pp. 238, 240, 243, 244, 246).
+# names the path (pp. 238, 240, 243, 244, 246). An Expertise, Insight or Prowess may be
+# bought again for another path (issue #1434): each copy prices the path its own detail
+# names, and no other, as Forge of the Soul's Expertise prices the Path of Conjuring.
 [[grants]]
 source = { category = "merits", name = "Thaumaturgic Expertise" }
 kind = "price_in_clan"

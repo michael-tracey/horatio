@@ -12,7 +12,7 @@ import { AskStaff } from "./AskStaff";
 import type { CartLine, Exception } from "./cart";
 import { foundElsewhere, shownChips, useBarred, useChoices } from "./choices";
 import { QuickPicks } from "./creation/DotGrid";
-import { detailAsked, detailNeed, fieldSkills, isInstance } from "./fields";
+import { detailAsked, detailNeed, fieldSkills, isInstance, isRepeatable, onceOnly, takenDetails } from "./fields";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { FreeChoicesFields } from "./FreeChoices";
 import { later, sayable, summary, toSend, type FreePick } from "./freeChoices";
@@ -85,17 +85,26 @@ export function AddTraitPanel({
   const cat = catalogue.categories.find((c) => c.key === category);
   const choices = useChoices(character.id, catalogue, categories, held, lines);
   const current = choices.find((c) => c.key === category);
-  const unavailable = current?.refused ?? {};
   const all = current?.traits ?? [];
   const filterable = byKind(all);
-  // Held once, unless each is bought on its own with its own name (Retainers).
-  const mine = new Set(held.filter((h) => h.category === category && !h.detail && !isInstance(catalogue, h.category, h.name)).map((h) => h.name));
+  // A merit its own words allow once only stays listed once held, greyed with why and
+  // its page (Thaumaturgically Gifted, Vol. II Issue 1 p. 27; #1434).
+  const once: Record<string, string> = Object.fromEntries(
+    all.filter((t) => onceOnly(t) && held.some((h) => h.category === category && h.name === t.name && h.rating !== 0)).map((t) => [t.name, `Taken already. ${onceOnly(t)}`]),
+  );
+  const unavailable = { ...(current?.refused ?? {}), ...once };
+  // Held once, unless each is bought on its own with its own name (Retainers), or it may
+  // be taken again for another path or skill (Thaumaturgic Expertise, #1434).
+  const repeats = (name: string) => isRepeatable(all.find((t) => t.name === name));
+  const mine = new Set(
+    held.filter((h) => h.category === category && !h.detail && !isInstance(catalogue, h.category, h.name) && !repeats(h.name) && !(h.name in once)).map((h) => h.name),
+  );
   const q = query.trim().toLowerCase();
   const barred = useBarred(character.id, current);
   // The list waits for the checks it is judged by, so no row shows as one to take and
   // then greys or moves under "you can't" as a tap lands on it (#1032).
   const judged = !!current?.ready && (filter !== "can" || barred !== undefined);
-  const shown = judged ? applyFilter(all, filter, barred).filter((t) => !mine.has(t.name)) : [];
+  const shown = judged ? applyFilter(all, filter, { ...barred, ...once }).filter((t) => !mine.has(t.name)) : [];
   // Either name finds the clan stored as Assamite (#430).
   const matching = shown.filter((t) => !q || withClanNames(t.name).toLowerCase().includes(q));
   // What "can take" leaves out, a tap away: greyed with the reason under Everything.
@@ -117,6 +126,10 @@ export function AddTraitPanel({
   const need = detailNeed(trait);
   // Or one that asks its detail without needing it: Infernal Power's gift (#1412).
   const asked = detailAsked(trait);
+  // Another copy of one taken more than once is for something its others aren't for:
+  // a second Thaumaturgic Expertise for another path (#1434).
+  const taken = trait && isRepeatable(trait) ? takenDetails(category, trait.name, [...held, ...lines.flatMap((l) => (l.kind === "set" && l.to > 0 ? [l] : []))]) : [];
+  const twice = !!detail.trim() && taken.includes(detail.trim());
   // After acceptance, discipline dots wait on the home troupe, who will want to know the teacher.
   const asksTeacher = category === "disciplines" && character.home_troupe_id !== null;
   // A merit that gives free traits the player chooses: choose them as it goes in.
@@ -231,7 +244,7 @@ export function AddTraitPanel({
                 </>
               ),
               action:
-                unavailable[t.name] && character.home_troupe_id
+                unavailable[t.name] && character.home_troupe_id && !(t.name in once)
                   ? {
                       label: "Ask staff",
                       run: () => {
@@ -314,12 +327,19 @@ export function AddTraitPanel({
           )}
           {trait.choices ? (
             <Field label="Which?" hint={`${named(trait.name)} gives one of these.`}>
-              <ChoiceSelect required choices={trait.choices} fields={fieldSkills(catalogue)} value={detail} onChange={setDetail} />
+              <ChoiceSelect label="Which?" required choices={trait.choices} fields={fieldSkills(catalogue)} value={detail} onChange={setDetail} taken={taken} />
             </Field>
           ) : (
             <Field label={need?.label ?? asked?.label ?? "Detail"} hint={need?.hint ?? asked?.hint ?? "Optional: a specialisation, subject, or name."}>
               <Input required={!!need} placeholder={need?.placeholder ?? asked?.placeholder} value={detail} onChange={(e) => setDetail(e.target.value)} />
             </Field>
+          )}
+          {taken.length > 0 && (
+            <p className={`text-xs ${twice ? "text-blood-bright" : "text-mist"}`} aria-live="polite">
+              {twice
+                ? `${named(trait.name)} is held for ${detail.trim()} already; another must be for something else.`
+                : `Held already for ${taken.join(", ")}. Another is for something else.`}
+            </p>
           )}
           {cat?.rated && fixed === null && (
             <Field label="Rating">
@@ -359,7 +379,7 @@ export function AddTraitPanel({
           )}
           <ErrorText error={quote.error} />
           <div className="flex gap-2">
-            <Button type="submit" disabled={!choicesKnown || !sayable(picks, offers)}>
+            <Button type="submit" disabled={!choicesKnown || !sayable(picks, offers) || twice}>
               Add to cart
             </Button>
           </div>

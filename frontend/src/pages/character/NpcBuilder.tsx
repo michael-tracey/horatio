@@ -14,7 +14,7 @@ import { DomitorCard } from "./Domitor";
 import { FreeChoicesRow } from "./FreeChoices";
 import { ChoiceSelect } from "./ChoiceSelect";
 import { SpecializationRow, useSpecializations } from "./Specializations";
-import { detailNeed, fieldSkills } from "./fields";
+import { detailNeed, fieldSkills, isRepeatable, onceOnly } from "./fields";
 import { useHasDomitor } from "./splats";
 import { rulesTroupe } from "./rules";
 import { CUSTOM_ARCHETYPE, identityChoices } from "./creation/logic";
@@ -676,8 +676,13 @@ function Held({
   const rows = held.length ? held : [{ detail: "", rating: 0 }];
   // Its specialisations go under the first held, once.
   const first = rows.find((h) => h.rating > 0);
-  // Another of a trait held once for each field or name (Crafts, Retainers), once each held has its own.
-  const another = !!detailNeed(trait) && held.length > 0 && held.every((h) => h.detail);
+  // Another of a trait held once for each field or name (Crafts, Retainers), or of a merit
+  // or flaw taken more than once for another path or skill (Thaumaturgic Expertise,
+  // #1434), once each held has its own. One its own words allow once only says so.
+  const need = detailNeed(trait);
+  const another = !!need && (need.kind !== "detail" || isRepeatable(trait)) && held.length > 0 && held.every((h) => h.detail);
+  const taken = held.filter((h) => h.rating > 0 && h.detail).map((h) => h.detail);
+  const once = held.some((h) => h.rating > 0) ? onceOnly(trait) : null;
   return (
     <>
       {rows.map((h) => {
@@ -716,6 +721,7 @@ function Held({
               <DetailEditor
                 trait={trait}
                 initial={h.detail}
+                taken={taken.filter((d) => d !== h.detail)}
                 missing={missing}
                 sheet={sheet}
                 catalogue={catalogue}
@@ -727,6 +733,7 @@ function Held({
                 onCancel={missing ? undefined : () => setEditing(null)}
               />
             )}
+            {once && h === first && <p className="mb-1 ml-3 text-xs text-mist">{once}</p>}
             {kind && h === first && <SpecializationRow character={character} kind={kind} editable={character.status !== "retired"} />}
             {!!onSheet?.free_choices?.length && <FreeChoicesRow character={character} trait={onSheet} editable={character.status !== "retired"} folded />}
           </Row>
@@ -738,6 +745,7 @@ function Held({
             <DetailEditor
               trait={trait}
               initial=""
+              taken={taken}
               missing={false}
               sheet={sheet}
               catalogue={catalogue}
@@ -772,9 +780,12 @@ function DetailEditor({
   saveLabel = "Set",
   onSave,
   onCancel,
+  taken = [],
 }: {
   trait: TraitOut;
   initial: string;
+  /** What the trait's other copies are for: not to choose again (#1434). */
+  taken?: string[];
   /** Its rules need one and none is given yet: flagged until it is. */
   missing: boolean;
   sheet: SheetOut;
@@ -790,7 +801,7 @@ function DetailEditor({
   const choices = trait.choices;
   const to = draft.trim();
   // One its rules need can't be emptied; one in staff's own words can.
-  const ready = to !== initial && (to !== "" || (!choices && !need));
+  const ready = to !== initial && (to !== "" || (!choices && !need)) && !taken.includes(to);
   const label = choices ? (missing ? "Choose what it applies to" : "Applies to") : need ? (missing ? need.missing : need.label) : "Detail";
   // The NPC's own traits first: for Thaumaturgic Expertise, the paths it holds.
   const own = sheet.traits.filter((t) => (t.rating ?? 0) > 0).map((t) => t.name);
@@ -802,6 +813,7 @@ function DetailEditor({
           label={`What ${trait.name} applies to`}
           choices={choices}
           preferred={own}
+          taken={taken}
           fields={fieldSkills(catalogue)}
           value={draft}
           onChange={setDraft}

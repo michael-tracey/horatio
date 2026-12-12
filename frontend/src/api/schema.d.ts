@@ -42764,8 +42764,12 @@ export interface components {
             needs_detail?: boolean;
             /** Needs Field */
             needs_field?: boolean;
+            /** Once Only */
+            once_only?: boolean;
             /** Page Reference */
             page_reference?: string | null;
+            /** Repeatable */
+            repeatable?: boolean;
             /** Requirement */
             requirement?: string | null;
             /** Weakness */

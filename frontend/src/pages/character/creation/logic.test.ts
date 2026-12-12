@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut } from "../../../api/types";
-import { asksDetail, detailAsked, detailNeed, fieldSkills } from "../fields";
-import { canTapDots, choiceName, choose, clear, move, copyKey, fieldProblems, identityChoices, isRanking, keyed, keysOf, left, nextCopy, pastBudgetText, picksLeft, pointsText, rank, seatPicks, tapDots, togglePoints, traitOf, xpText, xpWith } from "./logic";
+import { asksDetail, detailAsked, detailNeed, fieldSkills, loneChoice, onceOnly, takenDetails } from "../fields";
+import { addCopy, canTapDots, choiceName, choose, clear, move, copyKey, fieldProblems, identityChoices, isRanking, keyed, keysOf, left, nextCopy, pastBudgetText, picksLeft, pointsText, rank, seatPicks, tapDots, togglePoints, traitOf, xpText, xpWith } from "./logic";
 
 const SKILLS = { 4: 1, 3: 2, 2: 3, 1: 4 };
 const ATTRIBUTES = { 7: 1, 5: 1, 3: 1 };
@@ -331,5 +331,56 @@ describe("choiceName", () => {
     expect(choiceName({ category: "archetype", name: "Fighter", detail: "" })).toBe("Fighter");
     expect(choiceName({ category: "archetype", name: "Other…", detail: " " })).toBe("Other…");
     expect(choiceName({ category: "merits", name: "Other…", detail: "x" })).toBe("Other…");
+  });
+});
+
+describe("a merit taken more than once (#1434)", () => {
+  const EXPERTISE = "Thaumaturgic Expertise";
+
+  it("takes another copy under a key of its own, within the budget", () => {
+    const one = togglePoints({}, 7, EXPERTISE, 1);
+    const two = addCopy(one, 7, EXPERTISE, 1);
+    expect(two).toEqual({ [EXPERTISE]: 1, [copyKey(EXPERTISE, 2)]: 1 });
+    expect(addCopy({ Rugged: 7 }, 7, EXPERTISE, 1)).toEqual({ Rugged: 7 });
+  });
+
+  it("unticked, takes back every copy", () => {
+    const two = addCopy(togglePoints({ Rugged: 1 }, 7, EXPERTISE, 1), 7, EXPERTISE, 1);
+    expect(togglePoints(two, 7, EXPERTISE, 1)).toEqual({ Rugged: 1 });
+  });
+
+  it("knows what its other copies are for", () => {
+    const held = [
+      { category: "merits", name: EXPERTISE, detail: "Thaumaturgy: Lure of Flames", rating: 1 },
+      { category: "merits", name: EXPERTISE, detail: "", rating: 1 },
+      { category: "merits", name: EXPERTISE, detail: "Thaumaturgy: Path of Conjuring", rating: 0 },
+    ];
+    expect(takenDetails("merits", EXPERTISE, held)).toEqual(["Thaumaturgy: Lure of Flames"]);
+  });
+
+  it("suggests the one path held it can be for, not the clan's own or another copy's", () => {
+    const choices = ["Thaumaturgy: Lure of Flames", "Thaumaturgy: Movement of the Mind", "Thaumaturgy: Path of Blood"];
+    const sheet = (...paths: string[]) => ({
+      in_clan: { disciplines: ["Auspex", "Dominate", "Thaumaturgy: Path of Blood"] },
+      traits: [
+        { category: "merits", name: EXPERTISE, detail: "", rating: 1 },
+        { category: "disciplines", name: "Thaumaturgy: Path of Blood", detail: "", rating: 3 },
+        ...paths.map((name) => ({ category: "disciplines", name, detail: "", rating: 1 })),
+      ],
+    });
+    const trait = { category: "merits", name: EXPERTISE };
+    expect(loneChoice(trait, choices, sheet("Thaumaturgy: Lure of Flames"))).toBe("Thaumaturgy: Lure of Flames");
+    expect(loneChoice(trait, choices, sheet("Thaumaturgy: Lure of Flames", "Thaumaturgy: Movement of the Mind"))).toBeNull();
+    expect(loneChoice(trait, choices, sheet())).toBeNull();
+    const named = sheet("Thaumaturgy: Lure of Flames", "Thaumaturgy: Movement of the Mind");
+    named.traits.push({ category: "merits", name: EXPERTISE, detail: "Thaumaturgy: Lure of Flames", rating: 1 });
+    expect(loneChoice(trait, choices, named)).toBe("Thaumaturgy: Movement of the Mind");
+  });
+
+  it("says why one bought once only can't be bought again, with its page", () => {
+    expect(onceOnly({ name: "Thaumaturgically Gifted", once_only: true, page_reference: "Vol. 2 Issue 1, p. 27" })).toBe(
+      "Thaumaturgically Gifted may only be purchased once (Vol. 2 Issue 1, p. 27).",
+    );
+    expect(onceOnly({ name: "Rugged", page_reference: "253" })).toBeNull();
   });
 });

@@ -1308,7 +1308,8 @@ function CheckedPointsList({
   step,
   ...props
 }: { characterId: string; category: string; steps: Step[]; step: Step } & Parameters<typeof PointsList>[0]) {
-  const refusals = useRefusals(characterId, category, true, { asIf: "picks", picks: Object.keys(props.picks).sort() }).data ?? {};
+  // A merit picked twice (Thaumaturgic Expertise for two paths, #1434) is judged once, by name.
+  const refusals = useRefusals(characterId, category, true, { asIf: "picks", picks: [...new Set(Object.keys(props.picks).map(traitOf))].sort() }).data ?? {};
   const barred = useUnavailable(characterId, category, true, { asIf: "empty" });
   const unavailable = Object.fromEntries(Object.entries(refusals).map(([name, r]) => [name, r.message]));
   const before = steps.indexOf(step);

@@ -39,6 +39,7 @@ export function ChoiceSelect({
   className,
   required,
   preferred = [],
+  taken = [],
 }: {
   choices: string[];
   value: string;
@@ -50,28 +51,29 @@ export function ChoiceSelect({
   required?: boolean;
   /** Choices to list first, under their own heading: those on the sheet already. */
   preferred?: string[];
+  /** Choices another copy of the trait is held for already: listed, but not to choose
+   * (a second Thaumaturgic Expertise is for another path, #1434). */
+  taken?: string[];
 }) {
   const { choice, field } = choiceParts(value, choices);
   const { first, rest } = preferredFirst(choices, preferred);
+  const held = new Set(taken);
+  const option = (c: string) => (
+    <option key={c} value={c} disabled={held.has(c) && c !== choice}>
+      {held.has(c) ? `${c} (taken)` : c}
+    </option>
+  );
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-2">
       <Select aria-label={label} required={required} className={className} value={choice} onChange={(e) => onChange(choiceDetail(e.target.value, fields.has(e.target.value) ? field : ""))}>
         <option value="">{placeholder}</option>
         {first.length > 0 ? (
           <>
-            <optgroup label="On the sheet">
-              {first.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </optgroup>
-            <optgroup label="Others">
-              {rest.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </optgroup>
+            <optgroup label="On the sheet">{first.map(option)}</optgroup>
+            <optgroup label="Others">{rest.map(option)}</optgroup>
           </>
         ) : (
-          choices.map((c) => <option key={c}>{c}</option>)
+          choices.map(option)
         )}
       </Select>
       {fields.has(choice) && (

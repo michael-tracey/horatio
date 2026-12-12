@@ -57,7 +57,8 @@ export const byKind = (traits: TraitOut[]) => traits.some((t) => t.kind || t.req
  */
 export function takeable(traits: TraitOut[], barred: Record<string, string>, held: { name: string; detail: string }[]): TraitOut[] {
   const mine = new Set(held.filter((h) => !h.detail).map((h) => h.name));
-  return applyFilter(traits, "can", barred).filter((t) => !mine.has(t.name));
+  // One that may be taken again for another path or skill stays (#1434).
+  return applyFilter(traits, "can", barred).filter((t) => t.repeatable || !mine.has(t.name));
 }
 
 /** "1 Technique", "3 Techniques": a count of a category's traits. */
