@@ -91,7 +91,6 @@ export function CustodianAccess() {
 export function NeedsAccess({ what, as = "button", children }: { what: string; as?: "button" | "inline" | "card"; children: ReactNode }) {
   const access = useCustodianAccess();
   const on = useCustodianOn();
-  const [open, setOpen] = useState(false);
   if (on) return <>{children}</>;
   if (access.isPending) return <Loading />;
   const says = <p className="text-mist">{what} needs custodian access, as it could give you an edge as a player.</p>;
@@ -99,12 +98,7 @@ export function NeedsAccess({ what, as = "button", children }: { what: string; a
     return (
       <div className="flex flex-col items-start gap-2 text-sm">
         {says}
-        <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
-          Switch on custodian access…
-        </Button>
-        <Dialog title="Switch on custodian access" open={open} onClose={() => setOpen(false)}>
-          <SwitchOn onDone={() => setOpen(false)} />
-        </Dialog>
+        <SwitchOnButton />
       </div>
     );
   }
@@ -123,11 +117,42 @@ export function NeedsAccess({ what, as = "button", children }: { what: string; a
   );
 }
 
-/** Switching custodian access on: a reason, and their second step again (their
- * password, with none set up). For an hour from its last use. */
-export function SwitchOn({ onDone }: { onDone?: () => void }) {
+/** A button that opens the offer to switch custodian access on, for the custodian
+ * while it is off (#1445); nothing for anyone else, or while it is on, as the banner
+ * offers Switch off then. `reason` starts the dialog's reason, which they can change;
+ * `around` sets the button in what explains it, shown only with it. */
+export function SwitchOnButton({
+  label = "Switch on custodian access…",
+  reason,
+  around = (button) => button,
+}: {
+  label?: string;
+  reason?: string;
+  around?: (button: ReactNode) => ReactNode;
+}) {
+  const me = useMe();
   const access = useCustodianAccess();
-  const [reason, setReason] = useState("");
+  const [open, setOpen] = useState(false);
+  if (!me.data?.is_custodian || !access.data || access.data.on) return null;
+  return (
+    <>
+      {around(
+        <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
+          {label}
+        </Button>,
+      )}
+      <Dialog title="Switch on custodian access" open={open} onClose={() => setOpen(false)}>
+        <SwitchOn initialReason={reason} onDone={() => setOpen(false)} />
+      </Dialog>
+    </>
+  );
+}
+
+/** Switching custodian access on: a reason, which `initialReason` can start, and their
+ * second step again (their password, with none set up). For an hour from its last use. */
+export function SwitchOn({ onDone, initialReason = "" }: { onDone?: () => void; initialReason?: string }) {
+  const access = useCustodianAccess();
+  const [reason, setReason] = useState(initialReason);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [recovery, setRecovery] = useState(false);

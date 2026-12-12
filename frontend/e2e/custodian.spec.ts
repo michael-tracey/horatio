@@ -506,6 +506,53 @@ test("a custodian without custodian access looks after the site and reads a trou
   expect((await (await k.request.get("/api/custodian-access")).json()).on).toBe(false);
 });
 
+test("the custodian switches on custodian access from the Custodian page's menu or a troupe's Overview, and the lead's controls appear there (#1445)", async ({ browser }) => {
+  const headers = { "X-Horatio": "1" };
+  const lead = await person(browser, "workon-lead");
+  const keeper = await person(browser, "workon-keeper");
+  makeCustodian(keeper.email, { switchedOn: false });
+  const k = keeper.page;
+  await k.reload();
+  const name = `Court of the Open Door ${run}`;
+  const made = await k.request.post("/api/troupes", { headers, data: { name, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const offer = k.getByRole("dialog", { name: "Switch on custodian access" });
+  const banner = k.getByRole("status", { name: "Custodian access" });
+  const fromMenu = k.locator("main").getByRole("button", { name: "Switch on custodian access…" });
+
+  // Over the Custodian page's menu, while it is off: the regular dialog, with no reason yet.
+  await (await topBar(k)).getByRole("link", { name: "Custodian", exact: true }).click();
+  await fromMenu.click();
+  await expect(offer.getByLabel("Reason")).toHaveValue("");
+  await k.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
+
+  // The troupe's Overview, as anyone not on its staff sees it, with the way to work on it.
+  await k.goto(`/troupes/${troupeId}`);
+  const workOn = k.getByRole("button", { name: "Work on this troupe as custodian…" });
+  await expect(workOn).toBeVisible();
+  await expect(k.getByText(/stays on for an hour after you last use it, and if you play in this troupe its lead is told/)).toBeVisible();
+  await expect(k.getByRole("heading", { name: "Archive the troupe" })).toHaveCount(0);
+  await k.screenshot(shots("custodian-work-on-troupe"));
+  await workOn.click();
+  await expect(offer.getByLabel("Reason")).toHaveValue(`Working on ${name}`);
+  await offer.getByLabel("Your password").fill(PASSWORD);
+  await offer.getByRole("button", { name: "Switch on", exact: true }).click();
+
+  // On, with the lead's controls, without a reload; the button goes.
+  await expect(banner).toContainText("Custodian access is on.");
+  await expect(banner).toContainText(`Working on ${name}`);
+  await expect(k.getByRole("heading", { name: "Archive the troupe" })).toBeVisible();
+  await expect(k.locator("main").getByRole("link", { name: "Award XP" })).toBeVisible();
+  await expect(workOn).toHaveCount(0);
+
+  // And the Custodian page's button goes while it is on.
+  await (await topBar(k)).getByRole("link", { name: "Custodian", exact: true }).click();
+  await expect(k.locator("main").getByRole("link", { name: "People", exact: true })).toBeVisible();
+  await expect(fromMenu).toHaveCount(0);
+});
+
 test("the custodian searches the audit log across troupes by person, days and character, and exports it", async ({ browser }) => {
   const custodian = await person(browser, "logsearch-cust");
   makeCustodian(custodian.email);

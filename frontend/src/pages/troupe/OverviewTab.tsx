@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { PostOut, TroupeOut } from "../../api/types";
+import { SwitchOnButton } from "../../components/CustodianAccess";
 import { useToast } from "../../components/Toast";
+import { useCustodian, useCustodianOn } from "../../custodianAccess";
 import { useAction } from "../../hooks";
 import { LogList } from "../../components/LogList";
 import { Card, ErrorText, Loading } from "../../components/ui";
@@ -28,7 +30,8 @@ import { XpRangeCard } from "./XpRange";
  * the latest of its news and the games to come; then its profile, as its players
  * see it, which its storytellers edit here and switch public; who may join; its
  * XP floor and ceiling; for its running staff, the latest of its log; and its
- * lead's archiving. The troupe's settings are under Setting up.
+ * lead's archiving. The troupe's settings are under Setting up. For the custodian
+ * with custodian access off, the way to switch it on to work on the troupe (#1445).
  */
 export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnType<typeof abilities> }) {
   const base = `/troupes/${troupe.id}`;
@@ -42,6 +45,7 @@ export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnTyp
   );
   return (
     <div className="flex flex-col gap-6">
+      <WorkAsCustodian troupe={troupe} />
       {/* For 90 days after it was renamed (#1405). */}
       {troupe.formerly && (
         <p className="text-sm text-mist">
@@ -76,6 +80,34 @@ export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnTyp
       {/* The lead's own, at the foot: archiving is rare. Renaming is in Settings › Names, and under Edit profile. */}
       {leading && <ArchiveTroupe troupe={troupe} />}
     </div>
+  );
+}
+
+/**
+ * For the custodian, with custodian access off, who isn't the troupe's lead: switching
+ * it on, the usual way with the troupe as the reason, to work on the troupe with its
+ * lead's controls (#1445). They show as soon as it's on, through `abilities`.
+ */
+export function WorkAsCustodian({ troupe }: { troupe: TroupeOut }) {
+  const custodian = useCustodian();
+  const on = useCustodianOn();
+  if (!custodian || on || troupe.my_role === "lead_storyteller") return null;
+  return (
+    <SwitchOnButton
+      label="Work on this troupe as custodian…"
+      reason={`Working on ${troupe.name}`}
+      around={(button) => (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p className="text-mist">
+              Switch on custodian access for its lead storyteller's controls here. It stays on for an hour after you last use it, and if you play in this troupe its lead is
+              told, with your reason.
+            </p>
+            {button}
+          </div>
+        </Card>
+      )}
+    />
   );
 }
 
