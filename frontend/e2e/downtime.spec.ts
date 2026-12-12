@@ -1492,6 +1492,49 @@ test("staff share out a cycle's responses by character, and assign several in on
   // The narrator has the three to write.
   const mine = await send(narrator.page, "GET", `/api/cycles/${cycle.id}/responses/mine`);
   expect(mine.map((m: { character_name: string }) => m.character_name)).toEqual(["Barnaby", "Clementine", "Clementine"]);
+
+  // The cycle's archive (#1430): one response written, the other three waiting. Exporting
+  // it changes nothing about the cycle.
+  const responses = await send(l, "GET", `/api/cycles/${cycle.id}/responses`);
+  const first = responses.find((r: { answer: string }) => r.answer === "Errand 1 for Barnaby.");
+  await send(l, "PUT", `/api/responses/${first.id}`, { body: "Æthelflæd’s “gift” 🦇\n# not a heading" });
+  const progress = await send(l, "GET", `/api/cycles/${cycle.id}/progress`);
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}`);
+  const exporting = l.locator("section", { has: l.getByRole("heading", { name: "Export", exact: true }) });
+  const downloading = l.waitForEvent("download");
+  await exporting.getByRole("link", { name: "Download Markdown" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(`bulk-assignment-${run}-sharing-month-downtime.md`);
+  const { readFile } = await import("node:fs/promises");
+  const markdown = await readFile(await download.path(), "utf8");
+  expect(markdown).toContain("2 participants · 4 actions · 1 written · 3 waiting");
+  expect(markdown.match(/\*\*Response: Waiting\*\*/g)).toHaveLength(3);
+  expect(markdown).toContain("Æthelflæd’s “gift” 🦇\\\n\\# not a heading");
+
+  // Unticked, the print view leaves the unanswered out and says how many.
+  await exporting.getByLabel("Include unanswered actions").uncheck();
+  await expect(exporting.getByText("They're left out, and the export says how many.")).toBeVisible();
+  await exporting.getByRole("link", { name: "Print or save as PDF" }).click();
+  await expect(l).toHaveURL(new RegExp(`/print/cycles/${cycle.id}\\?include_unanswered=false$`));
+  await expect(l.getByRole("note")).toHaveText("3 unanswered actions are left out of this export.");
+  await expect(l.getByRole("region", { name: "Barnaby" }).getByText("1 unanswered action left out.")).toBeVisible();
+  await expect(l.getByText(/Æthelflæd’s “gift” 🦇/)).toBeVisible();
+  await expect(l.getByText("Waiting", { exact: true })).toHaveCount(0);
+  // Ticked again here, each shows as Waiting.
+  await l.getByLabel("Include unanswered actions").check();
+  await expect(l.getByText("Waiting", { exact: true })).toHaveCount(3);
+  await expect(l.getByRole("note")).toHaveCount(0);
+  await l.screenshot(shots("cycle-archive-print"));
+  if (!phone) {
+    await l.emulateMedia({ media: "print" });
+    const pdf = await l.pdf({ path: "test-results/screens/cycle-archive.pdf", preferCSSPageSize: true });
+    expect(pdfPages(pdf).count).toBeGreaterThanOrEqual(1);
+    await l.emulateMedia({ media: "screen" });
+  }
+  await expect(l.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
+  expect(await send(l, "GET", `/api/cycles/${cycle.id}/progress`)).toEqual(progress);
+  // Narrators can't read the staff archive.
+  expect((await narrator.page.request.get(`/api/cycles/${cycle.id}/archive`)).status()).toBe(403);
 });
 
 /**

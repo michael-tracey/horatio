@@ -531,6 +531,7 @@ MESSAGES: dict[str, str] = {
     " to give with the results.",
     "response.production_refused": "{actor} refused {character}'s Produce action: {what}.",
     "downtime.delivered": "{actor} delivered {count} downtime results.",
+    "downtime.exported": "{actor} exported the downtime cycle {name} as {format}{leaving}.",
     "downtime.sent_after_test": "{actor} sent players {count} results tried in test mode.",
     "connector.changed": "{actor} turned the {connector} connector {state}.",
     "connector.discord_connected": "{actor} connected the Discord server {server}.",

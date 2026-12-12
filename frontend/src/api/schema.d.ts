@@ -6343,6 +6343,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cycles/{cycle_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Archive
+         * @description The cycle as staff answered it, for its print view: each participating
+         *     character's submitted actions and questions with their responses, those still
+         *     waiting marked as such (`response` empty), or left out and counted when
+         *     `include_unanswered` is false.
+         */
+        get: operations["read_archive_api_cycles__cycle_id__archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cycles/{cycle_id}/archive/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Archive
+         * @description The cycle's archive as a Markdown file, its dates on the clock of the person
+         *     downloading it. The download goes in the troupe's log.
+         */
+        get: operations["download_archive_api_cycles__cycle_id__archive_markdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cycles/{cycle_id}/close": {
         parameters: {
             query?: never;
@@ -17332,6 +17376,32 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ArchiveActionOut */
+        ArchiveActionOut: {
+            /** Answer */
+            answer: string;
+            /** Label */
+            label: string;
+            /** Question */
+            question: string;
+            /** Response */
+            response: string | null;
+        };
+        /** ArchiveCharacterOut */
+        ArchiveCharacterOut: {
+            /** Actions */
+            actions: components["schemas"]["ArchiveActionOut"][];
+            /** Late */
+            late: boolean;
+            /** Left Out */
+            left_out: number;
+            /** Name */
+            name: string;
+            /** Npc */
+            npc: boolean;
+            /** Submitted */
+            submitted: boolean;
+        };
         /** ArchiveIn */
         ArchiveIn: {
             /** Archived */
@@ -23756,6 +23826,48 @@ export interface components {
              */
             nature: "mortal" | "supernatural";
             resource: components["schemas"]["ResourceIn"];
+        };
+        /** CycleArchiveOut */
+        CycleArchiveOut: {
+            /** Actions */
+            actions: number;
+            /** Characters */
+            characters: components["schemas"]["ArchiveCharacterOut"][];
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /** Cycle */
+            cycle: string;
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /**
+             * Grace Ends At
+             * Format: date-time
+             */
+            grace_ends_at: string;
+            /** Include Unanswered */
+            include_unanswered: boolean;
+            /** Left Out */
+            left_out: number;
+            /** Opened At */
+            opened_at: string | null;
+            /** Participants */
+            participants: number;
+            /** Status */
+            status: string;
+            /** Troupe */
+            troupe: string;
+            /** Waiting */
+            waiting: number;
+            /** Written */
+            written: number;
         };
         /** CycleChanges */
         CycleChanges: {
@@ -56824,6 +56936,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnlinkedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_archive_api_cycles__cycle_id__archive_get: {
+        parameters: {
+            query?: {
+                include_unanswered?: boolean;
+            };
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CycleArchiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_archive_api_cycles__cycle_id__archive_markdown_get: {
+        parameters: {
+            query?: {
+                include_unanswered?: boolean;
+            };
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
                 };
             };
             /** @description Validation Error */
