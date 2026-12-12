@@ -10,6 +10,7 @@ import { useAction } from "../../hooks";
 import { manualLink } from "../../manualLink";
 import { DiscordSettings } from "./DiscordSettings";
 import { EmailSettings } from "./EmailSettings";
+import { GoogleDriveCard, googleOutcome } from "./GoogleDriveCard";
 
 type Settings = Record<string, unknown>;
 
@@ -30,6 +31,7 @@ export const SETTINGS_EDITORS: Record<
 export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const [params] = useSearchParams();
   const discordOutcome = params.get("discord");
+  const google = googleOutcome(params.get("google"));
   const connectors = useQuery({
     queryKey: ["connectors", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/connectors", { params: { path: { troupe_id: troupeId } } })),
@@ -49,6 +51,7 @@ export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit
                 : `Discord could not be connected: ${discordOutcome}`}
         </Notice>
       )}
+      {google && <Notice>{google}</Notice>}
       <Card title="In Horatio" actions={<Badge tone="gold">Always on</Badge>}>
         <p className="text-sm">
           Delivered results always appear on the character's Results tab, and the player's bell says they are ready.
@@ -62,6 +65,8 @@ export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit
       {connectors.data.map((c) => (
         <ConnectorCard key={c.kind} troupeId={troupeId} connector={c} canEdit={canEdit} />
       ))}
+      {/* Not a way to players: where staff keep each cycle's archive (#1430). */}
+      <GoogleDriveCard troupeId={troupeId} />
     </div>
   );
 }

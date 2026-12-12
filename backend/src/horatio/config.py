@@ -75,6 +75,15 @@ class Settings(BaseSettings):
     discord_client_secret: str | None = None
     discord_bot_token: str | None = None
 
+    # Google Drive (horatio.google_drive, #1430): one Google OAuth client for the
+    # site, through which each troupe's storytellers connect a Google account, and
+    # the key that seals each troupe's refresh token (made with `python -m
+    # horatio.google_drive`), so a copy of the database alone can't reach anyone's
+    # Drive. All three are needed; a new key disconnects every troupe.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    google_token_key: str | None = None
+
     # Email (horatio.connectors.email): Horatio sends from its own address through
     # one SMTP service; troupes' storytellers get replies. Host and from-address
     # are needed for the email connector.

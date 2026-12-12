@@ -1,15 +1,15 @@
 # Written by Horatio's deploy/playbook.yml; do not edit here.
 
 # Links with a secret in their path or query (issue #1060): a password reset, an
-# email change, an NPC's claim, an unsubscribe, a calendar, a check-in, Discord's
-# callback. The access log writes REDACTED in the secret's place, and only the
+# email change, an NPC's claim, an unsubscribe, a calendar, a check-in, Discord's and
+# Google's callbacks. The access log writes REDACTED in the secret's place, and only the
 # origin of a Referer. These are the patterns in horatio.secret_links, which
 # tests/test_secret_links.py checks against these lines: change both together.
 map $request_uri $horatio_logged_uri {
     default $request_uri;
     "~^(/(?:reset-password|confirm-email|unsubscribe|claim|check-in|api/auth/reset|api/auth/email-change|api/unsubscribe|api/claims|api/checkin)/)[^/?]+([^?]*)" "$1REDACTED$2";
     "~^(/api/calendar/)[^/?]+(\.ics)" "$1REDACTED$2";
-    "~^(/api/discord/callback)\?" "$1?REDACTED";
+    "~^(/api/(?:discord|google)/callback)\?" "$1?REDACTED";
 }
 
 map $http_referer $horatio_logged_referer {
