@@ -9,16 +9,34 @@ import { Button, Empty, ErrorText, Loading, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useAction } from "../../hooks";
 import { roleLabel } from "./roles";
-import { assigneeOf, byCharacter, byStep, keywordsOf, questionsOf, responsesCount, shows, STATUS_NAMES, type ResponseFilter, type Status } from "./responsesList";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { kindLabels } from "./cycles";
+import {
+  assigneeOf,
+  byCharacter,
+  byStep,
+  filterFromParams,
+  filterParams,
+  keywordsOf,
+  kindsOf,
+  questionsOf,
+  responsesCount,
+  shows,
+  STATUS_NAMES,
+  type ResponseFilter,
+  type Status,
+} from "./responsesList";
 
 /**
  * Every response in a cycle, for storytellers and assistants to share out and
- * write: by character, each folding away, filtered by status, by who has it and
- * by question, and ticked to assign several in one go.
+ * write: by character, each folding away, filtered by status, by who has it, by
+ * question and by kind, and ticked to assign several in one go. The filter is in the
+ * address, so the Downtime dashboard links straight to the work it counts (#1431).
  */
 export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
   useWidePage();
-  const [filter, setFilterState] = useState<ResponseFilter>({ status: "all", assignee: "", question: "", keyword: "" });
+  const [params, updateParams] = useSearchParamsUpdate();
+  const filter = filterFromParams(params);
   // By character, or in the troupe's resolution order, step by step (#509).
   const [inOrder, setInOrder] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -42,7 +60,7 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
 
   // What is ticked is always among what shows: a new filter starts afresh.
   const setFilter = (next: Partial<ResponseFilter>) => {
-    setFilterState({ ...filter, ...next });
+    updateParams((now) => filterParams(next, now), { replace: true });
     setSelected(new Set());
   };
   const all = items.data;
@@ -52,6 +70,8 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
     : byCharacter(shown);
   const questions = questionsOf(all);
   const keywords = keywordsOf(all);
+  const kinds = kindsOf(all);
+  const kindNames = kindLabels(kinds.includes(filter.kind) || !filter.kind ? kinds : [...kinds, filter.kind], cycle.action_kinds ?? {});
   const members = staff.data ?? [];
   const tick = (ids: string[], on: boolean) => {
     const next = new Set(selected);
@@ -89,6 +109,19 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
                 {questions.map((q) => (
                   <option key={q} value={q}>
                     {q}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+          {(kinds.length > 1 || filter.kind) && (
+            <label className="flex max-w-full flex-col gap-1 text-sm text-mist">
+              Kind
+              <Select className="w-auto max-w-full" value={filter.kind} onChange={(e) => setFilter({ kind: e.target.value })}>
+                <option value="">Every kind</option>
+                {Object.entries(kindNames).map(([k, name]) => (
+                  <option key={k} value={k}>
+                    {name}
                   </option>
                 ))}
               </Select>
