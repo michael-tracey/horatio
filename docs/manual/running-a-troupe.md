@@ -1419,7 +1419,20 @@ Once a cycle has opened, its Overview has an **Export** card, for storytellers a
 - **Print or save as PDF** opens it as a page to print. Your browser's print dialog saves it as a PDF: choose **Save as PDF** as the printer. Tick **Each character on a new page** there if you want one.
 - **Include unanswered actions** is ticked to begin with: an action with no response yet shows as **Waiting**. Untick it to leave those out; the export then says at the top how many it left out, and under each character how many of theirs.
 
-Exporting changes nothing in the cycle. A download goes in the troupe's log.
+- **Save to Google Drive**, once a storyteller has connected the troupe's Google Drive (below), saves it as a Google Doc in the troupe's folder, and **Open the doc** opens it. Saving the same cycle again updates that same doc, so each cycle has one; Drive keeps the earlier copies in the doc's version history (**File › Version history** in Google Docs). If the doc, or the folder, has been deleted or put in the bin, Horatio makes a new one and says so.
+
+Exporting changes nothing in the cycle. A download, and each save to Drive, goes in the troupe's log.
+
+#### Connecting Google Drive
+
+Under **Setting up › Connectors**, the **Google Drive** card shows where the troupe's archives go. Only storytellers change it; assistant storytellers can see it and save to it.
+
+- **Connect Google Drive** takes you to Google, to choose an account and let Horatio make files in its Drive. Horatio can see and change only the files it makes itself, nothing else in that Drive. Back in Horatio, it has made a folder, "Horatio – *troupe*", and the card names the account and links the folder. Share the folder with your staff in Drive as you would any other.
+- **New folder…** makes another folder in the same account, with the name you give: cycles saved from then on get new docs there, and the old folder stays as it is.
+- **Connect another account** connects a different Google account in its place, with a new folder.
+- **Disconnect** stops saving archives there and gives up Horatio's access. The folder and its docs stay in Drive.
+
+If someone takes back Horatio's access from their Google account, saving says the connection no longer works; a storyteller connects it again. A server that isn't set up for Google Drive says so; the custodian sets it up as in [Setting up Google Drive](custodian.md#setting-up-google-drive).
 
 ### Player Nominations
 

@@ -69,6 +69,7 @@ from horatio.api import (
     game_requests,
     game_xp,
     games,
+    google_drive,
     havens,
     house_checks,
     house_rules,
@@ -421,6 +422,7 @@ for module in (
     blog_authors,
     public_troupes,
     cycle_archive,
+    google_drive,
 ):
     api.include_router(module.router)
 # The signed-in person's choice of throw pictures (#671), beside the troupe's own.

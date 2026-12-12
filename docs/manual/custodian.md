@@ -840,9 +840,30 @@ The key is a secret, like the passwords above: keep it in `production.env` only.
 
 Phones only take notifications from a site over HTTPS, which a server deployed with `deploy/deploy.sh` is.
 
+### Setting up Google Drive
+
+A troupe's storytellers can connect a Google account, and Horatio then saves each downtime cycle's archive as a Google Doc in a folder there (see [Exporting a cycle](running-a-troupe.md#exporting-a-cycle)). It needs one Google OAuth client for the whole server, which you make once in Google Cloud. Until all three settings below are set, the troupe's **Setting up › Connectors** page says Google Drive isn't set up, and shows you, as the custodian, the settings it needs.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), choose a project for Horatio, or make one.
+2. Under **APIs & Services › Library**, find **Google Drive API** and choose **Enable**.
+3. Open **Google Auth Platform** (called **OAuth consent screen** in older consoles):
+   - **Branding:** the app's name people see when they connect ("Horatio", or your site's name), a support email, and under **Authorised domains** the domain of `HORATIO_PUBLIC_URL`, such as `example.org`.
+   - **Audience:** **External**. Then choose **Publish app** so it is **In production**. While it is in **Testing**, only the test users you list can connect, and Google stops each connection after 7 days.
+   - **Data access:** **Add or remove scopes**, and add only `https://www.googleapis.com/auth/drive.file` ("See, edit, create and delete only the specific Google Drive files that you use with this app"). Horatio asks for nothing else: it sees only the folder and docs it makes, and nothing else in anyone's Drive. It's a non-sensitive scope, so Google asks for no security review, though it may check your branding before it shows your app's name.
+4. Under **Clients**, choose **Create client**, of type **Web application**, and under **Authorised redirect URIs** add `<HORATIO_PUBLIC_URL>/api/google/callback`, such as `https://horatio.example.org/api/google/callback`. It must match `HORATIO_PUBLIC_URL` exactly, `https` and all. Copy the **Client ID** and the **Client secret**.
+5. Make the key that seals each troupe's connection, on your own computer: `cd backend && uv run python -m horatio.google_drive`, which prints the whole line.
+
+| Setting | Takes |
+|---|---|
+| `HORATIO_GOOGLE_CLIENT_ID` | The OAuth client's ID, ending `.apps.googleusercontent.com`. Needed |
+| `HORATIO_GOOGLE_CLIENT_SECRET` | The OAuth client's secret. Needed |
+| `HORATIO_GOOGLE_TOKEN_KEY` | The key from step 5. Needed |
+
+The client secret and the key are secrets, like the passwords above: keep them in `production.env` only. Each troupe's connection is stored sealed with the key, so a copy of the database alone can't reach anyone's Drive. Make the key once and keep it: a new key stops every troupe's connection until a storyteller connects it again.
+
 ### Putting the settings live
 
-Horatio reads its settings when it starts, so redeploy after changing them: `deploy/deploy.sh --no-build` on the server (see [Updating the server](#updating-the-server)), or restart `./start-local.sh` on your own computer. Then open any troupe's **Setting up › Connectors**: Discord and email no longer say they aren't set up, and the troupe's staff can [add the bot to their server](running-a-troupe.md#adding-the-horatio-bot).
+Horatio reads its settings when it starts, so redeploy after changing them: `deploy/deploy.sh --no-build` on the server (see [Updating the server](#updating-the-server)), or restart `./start-local.sh` on your own computer. Then open any troupe's **Setting up › Connectors**: Discord, email and Google Drive no longer say they aren't set up, and the troupe's staff can [add the bot to their server](running-a-troupe.md#adding-the-horatio-bot).
 
 ## Updating the server
 
