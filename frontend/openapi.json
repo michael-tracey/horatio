@@ -2230,6 +2230,45 @@
         "title": "AssigneeOut",
         "type": "object"
       },
+      "AssigneeProgress": {
+        "description": "The responses with one assignee (#1431). `key` is what the Responses tab filters\nby: a staff member's id, \"any\" for any narrator, or \"none\" for unassigned.",
+        "properties": {
+          "assigned": {
+            "default": 0,
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "unassigned": {
+            "default": 0,
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "written": {
+            "default": 0,
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "AssigneeProgress",
+        "type": "object"
+      },
       "Assignment": {
         "properties": {
           "any_narrator": {
@@ -33574,6 +33613,40 @@
         "title": "KindPoolOut",
         "type": "object"
       },
+      "KindProgress": {
+        "description": "The responses of one kind (#1431): an action kind, \"quest\" or \"custom\", as\n`WorkItemOut.progress_kind` has it.",
+        "properties": {
+          "assigned": {
+            "default": 0,
+            "title": "Assigned",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "unassigned": {
+            "default": 0,
+            "title": "Unassigned",
+            "type": "integer"
+          },
+          "written": {
+            "default": 0,
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "KindProgress",
+        "type": "object"
+      },
       "KnownBondOut": {
         "properties": {
           "level": {
@@ -49029,6 +49102,14 @@
             "title": "Assigned",
             "type": "integer"
           },
+          "assignees": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AssigneeProgress"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
           "by_action_kind": {
             "additionalProperties": {
               "additionalProperties": {
@@ -49048,6 +49129,14 @@
             },
             "title": "By Assignee",
             "type": "object"
+          },
+          "kinds": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/KindProgress"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "participants": {
             "title": "Participants",
@@ -70399,6 +70488,11 @@
                 "type": "null"
               }
             ]
+          },
+          "progress_kind": {
+            "default": "custom",
+            "title": "Progress Kind",
+            "type": "string"
           },
           "quest": {
             "anyOf": [

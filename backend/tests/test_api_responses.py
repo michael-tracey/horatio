@@ -104,6 +104,8 @@ def test_narrators_see_only_their_work_and_never_the_sheet(scene: Scene) -> None
         "npc_played_by",
         "question",
         "action_kind",
+        # What the cycle's progress counts it under by kind (#1431).
+        "progress_kind",
         "answer",
         "structured",
         "influence",
@@ -299,6 +301,46 @@ def test_progress(scene: Scene) -> None:
         "Unassigned": {"written": 0, "total": 2},
     }
     assert progress["by_action_kind"]["general"] == {"written": 1, "total": 2}
+    # By state too, keyed for the Downtime dashboard's links to the work (#1431):
+    # unassigned first, then any narrator, then staff by name.
+    assert progress["assignees"] == [
+        {
+            "key": "none",
+            "name": "Unassigned",
+            "unassigned": 2,
+            "assigned": 0,
+            "written": 0,
+            "total": 2,
+        },
+        {
+            "key": "any",
+            "name": "Any narrator",
+            "unassigned": 0,
+            "assigned": 1,
+            "written": 0,
+            "total": 1,
+        },
+        {
+            "key": troupe.narrator.id,
+            "name": "narrator",
+            "unassigned": 0,
+            "assigned": 0,
+            "written": 1,
+            "total": 1,
+        },
+    ]
+    assert progress["kinds"] == [
+        {"kind": "general", "unassigned": 0, "assigned": 1, "written": 1, "total": 2},
+        {"kind": "influence_elite", "unassigned": 1, "assigned": 0, "written": 0, "total": 1},
+        {"kind": "custom", "unassigned": 1, "assigned": 0, "written": 0, "total": 1},
+    ]
+    # Each response says the kind it is counted under, for the Responses tab to filter by.
+    assert [r["progress_kind"] for r in scene.responses()] == [
+        "general",
+        "general",
+        "influence_elite",
+        "custom",
+    ]
     # The troupe's list of cycles says as much, for every cycle at once.
     [listed] = troupe.assistant.client.get(f"/troupes/{troupe.id}/cycles").json()
     assert (
@@ -313,6 +355,21 @@ def test_progress(scene: Scene) -> None:
         1,
     )
     assert listed["closes_at"] == scene.cycle["closes_at"]
+
+
+def test_progress_of_an_empty_cycle_and_only_for_running_staff(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    troupe = Troupe(client_for, session)
+    cycle = open_cycle(troupe, new_cycle(troupe))
+
+    progress = troupe.assistant.client.get(f"/cycles/{cycle['id']}/progress").json()
+
+    assert (progress["participants"], progress["submitted"], progress["responses"]) == (0, 0, 0)
+    assert (progress["assignees"], progress["kinds"]) == ([], [])
+    # Players and narrators never see how the cycle is going.
+    for who in (troupe.player, troupe.narrator):
+        assert who.client.get(f"/cycles/{cycle['id']}/progress").status_code in (403, 404)
 
 
 def deliveries(scene: Scene) -> list[dict[str, Any]]:

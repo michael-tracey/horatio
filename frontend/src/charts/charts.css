@@ -73,6 +73,18 @@
   opacity: 0.55;
 }
 
+/* A link in a chart, such as a bar's name that opens what it counts. */
+.chart-link:hover text {
+  text-decoration: underline;
+}
+.chart-link:focus {
+  outline: none;
+}
+.chart-link:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
 /* A line chart's crosshair: the hairline at the column pointed at or focused. */
 .chart-crosshair {
   opacity: 0;

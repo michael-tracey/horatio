@@ -48,6 +48,7 @@ from horatio.models import (
     IdentityTest,
     InfluenceEntry,
     Quest,
+    Question,
     QuestScenario,
     RandomTable,
     Response,
@@ -334,6 +335,9 @@ class WorkItemOut(BaseModel):
     npc_played_by: list[str] | None = None
     question: str
     action_kind: str | None
+    # What it is counted under in the cycle's progress by kind (`progress_kind`): its
+    # action kind, "quest" or "custom". The Downtime dashboard links here by it (#1431).
+    progress_kind: str = "custom"
     answer: str
     structured: dict[str, Any]
     # An influence answer's action and specialisation (horatio.influence).
@@ -413,6 +417,31 @@ class Writing(BaseModel):
     body: str
 
 
+class ProgressRow(BaseModel):
+    """Some of a cycle's responses, by where they stand: every one is unassigned,
+    assigned (not yet written) or written, so the three add up to `total`."""
+
+    unassigned: int = 0
+    assigned: int = 0
+    written: int = 0
+    total: int = 0
+
+
+class AssigneeProgress(ProgressRow):
+    """The responses with one assignee (#1431). `key` is what the Responses tab filters
+    by: a staff member's id, "any" for any narrator, or "none" for unassigned."""
+
+    key: str
+    name: str
+
+
+class KindProgress(ProgressRow):
+    """The responses of one kind (#1431): an action kind, "quest" or "custom", as
+    `WorkItemOut.progress_kind` has it."""
+
+    kind: str
+
+
 class Progress(BaseModel):
     participants: int
     submitted: int
@@ -423,6 +452,10 @@ class Progress(BaseModel):
     # Written out of total, per assignee ("any narrator" and "unassigned" included).
     by_assignee: dict[str, dict[str, int]]
     by_action_kind: dict[str, dict[str, int]]
+    # The same, by state and keyed for links to the work (#1431): unassigned first, then
+    # any narrator, then staff by name; kinds in the order the form asks them.
+    assignees: list[AssigneeProgress] = []
+    kinds: list[KindProgress] = []
 
 
 class TableIn(BaseModel):
@@ -754,6 +787,7 @@ def item_out(
         npc_played_by=(played_by if running else []) if item.character.kind == "npc" else None,
         question=item.question.prompt,
         action_kind=item.question.action_kind,
+        progress_kind=progress_kind(item.question),
         answer=item.answer.body,
         structured=item.answer.structured
         if running
@@ -883,6 +917,12 @@ def progress(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Progress:
     return cycle_progress(db, cycle)
 
 
+def progress_kind(question: Question) -> str:
+    """What a response is counted under in the cycle's progress by kind: a Quest action
+    as "quest", any other action as its action kind, a custom question as "custom"."""
+    return "quest" if question.kind == "quest" else question.action_kind or "custom"
+
+
 def cycle_progress(db: DbSession, cycle: DowntimeCycle) -> Progress:
     """How far the cycle has got: submitted, assigned and written."""
     items = responses.work_items(db, cycle)
@@ -892,20 +932,31 @@ def cycle_progress(db: DbSession, cycle: DowntimeCycle) -> Progress:
     }
     by_assignee: dict[str, dict[str, int]] = {}
     by_kind: dict[str, dict[str, int]] = {}
+    assignees: dict[str, AssigneeProgress] = {}
+    kinds: dict[str, KindProgress] = {}
     for item in items:
         r = item.response
-        assignee = (
-            names.get(r.assigned_to_user_id, "?")
+        key, assignee = (
+            (str(r.assigned_to_user_id), names.get(r.assigned_to_user_id, "?"))
             if r.assigned_to_user_id
-            else "Any narrator"
+            else ("any", "Any narrator")
             if r.assigned_to_any_narrator
-            else "Unassigned"
+            else ("none", "Unassigned")
         )
-        kind = "quest" if item.question.kind == "quest" else item.question.action_kind or "custom"
-        for bucket, key in ((by_assignee, assignee), (by_kind, kind)):
-            counts = bucket.setdefault(key, {"written": 0, "total": 0})
+        kind = progress_kind(item.question)
+        for bucket, name in ((by_assignee, assignee), (by_kind, kind)):
+            counts = bucket.setdefault(name, {"written": 0, "total": 0})
             counts["total"] += 1
             counts["written"] += r.status == "written"
+        rows: tuple[ProgressRow, ProgressRow] = (
+            assignees.setdefault(key, AssigneeProgress(key=key, name=assignee)),
+            kinds.setdefault(kind, KindProgress(kind=kind)),
+        )
+        for row in rows:
+            row.total += 1
+            if r.status in ("unassigned", "assigned", "written"):
+                setattr(row, r.status, getattr(row, r.status) + 1)
+    first = {"none": 0, "any": 1}
     participants = list(
         db.scalars(
             select(CycleParticipant).where(
@@ -932,6 +983,10 @@ def cycle_progress(db: DbSession, cycle: DowntimeCycle) -> Progress:
         written=sum(i.response.status == "written" for i in items),
         by_assignee=by_assignee,
         by_action_kind=by_kind,
+        assignees=sorted(
+            assignees.values(), key=lambda a: (first.get(a.key, 2), a.name.casefold(), a.key)
+        ),
+        kinds=list(kinds.values()),
     )
 
 
