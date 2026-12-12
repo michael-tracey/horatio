@@ -51,7 +51,7 @@ export function NameSetting({ troupe }: { troupe: TroupeOut }) {
     >
       <div className="flex flex-col gap-1 text-sm">
         <p>{troupe.name}</p>
-        {troupe.former_names.length > 0 && <p className="text-mist">Formerly {troupe.former_names.join(", ")}.</p>}
+        {(troupe.former_names ?? []).length > 0 && <p className="text-mist">Formerly {troupe.former_names.join(", ")}.</p>}
       </div>
       {/* Only while open, as a closed dialog's title still labels it. */}
       {open && (

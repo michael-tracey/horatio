@@ -1,6 +1,7 @@
 import { dehydrate, hashKey, hydrate, type DehydratedState, type QueryClient } from "@tanstack/react-query";
 import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, PlayView, SceneOut } from "../api/types";
+import { BUILD } from "../build";
 import { catalogueKey, fetchCatalogue } from "../catalogue";
 import { rulesTroupe } from "../pages/character/rules";
 import { fetchThrowImages, THROW_IMAGES } from "../pages/play/chosenThrows";
@@ -40,6 +41,8 @@ export type Kept = {
   characters: { id: string; name: string }[];
   troupes: string[];
   queries: Queries;
+  /** The build of the app that kept it (#1443); none before builds were stamped. */
+  build?: string;
   /** Roughly how much space it takes. */
   bytes: number;
 };
@@ -125,6 +128,13 @@ async function stopWriting(): Promise<void> {
  * moment ago, before a change on another device or one made just before closing, the
  * person's settings would otherwise stand for a minute (#528).
  */
+/** The answers a record holds, if this build of the app kept them (#1443). One kept by
+ * another build may lack a field added since (a troupe's `former_names`), and a page
+ * reading it would break before the fresh answer came: those are asked for afresh. */
+function keptQueries(record: { build?: string; queries: Queries } | null | undefined): Queries {
+  return record && record.build === BUILD ? record.queries : [];
+}
+
 function askAfresh(queries: Queries): Queries {
   return queries.map((q) => ({ ...q, state: { ...q.state, isInvalidated: true } }));
 }
@@ -137,11 +147,11 @@ export async function restore(client: QueryClient, shelf: Shelf = indexedShelf, 
   if (!kept) return null;
   // Kept answers stay in memory while the app is open, whether a screen shows them or not.
   const options = { defaultOptions: { queries: { gcTime: Infinity } } };
-  hydrate(client, { queries: askAfresh(kept.queries), mutations: [] }, options);
+  hydrate(client, { queries: askAfresh(keptQueries(kept)), mutations: [] }, options);
   for (const troupeId of keptTroupes(who, storage)) {
     const scenes = await shelf.get<KeptScenes>(scenesKey(who, troupeId));
     if (!scenes) continue;
-    hydrate(client, { queries: askAfresh(scenes.queries), mutations: [] }, options);
+    hydrate(client, { queries: askAfresh(keptQueries(scenes)), mutations: [] }, options);
     sceneSummaries.set(troupeId, summariseScenes(scenes));
   }
   restored = who;
@@ -193,7 +203,7 @@ export async function save(client: QueryClient, userId: string, shelf: Shelf = i
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsQuery(q.queryKey, mine) }).queries;
   const queries = new Map<string, Queries[number]>();
   const gone = new Set(refreshed?.gone.map((key) => hashKey(key)));
-  for (const q of before?.queries ?? []) if (keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash)) queries.set(q.queryHash, q);
+  for (const q of keptQueries(before)) if (keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash)) queries.set(q.queryHash, q);
   for (const q of now) queries.set(q.queryHash, { ...q, promise: undefined });
   const kept: Omit<Kept, "bytes"> = {
     savedAt: Date.now(),
@@ -203,6 +213,7 @@ export async function save(client: QueryClient, userId: string, shelf: Shelf = i
     characters: list ? keptCharacters(list, userId).map((c) => ({ id: c.id, name: c.name })) : (before?.characters ?? []),
     troupes: [...mine.troupes],
     queries: [...queries.values()],
+    build: BUILD,
   };
   const record: Kept = { ...kept, bytes: new Blob([JSON.stringify(kept)]).size };
   if (!(await keep(client, userId, begun, shelf, recordKey(userId), record))) return null;
@@ -319,6 +330,8 @@ export type KeptScenes = {
   npcs: number;
   pcs: number;
   queries: Queries;
+  /** The build of the app that kept it (#1443). */
+  build?: string;
   bytes: number;
 };
 
@@ -364,7 +377,7 @@ export async function saveScenes(client: QueryClient, userId: string, troupeId: 
   const kept = setOf({ troupeId, sceneIds, cards });
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsSceneQuery(q.queryKey, kept) }).queries;
   const queries = new Map<string, Queries[number]>();
-  for (const q of before?.queries ?? []) if (keepsSceneQuery(q.queryKey, kept)) queries.set(q.queryHash, q);
+  for (const q of keptQueries(before)) if (keepsSceneQuery(q.queryKey, kept)) queries.set(q.queryHash, q);
   for (const q of now) queries.set(q.queryHash, { ...q, promise: undefined });
   const plays = [...queries.values()].filter((q) => q.queryKey[0] === "play").map((q) => q.state.data as PlayView | undefined);
   const record: Omit<KeptScenes, "bytes"> = {
@@ -377,6 +390,7 @@ export async function saveScenes(client: QueryClient, userId: string, troupeId: 
     npcs: plays.filter((p) => p?.kind === "npc").length,
     pcs: plays.filter((p) => p?.kind === "pc").length,
     queries: [...queries.values()],
+    build: BUILD,
   };
   const full: KeptScenes = { ...record, bytes: new Blob([JSON.stringify(record)]).size };
   if (!(await keep(client, userId, begun, shelf, scenesKey(userId, troupeId), full))) return null;
