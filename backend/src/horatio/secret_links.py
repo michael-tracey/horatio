@@ -4,8 +4,8 @@ A password reset, an email change, an NPC's claim, an unsubscribe, a calendar an
 check-in link each carry a bearer credential in their path: whoever has the address
 can use it. So the access logs write REDACTED in the secret's place: the app's own
 (uvicorn's, which production sends to Cloud Logging) through `RedactSecrets`, and
-nginx's through the same patterns in deploy/nginx-horatio.conf.j2. Discord's callback
-carries its one-time code and state in the query, so its query goes too.
+nginx's through the same patterns in deploy/nginx-horatio.conf.j2. Discord's and
+Google's callbacks carry a one-time code and state in the query, so their query goes too.
 
 A new link with a secret in it goes in PATTERNS and in nginx's map;
 tests/test_secret_links.py fails until it is in both.
@@ -28,7 +28,7 @@ PATTERNS = [
         rf"\1{REDACTED}\2",
     ),
     (re.compile(r"^(/api/calendar/)[^/?]+(\.ics)"), rf"\1{REDACTED}\2"),
-    (re.compile(r"^(/api/discord/callback)\?"), rf"\1?{REDACTED}"),
+    (re.compile(r"^(/api/(?:discord|google)/callback)\?"), rf"\1?{REDACTED}"),
 ]
 
 

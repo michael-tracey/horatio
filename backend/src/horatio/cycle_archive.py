@@ -11,8 +11,8 @@ those out; then the archive says how many it left out, overall and for each char
 so nothing is dropped without a word.
 
 It goes out as Markdown (`markdown`), as a page the browser prints or saves as a PDF
-(the frontend's print view, from the same `Archive`), and as a Google Doc
-(horatio.drive_export). Making it reads the cycle and changes nothing.
+(the frontend's print view, from the same `Archive`), and as a Google Doc made from
+`html` (horatio.drive_export). Making it reads the cycle and changes nothing.
 
 Answers and responses are plain text, written in a textarea: in Markdown every
 character that would change how it reads is escaped (`escape`), and each line break
@@ -24,6 +24,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from html import escape as escape_html
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -266,3 +267,60 @@ def markdown(archive: Archive, zone: ZoneInfo) -> str:
                 out.append("**Response**")
                 out.append(text_block(action.response) or "*Written, with no words.*")
     return "\n\n".join(out) + "\n"
+
+
+# --- HTML, for a Google Doc ------------------------------------------------------------------
+
+
+def html_block(text: str, empty: str) -> str:
+    """Plain text as HTML paragraphs, each line break kept; `empty` in italics if none."""
+    paragraphs = [p for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()) if p.strip()]
+    if not paragraphs:
+        return f"<p><i>{escape_html(empty)}</i></p>"
+    return "".join(
+        "<p>" + "<br>".join(escape_html(line.strip()) for line in p.split("\n")) + "</p>"
+        for p in paragraphs
+    )
+
+
+def html(archive: Archive, zone: ZoneInfo) -> str:
+    """The archive as a page Google Drive turns into a Google Doc: headings, lists and
+    paragraphs only, which Docs keeps."""
+    title = f"{archive.troupe}: {archive.cycle}"
+    out = [
+        '<!DOCTYPE html><html><head><meta charset="utf-8">',
+        f"<title>{escape_html(title)}</title></head><body>",
+        f"<h1>{escape_html(title)}</h1>",
+        f"<p>Downtime cycle archive, exported {day_text(archive.exported_at, zone)}.</p>",
+        "<ul>",
+        f"<li><b>Status:</b> {escape_html(STATUS_NAMES.get(archive.status, archive.status))}</li>",
+        *(f"<li><b>{what}:</b> {day}</li>" for what, day in dates(archive, zone)),
+        f"<li><b>Summary:</b> {summary(archive)}</li>",
+        "</ul>",
+    ]
+    if archive.left_out:
+        out.append(f"<p><b>{left_out_text(archive.left_out)}</b></p>")
+    for character in archive.characters:
+        out.append("<hr>")
+        out.append(f"<h2>{escape_html(character.name)}{' (NPC)' if character.npc else ''}</h2>")
+        if character.late:
+            out.append("<p><i>Submitted late.</i></p>")
+        if (note := character_note(character)) is not None:
+            out.append(f"<p><i>{note}</i></p>")
+        for n, action in enumerate(character.actions, start=1):
+            heading = escape_html(action.question)
+            if action.label and action.label != action.question:
+                heading += f" · {escape_html(action.label)}"
+            out.append(f"<h3>{n}. {heading}</h3>")
+            out.append("<p><b>Action</b></p>")
+            out.append(html_block(action.answer, "Nothing written."))
+            if action.response is None:
+                out.append(
+                    f'<p><b><span style="background-color:#fde68a">{WAITING.upper()}</span></b>'
+                    " <i>Not answered yet.</i></p>"
+                )
+            else:
+                out.append("<p><b>Response</b></p>")
+                out.append(html_block(action.response, "Written, with no words."))
+    out.append("</body></html>")
+    return "\n".join(out)

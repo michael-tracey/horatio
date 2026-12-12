@@ -62,6 +62,23 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      the OAuth2 redirect to register (`<HORATIO_PUBLIC_URL>/api/discord/callback`).
      The custodian manual has the same steps: [Setting up Discord and
      email](../docs/manual/custodian.md#setting-up-discord-and-email).
+   - **Optional, Google Drive** (#1430, troupes saving each downtime cycle's archive
+     as a Google Doc): `HORATIO_GOOGLE_CLIENT_ID`, `HORATIO_GOOGLE_CLIENT_SECRET` and
+     `HORATIO_GOOGLE_TOKEN_KEY`; it stays off until all three are set. In Google
+     Cloud (the sample and [Setting up Google
+     Drive](../docs/manual/custodian.md#setting-up-google-drive) have the steps):
+     enable the **Google Drive API**; on the OAuth consent screen (Google Auth
+     Platform) make the app **External** and **publish it to production** (in
+     Testing, connections stop after 7 days), and add only the
+     `https://www.googleapis.com/auth/drive.file` scope; then make a **Web
+     application** OAuth client with the authorised redirect URI
+     `<HORATIO_PUBLIC_URL>/api/google/callback` (here
+     `https://horatio.lotslarp.org/api/google/callback`). Make the token key with
+     `cd backend && uv run python -m horatio.google_drive` and paste the line it
+     prints; keep it, as a new one disconnects every troupe. Like every
+     `HORATIO_*` setting, the three go only in `production.env`: the playbook
+     copies them into the container's `app.env`, and Cloud Build, which only builds
+     the image, needs nothing new.
    - `HORATIO_PUBLIC_URL` must name the same host as `domain` in `playbook.yml`.
 
 ## Deploying

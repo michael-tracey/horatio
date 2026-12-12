@@ -67,6 +67,7 @@ from horatio.models.downtimes import (
 from horatio.models.email_changes import EmailChange
 from horatio.models.equipment import EquipmentEvent, EquipmentItem, ResponseItem
 from horatio.models.game_requests import GameRequest
+from horatio.models.google_drive import CycleDriveDoc, TroupeDrive
 from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
@@ -298,6 +299,8 @@ __all__ = [
     "GameRsvp",
     "GameAttendance",
     "GameRequest",
+    "CycleDriveDoc",
+    "TroupeDrive",
     "GameXpAward",
     "CalendarFeed",
     "Scene",
