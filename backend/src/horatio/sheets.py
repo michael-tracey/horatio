@@ -949,7 +949,10 @@ def refusals(
     # A merit that opens a power past a check (Hard as Steel) sets the check aside for it.
     opens = bool(openers(rule_set, sheet))
     for category, name in rule_set.traits:
-        if category != category_key or (name in held and at is None):
+        # One held is not tried again, unless it may be taken again for another
+        # particular (Thaumaturgic Expertise for another path, issue #1434).
+        repeats = bool(rule_set.trait_properties(category, name).get("repeatable"))
+        if category != category_key or (name in held and at is None and not repeats):
             continue
         refused_here = house_refusal(rules, category, name, staff=staff)
         if refused_here is not None:

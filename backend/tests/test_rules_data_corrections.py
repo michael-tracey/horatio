@@ -73,6 +73,9 @@ def test_necromantic_prowess_is_a_nagaraja_merit_bought_for_one_path() -> None:
         "type": "Clan",
         "requirement": "Nagaraja",
         "requires_specialization": True,
+        "repeatable": True,
+        "detail_asks": "Which path of Necromancy?",
+        "detail_example": "Necromancy: Mortis Path",
     }
     prowess = t("merits", "Necromantic Prowess", 1, "Necromancy: Mortis Path")
 
@@ -108,12 +111,16 @@ def test_the_specialisation_flag_is_its_own_property() -> None:
         "Keeper of a Sacred Text",
         "Made",
         "Nagaraja: Offal Appetite",
+        "Necromantic Expertise",
+        "Necromantic Insight",
         "Necromantic Prowess",
         "Necromantic Training",
         "Pied Piper",
         "Power Object",
         "Prey Exclusion",
+        "Skill Aptitude",
         "Spellslinger",
+        "Thaumaturgic Expertise",
         "Thaumaturgic Training",
         "The Friendly Folk",
         "To the Manor Born",

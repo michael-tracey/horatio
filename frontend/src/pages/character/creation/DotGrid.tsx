@@ -5,9 +5,9 @@ import { HouseMark, HouseSummary } from "../../../components/HouseMark";
 import type { TraitOut } from "../../../api/types";
 import { Badge, Input, Select } from "../../../components/ui";
 import { applyFilter, filterChoices } from "../traitFilter";
-import { detailAsked, detailNeed } from "../fields";
+import { detailAsked, detailNeed, isRepeatable, onceOnly } from "../fields";
 import { ChoiceSelect } from "../ChoiceSelect";
-import { canTapDots, clear, fieldProblems, keysOf, traitOf, nextCopy, pastBudgetText, pointsText, spent, tapDots, togglePoints, type Picks } from "./logic";
+import { addCopy, canTapDots, clear, fieldProblems, keysOf, traitOf, nextCopy, pastBudgetText, pointsText, spent, tapDots, togglePoints, type Picks } from "./logic";
 import { HouseWording } from "../../../components/TroupeChange";
 import { bookSummary } from "../../../houseWording";
 import { AboutButton, AboutTrait, hasAbout } from "../../../components/AboutTrait";
@@ -323,14 +323,16 @@ export function PointsList({
 }) {
   const filterable = traits.some((t) => t.kind || t.requirement);
   const [filter, setFilter] = useState("can");
+  // Ticked, under its own name or as another copy of it ("Thaumaturgic Expertise #2").
+  const picked = (name: string) => keysOf(picks, name).length > 0;
   // Picks stay listed whatever the filter, so they can be unticked.
   const filtered = filterable ? applyFilter(traits, filter, barred ?? unavailable) : traits;
-  const listed = filtered.concat(traits.filter((t) => t.name in picks && !filtered.includes(t)));
+  const listed = filtered.concat(traits.filter((t) => picked(t.name) && !filtered.includes(t)));
   const { query, setQuery, shown } = useFiltered(listed, picks);
   const named = useClanName();
   const used = spent(picks) + givenPoints;
   // Every one is listed, picks first: the filter, quick picks and search narrow it (#310).
-  const visible = query.trim() ? shown : shown.filter((t) => t.name in picks).concat(shown.filter((t) => !(t.name in picks)));
+  const visible = query.trim() ? shown : shown.filter((t) => picked(t.name)).concat(shown.filter((t) => !picked(t.name)));
 
   return (
     <section aria-label={title} className="flex flex-col gap-3">
@@ -367,9 +369,19 @@ export function PointsList({
       <ul className="flex flex-col gap-1">
         {visible.map((t) => {
           const points = t.fixed_rating ?? 1;
-          const chosen = t.name in picks;
+          const copies = keysOf(picks, t.name);
+          const chosen = copies.length > 0;
           const barred = chosen ? undefined : unavailable[t.name];
           const affordable = chosen || ((pastBudget || used + points <= budget) && !barred);
+          // One taken more than once, each copy for another path or skill (#1434).
+          const again = chosen && isRepeatable(t) && !!onDetail && (pastBudget || used + points <= budget);
+          const taken = (key: string) =>
+            copies
+              .filter((k) => k !== key)
+              .map((k) => (details[k] ?? "").trim())
+              .filter(Boolean);
+          const twice = (key: string, n: number) => !!(details[key] ?? "").trim() && copies.slice(0, n).some((k) => (details[k] ?? "").trim() === (details[key] ?? "").trim());
+          const once = chosen ? onceOnly(t) : null;
           return (
             <li key={t.name}>
               <label className={`flex items-start gap-2 rounded px-2 py-1.5 text-sm ${chosen ? "bg-ash/60" : "hover:bg-ash/40"} ${affordable ? "" : "opacity-40"}`}>
@@ -386,44 +398,75 @@ export function PointsList({
                   {t.house && <HouseMark label={t.house.label} />}
                   {barred && <span className="mt-0.5 block text-xs text-blood-bright">{named(barred)}</span>}
                   {barred && why?.(t.name) && <span className="mt-0.5 block text-xs text-mist">{why(t.name)}</span>}
-                  {chosen && t.choices && onDetail && (
-                    <span className="mt-1 block">
-                      <ChoiceSelect
-                        label={`${named(t.name)}: which?`}
-                        placeholder="Which?"
-                        className="h-8 py-0"
-                        choices={t.choices}
-                        fields={fields}
-                        value={details[t.name] ?? ""}
-                        onChange={(detail) => onDetail(t.name, detail)}
-                      />
-                    </span>
-                  )}
+                  {/* Each copy of one taken more than once names its own (#1434). */}
+                  {chosen &&
+                    t.choices &&
+                    onDetail &&
+                    copies.map((key, n) => (
+                      <span key={key} className="mt-1 flex flex-wrap items-center gap-2">
+                        <ChoiceSelect
+                          label={n === 0 ? `${named(t.name)}: which?` : `${named(t.name)} ${n + 1}: which?`}
+                          placeholder="Which?"
+                          className="h-8 py-0"
+                          choices={t.choices!}
+                          fields={fields}
+                          value={details[key] ?? ""}
+                          onChange={(detail) => onDetail(key, detail)}
+                          taken={taken(key)}
+                        />
+                        {n > 0 && <TakeBack name={named(t.name)} n={n + 1} onClick={() => onChange(clear(picks, key))} />}
+                      </span>
+                    ))}
                   {/* One whose effect turns on a particular names it as it is ticked: whom Intolerance is of.
                       One that asks without needing it (Infernal Power's gift) may (#1412). */}
-                  {chosen && !t.choices && t.detail_asks && onDetail && (
-                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mist">
-                      {t.detail_asks}
-                      <Input
-                        aria-label={`${named(t.name)}: ${t.detail_asks ?? "detail"}`}
-                        placeholder={(detailNeed(t) ?? detailAsked(t))?.placeholder}
-                        value={details[t.name] ?? ""}
-                        onChange={(e) => onDetail(t.name, e.target.value)}
-                        className="h-8 w-48 py-0"
-                      />
-                    </span>
-                  )}
+                  {chosen &&
+                    !t.choices &&
+                    t.detail_asks &&
+                    onDetail &&
+                    copies.map((key, n) => (
+                      <span key={key} className="mt-1 flex flex-wrap items-center gap-2 text-xs text-mist">
+                        {t.detail_asks}
+                        <Input
+                          aria-label={n === 0 ? `${named(t.name)}: ${t.detail_asks ?? "detail"}` : `${named(t.name)} ${n + 1}: ${t.detail_asks ?? "detail"}`}
+                          placeholder={(detailNeed(t) ?? detailAsked(t))?.placeholder}
+                          value={details[key] ?? ""}
+                          onChange={(e) => onDetail(key, e.target.value)}
+                          className="h-8 w-48 py-0"
+                        />
+                        {n > 0 && <TakeBack name={named(t.name)} n={n + 1} onClick={() => onChange(clear(picks, key))} />}
+                        {twice(key, n) && <span className="text-blood-bright">Picked already for that; give this one another.</span>}
+                      </span>
+                    ))}
+                  {once && <span className="mt-0.5 block text-xs text-mist">{once}</span>}
                   {bookSummary(t.description, t.changed) && <span className="mt-0.5 block text-xs text-mist">{named(t.description)}</span>}
                   <HouseWording change={t.changed} className="mt-1 text-xs" />
                   <HouseSummary summary={t.house?.summary} />
                 </span>
               </label>
+              {again && (
+                <button
+                  type="button"
+                  className="ml-8 text-xs text-mist underline hover:text-parchment pointer-coarse:min-h-10"
+                  onClick={() => onChange(addCopy(picks, pastBudget ? Infinity : budget - givenPoints, t.name, points))}
+                >
+                  Take {named(t.name)} again ({points})
+                </button>
+              )}
               {chosen && under?.(t.name)}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** Takes back one more copy of a merit or flaw picked again. */
+function TakeBack({ name, n, onClick }: { name: string; n: number; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={`Take back ${name} ${n}`} className="text-xs text-mist underline hover:text-parchment" onClick={onClick}>
+      Take back
+    </button>
   );
 }
 
