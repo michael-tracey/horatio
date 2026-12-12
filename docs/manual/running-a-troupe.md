@@ -1411,6 +1411,16 @@ Results always appear in Horatio, and on each connector the troupe has on. Equip
 
 Once results are out, choose **Mark complete** on the Overview. Horatio says first what is unwritten or undelivered, and which [projects](#projects) start over. Completing the cycle counts its actions toward projects. You can still deliver from a complete cycle; those are the last results.
 
+### Exporting a cycle
+
+Once a cycle has opened, its Overview has an **Export** card, for storytellers and assistant storytellers: the whole cycle as you answered it, to keep, to share with your staff, or to give another tool as context. It names the troupe and the cycle, its dates and status, the day you exported it, and a summary (participants, actions, written and waiting), then each character taking part with every action and question they submitted and the response to it.
+
+- **Download Markdown** saves it as a Markdown file.
+- **Print or save as PDF** opens it as a page to print. Your browser's print dialog saves it as a PDF: choose **Save as PDF** as the printer. Tick **Each character on a new page** there if you want one.
+- **Include unanswered actions** is ticked to begin with: an action with no response yet shows as **Waiting**. Untick it to leave those out; the export then says at the top how many it left out, and under each character how many of theirs.
+
+Exporting changes nothing in the cycle. A download goes in the troupe's log.
+
 ### Player Nominations
 
 > **If your troupe uses this:** switch on **Player Nominations** in the [Features list](#features) of Setting up › Settings.

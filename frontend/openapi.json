@@ -1702,6 +1702,82 @@
         "title": "ApprovalQuestOut",
         "type": "object"
       },
+      "ArchiveActionOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "question",
+          "label",
+          "answer",
+          "response"
+        ],
+        "title": "ArchiveActionOut",
+        "type": "object"
+      },
+      "ArchiveCharacterOut": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveActionOut"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "boolean"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "npc",
+          "submitted",
+          "late",
+          "actions",
+          "left_out"
+        ],
+        "title": "ArchiveCharacterOut",
+        "type": "object"
+      },
       "ArchiveIn": {
         "properties": {
           "archived": {
@@ -13248,6 +13324,26 @@
         "title": "ChangeEquipmentIn",
         "type": "object"
       },
+      "ChangeKind": {
+        "description": "A kind of change the timeline can be narrowed to.",
+        "enum": [
+          "xp",
+          "sheet",
+          "approvals",
+          "equipment",
+          "status",
+          "influence",
+          "boons",
+          "bonds",
+          "backstory",
+          "troupes",
+          "downtimes",
+          "games",
+          "other"
+        ],
+        "title": "ChangeKind",
+        "type": "string"
+      },
       "ChannelIn": {
         "properties": {
           "channel": {
@@ -18739,6 +18835,111 @@
           "resource"
         ],
         "title": "CustomKind",
+        "type": "object"
+      },
+      "CycleArchiveOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "string"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "grace_ends_at": {
+            "format": "date-time",
+            "title": "Grace Ends At",
+            "type": "string"
+          },
+          "include_unanswered": {
+            "title": "Include Unanswered",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "troupe": {
+            "title": "Troupe",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "troupe",
+          "cycle",
+          "status",
+          "opened_at",
+          "closes_at",
+          "grace_ends_at",
+          "closed_at",
+          "exported_at",
+          "include_unanswered",
+          "participants",
+          "actions",
+          "written",
+          "waiting",
+          "left_out",
+          "characters"
+        ],
+        "title": "CycleArchiveOut",
         "type": "object"
       },
       "CycleChanges": {
@@ -64705,6 +64906,293 @@
         "title": "ThrowSetOut",
         "type": "object"
       },
+      "Timeline": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineGame"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next"
+          }
+        },
+        "required": [
+          "entries",
+          "kinds",
+          "games",
+          "created_at",
+          "next"
+        ],
+        "title": "Timeline",
+        "type": "object"
+      },
+      "TimelineChange": {
+        "description": "A trait's rating or name, or an XP figure, before and after.",
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "xp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xp"
+          }
+        },
+        "required": [
+          "name",
+          "before",
+          "after",
+          "xp"
+        ],
+        "title": "TimelineChange",
+        "type": "object"
+      },
+      "TimelineEntry": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelineChange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "character_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Name"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "game_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "player_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Name"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action",
+          "message",
+          "actor_id",
+          "actor_name",
+          "character_id",
+          "character_name",
+          "player_id",
+          "player_name",
+          "data",
+          "game_id",
+          "change"
+        ],
+        "title": "TimelineEntry",
+        "type": "object"
+      },
+      "TimelineGame": {
+        "properties": {
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "starts_at",
+          "ends_at",
+          "venue"
+        ],
+        "title": "TimelineGame",
+        "type": "object"
+      },
+      "TimelineKind": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "TimelineKind",
+        "type": "object"
+      },
       "TitleChange": {
         "properties": {
           "sect": {
@@ -82838,7 +83326,7 @@
     },
     "/api/characters/{character_id}/log": {
       "get": {
-        "description": "Everything that happened to the character, newest first. Its player sees it\nall but its copy as an NPC (horatio.npc_copies); a troupe's staff see the sheet's\nown history and what happened in their troupe, not in the character's other\ntroupes.",
+        "description": "Everything that happened to the character, newest first: as `visible_events`\nsays who sees which of it.",
         "operationId": "character_log_api_characters__character_id__log_get",
         "parameters": [
           {
@@ -88281,6 +88769,129 @@
         ]
       }
     },
+    "/api/characters/{character_id}/timeline": {
+      "get": {
+        "description": "The character's log, as `visible_events` shows it, back to its creation a page\nat a time, each change with the game it came after. `kind` narrows it to kinds\nof change (horatio.timeline.KINDS), any of them. `game` starts it at a game the\ncharacter went to, and `until` at a time: where a jump goes. `before` is the\n`next` of the page before.",
+        "operationId": "character_timeline_api_characters__character_id__timeline_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/ChangeKind"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "game",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Game"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Timeline"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Character Timeline",
+        "tags": [
+          "log"
+        ]
+      }
+    },
     "/api/characters/{character_id}/titles": {
       "get": {
         "description": "The titles the character holds in its home troupe, the active one, and those\nit can choose.",
@@ -90481,6 +91092,114 @@
         "summary": "Aimed Unlinked",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/archive": {
+      "get": {
+        "description": "The cycle as staff answered it, for its print view: each participating\ncharacter's submitted actions and questions with their responses, those still\nwaiting marked as such (`response` empty), or left out and counted when\n`include_unanswered` is false.",
+        "operationId": "read_archive_api_cycles__cycle_id__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_unanswered",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Unanswered",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleArchiveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Archive",
+        "tags": [
+          "downtimes"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/archive/markdown": {
+      "get": {
+        "description": "The cycle's archive as a Markdown file, its dates on the clock of the person\ndownloading it. The download goes in the troupe's log.",
+        "operationId": "download_archive_api_cycles__cycle_id__archive_markdown_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_unanswered",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Unanswered",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Archive",
+        "tags": [
+          "downtimes"
         ]
       }
     },

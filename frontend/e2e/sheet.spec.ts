@@ -1179,6 +1179,81 @@ test("a player says who each Retainer bought is, each under its own row, and a s
   await expect(p.getByRole("article", { name: "Retainer: Marta, the driver" }).getByRole("button", { name: "Spend Marta, the driver: health" })).toBeEnabled();
 });
 
+test("a character's log goes back to its creation, under the games it went to, narrowed to kinds of change, with a trait's before and after (#1358)", async ({ browser }) => {
+  const custodian = await person(browser, "timeline-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "timeline-lead");
+  const player = await person(browser, "timeline-player");
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Long Vigil ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const id = await builtVampire(player.page, "Perpetua", "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Fame", 3], ["Haven", 2], ["Generation", 1]], disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]] });
+  const asked = await send(player.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupe.id });
+  await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  // Two games she is checked in at, by hand: what came after each sits under it.
+  const game = async (hoursAhead: number) => {
+    const start = new Date(Date.now() + hoursAhead * 60 * 60_000);
+    const made = await send(lead.page, "POST", `/api/troupes/${troupe.id}/games`, { starts_at: start.toISOString(), ends_at: new Date(start.getTime() + 4 * 60 * 60_000).toISOString() });
+    await send(lead.page, "POST", `/api/troupes/${troupe.id}/games/${made.id}/attendance`, { character_id: id });
+    return made.id as string;
+  };
+  const first = await game(2);
+  await send(player.page, "PUT", `/api/characters/${id}/traits`, { category: "skills", name: "Investigation", rating: 2 });
+  await game(3);
+  // A long history since: more than a page of it.
+  for (let i = 0; i < 52; i++) {
+    await send(player.page, "PUT", `/api/characters/${id}/pronouns`, { pronouns: "she/her" });
+    await send(player.page, "PUT", `/api/characters/${id}/pronouns`, { pronouns: "they/them" });
+  }
+
+  const p = player.page;
+  await p.goto(`/characters/${id}/log`);
+  const groups = p.getByRole("region", { name: /^(Game on |Before its first game)/ });
+  const before = p.getByRole("region", { name: "Before its first game" });
+  // The newest page is all since the second game; the rest is a Show older away.
+  await expect(groups).toHaveCount(1);
+  await expect(groups.first()).toHaveAccessibleName(new RegExp(`^Game on .* · Long Vigil ${run}$`));
+  await expect(p.getByText("Perpetua's pronouns: she/her.", { exact: false }).first()).toBeVisible();
+  await p.getByRole("button", { name: "Show older" }).click();
+  await expect(groups).toHaveCount(3);
+  await expect(groups.last()).toHaveAccessibleName("Before its first game");
+  await expect(p.getByRole("button", { name: "Show older" })).toHaveCount(0);
+  // The purchase, under the first game, with Investigation's dots before and after.
+  const firstGame = groups.nth(1);
+  await expect(firstGame.getByText("raised Perpetua's Investigation from 1 to 2 (2 XP).", { exact: false })).toBeVisible();
+  await expect(firstGame.getByText("Investigation 1 → 2 · 2 XP", { exact: true })).toBeVisible();
+  await expect(before.getByText("finished creating Perpetua.", { exact: false })).toBeVisible();
+  await p.screenshot(shots("character-timeline"));
+
+  // Narrowed to XP and Troupes: the pronouns go, the purchase and the move stay, and
+  // the address keeps it, so a reload shows the same.
+  const kinds = p.getByRole("group", { name: "Kinds of change" });
+  await kinds.getByRole("button", { name: "XP", exact: true }).click();
+  await kinds.getByRole("button", { name: "Troupes", exact: true }).click();
+  await expect(kinds.getByRole("button", { name: "Everything" })).toHaveAttribute("aria-pressed", "false");
+  expect(new URL(p.url()).searchParams.getAll("kind")).toEqual(["xp", "troupes"]);
+  await p.reload();
+  await expect(kinds.getByRole("button", { name: "Troupes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByText("Investigation 1 → 2 · 2 XP", { exact: true })).toBeVisible();
+  await expect(p.getByText("Perpetua's pronouns", { exact: false })).toHaveCount(0);
+  await kinds.getByRole("button", { name: "Everything" }).click();
+  expect(new URL(p.url()).searchParams.getAll("kind")).toEqual([]);
+
+  // A jump to the first game starts at it: its heading first.
+  await p.getByLabel("Jump to").selectOption({ value: `game:${first}` });
+  expect(new URL(p.url()).searchParams.get("game")).toBe(first);
+  await expect(groups).toHaveCount(2);
+  await expect(groups.first().getByText("Investigation 1 → 2 · 2 XP", { exact: true })).toBeVisible();
+  await expect(groups.last()).toHaveAccessibleName("Before its first game");
+  await p.getByLabel("Jump to").selectOption({ label: "The newest" });
+  await expect(p.getByRole("button", { name: "Show older" })).toBeVisible();
+});
+
 test("a player gives an animal Retainer benefits up to its dots, and sees them on its card (#1383)", async ({ browser }) => {
   const owner = await person(browser, "ret-animal");
   const p = owner.page;

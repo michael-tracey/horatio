@@ -3738,10 +3738,8 @@ export interface paths {
         };
         /**
          * Character Log
-         * @description Everything that happened to the character, newest first. Its player sees it
-         *     all but its copy as an NPC (horatio.npc_copies); a troupe's staff see the sheet's
-         *     own history and what happened in their troupe, not in the character's other
-         *     troupes.
+         * @description Everything that happened to the character, newest first: as `visible_events`
+         *     says who sees which of it.
          */
         get: operations["character_log_api_characters__character_id__log_get"];
         put?: never;
@@ -5576,6 +5574,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Character Timeline
+         * @description The character's log, as `visible_events` shows it, back to its creation a page
+         *     at a time, each change with the game it came after. `kind` narrows it to kinds
+         *     of change (horatio.timeline.KINDS), any of them. `game` starts it at a game the
+         *     character went to, and `until` at a time: where a jump goes. `before` is the
+         *     `next` of the page before.
+         */
+        get: operations["character_timeline_api_characters__character_id__timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/titles": {
         parameters: {
             query?: never;
@@ -6313,6 +6335,50 @@ export interface paths {
          *     linked to a character yet.
          */
         get: operations["aimed_unlinked_api_cycles__cycle_id__aimed_unlinked_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cycles/{cycle_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Archive
+         * @description The cycle as staff answered it, for its print view: each participating
+         *     character's submitted actions and questions with their responses, those still
+         *     waiting marked as such (`response` empty), or left out and counted when
+         *     `include_unanswered` is false.
+         */
+        get: operations["read_archive_api_cycles__cycle_id__archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cycles/{cycle_id}/archive/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Archive
+         * @description The cycle's archive as a Markdown file, its dates on the clock of the person
+         *     downloading it. The download goes in the troupe's log.
+         */
+        get: operations["download_archive_api_cycles__cycle_id__archive_markdown_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17310,6 +17376,32 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** ArchiveActionOut */
+        ArchiveActionOut: {
+            /** Answer */
+            answer: string;
+            /** Label */
+            label: string;
+            /** Question */
+            question: string;
+            /** Response */
+            response: string | null;
+        };
+        /** ArchiveCharacterOut */
+        ArchiveCharacterOut: {
+            /** Actions */
+            actions: components["schemas"]["ArchiveActionOut"][];
+            /** Late */
+            late: boolean;
+            /** Left Out */
+            left_out: number;
+            /** Name */
+            name: string;
+            /** Npc */
+            npc: boolean;
+            /** Submitted */
+            submitted: boolean;
+        };
         /** ArchiveIn */
         ArchiveIn: {
             /** Archived */
@@ -21770,6 +21862,12 @@ export interface components {
             /** Uses */
             uses?: number | null;
         };
+        /**
+         * ChangeKind
+         * @description A kind of change the timeline can be narrowed to.
+         * @enum {string}
+         */
+        ChangeKind: "xp" | "sheet" | "approvals" | "equipment" | "status" | "influence" | "boons" | "bonds" | "backstory" | "troupes" | "downtimes" | "games" | "other";
         /** ChannelIn */
         ChannelIn: {
             /** Channel */
@@ -23759,6 +23857,48 @@ export interface components {
              */
             nature: "mortal" | "supernatural";
             resource: components["schemas"]["ResourceIn"];
+        };
+        /** CycleArchiveOut */
+        CycleArchiveOut: {
+            /** Actions */
+            actions: number;
+            /** Characters */
+            characters: components["schemas"]["ArchiveCharacterOut"][];
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /** Cycle */
+            cycle: string;
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /**
+             * Grace Ends At
+             * Format: date-time
+             */
+            grace_ends_at: string;
+            /** Include Unanswered */
+            include_unanswered: boolean;
+            /** Left Out */
+            left_out: number;
+            /** Opened At */
+            opened_at: string | null;
+            /** Participants */
+            participants: number;
+            /** Status */
+            status: string;
+            /** Troupe */
+            troupe: string;
+            /** Waiting */
+            waiting: number;
+            /** Written */
+            written: number;
         };
         /** CycleChanges */
         CycleChanges: {
@@ -41996,6 +42136,105 @@ export interface components {
             /** Troupe Name */
             troupe_name: string;
         };
+        /** Timeline */
+        Timeline: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entries */
+            entries: components["schemas"]["TimelineEntry"][];
+            /** Games */
+            games: components["schemas"]["TimelineGame"][];
+            /** Kinds */
+            kinds: components["schemas"]["TimelineKind"][];
+            /** Next */
+            next: string | null;
+        };
+        /**
+         * TimelineChange
+         * @description A trait's rating or name, or an XP figure, before and after.
+         */
+        TimelineChange: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Name */
+            name: string;
+            /** Xp */
+            xp: number | null;
+        };
+        /** TimelineEntry */
+        TimelineEntry: {
+            /** Action */
+            action: string;
+            /** Actor Id */
+            actor_id: string | null;
+            /** Actor Name */
+            actor_name: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            change: components["schemas"]["TimelineChange"] | null;
+            /** Character Id */
+            character_id: string | null;
+            /** Character Name */
+            character_name: string | null;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Game Id */
+            game_id: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string;
+            /** Player Id */
+            player_id: string | null;
+            /** Player Name */
+            player_name: string | null;
+        };
+        /** TimelineGame */
+        TimelineGame: {
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Venue */
+            venue: string | null;
+        };
+        /** TimelineKind */
+        TimelineKind: {
+            key: components["schemas"]["ChangeKind"];
+            /** Label */
+            label: string;
+        };
         /** TitleChange */
         TitleChange: {
             /** Sect */
@@ -55280,6 +55519,43 @@ export interface operations {
             };
         };
     };
+    character_timeline_api_characters__character_id__timeline_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ChangeKind"][] | null;
+                game?: string | null;
+                until?: string | null;
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_titles_api_characters__character_id__titles_get: {
         parameters: {
             query?: never;
@@ -56735,6 +57011,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnlinkedOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_archive_api_cycles__cycle_id__archive_get: {
+        parameters: {
+            query?: {
+                include_unanswered?: boolean;
+            };
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CycleArchiveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_archive_api_cycles__cycle_id__archive_markdown_get: {
+        parameters: {
+            query?: {
+                include_unanswered?: boolean;
+            };
+            header?: never;
+            path: {
+                cycle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
                 };
             };
             /** @description Validation Error */
