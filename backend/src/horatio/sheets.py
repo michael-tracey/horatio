@@ -2857,11 +2857,20 @@ def change_choice(
 
 
 def set_detail(
-    db: Session, player: User, character: Character, category_key: str, name: str, detail: str
+    db: Session,
+    user: User,
+    character: Character,
+    category_key: str,
+    name: str,
+    detail: str,
+    *,
+    fill_only: bool = False,
 ) -> CharacterTrait:
     """Give a trait held without a detail its detail, such as the field of a
-    Crafts bought before fields were asked for. Before acceptance any detail can
-    be changed; afterwards only a missing one filled in."""
+    Crafts bought before fields were asked for. Before acceptance its player can
+    change any detail; afterwards, and with `fill_only` (staff who don't edit the
+    character, horatio.permissions.can_fill_in_detail), only a missing one is filled
+    in. A player's character's player is told when someone else fills it in."""
     ensure_unlocked(db, character)
     definition, category = find_definition(db, character, category_key, name)
     trait = db.scalar(
@@ -2874,7 +2883,7 @@ def set_detail(
     )
     if trait is None:
         raise conflict(f"The character does not have {name}.")
-    if trait.detail and character.home_troupe_id is not None:
+    if trait.detail and (fill_only or character.home_troupe_id is not None):
         raise conflict(f"{name} already has its detail: {trait.detail}.")
     clash = db.scalar(
         select(CharacterTrait.id).where(
@@ -2885,7 +2894,17 @@ def set_detail(
     )
     if clash is not None:
         raise conflict(f"The character already has {name}: {detail}.")
-    rename_detail(db, player, character, definition, trait, detail)
+    rename_detail(db, user, character, definition, trait, detail)
+    if character.kind == "pc" and user.id != character.player_id:
+        notifications.notify(
+            db,
+            [character.player_id],
+            "sheet.given",
+            f"{user.display_name} filled in {character.name}'s {name}: {detail}",
+            f"/characters/{character.id}",
+            troupe_id=character.home_troupe_id,
+            character_id=character.id,
+        )
     return trait
 
 

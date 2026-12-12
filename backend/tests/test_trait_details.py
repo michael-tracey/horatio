@@ -14,7 +14,7 @@ from horatio.badges import visible_to_others, wording
 from horatio.models import Character
 from horatio.reference import Sheet, effects
 from horatio.rules.files import DATA_DIR, load_rule_set
-from tests.api_helpers import Troupe, new_character
+from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_badges import give
 from tests.test_api_creation import creating
 
@@ -197,3 +197,160 @@ def test_a_dark_secret_stays_off_what_others_see(troupe: Troupe) -> None:
     # What the badge and Who's Who say others can see or sense.
     character = troupe.session.get_one(Character, uuid.UUID(character_id))
     assert visible_to_others(troupe.session, [character])[character.id] == []
+
+
+# --- Who fills in a missing detail (#1433) --------------------------------------------
+
+
+def accepted(troupe: Troupe) -> str:
+    """A player's character, accepted into the troupe as its home."""
+    character_id = new_character(troupe, troupe.player)
+    request = troupe.player.client.post(
+        f"/characters/{character_id}/home-troupe", json={"troupe_id": troupe.id}
+    ).json()
+    approved = troupe.lead.client.post(f"/approvals/{request['id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    return character_id
+
+
+def npc(troupe: Troupe) -> str:
+    response = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/npcs", json={"name": "Prince Vasquez"}
+    )
+    assert response.status_code == 201, response.text
+    npc_id: str = response.json()["id"]
+    return npc_id
+
+
+def fill_in(person: Person, character_id: str, name: str, detail: str) -> Any:
+    return person.client.put(
+        f"/characters/{character_id}/traits/detail",
+        json={"category": "flaws", "name": name, "detail": detail},
+    )
+
+
+def flaws(response: Any) -> list[tuple[str, str]]:
+    assert response.status_code == 200, response.text
+    return sorted(
+        (t["name"], t["detail"]) for t in response.json()["traits"] if t["category"] == "flaws"
+    )
+
+
+def missing(sheet: dict[str, Any]) -> list[tuple[str, str | None]]:
+    return [(p["name"], p["key"]) for p in sheet["problems"] if "needs its detail" in p["message"]]
+
+
+def test_the_sheet_says_which_check_asks_for_the_detail(troupe: Troupe) -> None:
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("flaws", "Haunted", 1, ""), ("merits", "Acute Sense", 1, ""))
+    sheet = troupe.player.client.get(f"/characters/{character_id}/sheet").json()
+    assert sorted(missing(sheet)) == [
+        ("Acute Sense", "merits/needs-detail"),
+        ("Haunted", "flaws/needs-detail"),
+    ]
+
+
+def test_the_player_fills_in_a_missing_detail_once(troupe: Troupe) -> None:
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("flaws", "Haunted", 1, ""))
+
+    filled = fill_in(troupe.player, character_id, "Haunted", "Her drowned sister")
+
+    assert flaws(filled) == [("Haunted", "Her drowned sister")]
+    assert missing(filled.json()) == []
+    # Once it is set, changing it is the staff's (by exception), not this.
+    again = fill_in(troupe.player, character_id, "Haunted", "Someone else")
+    assert again.status_code == 409
+    assert again.json()["detail"] == "Haunted already has its detail: Her drowned sister."
+
+
+@pytest.mark.parametrize("who", ["lead", "storyteller", "assistant"])
+def test_home_troupe_staff_fill_in_a_players_missing_detail(troupe: Troupe, who: str) -> None:
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("flaws", "Prey Exclusion", 1, ""))
+
+    filled = fill_in(getattr(troupe, who), character_id, "Prey Exclusion", "Children")
+
+    assert flaws(filled) == [("Prey Exclusion", "Children")]
+    assert missing(filled.json()) == []
+    # The player is told, as when staff give a trait.
+    said = [n["summary"] for n in troupe.player.client.get("/notifications").json()["items"]]
+    assert any("filled in Agnes's Prey Exclusion: Children" in s for s in said), said
+
+
+def test_staff_never_change_a_detail_already_set_this_way(troupe: Troupe) -> None:
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("flaws", "Haunted", 1, "Her drowned sister"))
+
+    changed = fill_in(troupe.storyteller, character_id, "Haunted", "Someone else")
+
+    assert changed.status_code == 409
+    assert changed.json()["detail"] == "Haunted already has its detail: Her drowned sister."
+
+
+def test_staff_fill_in_only_once_it_is_their_troupes(troupe: Troupe) -> None:
+    """Before a home troupe accepts it, the character is its player's alone."""
+    character_id = new_character(troupe, troupe.player)
+    give(troupe, character_id, ("flaws", "Haunted", 1, ""))
+
+    refused = fill_in(troupe.storyteller, character_id, "Haunted", "A ghost")
+
+    assert refused.status_code in (403, 404), refused.text
+
+
+def test_running_staff_fill_in_an_npcs_missing_detail(troupe: Troupe) -> None:
+    npc_id = npc(troupe)
+    give(troupe, npc_id, ("flaws", "Haunted", 1, ""))
+    sheet = troupe.storyteller.client.get(f"/characters/{npc_id}/sheet").json()
+    assert missing(sheet) == [("Haunted", "flaws/needs-detail")]
+
+    filled = fill_in(troupe.assistant, npc_id, "Haunted", "The last Prince")
+
+    assert flaws(filled) == [("Haunted", "The last Prince")]
+    assert missing(filled.json()) == []
+    again = fill_in(troupe.storyteller, npc_id, "Haunted", "Someone else")
+    assert again.status_code == 409
+
+
+@pytest.mark.parametrize("who", ["narrator", "stranger"])
+def test_nobody_else_fills_in_a_missing_detail(troupe: Troupe, who: str) -> None:
+    character_id = accepted(troupe)
+    npc_id = npc(troupe)
+    for held in (character_id, npc_id):
+        give(troupe, held, ("flaws", "Haunted", 1, ""))
+        refused = fill_in(getattr(troupe, who), held, "Haunted", "A ghost")
+        assert refused.status_code in (403, 404), refused.text
+    assert flaws(troupe.player.client.get(f"/characters/{character_id}/sheet")) == [("Haunted", "")]
+
+
+def test_another_player_in_the_troupe_does_not_fill_it_in(troupe: Troupe) -> None:
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("flaws", "Haunted", 1, ""))
+    other = new_character(troupe, troupe.stranger, "Bertrand")
+    request = troupe.stranger.client.post(
+        f"/characters/{other}/home-troupe", json={"troupe_id": troupe.id}
+    ).json()
+    troupe.lead.client.post(f"/approvals/{request['id']}/approve", json={})
+
+    refused = fill_in(troupe.stranger, character_id, "Haunted", "A ghost")
+
+    assert refused.status_code in (403, 404), refused.text
+
+
+def test_staff_fill_in_a_missing_field_or_name_the_same_way(troupe: Troupe) -> None:
+    """The older fill-ins, a Crafts without its field and an unnamed Retainer, follow the
+    same rule: the same endpoint, the same people."""
+    character_id = accepted(troupe)
+    give(troupe, character_id, ("skills", "Crafts", 1, ""), ("backgrounds", "Retainers", 1, ""))
+
+    for category, name, detail in (
+        ("skills", "Crafts", "Painting"),
+        ("backgrounds", "Retainers", "Bocephus"),
+    ):
+        filled = troupe.storyteller.client.put(
+            f"/characters/{character_id}/traits/detail",
+            json={"category": category, "name": name, "detail": detail},
+        )
+        assert filled.status_code == 200, filled.text
+        held = [(t["name"], t["detail"]) for t in filled.json()["traits"] if t["name"] == name]
+        assert held == [(name, detail)]
