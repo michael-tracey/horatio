@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineEntry, TimelineGame } from "../../api/types";
-import { changeText, groupByGame, monthsBack, nextMonth } from "./timeline";
+import { changeText, groupByGame, jumpedTo, monthsBack, nextMonth, withKind } from "./timeline";
 
 const game = (id: string): TimelineGame => ({
   id,
@@ -67,5 +67,26 @@ describe("a change's before and after", () => {
     expect(changeText({ name: "Dominate", before: "2", after: "3", xp: 6 })).toBe("Dominate 2 → 3 · 6 XP");
     expect(changeText({ name: "Brawl", before: "3", after: "2", xp: -4 })).toBe("Brawl 3 → 2 · 4 XP back");
     expect(changeText({ name: "XP", before: "6", after: "8", xp: null })).toBe("XP 6 → 8");
+  });
+});
+
+describe("the timeline's address (#1440)", () => {
+  it("chooses a kind, puts one back, and Everything drops them all, keeping a jump", () => {
+    const now = new URLSearchParams("kind=xp&game=g1");
+    expect(withKind(now, "troupes").toString()).toBe("game=g1&kind=xp&kind=troupes");
+    expect(withKind(new URLSearchParams("kind=xp&kind=troupes"), "xp").toString()).toBe("kind=troupes");
+    expect(withKind(new URLSearchParams("kind=xp&kind=troupes&game=g1"), null).toString()).toBe("game=g1");
+    expect(now.toString()).toBe("kind=xp&game=g1");
+  });
+
+  it("jumps to a game or a month, or back to the newest, keeping the kinds", () => {
+    expect(jumpedTo(new URLSearchParams("month=2025-03"), "game:g1").toString()).toBe("game=g1");
+    expect(jumpedTo(new URLSearchParams("game=g1"), "month:2025-03").toString()).toBe("month=2025-03");
+    expect(jumpedTo(new URLSearchParams("kind=xp&game=g1"), "").toString()).toBe("kind=xp");
+  });
+
+  it("builds a jump on an Everything chosen a moment before: the kinds stay gone", () => {
+    const everything = withKind(new URLSearchParams("kind=xp&kind=troupes"), null);
+    expect(jumpedTo(everything, "game:g1").getAll("kind")).toEqual([]);
   });
 });

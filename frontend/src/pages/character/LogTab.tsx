@@ -1,6 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { TimelineGame, TimelineKindKey } from "../../api/types";
 import { Chip } from "../../components/Chip";
@@ -8,7 +7,8 @@ import { EmptyState } from "../../components/EmptyState";
 import { LogList } from "../../components/LogList";
 import { Button, Card, ErrorText, Loading, Select } from "../../components/ui";
 import { useDates } from "../../dates";
-import { changeText, groupByGame, monthsBack, nextMonth } from "./timeline";
+import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { changeText, groupByGame, jumpedTo, monthsBack, nextMonth, withKind } from "./timeline";
 
 /**
  * Everything done to the character, newest first, back to its creation a page at a
@@ -18,7 +18,9 @@ import { changeText, groupByGame, monthsBack, nextMonth } from "./timeline";
  */
 export function CharacterLogTab({ characterId }: { characterId: string }) {
   const dates = useDates();
-  const [params, setParams] = useSearchParams();
+  // A chip or a jump builds on the address as it now is, not as the page was last
+  // drawn: Everything then a jump, quicker than the page redraws, kept the kinds (#1440).
+  const [params, update] = useSearchParamsUpdate();
   const kinds = params.getAll("kind") as TimelineKindKey[];
   const game = params.get("game");
   const month = params.get("month");
@@ -52,24 +54,8 @@ export function CharacterLogTab({ characterId }: { characterId: string }) {
       </Card>
     );
 
-  const change = (edit: (next: URLSearchParams) => void) => {
-    const next = new URLSearchParams(params);
-    edit(next);
-    setParams(next, { replace: true });
-  };
-  const choose = (kind: TimelineKindKey | null) =>
-    change((next) => {
-      next.delete("kind");
-      if (kind === null) return;
-      for (const k of kinds.includes(kind) ? kinds.filter((k) => k !== kind) : [...kinds, kind]) next.append("kind", k);
-    });
-  const jump = (to: string) =>
-    change((next) => {
-      next.delete("game");
-      next.delete("month");
-      const [what, value] = to.split(":");
-      if ((what === "game" || what === "month") && value) next.set(what, value);
-    });
+  const choose = (kind: TimelineKindKey | null) => update((now) => withKind(now, kind), { replace: true });
+  const jump = (to: string) => update((now) => jumpedTo(now, to), { replace: true });
   const months = first ? monthsBack(dates.toInput(new Date()).slice(0, 7), dates.toInput(first.created_at).slice(0, 7)) : [];
 
   return (
