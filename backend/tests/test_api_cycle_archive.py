@@ -22,6 +22,10 @@ WRITTEN = f"{UNICODE}\nA second line.\n\n1. Still not a list."
 
 @pytest.fixture
 def scene(client_for: Callable[[], TestClient], session: Session) -> Scene:
+    return written_scene(client_for, session)
+
+
+def written_scene(client_for: Callable[[], TestClient], session: Session) -> Scene:
     """Agnes's downtime submitted, one response written in awkward Unicode, three
     waiting; and Zoë, added to the cycle, who submitted nothing."""
     found = Scene(Troupe(client_for, session))

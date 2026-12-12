@@ -107,6 +107,7 @@ def test_the_routes_with_secrets_are_found() -> None:
         *page_secret_paths(),
         *[f"{path}?from=email" for path in page_secret_paths()],
         f"/api/discord/callback?code={SECRET}&state=x.{SECRET}",
+        f"/api/google/callback?state=x.{SECRET}&code={SECRET}",
     ],
 )
 def test_secrets_are_redacted_by_the_app_and_nginx_alike(target: str) -> None:

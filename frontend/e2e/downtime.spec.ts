@@ -603,6 +603,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // In plain words, with no server settings named and nothing to fill in.
   await expect(lead.page.getByText(/Discord isn't set up on this server yet. Ask the custodian/)).toBeVisible();
   await expect(lead.page.getByText(/Email isn't set up on this server yet/)).toBeVisible();
+  // Where the troupe's cycle archives would go as Google Docs (#1430), not set up here either.
+  await expect(lead.page.getByText("Google Drive isn't set up on this server. Ask the custodian if you would like to use it.")).toBeVisible();
   await expect(lead.page.getByText(/HORATIO_/)).toHaveCount(0);
   await expect(lead.page.getByRole("button", { name: "Save" })).toHaveCount(0);
 
@@ -1501,6 +1503,8 @@ test("staff share out a cycle's responses by character, and assign several in on
   const progress = await send(l, "GET", `/api/cycles/${cycle.id}/progress`);
   await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}`);
   const exporting = l.locator("section", { has: l.getByRole("heading", { name: "Export", exact: true }) });
+  // With no Google Drive on this server, the card offers no Drive.
+  await expect(exporting.getByRole("button", { name: "Save to Google Drive" })).toHaveCount(0);
   const downloading = l.waitForEvent("download");
   await exporting.getByRole("link", { name: "Download Markdown" }).click();
   const download = await downloading;

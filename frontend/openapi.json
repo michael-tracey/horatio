@@ -17493,6 +17493,19 @@
         "title": "Confirmed",
         "type": "object"
       },
+      "ConnectOut": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "ConnectOut",
+        "type": "object"
+      },
       "ConnectedTroupe": {
         "properties": {
           "archived": {
@@ -21669,6 +21682,179 @@
           "night"
         ],
         "title": "DrinkIn",
+        "type": "object"
+      },
+      "DriveDocOut": {
+        "properties": {
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "exported_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exported By"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "exported_at",
+          "exported_by"
+        ],
+        "title": "DriveDocOut",
+        "type": "object"
+      },
+      "DriveExportIn": {
+        "properties": {
+          "include_unanswered": {
+            "default": true,
+            "title": "Include Unanswered",
+            "type": "boolean"
+          }
+        },
+        "title": "DriveExportIn",
+        "type": "object"
+      },
+      "DriveExportOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "created",
+          "notes",
+          "exported_at"
+        ],
+        "title": "DriveExportOut",
+        "type": "object"
+      },
+      "DriveOut": {
+        "properties": {
+          "account_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Email"
+          },
+          "can_manage": {
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "connected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected At"
+          },
+          "connected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connected By"
+          },
+          "folder_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Name"
+          },
+          "folder_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder Url"
+          },
+          "needs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          }
+        },
+        "required": [
+          "unavailable",
+          "needs",
+          "connected",
+          "account_email",
+          "folder_name",
+          "folder_url",
+          "connected_by",
+          "connected_at",
+          "can_manage"
+        ],
+        "title": "DriveOut",
         "type": "object"
       },
       "DuplicateOut": {
@@ -26619,6 +26805,21 @@
           "taken"
         ],
         "title": "FlawPlanOut",
+        "type": "object"
+      },
+      "FolderIn": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "FolderIn",
         "type": "object"
       },
       "FollowerIn": {
@@ -91434,6 +91635,110 @@
         ]
       }
     },
+    "/api/cycles/{cycle_id}/google-doc": {
+      "get": {
+        "description": "The Google Doc the cycle was last exported to, if it has been.",
+        "operationId": "read_drive_doc_api_cycles__cycle_id__google_doc_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DriveDocOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Drive Doc Api Cycles  Cycle Id  Google Doc Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Drive Doc",
+        "tags": [
+          "google drive"
+        ]
+      },
+      "post": {
+        "description": "The cycle's archive in the troupe's Drive folder: the cycle's Google Doc, made\nthe first time and rewritten in place after. A doc or folder that's gone is made\nagain, and `notes` says so. Goes in the troupe's log.",
+        "operationId": "export_to_drive_api_cycles__cycle_id__google_doc_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DriveExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export To Drive",
+        "tags": [
+          "google drive"
+        ]
+      }
+    },
     "/api/cycles/{cycle_id}/nominations": {
       "get": {
         "description": "Every nomination in the cycle's submitted downtimes, with who wrote it, for\nrunning staff to review.",
@@ -111513,6 +111818,183 @@
         "summary": "Set Golconda",
         "tags": [
           "house rules"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/google-drive": {
+      "delete": {
+        "description": "Forget the troupe's Google account and folder, and take back Horatio's access.\nThe folder and the docs in it stay in that Drive.",
+        "operationId": "disconnect_drive_api_troupes__troupe_id__google_drive_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disconnect Drive",
+        "tags": [
+          "google drive"
+        ]
+      },
+      "get": {
+        "description": "Which Google account and Drive folder the troupe's archives go to, if any.",
+        "operationId": "read_drive_api_troupes__troupe_id__google_drive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Drive",
+        "tags": [
+          "google drive"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/google-drive/connect": {
+      "post": {
+        "description": "Google's page for a storyteller to connect a Google account, or another one in\nplace of the one connected. Google sends them back to `/api/google/callback`.",
+        "operationId": "connect_drive_api_troupes__troupe_id__google_drive_connect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Drive",
+        "tags": [
+          "google drive"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/google-drive/folder": {
+      "put": {
+        "description": "A new folder, with the name a storyteller gives, in the connected account: the\ntroupe's archives go there from now on, each cycle as a new doc. The old folder\nand its docs stay in Drive.",
+        "operationId": "new_folder_api_troupes__troupe_id__google_drive_folder_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DriveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Folder",
+        "tags": [
+          "google drive"
         ]
       }
     },
