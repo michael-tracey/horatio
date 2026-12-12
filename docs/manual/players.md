@@ -696,6 +696,12 @@ If your characters are kept on your phone, their home troupe's announcements fro
 
 The character's **Log** tab lists everything that happened to it, newest first, with when and who did it: purchases, requests and what the storytellers decided, renames, troupes joined and left, retiring. You see all of it; a troupe's staff see the sheet's history and what happened in their troupe.
 
+It goes back to the character's creation: **Show older** at the foot reads on, a page at a time. Once the character has been to a game, each game it was checked in at is a heading, with its date, troupe and venue, and the changes from that game until the next sit under it; those from before its first game sit under **Before its first game**. Games it missed aren't headings. A change to a trait shows its value before and after under the line, with what it cost: *Dominate 2 → 3 · 6 XP*, or *XP back* for one lowered.
+
+The chips above it narrow it to kinds of change: **XP** (earned and spent), **Traits and sheet**, **Requests and approvals**, **Equipment**, **Status and titles**, **Influence**, **Boons**, **Blood bonds**, **Backstory**, **Troupes** (joining, leaving and moving between them), **Downtimes**, **At games**, and **Other** for the rest. Choose several to see them all; **Everything** clears them. A purchase is both XP and Traits and sheet. **Jump to** starts the log at one of its games or at a month, and **The newest** goes back to the top. The kinds and where you jumped to are in the page's address, so a link to it opens the same view.
+
+The log shows what is still kept: Horatio deletes routine entries after a while, as the custodian sets, so the oldest days may hold less than happened.
+
 ## Retiring a character
 
 When you stop playing a character, retire it: open **⋯** beside its name and choose **Retire…**. Say why it left:

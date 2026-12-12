@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { LogEntry } from "../api/types";
 import { useDates } from "../dates";
@@ -17,13 +18,14 @@ export function actorPlace(entry: Pick<LogEntry, "actor_name" | "message">): {
   return { actor: named ? null : "after", rest: entry.message };
 }
 
-/** A log, newest first: when, and what, with who did it named once. */
-export function LogList({ entries, linkTo }: { entries: LogEntry[]; linkTo?: (entry: LogEntry) => string | null }) {
+/** A log, newest first: when, and what, with who did it named once. `aside` is a line under an entry's sentence. */
+export function LogList<E extends LogEntry>({ entries, linkTo, aside }: { entries: E[]; linkTo?: (entry: E) => string | null; aside?: (entry: E) => ReactNode }) {
   const dates = useDates();
   return (
     <ol className="divide-y divide-ash/50 text-sm">
       {entries.map((entry) => {
         const link = linkTo?.(entry);
+        const under = aside?.(entry);
         const { actor, rest } = actorPlace(entry);
         const who =
           entry.actor_id && entry.actor_name ? (
@@ -48,6 +50,7 @@ export function LogList({ entries, linkTo }: { entries: LogEntry[]; linkTo?: (en
                 rest
               )}
               {actor === "after" && <span className="text-mist"> · by {who}</span>}
+              {under && <span className="block text-xs text-gold tabular-nums">{under}</span>}
             </span>
           </li>
         );
