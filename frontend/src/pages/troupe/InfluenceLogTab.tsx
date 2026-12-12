@@ -16,7 +16,7 @@ import { TYPE_NAMES } from "../../influence";
 import { BlockSources } from "./BlockSources";
 import { cyclePath } from "./cycles";
 import { EffectsCard, ResolveButton, TargetFields, targetBody, targetForm } from "./InfluenceEffects";
-import { influenceLogCrumbs, logQuery, NO_FILTERS, SOURCE_NAMES, sourceText, whoText, type LogFilters } from "./influenceLog";
+import { filtersFrom, influenceLogCrumbs, logQuery, NO_FILTERS, SOURCE_NAMES, sourceText, whoText, type LogFilters } from "./influenceLog";
 import { allowanceWarning, another, cycleDate, specializationGroups, type EntryFields } from "./logInfluence";
 import { WhoPicker } from "./WhoPicker";
 
@@ -62,9 +62,10 @@ export function InfluenceLogTab({ troupeId, troupeName }: { troupeId: string; tr
 
 function Log({ troupeId }: { troupeId: string }) {
   const dates = useDates();
-  // ?needs=details, from the Waiting on you box, starts with only those.
+  // ?needs=details, from the Waiting on you box, starts with only those; the Downtime
+  // dashboard's trends link to one type's entries around a cycle (#1432).
   const [params] = useSearchParams();
-  const [filters, setFilters] = useState<LogFilters>(() => (params.get("needs") === "details" ? { ...NO_FILTERS, needsDetails: true } : NO_FILTERS));
+  const [filters, setFilters] = useState<LogFilters>(() => filtersFrom(params));
   const [limit, setLimit] = useState(PAGE);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);

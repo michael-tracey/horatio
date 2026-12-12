@@ -29,12 +29,13 @@ import {
   type State,
   type Tile,
 } from "./downtimeDashboard";
+import { DowntimeTrends } from "./DowntimeTrends";
 
 /*
  * The Downtime dashboard (#1431): the first thing a troupe's storytellers and assistant
  * storytellers see in Downtimes, above the list of cycles. It says how the current cycle
  * is going, and links each measure to the work it counts. It draws with the chart kit, so
- * it loads apart (lazy), with d3. The troupe's trends across cycles (#1432) join it here.
+ * it loads apart (lazy), with d3. The troupe's trends across cycles (#1432) follow it.
  */
 
 /** Each state keeps one categorical slot in every bar here. */
@@ -55,54 +56,57 @@ export function DowntimeDashboard({ troupeId }: { troupeId: string }) {
   const current = currentCycle(cycles.data, params.get("cycle"));
   const draft = cycles.data.find((c) => c.status === "draft");
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-sans text-xs tracking-wide text-mist uppercase">{current?.status === "complete" ? "Last cycle" : "Current cycle"}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 id={heading} className="font-display text-xl text-parchment">
-              {current ? current.name : "Downtime dashboard"}
-            </h2>
-            {current && <Badge tone={current.status === "open" ? "gold" : "mist"}>{cycleStatus(current.status)}</Badge>}
+    <>
+      <section aria-labelledby={heading} className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-sans text-xs tracking-wide text-mist uppercase">{current?.status === "complete" ? "Last cycle" : "Current cycle"}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id={heading} className="font-display text-xl text-parchment">
+                {current ? current.name : "Downtime dashboard"}
+              </h2>
+              {current && <Badge tone={current.status === "open" ? "gold" : "mist"}>{cycleStatus(current.status)}</Badge>}
+            </div>
           </div>
+          {shown.length > 1 && current && (
+            <Segmented
+              label="Cycle under way"
+              value={current.id}
+              options={shown.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(id) =>
+                updateParams(
+                  (now) => {
+                    now.set("cycle", id);
+                    return now;
+                  },
+                  { replace: true },
+                )
+              }
+            />
+          )}
         </div>
-        {shown.length > 1 && current && (
-          <Segmented
-            label="Cycle under way"
-            value={current.id}
-            options={shown.map((c) => ({ value: c.id, label: c.name }))}
-            onChange={(id) =>
-              updateParams(
-                (now) => {
-                  now.set("cycle", id);
-                  return now;
-                },
-                { replace: true },
-              )
+        {current ? (
+          <CurrentCycle troupeId={troupeId} cycle={current} />
+        ) : draft ? (
+          <EmptyState
+            title={`${draft.name} is a draft.`}
+            action={
+              <Link to={cyclePath(troupeId, draft.id)} className="text-sm text-gold hover:underline">
+                Go to the draft
+              </Link>
             }
-          />
+          >
+            Once it opens for submissions, how it's going shows here: who has submitted, and which responses are still to assign and write.
+          </EmptyState>
+        ) : (
+          <EmptyState title="Nothing to follow yet.">
+            Once the troupe's first cycle opens, how it's going shows here: who has submitted, and which responses are still to assign and write.
+          </EmptyState>
         )}
-      </div>
-      {current ? (
-        <CurrentCycle troupeId={troupeId} cycle={current} />
-      ) : draft ? (
-        <EmptyState
-          title={`${draft.name} is a draft.`}
-          action={
-            <Link to={cyclePath(troupeId, draft.id)} className="text-sm text-gold hover:underline">
-              Go to the draft
-            </Link>
-          }
-        >
-          Once it opens for submissions, how it's going shows here: who has submitted, and which responses are still to assign and write.
-        </EmptyState>
-      ) : (
-        <EmptyState title="Nothing to follow yet.">
-          Once the troupe's first cycle opens, how it's going shows here: who has submitted, and which responses are still to assign and write.
-        </EmptyState>
-      )}
-      {/* #1432: the troupe's trends across cycles go below. */}
-    </section>
+      </section>
+      {/* The troupe's trends across cycles (#1432). */}
+      <DowntimeTrends troupeId={troupeId} />
+    </>
   );
 }
 

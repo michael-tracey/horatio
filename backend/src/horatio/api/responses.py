@@ -3,6 +3,7 @@ and players reading their results."""
 
 import uuid
 from collections.abc import Mapping
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -12,6 +13,7 @@ from sqlalchemy import func, select
 
 from horatio import (
     downtime_players,
+    downtime_trends,
     downtimes,
     equipment,
     identity_investigations,
@@ -456,6 +458,58 @@ class Progress(BaseModel):
     # any narrator, then staff by name; kinds in the order the form asks them.
     assignees: list[AssigneeProgress] = []
     kinds: list[KindProgress] = []
+
+
+class TrendBreakdownOut(BaseModel):
+    """Some of one influence type's actions in a cycle: a category of action (`general`
+    for every general action, a conflict action's key, `details` for entries still
+    waiting for theirs) or a specialisation (`key` "" for none)."""
+
+    key: str
+    label: str
+    actions: int
+
+
+class InfluenceTrendOut(BaseModel):
+    """One influence type's actions in a cycle (#1432): times taken, the log entries
+    they are in, and the same actions by category and by specialisation, most first."""
+
+    actions: int
+    entries: int
+    categories: list[TrendBreakdownOut]
+    specializations: list[TrendBreakdownOut]
+
+
+class TrendBaselinesOut(BaseModel):
+    """The earlier cycles each comparison baseline is made of, oldest first: the
+    previous cycle, the last three, and the same cycle last year. With no cycle a year
+    before, `last_year` is the previous cycle and `last_year_fell_back` is true."""
+
+    previous: list[uuid.UUID]
+    last_three: list[uuid.UUID]
+    last_year: list[uuid.UUID]
+    last_year_fell_back: bool
+
+
+class TrendCycleOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    status: str
+    opened_at: datetime | None
+    closes_at: datetime
+    participants: int
+    submitted: int
+    responses: int
+    written: int
+    # Elite and Underworld apart, never added together.
+    elite: InfluenceTrendOut
+    underworld: InfluenceTrendOut
+    baselines: TrendBaselinesOut
+
+
+class DowntimeTrendsOut(BaseModel):
+    # Every cycle that has opened, oldest first (by when it closes).
+    cycles: list[TrendCycleOut]
 
 
 class TableIn(BaseModel):
@@ -915,6 +969,40 @@ def my_responses(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[
 def progress(cycle_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Progress:
     cycle, _ = staff_cycle(db, user, cycle_id, TroupeAction.ASSIGN_RESPONSES)
     return cycle_progress(db, cycle)
+
+
+@router.get("/troupes/{troupe_id}/downtime-trends")
+def downtime_trends_of(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> DowntimeTrendsOut:
+    """The troupe's trends across its downtime cycles (#1432), for the Downtime
+    dashboard: its storytellers and assistant storytellers only."""
+    staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_CYCLES)
+    return DowntimeTrendsOut(
+        cycles=[trend_cycle_out(t) for t in downtime_trends.trends(db, troupe_id)]
+    )
+
+
+def influence_trend_out(trend: downtime_trends.TypeTrend) -> InfluenceTrendOut:
+    return InfluenceTrendOut(
+        actions=trend.actions,
+        entries=trend.entries,
+        categories=[TrendBreakdownOut(**asdict(b)) for b in trend.categories],
+        specializations=[TrendBreakdownOut(**asdict(b)) for b in trend.specializations],
+    )
+
+
+def trend_cycle_out(trend: downtime_trends.CycleTrend) -> TrendCycleOut:
+    c = trend.cycle
+    return TrendCycleOut(
+        id=c.id,
+        name=c.name,
+        status=c.status,
+        opened_at=c.opened_at,
+        closes_at=c.closes_at,
+        **asdict(trend.counts),
+        elite=influence_trend_out(trend.influence["elite"]),
+        underworld=influence_trend_out(trend.influence["underworld"]),
+        baselines=TrendBaselinesOut(**asdict(trend.baselines)),
+    )
 
 
 def progress_kind(question: Question) -> str:

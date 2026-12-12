@@ -139,3 +139,110 @@ test("staff land on the Downtime dashboard: an empty troupe, a draft, an open cy
   const refused = await ivy.page.request.get(`/api/cycles/${cycle.id}/progress`, { headers });
   expect([403, 404]).toContain(refused.status());
 });
+
+test("the dashboard's trends compare a cycle with the baseline chosen, Elite and Underworld apart (#1432)", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const custodian = await person(browser, "dttrend-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "dttrend-lead");
+  const ivy = await person(browser, "dttrend-ivy");
+  await custodian.page.reload();
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Trends Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const downtimes = `/troupes/${troupe.id}/downtimes`;
+
+  // No cycles yet: the trends say what they will show.
+  await l.goto(downtimes);
+  await expect(l.getByRole("heading", { level: 2, name: "Trends across cycles" })).toBeVisible();
+  await expect(l.getByText("No trends yet.")).toBeVisible();
+
+  // Three cycles, a month apart: Spring and Summer closed, Autumn open.
+  await member(ivy.page, l, troupe.id, "Agnes Trend");
+  const day = 86400e3;
+  const now = Date.now();
+  const cycles: Record<string, { id: string }> = {};
+  for (const [name, closes, close] of [
+    ["Spring", now - 60 * day, true],
+    ["Summer", now - 30 * day, true],
+    ["Autumn", now + 7 * day, false],
+  ] as const) {
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/cycles`, {
+      name,
+      closes_at: new Date(closes).toISOString(),
+      grace_ends_at: new Date(closes + 2 * day).toISOString(),
+    });
+    await send(l, "POST", `/api/cycles/${made.id}/open`);
+    if (close) await send(l, "POST", `/api/cycles/${made.id}/close`, { add_to_ceiling: false });
+    cycles[name] = made;
+  }
+
+  // Elite: 2, 1 and 4 actions; Underworld: 1, 3 and 1. Together Autumn's would be 5, which never shows.
+  const log = (cycle: string, type: "elite" | "underworld", times: number, specialization: string) =>
+    send(l, "POST", `/api/troupes/${troupe.id}/influence-log`, {
+      type,
+      happened_at: new Date(now - day).toISOString(),
+      name: "The Prince",
+      specialization,
+      action_key: type === "elite" ? "bureaucratic_errors" : "lockdown",
+      times,
+      cycle_id: cycles[cycle]!.id,
+    });
+  await log("Spring", "elite", 2, "Finance");
+  await log("Spring", "underworld", 1, "Street");
+  await log("Summer", "elite", 1, "Finance");
+  await log("Summer", "underworld", 3, "Street");
+  await log("Autumn", "elite", 3, "Finance");
+  await log("Autumn", "elite", 1, "High Society");
+  await log("Autumn", "underworld", 1, "Street");
+
+  await l.reload();
+  const comparison = l.getByRole("group", { name: "Comparison" });
+  const elite = l.getByRole("region", { name: "Elite influence", exact: true });
+  const underworld = l.getByRole("region", { name: "Underworld influence", exact: true });
+  // The previous cycle, by default.
+  await expect(comparison).toContainText("Compared with Summer, the previous cycle.");
+  await expect(elite.getByLabel("Elite actions in Autumn")).toHaveText("4");
+  await expect(elite).toContainText("+3 (+300%) vs previous cycle");
+  await expect(underworld.getByLabel("Underworld actions in Autumn")).toHaveText("1");
+  await expect(underworld).toContainText("−2 (−67%) vs previous cycle");
+  // Each type's breakdown is its own: Elite's specialisations aren't Underworld's.
+  await expect(elite.getByRole("table", { name: "Elite by specialisation" })).toContainText("Finance");
+  await expect(elite).not.toContainText("Street");
+  await expect(underworld).not.toContainText("Finance");
+  await expect(l.getByText(/\b5 actions\b/)).toHaveCount(0);
+  await expect(elite.getByRole("link", { name: "Finance" })).toHaveAttribute("href", /\/influence-log\?type=elite&specialization=Finance&from=\d{4}-\d\d-\d\d&to=\d{4}-\d\d-\d\d$/);
+  await expect(l.getByRole("link", { name: "Influence charts" })).toHaveAttribute("href", `/troupes/${troupe.id}/influence-log/charts`);
+
+  // The average of the cycles before: only two so far, and it says so.
+  await l.getByRole("radiogroup", { name: "Compare with" }).getByRole("radio", { name: "Average of last 3" }).click();
+  await expect(l).toHaveURL(/baseline=average/);
+  await expect(comparison).toContainText("Compared with the average of the 2 cycles before Autumn, as there aren't 3 yet: Spring and Summer.");
+  await expect(elite).toContainText("+2.5 (+167%) vs average of last 2");
+  await expect(underworld).toContainText("−1 (−50%) vs average of last 2");
+  await expect(l.getByRole("list", { name: "Measures compared" })).toContainText("vs average of last 2");
+
+  // The same cycle last year: there is no year of history, so the previous cycle, said plainly.
+  await l.getByRole("radiogroup", { name: "Compare with" }).getByRole("radio", { name: "Same cycle last year" }).click();
+  await expect(comparison).toContainText("No cycle closed about a year before Autumn, so this compares with the previous cycle, Summer, instead.");
+  await expect(elite).toContainText("+3 (+300%) vs previous cycle");
+  await expect(underworld).toContainText("−2 (−67%) vs previous cycle");
+  await expectNoSideways(l);
+  await l.screenshot(shots("downtime-trends"));
+
+  // Another cycle compared, from its summary, which links to its pages.
+  const summer = l.getByRole("region", { name: "Cycle summaries" }).getByRole("listitem", { name: "Summer" });
+  await expect(summer.getByRole("link", { name: "Delivery" })).toHaveAttribute("href", `${downtimes}/${cycles.Summer!.id}/delivery`);
+  await expect(summer.getByRole("link", { name: "Progress" })).toHaveAttribute("href", `${downtimes}/${cycles.Summer!.id}`);
+  await summer.getByRole("button", { name: "Compare Summer" }).click();
+  await expect(comparison).toContainText("Summer");
+  await expect(comparison).toContainText("so this compares with the previous cycle, Spring, instead.");
+  await expect(elite.getByLabel("Elite actions in Summer")).toHaveText("1");
+  await expect(underworld.getByLabel("Underworld actions in Summer")).toHaveText("3");
+  await expect(elite).toContainText("−1 (−50%) vs previous cycle");
+  await expect(underworld).toContainText("+2 (+200%) vs previous cycle");
+
+  // Players never get the trends.
+  const refused = await ivy.page.request.get(`/api/troupes/${troupe.id}/downtime-trends`, { headers });
+  expect([403, 404]).toContain(refused.status());
+});

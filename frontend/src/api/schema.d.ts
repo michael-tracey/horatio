@@ -12503,6 +12503,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/downtime-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Downtime Trends Of
+         * @description The troupe's trends across its downtime cycles (#1432), for the Downtime
+         *     dashboard: its storytellers and assistant storytellers only.
+         */
+        get: operations["downtime_trends_of_api_troupes__troupe_id__downtime_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/equipment": {
         parameters: {
             query?: never;
@@ -25014,6 +25035,11 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** DowntimeTrendsOut */
+        DowntimeTrendsOut: {
+            /** Cycles */
+            cycles: components["schemas"]["TrendCycleOut"][];
+        };
         /**
          * DowntimeWaiting
          * @description What waits for a player between games, for the counts on their character's tabs.
@@ -29437,6 +29463,21 @@ export interface components {
             text: string;
             /** Type */
             type: ("elite" | "underworld") | null;
+        };
+        /**
+         * InfluenceTrendOut
+         * @description One influence type's actions in a cycle (#1432): times taken, the log entries
+         *     they are in, and the same actions by category and by specialisation, most first.
+         */
+        InfluenceTrendOut: {
+            /** Actions */
+            actions: number;
+            /** Categories */
+            categories: components["schemas"]["TrendBreakdownOut"][];
+            /** Entries */
+            entries: number;
+            /** Specializations */
+            specializations: components["schemas"]["TrendBreakdownOut"][];
         };
         /** InfluenceTypeChoices */
         InfluenceTypeChoices: {
@@ -42794,6 +42835,66 @@ export interface components {
             category: string;
             /** Name */
             name: string | null;
+        };
+        /**
+         * TrendBaselinesOut
+         * @description The earlier cycles each comparison baseline is made of, oldest first: the
+         *     previous cycle, the last three, and the same cycle last year. With no cycle a year
+         *     before, `last_year` is the previous cycle and `last_year_fell_back` is true.
+         */
+        TrendBaselinesOut: {
+            /** Last Three */
+            last_three: string[];
+            /** Last Year */
+            last_year: string[];
+            /** Last Year Fell Back */
+            last_year_fell_back: boolean;
+            /** Previous */
+            previous: string[];
+        };
+        /**
+         * TrendBreakdownOut
+         * @description Some of one influence type's actions in a cycle: a category of action (`general`
+         *     for every general action, a conflict action's key, `details` for entries still
+         *     waiting for theirs) or a specialisation (`key` "" for none).
+         */
+        TrendBreakdownOut: {
+            /** Actions */
+            actions: number;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** TrendCycleOut */
+        TrendCycleOut: {
+            baselines: components["schemas"]["TrendBaselinesOut"];
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            elite: components["schemas"]["InfluenceTrendOut"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Opened At */
+            opened_at: string | null;
+            /** Participants */
+            participants: number;
+            /** Responses */
+            responses: number;
+            /** Status */
+            status: string;
+            /** Submitted */
+            submitted: number;
+            underworld: components["schemas"]["InfluenceTrendOut"];
+            /** Written */
+            written: number;
         };
         /** TroupeBondsOut */
         TroupeBondsOut: {
@@ -68796,6 +68897,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    downtime_trends_of_api_troupes__troupe_id__downtime_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DowntimeTrendsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
