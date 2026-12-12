@@ -3,7 +3,7 @@ import { withClanNames } from "../../../clanNames";
 import { useClanName } from "../../../components/ClanNames";
 import { HouseMark, HouseSummary } from "../../../components/HouseMark";
 import type { TraitOut } from "../../../api/types";
-import { Badge, Input, Select } from "../../../components/ui";
+import { Badge, Button, Input, Select } from "../../../components/ui";
 import { applyFilter, filterChoices } from "../traitFilter";
 import { detailAsked, detailNeed, isRepeatable, onceOnly } from "../fields";
 import { ChoiceSelect } from "../ChoiceSelect";
@@ -444,13 +444,14 @@ export function PointsList({
                 </span>
               </label>
               {again && (
-                <button
+                <Button
                   type="button"
-                  className="ml-8 text-xs text-mist underline hover:text-parchment pointer-coarse:min-h-10"
+                  variant="ghost"
+                  className="ml-6 min-h-8 px-2 text-xs underline"
                   onClick={() => onChange(addCopy(picks, pastBudget ? Infinity : budget - givenPoints, t.name, points))}
                 >
                   Take {named(t.name)} again ({points})
-                </button>
+                </Button>
               )}
               {chosen && under?.(t.name)}
             </li>
@@ -464,9 +465,9 @@ export function PointsList({
 /** Takes back one more copy of a merit or flaw picked again. */
 function TakeBack({ name, n, onClick }: { name: string; n: number; onClick: () => void }) {
   return (
-    <button type="button" aria-label={`Take back ${name} ${n}`} className="text-xs text-mist underline hover:text-parchment" onClick={onClick}>
+    <Button type="button" variant="ghost" aria-label={`Take back ${name} ${n}`} className="min-h-8 px-1 text-xs underline" onClick={onClick}>
       Take back
-    </button>
+    </Button>
   );
 }
 
