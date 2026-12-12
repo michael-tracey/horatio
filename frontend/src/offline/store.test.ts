@@ -93,6 +93,25 @@ describe("keeping a person's answers", () => {
     expect(opening.getQueryData(["me"])).toEqual({ id: ME });
   });
 
+  it("puts back nothing kept by another build of the app, which may lack fields added since (#1443)", async () => {
+    const shelf = memoryShelf();
+    const before = signedIn();
+    before.setQueryData(["troupes", "page"], [{ id: "t", name: "Court" }]);
+    await save(before, ME, shelf);
+    const record = shelf.items.get(recordKey(ME)) as Kept;
+    expect(record.build).toBeTruthy();
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    shelf.items.set(recordKey(ME), { ...record, build: "an older build" });
+    const opening = new QueryClient();
+    await restore(opening, shelf);
+    expect(opening.getQueryData(["troupes", "page"])).toBeUndefined();
+    // And keeping again doesn't carry the older build's answers over.
+    const after = signedIn();
+    await save(after, ME, shelf);
+    expect((shelf.items.get(recordKey(ME)) as Kept).queries.some((q) => q.queryKey[0] === "troupes")).toBe(false);
+  });
+
   it("has the screens ask afresh for what it puts back, however recently it was kept (#528)", async () => {
     const shelf = memoryShelf();
     const before = signedIn();

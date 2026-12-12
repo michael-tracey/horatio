@@ -48,4 +48,9 @@ describe("matches", () => {
     expect(matches(t, "lords night")).toBe(true);
     expect(matches(t, "york")).toBe(false);
   });
+
+  it("doesn't break on a troupe kept on the device before it had former names (#1443)", () => {
+    const { former_names: _, ...kept } = troupe("Court of Embers");
+    expect(matches(kept as never, "embers")).toBe(true);
+  });
 });

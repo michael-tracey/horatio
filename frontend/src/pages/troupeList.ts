@@ -40,6 +40,6 @@ export function ownFirst(troupes: TroupeOut[]): TroupeOut[] {
 /** Whether a troupe's name, a name it had before (#1405), its place or description holds every word searched for. */
 export function matches(troupe: TroupeOut, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const text = `${troupe.name} ${troupe.former_names.join(" ")} ${troupe.place} ${troupe.description}`.toLowerCase();
+  const text = `${troupe.name} ${(troupe.former_names ?? []).join(" ")} ${troupe.place} ${troupe.description}`.toLowerCase();
   return words.every((w) => text.includes(w));
 }
