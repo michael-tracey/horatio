@@ -19,16 +19,18 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 150: the × on a "Someone not listed" target's chip (#1362), as a target's ×.
   // 151: Acted and Holds on a card in a fight (#1369), pressed-or-not chips like Sort by initiative.
   // 152: Print on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
-  { what: "<button", pattern: /<button\b/g, max: 152, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
+  // 153: Print or save as PDF on a cycle archive's print bar (#1430), black on white as the item cards' is.
+  { what: "<button", pattern: /<button\b/g, max: 153, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
   // 162: the blog article's hidden picture input (#1156), opened by a Button, as a post's is.
   // 163: the slider sizing a blog article's hero picture (#1157), as the crop dialog's does.
   // 164: the file chooser for a picture in a blog article's words (#1163), which `Input` doesn't take.
   // 127: the radio buttons moved to `RadioList` (#1221).
   // 128: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
+  // 130: the two ticks on a cycle archive's print bar (#1430), unanswered actions and a page per character, as the item cards'.
   {
     what: "<input",
     pattern: /<input\b/g,
-    max: 128,
+    max: 130,
     use: "`Input` (components/ui.tsx), or `Checkbox`, `Toggle`, `RadioList` or `Segmented` for a checkbox or radio",
   },
   // 8: the size on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
@@ -38,7 +40,8 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
     what: 'type="checkbox"',
     pattern: /type="checkbox"/g,
     // 102: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
-    max: 102,
+    // 104: the two ticks on a cycle archive's print bar (#1430), as the item cards'.
+    max: 104,
     use: "`Checkbox` (components/Checkbox.tsx) or `Toggle` (components/Toggle.tsx)",
   },
   {
