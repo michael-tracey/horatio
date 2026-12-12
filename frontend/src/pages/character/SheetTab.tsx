@@ -56,7 +56,7 @@ import { BoonsCard } from "./BoonsCard";
 import { NotepadCard } from "./NotepadCard";
 import { LocationsCard } from "./LocationsCard";
 import { rulesTroupe } from "./rules";
-import { asksDetail, fieldSkills } from "./fields";
+import { asksDetail, fieldSkills, loneChoice, takenDetails } from "./fields";
 import { byKind, countOf } from "./traitFilter";
 import {
   orphanedKinds,
@@ -666,7 +666,16 @@ export function SheetTab({
                               ),
                               // Held without the particular it turns on, from before it was asked (#1412).
                               mine && !locked && !inCart(t) && !t.detail && !isGranted(t) && asksDetail(catalogue.data, t.category, t.name) && (
-                                <SetField key={`${t.id}/detail`} character={character} trait={t} asks={asksDetail(catalogue.data, t.category, t.name)} />
+                                <SetField
+                                  key={`${t.id}/detail`}
+                                  character={character}
+                                  trait={t}
+                                  asks={asksDetail(catalogue.data, t.category, t.name)}
+                                  // A copy of a merit taken more than once: not for what its others are for,
+                                  // and starting on the one path it can be for, if there is one (#1434).
+                                  taken={takenDetails(t.category, t.name, s.traits)}
+                                  suggested={loneChoice(t, asksDetail(catalogue.data, t.category, t.name)?.choices, s) ?? undefined}
+                                />
                               ),
                             ]}
                           </div>

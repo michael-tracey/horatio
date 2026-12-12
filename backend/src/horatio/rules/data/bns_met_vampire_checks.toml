@@ -1048,11 +1048,32 @@ page = "85"
 
 # --- taking a trait more than once (p. 236) ---------------------------------------
 
+# The merits and flaws that say they may be taken more than once are the ones the
+# catalogue marks `repeatable` (a test keeps them so); each copy names what it is for
+# in its detail (a path, a skill), so no two are alike (issue #1434). Those whose own
+# words say once only say so with their page.
 [[checks]]
 category = "merits"
-forbids = { copies = { gte = 2 }, not = { self = { names = ["Skill Aptitude", "Necromantic Expertise", "Thaumaturgic Expertise", "Necromantic Insight"] } } }
+forbids = { copies = { gte = 2 }, not = { self = { names = [
+  "Skill Aptitude", "Necromantic Expertise", "Thaumaturgic Expertise", "Necromantic Insight",
+  "Necromantic Prowess", "Thaumaturgically Gifted", "Kupala's Bounty",
+] } } }
 message = "A merit can be taken only once unless it says otherwise."
 page = "236"
+
+[[checks]]
+category = "merits"
+name = "Thaumaturgically Gifted"
+forbids = { copies = { gte = 2 } }
+message = "Thaumaturgically Gifted may only be purchased once: it opens two more paths of Thaumaturgy, no more."
+page = "Vol. 2 Issue 1, p. 27"
+
+[[checks]]
+category = "merits"
+name = "Kupala's Bounty"
+forbids = { copies = { gte = 2 } }
+message = "Kupala's Bounty may only be purchased once: it opens two more paths of Thaumaturgy, no more."
+page = "Vol. 2 Issue 1, p. 44"
 
 [[checks]]
 category = "flaws"
@@ -1097,8 +1118,9 @@ requires = { any_of = [
   { self = { has_detail = true } },
   { not = { self = { names = [
     "Acute Sense", "Adaptive", "Become the Slasher", "Code of Honor",
-    "Keeper of a Sacred Text", "Made", "Necromantic Prowess", "Necromantic Training",
-    "Power Object", "Spellslinger", "Thaumaturgic Training", "The Friendly Folk",
+    "Keeper of a Sacred Text", "Made", "Necromantic Expertise", "Necromantic Insight",
+    "Necromantic Prowess", "Necromantic Training", "Power Object", "Skill Aptitude",
+    "Spellslinger", "Thaumaturgic Expertise", "Thaumaturgic Training", "The Friendly Folk",
     "To the Manor Born",
   ] } } },
   { self = { given = true } },
@@ -1332,6 +1354,30 @@ requires = { any_of = [
 ] }
 message = "A path of Thaumaturgy needs Thaumaturgic Training, a merit that grants the path, or a clan that has it in-clan."
 page = "112"
+
+# Past the two paths Thaumaturgically Gifted or Kupala's Bounty open, the merit can't
+# open more: each may be bought once only (Volume 2 Issue 1, pp. 27, 44; issue #1434).
+# Said beside the check above, so a fifth path says why.
+[[checks]]
+key = "disciplines/two-more-paths"
+category = "disciplines"
+name_prefix = "Thaumaturgy: "
+requires = { any_of = [
+  { in_clan = true },
+  { not = { has_any = [
+    { category = "merits", name = "Kupala's Bounty" },
+    { category = "merits", name = "Thaumaturgically Gifted" },
+  ] } },
+  { has_any = [
+    { category = "merits", name = "Thaumaturgic Training" },
+    { category = "merits", name = "Setite Sorcery" },
+  ] },
+  { has = { category = "merits", name = "Sea Witch" }, self = { names = ["Thaumaturgy: Path of Neptune's Might"] } },
+  { has = { category = "merits", name = "Dark Magics" }, count = { category = "disciplines", name_prefix = "Thaumaturgy: ", lte = 1 } },
+  { count = { category = "disciplines", name_prefix = "Thaumaturgy: ", lte = 4 } },
+] }
+message = "Thaumaturgically Gifted and Kupala's Bounty each open two more paths of Thaumaturgy, and may only be purchased once: no more paths past those."
+page = "Vol. 2 Issue 1, pp. 27, 44"
 
 [[checks]]
 category = "disciplines"

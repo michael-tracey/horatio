@@ -1769,7 +1769,7 @@ category = "flaws"
 name = "Cursed"
 description = "A minor curse tied to a skill you have: when it is triggered, -1 to test pools with that skill. May be taken up to three times."
 page_reference = "261"
-properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Which skill is cursed?", detail_example = "Occult", pools = [{ pool = "all", amount = -1, when = "with {detail}, while the curse is triggered", unnamed = "your cursed skill" }] }
+properties = { rating = 1, type = "General", requires_specialization = true, repeatable = true, detail_asks = "Which skill is cursed?", detail_example = "Occult", pools = [{ pool = "all", amount = -1, when = "with {detail}, while the curse is triggered", unnamed = "your cursed skill" }] }
 
 [[traits]]
 category = "flaws"
@@ -1827,7 +1827,7 @@ category = "flaws"
 name = "Derangement"
 description = "You suffer a derangement, a lasting mental disorder; name it in the trait's detail."
 page_reference = "266"
-properties = { rating = 2, type = "General", requires_specialization = true, detail_asks = "Which derangement?", detail_example = "Phobia: water" }
+properties = { rating = 2, type = "General", requires_specialization = true, repeatable = true, detail_asks = "Which derangement?", detail_example = "Phobia: water" }
 
 [[traits]]
 category = "flaws"
@@ -1856,7 +1856,7 @@ category = "flaws"
 name = "Eerie Presence"
 description = "Radiate an otherworldly air, making people nervous. Can be taken up to 3 times for different aspects of character's strange nature, but each must be distinctive and unconnected from the rest."
 page_reference = "262"
-properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "What is eerie about you?", detail_example = "A cold breeze follows you", visible = "Eerie Presence: {detail}" }
+properties = { rating = 1, type = "General", requires_specialization = true, repeatable = true, detail_asks = "What is eerie about you?", detail_example = "A cold breeze follows you", visible = "Eerie Presence: {detail}" }
 
 [[traits]]
 category = "flaws"
@@ -4047,9 +4047,9 @@ properties = { rating = 1, type = "Clan", requirement = "Tzimisce: Carpathian", 
 [[traits]]
 category = "merits"
 name = "Kupala's Bounty"
-description = "You may buy two more paths of Thaumaturgy. Once only."
+description = "You may buy two more paths of Thaumaturgy. This merit may only be purchased once."
 page_reference = "Vol. 2 Issue 1, p. 44"
-properties = { rating = 1, type = "Clan", requirement = "Tzimisce: Koldun" }
+properties = { rating = 1, type = "Clan", requirement = "Tzimisce: Koldun", once_only = true }
 
 [[traits]]
 category = "merits"
@@ -4265,23 +4265,23 @@ properties = { rating = 1, type = "Clan", requirement = "Lhiannan" }
 [[traits]]
 category = "merits"
 name = "Necromantic Expertise"
-description = "Learn another path of Necromancy besides the Sepulchre Path (not Mortis) without a teacher, at in-clan cost (it is not in-clan). May be bought more than once."
+description = "Learn another path of Necromancy besides the Sepulchre Path (not Mortis) without a teacher, at in-clan cost (it is not in-clan). May be bought more than once, for a different path each time."
 page_reference = "240"
-properties = { rating = 1, type = "Clan", requirement = "Giovanni" }
+properties = { rating = 1, type = "Clan", requirement = "Giovanni", requires_specialization = true, repeatable = true, detail_asks = "Which path of Necromancy?", detail_example = "Necromancy: Bone Path" }
 
 [[traits]]
 category = "merits"
 name = "Necromantic Insight"
-description = "Learn another path of Necromancy besides the Mortis Path without a teacher, at in-clan cost (it is not in-clan). May be bought more than once."
+description = "Learn another path of Necromancy besides the Mortis Path without a teacher, at in-clan cost (it is not in-clan). May be bought more than once, for a different path each time."
 page_reference = "246"
-properties = { rating = 1, type = "Clan", requirement = "Cappadocians" }
+properties = { rating = 1, type = "Clan", requirement = "Cappadocians", requires_specialization = true, repeatable = true, detail_asks = "Which path of Necromancy?", detail_example = "Necromancy: Ash Path" }
 
 [[traits]]
 category = "merits"
 name = "Necromantic Prowess"
-description = "Learn another path of Necromancy besides the Ash Path without a teacher, at in-clan cost (it is not in-clan). May be bought more than once."
+description = "Learn another path of Necromancy besides the Ash Path without a teacher, at in-clan cost (it is not in-clan). May be bought more than once, for a different path each time."
 page_reference = "Vol. 2, p. 61"
-properties = { rating = 1, type = "Clan", requirement = "Nagaraja", requires_specialization = true }
+properties = { rating = 1, type = "Clan", requirement = "Nagaraja", requires_specialization = true, repeatable = true, detail_asks = "Which path of Necromancy?", detail_example = "Necromancy: Mortis Path" }
 
 [[traits]]
 category = "merits"
@@ -4887,9 +4887,9 @@ properties = { rating = 1, type = "Clan", requirement = "Salubri", uses_per_game
 [[traits]]
 category = "merits"
 name = "Skill Aptitude"
-description = "Maximum in one skill is increased by 1. Purchasable multiple times."
+description = "Maximum in one skill is increased by 1. Purchasable multiple times, for a different skill each time."
 page_reference = "253"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", requires_specialization = true, repeatable = true, detail_asks = "Which skill?", detail_example = "Occult" }
 
 [[traits]]
 category = "merits"
@@ -5063,9 +5063,9 @@ tags = ["vampire_only"]
 [[traits]]
 category = "merits"
 name = "Thaumaturgically Gifted"
-description = "You may buy two more paths of Thaumaturgy. Once only."
+description = "You may buy two more paths of Thaumaturgy. This merit may only be purchased once."
 page_reference = "Vol. 2 Issue 1, p. 27"
-properties = { rating = 1, type = "Clan", requirement = "Assamite: Sorcerer" }
+properties = { rating = 1, type = "Clan", requirement = "Assamite: Sorcerer", once_only = true }
 
 [[traits]]
 category = "merits"
@@ -8071,9 +8071,9 @@ properties = { visible = "Path of the Hive" }
 [[traits]]
 category = "merits"
 name = "Thaumaturgic Expertise"
-description = "Learn another Thaumaturgy path without a teacher at in-clan cost, though it is not in-clan. May be bought more than once."
+description = "Learn another Thaumaturgy path without a teacher at in-clan cost, though it is not in-clan. May be bought more than once, for a different path each time."
 page_reference = "243"
-properties = { rating = 1, type = "Clan", requirement = "Tremere" }
+properties = { rating = 1, type = "Clan", requirement = "Tremere", requires_specialization = true, repeatable = true, detail_asks = "Which path of Thaumaturgy?", detail_example = "Thaumaturgy: Lure of Flames" }
 
 [[traits]]
 category = "merits"

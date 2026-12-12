@@ -168,17 +168,25 @@ export function tapDots(picks: Picks, budget: number, name: string, rating: numb
   return { ...picks, [name]: rating };
 }
 
-/** Merits and flaws: toggle a trait worth `points` against a budget. */
+/** Merits and flaws: toggle a trait worth `points` against a budget. Unticked, every
+ * copy of it goes (a second Thaumaturgic Expertise, `addCopy`). */
 export function togglePoints(picks: Picks, budget: number, name: string, points: number): Picks {
   const next = { ...picks };
   if (name in next) {
-    delete next[name];
+    for (const key of keysOf(next, name)) delete next[key];
     return next;
   }
   const spent = Object.values(picks).reduce((a, b) => a + b, 0);
   if (spent + points > budget) return picks;
   next[name] = points;
   return next;
+}
+
+/** One more copy of a merit or flaw taken more than once, each for another path or
+ * skill named in its detail (Thaumaturgic Expertise, #1434), if the budget has room. */
+export function addCopy(picks: Picks, budget: number, name: string, points: number): Picks {
+  if (spent(picks) + points > budget) return picks;
+  return { ...picks, [nextCopy(Object.keys(picks), name)]: points };
 }
 
 export function spent(picks: Picks): number {

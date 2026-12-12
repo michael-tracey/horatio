@@ -144,6 +144,12 @@ class TraitOut(Lean):
     needs_detail: bool = False
     detail_asks: str | None = None
     detail_example: str | None = None
+    # A merit or flaw that may be taken more than once, each copy for a different
+    # particular named in its detail: Thaumaturgic Expertise for another path (p. 243,
+    # issue #1434). And one its own words say may be taken once only, with its page
+    # for why (Thaumaturgically Gifted, Volume 2 Issue 1, p. 27).
+    repeatable: bool = False
+    once_only: bool = False
     # A trait bought once for each of several, each named in its detail with its
     # own dots (Retainers, Alternate Identity, pp. 98-99, 104): what one is called.
     instance: str | None = None
@@ -297,6 +303,8 @@ def catalogue_of(
                 and bool(t.properties.get("requires_specialization")),
                 detail_asks=t.properties.get("detail_asks"),
                 detail_example=t.properties.get("detail_example"),
+                repeatable=bool(t.properties.get("repeatable")),
+                once_only=bool(t.properties.get("once_only")),
                 instance=t.properties.get("instance"),
                 house=house_out(rules.house_trait(t.category, t.name)),
                 written_rules=[

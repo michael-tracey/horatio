@@ -71,7 +71,7 @@ export function detailNeed(trait: Needing | undefined | null): DetailNeed | null
       hint: `What ${trait.name} is about, named when it is taken.`,
       placeholder: trait.detail_example ? `Such as ${trait.detail_example}` : "",
       missing: detailNeeded(trait.name),
-      another: "Add another",
+      another: `Take ${trait.name} again`,
     };
   }
   return null;
@@ -93,4 +93,46 @@ export function asksDetail(catalogue: CatalogueOut | undefined, category: string
 /** Traits bought once for each of several (Retainers), by category and name. */
 export function isInstance(catalogue: CatalogueOut | undefined, category: string, name: string): boolean {
   return !!catalogue?.traits.some((t) => t.category === category && t.name === name && t.instance);
+}
+
+/** A merit or flaw that may be taken more than once, each copy for another particular
+ * named in its detail: Thaumaturgic Expertise for another path (MET: VTM p. 243, #1434). */
+export function isRepeatable(trait: Pick<TraitOut, "repeatable"> | undefined | null): boolean {
+  return !!trait?.repeatable;
+}
+
+/** Why a merit its own words allow once only can't be taken again, with its page:
+ * "Thaumaturgically Gifted may only be purchased once (Vol. 2 Issue 1, p. 27)." Null
+ * for any other trait. */
+export function onceOnly(trait: Pick<TraitOut, "name" | "once_only" | "page_reference"> | undefined | null): string | null {
+  if (!trait?.once_only) return null;
+  return `${trait.name} may only be purchased once${trait.page_reference ? ` (${trait.page_reference})` : ""}.`;
+}
+
+/** The details the other copies of a repeatable trait are held for, on the sheet or in
+ * the cart: a second Thaumaturgic Expertise can't be for the path the first is (#1434). */
+export function takenDetails(category: string, name: string, held: { category: string; name: string; detail: string; rating?: number | null }[]): string[] {
+  return [...new Set(held.filter((h) => h.category === category && h.name === name && h.detail && h.rating !== 0).map((h) => h.detail))];
+}
+
+/**
+ * For a merit held without the path it is for, from before it was asked (Thaumaturgic
+ * Expertise): the one it can be for, if the character holds exactly one (#1434). The
+ * paths it could be for that are held, less the clan's own in-clan disciplines and
+ * those its other copies are for. The sheet's box starts on it, for the player to
+ * confirm: nothing on the sheet changes until they do.
+ */
+export function loneChoice(
+  trait: { category: string; name: string },
+  choices: string[] | null | undefined,
+  sheet: { traits: { category: string; name: string; detail: string; rating?: number | null }[]; in_clan?: { disciplines: string[] } | null },
+): string | null {
+  if (!choices?.length) return null;
+  const options = new Set(choices);
+  const own = new Set(sheet.in_clan?.disciplines ?? []);
+  const taken = new Set(takenDetails(trait.category, trait.name, sheet.traits));
+  const held = [...new Set(sheet.traits.filter((t) => t.category === "disciplines" && (t.rating ?? 0) > 0).map((t) => t.name))].filter(
+    (n) => options.has(n) && !own.has(n) && !taken.has(n),
+  );
+  return held.length === 1 ? held[0]! : null;
 }

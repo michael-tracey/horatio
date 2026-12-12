@@ -238,13 +238,19 @@ export function SetField({
   trait,
   named,
   asks,
+  taken,
+  suggested,
 }: {
   character: CharacterOut;
   trait: Pick<SheetTraitOut, "category" | "name">;
   named?: string;
   asks?: TraitOut;
+  /** What the trait's other copies are for, not to choose again (#1434). */
+  taken?: string[];
+  /** The one choice it can be for, to start on for the player to confirm (#1434). */
+  suggested?: string;
 }) {
-  const [field, setField] = useState("");
+  const [field, setField] = useState(suggested ?? "");
   const save = useAction(() =>
     unwrap(
       api.PUT("/api/characters/{character_id}/traits/detail", {
@@ -260,7 +266,7 @@ export function SetField({
           {detailNeeded(trait.name)}.{asks.detail_asks && ` ${asks.detail_asks}`}
         </span>
         {asks.choices ? (
-          <ChoiceSelect label={`${trait.name} detail`} className="min-h-8 py-1 text-xs" choices={asks.choices} fields={NO_FIELDS} value={field} onChange={setField} />
+          <ChoiceSelect label={`${trait.name} detail`} className="min-h-8 py-1 text-xs" choices={asks.choices} fields={NO_FIELDS} value={field} onChange={setField} taken={taken} />
         ) : (
           <Input
             aria-label={`${trait.name} detail`}
