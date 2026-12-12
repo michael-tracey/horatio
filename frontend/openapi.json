@@ -48560,6 +48560,17 @@
             "title": "Category",
             "type": "string"
           },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
           "looks_at": {
             "default": [],
             "items": {
@@ -88553,7 +88564,7 @@
     },
     "/api/characters/{character_id}/traits/detail": {
       "put": {
-        "description": "Fill in a trait's missing detail, such as a Crafts bought without a field.",
+        "description": "Fill in a trait's missing detail, such as a Crafts bought without a field or a\nHaunted from before it asked whom: for its player, an NPC's running staff, and a\nplayer's character's home troupe's running staff (`can_fill_in_detail`, #1433).",
         "operationId": "set_detail_api_characters__character_id__traits_detail_put",
         "parameters": [
           {

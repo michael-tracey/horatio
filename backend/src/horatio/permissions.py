@@ -592,6 +592,23 @@ def can_edit_character(db: Session, user: User, character: Character) -> bool:
     )
 
 
+def can_fill_in_detail(db: Session, user: User, character: Character) -> bool:
+    """Who may fill in a trait held without its detail: a Crafts without its field, an
+    unnamed Retainer, a Haunted from before it asked whom (#1433). Whoever edits the
+    character (its player; an NPC's running staff), and the running staff of a player's
+    character's home troupe, who give it traits by exception (horatio.trait_exceptions).
+    Only its player changes a detail already set, and only before acceptance
+    (horatio.sheets.set_detail)."""
+    if can_edit_character(db, user, character):
+        return True
+    if character.kind != "pc" or character.home_troupe_id is None:
+        return False
+    home = db.get_one(Troupe, character.home_troupe_id)
+    return open_to(user, home) and may(
+        user, troupe_role(db, user, home), TroupeAction.APPROVE_CHANGES, home
+    )
+
+
 def can_change_leaving(db: Session, user: User, character: Character) -> bool:
     """Why a retired character left, and whether the Who's Who lists it, are its
     player's to say, and its home troupe's running staff's (horatio.leaving)."""

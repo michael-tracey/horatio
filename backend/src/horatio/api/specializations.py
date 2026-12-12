@@ -4,15 +4,21 @@ trait's missing detail."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import languages, sheets, specializations
 from horatio.api.downtimes import staff_troupe
-from horatio.api.sheets import SheetOut, players_character, sheet_out
+from horatio.api.sheets import SheetOut, sheet_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
-from horatio.permissions import TroupeAction, playable_character
+from horatio.permissions import (
+    TroupeAction,
+    can_edit_character,
+    can_fill_in_detail,
+    playable_character,
+    visible_character,
+)
 from horatio.rules import languages as language_rules
 from horatio.rules.store import read_troupe_rules
 
@@ -87,10 +93,27 @@ def character_kinds(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -
 def set_detail(
     character_id: uuid.UUID, body: DetailChange, db: DbSession, user: CurrentUser
 ) -> SheetOut:
-    """Fill in a trait's missing detail, such as a Crafts bought without a field."""
-    character = players_character(db, user, character_id)
+    """Fill in a trait's missing detail, such as a Crafts bought without a field or a
+    Haunted from before it asked whom: for its player, an NPC's running staff, and a
+    player's character's home troupe's running staff (`can_fill_in_detail`, #1433)."""
+    character = visible_character(db, user, character_id)
+    if not can_fill_in_detail(db, user, character):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the character's player or its troupe's staff can fill in its details.",
+        )
+    fill_only = not can_edit_character(db, user, character)
+    character = sheets.lock_character(db, character.id)
     with sheets.checked(db, character, user):
-        sheets.set_detail(db, user, character, body.category, body.name, body.detail.strip())
+        sheets.set_detail(
+            db,
+            user,
+            character,
+            body.category,
+            body.name,
+            body.detail.strip(),
+            fill_only=fill_only,
+        )
     db.commit()
     return sheet_out(db, character)
 

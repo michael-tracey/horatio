@@ -215,6 +215,10 @@ class ProblemOut(BaseModel):
     name: str
     strength: str
     message: str
+    # The check's key in the rule set ("flaws/needs-detail"): the sheet says a missing
+    # detail its own way to someone who can't fill it in (#1433). None for one that
+    # isn't a check.
+    key: str | None = None
     # The traits the check looks at besides its subject (Archaic: Computer, Drive…),
     # so a step that holds them can say so.
     looks_at: list[TraitRefOut] = []
@@ -694,6 +698,7 @@ def sheet_out(db: DbSession, character: Character) -> SheetOut:
                 name=v.subject.full_name,
                 strength=v.check.strength,
                 message=v.on_sheet,
+                key=v.check.key,
                 looks_at=[
                     TraitRefOut(category=c, name=n)
                     for c, n in sorted(v.check.looks_at, key=lambda k: (k[0], k[1] or ""))
