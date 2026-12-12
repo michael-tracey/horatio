@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from horatio.rules.model import CreationRuleData
 from horatio.rules.store import set_house_creation_rules
-from tests.api_helpers import Person, Troupe, new_character
+from tests.api_helpers import NAMED, Person, Troupe, new_character
 
 # One way to place every Vampire creation pick, as the generic rules give them.
 FULL_BUILD = [
@@ -62,7 +62,7 @@ def creating(troupe: Troupe, clan: str = "Brujah") -> str:
 def pick(person: Person, character_id: str, category: str, name: str, rating: int = 1) -> Any:
     return person.client.put(
         f"/characters/{character_id}/creation/picks",
-        json={"category": category, "name": name, "rating": rating},
+        json={"category": category, "name": name, "rating": rating, "detail": NAMED.get(name, "")},
     )
 
 
@@ -181,7 +181,7 @@ PAST_LIMIT = "Flaws past the limit need the Storyteller's OK, and give no more X
 def set_flaws(person: Person, character_id: str, flaws: list[tuple[str, int]]) -> Any:
     return person.client.put(
         f"/characters/{character_id}/creation/categories/flaws",
-        json={"picks": [{"name": n, "rating": r} for n, r in flaws]},
+        json={"picks": [{"name": n, "rating": r, "detail": NAMED.get(n, "")} for n, r in flaws]},
     )
 
 

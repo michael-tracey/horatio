@@ -186,6 +186,7 @@ export type TroupePlayEntry = Schemas["TroupePlayEntry"];
 export type PlayReference = Schemas["PlayReference"];
 export type TestPool = Schemas["TestPool"];
 export type PoolModifier = Schemas["ModifierOut"];
+export type NotepadOut = Schemas["NotepadOut"];
 export type PowerSwitch = Schemas["PowerOut"];
 export type PlayItem = Schemas["PlayItemOut"];
 export type EquipmentModifier = Schemas["EquipmentModifierOut"];

@@ -46,7 +46,7 @@ test("a troupe changes what new characters start with and their downtime actions
   await p.getByRole("button", { name: "Create" }).click();
   await chooseIn(p, "Clan", "Brujah");
   await expect(p.getByLabel("Clan")).toHaveValue("Brujah");
-  for (const heading of ["Attributes", "Focuses", "Skills", "Backgrounds", "Disciplines", "Merits & flaws"]) {
+  for (const heading of ["Attributes & focuses", "Skills", "Backgrounds", "Disciplines", "Merits & flaws"]) {
     // A vampire needs Generation before leaving Backgrounds.
     if (heading === "Disciplines") await choosePick(p, "Backgrounds", 1, "Generation");
     await p.getByRole("button", { name: "Save and continue" }).click();
@@ -104,7 +104,7 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   // A search looks through them all, and opens the group it finds the check in.
   await l.getByLabel("Search checks").fill("Calm Heart");
   await expect(l.getByRole("group", { name: "Checks by kind" }).locator("details")).toHaveCount(1);
-  await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 30 checks");
+  await expect(l.locator("details").filter({ has: l.getByRole("heading", { name: "Merits", exact: true }) })).toContainText("1 of 31 checks");
   await l.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Off" });
   await expect(l.getByText("Saved: Calm Heart is now Off")).toBeVisible();
   await expect(l.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
@@ -1745,9 +1745,8 @@ test("a troupe's XP floor and ceiling: new characters start at the floor, and st
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
   const tap = (...dots: string[]) => chooseDots(p, ...dots);
-  await next("Attributes");
+  await next("Attributes & focuses");
   await tap("Physical 7", "Social 5", "Mental 3");
-  await next("Focuses");
   await tap("Strength 1", "Wits 1", "Charisma 1");
   await next("Skills");
   await tap("Brawl 4", "Dodge 3", "Athletics 3", "Awareness 2", "Empathy 2", "Firearms 2");

@@ -192,6 +192,66 @@ test("a troupe switches Play View tabs off: Pools goes from a player's Play View
   await expect(l.getByRole("article", { name: "Folio" })).toContainText("Willpower");
 });
 
+test("a notepad on the Pools tab: its player writes it, with no signal too, and the storytellers read it on the Play View and the sheet (#1410)", async ({ browser }) => {
+  const custodian = await person(browser, "notepad-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "notepad-lead");
+  const player = await person(browser, "notepad-player");
+  const troupeName = `Inkwell Court ${run}`;
+  const headers = { "X-Horatio": "1" };
+  await custodian.page.reload();
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  await backstoryOptional(lead.page, troupeId);
+
+  // A player's Brujah makes the troupe home.
+  const l = lead.page;
+  const p = player.page;
+  const id = await builtVampire(p, "Scrivener", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const asked = await p.request.post(`/api/characters/${id}/home-troupe`, { headers, data: { troupe_id: troupeId } });
+  expect(asked.status(), await asked.text()).toBeLessThan(300);
+  const [request] = await (await l.request.get(`/api/troupes/${troupeId}/approvals`)).json();
+  const approved = await l.request.post(`/api/approvals/${request.id}/approve`, { headers, data: {} });
+  expect(approved.status(), await approved.text()).toBeLessThan(300);
+
+  // The player writes in the notepad under the pools; it saves as they type.
+  await p.goto(`/play/characters/${id}?tab=pools`);
+  const notepad = p.getByRole("region", { name: "Notepad" });
+  const writing = notepad.getByRole("textbox", { name: "Notepad" });
+  await writing.fill("+1 Social with the Sheriff tonight");
+  await expect(notepad.getByText("Saved", { exact: true })).toBeVisible();
+
+  // With no signal it waits on the phone, and saves when the signal returns.
+  await p.context().setOffline(true);
+  await writing.fill("+1 Social with the Sheriff tonight\nOwes Mara a minor boon");
+  await expect(notepad.getByText("Kept on this device; it saves when there's a signal")).toBeVisible();
+  await p.context().setOffline(false);
+  await expect(notepad.getByText("Saved", { exact: true })).toBeVisible();
+  await p.screenshot(shots("play-notepad"));
+
+  // Kept from game to game: a Reset leaves it.
+  const reset = await p.request.post(`/api/characters/${id}/play/reset`, { headers, data: {} });
+  expect(reset.status(), await reset.text()).toBe(200);
+  await p.reload();
+  await expect(writing).toHaveValue("+1 Social with the Sheriff tonight\nOwes Mara a minor boon");
+
+  // The lead reads it on the character's Play View, and can't change it.
+  await l.goto(`/play/characters/${id}?tab=pools`);
+  const read = l.getByRole("region", { name: "Notepad" });
+  await expect(read).toContainText("Owes Mara a minor boon");
+  await expect(read).toContainText("Scrivener's player writes it");
+  await expect(read.getByRole("textbox")).toHaveCount(0);
+  // And on the sheet.
+  await l.goto(`/characters/${id}`);
+  await expect(l.getByText("Play View notepad")).toBeVisible();
+  await expect(l.getByText("Owes Mara a minor boon")).toBeVisible();
+});
+
 test("at a game, the Play View tracks blood and uses, offline too, and the storytellers reset the troupe", async ({ browser }) => {
   const custodian = await person(browser, "play-custodian");
   makeCustodian(custodian.email);
@@ -3071,4 +3131,41 @@ test("a Malkavian names her derangement with the clan: the wizard asks, her shee
   await l.goto(`/troupes/${troupe.id}/approvals`);
   const check = l.locator("section").filter({ has: l.getByRole("heading", { name: "Derangement flaws to check" }) });
   await expect(check.getByRole("listitem").filter({ hasText: "Ilinca Moraru" })).toContainText("Derangement flaw: Phobia: mirrors. Named for the Malkavian weakness: Phobia: mirrors.");
+});
+
+test("a flaw held without whom it is about: the sheet asks for it, then the sheet and the Play View name it (#1412)", async ({ browser }) => {
+  const player = await person(browser, "grudge-player");
+  const p = player.page;
+  const id = await builtVampire(p, "Henrike Haldane", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Resources", 3], ["Allies", 2], ["Generation", 1]],
+    disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  // Intolerance taken before it asked whom, as an older sheet has it: kept, not refused.
+  const response = await p.request.fetch(`/api/characters/${id}/traits`, {
+    method: "PUT",
+    headers: { "X-Horatio": "1" },
+    data: { category: "flaws", name: "Intolerance", detail: "", rating: 1 },
+  });
+  expect(response.status(), await response.text()).toBeLessThan(300);
+
+  // The Play View says the −2 without whom it is for.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText(/forced to work with someone you're intolerant of/i).first()).toBeVisible();
+
+  // The sheet asks for whom, and the player names it.
+  await p.goto(`/characters/${id}`);
+  const flaw = p.locator('[data-trait="Intolerance"]');
+  await expect(flaw.getByText("Intolerance needs its detail. Intolerant of whom?")).toBeVisible();
+  await flaw.getByLabel("Intolerance detail").fill("Tremere");
+  await flaw.getByRole("button", { name: "Set" }).click();
+  await expect(flaw.getByText("Intolerance needs its detail")).toHaveCount(0);
+  await expect(flaw).toContainText("Intolerance: Tremere");
+
+  // The Play View names them.
+  await p.goto(`/play/characters/${id}`);
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText(/forced to work with Tremere/i).first()).toBeVisible();
+  await expect(p.getByText(/someone you're intolerant of/i)).toHaveCount(0);
 });

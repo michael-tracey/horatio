@@ -501,6 +501,7 @@ export function PoolsTab({
   using,
   trackers,
   onThrow,
+  notepad,
 }: {
   reference: PlayReference;
   willpower: number;
@@ -517,6 +518,8 @@ export function PoolsTab({
   trackers?: Trackers;
   /** A Throw button on each pool, when the troupe has the Throws tab on (#698). */
   onThrow?: ThrowPool;
+  /** The player's notepad (#1410), under the pools. */
+  notepad?: ReactNode;
 }) {
   const modifiers = useModifiers(characterId);
   const named = useClanName();
@@ -542,6 +545,7 @@ export function PoolsTab({
           ),
         )}
       </div>
+      {notepad}
       <Weaknesses reference={reference} using={using} />
       {reference.notes.length > 0 && (
         <Panel title="Also">

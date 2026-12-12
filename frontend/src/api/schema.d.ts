@@ -4446,6 +4446,30 @@ export interface paths {
         patch: operations["change_modifier_api_characters__character_id__play_modifiers__modifier_id__patch"];
         trace?: never;
     };
+    "/api/characters/{character_id}/play/notepad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Notepad
+         * @description The character's notepad, for its player and the staff who see its sheet.
+         */
+        get: operations["read_notepad_api_characters__character_id__play_notepad_get"];
+        /**
+         * Save Notepad
+         * @description Save the notepad, replacing what was there. Only its player may; its staff read it.
+         */
+        put: operations["save_notepad_api_characters__character_id__play_notepad_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/play/others": {
         parameters: {
             query?: never;
@@ -32164,6 +32188,24 @@ export interface components {
             /** Player Name */
             player_name: string;
         };
+        /** NotepadIn */
+        NotepadIn: {
+            /** Text */
+            text: string;
+        };
+        /**
+         * NotepadOut
+         * @description A player's notepad on the Pools tab (horatio.play_notepads): text of their own,
+         *     which never changes a pool.
+         */
+        NotepadOut: {
+            /** Saved At */
+            saved_at?: string | null;
+            /** Text */
+            text: string;
+            /** Writes */
+            writes: boolean;
+        };
         /** NotificationChoiceIn */
         NotificationChoiceIn: {
             /** On */
@@ -34380,6 +34422,7 @@ export interface components {
             /** Log */
             log: components["schemas"]["LogEntryOut"][];
             morality: components["schemas"]["Morality"] | null;
+            notepad?: components["schemas"]["NotepadOut"] | null;
             /** Npc Form */
             npc_form?: ("sheeted" | "stock") | null;
             /** Npc Kind */
@@ -42355,6 +42398,10 @@ export interface components {
             choices?: string[] | null;
             /** Description */
             description?: string | null;
+            /** Detail Asks */
+            detail_asks?: string | null;
+            /** Detail Example */
+            detail_example?: string | null;
             /** Fixed Rating */
             fixed_rating?: number | null;
             house?: components["schemas"]["HouseOut"] | null;
@@ -42368,6 +42415,8 @@ export interface components {
             kind?: string | null;
             /** Name */
             name: string;
+            /** Needs Detail */
+            needs_detail?: boolean;
             /** Needs Field */
             needs_field?: boolean;
             /** Page Reference */
@@ -53235,6 +53284,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModifierOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_notepad_api_characters__character_id__play_notepad_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotepadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_notepad_api_characters__character_id__play_notepad_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotepadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotepadOut"];
                 };
             };
             /** @description Validation Error */

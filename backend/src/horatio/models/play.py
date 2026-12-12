@@ -151,6 +151,21 @@ class PoolModifier(Record):
     created_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
 
 
+class PlayNotepad(Record):
+    """A player's notepad on their character's Play View (#1410): text of their own,
+    such as what the rules don't cover, kept from game to game. Its player writes it;
+    the staff who see the sheet read it. It never changes a pool."""
+
+    __tablename__ = "play_notepads"
+
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), unique=True
+    )
+    text: Mapped[str] = mapped_column(default="", server_default="")
+    # When a save of it was last put in the audit log: one line a spell of writing.
+    logged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class PlayEffect(Record):
     """A power's effect that lasts until undone, not until the game ends (issue
     #822): Heart of Darkness's removed heart, a Malleable Visage, Bonecraft. It

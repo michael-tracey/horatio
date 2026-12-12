@@ -97,6 +97,7 @@ from horatio.models.play import (
     PlayEffect,
     PlayEvent,
     PlayGame,
+    PlayNotepad,
     PoolModifier,
 )
 from horatio.models.posts import NewsAgency, Post, PostDismissal, PostRead
@@ -247,6 +248,7 @@ __all__ = [
     "PasswordReset",
     "PlayCounter",
     "PoolModifier",
+    "PlayNotepad",
     "PlayDerangement",
     "PlayEffect",
     "PlayEvent",

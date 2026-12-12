@@ -75,11 +75,10 @@ test("a troupe's month, from new character to downtime results", async ({ browse
     await p.getByRole("button", { name: "Save and continue" }).click();
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
-  await next("Attributes");
+  await next("Attributes & focuses");
   await choosePicks(p, "Attributes", [["Physical", 7], ["Social", 5], ["Mental", 3]]);
   await choosePick(p, "Attributes", 7, "Mental", 0); // swaps with Physical
   await expect.poll(pickedAt(p, "Attributes", 3)).toEqual(["Physical"]);
-  await next("Focuses");
   await choosePick(p, "Physical Focus", 1, "Strength");
   await choosePick(p, "Mental Focus", 1, "Wits");
   await choosePick(p, "Social Focus", 1, "Charisma");
@@ -127,6 +126,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await p.getByLabel("Show Merits").selectOption({ label: "What this character can take" });
   await p.getByLabel("Search Merits").fill("Acute");
   await p.getByLabel(/Acute Sense/).check();
+  // It asks which sense as it is ticked (#1412).
+  await p.getByLabel("Acute Sense: which?").selectOption("Sight");
   await next("Review");
   await p.screenshot(shots("review"));
   await p.getByRole("button", { name: "Finish creation" }).click();

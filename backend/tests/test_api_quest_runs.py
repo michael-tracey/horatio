@@ -102,6 +102,19 @@ def test_a_consequence_waits_until_every_other_has_been_suffered() -> None:
 # --- running a scenario -----------------------------------------------------------------------
 
 
+def test_members_added_together_keep_the_order_they_were_asked_for(
+    troupe: Troupe, party: tuple[str, str, str]
+) -> None:
+    """The run form counts only the consequences of members listed above each one, so the
+    party's order must be fixed: the order of the request's ids, not the database's (#1426)."""
+    agnes, bram, cora = party
+    for others, names in (((cora, bram), ["Cora", "Bram"]), ((bram, cora), ["Bram", "Cora"])):
+        qid = under_way(troupe, agnes, *others, name=f"The Long Night {names[0]}")
+        for _ in range(3):
+            found = ok(troupe.storyteller.client.get(f"/quests/{qid}"))
+            assert [m["name"] for m in found["members"]] == names
+
+
 def test_staff_run_a_complex_scenario_for_three_with_a_win_a_tie_and_a_loss(
     troupe: Troupe, party: tuple[str, str, str], second: Person
 ) -> None:

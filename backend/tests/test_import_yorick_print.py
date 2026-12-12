@@ -219,7 +219,8 @@ def test_a_sheet_is_matched_to_horatios_names() -> None:
     assert found["Rituals: Thaumaturgy: Thaumaturgical Metabolism"] == (
         "rituals: Thaumaturgy: Thaumaturgic Metabolism"
     )
-    assert found["Flaws: Intolerant (1, Sabbat)"] == "flaws: Intolerance 1 (Sabbat)"
+    # Whom Intolerance is of is its detail (#1412).
+    assert found["Flaws: Intolerant (1, Sabbat)"] == "flaws: Intolerance [Sabbat] 1"
     assert found["Flaws: Derangement (2, Obsession)"] == "flaws: Derangement [Obsession] 2"
     assert found["Flaws: Tremere (1, Pedantic)"] == "flaws: Tremere: Pedantic 1"
     assert found["Contacts: Custom x1: Old Tom, a fence of curios"] == (

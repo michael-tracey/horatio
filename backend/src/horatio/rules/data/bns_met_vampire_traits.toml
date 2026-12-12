@@ -1769,7 +1769,7 @@ category = "flaws"
 name = "Cursed"
 description = "A minor curse tied to a skill you have: when it is triggered, -1 to test pools with that skill. May be taken up to three times."
 page_reference = "261"
-properties = { rating = 1, type = "General", pools = [{ pool = "all", amount = -1, when = "with your cursed skill, while the curse is triggered" }] }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Which skill is cursed?", detail_example = "Occult", pools = [{ pool = "all", amount = -1, when = "with {detail}, while the curse is triggered", unnamed = "your cursed skill" }] }
 
 [[traits]]
 category = "flaws"
@@ -1784,7 +1784,7 @@ category = "flaws"
 name = "Dark Secret"
 description = "A secret from character's past that would cause great embarrassment if uncovered."
 page_reference = "261"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "What is the secret?", detail_example = "You sold your sire to the Inquisition" }
 
 [[traits]]
 category = "flaws"
@@ -1827,7 +1827,7 @@ category = "flaws"
 name = "Derangement"
 description = "You suffer a derangement, a lasting mental disorder; name it in the trait's detail."
 page_reference = "266"
-properties = { rating = 2, type = "General", requires_specialization = true }
+properties = { rating = 2, type = "General", requires_specialization = true, detail_asks = "Which derangement?", detail_example = "Phobia: water" }
 
 [[traits]]
 category = "flaws"
@@ -1856,7 +1856,7 @@ category = "flaws"
 name = "Eerie Presence"
 description = "Radiate an otherworldly air, making people nervous. Can be taken up to 3 times for different aspects of character's strange nature, but each must be distinctive and unconnected from the rest."
 page_reference = "262"
-properties = { rating = 1, type = "General", requires_specialization = true, visible = "Eerie Presence: {detail}" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "What is eerie about you?", detail_example = "A cold breeze follows you", visible = "Eerie Presence: {detail}" }
 
 [[traits]]
 category = "flaws"
@@ -1922,7 +1922,7 @@ category = "flaws"
 name = "Gangrel: Species Speech"
 description = "Your Animalism works on one kind of animal only, chosen with your Storyteller. Not for Gangrel without Animalism in-clan."
 page_reference = "Vol. 2, p. 271"
-properties = { rating = 2, type = "Clan", requirement = "Gangrel" }
+properties = { rating = 2, type = "Clan", requirement = "Gangrel", requires_specialization = true, detail_asks = "Which kind of animal?", detail_example = "Wolves" }
 
 [[traits]]
 category = "flaws"
@@ -1994,14 +1994,14 @@ category = "flaws"
 name = "Haunted"
 description = "Vengeful ghost out to make character's eternity as uncomfortable as possible. Character can hear and see the ghost."
 page_reference = "263"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Whose ghost?", detail_example = "Your drowned sister" }
 
 [[traits]]
 category = "flaws"
 name = "Hunted"
 description = "Must spend 2 downtime actions a month just to avoid the individuals who want character's Final Death. If character doesn't spend the actions, enters game w/ Healthy wound track full of aggravated damage."
 page_reference = "263"
-properties = { rating = 4, type = "General" }
+properties = { rating = 4, type = "General", requires_specialization = true, detail_asks = "Who hunts you?", detail_example = "The Society of Leopold" }
 
 [[traits]]
 category = "flaws"
@@ -2038,7 +2038,7 @@ category = "flaws"
 name = "Intolerance"
 description = "Unreasoning dislike of a clan, bloodline or type of person. Suffer -2 to all non-defensive test pools if forced to work with one."
 page_reference = "263"
-properties = { rating = 1, type = "General", pools = [{ pool = "all_but_defense", amount = -2, when = "forced to work with someone you're intolerant of" }] }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Intolerant of whom?", detail_example = "Tremere", pools = [{ pool = "all_but_defense", amount = -2, when = "forced to work with {detail}", unnamed = "someone you're intolerant of" }] }
 
 [[traits]]
 category = "flaws"
@@ -2160,7 +2160,7 @@ category = "flaws"
 name = "Nagaraja: Offal Appetite"
 description = "You can feed only by eating one chosen human organ whole, and the Storyteller makes feeding harder."
 page_reference = "Vol. 2, p. 63"
-properties = { rating = 2, type = "Clan", requirement = "Nagaraja" }
+properties = { rating = 2, type = "Clan", requirement = "Nagaraja", requires_specialization = true, detail_asks = "Which organ?", detail_example = "The liver" }
 
 [[traits]]
 category = "flaws"
@@ -2259,7 +2259,7 @@ category = "flaws"
 name = "Pied Piper"
 description = "Animals (specific type chosen when flaw is taken) flock to character, seeing through supernatural concealment."
 page_reference = "265"
-properties = { rating = 1, type = "General", visible = "Animals flock to them (Pied Piper)" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Which kind of animal?", detail_example = "Rats", visible = "Animals flock to them (Pied Piper: {detail})" }
 
 [[traits]]
 category = "flaws"
@@ -2274,7 +2274,7 @@ category = "flaws"
 name = "Prey Exclusion"
 description = "Cannot feed from (or gain sustenance from) a specific type of mortal. If other vampires are seen feeding from this group, character must attempt to stop them, and gains a Beast trait on failing. Cannot be taken by Ventrue or Ventrue Bloodlines."
 page_reference = "265"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, detail_asks = "Which kind of mortal?", detail_example = "The homeless" }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -3134,7 +3134,7 @@ category = "merits"
 name = "Absent Sway"
 description = "Allows character to create art or performance that invokes a specific emotion. Viewers who wish to ignore or run counter to the emotion may spend 1 Willpower to ignore for an hour."
 page_reference = "243"
-properties = { rating = 3, type = "Clan", requirement = "Toreador" }
+properties = { rating = 3, type = "Clan", requirement = "Toreador", detail_asks = "Which emotion?", detail_example = "Longing" }
 
 [[traits]]
 category = "merits"
@@ -3155,14 +3155,14 @@ category = "merits"
 name = "Acute Sense"
 description = "One sense acts as if it were Heightened Senses. Do not have to spend Blood to use Heightened Senses with that sense."
 page_reference = "248"
-properties = { rating = 1, type = "General" }
+properties = { rating = 1, type = "General", requires_specialization = true, choices = ["Hearing", "Sight", "Smell", "Taste", "Touch"] }
 
 [[traits]]
 category = "merits"
 name = "Adaptive"
 description = "Choose one in-clan discipline you have: you always get its focus benefit, even without the matching attribute focus."
 page_reference = "Vol. 2 Issue 1, p. 45"
-properties = { rating = 1, type = "Clan", requirement = "Caitiff" }
+properties = { rating = 1, type = "Clan", requirement = "Caitiff", requires_specialization = true, detail_asks = "Which in-clan discipline?", detail_example = "Celerity" }
 
 [[traits]]
 category = "merits"
@@ -3220,7 +3220,7 @@ category = "merits"
 name = "Aquatic Predator"
 description = "Shape of the Beast gains a third form, a sea creature of your choosing with the Aquatic template; with the Wits focus it can take another template."
 page_reference = "Vol. 2 Issue 1, p. 33"
-properties = { rating = 1, type = "Clan", requirement = "Gangrel: Noiad" }
+properties = { rating = 1, type = "Clan", requirement = "Gangrel: Noiad", detail_asks = "Which sea creature?", detail_example = "A shark" }
 
 [[traits]]
 category = "merits"
@@ -3319,7 +3319,7 @@ category = "merits"
 name = "Become the Slasher"
 description = "Choose one specific sin, for good. When you see someone commit it, your hunt for them is empowered. The Storyteller approves the choice, and it may never target a real-world group."
 page_reference = "Vol. 2, p. 39"
-properties = { rating = 3, type = "Clan", requirement = "Tzimisce: Bratovitch" }
+properties = { rating = 3, type = "Clan", requirement = "Tzimisce: Bratovitch", requires_specialization = true, detail_asks = "Which sin?", detail_example = "Cruelty to animals" }
 
 [[traits]]
 category = "merits"
@@ -3656,7 +3656,7 @@ category = "merits"
 name = "Code of Honor"
 description = "Once per hour, gain a +2 wild card bonus to resist Social or Mental power use with the intent to force character to violate Personal Code of Ethics."
 page_reference = "249"
-properties = { rating = 2, type = "General", pools = [{ pool = "defense", amount = 2, when = "against powers forcing you to break your code (once an hour)" }] }
+properties = { rating = 2, type = "General", requires_specialization = true, detail_asks = "What is your code?", detail_example = "Never strike an unarmed foe", pools = [{ pool = "defense", amount = 2, when = "against powers forcing you to break your code (once an hour)" }] }
 
 [[traits]]
 category = "merits"
@@ -3961,7 +3961,7 @@ category = "merits"
 name = "Infernal Power"
 description = "A demonic master grants one infernal gift, with a minor and a major effect. Disobey and you lose it and take 5 unpreventable aggravated damage until you complete a vile task."
 page_reference = "250"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", detail_asks = "Which infernal gift?", detail_example = "Demonic Fire" }
 
 [[traits]]
 category = "merits"
@@ -4035,7 +4035,7 @@ category = "merits"
 name = "Keeper of a Sacred Text"
 description = "Free Lore specialization above what you are normally allowed in one of; Sabbat Doctrine, Quotes of Caine, or Cainite Heresy. Receive a +5 bonus on pools involving your bonus Lore specialization, and the innate status Anointed."
 page_reference = "453"
-properties = { rating = 1, type = "Sabbat", requires_specialization = true, pools = [{ pool = "skill:Lore", amount = 5, when = "with the sacred text's Lore specialization" }] }
+properties = { rating = 1, type = "Sabbat", requires_specialization = true, detail_asks = "Which sacred text?", detail_example = "Sabbat Doctrine", pools = [{ pool = "skill:Lore", amount = 5, when = "with the sacred text's Lore specialization" }] }
 
 [[traits]]
 category = "merits"
@@ -4134,7 +4134,7 @@ category = "merits"
 name = "Made"
 description = "All members of the IA that aren’t Giovanni, Setite, or Lasombra suffer from a Lesser Status Ban. With this merit, one of the three founding clans have declared you to be proper member of their clan. You are treated as a full member of their clan and no longer suffer the Lesser Status Ban, but are expected to follow the dictates of your sponsoring clan."
 unsourced = "No book we have describes it (not MET: VTM, Vol. 2 or Vol. 2 Issue 1); it came from Yorick."
-properties = { rating = 1, type = "Independent Alliance", requires_specialization = true }
+properties = { rating = 1, type = "Independent Alliance", requires_specialization = true, detail_asks = "Which founding clan made you?", detail_example = "Giovanni" }
 
 [[traits]]
 category = "merits"
@@ -4288,7 +4288,7 @@ category = "merits"
 name = "Necromantic Training"
 description = "Learn one path of Necromancy at out-of-clan cost; without this merit you can never have Necromancy."
 page_reference = "252"
-properties = { rating = 5, type = "General", requires_specialization = true }
+properties = { rating = 5, type = "General", requires_specialization = true, detail_asks = "Which path of Necromancy?", detail_example = "Necromancy: Sepulchre Path" }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -4599,7 +4599,7 @@ category = "merits"
 name = "Power Object"
 description = "An object you believe has power gives +2 wild card to one skill you choose while you hold or wear it."
 page_reference = "Vol. 2 Issue 1, p. 37"
-properties = { rating = 1, type = "Clan", requirement = "Malkavian: Ananke", pools = [{ pool = "all", amount = 2, when = "with your Power Object's skill, while you hold or wear it" }] }
+properties = { rating = 1, type = "Clan", requirement = "Malkavian: Ananke", requires_specialization = true, detail_asks = "Which skill does it help?", detail_example = "Occult", pools = [{ pool = "all", amount = 2, when = "with {detail}, while you hold or wear it", unnamed = "your Power Object's skill" }] }
 
 [[traits]]
 category = "merits"
@@ -4749,7 +4749,7 @@ category = "merits"
 name = "Runic Woads"
 description = "Inscribe a blood rune of the Lhiannan's lost Ogham, such as the war-spirit Crimson Woad, for its lasting benefit. One woad at a time; changing it takes a downtime ceremony in your territory."
 page_reference = "Vol. 2, p. 54"
-properties = { rating = 1, type = "Clan", requirement = "Lhiannan" }
+properties = { rating = 1, type = "Clan", requirement = "Lhiannan", detail_asks = "Which woad?", detail_example = "Crimson Woad" }
 
 [[traits]]
 category = "merits"
@@ -4966,7 +4966,7 @@ category = "merits"
 name = "Spellslinger"
 description = "Choose one Thaumaturgy path: +4 wild card to your attack test pools when using its powers directly in combat."
 page_reference = "Vol. 2 Issue 1, p. 42"
-properties = { rating = 3, type = "Clan", requirement = "Tremere", pools = [{ pool = "discipline:Thaumaturgy", amount = 4, when = "attacking with your chosen path" }] }
+properties = { rating = 3, type = "Clan", requirement = "Tremere", requires_specialization = true, detail_asks = "Which Thaumaturgy path?", detail_example = "Lure of Flames", pools = [{ pool = "discipline:Thaumaturgy", amount = 4, when = "attacking with {detail}", unnamed = "your chosen path" }] }
 
 [[traits]]
 category = "merits"
@@ -5036,7 +5036,7 @@ category = "merits"
 name = "Talisman"
 description = "Rigid item between 5 inches and 6 feet long. Gain +2 to Thaumaturgy pools when touching it. Telyavic Tremere can build an Athame which has Concealable and Fast, Silver or Cold Iron weapon properties."
 page_reference = "243"
-properties = { rating = 3, type = "Clan", requirement = "Tremere", pools = [{ pool = "discipline:Thaumaturgy", amount = 2, when = "holding or touching your talisman" }] }
+properties = { rating = 3, type = "Clan", requirement = "Tremere", detail_asks = "What is your talisman?", detail_example = "A silver-tipped staff", pools = [{ pool = "discipline:Thaumaturgy", amount = 2, when = "holding or touching your talisman" }] }
 
 [[traits]]
 category = "merits"
@@ -5057,7 +5057,7 @@ category = "merits"
 name = "Thaumaturgic Training"
 description = "Learn one path of Thaumaturgy at out-of-clan cost; without this merit you can never have Thaumaturgy."
 page_reference = "253"
-properties = { rating = 4, type = "General", requires_specialization = true }
+properties = { rating = 4, type = "General", requires_specialization = true, detail_asks = "Which path of Thaumaturgy?", detail_example = "Thaumaturgy: Path of Blood" }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -5093,7 +5093,7 @@ category = "merits"
 name = "The Friendly Folk"
 description = "Choose a changeling Art (Dread, Metamorphosis, Skullduggery or Soothsay), for good: buy its cantrips up to the third level at out-of-clan cost, paying Blood instead of Glamour."
 page_reference = "Vol. 2 Issue 1, p. 36"
-properties = { rating = 3, type = "Clan", requirement = "Lasombra: Kiasyd" }
+properties = { rating = 3, type = "Clan", requirement = "Lasombra: Kiasyd", requires_specialization = true, choices = ["Dread", "Metamorphosis", "Skullduggery", "Soothsay"] }
 
 [[traits]]
 category = "merits"
@@ -5142,7 +5142,7 @@ category = "merits"
 name = "To the Manor Born"
 description = "Gain Code of Honor with a code of your choosing, and optionally the Path of Honorable Accord or Path of Chivalry merit at no cost."
 page_reference = "Vol. 2 Issue 1, p. 45"
-properties = { rating = 1, type = "Clan", requirement = "Ventrue: Crusader" }
+properties = { rating = 1, type = "Clan", requirement = "Ventrue: Crusader", requires_specialization = true, detail_asks = "What is your code of honour?", detail_example = "Never strike an unarmed foe" }
 
 [[traits]]
 category = "merits"
@@ -5192,7 +5192,7 @@ category = "merits"
 name = "Unnatural Adaptation"
 description = "Choose two special abilities from List 8."
 page_reference = "242"
-properties = { rating = 4, type = "Clan", requirement = "Nosferatu" }
+properties = { rating = 4, type = "Clan", requirement = "Nosferatu", detail_asks = "Which two abilities?", detail_example = "Patagia, Webbed Fingers" }
 
 [[traits]]
 category = "merits"

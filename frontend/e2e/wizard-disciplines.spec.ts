@@ -186,9 +186,8 @@ for (const forTroupe of [false, true]) {
       await p.getByRole("button", { name: "Save and continue" }).click();
       await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
     };
-    await next("Attributes");
+    await next("Attributes & focuses");
     await choosePicks(p, "Attributes", [["Mental", 7], ["Physical", 5], ["Social", 3]]);
-    await next("Focuses");
     await choosePick(p, "Mental Focus", 1, "Perception");
     await choosePick(p, "Physical Focus", 1, "Dexterity");
     await choosePick(p, "Social Focus", 1, "Charisma");

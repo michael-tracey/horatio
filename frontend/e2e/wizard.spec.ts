@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { closeContextsAfterEach, characterTab, shots, person, creatingVampire, tapMid, CAITIFF_THREE, ATTRIBUTES_AND_FOCUSES, choiceIn, choosePick, choosePicks, openSlot, pickedAt, slotsAt, goToStep, inSteps, chooseIn, aboutChoice } from "./support";
+import { closeContextsAfterEach, characterTab, shots, person, creatingVampire, tapMid, CAITIFF_THREE, ATTRIBUTES_AND_FOCUSES, choiceIn, choosePick, choosePicks, openSlot, pickedAt, slotsAt, goToStep, inSteps, chooseIn, aboutChoice, attributeBlock, rankOf } from "./support";
 
 /** The creation wizard: merits and flaws, and what each step lets a character take. */
 
@@ -79,6 +79,8 @@ test("flaws can go past 7 points, 7 of them paying XP, and the sheet flags them 
     await box.scrollIntoViewIfNeeded();
     await box.check();
   }
+  // Hunted asks who hunts the character as it is ticked (#1412).
+  await flaws.getByLabel("Hunted: Who hunts you?").fill("The Society of Leopold");
   await expect(flaws).toContainText("8 points, 7 XP paid out");
   await expect(xp).toHaveText("30 XP to start, 7 from flaws: 37 left.");
   // Past 7 points, a flaw can still be ticked.
@@ -86,6 +88,7 @@ test("flaws can go past 7 points, 7 of them paying XP, and the sheet flags them 
   const darkSecret = flaws.getByRole("checkbox", { name: /^Dark Secret/ });
   await expect(darkSecret).toBeEnabled();
   await darkSecret.check();
+  await flaws.getByLabel("Dark Secret: What is the secret?").fill("She sold her sire");
   await expect(flaws).toContainText("9 points, 7 XP paid out");
   // Merits stop at 7: with 6 taken, a 4-point one is greyed out.
   const merits = p.getByRole("region", { name: "Merits", exact: true });
@@ -119,7 +122,7 @@ test("flaws can go past 7 points, 7 of them paying XP, and the sheet flags them 
 
 test("Stolen Potential takes away the focus in the attribute it names, and the character finishes without one (#310)", async ({ browser }) => {
   const { page: p } = await person(browser, "stolen-potential");
-  // Wits was chosen on Focuses before the flaw is taken.
+  // Wits was chosen on Attributes & focuses before the flaw is taken.
   const id = await creatingVampire(p, "Hollow Promise", "Brujah", [], {
     ...ATTRIBUTES_AND_FOCUSES,
     backgrounds: [["Fame", 3], ["Resources", 2], ["Generation", 1]],
@@ -139,8 +142,8 @@ test("Stolen Potential takes away the focus in the attribute it names, and the c
   // Review says the Mental focus already chosen must go, and where.
   const settle = p.getByRole("region", { name: "Still to settle" });
   await expect(settle).toContainText("Stolen Potential: no starting mental focus. Take Wits back.");
-  await settle.getByRole("link", { name: "Go to Focuses" }).click();
-  await expect(p.getByRole("heading", { name: "Focuses", exact: true })).toBeVisible();
+  await settle.getByRole("link", { name: "Go to Attributes & focuses" }).click();
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
   await expect(p.getByRole("group", { name: "Changed by other steps" })).toContainText("Stolen Potential: no starting mental focus. Take Wits back.");
   // Wits is kept, marked, where no pick is left for it.
   const mental = slotsAt(p, "Mental Focus", 1);
@@ -151,11 +154,12 @@ test("Stolen Potential takes away the focus in the attribute it names, and the c
   await p.getByRole("button", { name: "Save and continue" }).click();
   await expect(p.getByRole("heading", { name: "Skills", exact: true })).toBeVisible({ timeout: 15_000 });
 
-  // Focuses offers no Mental focus now, and says why; the others are as they were.
-  await goToStep(p, /Focuses/);
+  // Attributes & focuses offers no Mental focus now, and says why in Mental's block; the others are as they were.
+  await goToStep(p, /Attributes & focuses/);
   await expect(mental).toContainText("Taken away");
   await expect(mental).toContainText("Because of Stolen Potential (Merits & flaws).");
   await expect(mental.getByRole("combobox")).toHaveCount(0);
+  await expect(attributeBlock(p, "Mental")).toContainText("Taken away");
   await expect.poll(pickedAt(p, "Social Focus", 1)).toEqual(["Charisma"]);
   // The flaw is offered here too, taken: its fold below the picks is open by itself (#545).
   await expect(p.locator("details").filter({ hasText: "Optional: focuses from merits and flaws" })).toHaveAttribute("open", "");
@@ -209,10 +213,13 @@ test("a bloodline's clan takes its merit from the merit points on Merits & flaws
   await expect(p.getByLabel("Clan")).toHaveValue("Gangrel");
 });
 
-test("Versatile asks for its extra focus on Focuses, and a pick on the focus it names is free to place again", async ({ browser }) => {
+test("Versatile asks for its extra focus on Attributes & focuses, and a pick on the focus it names is free to place again", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-versatile");
   const id = await creatingVampire(p, "Many Hands", "Brujah", [], ATTRIBUTES_AND_FOCUSES);
+  // A link to the old Focuses step opens the step that took it in (#1422).
   await p.goto(`/characters/${id}/create/focuses`);
+  await expect(p).toHaveURL(new RegExp(`/characters/${id}/create/attributes$`));
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
   const fromMerits = p.getByRole("region", { name: "From merits" });
   // Folded below the picks until opened (#545).
   await expect(fromMerits).toBeHidden();
@@ -228,7 +235,7 @@ test("Versatile asks for its extra focus on Focuses, and a pick on the focus it 
   await expect(notices).toContainText("Versatile makes Wits free: your pick on Wits can go elsewhere.");
   // The red mark, and a line under the list saying what it means (#919).
   await inSteps(p, async (steps) => {
-    await expect(steps.getByRole("link", { name: /Focuses \(needs a look\)/ })).toBeVisible();
+    await expect(steps.getByRole("link", { name: /Attributes & focuses \(needs a look\)/ })).toBeVisible();
     await expect(steps.getByText("Something on that step needs a look.")).toBeVisible();
   });
 
@@ -238,7 +245,9 @@ test("Versatile asks for its extra focus on Focuses, and a pick on the focus it 
   await fromMerits.getByLabel("Versatile: which?").selectOption("Perception");
   await versatile.click();
   await expect(versatile).toBeChecked();
-  await expect(p.getByText("Versatile gives you Perception free.")).toBeVisible();
+  // Under Mental, the attribute it belongs to.
+  await expect(attributeBlock(p, "Mental").getByText("Versatile gives you Perception free.")).toBeVisible();
+  await p.screenshot(shots("creation-attributes-focuses"));
   await expect(notices).toHaveCount(0);
   const mental = await openSlot(p, "Mental Focus", 1);
   await expect(mental.getByRole("option", { name: "Perception", exact: true })).toHaveCount(0);
@@ -250,16 +259,16 @@ test("Versatile asks for its extra focus on Focuses, and a pick on the focus it 
   await expect(p.getByRole("checkbox", { name: /^Versatile/ })).toBeChecked();
   await expect(p.getByText("3 of 7 points")).toBeVisible();
 
-  // Back on Focuses, the fold is open by itself, as something in it is taken (#545).
-  await p.goto(`/characters/${id}/create/focuses`);
+  // Back on Attributes & focuses, the fold is open by itself, as something in it is taken (#545).
+  await p.goto(`/characters/${id}/create/attributes`);
   await expect(versatile).toBeVisible();
   await expect(versatile).toBeChecked();
 });
 
-test("Extrasensory Perceptions, taken from Focuses, shows Perception as held there", async ({ browser }) => {
+test("Extrasensory Perceptions, taken from Attributes & focuses, shows Perception as held there", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-senses");
   const id = await creatingVampire(p, "Sharp Nose", "Nosferatu: Creeps", [], ATTRIBUTES_AND_FOCUSES);
-  await p.goto(`/characters/${id}/create/focuses`);
+  await p.goto(`/characters/${id}/create/attributes`);
   await p.getByText("Optional: focuses from merits and flaws").click();
   const fromMerits = p.getByRole("region", { name: "From merits" });
   await fromMerits.getByRole("switch", { name: /^Extrasensory Perceptions/ }).click();
@@ -276,7 +285,7 @@ test("Extrasensory Perceptions, taken from Focuses, shows Perception as held the
 test("a supplement's merit names its book, and a clan flaw says what it does (#315)", async ({ browser }) => {
   const { page: p } = await person(browser, "wf-book-pages");
   const id = await creatingVampire(p, "Old Tunnels", "Nosferatu: Creeps", [], ATTRIBUTES_AND_FOCUSES);
-  await p.goto(`/characters/${id}/create/focuses`);
+  await p.goto(`/characters/${id}/create/attributes`);
   await p.getByText("Optional: focuses from merits and flaws").click();
   const senses = p.getByRole("region", { name: "From merits" }).locator("label").filter({ hasText: "Extrasensory Perceptions" });
   await expect(senses).toContainText("(1-point merit, Vol. 2, p. 49)");
@@ -421,15 +430,12 @@ test("Childlike bars Physical 7 on Attributes, and Methuselah's Thirst bars Herd
   await expect(p.getByRole("heading", { name: "Review", exact: true })).toBeVisible({ timeout: 15_000 });
 
   await p.goto(`/characters/${id}/create/attributes`);
-  const at5 = await openSlot(p, "Attributes", 5);
-  await expect(at5.getByRole("option", { name: "Physical", exact: true })).not.toHaveAttribute("aria-disabled");
-  await p.keyboard.press("Escape");
-  const at7 = await openSlot(p, "Attributes", 7);
-  const physical = choiceIn(at7, "Physical");
-  await expect(physical.getByRole("option")).toHaveAttribute("aria-disabled", "true");
-  await expect(physical).toContainText("A Childlike character's Physical attribute cannot go above 5.");
+  const physical = attributeBlock(p, "Physical");
+  await expect(rankOf(p, "Physical", 5)).toBeEnabled();
+  await expect(rankOf(p, "Physical", 7)).toBeDisabled();
+  await expect(physical).toContainText("Not at 7: A Childlike character's Physical attribute cannot go above 5.");
   await expect(physical).toContainText("Because of Childlike");
-  await expect(at7.getByRole("option", { name: "Mental", exact: true })).not.toHaveAttribute("aria-disabled");
+  await expect(rankOf(p, "Mental", 7)).toBeEnabled();
   await physical.getByRole("link", { name: "Merits & flaws" }).click();
   await expect(p.getByRole("checkbox", { name: /^Childlike/ })).toBeChecked();
 
@@ -672,7 +678,7 @@ test("a new player picks the clan first and sees its disciplines and weakness, a
     await expect(steps.getByText(text, { exact: true })).toBeVisible();
     await expect(bar).toHaveAttribute("aria-valuetext", text.replace(" · ", ": "));
   };
-  if (phone) await reached("Step 1 of 8 · Concept");
+  if (phone) await reached("Step 1 of 7 · Concept");
   else await expect(bar).toBeHidden();
 
   // The clan comes before the troupe question, and its card says what it brings.
@@ -720,30 +726,36 @@ test("a new player picks the clan first and sees its disciplines and weakness, a
 
   // Further on, the phone says which step of how many, and how many wait on Generation.
   await p.getByRole("button", { name: "Save and continue" }).click();
-  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
   if (phone) {
-    await reached("Step 2 of 8 · Attributes");
+    await reached("Step 2 of 7 · Attributes & focuses");
     await expect(steps.getByText("3 locked", { exact: true })).toBeVisible();
     // The steps before and after are at the line's ends, and nothing scrolls sideways (#916).
     await expect(steps.getByRole("link", { name: "Previous step: Concept" })).toBeVisible();
-    await steps.getByRole("link", { name: "Next step: Focuses" }).click();
-    await expect(p.getByRole("heading", { name: "Focuses", exact: true })).toBeVisible();
-    await reached("Step 3 of 8 · Focuses");
-    await steps.getByRole("link", { name: "Previous step: Attributes" }).click();
-    await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
+    await steps.getByRole("link", { name: "Next step: Skills" }).click();
+    await expect(p.getByRole("heading", { name: "Skills", exact: true })).toBeVisible();
+    await reached("Step 3 of 7 · Skills");
+    await steps.getByRole("link", { name: "Previous step: Attributes & focuses" }).click();
+    await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
+    // Each attribute is a block of its own, the three stacked, its ranks big enough to tap (#1422).
+    const blocks = await Promise.all(["Physical", "Social", "Mental"].map(async (a) => (await attributeBlock(p, a).boundingBox())!));
+    expect(blocks[0]!.y + blocks[0]!.height).toBeLessThanOrEqual(blocks[1]!.y);
+    expect(blocks[1]!.y + blocks[1]!.height).toBeLessThanOrEqual(blocks[2]!.y);
+    const seven = (await rankOf(p, "Physical", 7).boundingBox())!;
+    expect(Math.min(seven.width, seven.height)).toBeGreaterThanOrEqual(40);
     expect(await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
   // The list marks the steps done: Concept, with its clan chosen.
   await inSteps(p, async (list) => {
     await expect(list.getByRole("link", { name: "1. Concept (done)" })).toBeVisible();
-    await expect(list.getByRole("link", { name: "2. Attributes", exact: true })).toBeVisible();
+    await expect(list.getByRole("link", { name: "2. Attributes & focuses", exact: true })).toBeVisible();
     await p.screenshot(shots("creation-steps-list"));
   });
   await goToStep(p, /Backgrounds/);
   await expect(p.getByRole("heading", { name: "Backgrounds", exact: true })).toBeVisible();
   await expect(p.getByText(/^Generation is a background too, and a vampire needs at least 1 dot of it to go on\..*\(pp\. 100-101\)\.$/)).toBeVisible();
   if (phone) {
-    await reached("Step 5 of 8 · Backgrounds");
+    await reached("Step 4 of 7 · Backgrounds");
     // Past Backgrounds is locked until it has Generation.
     await expect(steps.getByRole("button", { name: "Next step: Disciplines" })).toBeDisabled();
   }
@@ -753,9 +765,9 @@ test("a new player picks the clan first and sees its disciplines and weakness, a
   // Review lists what is still to place, each with the way to its step.
   await p.goto(p.url().replace(/backgrounds$/, "review"));
   const left = p.getByRole("region", { name: "Picks left" });
-  await expect(left).toContainText("Attributes at 7: 1 left. Go to Attributes");
-  await left.getByRole("link", { name: "Go to Attributes" }).first().click();
-  await expect(p.getByRole("heading", { name: "Attributes", exact: true })).toBeVisible();
+  await expect(left).toContainText("Attributes at 7: 1 left. Go to Attributes & focuses");
+  await left.getByRole("link", { name: "Go to Attributes & focuses" }).first().click();
+  await expect(p.getByRole("heading", { name: "Attributes & focuses", exact: true })).toBeVisible();
 });
 
 test("each pick step has its picks first, and the merits and flaws that change it folded below (#545)", async ({ browser }) => {
@@ -926,15 +938,13 @@ test("a pick moves by choosing it in another slot, swapping with the one there w
   await expect(slotsAt(p, "Skills", 3).getByLabel("Performance field")).toHaveValue("Singing");
   await expect.poll(pickedAt(p, "Skills", 2)).toEqual(["Brawl", "", ""]);
 
-  // Childlike bars Physical at 7: moving Mental from 7 onto it leaves the 7 empty, saying so.
+  // Childlike bars Physical at 7: moving Mental from 7 onto its 5 leaves the 7 open, saying so.
   await p.goto(`/characters/${id}/create/attributes`);
-  const at7 = await openSlot(p, "Attributes", 7);
-  await expect(at7.getByRole("option", { name: "Physical (at 5)" })).toHaveAttribute("aria-disabled", "true");
-  await p.keyboard.press("Escape");
+  await expect(rankOf(p, "Physical", 7)).toBeDisabled();
   await choosePick(p, "Attributes", 5, "Mental", 0);
   await expect.poll(pickedAt(p, "Attributes", 5)).toEqual(["Mental"]);
   await expect.poll(pickedAt(p, "Attributes", 7)).toEqual([""]);
-  await expect(slotsAt(p, "Attributes", 5).getByText("Physical can't go at 7, so it is taken off, and the slot at 7 is left empty.")).toBeVisible();
+  await expect(attributeBlock(p, "Mental").getByText("Physical can't go at 7, so it is left without a rank, and 7 is open.")).toBeVisible();
   await p.screenshot(shots("creation-slot-move-off"));
 });
 
@@ -989,9 +999,8 @@ test("Crafts, Performance and Science take a field in the wizard, kept through B
     await p.getByRole("button", { name: "Save and continue" }).click();
     await expect(p.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 15_000 });
   };
-  await next("Attributes");
+  await next("Attributes & focuses");
   await choosePicks(p, "Attributes", [["Physical", 7], ["Social", 5], ["Mental", 3]]);
-  await next("Focuses");
   await choosePick(p, "Physical Focus", 1, "Strength");
   await choosePick(p, "Mental Focus", 1, "Wits");
   await choosePick(p, "Social Focus", 1, "Charisma");

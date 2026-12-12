@@ -1167,6 +1167,7 @@ MESSAGES: dict[str, str] = {
     "play.modifier_added": "{actor} added the modifier {label} to {character}.",
     "play.modifier_changed": "{actor} changed {character}'s modifier {label}.",
     "play.modifier_removed": "{actor} removed {character}'s modifier {label}.",
+    "play.notepad_changed": "{actor} wrote in {character}'s notepad on the Play View.",
     "play.status_chosen": "{actor} chose {character}'s status for game {game}: {choice}.",
     "play.troupe_reset": "{actor} reset {count} characters for the next game.",
     "play.counter_added": "{actor} added a counter to {character}'s Play View: {name} ({uses}).",

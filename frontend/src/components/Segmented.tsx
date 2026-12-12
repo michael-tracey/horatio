@@ -12,6 +12,8 @@ export type SegmentedOption<T extends ChoiceValue> = {
   value: T;
   /** A word or two: "Pips", "A4", "21:30". */
   label: ReactNode;
+  /** This one can't be chosen now (an attribute's rank the rules refuse): greyed, and the arrow keys pass over it. */
+  disabled?: boolean;
 };
 
 /**
@@ -44,23 +46,27 @@ export function Segmented<T extends ChoiceValue>({
 }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const chosen = options.findIndex((o) => o.value === value);
-  // Tab reaches the row once, on the chosen option, or the first where none is.
-  const tabStop = chosen === -1 ? 0 : chosen;
+  const open = (i: number) => !options[i]!.disabled;
+  // The next option that can be chosen, going round from `from` by `by` (1 or -1).
+  const next = (from: number, by: number) => {
+    for (let n = 1; n <= options.length; n++) {
+      const i = (((from + by * n) % options.length) + options.length) % options.length;
+      if (open(i)) return i;
+    }
+    return null;
+  };
+  // Tab reaches the row once, on the chosen option, or the first that can be chosen where none is.
+  const tabStop = chosen === -1 ? (next(-1, 1) ?? 0) : chosen;
   const move = (e: KeyboardEvent, from: number) => {
-    const last = options.length - 1;
     const to =
       e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? from === last
-          ? 0
-          : from + 1
+        ? next(from, 1)
         : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? from === 0
-            ? last
-            : from - 1
+          ? next(from, -1)
           : e.key === "Home"
-            ? 0
+            ? next(-1, 1)
             : e.key === "End"
-              ? last
+              ? next(options.length, -1)
               : null;
     if (to === null) return;
     e.preventDefault();
@@ -84,14 +90,14 @@ export function Segmented<T extends ChoiceValue>({
             role="radio"
             aria-checked={on}
             tabIndex={i === tabStop ? 0 : -1}
-            disabled={disabled}
+            disabled={disabled || o.disabled}
             onClick={() => {
               if (!on) onChange(o.value);
             }}
             onKeyDown={(e) => move(e, i)}
             className={cx(
               "-mt-px -ml-px min-h-9 border-t border-l border-ash px-3 text-sm transition-colors focus-visible:-outline-offset-2 disabled:cursor-not-allowed pointer-coarse:min-h-10",
-              on ? "bg-gold/20 text-gold" : "text-mist hover:text-parchment",
+              on ? "bg-gold/20 text-gold" : o.disabled ? "text-line" : "text-mist hover:text-parchment",
             )}
           >
             {o.label}

@@ -15,6 +15,7 @@ import { FinishCreation } from "../CartPanel";
 import { quickPicks } from "../traitFilter";
 import { DotGrid, PointsList, type RatingBar } from "./DotGrid";
 import { SlotGrid } from "./Slots";
+import { AttributeBlocks } from "./AttributeBlocks";
 import { Because } from "./Because";
 import { FreeChoicesStep, withFreeChoices } from "./FreeChoicesStep";
 import { BACKGROUND_MERITS, FOCUS_MERITS, SKILL_MERITS, freedPicks, givenIn, takenAway, unchosenFree } from "./gifts";
@@ -49,7 +50,7 @@ const NOTICE_SOURCES: NoticeSource[] = [domitorNeeded, inClanChoices, clanChoice
 /** Merits and flaws that change a step, offered on it as well as on Merits & flaws (#192). */
 const FROM_MERITS: Record<string, { category: string; name: string }[]> = {
   concept: [...IN_CLAN_MERITS, ...REPLACING_IN_CLAN_MERITS].map((name) => ({ category: "merits", name })),
-  focuses: FOCUS_MERITS,
+  attributes: FOCUS_MERITS,
   skills: SKILL_MERITS,
   backgrounds: BACKGROUND_MERITS,
   disciplines: DISCIPLINES_FROM_MERITS,
@@ -58,7 +59,7 @@ const FROM_MERITS: Record<string, { category: string; name: string }[]> = {
 /** What each step's fold of merits and flaws is called: what it gives, and what it costs (#545). */
 const OPTIONAL: Record<string, string> = {
   concept: "Optional: in-clan disciplines from merits (costs merit points)",
-  focuses: "Optional: focuses from merits and flaws (costs merit points / gives flaw points)",
+  attributes: "Optional: focuses from merits and flaws (costs merit points / gives flaw points)",
   skills: "Optional: skills from merits (costs merit points)",
   backgrounds: "Optional: backgrounds from merits and flaws (costs merit points / gives flaw points)",
   disciplines: "Optional: disciplines from merits and flaws (costs merit points / gives flaw points)",
@@ -71,11 +72,29 @@ function fromMeritTaken(sheet: SheetOut, step: string): boolean {
   return sheet.traits.some((t) => (t.rating ?? 0) > 0 && inFold(step, t));
 }
 
+/** Which focus category goes with each attribute. */
+const FOCUSES: Record<string, string> = { Physical: "focus_physicals", Social: "focus_socials", Mental: "focus_mentals" };
+
+/** Where Focuses was a step of its own, before Attributes & focuses took it in (#1422). */
+const FORMER_STEPS: Record<string, string> = { focuses: "attributes" };
+
+/** The attributes in the book's order, Physical, Social, Mental; any other after them. */
+function attributeOrder(traits: TraitOut[]): TraitOut[] {
+  const order = Object.keys(FOCUSES);
+  const at = (t: TraitOut) => (order.includes(t.name) ? order.indexOf(t.name) : order.length);
+  return [...traits].sort((a, b) => at(a) - at(b));
+}
+
 /** Wizard steps, in the order a player builds a character. Any category with
  * creation picks that no step names gets a step of its own before merits. */
 const ORDER: Step[] = [
-  { key: "attributes", title: "Attributes", categories: ["attributes"], intro: "Rank Physical, Social and Mental: choose one at 7, one at 5 and one at 3. Choosing one already placed swaps the two." },
-  { key: "focuses", title: "Focuses", categories: ["focus_physicals", "focus_mentals", "focus_socials"], intro: "Choose one focus for each attribute. Some merits give more; they show below." },
+  {
+    key: "attributes",
+    title: "Attributes & focuses",
+    categories: ["attributes", "focus_physicals", "focus_socials", "focus_mentals"],
+    intro:
+      "Rank Physical, Social and Mental: one at 7, one at 5 and one at 3. Choosing a rank another holds swaps the two. Then choose a focus for each. Some merits give more; they show under the attribute.",
+  },
   { key: "skills", title: "Skills", categories: ["skills"], intro: "Choose a skill for each pick, at the rating beside it. What is left shows under them." },
   {
     key: "backgrounds",
@@ -161,6 +180,8 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
   }, [client, character.id, stepKey]);
 
   if (character.creation_complete) return <Navigate to={`/characters/${character.id}`} replace />;
+  // A link or bookmark to a step since folded into another opens that one.
+  if (FORMER_STEPS[stepKey]) return <Navigate to={`/characters/${character.id}/create/${FORMER_STEPS[stepKey]}`} replace />;
   if (creation.isPending || sheet.isPending || catalogue.isPending || hasDomitor === undefined) return <Loading />;
   if (!creation.data || !sheet.data || !catalogue.data) {
     return <ErrorText error={creation.error ?? sheet.error ?? catalogue.error} />;
@@ -246,7 +267,7 @@ export function CreationWizard({ character }: { character: CharacterOut }) {
 }
 
 /**
- * The steps on a phone, in one line: "Step 3 of 8 · Focuses" over a bar of a segment a
+ * The steps on a phone, in one line: "Step 3 of 7 · Skills" over a bar of a segment a
  * step, with the steps before and after at its ends. Steps done or here are gold on the
  * bar, those open grey, and those locked (as the line under the list says why) dark.
  * Pressing the line opens the whole list, to go to any step. Gone from `lg` up, where
@@ -637,7 +658,94 @@ function StepView({
   const strays: Record<string, Record<string, string>> = {};
   for (const n of here) if (n.trait && n.fix === step.key) (strays[n.trait.category] ??= {})[n.trait.name] = n.message;
   // What a trait held leaves this step without (Stolen Potential: the focus in its attribute).
-  const away = takenAway(creation, catalogue, ORDER.find((s) => s.key === step.key)?.categories.filter((c) => !step.categories.includes(c)) ?? []);
+  // On Attributes & focuses, under the attribute it is about.
+  const grouped = step.key === "attributes" && step.categories.includes("attributes");
+  const away = grouped ? [] : takenAway(creation, catalogue, ORDER.find((s) => s.key === step.key)?.categories.filter((c) => !step.categories.includes(c)) ?? []);
+
+  /** A category's picks, as the step lays them out; `rowLabel` for a focus, in its attribute's block. */
+  const picksOf = (category: string, rowLabel?: string) => {
+    const pools = creation.pools.filter((p) => p.category === category);
+    const mine = picks[category] ?? {};
+    const set = (next: Picks) => setPicks({ ...picks, [category]: next });
+    // Picks from one budget of dots (a ghoul's disciplines).
+    const budget = dotBudget(creation, category);
+    if (pools[0]?.kind === "points" && !budget) {
+      // The merits the clan gives are the clan's, not picks (#313).
+      const clan = category === "merits" ? creation.clan_merits : [];
+      return (
+        <CheckedPointsList
+          key={category}
+          characterId={character.id}
+          category={category}
+          title={nameOf(category)}
+          traits={narrowed(category, traitsOf(category)).filter((t) => category !== "merits" || !comesWithClan(t.name, creation))}
+          budget={pools[0].allowed}
+          pastBudget={pools[0].past_budget}
+          given={<ClanMerits character={character} merits={clan} catalogue={catalogue} />}
+          givenPoints={clanPoints({ clan_merits: clan })}
+          picks={mine}
+          onChange={set}
+          quick={quickPicks(traitsOf(category), sheet.traits)}
+          details={details[category] ?? {}}
+          onDetail={(name, value) => setDetails({ ...details, [category]: { ...details[category], [name]: value } })}
+          fields={fieldSkills(catalogue)}
+          steps={steps}
+          step={step}
+          under={category === "merits" ? inClanUnder : undefined}
+        />
+      );
+    }
+    let traits = traitsOf(category);
+    // Picks restricted to some traits (in-clan disciplines) offer only those the
+    // server says fit now, and any already placed that no longer do (marked).
+    const restricted = pools.find((p) => p.options);
+    const withoutDot = withoutDotReasons(creation, category);
+    if (restricted) {
+      // The in-clan ones, those that take no free dot (shown, with why), and any already placed.
+      const fit = new Set([...restricted.options!, ...Object.keys(withoutDot)]);
+      const placed = new Set(Object.keys(mine).map(traitOf));
+      traits = traits.filter((t) => fit.has(t.name) || placed.has(t.name));
+    }
+    if (traits.length === 0 && restricted?.restriction === "in_clan") {
+      return (
+        <Notice key={category}>
+          Starting {nameOf(category).toLowerCase()} must be in-clan. Choose {ghoul ? "the domitor" : "a clan"} on the Concept step first.
+        </Notice>
+      );
+    }
+    const maxRating = catalogue.categories.find((c) => c.key === category)?.max_rating ?? budget?.allowed ?? 0;
+    return (
+      <CheckedPicks
+        key={category}
+        characterId={character.id}
+        category={category}
+        title={nameOf(category)}
+        showTitle={!rowLabel && step.categories.length > 1}
+        rowLabel={rowLabel}
+        traits={traits}
+        splat={character.splat}
+        allowed={allowedFor(creation, category)}
+        picks={mine}
+        onChange={set}
+        details={details[category] ?? {}}
+        onDetail={(name, value) => setDetails({ ...details, [category]: { ...details[category], [name]: value } })}
+        marks={strays[category]}
+        bought={boughtOn(category)}
+        misfits={new Set(pools.flatMap((p) => p.traits.filter((t) => !t.fits).map((t) => t.name)))}
+        barredFor={withoutDot}
+        held={givenIn(creation, category)}
+        budget={budget && { dots: budget.allowed, max: Math.min(maxRating, budget.allowed) }}
+        lost={creation.lost_picks.filter((p) => p.category === category)}
+        steps={steps}
+        step={step}
+        sections={
+          traits.some((t) => t.attribute)
+            ? { order: ["Physical", "Social", "Mental"], of: (t: TraitOut) => t.attribute }
+            : undefined
+        }
+      />
+    );
+  };
 
   return (
     <Card title={step.title} className="min-w-0">
@@ -676,88 +784,32 @@ function StepView({
       {step.key === "merits" && <FreeTraitsToChoose character={character} sheet={sheet} />}
       {/* Not held while saving: a tap made meanwhile is kept, and saved next. */}
       <fieldset className="flex min-w-0 flex-col gap-8">
-        {step.categories.map((category) => {
-          const pools = creation.pools.filter((p) => p.category === category);
-          const mine = picks[category] ?? {};
-          const set = (next: Picks) => setPicks({ ...picks, [category]: next });
-          // Picks from one budget of dots (a ghoul's disciplines).
-          const budget = dotBudget(creation, category);
-          if (pools[0]?.kind === "points" && !budget) {
-            // The merits the clan gives are the clan's, not picks (#313).
-            const clan = category === "merits" ? creation.clan_merits : [];
-            return (
-              <CheckedPointsList
-                key={category}
-                characterId={character.id}
-                category={category}
-                title={nameOf(category)}
-                traits={narrowed(category, traitsOf(category)).filter((t) => category !== "merits" || !comesWithClan(t.name, creation))}
-                budget={pools[0].allowed}
-                pastBudget={pools[0].past_budget}
-                given={<ClanMerits character={character} merits={clan} catalogue={catalogue} />}
-                givenPoints={clanPoints({ clan_merits: clan })}
-                picks={mine}
-                onChange={set}
-                quick={quickPicks(traitsOf(category), sheet.traits)}
-                details={details[category] ?? {}}
-                onDetail={(name, value) => setDetails({ ...details, [category]: { ...details[category], [name]: value } })}
-                fields={fieldSkills(catalogue)}
-                steps={steps}
-                step={step}
-                under={category === "merits" ? inClanUnder : undefined}
-              />
-            );
-          }
-          let traits = traitsOf(category);
-          // Picks restricted to some traits (in-clan disciplines) offer only those the
-          // server says fit now, and any already placed that no longer do (marked).
-          const restricted = pools.find((p) => p.options);
-          const withoutDot = withoutDotReasons(creation, category);
-          if (restricted) {
-            // The in-clan ones, those that take no free dot (shown, with why), and any already placed.
-            const fit = new Set([...restricted.options!, ...Object.keys(withoutDot)]);
-            const placed = new Set(Object.keys(mine).map(traitOf));
-            traits = traits.filter((t) => fit.has(t.name) || placed.has(t.name));
-          }
-          if (traits.length === 0 && restricted?.restriction === "in_clan") {
-            return (
-              <Notice key={category}>
-                Starting {nameOf(category).toLowerCase()} must be in-clan. Choose {ghoul ? "the domitor" : "a clan"} on the Concept step first.
-              </Notice>
-            );
-          }
-          const maxRating = catalogue.categories.find((c) => c.key === category)?.max_rating ?? budget?.allowed ?? 0;
-          return (
-            <CheckedPicks
-              key={category}
-              characterId={character.id}
-              category={category}
-              title={nameOf(category)}
-              showTitle={step.categories.length > 1}
-              traits={traits}
-              splat={character.splat}
-              allowed={allowedFor(creation, category)}
-              picks={mine}
-              onChange={set}
-              details={details[category] ?? {}}
-              onDetail={(name, value) => setDetails({ ...details, [category]: { ...details[category], [name]: value } })}
-              marks={strays[category]}
-              bought={boughtOn(category)}
-              misfits={new Set(pools.flatMap((p) => p.traits.filter((t) => !t.fits).map((t) => t.name)))}
-              barredFor={withoutDot}
-              held={givenIn(creation, category)}
-              budget={budget && { dots: budget.allowed, max: Math.min(maxRating, budget.allowed) }}
-              lost={creation.lost_picks.filter((p) => p.category === category)}
-              steps={steps}
-              step={step}
-              sections={
-                traits.some((t) => t.attribute)
-                  ? { order: ["Physical", "Social", "Mental"], of: (t: TraitOut) => t.attribute }
-                  : undefined
-              }
-            />
-          );
-        })}
+        {grouped ? (
+          <CheckedAttributes
+            characterId={character.id}
+            traits={attributeOrder(traitsOf("attributes"))}
+            allowed={allowedFor(creation, "attributes")}
+            picks={picks.attributes ?? {}}
+            onChange={(next) => setPicks({ ...picks, attributes: next })}
+            marks={strays.attributes}
+            bought={boughtOn("attributes")}
+            steps={steps}
+            step={step}
+            focus={(attribute) => {
+              const category = FOCUSES[attribute];
+              if (!category) return null;
+              if (step.categories.includes(category)) return picksOf(category, "Focus");
+              // A trait held leaves it with no focus at all (Stolen Potential): said here.
+              return takenAway(creation, catalogue, [category]).map((why) => (
+                <p key={why} className="rounded-md border border-dashed border-line px-3 py-1.5 text-xs text-mist">
+                  <span className="text-parchment">No focus.</span> {named(why)}
+                </p>
+              ));
+            }}
+          />
+        ) : (
+          step.categories.map((category) => picksOf(category))
+        )}
       </fieldset>
       {savedNote && <p className="mt-4 text-sm text-mist">{savedNote}</p>}
       {/* Under the picks: the in-clan disciplines they go on, and starting dots that could move. */}
@@ -1129,9 +1181,6 @@ function ReviewStep({
   );
 }
 
-/** Which focus category goes with each attribute. */
-const FOCUSES: Record<string, string> = { Physical: "focus_physicals", Social: "focus_socials", Mental: "focus_mentals" };
-
 /** How many skills the summary names; the rest are counted. */
 const TOP_SKILLS = 5;
 
@@ -1332,10 +1381,54 @@ function CheckedPicks({
   steps: Step[];
   step: Step;
 }) {
-  // Dots from a budget (a ghoul's disciplines) are checked at each rating too, each
-  // alone: against its domitor's, while the budget keeps the total.
-  const byRating = CHECKED_BY_RATING.includes(category) || !!budget;
   const ratings = budget ? Array.from({ length: budget.max }, (_, i) => i + 1) : Object.keys(props.allowed).map(Number);
+  const { refusals, bars, why } = useCheckedRefusals({ characterId, category, ratings, budget: !!budget, steps, step });
+  const unavailable = { ...Object.fromEntries(Object.entries(refusals).map(([name, r]) => [name, r.message])), ...barredFor };
+  if (budget) {
+    const { allowed: _, bought: _b, misfits: _m, rowLabel: _r, ...rest } = props;
+    return <DotGrid {...rest} budget={budget} unavailable={unavailable} why={why} barredAt={bars} />;
+  }
+  const taken = lost.map((l) => ({ rating: l.rating, picks: l.picks, why: <Because characterId={characterId} refs={l.because} steps={steps} step={step} /> }));
+  return <SlotGrid {...props} unavailable={unavailable} why={why} barredAt={bars} lost={taken} />;
+}
+
+/** The attributes' ranks, one block for each with its focuses (AttributeBlocks), greyed where the rules refuse a rank, saying why. */
+function CheckedAttributes({
+  characterId,
+  allowed,
+  steps,
+  step,
+  ...props
+}: Omit<Parameters<typeof AttributeBlocks>[0], "unavailable" | "why" | "barredAt"> & { characterId: string; steps: Step[]; step: Step }) {
+  const ratings = Object.keys(allowed).map(Number);
+  const { refusals, bars, why } = useCheckedRefusals({ characterId, category: "attributes", ratings, budget: false, steps, step });
+  const unavailable = Object.fromEntries(Object.entries(refusals).map(([name, r]) => [name, r.message]));
+  return <AttributeBlocks {...props} allowed={allowed} unavailable={unavailable} why={why} barredAt={bars} />;
+}
+
+/**
+ * What the rules refuse in a category of picks, as the server says now: traits refused
+ * outright (`refusals`), and, where a pick of some rating can clash, the ratings each
+ * is barred at (`bars`). A refusal names the traits it is because of, linking to their steps.
+ */
+function useCheckedRefusals({
+  characterId,
+  category,
+  ratings,
+  budget,
+  steps,
+  step,
+}: {
+  characterId: string;
+  category: string;
+  ratings: number[];
+  /** Dots from a budget (a ghoul's disciplines): each checked alone, against its domitor's, while the budget keeps the total. */
+  budget: boolean;
+  steps: Step[];
+  step: Step;
+}) {
+  // Dots from a budget are checked at each rating too.
+  const byRating = CHECKED_BY_RATING.includes(category) || budget;
   const named = useRefusals(characterId, category, !byRating).data ?? {};
   const atRating = useRatingRefusals(characterId, category, byRating ? ratings : [], byRating, budget ? "empty" : undefined);
   // Barred at every rating it can be picked at: barred outright. At some: those dots only.
@@ -1365,14 +1458,8 @@ function CheckedPicks({
       }));
     }
   }
-  const unavailable = { ...Object.fromEntries(Object.entries(refusals).map(([name, r]) => [name, r.message])), ...barredFor };
   const why = (name: string) => (refusals[name] ? <Because characterId={characterId} refs={refusals[name].because} steps={steps} step={step} /> : null);
-  if (budget) {
-    const { allowed: _, bought: _b, misfits: _m, ...rest } = props;
-    return <DotGrid {...rest} budget={budget} unavailable={unavailable} why={why} barredAt={bars} />;
-  }
-  const taken = lost.map((l) => ({ rating: l.rating, picks: l.picks, why: <Because characterId={characterId} refs={l.because} steps={steps} step={step} /> }));
-  return <SlotGrid {...props} unavailable={unavailable} why={why} barredAt={bars} lost={taken} />;
+  return { refusals, bars, why };
 }
 
 /** Change which troupe's rules the character is built by, until a troupe accepts it, and

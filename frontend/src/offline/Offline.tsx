@@ -9,6 +9,7 @@ import { useDates } from "../dates";
 import { SIGNED_OUT, useMe } from "../hooks";
 import { isNoAnswer, useOnline } from "./connection";
 import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
+import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
 import { choicesChanged, dropRestored, forget, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, subscribe, type KeptSummary } from "./store";
 
@@ -154,7 +155,8 @@ export function OfflineStrip() {
 /**
  * Taps left waiting when the Play View closed (the session ended offline, say) go
  * once the person is signed in with a connection, from whatever screen they are on.
- * The server skips a tap it already has, so one sent twice counts once.
+ * The server skips a tap it already has, so one sent twice counts once. So does a
+ * notepad left unsaved (#1410).
  */
 export function useSendWaiting() {
   const me = useMe();
@@ -171,6 +173,15 @@ export function useSendWaiting() {
           dropSent(characterId, taps.map((t) => t.id));
         } catch {
           // Left for the Play View, which says what went wrong.
+        }
+      }
+      for (const { characterId, text } of waitingNotepads()) {
+        if (stopped) return;
+        try {
+          await unwrap(api.PUT("/api/characters/{character_id}/play/notepad", { params: { path: { character_id: characterId } }, body: { text } }));
+          notepadSaved(characterId, text);
+        } catch {
+          // Left for the Pools tab, which says what went wrong.
         }
       }
     })();

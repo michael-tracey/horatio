@@ -214,8 +214,8 @@ test("a ghoul with Stolen Potential naming Mental takes no Mental focus, and fin
   // Nothing waits on a Mental focus.
   await expect(p.getByText(/Mental Focus at 1/)).toHaveCount(0);
 
-  // Focuses says why there is none, as a vampire's does.
-  await goToStep(p, /Focuses/);
+  // Attributes & focuses says why there is none, as a vampire's does.
+  await goToStep(p, /Attributes & focuses/);
   const mental = slotsAt(p, "Mental Focus", 1);
   await expect(mental).toContainText("Taken away");
   await expect(mental).toContainText("Because of Stolen Potential (Merits & flaws).");
@@ -328,8 +328,10 @@ test("staff Embrace a ghoul: it becomes a vampire in XP debt, the cart waits, an
     disciplines: [["Auspex", 3], ["Quietus", 2]],
     merits: [["Uncommon Clan", 2], ["Code of Honor", 2]],
   };
+  // Code of Honor names its code (#1412).
+  const code = (name: string) => (name === "Code of Honor" ? { detail: "Never betray her domitor" } : {});
   for (const [category, picks] of Object.entries(build))
-    await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
+    await send(p, "PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating, ...code(name) })) });
   await send(p, "POST", `/api/characters/${id}/creation/complete`, {});
   // Her merits took 4 of her 30 XP (p. 106); the other 26 go on Mental 10 and Social 6
   // at 3 XP a dot, and Stealth and Survival at 1 each.

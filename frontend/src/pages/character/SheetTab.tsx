@@ -53,9 +53,10 @@ import { HouseTraitsCard } from "./HouseTraitsCard";
 import { HeldLocationsCard } from "./HeldLocationsCard";
 import { BondsCard } from "./BondsCard";
 import { BoonsCard } from "./BoonsCard";
+import { NotepadCard } from "./NotepadCard";
 import { LocationsCard } from "./LocationsCard";
 import { rulesTroupe } from "./rules";
-import { fieldSkills } from "./fields";
+import { asksDetail, fieldSkills } from "./fields";
 import { byKind, countOf } from "./traitFilter";
 import {
   orphanedKinds,
@@ -663,6 +664,10 @@ export function SheetTab({
                               mine && !locked && !inCart(t) && !t.detail && instanceOf(t) && (
                                 <SetField key={`${t.id}/name`} character={character} trait={t} named={instanceOf(t)!} />
                               ),
+                              // Held without the particular it turns on, from before it was asked (#1412).
+                              mine && !locked && !inCart(t) && !t.detail && !isGranted(t) && asksDetail(catalogue.data, t.category, t.name) && (
+                                <SetField key={`${t.id}/detail`} character={character} trait={t} asks={asksDetail(catalogue.data, t.category, t.name)} />
+                              ),
                             ]}
                           </div>
                         </li>
@@ -794,6 +799,7 @@ export function SheetTab({
         <HeldLocationsCard characterId={character.id} mine={mine} />
         <BondsCard characterId={character.id} name={character.name} mine={mine} />
         {!mine && <BoonsCard characterId={character.id} />}
+        {!mine && character.kind === "pc" && <NotepadCard characterId={character.id} name={character.name} />}
         {(character.creation_complete || !mine) && (
           <TroupesCard character={character} sheet={s} mine={mine} />
         )}

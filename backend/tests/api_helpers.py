@@ -136,6 +136,16 @@ def finish(troupe: Troupe, character_id: str) -> None:
     troupe.session.flush()
 
 
+# The detail a merit or flaw that turns on a particular is taken with (issue #1412),
+# for tests that take one as a plain trait of its points.
+NAMED = {
+    "Code of Honor": "Never betray a guest",
+    "Dark Secret": "She sold her sire",
+    "Haunted": "Her drowned sister",
+    "Hunted": "The Society of Leopold",
+}
+
+
 STARTING_TRAITS = {"Humanity", "Healthy", "Injured", "Incapacitated", "Willpower"}
 
 

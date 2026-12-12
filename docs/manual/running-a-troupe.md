@@ -1482,6 +1482,8 @@ With [catch-up XP](#xp-settings) on, a character well below the XP ceiling gets 
 
 **Game night › At game** shows each character's Blood, Willpower and health as their Play View has them, with their player's lines and veils. Open a character to tap for them, run an NPC, or read what they spent and why. How the Play View works is in [Players](players.md#at-game). A character with a power that lasts until undone (Heart of Darkness's removed heart) shows it under **Kept until undone**; it stays on through Reset. Open the character's Play View to turn it off as they would.
 
+A player can keep a **Notepad** on their Pools tab, for the special things the rules don't cover. You read it there, and on the character's sheet as a **Play View notepad** card; only its player writes it, and no other player sees it. A note never changes a pool.
+
 ### Players' requests at a game
 
 > **If your troupe uses this:** with **Players can ask the storytellers at game** on (in **At game**'s Settings, under **Asking the storytellers**; off until you switch it on), a player checked in to a game asks from their Play View instead of waiting in line to catch you, as the book's request form does (MET: VTM p. 331). With it off, none of this shows.

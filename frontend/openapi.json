@@ -39963,6 +39963,51 @@
         "title": "NotHere",
         "type": "object"
       },
+      "NotepadIn": {
+        "properties": {
+          "text": {
+            "maxLength": 10000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NotepadIn",
+        "type": "object"
+      },
+      "NotepadOut": {
+        "description": "A player's notepad on the Pools tab (horatio.play_notepads): text of their own,\nwhich never changes a pool.",
+        "properties": {
+          "saved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved At"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "writes": {
+            "title": "Writes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text",
+          "writes"
+        ],
+        "title": "NotepadOut",
+        "type": "object"
+      },
       "NotificationChoiceIn": {
         "properties": {
           "on": {
@@ -45444,6 +45489,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Morality"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notepad": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotepadOut"
               },
               {
                 "type": "null"
@@ -65779,6 +65834,28 @@
             ],
             "title": "Description"
           },
+          "detail_asks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Asks"
+          },
+          "detail_example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Example"
+          },
           "fixed_rating": {
             "anyOf": [
               {
@@ -65850,6 +65927,10 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "needs_detail": {
+            "title": "Needs Detail",
+            "type": "boolean"
           },
           "needs_field": {
             "title": "Needs Field",
@@ -85120,6 +85201,102 @@
           }
         },
         "summary": "Change Modifier",
+        "tags": [
+          "play"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/play/notepad": {
+      "get": {
+        "description": "The character's notepad, for its player and the staff who see its sheet.",
+        "operationId": "read_notepad_api_characters__character_id__play_notepad_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotepadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Notepad",
+        "tags": [
+          "play"
+        ]
+      },
+      "put": {
+        "description": "Save the notepad, replacing what was there. Only its player may; its staff read it.",
+        "operationId": "save_notepad_api_characters__character_id__play_notepad_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotepadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotepadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Notepad",
         "tags": [
           "play"
         ]

@@ -1327,8 +1327,10 @@ test("the chronicle: staff see an Embrace and a diablerie on the troupe's timeli
     disciplines: [["Auspex", 3], ["Quietus", 2]],
     merits: [["Uncommon Clan", 2], ["Code of Honor", 2]],
   };
+  // Code of Honor names its code (#1412).
+  const code = (name: string) => (name === "Code of Honor" ? { detail: "Never betray her domitor" } : {});
   for (const [category, picks] of Object.entries(build))
-    await send(p, "PUT", `/api/characters/${mireval}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
+    await send(p, "PUT", `/api/characters/${mireval}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating, ...code(name) })) });
   await send(p, "POST", `/api/characters/${mireval}/creation/complete`, {});
   await accept(mireval);
   await send(lead.page, "POST", `/api/characters/${mireval}/embrace/died`, { embraced_on: "1791-06-02", sire_name: "Lucien" });
