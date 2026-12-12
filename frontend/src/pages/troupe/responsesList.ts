@@ -3,7 +3,8 @@ import type { WorkItemOut } from "../../api/types";
 type Item = Pick<
   WorkItemOut,
   "id" | "character_id" | "character_name" | "question" | "status" | "assigned_to_user_id" | "assigned_to_any_narrator" | "keyword" | "step" | "step_name" | "resolution"
->;
+> &
+  Partial<Pick<WorkItemOut, "progress_kind">>;
 
 export type Status = "all" | "unassigned" | "assigned" | "written";
 
@@ -16,16 +17,53 @@ export function assigneeOf(item: Item): string {
   return item.assigned_to_user_id ?? "none";
 }
 
-export type ResponseFilter = { status: Status; assignee: string; question: string; keyword: string };
+/** `kind` is what the cycle's progress counts a response under (`progress_kind`): an action kind, "quest" or "custom". */
+export type ResponseFilter = { status: Status; assignee: string; question: string; keyword: string; kind?: string };
 
-/** Whether a response shows under the filter; an empty assignee, question or keyword means any. */
+/** Whether a response shows under the filter; an empty assignee, question, keyword or kind means any. */
 export function shows(item: Item, filter: ResponseFilter): boolean {
   return (
     (filter.status === "all" || item.status === filter.status) &&
     (!filter.assignee || assigneeOf(item) === filter.assignee) &&
     (!filter.question || item.question === filter.question) &&
-    (!filter.keyword || item.keyword === filter.keyword)
+    (!filter.keyword || item.keyword === filter.keyword) &&
+    (!filter.kind || item.progress_kind === filter.kind)
   );
+}
+
+const FILTER_KEYS = ["status", "assignee", "question", "keyword", "kind"] as const;
+
+/**
+ * The Responses tab's filter, from its address (#1431), so the Downtime dashboard can
+ * link straight to the work: `?status=unassigned`, `?assignee=any`, `?kind=general`.
+ * Anything missing or unknown means any.
+ */
+export function filterFromParams(params: URLSearchParams): Required<ResponseFilter> {
+  const status = params.get("status");
+  return {
+    status: status && status in STATUS_NAMES ? (status as Status) : "all",
+    assignee: params.get("assignee") ?? "",
+    question: params.get("question") ?? "",
+    keyword: params.get("keyword") ?? "",
+    kind: params.get("kind") ?? "",
+  };
+}
+
+/** The address's params for a filter, leaving out what means any; other params stay as they are. */
+export function filterParams(filter: Partial<ResponseFilter>, now: URLSearchParams = new URLSearchParams()): URLSearchParams {
+  const next = new URLSearchParams(now);
+  for (const key of FILTER_KEYS) {
+    const value = filter[key];
+    if (value === undefined) continue;
+    if (!value || (key === "status" && value === "all")) next.delete(key);
+    else next.set(key, value);
+  }
+  return next;
+}
+
+/** The kinds the responses are counted under, each once, in the order they first come. */
+export function kindsOf(items: Item[]): string[] {
+  return [...new Set(items.flatMap((i) => (i.progress_kind ? [i.progress_kind] : [])))];
 }
 
 /** The keywords the responses have (#509), each once, in the troupe's resolution order. */

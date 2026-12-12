@@ -1299,6 +1299,16 @@ A player can leave the home troupe for none, from the character's Home troupe ca
 
 A downtime cycle is one round of downtimes. Storytellers and assistant storytellers run it from **Between games › Downtimes**: choose a cycle there to open it, inside the troupe's page, with its own tabs (**Overview**, **Form**, **Participants**, **Feeding**, **Responses**, **My work**, **Aimed at**, **Projects**, **NPC influence** once it opens, and **Delivery**, then **Nominations** or **Remembrances** if the troupe uses them) under the troupe's. On a wide screen they're listed down the left of the page, with the open one beside them, as the House rules parts are; on a phone or a tablet, one button above the page names the open tab, such as **Responses**: tap it for them all. Above the cycle's name, the trail leads back to **Downtimes** (*Troupe* › Downtimes ›), and from any of its tabs but **Overview**, to the cycle too (*Troupe* › Downtimes › *Cycle* ›); on a phone, one button back to the level above. Narrators, who open a cycle from **My work**, have the trail back to **My work** instead. A cycle goes from **Draft** to **Open** to **Closed** to **Complete**. The player's side is in [Players](players.md#downtimes).
 
+### The Downtime dashboard
+
+**Between games › Downtimes** opens on the dashboard: how the current cycle is going, with every cycle listed below it. The current cycle is the open one, or one closed whose responses are still being written; when neither, the last complete cycle. While two are under way, choose between them at the top. It shows:
+
+- **Submitted**, **Written**, **Assigned, not written** and **Unassigned**, each as a count out of its total and a percentage: submitted out of the characters taking part, and the rest out of all the cycle's responses, so the last three add up to them all. Each opens the matching list: those who haven't submitted, or the responses in that state.
+- **Still waiting**: who hasn't submitted while the cycle is open, responses no one has, what each person and Any narrator still has to write, and once it's closed, downtimes ready to deliver, each with a link straight to the work.
+- **Responses by kind** and **Responses by who has them**: a bar each, written, assigned and unassigned, with how many are written. Choose a kind, Unassigned, Any narrator or a staff member for their responses. **Show as table** shows the same numbers as a table.
+
+Links on the dashboard open the cycle's **Responses** already filtered, by status, by who has them or by kind; change the filters there as usual.
+
 ### Creating a cycle
 
 1. Choose **New cycle**.
@@ -1340,7 +1350,7 @@ A character holding Triumphant needs one feeding action fewer, and never poaches
 
 ![The Responses tab: responses by character, filtered and assigned.](images/running-a-troupe/responses.png)
 
-The **Responses** tab holds every response in the cycle, by character. Filter by **All**, **Unassigned**, **Assigned** or **Written**, by who has it, by question, and by [keyword](#downtime-keywords). **Order** › **In resolution order** lists them in the troupe's resolution order instead, under each step, so you can work through them in turn. Each response names its keyword and its step, and what the keyword's fields say, such as the territory or the item wanted. An answer from before keywords counts as Narrative.
+The **Responses** tab holds every response in the cycle, by character. Filter by **All**, **Unassigned**, **Assigned** or **Written**, by who has it, by question, by kind, and by [keyword](#downtime-keywords); the filters are kept in the page's address, so a filtered list can be bookmarked or shared. **Order** › **In resolution order** lists them in the troupe's resolution order instead, under each step, so you can work through them in turn. Each response names its keyword and its step, and what the keyword's fields say, such as the territory or the item wanted. An answer from before keywords counts as Narrative.
 
 - Choose who writes each response: a staff member, or **Any narrator**. Tick several and assign them in one go from the bar at the foot of the screen.
 - Write a response and choose **Save response**. A **Fill table** can roll a random result into it.

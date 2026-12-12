@@ -10,7 +10,7 @@ import { ApprovalsPages } from "./ApprovalsTab";
 import { BondsPages } from "./BondsPages";
 import { BoonsPages } from "./BoonsPages";
 import { ConnectorsTab } from "./ConnectorsTab";
-import { CyclesTab } from "./CyclesTab";
+import { DowntimesPage } from "./CyclesTab";
 import { EquipmentTab } from "./EquipmentTab";
 import { PartSettings, TabSettings } from "./FeatureSettings";
 import { FindSetting } from "./FindSetting";
@@ -276,7 +276,7 @@ export function TroupePage() {
             }
           />
         )}
-        {can.running && <Route path="downtimes" element={<CyclesTab troupeId={t.id} />} />}
+        {can.running && <Route path="downtimes" element={<DowntimesPage troupeId={t.id} />} />}
         {can.staff && (
           <Route
             path="downtimes/:cycleId/*"

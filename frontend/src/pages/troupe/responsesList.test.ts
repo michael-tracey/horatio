@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assigneeOf, byCharacter, byStep, keywordsOf, questionsOf, responsesCount, shows } from "./responsesList";
+import { assigneeOf, byCharacter, byStep, filterFromParams, filterParams, keywordsOf, kindsOf, questionsOf, responsesCount, shows } from "./responsesList";
 
 const item = (id: string, character: string, over: Partial<Parameters<typeof assigneeOf>[0]> = {}) => ({
   id,
@@ -34,6 +34,31 @@ describe("responses list", () => {
     expect(shows(elite, { ...any, question: "Downtime action" })).toBe(false);
     expect(shows(elite, { ...any, keyword: "Narrative" })).toBe(true);
     expect(shows(elite, { ...any, keyword: "Feed" })).toBe(false);
+  });
+
+  it("filters by the kind the cycle's progress counts it under (#1431)", () => {
+    const quest = item("1", "Agnes", { progress_kind: "quest" });
+    const any = { status: "all" as const, assignee: "", question: "", keyword: "" };
+    expect(shows(quest, { ...any, kind: "quest" })).toBe(true);
+    expect(shows(quest, { ...any, kind: "general" })).toBe(false);
+    expect(shows(quest, { ...any, kind: "" })).toBe(true);
+    expect(kindsOf([quest, item("2", "Bram", { progress_kind: "general" }), item("3", "Corin", { progress_kind: "quest" })])).toEqual(["quest", "general"]);
+  });
+
+  it("reads its filter from the address and writes it back, leaving out what means any", () => {
+    expect(filterFromParams(new URLSearchParams("status=unassigned&assignee=any&kind=general"))).toEqual({
+      status: "unassigned",
+      assignee: "any",
+      question: "",
+      keyword: "",
+      kind: "general",
+    });
+    expect(filterFromParams(new URLSearchParams("status=nonsense")).status).toBe("all");
+    expect(filterParams({ status: "assigned", assignee: "u1" }).toString()).toBe("status=assigned&assignee=u1");
+    // A change keeps the rest of the filter, and "all" or empty clears its part.
+    const now = new URLSearchParams("status=assigned&assignee=u1&cycle=c1");
+    expect(filterParams({ status: "all" }, now).toString()).toBe("assignee=u1&cycle=c1");
+    expect(filterParams({ assignee: "" }, now).toString()).toBe("status=assigned&cycle=c1");
   });
 
   it("lists keywords and steps in the resolution order", () => {
