@@ -25,6 +25,29 @@ export type LogFilters = {
 
 export const NO_FILTERS: LogFilters = { type: "", specialization: "", who: "", action: "", from: "", to: "", needsDetails: false, source: "" };
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The filters a link to the log starts with: `?needs=details` from the Waiting on you
+ * box, or a type, specialisation and days from the Downtime dashboard's trends (#1432):
+ * `?type=elite&specialization=Finance&from=2026-09-03&to=2026-10-03`.
+ */
+export function filtersFrom(params: URLSearchParams): LogFilters {
+  const type = params.get("type");
+  const day = (key: string) => {
+    const value = params.get(key) ?? "";
+    return DAY.test(value) ? value : "";
+  };
+  return {
+    ...NO_FILTERS,
+    type: type === "elite" || type === "underworld" ? type : "",
+    specialization: params.get("specialization") ?? "",
+    from: day("from"),
+    to: day("to"),
+    needsDetails: params.get("needs") === "details",
+  };
+}
+
 /** The sources the log can be filtered to, as the filter names them. */
 export const SOURCE_NAMES: Record<InfluenceEntryOut["source"], string> = {
   downtime: "Downtime answers",

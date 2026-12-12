@@ -21659,6 +21659,22 @@
         "title": "DomitorOut",
         "type": "object"
       },
+      "DowntimeTrendsOut": {
+        "properties": {
+          "cycles": {
+            "items": {
+              "$ref": "#/components/schemas/TrendCycleOut"
+            },
+            "title": "Cycles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cycles"
+        ],
+        "title": "DowntimeTrendsOut",
+        "type": "object"
+      },
       "DowntimeWaiting": {
         "description": "What waits for a player between games, for the counts on their character's tabs.",
         "properties": {
@@ -32842,6 +32858,41 @@
           "text"
         ],
         "title": "InfluenceTargetOut",
+        "type": "object"
+      },
+      "InfluenceTrendOut": {
+        "description": "One influence type's actions in a cycle (#1432): times taken, the log entries\nthey are in, and the same actions by category and by specialisation, most first.",
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/TrendBreakdownOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          },
+          "specializations": {
+            "items": {
+              "$ref": "#/components/schemas/TrendBreakdownOut"
+            },
+            "title": "Specializations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "actions",
+          "entries",
+          "categories",
+          "specializations"
+        ],
+        "title": "InfluenceTrendOut",
         "type": "object"
       },
       "InfluenceTypeChoices": {
@@ -66540,6 +66591,146 @@
           "name"
         ],
         "title": "TraitRefOut",
+        "type": "object"
+      },
+      "TrendBaselinesOut": {
+        "description": "The earlier cycles each comparison baseline is made of, oldest first: the\nprevious cycle, the last three, and the same cycle last year. With no cycle a year\nbefore, `last_year` is the previous cycle and `last_year_fell_back` is true.",
+        "properties": {
+          "last_three": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Last Three",
+            "type": "array"
+          },
+          "last_year": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Last Year",
+            "type": "array"
+          },
+          "last_year_fell_back": {
+            "title": "Last Year Fell Back",
+            "type": "boolean"
+          },
+          "previous": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Previous",
+            "type": "array"
+          }
+        },
+        "required": [
+          "previous",
+          "last_three",
+          "last_year",
+          "last_year_fell_back"
+        ],
+        "title": "TrendBaselinesOut",
+        "type": "object"
+      },
+      "TrendBreakdownOut": {
+        "description": "Some of one influence type's actions in a cycle: a category of action (`general`\nfor every general action, a conflict action's key, `details` for entries still\nwaiting for theirs) or a specialisation (`key` \"\" for none).",
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "actions"
+        ],
+        "title": "TrendBreakdownOut",
+        "type": "object"
+      },
+      "TrendCycleOut": {
+        "properties": {
+          "baselines": {
+            "$ref": "#/components/schemas/TrendBaselinesOut"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "elite": {
+            "$ref": "#/components/schemas/InfluenceTrendOut"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          },
+          "responses": {
+            "title": "Responses",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "underworld": {
+            "$ref": "#/components/schemas/InfluenceTrendOut"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "opened_at",
+          "closes_at",
+          "participants",
+          "submitted",
+          "responses",
+          "written",
+          "elite",
+          "underworld",
+          "baselines"
+        ],
+        "title": "TrendCycleOut",
         "type": "object"
       },
       "TroupeBondsOut": {
@@ -109525,6 +109716,50 @@
         "summary": "Change Managed",
         "tags": [
           "connectors"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/downtime-trends": {
+      "get": {
+        "description": "The troupe's trends across its downtime cycles (#1432), for the Downtime\ndashboard: its storytellers and assistant storytellers only.",
+        "operationId": "downtime_trends_of_api_troupes__troupe_id__downtime_trends_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DowntimeTrendsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Downtime Trends Of",
+        "tags": [
+          "responses"
         ]
       }
     },

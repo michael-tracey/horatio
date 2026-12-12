@@ -1309,6 +1309,21 @@ A downtime cycle is one round of downtimes. Storytellers and assistant storytell
 
 Links on the dashboard open the cycle's **Responses** already filtered, by status, by who has them or by kind; change the filters there as usual.
 
+#### Trends across cycles
+
+Below it, **Trends across cycles** shows how the troupe's downtimes are changing from one cycle to the next. It compares the newest cycle (or the one you choose with **Compare** on its summary) with a baseline you pick under **Compare with**:
+
+- **Previous cycle**, the usual.
+- **Average of last 3**: the three cycles before it, averaged, or as many as there are.
+- **Same cycle last year**: the cycle that closed about a year before it. Without one, such as in the troupe's first year, it compares with the previous cycle instead and says so.
+
+The line under the heading always says what is compared with what. It shows:
+
+- **Participants**, **Submissions**, **Responses** and **Writing completed**, each with the change against the baseline as a count and a percentage; for submissions and writing, the change in their share too, in points.
+- **Taking part, by cycle** and **Writing, by cycle**: the last six cycles, the one compared shaded and its baseline outlined. **All** shows every cycle.
+- **Elite and Underworld influence**, side by side and never added together, from the influence log: each type's actions in the cycle and the change, by cycle, and broken down by category (general actions, Attack, Block and so on) and by specialisation, each as a count and a share of that type's actions. An action logged without a cycle, such as one spent at a game, counts in the cycle it fell in. A specialisation opens the influence log filtered to it; **Influence charts** and **Influence log** go to the full log.
+- **Cycle summaries**: each cycle's numbers, with links to its **Progress**, **Responses**, **Participants** and **Delivery**.
+
 ### Creating a cycle
 
 1. Choose **New cycle**.
