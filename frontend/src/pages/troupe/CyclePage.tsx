@@ -18,6 +18,7 @@ import { AimedTab } from "./AimedTab";
 import { CycleProjectsTab } from "./CycleProjectsTab";
 import { closeFacts, completeFacts, projectFacts } from "./delivery";
 import { DeliveryTab } from "./DeliveryTab";
+import { ExportCard } from "./CycleExport";
 import { FeedingTab } from "./FeedingTab";
 import { NominationsReview } from "../nominations/NominationsReview";
 import { ParticipantsTab } from "./ParticipantsTab";
@@ -297,6 +298,8 @@ function Overview({ cycle }: { cycle: CycleOut }) {
           )}
         </Card>
       )}
+      {/* An archive of the cycle to keep (#1430), once it has opened. */}
+      {cycle.status !== "draft" && <ExportCard cycle={cycle} />}
     </div>
   );
 }

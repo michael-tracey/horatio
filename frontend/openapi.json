@@ -1702,6 +1702,82 @@
         "title": "ApprovalQuestOut",
         "type": "object"
       },
+      "ArchiveActionOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response"
+          }
+        },
+        "required": [
+          "question",
+          "label",
+          "answer",
+          "response"
+        ],
+        "title": "ArchiveActionOut",
+        "type": "object"
+      },
+      "ArchiveCharacterOut": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveActionOut"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "late": {
+            "title": "Late",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "npc": {
+            "title": "Npc",
+            "type": "boolean"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "npc",
+          "submitted",
+          "late",
+          "actions",
+          "left_out"
+        ],
+        "title": "ArchiveCharacterOut",
+        "type": "object"
+      },
       "ArchiveIn": {
         "properties": {
           "archived": {
@@ -18720,6 +18796,111 @@
           "resource"
         ],
         "title": "CustomKind",
+        "type": "object"
+      },
+      "CycleArchiveOut": {
+        "properties": {
+          "actions": {
+            "title": "Actions",
+            "type": "integer"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closes_at": {
+            "format": "date-time",
+            "title": "Closes At",
+            "type": "string"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "string"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "grace_ends_at": {
+            "format": "date-time",
+            "title": "Grace Ends At",
+            "type": "string"
+          },
+          "include_unanswered": {
+            "title": "Include Unanswered",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "troupe": {
+            "title": "Troupe",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "written": {
+            "title": "Written",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "troupe",
+          "cycle",
+          "status",
+          "opened_at",
+          "closes_at",
+          "grace_ends_at",
+          "closed_at",
+          "exported_at",
+          "include_unanswered",
+          "participants",
+          "actions",
+          "written",
+          "waiting",
+          "left_out",
+          "characters"
+        ],
+        "title": "CycleArchiveOut",
         "type": "object"
       },
       "CycleChanges": {
@@ -90828,6 +91009,114 @@
         "summary": "Aimed Unlinked",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/archive": {
+      "get": {
+        "description": "The cycle as staff answered it, for its print view: each participating\ncharacter's submitted actions and questions with their responses, those still\nwaiting marked as such (`response` empty), or left out and counted when\n`include_unanswered` is false.",
+        "operationId": "read_archive_api_cycles__cycle_id__archive_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_unanswered",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Unanswered",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleArchiveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Archive",
+        "tags": [
+          "downtimes"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/archive/markdown": {
+      "get": {
+        "description": "The cycle's archive as a Markdown file, its dates on the clock of the person\ndownloading it. The download goes in the troupe's log.",
+        "operationId": "download_archive_api_cycles__cycle_id__archive_markdown_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_unanswered",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Unanswered",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Archive",
+        "tags": [
+          "downtimes"
         ]
       }
     },

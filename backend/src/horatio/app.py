@@ -53,6 +53,7 @@ from horatio.api import (
     court,
     creation,
     custodian_access,
+    cycle_archive,
     dark_pack,
     discord,
     discord_account,
@@ -419,6 +420,7 @@ for module in (
     search,
     blog_authors,
     public_troupes,
+    cycle_archive,
 ):
     api.include_router(module.router)
 # The signed-in person's choice of throw pictures (#671), beside the troupe's own.
