@@ -56,7 +56,7 @@ import { BoonsCard } from "./BoonsCard";
 import { NotepadCard } from "./NotepadCard";
 import { LocationsCard } from "./LocationsCard";
 import { rulesTroupe } from "./rules";
-import { asksDetail, fieldSkills } from "./fields";
+import { asksDetail, fieldSkills, missingDetail } from "./fields";
 import { byKind, countOf } from "./traitFilter";
 import {
   orphanedKinds,
@@ -396,6 +396,14 @@ export function SheetTab({
   );
   // An NPC's running staff change it; the person it is assigned to only reads it (#1341).
   const npcEdits = character.kind === "npc" && !readOnly;
+  // Who fills in a detail held without it, such as a Crafts' field, a Retainer's name or
+  // whom Haunted is about (#1433): the player on their own sheet, an NPC's running staff,
+  // and the home troupe's running staff on a player's character, who give it traits
+  // (horatio.permissions.can_fill_in_detail). Changing one already set is not theirs.
+  const fillsIn =
+    s.status !== "retired" &&
+    !movingHome &&
+    ((mine && !locked) || npcEdits || (give && !mine && character.kind === "pc" && !!character.home_troupe_id));
   const raisable = (t: SheetTraitOut) =>
     canRaise(t, { npc: npcEdits, retired: s.status === "retired", locked, fixed: derived.has(t.category) || !!askedOf(t) });
   // Health sits after the part its category belongs to (with willpower), or last.
@@ -457,7 +465,7 @@ export function SheetTab({
                     p.strength === "refuse" ? "text-blood-bright" : "text-mist"
                   }
                 >
-                  {named(p.message)}
+                  {named(missingDetail(p, { fillsIn: fillsIn || mine, npc: character.kind === "npc" }))}
                 </li>
               ))}
             </ul>
@@ -649,8 +657,7 @@ export function SheetTab({
                                   editable={mine && !locked && s.status !== "retired"}
                                 />
                               ),
-                              mine &&
-                                !locked &&
+                              fillsIn &&
                                 !inCart(t) &&
                                 t.category === "skills" &&
                                 needsField.has(t.name) &&
@@ -661,11 +668,11 @@ export function SheetTab({
                                     trait={t}
                                   />
                                 ),
-                              mine && !locked && !inCart(t) && !t.detail && instanceOf(t) && (
+                              fillsIn && !inCart(t) && !t.detail && instanceOf(t) && (
                                 <SetField key={`${t.id}/name`} character={character} trait={t} named={instanceOf(t)!} />
                               ),
                               // Held without the particular it turns on, from before it was asked (#1412).
-                              mine && !locked && !inCart(t) && !t.detail && !isGranted(t) && asksDetail(catalogue.data, t.category, t.name) && (
+                              fillsIn && !inCart(t) && !t.detail && !isGranted(t) && asksDetail(catalogue.data, t.category, t.name) && (
                                 <SetField key={`${t.id}/detail`} character={character} trait={t} asks={asksDetail(catalogue.data, t.category, t.name)} />
                               ),
                             ]}
