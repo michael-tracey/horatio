@@ -36,6 +36,7 @@ USES = {
     "horatio.api.audit": "the custodian's search: shows whatever is kept",
     "horatio.api.roster": "a troupe's log: shows whatever is kept but debug",
     "horatio.api.character_log": "a character's log: shows whatever is kept but debug",
+    "horatio.timeline": "a character's timeline: its log, narrowed to kinds of change",
     "horatio.api.locations": "a location's log: every location.* action, all notice",
     "horatio.locations": "a location's log: every location.* action, all notice",
     "horatio.bonds": "hides bond events while a troupe tracks no bonds",
@@ -68,6 +69,7 @@ FILTERS = {
     ("horatio.api.account_security", "in_"),  # an account's sign-in events, as kept
     ("horatio.bonds", "startswith"),
     ("horatio.boons", "startswith"),
+    ("horatio.timeline", "startswith"),  # a kind of change, on a character's timeline
 }
 
 
