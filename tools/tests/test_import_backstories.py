@@ -116,13 +116,21 @@ def test_the_titles_settle_one_form_alone() -> None:
     assert tool.forms_from_titles([short]) == (short, None)
 
 
+def test_with_both_forms_found_a_doc_that_is_neither_is_left_out() -> None:
+    long = doc("1", "long-form- Evalda Sruoga", "a", "2025-12-22", "")
+    short = doc("2", "Evalda Sruoga - Short Form - 14/05/2024 06:49pm", "a", "2024-05-14", "")
+    story = doc("3", "The Trial of Snakes - Evalda", "b", "2025-11-27", "")
+    assert tool.forms_from_titles([long, short, story]) == (short, long)
+
+
 def test_the_titles_leave_it_to_the_person_when_in_doubt() -> None:
     short = doc("1", "Erin Yesse - Short Form", "a", "2024-05-29", "")
     newer = doc("2", "Erin Yesse - Short Form (redone)", "a", "2025-01-01", "")
     plain = doc("3", "Erin Yesse", "a", "2025-01-01", "")
     long = doc("4", "Erin Yesse long form", "a", "2025-08-05", "")
     assert tool.forms_from_titles([short, newer, long]) is None  # two short forms
-    assert tool.forms_from_titles([short, plain, long]) is None  # one says neither
+    assert tool.forms_from_titles([short, plain]) is None  # the plain one may be the long
+    assert tool.forms_from_titles([plain]) is None
     assert tool.forms_from_titles([]) is None
 
 
@@ -170,6 +178,92 @@ def test_a_form_not_given_or_empty_is_left_out() -> None:
     assert tool.join_forms(None, "In Dublin.") == "# Long form\n\nIn Dublin.\n"
     assert tool.join_forms("Born.", "  \n") == "# Short form\n\nBorn.\n"
     assert tool.join_forms(None, None) == ""
+
+
+# Shaped as the user's own forms are, as Drive exports them as Markdown (#1450).
+SHORT_FORM = """## Land of the Sky LARP Short Background \\- Erin Yesse
+
+| Player Name | Amber |
+| :---- | :---- |
+| **Character Name** | Erin Yesse |
+| **Clan / Bloodline** | Brujah |
+| **Email** | someone@example.com |
+| **Submitted** | 29/05/2024 12:36pm |
+| **Primary?** | Primary |
+
+**Lines and Veils**  
+Nothing beyond the defaults.
+
+**Is your character on a path, other than the path of Humanity? If so, what is it?**
+
+**Tell us about your mortal life**  
+Grew up in Eugene.
+
+## Ancilla Questions (Only relevant if you picked “Ancilla”)
+
+**Once you gained respect, what was your unlife like?**
+
+## Wrapping Up 
+
+**What is your publicly accessible background information for mortals?**  
+Protest gear in every photo.
+"""
+
+LONG_FORM = """LotsLarp Long Form Character Background
+
+| Character | Erin Yesse |
+| :---- | :---- |
+| Date Submitted | 10/06/2024 06:52pm |
+| Email | someone@example.com |
+| Year Embraced | 1999 |
+
+## The Basics:
+
+**Prey Exclusion**:  young women
+
+## Neonate Questions:
+
+## (You would have answered this section if you were planning on playing a neonate)
+
+**What law of your sect did you have the most trouble adapting to?**  
+All of it.
+
+**Are there any aspects of your character you would like to immediately stand out to others?**
+
+| Aloof  / Friendly | In between |
+| :---- | :---: |
+| **Bold /Timid** |  Very (A) |
+"""
+
+
+def test_the_forms_are_tidied_into_one_backstory() -> None:
+    assert tool.join_forms(SHORT_FORM, LONG_FORM) == (
+        "# Short form\n\n*Submitted 29/05/2024 12:36pm*\n\n"
+        "- **Clan / Bloodline:** Brujah\n- **Primary?** Primary\n\n"
+        "## Lines and Veils\n\nNothing beyond the defaults.\n\n"
+        "## Tell us about your mortal life\n\nGrew up in Eugene.\n\n"
+        "## Wrapping Up\n\n"
+        "### What is your publicly accessible background information for mortals?\n\n"
+        "Protest gear in every photo.\n\n"
+        "# Long form\n\n*Submitted 10/06/2024 06:52pm*\n\n- **Year Embraced:** 1999\n\n"
+        "## The Basics\n\n**Prey Exclusion**:  young women\n\n"
+        "## Neonate Questions\n\n"
+        "*(You would have answered this section if you were planning on playing a neonate)*\n\n"
+        "### What law of your sect did you have the most trouble adapting to?\n\nAll of it.\n\n"
+        "### Are there any aspects of your character you would like to immediately stand out"
+        " to others?\n\n- **Aloof  / Friendly:** In between\n- **Bold /Timid:** Very (A)\n"
+    )
+
+
+def test_tidying_never_keeps_the_players_email_or_name() -> None:
+    joined = tool.join_forms(SHORT_FORM, LONG_FORM)
+    assert "@" not in joined
+    assert "Amber" not in joined
+
+
+def test_a_form_of_another_kind_comes_through_as_written() -> None:
+    text = "# Childhood\n\nIn Dublin, **in the rain**.\n\n## Later\n\n- one\n- two"
+    assert tool.tidy_form(text) == (text, None)
 
 
 def test_demoting_headings_leaves_code_alone_and_stops_at_six() -> None:

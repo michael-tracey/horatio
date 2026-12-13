@@ -169,15 +169,18 @@ def guess_form(title: str) -> str | None:
 
 
 def forms_from_titles(docs: Sequence[Doc]) -> tuple[Doc | None, Doc | None] | None:
-    """The short and long form, when the titles settle it: every Doc found says which
-    form it is, and no form is claimed twice. None when anything is left to judge (a
-    Doc saying neither, two short forms), so the person is asked."""
-    if not docs:
-        return None
+    """The short and long form, when the titles settle it: no form is claimed by two
+    Docs, and either both forms are found (any other Doc, such as a story about the
+    character, is left out) or every Doc found says which form it is. None when
+    anything is left to judge (two short forms; one form found beside a Doc that says
+    neither, which might be the other), so the person is asked."""
     forms = [guess_form(d.name) for d in docs]
-    if None in forms or forms.count("short") > 1 or forms.count("long") > 1:
+    if forms.count("short") > 1 or forms.count("long") > 1:
         return None
-    by_form = dict(zip(forms, docs, strict=True))
+    both = "short" in forms and "long" in forms
+    if not docs or not (both or None not in forms):
+        return None
+    by_form = {form: d for form, d in zip(forms, docs, strict=True) if form}
     return by_form.get("short"), by_form.get("long")
 
 
@@ -237,14 +240,177 @@ def strip_embedded_images(markdown: str) -> tuple[str, int]:
     return text.strip(), count
 
 
+# A details table's rows left out: who played it and how to reach them, which Horatio
+# knows already and a backstory shouldn't carry, and when it was sent, said instead
+# under the form's heading.
+LEFT_OUT_ROWS = frozenset(
+    {"email", "e mail", "email address", "player", "player name", "character", "character name"}
+)
+SUBMITTED_ROWS = frozenset({"submitted", "date submitted", "timestamp", "submitted on"})
+TABLE_ROW = re.compile(r"^\s*\|")
+TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+# A question on a line of its own, all in bold: "**Where were you born?**". A label
+# with its answer on the same line ("**Haven:** a garage flat") is left as written.
+QUESTION = re.compile(r"^\s*\*\*(?P<text>[^*].*?)\*\*\s*$")
+
+
+def table_cells(line: str) -> list[str]:
+    """A pipe table row's cells, split on each `|` not escaped, without the outer ones."""
+    cells = re.split(r"(?<!\\)\|", line.strip())
+    if cells and not cells[0].strip():
+        cells = cells[1:]
+    if cells and not cells[-1].strip():
+        cells = cells[:-1]
+    return [c.strip() for c in cells]
+
+
+def unbold(text: str) -> str:
+    text = text.strip()
+    while text.startswith("**") and text.endswith("**") and len(text) > 4:
+        text = text[2:-2].strip()
+    return text
+
+
+def table_as_list(rows: Sequence[str]) -> tuple[list[str], str | None]:
+    """A pipe table as a list, since a backstory shows no tables: a two-column row as
+    "- **Label:** value", a wider one with its cells joined. Rows saying who played it
+    are left out, and those without a value. Also when it was submitted, if it says."""
+    items: list[str] = []
+    submitted = None
+    for row in rows:
+        if TABLE_RULE.match(row):
+            continue
+        cells = table_cells(row)
+        if len(cells) == 2:
+            label, value = unbold(cells[0]).rstrip(":").strip(), cells[1].strip()
+            key = normalise(label)
+            if key in SUBMITTED_ROWS:
+                submitted = submitted or value or None
+                continue
+            if key in LEFT_OUT_ROWS or not value:
+                continue
+            colon = "" if label.endswith(("?", "!", ".")) else ":"
+            items.append(f"- **{label}{colon}** {value}")
+        elif any(cells):
+            items.append("- " + " · ".join(c for c in cells if c))
+    return items, submitted
+
+
+def heading_level(line: str) -> int | None:
+    found = ATX.match(line)
+    return len(found.group(2)) if found else None
+
+
+def heading_text(line: str) -> str:
+    """A heading's words, without its marks or a colon ending it ("The Basics:")."""
+    return ATX.sub("", line, count=1).strip().rstrip("#").strip().rstrip(":").strip()
+
+
+def tidy_form(markdown: str) -> tuple[str, str | None]:
+    """A form's answers made fit for a backstory, and when it was submitted if it says.
+    Forms from a Google Form are a title, a table of details, then each question in
+    bold with its answer under it, in sections. So:
+
+    - the title (a line just before the first table) goes: the form's heading says it;
+    - a table becomes a list (a backstory shows no tables), leaving out who played it
+      and their email, and when it was submitted, which is returned instead;
+    - each question in bold on a line of its own becomes a heading, a level below its
+      section, so staff can give feedback on it; one with no answer goes;
+    - a heading that is only a note in brackets becomes that note, in italics;
+    - the sections' own headings start at level 1, and one left empty goes.
+
+    Anything else is left as written, so a form of another kind comes through whole."""
+    lines = markdown.strip("\n").split("\n")
+    nonblank = [i for i, line in enumerate(lines) if line.strip()]
+    # The title: the first line, when a table comes next.
+    if (
+        len(nonblank) >= 2
+        and not TABLE_ROW.match(lines[nonblank[0]])
+        and TABLE_ROW.match(lines[nonblank[1]])
+    ):
+        lines[nonblank[0]] = ""
+
+    out: list[str] = []
+    submitted = None
+    i = 0
+    while i < len(lines):
+        if TABLE_ROW.match(lines[i]):
+            rows = []
+            while i < len(lines) and TABLE_ROW.match(lines[i]):
+                rows.append(lines[i])
+                i += 1
+            items, when = table_as_list(rows)
+            submitted = submitted or when
+            if items:
+                out.extend(["", *items, ""])
+            continue
+        out.append(lines[i])
+        i += 1
+    lines = out
+
+    # Section headings start at level 1.
+    levels = [lvl for line in lines if (lvl := heading_level(line)) is not None]
+    shift = min(levels) - 1 if levels else 0
+
+    # Blocks: ("heading", level, text) or ("text", 0, lines), questions made headings.
+    blocks: list[tuple[str, int, str]] = []
+    section = 0
+    for line in lines:
+        level = heading_level(line)
+        if level is not None:
+            text = heading_text(line)
+            if re.fullmatch(r"\(.*\)", text):
+                blocks.append(("text", 0, f"*{text}*"))
+                continue
+            section = level - shift
+            blocks.append(("heading", section, text))
+            continue
+        question = QUESTION.match(line)
+        if question:
+            blocks.append(("question", section + 1, question.group("text").strip()))
+            continue
+        blocks.append(("text", 0, line.rstrip()))
+
+    # Leave out a question with no answer, and a heading with nothing under it but
+    # headings no deeper than it: from the end, so a section of empty questions goes too.
+    kept: list[tuple[str, int, str]] = []
+    for kind, level, text in reversed(blocks):
+        if kind in ("heading", "question"):
+            following = next((b for b in kept if b[0] != "text" or b[2].strip()), None)
+            empty = following is None or (following[0] != "text" and following[1] <= level)
+            if empty:
+                continue
+            kept.insert(0, ("heading", level, text))
+        else:
+            kept.insert(0, (kind, level, text))
+
+    written: list[str] = []
+    for kind, level, text in kept:
+        if kind == "heading":
+            hashes = "#" * min(max(level, 1), 6)
+            if written and written[-1].strip():
+                written.append("")
+            written.extend([f"{hashes} {text}", ""])
+        else:
+            written.append(text)
+    tidied = re.sub(r"\n{3,}", "\n\n", "\n".join(written)).strip()
+    return tidied, submitted
+
+
 def join_forms(short: str | None, long: str | None) -> str:
     """One backstory from the short form and the long form: the short first, each
-    under its own heading, their own headings a level below it. A form not given, or
-    empty, is left out with its heading."""
+    under its own heading (with when it was submitted, if it says), tidied
+    (`tidy_form`), their own headings a level below it. A form not given, or empty,
+    is left out with its heading."""
     parts = []
     for heading, text in ((SHORT_HEADING, short), (LONG_HEADING, long)):
-        if text and text.strip():
-            parts.append(f"# {heading}\n\n{demote_headings(text.strip())}")
+        if not text or not text.strip():
+            continue
+        body, submitted = tidy_form(text)
+        if not body and not submitted:
+            continue
+        top = f"# {heading}" + (f"\n\n*Submitted {submitted}*" if submitted else "")
+        parts.append(f"{top}\n\n{demote_headings(body)}".rstrip())
     return "\n\n".join(parts) + "\n" if parts else ""
 
 
