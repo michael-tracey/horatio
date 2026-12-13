@@ -17,7 +17,7 @@ from testcontainers.community.postgres import PostgresContainer
 from horatio.app import app
 from horatio.auth import passwords
 from horatio.config import get_settings
-from horatio.db import get_session
+from horatio.db import get_session, keep_loaded
 from horatio.models import RuleSet
 from horatio.rules.files import DATA_DIR, load_rule_set
 from horatio.rules.model import RuleSetData
@@ -111,6 +111,8 @@ def session(connection: Connection) -> Iterator[Session]:
     """A session whose work is rolled back after each test."""
     transaction = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    # As a request's session does (horatio.db.get_session).
+    keep_loaded(session)
     yield session
     session.close()
     transaction.rollback()

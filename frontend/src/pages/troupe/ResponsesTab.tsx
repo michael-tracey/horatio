@@ -87,7 +87,13 @@ export function ResponsesTab({ cycle }: { cycle: CycleOut }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         {(["all", "unassigned", "assigned", "written"] as const).map((f: Status) => (
-          <Button key={f} variant={f === filter.status ? "secondary" : "ghost"} onClick={() => setFilter({ status: f })}>
+          <Button
+            key={f}
+            variant={f === filter.status ? "secondary" : "ghost"}
+            // The chosen one says so to screen readers too, not by its look alone (#1447).
+            aria-pressed={f === filter.status}
+            onClick={() => setFilter({ status: f })}
+          >
             {STATUS_NAMES[f]} ({f === "all" ? all.length : all.filter((i) => i.status === f).length})
           </Button>
         ))}

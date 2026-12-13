@@ -60,6 +60,7 @@ from horatio import (
     play,
     quest_actions,
     quests,
+    request_cache,
 )
 from horatio.models import (
     BackgroundChange,
@@ -609,24 +610,32 @@ def out_of_use(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUI
 def epic_quests(db: Session, character: Character) -> list[Quest]:
     """The Epic quests under way the character is in, as leader or member: each holds 1
     of its Willpower (The Burden of Heroism, p. 102)."""
-    return list(
-        db.scalars(
-            select(Quest)
-            .outerjoin(
-                QuestMember,
-                (QuestMember.quest_id == Quest.id)
-                & (QuestMember.character_id == character.id)
-                & (QuestMember.status == "joined"),
-            )
-            .where(
-                Quest.status == UNDER_WAY,
-                Quest.category == "epic",
-                Quest.sent_at.is_not(None),
-                or_(Quest.leader_id == character.id, QuestMember.id.is_not(None)),
-            )
-            .order_by(Quest.name)
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[Quest, ...]]:
+        under_way = (
+            Quest.status == UNDER_WAY,
+            Quest.category == "epic",
+            Quest.sent_at.is_not(None),
         )
-    )
+        led = select(Quest.leader_id.label("character_id"), Quest.id).where(
+            Quest.leader_id.in_(ids), *under_way
+        )
+        joined = (
+            select(QuestMember.character_id, Quest.id)
+            .join(Quest, QuestMember.quest_id == Quest.id)
+            .where(QuestMember.character_id.in_(ids), QuestMember.status == "joined", *under_way)
+        )
+        either = led.union(joined).subquery()
+        found: dict[uuid.UUID, list[Quest]] = {}
+        for character_id, quest in db.execute(
+            select(either.c.character_id, Quest)
+            .join(Quest, Quest.id == either.c.id)
+            .order_by(Quest.name)
+        ):
+            found.setdefault(character_id, []).append(quest)
+        return {k: tuple(v) for k, v in found.items()}
+
+    return list(request_cache.per_character(db, "epic_quests", character.id, read, ()))
 
 
 def willpower_held(db: Session, character: Character) -> int:

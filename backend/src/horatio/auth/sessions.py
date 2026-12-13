@@ -13,7 +13,7 @@ from fastapi import Request
 from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.orm import Session
 
-from horatio import suspensions
+from horatio import request_cache, suspensions
 from horatio.audit import client_ip
 from horatio.config import get_settings
 from horatio.models import Session as SignInSession
@@ -64,16 +64,22 @@ def user_for_token(db: Session, token: str, *, touch: bool = False) -> User | No
     With `touch`, for a request the person makes, the session's last use is moved to
     now if it is more than ACTIVE_EVERY old, and committed: at most one write in a
     while, as the time comes with the same query."""
-    row = db.execute(
-        select(User, SignInSession.id, SignInSession.last_active_at)
-        .join(SignInSession, SignInSession.user_id == User.id)
-        .where(
-            SignInSession.token_hash == hash_token(token),
-            *live(),
-            User.merged_into_id.is_(None),
-            ~suspensions.suspended_user(),
-        )
-    ).first()
+    hashed = hash_token(token)
+    # Asked twice a request, by two_step_first and then optional_user (#1429).
+    row = request_cache.remembered(
+        db,
+        ("user_for_token", hashed),
+        lambda: db.execute(
+            select(User, SignInSession.id, SignInSession.last_active_at)
+            .join(SignInSession, SignInSession.user_id == User.id)
+            .where(
+                SignInSession.token_hash == hashed,
+                *live(),
+                User.merged_into_id.is_(None),
+                ~suspensions.suspended_user(),
+            )
+        ).first(),
+    )
     if row is None:
         return None
     user, session_id, last_active_at = row

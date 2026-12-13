@@ -24,6 +24,7 @@ background through `lower`, as staff do.
 
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, get_args
@@ -31,7 +32,7 @@ from typing import Literal, get_args
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, influence
+from horatio import audit, influence, request_cache
 from horatio.models import BackgroundChange, Character, Troupe, User
 from horatio.sheets import sheet_rows, unprocessable
 
@@ -83,14 +84,20 @@ def lowered_by(db: Session, character: Character) -> dict[tuple[str, str], int]:
     allowances; Crafts, Performance and overtaxing show on the sheet alone."""
     from horatio import downtime_effects
 
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[BackgroundChange, ...]]:
+        rows: dict[uuid.UUID, list[BackgroundChange]] = {}
+        for change in db.scalars(
+            select(BackgroundChange).where(
+                BackgroundChange.character_id.in_(ids),
+                BackgroundChange.source == LOWERED,
+                BackgroundChange.ended_at.is_(None),
+            )
+        ):
+            rows.setdefault(change.character_id, []).append(change)
+        return {k: tuple(v) for k, v in rows.items()}
+
     found: dict[tuple[str, str], int] = defaultdict(int)
-    for change in db.scalars(
-        select(BackgroundChange).where(
-            BackgroundChange.character_id == character.id,
-            BackgroundChange.source == LOWERED,
-            BackgroundChange.ended_at.is_(None),
-        )
-    ):
+    for change in request_cache.per_character(db, "lowered_by", character.id, read, ()):
         held = downtime_effects.lasting(db, change)
         if held.active:
             found[(change.trait, change.detail)] += change.delta + held.returned

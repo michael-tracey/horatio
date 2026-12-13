@@ -35,7 +35,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, notifications, play, quick_npcs, sheets
+from horatio import audit, notifications, play, quick_npcs, request_cache, sheets
 from horatio.models import (
     Approval,
     Character,
@@ -547,16 +547,22 @@ def games_attended(db: Session, character: Character, since: datetime, before: d
 
 def lending(db: Session, character: Character) -> list[Teaching]:
     """Willpower the character spent teaching, which may still be out."""
-    return list(
-        db.scalars(
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[Teaching, ...]]:
+        found: dict[uuid.UUID, list[Teaching]] = {}
+        for t in db.scalars(
             select(Teaching).where(
-                Teaching.teacher_id == character.id,
+                Teaching.teacher_id.in_(ids),
                 Teaching.status == "spent",
                 Teaching.games > 0,
                 Teaching.spent_at.is_not(None),
             )
-        )
-    )
+        ):
+            assert t.teacher_id is not None  # one of `ids`
+            found.setdefault(t.teacher_id, []).append(t)
+        return {k: tuple(v) for k, v in found.items()}
+
+    return list(request_cache.per_character(db, "teaching.lending", character.id, read, ()))
 
 
 def games_left(db: Session, character: Character, teaching: Teaching, at: datetime) -> int:

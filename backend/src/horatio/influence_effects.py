@@ -32,10 +32,10 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, downtimes, influence, influence_log, troupe_zones
+from horatio import audit, downtimes, influence, influence_log, request_cache, troupe_zones
 from horatio.influence import InfluenceType
 from horatio.models import (
     Character,
@@ -176,17 +176,29 @@ def on_character(
 ) -> list[tuple[InfluenceEffect, Lasting]]:
     """The Attacks and Boosts holding on a character now, oldest first."""
     at = at or now()
-    found = db.scalars(
-        select(InfluenceEffect)
-        .where(
-            InfluenceEffect.character_id == character_id,
-            InfluenceEffect.kind.in_((ATTACK, BOOST)),
-            InfluenceEffect.levels > 0,
-            InfluenceEffect.starts_at <= at,
-            or_(InfluenceEffect.ends_at > at, InfluenceEffect.games > 0),
-        )
-        .order_by(InfluenceEffect.starts_at)
-    )
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[InfluenceEffect, ...]]:
+        rows: dict[uuid.UUID, list[InfluenceEffect]] = {}
+        for e in db.scalars(
+            select(InfluenceEffect)
+            .where(
+                InfluenceEffect.character_id.in_(ids),
+                InfluenceEffect.kind.in_((ATTACK, BOOST)),
+                InfluenceEffect.levels > 0,
+            )
+            .order_by(InfluenceEffect.starts_at)
+        ):
+            assert e.character_id is not None  # one of `ids`
+            rows.setdefault(e.character_id, []).append(e)
+        return {k: tuple(v) for k, v in rows.items()}
+
+    # Every one on the character, kept for the request; those holding at `at` are
+    # picked out here.
+    found = [
+        e
+        for e in request_cache.per_character(db, "influence_effects", character_id, read, ())
+        if e.starts_at <= at and (e.ends_at > at or e.games > 0)
+    ]
     held = [(e, lasting(db, e, at)) for e in found]
     return [(e, h) for e, h in held if h.active]
 

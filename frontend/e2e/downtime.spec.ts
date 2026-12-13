@@ -562,7 +562,13 @@ test("a troupe's month, from new character to downtime results", async ({ browse
 
   // The rest is answered after delivery: the downtime shows as changed, and goes again as an update.
   await pagePart(lead.page, "Responses", "Cycle");
-  await lead.page.getByRole("button", { name: /^unassigned \(1\)/i }).click();
+  // The filter is in the address, which React Router draws in a transition: for a frame
+  // or so after the click, All still shows, Agnes's written response with it. Type once
+  // Unassigned is chosen and hers is the only box (#1447).
+  const unassigned = lead.page.getByRole("button", { name: /^unassigned \(1\)/i });
+  await unassigned.click();
+  await expect(unassigned).toHaveAttribute("aria-pressed", "true");
+  await expect(lead.page.getByLabel("Response to Agnes")).toHaveCount(1);
   await lead.page.getByLabel("Response to Agnes").fill("The desk sergeant owes you a favour.");
   await lead.page.getByRole("button", { name: "Save response" }).click();
   await expect(lead.page.getByRole("button", { name: /^written \(2\)/i })).toBeVisible();
