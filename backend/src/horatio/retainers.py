@@ -40,7 +40,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, auto_bonds, troupe_zones
+from horatio import audit, auto_bonds, request_cache, troupe_zones
 from horatio.models import Character, Retainer, ScheduledGame, Troupe, User
 from horatio.permissions import (
     TroupeAction,
@@ -194,13 +194,17 @@ class Listed:
 
 
 def rows(db: Session, character: Character) -> list[Retainer]:
-    return list(
-        db.scalars(
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[Retainer, ...]]:
+        found: dict[uuid.UUID, list[Retainer]] = {}
+        for r in db.scalars(
             select(Retainer)
-            .where(Retainer.character_id == character.id)
+            .where(Retainer.character_id.in_(ids))
             .order_by(Retainer.position, Retainer.created_at, Retainer.id)
-        )
-    )
+        ):
+            found.setdefault(r.character_id, []).append(r)
+        return {k: tuple(v) for k, v in found.items()}
+
+    return list(request_cache.per_character(db, "retainers", character.id, read, ()))
 
 
 def bought(db: Session, character: Character) -> list[tuple[str, int]]:

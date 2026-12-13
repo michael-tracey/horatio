@@ -113,6 +113,7 @@ from horatio import (
     play_influence,
     play_status,
     reference,
+    request_cache,
     retainers,
     sect_status,
     sheets,
@@ -860,20 +861,29 @@ def earlier_taps(
     which = PlayEvent.tracker.in_(trackers)
     if prefix is not None:
         which = which | PlayEvent.tracker.startswith(prefix)
-    query = (
-        select(PlayEvent.tracker, PlayEvent.amount, PlayGame.number)
-        .join(PlayGame, PlayEvent.game_id == PlayGame.id)
-        .where(
-            PlayGame.character_id == character.id,
-            PlayEvent.kind == "change",
-            which,
-            ~select(undo.id).where(undo.undoes_id == PlayEvent.id).exists(),
-        )
-        .order_by(PlayGame.number, PlayEvent.happened_at, PlayEvent.id)
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[tuple[str, int, int], ...]]:
+        found: dict[uuid.UUID, list[tuple[str, int, int]]] = {}
+        for character_id, tracker, amount, number in db.execute(
+            select(PlayGame.character_id, PlayEvent.tracker, PlayEvent.amount, PlayGame.number)
+            .join(PlayGame, PlayEvent.game_id == PlayGame.id)
+            .where(
+                PlayGame.character_id.in_(ids),
+                PlayEvent.kind == "change",
+                which,
+                ~select(undo.id).where(undo.undoes_id == PlayEvent.id).exists(),
+            )
+            .order_by(PlayGame.number, PlayEvent.happened_at, PlayEvent.id)
+        ):
+            found.setdefault(character_id, []).append((tracker, amount, number))
+        return {k: tuple(v) for k, v in found.items()}
+
+    # Every game's, for every character the request reads ahead for, kept for the
+    # request: the games before `game` are picked out of them here.
+    taps = request_cache.per_character(
+        db, f"earlier_taps:{','.join(trackers)}:{prefix}", character.id, read, ()
     )
-    if game is not None:
-        query = query.where(PlayGame.number < game.number)
-    return [(tracker, amount, number) for tracker, amount, number in db.execute(query)]
+    return [t for t in taps if game is None or t[2] < game.number]
 
 
 def carried_vitae(db: Session, character: Character, game: PlayGame | None, vitae: Vitae) -> int:
@@ -891,11 +901,12 @@ def held_items(db: Session, character: Character) -> tuple[HeldItem, ...]:
     Vampiric Text is never equipped (#341)."""
     from horatio import quest_runs  # imports this module
 
+    items = [i for i in equipment.items_of(db, character) if i.kind in EQUIPPED_KINDS]
+    if not items:
+        return ()
     # One a quest's consequence has out of use isn't equipped (horatio.quest_runs).
     out = quest_runs.out_of_use(db, [character.id])
-    items = [
-        i for i in equipment.items_of(db, character) if i.kind in EQUIPPED_KINDS and i.id not in out
-    ]
+    items = [i for i in items if i.id not in out]
     if not items:
         return ()
     rules = equipment.equipment_rules(db, character.splat, equipment.home_of(character))
@@ -1101,14 +1112,35 @@ def malkavian(rows: Sequence[sheets.SheetRow], rule_set: RuleSetData) -> bool:
 
 
 def temporary_derangements(db: Session, character: Character) -> tuple[Temporary, ...]:
-    return tuple(
-        Temporary(key=temporary_key(d.id), name=d.name, source=d.source)
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[Temporary, ...]]:
+        found: dict[uuid.UUID, list[Temporary]] = {}
         for d in db.scalars(
             select(PlayDerangement)
-            .where(PlayDerangement.character_id == character.id)
+            .where(PlayDerangement.character_id.in_(ids))
             .order_by(PlayDerangement.created_at, PlayDerangement.name, PlayDerangement.id)
-        )
-    )
+        ):
+            found.setdefault(d.character_id, []).append(
+                Temporary(key=temporary_key(d.id), name=d.name, source=d.source)
+            )
+        return {k: tuple(v) for k, v in found.items()}
+
+    return request_cache.per_character(db, "temporary_derangements", character.id, read, ())
+
+
+def counters_of(db: Session, character: Character) -> list[PlayCounter]:
+    """The character's own counters, removed ones too, in the order they were made."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[PlayCounter, ...]]:
+        found: dict[uuid.UUID, list[PlayCounter]] = {}
+        for c in db.scalars(
+            select(PlayCounter)
+            .where(PlayCounter.character_id.in_(ids))
+            .order_by(PlayCounter.created_at, PlayCounter.id)
+        ):
+            found.setdefault(c.character_id, []).append(c)
+        return {k: tuple(v) for k, v in found.items()}
+
+    return list(request_cache.per_character(db, "play_counters", character.id, read, ()))
 
 
 def home_troupe(db: Session, character: Character) -> Troupe | None:
@@ -1184,13 +1216,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
                     owed=spent,
                 )
             )
-    counters = list(
-        db.scalars(
-            select(PlayCounter)
-            .where(PlayCounter.character_id == character.id)
-            .order_by(PlayCounter.created_at, PlayCounter.id)
-        )
-    )
+    counters = counters_of(db, character)
     expendables += [
         Expendable(
             key=counter_key(c.id),
@@ -1666,6 +1692,15 @@ def game_events(db: Session, game: PlayGame) -> list[PlayEvent]:
     return list(db.scalars(select(PlayEvent).where(PlayEvent.game_id == game.id)))
 
 
+def games_events(db: Session, games: Collection[PlayGame]) -> dict[uuid.UUID, list[PlayEvent]]:
+    """`game_events` for each of `games` at once, by game id."""
+    found: dict[uuid.UUID, list[PlayEvent]] = {g.id: [] for g in games}
+    if found:
+        for event in db.scalars(select(PlayEvent).where(PlayEvent.game_id.in_(found))):
+            found[event.game_id].append(event)
+    return found
+
+
 def refresh(db: Session, game: PlayGame, limits: Limits) -> Replay:
     """Replay a game after taps arrive, keeping each change and the state. A tap
     undone before it ever counted (sent with its undo, from a phone that was slow
@@ -1779,9 +1814,15 @@ def upkeep_text(event: PlayEvent, limits: Limits) -> str:
 
 
 def current_game(db: Session, character: Character) -> PlayGame | None:
-    return db.scalar(
-        select(PlayGame).where(PlayGame.character_id == character.id, PlayGame.ended_at.is_(None))
-    )
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, PlayGame]:
+        found: dict[uuid.UUID, PlayGame] = {}
+        for game in db.scalars(
+            select(PlayGame).where(PlayGame.character_id.in_(ids), PlayGame.ended_at.is_(None))
+        ):
+            found.setdefault(game.character_id, game)
+        return found
+
+    return request_cache.per_character(db, "current_game", character.id, read, None)
 
 
 def start_game(db: Session, character: Character) -> PlayGame:

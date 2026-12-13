@@ -177,7 +177,7 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
     sects = titles.character_sects(db, [c.id for _, c, _ in rows])
     known = titles.title_data(db, troupe_id)
     seated = whos_who.seated_clans(db, troupe)
-    held = {c.id: titles.held(db, troupe_id, c.id) for _, c, _ in rows}
+    held = titles.held_by(db, troupe_id, [c.id for _, c, _ in rows])
     active = titles.active_titles(db, troupe_id)
     backstories_waiting = set(backstories.waiting(db, troupe))
     pending = list(

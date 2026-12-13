@@ -32,7 +32,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit
+from horatio import audit, request_cache
 from horatio.models import Character, PlayEffect, PlayEvent, PlayGame, User
 
 # Why an effect ended, as the log reads it.
@@ -61,15 +61,33 @@ def held(db: Session, character: Character, game: PlayGame | None = None) -> tup
     """The effects on the character as `game` stands, in the order they began: those
     on now for the game now (or a game not started), and for a game over, those on
     as it ended."""
-    query = select(PlayEffect).where(PlayEffect.character_id == character.id)
+    order = (PlayEffect.started_at, PlayEffect.id)
     if game is None or game.ended_at is None:
-        query = query.where(PlayEffect.state == "active")
+
+        def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[PlayEffect, ...]]:
+            found: dict[uuid.UUID, list[PlayEffect]] = {}
+            for e in db.scalars(
+                select(PlayEffect)
+                .where(PlayEffect.character_id.in_(ids), PlayEffect.state == "active")
+                .order_by(*order)
+            ):
+                found.setdefault(e.character_id, []).append(e)
+            return {k: tuple(v) for k, v in found.items()}
+
+        effects = request_cache.per_character(db, "play_effects.active", character.id, read, ())
     else:
-        query = query.where(
-            PlayEffect.state.in_(("active", "ended")),
-            PlayEffect.ended_how != "undone",
-            PlayEffect.started_at <= game.ended_at,
-            or_(PlayEffect.ended_at.is_(None), PlayEffect.ended_at > game.ended_at),
+        effects = tuple(
+            db.scalars(
+                select(PlayEffect)
+                .where(
+                    PlayEffect.character_id == character.id,
+                    PlayEffect.state.in_(("active", "ended")),
+                    PlayEffect.ended_how != "undone",
+                    PlayEffect.started_at <= game.ended_at,
+                    or_(PlayEffect.ended_at.is_(None), PlayEffect.ended_at > game.ended_at),
+                )
+                .order_by(*order)
+            )
         )
     return tuple(
         Kept(
@@ -79,7 +97,7 @@ def held(db: Session, character: Character, game: PlayGame | None = None) -> tup
             source_character_id=e.source_character_id,
             options=tuple(e.options),
         )
-        for e in db.scalars(query.order_by(PlayEffect.started_at, PlayEffect.id))
+        for e in effects
     )
 
 
