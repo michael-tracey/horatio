@@ -91,6 +91,8 @@ class RetainerOut(BaseModel):
     # The NPC it is linked to, for those who can see that NPC.
     npc_id: uuid.UUID | None
     npc_name: str | None
+    # The linked NPC is archived (horatio.npc_archive).
+    npc_archived: bool = False
     # What it is as an NPC (core p. 105): a ghoul or not, its specialties (skills,
     # each +5 to its pool) and a ghoul's discipline specialty, with the powers
     # that reaches, one for each dot.
@@ -206,6 +208,7 @@ def listed(
                 lost_on=r.lost_on if r else None,
                 npc_id=npc.id if npc else None,
                 npc_name=npc.name if npc else None,
+                npc_archived=npc is not None and npc.archived_at is not None,
                 ghoul=e.ghoul,
                 animal=e.animal,
                 **benefits_of(e, today),

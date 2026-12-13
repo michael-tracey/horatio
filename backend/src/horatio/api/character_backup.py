@@ -270,7 +270,7 @@ def export_troupe(
         query = query.where(Character.kind == ("pc" if which == "pcs" else "npc"))
     if characters is None:
         # Its Quick NPCs only when named (horatio.quick_npcs).
-        query = query.where(quick_npcs.listed())
+        query = query.where(quick_npcs.listed(archived=True))
     rows = list(db.execute(query))
     if characters is not None:
         wanted = set(characters)

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { api, unwrap } from "../api/client";
 import { characterOf, currentTroupe, isSearchShortcut, searchHere, SHORTEST, type SearchGroup, type SearchHit } from "../search/search";
+import { Checkbox } from "./Checkbox";
 import { Dialog } from "./Dialog";
 import { TroupePill } from "./TroupePill";
 import { ErrorText, Input } from "./ui";
@@ -87,10 +88,12 @@ export function SearchPanel({ onPick }: { onPick: () => void }) {
   const q = useSettled(text.trim());
   const asks = q.length >= SHORTEST;
   const list = useRef<HTMLDivElement>(null);
+  // Archived NPCs are left out (#1457) unless ticked: offered once a search leaves any out.
+  const [archived, setArchived] = useState(false);
 
   const server = useQuery({
-    queryKey: ["search", q, troupeId],
-    queryFn: () => unwrap(api.GET("/api/search", { params: { query: { q, troupe_id: troupeId ?? undefined } } })),
+    queryKey: ["search", q, troupeId, archived],
+    queryFn: () => unwrap(api.GET("/api/search", { params: { query: { q, troupe_id: troupeId ?? undefined, ...(archived ? { archived } : {}) } } })),
     enabled: asks,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
@@ -149,6 +152,14 @@ export function SearchPanel({ onPick }: { onPick: () => void }) {
                 ? "1 found."
                 : `${count} found.`}
       </p>
+      {asks && (archived || !!server.data?.archived) && (
+        <Checkbox
+          label="Show archived"
+          hint={archived ? undefined : `${server.data?.archived} archived ${server.data?.archived === 1 ? "NPC matches" : "NPCs match"}.`}
+          checked={archived}
+          onChange={setArchived}
+        />
+      )}
       {server.error && <ErrorText error={server.error} />}
       {groups.map((g) => (
         <section key={g.kind} aria-labelledby={`search-${g.kind}`} className="flex flex-col gap-1">

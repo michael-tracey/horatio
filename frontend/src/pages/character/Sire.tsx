@@ -68,6 +68,12 @@ export function CharacterSire({ character, sire, onDone }: { character: Characte
             <Field label="Sire" hint={choices.data.length === 0 ? "No vampire in the troupe can be chosen. Name the sire instead." : "Those on the troupe's Who's Who."}>
               <Select value={linked} onChange={(e) => setLinked(e.target.value)}>
                 <option value="">Choose…</option>
+                {/* The sire it has stays a choice once archived, though no list offers it (#1457). */}
+                {sire.archived && sire.character_id && !choices.data.some((c) => c.character_id === sire.character_id) && (
+                  <option value={sire.character_id}>
+                    {sire.name} (archived)
+                  </option>
+                )}
                 {choices.data.map((c) => (
                   <option key={c.character_id} value={c.character_id}>
                     {c.name}

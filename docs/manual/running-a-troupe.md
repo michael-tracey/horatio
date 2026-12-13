@@ -354,6 +354,19 @@ When a player's character turns villain, or its player can no longer run it, sta
 - Its boons, blood bonds, titles, status, equipment, Retainers' records and Who's Who listing stay with the original: give the NPC what it needs by hand. The NPC starts off the Who's Who, with no XP history.
 - Its player isn't told, so a turn to villainy can stay a surprise in play. The NPC's log, the original's log and the troupe log say who made the copy and when; the player's own view of the original's log leaves it out.
 
+### Archiving or deleting an NPC
+
+**Archiving** puts away an NPC you no longer need, outside the story, and can be undone at any time. Storytellers and assistant storytellers archive one from **⋯ › Archive…** on its page.
+
+- It leaves the NPCs on the Roster, the troupe's **Play** tab, search and every picker that names a character (boons, sires, domitors, assigning, scenes, Retainers and the rest). Tick **Show archived** on the Roster's NPCs, or in search, to see it.
+- Nothing in play changes: its boons, titles, blood bonds, locations, sire and domitor all stay, and the players aren't told. Where something links to it, staff see its name marked **(archived)**.
+- Its page and sheet stay open, with an **Archived** badge and a banner; **Unarchive** there brings it back.
+- An NPC assigned to a narrator or a player can't be archived until you take it back, since it would vanish from their list: Horatio names them.
+
+**Retiring** stays the in-story exit, and can't be undone.
+
+**Deleting** removes an NPC for good. From **⋯ › Delete…**, Horatio first lists everything linked to it and what deleting does to each: what is **removed with it** (its sheet, XP, backstory, equipment, games and the rest), what is **kept, with its name** (boons it owes or holds, blood bonds, ghouls it is domitor to, childer it sired, locations, Vaulderies, teaching, titles in the court history), what is kept without its name, and what **ends, and they're told** (an assignment to a narrator or a player). **Archive instead** is the default; **Delete *name* for good** deletes it. Only the lead storyteller and storytellers delete NPCs; assistant storytellers see the same list, and archive.
+
 ### Posting in IC chat as an NPC
 
 Storytellers and assistant storytellers can speak as an NPC in the troupe's **In-Character channel** on Discord: a public channel for in-world talk. The message shows under the NPC's name and picture, as if the NPC wrote it, not as the Horatio bot or as you.

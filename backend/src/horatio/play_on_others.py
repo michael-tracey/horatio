@@ -41,7 +41,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, closing, play, play_effects, reference, sheets
+from horatio import audit, closing, npc_archive, play, play_effects, reference, sheets
 from horatio.models import (
     Character,
     CharacterTitle,
@@ -93,6 +93,7 @@ def targets(db: Session, source: Character) -> list[Character]:
             TroupeMembership.troupe_id == troupe.id,
             TroupeMembership.left_at.is_(None),
             Character.status == "active",
+            npc_archive.shown(),
             Character.id != source.id,
         )
         .order_by(Character.name, Character.id)

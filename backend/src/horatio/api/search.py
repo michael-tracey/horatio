@@ -37,6 +37,9 @@ class GroupOut(BaseModel):
 
 class SearchOut(BaseModel):
     groups: list[GroupOut]
+    # Archived NPCs the search found and left out, as it wasn't asked for them
+    # (horatio.npc_archive); 0 when it was.
+    archived: int = 0
 
 
 @router.get("/search")
@@ -45,10 +48,13 @@ def search_everything(
     user: CurrentUser,
     q: Annotated[str, Query(max_length=200)] = "",
     troupe_id: uuid.UUID | None = None,
+    archived: bool = False,
 ) -> SearchOut:
     """What `q` finds among what the person may see, each kind a group, the hits of
-    `troupe_id` (the troupe they are in now) first. Nothing for fewer than two letters."""
-    groups = search.search(db, user, q, troupe_id)
+    `troupe_id` (the troupe they are in now) first. Nothing for fewer than two letters.
+    Archived NPCs only if `archived` asks for them; otherwise it says how many it left
+    out."""
+    groups = search.search(db, user, q, troupe_id, archived)
     names = search.troupe_names(db, groups)
 
     def hit_out(h: search.Hit) -> HitOut:
@@ -67,5 +73,6 @@ def search_everything(
         groups=[
             GroupOut(kind=g.kind, label=g.label, more=g.more, hits=[hit_out(h) for h in g.hits])
             for g in groups
-        ]
+        ],
+        archived=0 if archived else search.archived_left_out(db, user, q),
     )

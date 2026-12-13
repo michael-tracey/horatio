@@ -108,7 +108,7 @@ def npcs(db: Session, troupe: Troupe) -> list[Character]:
             .where(
                 Character.kind == "npc",
                 Character.owner_troupe_id == troupe.id,
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
             .order_by(Character.status, func.lower(Character.name), Character.id)
         )

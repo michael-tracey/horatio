@@ -78,6 +78,8 @@ def npc_refusal(npc: Character) -> str | None:
         return f"{npc.name} is still being built. Finish building it first."
     if npc.status == "retired":
         return f"{npc.name} is retired."
+    if npc.archived_at is not None:
+        return f"{npc.name} is archived. Unarchive it first."
     return None
 
 

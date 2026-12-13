@@ -101,14 +101,20 @@ class Reach:
     current: uuid.UUID | None
     troupes: dict[uuid.UUID, Troupe] = field(default_factory=dict)
     roles: dict[uuid.UUID, Role | None] = field(default_factory=dict)
+    # Archived NPCs are found too (horatio.npc_archive); otherwise only counted.
+    archived: bool = False
 
     @classmethod
-    def of(cls, db: Session, user: User, current: uuid.UUID | None) -> "Reach":
+    def of(
+        cls, db: Session, user: User, current: uuid.UUID | None, archived: bool = False
+    ) -> "Reach":
         ids = member_troupe_ids(db, user)
         found = list(db.scalars(select(Troupe).where(Troupe.id.in_(ids)))) if ids else []
         # The current troupe first, then by name, for those asked one by one.
         found.sort(key=lambda t: (t.id != current, t.name.lower()))
-        return cls(db, user, current, {t.id: t for t in found}, troupe_roles(db, user, found))
+        return cls(
+            db, user, current, {t.id: t for t in found}, troupe_roles(db, user, found), archived
+        )
 
     @property
     def custodian(self) -> bool:
@@ -181,6 +187,8 @@ def character_page(character: Character) -> str:
 
 def character_detail(character: Character) -> str:
     words = ["NPC" if character.kind == "npc" else ""]
+    if character.archived_at is not None:
+        words.append("Archived")
     if character.status == "retired":
         words.append("Retired")
     elif character.creation_completed_at is None:
@@ -189,15 +197,20 @@ def character_detail(character: Character) -> str:
 
 
 def find_characters(reach: Reach, text: str) -> list[Hit]:
-    """The sheets the person may open (`viewable_characters`); and, from the Who's Who
-    of each troupe they play in, the characters it lists, opening it there."""
+    """The sheets the person may open (`viewable_characters`), but archived NPCs unless
+    asked for; and, from the Who's Who of each troupe they play in, the characters it
+    lists, opening it there."""
     db = reach.db
     troupe = func.coalesce(
         Character.home_troupe_id, Character.owner_troupe_id, Character.building_troupe_id
     )
     sheets = db.scalars(
         select(Character)
-        .where(viewable_characters(reach.user), holds(text, Character.name), quick_npcs.listed())
+        .where(
+            viewable_characters(reach.user),
+            holds(text, Character.name),
+            quick_npcs.listed(reach.archived),
+        )
         .order_by(*reach.first(troupe), func.lower(Character.name), Character.id)
         .limit(LIMIT + 1)
     )
@@ -637,12 +650,40 @@ class Group:
     more: bool
 
 
-def search(db: Session, user: User, text: str, current: uuid.UUID | None = None) -> list[Group]:
-    """Every kind's hits for `text`, the groups with none left out."""
+def archived_left_out(db: Session, user: User, text: str) -> int:
+    """How many archived NPCs `text` would find among the sheets the person may open,
+    which a search leaves out unless asked for them (horatio.npc_archive)."""
+    text = " ".join(text.split())[:LONGEST]
+    if len(text) < SHORTEST:
+        return 0
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Character)
+            .where(
+                viewable_characters(user),
+                holds(text, Character.name),
+                Character.quick_npc.is_(False),
+                Character.archived_at.is_not(None),
+            )
+        )
+        or 0
+    )
+
+
+def search(
+    db: Session,
+    user: User,
+    text: str,
+    current: uuid.UUID | None = None,
+    archived: bool = False,
+) -> list[Group]:
+    """Every kind's hits for `text`, the groups with none left out: archived NPCs among
+    the characters only if `archived` asks for them."""
     text = " ".join(text.split())[:LONGEST]
     if len(text) < SHORTEST:
         return []
-    reach = Reach.of(db, user, current)
+    reach = Reach.of(db, user, current, archived)
     groups: list[Group] = []
     for kind, (label, find) in KINDS.items():
         hits = find(reach, text)

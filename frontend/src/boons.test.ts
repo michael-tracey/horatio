@@ -6,7 +6,7 @@ const party = (name: string, standing: "active" | "final_death" | "off_field" | 
   name,
   kind: standing ? "pc" : null,
   standing,
-  boonbreaker: false,
+  boonbreaker: false, archived: false,
 });
 
 describe("boons", () => {
@@ -71,8 +71,8 @@ describe("boons", () => {
 
   it("words the review's flags (#687)", () => {
     const parties = {
-      debtor: { character_id: "c1", name: "Agnes", kind: "pc", standing: "active" as const, boonbreaker: false },
-      creditor: { character_id: null, name: "The Moon", kind: null, standing: null, boonbreaker: false },
+      debtor: { character_id: "c1", name: "Agnes", kind: "pc", standing: "active" as const, boonbreaker: false, archived: false },
+      creditor: { character_id: null, name: "The Moon", kind: null, standing: null, boonbreaker: false, archived: false },
     };
     const flag = (over: Partial<BoonFlag>): BoonFlag => ({
       id: "f1",

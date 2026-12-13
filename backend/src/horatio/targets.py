@@ -166,12 +166,13 @@ def characters(db: Session, troupe_id: uuid.UUID, character: Character) -> list[
 def choices(db: Session, troupe_id: uuid.UUID, character: Character) -> list[Character]:
     """Who the character can aim an action at in this troupe, by name: its player
     characters, home or visiting, not retired, and the NPCs its Who's Who shows
-    players (#1362), but itself. Never an NPC players haven't been shown."""
+    players (#1362), but itself and those its staff archived (horatio.npc_archive).
+    Never an NPC players haven't been shown."""
     from horatio import whos_who
 
     troupe = db.get_one(Troupe, troupe_id)
     found = whos_who.members(db, troupe, whos_who.titles_held(db, troupe))
-    return [c for c in found if c.id != character.id]
+    return [c for c in found if c.id != character.id and c.archived_at is None]
 
 
 def linkable(db: Session, troupe_id: uuid.UUID) -> list[Character]:

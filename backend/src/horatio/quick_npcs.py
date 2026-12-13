@@ -19,16 +19,17 @@ asks for `listed`. Staff still find them under Quick NPCs on the roster's NPCs.
 import uuid
 from collections.abc import Collection
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, and_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit
+from horatio import audit, npc_archive
 from horatio.models import Character, Scene, SceneCharacter, User
 
 
-def listed() -> ColumnElement[bool]:
-    """The characters the troupe's lists show: all but its Quick NPCs."""
-    return Character.quick_npc.is_(False)
+def listed(archived: bool = False) -> ColumnElement[bool]:
+    """The characters the troupe's lists show: all but its Quick NPCs, and its archived
+    NPCs unless `archived` asks for them too (horatio.npc_archive)."""
+    return and_(Character.quick_npc.is_(False), npc_archive.shown(archived))
 
 
 def mark(npc: Character, scene: Scene) -> None:

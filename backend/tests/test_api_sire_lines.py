@@ -69,6 +69,7 @@ def test_the_player_and_staff_give_a_sire_and_a_loop_is_refused(troupe: Troupe) 
         "clan": "Tremere",
         "secret": False,
         "can_change": True,
+        "archived": False,
     }
     assert give(troupe.stranger.client, elsa, name="X").status_code == 404
     # A narrator doesn't see the sheet at all.

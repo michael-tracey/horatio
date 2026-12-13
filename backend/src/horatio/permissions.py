@@ -88,6 +88,7 @@ class TroupeAction(StrEnum):
     MANAGE_RANDOM_TABLES = "manage_random_tables"
     VIEW_LOG = "view_log"
     MANAGE_NPCS = "manage_npcs"
+    DELETE_NPCS = "delete_npcs"
     GIVE_NPCS = "give_npcs"
     ASSIGN_NPCS = "assign_npcs"
     MANAGE_TITLES = "manage_titles"
@@ -140,7 +141,12 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     TroupeAction.ANSWER_ASSIGNED_RESPONSES: frozenset(_ALL_STAFF),
     TroupeAction.MANAGE_RANDOM_TABLES: frozenset(_RUNNING),
     TroupeAction.VIEW_LOG: frozenset(_RUNNING),
+    # Making, changing, retiring, archiving and unarchiving the troupe's NPCs
+    # (horatio.npc_archive).
     TroupeAction.MANAGE_NPCS: frozenset(_RUNNING),
+    # Deleting one of its NPCs for good (horatio.deletion, #1457): assistant storytellers
+    # archive one instead.
+    TroupeAction.DELETE_NPCS: frozenset(_STORYTELLERS),
     # Giving a sheeted NPC to a player, directly or by a claim link (horatio.npc_gifts).
     TroupeAction.GIVE_NPCS: frozenset(_STORYTELLERS),
     # Assigning an NPC to a narrator or a player to view and play, and taking it back
@@ -589,6 +595,18 @@ def can_edit_character(db: Session, user: User, character: Character) -> bool:
     troupe = db.get(Troupe, character.owner_troupe_id)
     return troupe is not None and may(
         user, troupe_role(db, user, troupe), TroupeAction.MANAGE_NPCS, troupe
+    )
+
+
+def can_delete_character(db: Session, user: User, character: Character) -> bool:
+    """A PC is deleted only by its player. An NPC by its troupe's lead and storytellers,
+    and the custodian with custodian access on (#1457); its assistant storytellers can
+    only archive it."""
+    if character.kind == "pc":
+        return character.player_id == user.id
+    troupe = db.get(Troupe, character.owner_troupe_id)
+    return troupe is not None and may(
+        user, troupe_role(db, user, troupe), TroupeAction.DELETE_NPCS, troupe
     )
 
 

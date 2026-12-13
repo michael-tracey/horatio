@@ -221,16 +221,18 @@ def test_npcs_take_no_part_in_downtimes(troupe: Troupe) -> None:
     assert troupe.lead.client.get(f"/cycles/{cycle['id']}/participants").json() == []
 
 
-def test_staff_delete_npcs_whenever_they_like(troupe: Troupe) -> None:
+def test_storytellers_delete_npcs_whenever_they_like(troupe: Troupe) -> None:
     npc = make_npc(troupe)["id"]
 
     assert troupe.narrator.client.delete(f"/characters/{npc}").status_code == 404
-    assert troupe.assistant.client.delete(f"/characters/{npc}").status_code == 204
+    # Assistant storytellers archive one instead (#1457).
+    assert troupe.assistant.client.delete(f"/characters/{npc}").status_code == 403
+    assert troupe.storyteller.client.delete(f"/characters/{npc}").status_code == 204
 
     assert troupe.assistant.client.get(f"/troupes/{troupe.id}/npcs").json() == []
     messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
     assert messages[:2] == [
-        "assistant deleted the NPC Prince Vasquez.",
+        "storyteller deleted the NPC Prince Vasquez.",
         "storyteller made an NPC, Prince Vasquez.",
     ]
 

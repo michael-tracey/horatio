@@ -105,6 +105,7 @@ export function NpcLinks({ retainer }: { retainer: RetainerOut }) {
       <Link className="text-gold underline" to={`/characters/${retainer.npc_id}`}>
         {retainer.npc_name ?? "NPC"}
       </Link>
+      {retainer.npc_archived && <span className="text-mist"> (archived)</span>}
       {" · "}
       <Link className="text-gold underline" to={`/play/characters/${retainer.npc_id}`}>
         Play View
@@ -309,6 +310,7 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/npcs", { params: { path: { troupe_id: character.home_troupe_id! } } })),
     enabled: can_link && !!character.home_troupe_id,
   });
+  const linkedArchived = data.data?.retainers.find((r) => r.id && r.id === first.id && r.npc_id && r.npc_archived);
   const client = useQueryClient();
   // The list as saved comes back at once, so the others under the rows show it.
   const done = (saved: RetainersOut) => {
@@ -390,6 +392,8 @@ function RetainerEditor({ character, draft: first, onDone }: { character: Charac
         {can_link && (
           <Select aria-label={`NPC for ${label}`} value={d.npc_id} onChange={(e) => change({ npc_id: e.target.value })} className="min-h-7 w-48 py-0.5 text-xs">
             <option value="">No NPC linked</option>
+            {/* The NPC it links to stays a choice once archived, though no list offers it (#1457). */}
+            {linkedArchived && <option value={linkedArchived.npc_id ?? ""}>{linkedArchived.npc_name} (archived)</option>}
             {(npcs.data ?? []).map((n) => (
               <option key={n.id} value={n.id}>
                 {n.name}

@@ -3,7 +3,7 @@ import type { BoonOut } from "../../api/types";
 import { groupBoons } from "./boonGroups";
 
 const WEIGHTS = { trivial: 0.5, minor: 1, major: 3, blood: 5, life: 10 };
-const party = (name: string, character_id: string | null = null): BoonOut["debtor"] => ({ character_id, name, kind: character_id ? "pc" : null, standing: null, boonbreaker: false });
+const party = (name: string, character_id: string | null = null): BoonOut["debtor"] => ({ character_id, name, kind: character_id ? "pc" : null, standing: null, boonbreaker: false, archived: false });
 let made = 0;
 const boon = (debtor: BoonOut["debtor"], creditor: BoonOut["creditor"], kind: BoonOut["kind"], made_on = "2026-10-03") =>
   ({ id: `b${++made}`, debtor, creditor, kind, made_on, reason: "", conditions: "", state: "registered", departed: false, flagged: false }) as BoonOut;

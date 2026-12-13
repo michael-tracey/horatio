@@ -26,7 +26,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, event, exists, func, inspect, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, auto_bonds
+from horatio import audit, auto_bonds, npc_archive
 from horatio.models import Character, CharacterTrait, TraitCategory, TraitDefinition, User
 from horatio.permissions import viewable_characters
 from horatio.rules.model import RuleSetData, SheetTrait
@@ -104,7 +104,7 @@ CANDIDATES = 20
 
 def candidates(db: Session, user: User, ghoul: Character, query: str = "") -> list[Candidate]:
     """The vampires `user` can see whose names hold `query`, that the ghoul could be
-    bound to: those with a clan, and not retired. For each, the in-clan disciplines
+    bound to: those with a clan, not retired, nor NPCs archived. For each, the in-clan disciplines
     the ghoul would have: its clan's, or a Caitiff's three."""
     vampires = [key for key, splat in SPLATS.items() if not splat.has_domitor]
     has_clan = exists(
@@ -119,6 +119,7 @@ def candidates(db: Session, user: User, ghoul: Character, query: str = "") -> li
             viewable_characters(user),
             Character.splat.in_(vampires),
             Character.status != "retired",
+            npc_archive.shown(),
             Character.id != ghoul.id,
             func.lower(Character.name).contains(query.strip().lower(), autoescape=True),
             has_clan,

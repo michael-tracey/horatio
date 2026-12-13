@@ -38,7 +38,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
-from horatio import play, play_status, sect_status
+from horatio import npc_archive, play, play_status, sect_status
 from horatio.models import Character, CharacterTitle, PlayEvent, PlayGame, TroupeMembership, User
 from horatio.sheets import conflict, unprocessable
 
@@ -119,6 +119,7 @@ def others(db: Session, viewer: Viewer) -> list[Other]:
             TroupeMembership.troupe_id == troupe.id,
             TroupeMembership.left_at.is_(None),
             Character.status == "active",
+            npc_archive.shown(),
             Character.id != viewer.character.id,
         )
         .order_by(Character.name, Character.id)

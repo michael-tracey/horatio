@@ -101,6 +101,10 @@ _Avoid_: Secondary, antecedence
 One of a troupe's NPCs its storytellers or assistant storytellers assign to a narrator, or, with a warning, a player, to view and play. It stays the troupe's NPC: the person sees its sheet, but not staff's notes, and plays it on the Play View, but never changes, retires or deletes it. A sheeted one takes part in the troupe's downtime cycles while it is assigned, its whole form, which the person fills in and whose results they read; it earns no experience for it. A narrator holds it only while a narrator in that troupe, a player only while a member of it; the moment that ends, so does the assignment, and getting the role back restores nothing.
 _Avoid_: Loaned NPC, borrowed NPC, NPC gift (that makes it a player's PC)
 
+**Archived NPC**:
+One of a troupe's NPCs its staff have put away, outside the story: left out of the troupe's list of NPCs, its Play tab, search and every picker that names a character, unless staff ask to show archived ones. Nothing in play changes: its boons, titles, bonds, locations and links to sire and domitor all stay, and links to it show its name marked "(archived)" to staff. Its storytellers and assistant storytellers archive and unarchive it at any time; one assigned to someone is archived only once the assignment ends. Retiring is the in-story exit; deleting, by the lead and storytellers, removes it for good, its links keeping its name.
+_Avoid_: Hidden NPC, retired (that is in the story)
+
 **Scene**:
 Several characters of one troupe put on one page of the Play View, side by side, by staff running a scene. Each card has the same taps, Undo and log as the character's own Play View. A troupe has as many named scenes as its staff make, kept on the server: every storyteller and assistant storyteller sees them all and can pin in any, and a scene's maker or the lead storyteller renames or removes it. Removing a scene leaves its characters as they are, but for its **Quick NPCs**, which are retired with it.
 _Avoid_: Encounter, group view

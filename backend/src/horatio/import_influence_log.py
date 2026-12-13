@@ -436,7 +436,7 @@ def troupe_names(db: Session, troupe_id: uuid.UUID) -> dict[str, set[uuid.UUID]]
         db.scalars(
             select(Character).where(
                 or_(Character.owner_troupe_id == troupe_id, Character.id.in_(members)),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
         )
     )

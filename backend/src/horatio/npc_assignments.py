@@ -132,6 +132,8 @@ def assign(db: Session, actor: User, npc: Character, person: User) -> NpcAssignm
         raise HTTPException(status.HTTP_409_CONFLICT, f"{troupe.name} is archived.")
     if npc.status == "retired":
         raise HTTPException(status.HTTP_409_CONFLICT, f"{npc.name} is retired.")
+    if npc.archived_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{npc.name} is archived.")
     if troupe_role(db, person, troupe) in (
         Role.LEAD_STORYTELLER,
         Role.STORYTELLER,

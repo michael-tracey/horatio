@@ -24,6 +24,7 @@ class Character(Imported, Record):
         CheckConstraint(
             "left_reason in ('final_death', 'off_field', 'inactive')", name="left_reason"
         ),
+        CheckConstraint("archived_at is null or kind = 'npc'", name="archived_npc"),
     )
 
     # For a PC, its player. For an NPC, the staff member who made it; the NPC
@@ -146,6 +147,11 @@ class Character(Imported, Record):
     left_reason: Mapped[str | None]
     # Its troupes' Who's Who lists it under "No longer with us".
     left_listed: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # An NPC its troupe's staff archived (horatio.npc_archive, #1457): put away outside
+    # the story, and left out of the troupe's lists, search and pickers until they
+    # unarchive it. Nothing in play changes. When, and by whom; None while it isn't.
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # Its pronouns, as its player (or an NPC's staff) wrote them: "she/her", "any".
     # None for none given (horatio.pronouns).
     pronouns: Mapped[str | None]
