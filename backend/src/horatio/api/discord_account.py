@@ -18,7 +18,7 @@ refused while Discord is the person's only way to sign in.
 import secrets
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from horatio import audit, discord_links
 from horatio.api.players import DISCORD_HANDLE
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
 from horatio.connectors import SendError, discord

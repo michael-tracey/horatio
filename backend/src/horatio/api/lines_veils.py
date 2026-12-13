@@ -5,11 +5,11 @@ horatio.permissions who may see them."""
 
 import uuid
 
-from fastapi import APIRouter
 from pydantic import BaseModel
 
 from horatio import lines_veils
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import User
 from horatio.permissions import TroupeAction

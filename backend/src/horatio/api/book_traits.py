@@ -4,11 +4,11 @@ them and who holds a banned trait; its storytellers make them."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import book_traits
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
 from horatio.permissions import TroupeAction, may, troupe_role

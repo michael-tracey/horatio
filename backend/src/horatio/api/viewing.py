@@ -5,11 +5,12 @@ on their account page when the custodian viewed as them, and why."""
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio.api.players import player
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.sessions import hash_token

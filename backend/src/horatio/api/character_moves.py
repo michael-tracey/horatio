@@ -3,11 +3,12 @@ first a preview of what will happen, then the move itself, with a reason."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import character_moves
 from horatio.api.players import Someone
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import existing_user
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User

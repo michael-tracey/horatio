@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Select, select
 
@@ -27,6 +27,7 @@ from horatio import (
 from horatio.api.downtimes import staff_troupe
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
 from horatio.api.printing import PrintedSheet, print_sheet
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Approval,

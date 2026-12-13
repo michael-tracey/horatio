@@ -6,13 +6,14 @@ import uuid
 from dataclasses import replace
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import house_checks
 from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import house_splat
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import HouseCheck, Troupe
 from horatio.permissions import TroupeAction

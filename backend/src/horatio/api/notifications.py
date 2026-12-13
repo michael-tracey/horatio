@@ -3,10 +3,11 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, status
+from fastapi import status
 from pydantic import BaseModel
 
 from horatio import notifications
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.two_step import allowed_first
 

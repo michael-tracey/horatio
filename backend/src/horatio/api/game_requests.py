@@ -5,12 +5,13 @@ import uuid
 from datetime import datetime
 from typing import Literal, Self
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import game_requests
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import ProfilePerson, someone
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.game_requests import Kind

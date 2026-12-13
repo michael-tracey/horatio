@@ -5,13 +5,14 @@ opened without signing in, since the person may have lost the old address."""
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
 
 from horatio import email_changes
 from horatio.api.roster import LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.passwords import verify_password
 from horatio.connectors import email

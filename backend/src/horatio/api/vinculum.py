@@ -7,13 +7,14 @@ Sabbat keeps it for its NPCs only, and its staff alone (#1264)."""
 import uuid
 from datetime import date, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import bonds, vinculum
 from horatio.api.bonds import PartyIn, PartyOut, bonds_troupe, party_out, players_character
 from horatio.api.influence_log import CharacterChoice
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User, Vaulderie, VinculumTie
 from horatio.permissions import visible_character

@@ -6,7 +6,7 @@ troupe's game XP chart, with absentee games (issue #438, horatio.game_xp)."""
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ from horatio import (
 )
 from horatio.api.games import member_troupe
 from horatio.api.play_status import AbidingSourceOut, source_status
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import ProfilePerson, someone
 from horatio.api.venues import (
     GameVenueOut,

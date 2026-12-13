@@ -5,12 +5,13 @@ and remove them."""
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import house_preview, house_traits, sheets
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import SheetOut, sheet_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, CharacterTrait, HouseTrait, Troupe

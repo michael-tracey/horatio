@@ -6,11 +6,12 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_audits, boons
 from horatio.api.boons import Kind, choices_for, ledger_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper, keeper
 from horatio.models import BoonAudit, Character, Troupe, User

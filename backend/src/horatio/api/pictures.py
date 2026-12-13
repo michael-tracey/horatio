@@ -12,12 +12,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel, Field
 
 from horatio import pictures
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User

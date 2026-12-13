@@ -3,11 +3,12 @@ its text written by whoever can edit it (its player, or staff for an NPC)."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from horatio import crypt_templates, jyhad_card
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import can_edit_character, visible_character
 

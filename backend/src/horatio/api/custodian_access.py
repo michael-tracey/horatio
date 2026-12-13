@@ -5,9 +5,10 @@ from their last use of them; a banner shows while it is on, with Switch off."""
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from horatio.api.routing import APIRouter
 from horatio.api.two_step import check_password, this_session, used_up
 from horatio.audit import record, sign_in_ip
 from horatio.auth import attempts, passkeys, two_step

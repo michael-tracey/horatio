@@ -18,7 +18,7 @@ no longer play in, or whose set is gone, counts as Horatio's.
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from horatio import pictures, preferences
 from horatio.api.pictures import uploads
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import image_response, read_upload
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession

@@ -9,12 +9,12 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import or_, select
 
 from horatio import influence, influence_log
 from horatio.api.influence_log import log_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import InfluenceType
 from horatio.models import Character, DowntimeCycle, InfluenceEntry, TroupeMembership

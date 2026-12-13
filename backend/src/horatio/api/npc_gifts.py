@@ -4,7 +4,7 @@ directly, or make a claim link for whoever opens it to claim it."""
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -12,6 +12,7 @@ from horatio import npc_gifts, pictures
 from horatio.api.character_moves import someone
 from horatio.api.characters import CharacterOut, character_out
 from horatio.api.players import Someone
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import existing_user
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser
 from horatio.models import Character, NpcClaim, Troupe, User

@@ -7,11 +7,12 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from horatio import audit, crypt_templates, dark_pack, fetching, troupe_fit, vtes_symbols
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import RuleSet, TraitCategory, TraitDefinition, Troupe, User
 from horatio.permissions import require_custodian, require_custodian_upkeep

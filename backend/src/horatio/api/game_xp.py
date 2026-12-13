@@ -4,9 +4,10 @@ Its storytellers set them; anyone who may read its house rules reads them."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 
 from horatio import game_xp
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.game_xp import GameXpSettings
 from horatio.models import Troupe

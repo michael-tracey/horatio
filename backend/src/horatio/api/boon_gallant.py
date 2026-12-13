@@ -4,7 +4,7 @@ the troupe's running staff or the Harpy from the ledger, or by the creditor's pl
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_gallant, boons
@@ -20,6 +20,7 @@ from horatio.api.boons import (
     player_sees,
     troupe_boon,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Boon
 

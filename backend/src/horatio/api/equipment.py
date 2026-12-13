@@ -1,11 +1,12 @@
 """Equipment (horatio.equipment): the rule set's kinds, grades, qualities and sample
 items, and the check an item's editor asks as it is built."""
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import NoResultFound
 
 from horatio.api.etags import revalidate, rules_tag
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.equipment import ItemModifier, ItemQuality, assess, equipment_rules, kind_problems
 from horatio.rules.equipment import EquipmentRules, Facts

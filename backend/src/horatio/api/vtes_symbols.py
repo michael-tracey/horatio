@@ -2,11 +2,12 @@
 for anyone signed in. Characters' Jyhad cards show them; wherever something does, it credits
 KRCG and gives Paradox's notice."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 
 from horatio import vtes_symbols
 from horatio.api.dark_pack import CACHE
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser
 
 router = APIRouter(prefix="/vtes-symbols", tags=["dark pack"])

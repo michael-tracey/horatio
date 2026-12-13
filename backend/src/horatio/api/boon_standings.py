@@ -7,12 +7,13 @@ every section, and `horatio.boon_standings.compute` works them out from rows."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import boon_standings as standings
 from horatio import boons
 from horatio.api.boons import Kind, Standing
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper
 from horatio.models import Troupe, User

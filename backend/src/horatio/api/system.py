@@ -5,12 +5,11 @@ not advertised to the world."""
 from datetime import UTC, datetime
 from pathlib import Path
 
-from alembic.script import ScriptDirectory
-from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings
 from horatio.permissions import require_custodian_upkeep
@@ -38,6 +37,10 @@ class SystemOut(BaseModel):
 def code_revision() -> str | None:
     if not MIGRATIONS.is_dir():
         return None
+    # Imported here, not at the top: Alembic is slow to import, and only the
+    # custodian's System tab asks (#1428).
+    from alembic.script import ScriptDirectory
+
     return ScriptDirectory(str(MIGRATIONS)).get_current_head()
 
 

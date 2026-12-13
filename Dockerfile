@@ -36,6 +36,11 @@ COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
 COPY backend/src ./src
 RUN uv sync --locked --no-dev
+# UV_COMPILE_BYTECODE compiles the dependencies but not Horatio's own code, which is
+# installed editable from src, and the horatio user can't write its bytecode there:
+# without this, every start compiles all of it again (#1428). The migrations too, for
+# the deploy's `alembic upgrade head`.
+RUN .venv/bin/python -m compileall -q src migrations
 COPY --from=frontend /frontend/dist ./frontend
 
 ENV PATH="/app/.venv/bin:$PATH" \

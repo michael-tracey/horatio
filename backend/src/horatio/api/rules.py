@@ -4,7 +4,7 @@ and all of it at once for the rules browser, as played in one troupe."""
 import uuid
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.config import JsonDict
 from sqlalchemy import select
@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from horatio import clan_weaknesses, written_rules
 from horatio.api.etags import revalidate, rules_tag
+from horatio.api.routing import APIRouter
 from horatio.api.written_rules import WrittenRuleOut, rules_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.clan_merits import book_defaults

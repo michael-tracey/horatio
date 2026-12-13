@@ -7,7 +7,7 @@ Those who may read the standings read these (`boon_standings.reader`)."""
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_statistics as statistics
@@ -22,6 +22,7 @@ from horatio.api.boon_standings import (
     weights_out,
 )
 from horatio.api.boons import Kind
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 
 router = APIRouter(tags=["boons"])

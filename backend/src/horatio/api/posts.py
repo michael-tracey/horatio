@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import AwareDatetime, BaseModel, Field
@@ -25,6 +25,7 @@ from horatio import audit, delivery, pictures, posts
 from horatio.api.connectors import connector_row
 from horatio.api.discord import ChannelOut
 from horatio.api.pictures import CropIn, as_fractions, uploads
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import read_upload
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, discord

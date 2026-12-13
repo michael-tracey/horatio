@@ -4,11 +4,12 @@ troupe they run, against it, and import what they tick."""
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from horatio import troupe_settings_share as share
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
 from horatio.permissions import TroupeAction

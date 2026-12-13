@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -29,6 +29,7 @@ from horatio import (
     xp_range,
 )
 from horatio.api.influence import InfluenceStandingOut, standing_out
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import downtime_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (

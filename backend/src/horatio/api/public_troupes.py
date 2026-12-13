@@ -19,7 +19,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import Query
 from pydantic import BaseModel
 from sqlalchemy import (
     ColumnElement,
@@ -35,6 +35,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Session
 
 from horatio import pictures, troupe_abbreviations, troupe_renames, troupe_zones
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import DbSession
 from horatio.models import ScheduledGame, Troupe

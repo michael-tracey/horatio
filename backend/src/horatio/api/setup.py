@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import exists, func, or_, select
 
@@ -21,6 +21,7 @@ from horatio import audit
 from horatio.api.connectors import connectors_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import checks_out, other_settings, splat_house_rules
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (

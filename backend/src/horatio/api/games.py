@@ -13,12 +13,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal, cast
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from horatio import checkin, content_warnings, venues
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import ProfilePerson, someone, upcoming
 from horatio.api.venues import GameVenueOut, venue_out
 from horatio.auth.deps import CurrentUser, DbSession
