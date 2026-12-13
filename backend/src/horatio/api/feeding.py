@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -29,6 +29,7 @@ from horatio.api.downtimes import (
     staff_troupe,
     territory_out,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, CycleParticipant, DowntimeCycle, Troupe
 from horatio.permissions import TroupeAction, can_see_whos_who

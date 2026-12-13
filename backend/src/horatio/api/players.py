@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import aliased
@@ -19,6 +19,7 @@ from horatio.api.auth import Me, me
 from horatio.api.email_changes import PendingEmail, pending
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
 from horatio.api.roster import LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth import two_step
 from horatio.auth.deps import CurrentUser, DbSession

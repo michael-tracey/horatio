@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import exists, or_, select
 
@@ -20,6 +20,7 @@ from horatio import (
     preferences,
     web_push,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import CONNECTORS, email
 from horatio.models import Character, Troupe, TroupeConnector, TroupeStaff, User

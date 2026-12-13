@@ -5,10 +5,11 @@ import uuid
 from datetime import date
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import domitors, embrace, sheets, xp_debt
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import SheetOut, sheet_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Embrace, Troupe, User

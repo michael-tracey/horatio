@@ -21,13 +21,14 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from horatio.api.discord_sign_in import DiscordStarted
+from horatio.api.routing import APIRouter
 from horatio.api.two_step import this_session
 from horatio.audit import record, sign_in_ip
 from horatio.auth import attempts

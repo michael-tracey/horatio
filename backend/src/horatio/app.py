@@ -272,7 +272,6 @@ logging.getLogger("uvicorn.access").addFilter(secret_links.RedactSecrets())
 # custodian access moves its end on once answered (horatio.auth.custodian_access). A
 # form with a NUL in its text is refused (horatio.nul_text).
 api = APIRouter(
-    prefix="/api",
     dependencies=[
         Depends(nul_text.refuse_in_form),
         Depends(read_only_while_viewing),
@@ -438,7 +437,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-app.include_router(api)
+app.include_router(api, prefix="/api")
 # The blog's feeds, the sitemap and robots.txt (#1162), at the site's top level and
 # before the frontend's catch-all below.
 app.include_router(sharing.router)

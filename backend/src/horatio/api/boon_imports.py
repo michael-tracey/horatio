@@ -5,10 +5,11 @@ upload it again to import it. The sheet is read in memory and never kept."""
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import File, HTTPException, UploadFile, status
 from pydantic import BaseModel, ConfigDict
 
 from horatio import import_boons
+from horatio.api.routing import APIRouter
 from horatio.api.tools import custodians_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.import_influence_log import CannotImport

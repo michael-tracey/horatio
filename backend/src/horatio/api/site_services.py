@@ -16,12 +16,13 @@ from email.utils import formataddr
 from typing import Literal
 
 from email_validator import EmailNotValidError, validate_email
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from horatio import mail_sender, posts
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.config import get_settings

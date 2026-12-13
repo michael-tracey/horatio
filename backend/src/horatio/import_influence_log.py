@@ -42,7 +42,6 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-import openpyxl
 from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -125,6 +124,10 @@ def rows_of(name: str, table: Iterable[Sequence[Cell]]) -> list[Row]:
 
 
 def read_xlsx(path: Path) -> dict[InfluenceType, list[Row]]:
+    # Imported here, not at the top: openpyxl is slow to import, and only an import
+    # reads a spreadsheet (#1428).
+    import openpyxl
+
     try:
         # Read-only, as the whole spreadsheet is much more than these two tabs.
         book = openpyxl.load_workbook(path, read_only=True, data_only=True)

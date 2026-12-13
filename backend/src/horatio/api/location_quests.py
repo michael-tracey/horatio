@@ -5,7 +5,7 @@ confirming a forfeit, and the Resources a party spends on a scenario."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -29,6 +29,7 @@ from horatio.api.quests import (
     running_quest,
     staff_request,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.location_quests import Change, RequestFields
 from horatio.models import Character, Location, QuestRequest, QuestScenario, Troupe

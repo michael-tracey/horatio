@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import or_, select
 
@@ -22,6 +22,7 @@ from horatio.api.influence_effects import (
     targets_out,
 )
 from horatio.api.responses import response_item
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import InfluenceType
 from horatio.models import (

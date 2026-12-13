@@ -6,13 +6,14 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from horatio import influence, influence_history, influence_log
 from horatio.api.influence import InfluenceStandingOut, standing_out
 from horatio.api.influence_log import Source, log_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.downtimes import effective_allowance
 from horatio.influence import InfluenceType

@@ -3,12 +3,13 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from horatio import handles, notifications, preferences, suspensions
+from horatio.api.routing import APIRouter
 from horatio.audit import client_ip, record, sign_in_ip
 from horatio.auth import attempts, custodian_access, passkeys, two_step
 from horatio.auth.deps import CurrentUser, DbSession

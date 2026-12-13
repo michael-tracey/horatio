@@ -4,11 +4,12 @@ trait's missing detail."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import languages, sheets, specializations
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import SheetOut, sheet_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe

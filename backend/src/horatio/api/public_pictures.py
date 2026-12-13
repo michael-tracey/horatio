@@ -3,10 +3,11 @@ without signing in (horatio.public_pictures)."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 
 from horatio import public_pictures
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import DbSession
 
 router = APIRouter(prefix="/public-pictures", tags=["pictures"])

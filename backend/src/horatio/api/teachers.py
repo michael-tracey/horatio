@@ -5,13 +5,14 @@ teacher's player confirms spending Willpower on it."""
 import uuid
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import sheets, teaching
 from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import house_splat
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, TeacherRule, Teaching, Troupe
 from horatio.permissions import TroupeAction, playable_character, visible_character

@@ -6,13 +6,14 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import Query
 from pydantic import BaseModel
 from sqlalchemy import Select, or_, select
 
 from horatio import bonds, boons, in_character, lasting_conditions, npc_copies, timeline
 from horatio.api.audit import cursor, older_than
 from horatio.api.roster import LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import AuditEvent, Character, GameAttendance, ScheduledGame, Troupe, User
 from horatio.permissions import (

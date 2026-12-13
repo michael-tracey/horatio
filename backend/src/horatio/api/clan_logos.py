@@ -8,13 +8,14 @@ only; a bloodline without one takes its clan's."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select, text
 
 from horatio import dark_pack, pictures
 from horatio.api.pictures import uploads
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import ClanLogo, RuleSet, TraitCategory, TraitDefinition

@@ -3,10 +3,11 @@
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import audit, notification_emails, preferences, web_push
+from horatio.api.routing import APIRouter
 from horatio.api.throw_images import may_choose
 from horatio.auth import attempts
 from horatio.auth.deps import CurrentUser, DbSession

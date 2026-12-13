@@ -5,11 +5,12 @@ sees of the other is only what its sect and its Leadership allow."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from horatio import play_others, play_status, sheets
+from horatio.api.routing import APIRouter
 from horatio.api.sect_status import EndingOut, ending_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User

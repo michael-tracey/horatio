@@ -1,10 +1,11 @@
 """Turning off a kind of notification email from the link in one, without
 signing in (horatio.notification_emails)."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import notification_emails
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import DbSession
 from horatio.models import User
 

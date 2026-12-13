@@ -4,11 +4,12 @@ each status comes from in the troupe."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import sect_status, titles
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.api.sect_status import StatusAbout, about
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe

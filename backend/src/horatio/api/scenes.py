@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -21,6 +21,7 @@ from horatio import audit, fights, motif_tags, npcs, play_tabs, quick_npcs
 from horatio.api.downtimes import staff_troupe
 from horatio.api.motif_tags import MotifTagOut, MotifTagsIn, refused, tags_out
 from horatio.api.play import PlayReference, PlayView, read_play, read_reference
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.viewing import read_only
 from horatio.models import (

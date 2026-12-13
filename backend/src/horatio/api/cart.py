@@ -4,10 +4,11 @@ what the sheet the cart would leave could take next."""
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import cart, sheets, teaching
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import FreePickIn, players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import visible_character

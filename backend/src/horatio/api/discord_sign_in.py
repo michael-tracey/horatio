@@ -30,7 +30,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
@@ -45,6 +45,7 @@ from horatio.api.auth import (
     user_by_email,
 )
 from horatio.api.discord_account import link
+from horatio.api.routing import APIRouter
 from horatio.audit import record, sign_in_ip
 from horatio.auth import attempts, two_step
 from horatio.auth.deps import DbSession

@@ -20,7 +20,7 @@ author's bio, links or picture: it is logged, and the author is told in the bell
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import BaseModel, Field
@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from horatio import handles, pictures, suspensions
 from horatio.api.pictures import CropIn, as_fractions, uploads
 from horatio.api.players import Link, clean_link
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import read_upload
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser

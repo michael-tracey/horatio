@@ -4,13 +4,14 @@ roster or one character's page, and the storytellers' own."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import badges, sheets
 from horatio.api.downtimes import staff_troupe
 from horatio.api.roster import roster
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, TroupeStaff, User

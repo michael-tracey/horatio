@@ -5,11 +5,12 @@ kept (horatio.api.scenes, horatio.api.quests). Players never see tags."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import motif_tags
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import ChronicleMotif
 from horatio.motif_tags import TagError

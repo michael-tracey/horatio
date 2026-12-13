@@ -5,13 +5,14 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import influence_log, influence_lookups
 from horatio.api.downtimes import my_participation, staff_troupe
 from horatio.api.influence_log import InfluenceEntryOut, entries_out, troupe_entry
 from horatio.api.responses import WorkItemOut, item_out, response_item
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import TroupeOut, troupe_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import InfluenceType

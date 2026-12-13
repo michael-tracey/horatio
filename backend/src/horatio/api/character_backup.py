@@ -18,7 +18,6 @@ from typing import Annotated, Literal
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from fastapi import (
-    APIRouter,
     Depends,
     File,
     Form,
@@ -40,6 +39,7 @@ from horatio.api.characters import running_troupe_id
 from horatio.api.downtimes import staff_troupe
 from horatio.api.players import Someone
 from horatio.api.printing import print_sheet
+from horatio.api.routing import APIRouter
 from horatio.api.sheet_html import sheet_html
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, RuleSet, Troupe, TroupeMembership, User

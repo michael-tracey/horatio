@@ -4,13 +4,14 @@ yet (horatio.builds, #774), for its storytellers and assistant storytellers."""
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
 from horatio import builds, creation, pictures, sheets, social_age, titles
 from horatio.api.downtimes import staff_troupe
 from horatio.api.printing import PrintedSheet, print_sheet
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, CharacterTrait, Troupe, User
 from horatio.permissions import TroupeAction

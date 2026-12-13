@@ -5,11 +5,11 @@ background staff lower from the character's page (horatio.lowered_backgrounds)."
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import downtime_effects, lowered_backgrounds
 from horatio.api.responses import response_item
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.downtime_effects import Kind, Lowering
 from horatio.lowered_backgrounds import Recovery

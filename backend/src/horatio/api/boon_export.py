@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Query, Response
+from fastapi import Query, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
@@ -36,6 +36,7 @@ from horatio.api.boons import (
     standing_disgraced,
     users_of,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_export import Cell, Tab, Table, yes
 from horatio.boon_harpy import Keeper

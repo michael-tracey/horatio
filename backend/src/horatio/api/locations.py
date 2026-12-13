@@ -8,7 +8,7 @@ from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
@@ -23,6 +23,7 @@ from horatio import (
 )
 from horatio.api.downtimes import staff_troupe
 from horatio.api.roster import LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import SPECIALIZATIONS, TYPES
 from horatio.models import (

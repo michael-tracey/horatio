@@ -4,11 +4,11 @@ change them under Customise › Rules › Keywords; its running staff read them 
 import uuid
 from dataclasses import replace
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import downtimes, keywords, social_age
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import TroupeAction
 

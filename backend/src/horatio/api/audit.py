@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, Select, Text, and_, false, func, literal_column, or_, select
 from sqlalchemy import tuple_ as row
@@ -24,6 +24,7 @@ from sqlalchemy.orm import aliased
 
 from horatio import audit, audit_retention, handles
 from horatio.api.roster import MESSAGES, LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import AuditEvent, Character, Troupe, User
 from horatio.permissions import require_custodian

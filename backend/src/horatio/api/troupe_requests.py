@@ -6,12 +6,13 @@ storyteller, or declines. Each waiting request is a task on the custodian's bell
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
 from horatio import audit, notifications, preferences, troupe_zones
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, TroupeRequest, User
 from horatio.permissions import require_custodian_upkeep

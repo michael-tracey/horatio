@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, status
+from fastapi import status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
@@ -11,6 +11,7 @@ from sqlalchemy.orm import aliased
 from horatio import suspensions
 from horatio.api.players import player
 from horatio.api.roster import LogEntry, log_entries
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import AuditEvent, Suspension, Troupe, User
 from horatio.permissions import require_custodian_upkeep

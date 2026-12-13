@@ -5,12 +5,13 @@ below it gets catch-up XP too, where the troupe gives it (issue #1235)."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import catch_up_xp, sheets, xp_range
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
 from horatio.permissions import TroupeAction

@@ -2,11 +2,12 @@
 (horatio.dark_pack): whether there are any, the Dark Pack logo for the About
 page (public, like the page), and the clans' symbols (for anyone signed in)."""
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from horatio import dark_pack
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser
 
 router = APIRouter(prefix="/dark-pack", tags=["dark pack"])
