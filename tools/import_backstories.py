@@ -93,8 +93,14 @@ def horatio_address(text: str) -> tuple[str, bool]:
     whether anything else was dropped (a path such as /api/auth/login, a query, a
     fragment). The API is reached at <address>/api/..., so a page's address pasted
     whole would send every call to that page. ValueError, saying why, if it isn't an
-    http(s) address."""
+    http(s) address. One typed without a scheme ("horatio.example.com") is taken as
+    https://, or http:// for this machine ("localhost:5173"), and said."""
     text = text.strip()
+    assumed = False
+    if text and "://" not in text and not text.startswith(("/", "http:", "https:")):
+        local = re.match(r"(localhost|127\.0\.0\.1)(:|/|$)", text.lower())
+        text = ("http://" if local else "https://") + text
+        assumed = True
     parts = urlsplit(text)
     scheme = parts.scheme.lower()
     if scheme not in ("http", "https") or not text.lower().startswith(scheme + "://"):
@@ -111,7 +117,7 @@ def horatio_address(text: str) -> tuple[str, bool]:
         host = f"[{host}]"
     address = f"{scheme}://{host}" + (f":{port}" if port is not None else "")
     rest = text.split("://", 1)[1][len(parts.netloc) :]
-    dropped = rest not in ("", "/") or "@" in parts.netloc
+    dropped = assumed or rest not in ("", "/") or "@" in parts.netloc
     return address, dropped
 
 
@@ -866,10 +872,7 @@ def choose_host(given: str | None, default: str) -> str:
             problem = str(error)
         else:
             if dropped:
-                console.print(
-                    f"Using [bold]{escape(host)}[/], Horatio's address alone,"
-                    f" not {escape(text.strip())}"
-                )
+                console.print(f"Using [bold]{escape(host)}[/] (you gave {escape(text.strip())})")
             problem = Horatio.not_horatio(host)
             if problem is None:
                 return host

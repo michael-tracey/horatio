@@ -220,6 +220,11 @@ def test_an_address_alone_is_kept(typed: str, address: str) -> None:
         ("https://horatio.example.com/#/sheet", "https://horatio.example.com"),
         ("https://horatio.example.com:8443/login?x=1#y", "https://horatio.example.com:8443"),
         ("https://me:secret@horatio.example.com", "https://horatio.example.com"),
+        # Without a scheme: https://, or http:// on this machine.
+        ("horatio.lotslarp.org", "https://horatio.lotslarp.org"),
+        ("horatio.example.com/api", "https://horatio.example.com"),
+        ("localhost:5173", "http://localhost:5173"),
+        ("127.0.0.1:8000/api", "http://127.0.0.1:8000"),
     ],
 )
 def test_a_path_query_or_fragment_is_dropped_and_said(typed: str, address: str) -> None:
@@ -229,9 +234,6 @@ def test_a_path_query_or_fragment_is_dropped_and_said(typed: str, address: str) 
 @pytest.mark.parametrize(
     "typed",
     [
-        "horatio.example.com",
-        "localhost:5173",
-        "horatio.example.com/api",
         "ftp://horatio.example.com",
         "http:horatio.example.com",
         "//horatio.example.com",

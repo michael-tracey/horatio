@@ -51,8 +51,9 @@ EXPORT_DIR=
 # ===========================================================================================
 
 # --- Horatio ---------------------------------------------------------------------------------
-# Horatio's address: http:// or https://, the host, and a port if it has one, such as
-# https://horatio.example.com. Nothing after the host: a path, /api or ?... is dropped.
+# Horatio's address: the host, and a port if it has one, such as
+# https://horatio.example.com. Without http:// or https:// it is taken as https://
+# (http:// for localhost). Nothing after the host: a path, /api or ?... is dropped.
 # The script asks, with this as the default, and checks it is Horatio before signing in.
 # Locally (./start-local.sh) it is the app's address: http://localhost:5173
 HORATIO_URL=http://localhost:5173
