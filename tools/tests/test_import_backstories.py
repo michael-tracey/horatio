@@ -11,8 +11,8 @@
 # ]
 # ///
 """The pure parts of tools/import_backstories.py (#1448): matching names to Doc titles,
-and joining the two forms into one backstory. The Google and Horatio parts are checked
-by hand.
+joining the two forms into one backstory, and trimming Horatio's address (#1450). The
+Google and Horatio parts are checked by hand.
 
     uv run tools/tests/test_import_backstories.py
 """
@@ -89,12 +89,49 @@ def test_ranked_puts_the_best_match_first_then_the_newest() -> None:
         ("Agnes Moreau - Short Form", "short"),
         ("Agnes Moreau (long form)", "long"),
         ("Agnes Moreau full backstory", "long"),
+        # As named in the user's Drive (#1450).
+        ("long-form- Erin Yesse", "long"),
+        ("Erin Yesse - Short Form - 29/05/2024 12:36pm", "short"),
+        ("Erin Yesse shortform", "short"),
+        ("Erin Yesse LongForm", "long"),
         ("Agnes Moreau", None),
         ("Shortbread recipes", None),
     ],
 )
 def test_guess_form(title: str, form: str | None) -> None:
     assert tool.guess_form(title) == form
+
+
+doc = tool.Doc
+
+
+def test_the_titles_settle_both_forms() -> None:
+    long = doc("1", "long-form- Erin Yesse", "a", "2025-08-05", "")
+    short = doc("2", "Erin Yesse - Short Form - 29/05/2024 12:36pm", "a", "2024-05-29", "")
+    assert tool.forms_from_titles([long, short]) == (short, long)
+
+
+def test_the_titles_settle_one_form_alone() -> None:
+    short = doc("2", "Erin Yesse - Short Form", "a", "2024-05-29", "")
+    assert tool.forms_from_titles([short]) == (short, None)
+
+
+def test_with_both_forms_found_a_doc_that_is_neither_is_left_out() -> None:
+    long = doc("1", "long-form- Evalda Sruoga", "a", "2025-12-22", "")
+    short = doc("2", "Evalda Sruoga - Short Form - 14/05/2024 06:49pm", "a", "2024-05-14", "")
+    story = doc("3", "The Trial of Snakes - Evalda", "b", "2025-11-27", "")
+    assert tool.forms_from_titles([long, short, story]) == (short, long)
+
+
+def test_the_titles_leave_it_to_the_person_when_in_doubt() -> None:
+    short = doc("1", "Erin Yesse - Short Form", "a", "2024-05-29", "")
+    newer = doc("2", "Erin Yesse - Short Form (redone)", "a", "2025-01-01", "")
+    plain = doc("3", "Erin Yesse", "a", "2025-01-01", "")
+    long = doc("4", "Erin Yesse long form", "a", "2025-08-05", "")
+    assert tool.forms_from_titles([short, newer, long]) is None  # two short forms
+    assert tool.forms_from_titles([short, plain]) is None  # the plain one may be the long
+    assert tool.forms_from_titles([plain]) is None
+    assert tool.forms_from_titles([]) is None
 
 
 def test_drive_query_escapes_quotes_and_looks_only_at_docs() -> None:
@@ -143,6 +180,92 @@ def test_a_form_not_given_or_empty_is_left_out() -> None:
     assert tool.join_forms(None, None) == ""
 
 
+# Shaped as the user's own forms are, as Drive exports them as Markdown (#1450).
+SHORT_FORM = """## Land of the Sky LARP Short Background \\- Erin Yesse
+
+| Player Name | Amber |
+| :---- | :---- |
+| **Character Name** | Erin Yesse |
+| **Clan / Bloodline** | Brujah |
+| **Email** | someone@example.com |
+| **Submitted** | 29/05/2024 12:36pm |
+| **Primary?** | Primary |
+
+**Lines and Veils**  
+Nothing beyond the defaults.
+
+**Is your character on a path, other than the path of Humanity? If so, what is it?**
+
+**Tell us about your mortal life**  
+Grew up in Eugene.
+
+## Ancilla Questions (Only relevant if you picked “Ancilla”)
+
+**Once you gained respect, what was your unlife like?**
+
+## Wrapping Up 
+
+**What is your publicly accessible background information for mortals?**  
+Protest gear in every photo.
+"""
+
+LONG_FORM = """LotsLarp Long Form Character Background
+
+| Character | Erin Yesse |
+| :---- | :---- |
+| Date Submitted | 10/06/2024 06:52pm |
+| Email | someone@example.com |
+| Year Embraced | 1999 |
+
+## The Basics:
+
+**Prey Exclusion**:  young women
+
+## Neonate Questions:
+
+## (You would have answered this section if you were planning on playing a neonate)
+
+**What law of your sect did you have the most trouble adapting to?**  
+All of it.
+
+**Are there any aspects of your character you would like to immediately stand out to others?**
+
+| Aloof  / Friendly | In between |
+| :---- | :---: |
+| **Bold /Timid** |  Very (A) |
+"""
+
+
+def test_the_forms_are_tidied_into_one_backstory() -> None:
+    assert tool.join_forms(SHORT_FORM, LONG_FORM) == (
+        "# Short form\n\n*Submitted 29/05/2024 12:36pm*\n\n"
+        "- **Clan / Bloodline:** Brujah\n- **Primary?** Primary\n\n"
+        "## Lines and Veils\n\nNothing beyond the defaults.\n\n"
+        "## Tell us about your mortal life\n\nGrew up in Eugene.\n\n"
+        "## Wrapping Up\n\n"
+        "### What is your publicly accessible background information for mortals?\n\n"
+        "Protest gear in every photo.\n\n"
+        "# Long form\n\n*Submitted 10/06/2024 06:52pm*\n\n- **Year Embraced:** 1999\n\n"
+        "## The Basics\n\n**Prey Exclusion**:  young women\n\n"
+        "## Neonate Questions\n\n"
+        "*(You would have answered this section if you were planning on playing a neonate)*\n\n"
+        "### What law of your sect did you have the most trouble adapting to?\n\nAll of it.\n\n"
+        "### Are there any aspects of your character you would like to immediately stand out"
+        " to others?\n\n- **Aloof  / Friendly:** In between\n- **Bold /Timid:** Very (A)\n"
+    )
+
+
+def test_tidying_never_keeps_the_players_email_or_name() -> None:
+    joined = tool.join_forms(SHORT_FORM, LONG_FORM)
+    assert "@" not in joined
+    assert "Amber" not in joined
+
+
+def test_a_form_of_another_kind_comes_through_as_written() -> None:
+    text = "# Childhood\n\nIn Dublin, **in the rain**.\n\n## Later\n\n- one\n- two"
+    assert tool.tidy_form(text) == (text, None)
+
+
 def test_demoting_headings_leaves_code_alone_and_stops_at_six() -> None:
     text = "# One\n```\n# not a heading\n```\n###### Six\n#hashtag\n   ## Indented\n    # code"
     assert tool.demote_headings(text) == (
@@ -189,6 +312,114 @@ def test_a_dry_run_refuses_every_write_to_a_character() -> None:
         "/auth/logout",
         "/custodian-access",
     }
+
+
+# --- Horatio's address (#1450) ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typed", "address"),
+    [
+        ("https://horatio.example.com", "https://horatio.example.com"),
+        ("https://horatio.example.com/", "https://horatio.example.com"),
+        ("  http://localhost:5173  ", "http://localhost:5173"),
+        ("HTTPS://Horatio.Example.COM", "https://horatio.example.com"),
+        ("http://[::1]:8000/", "http://[::1]:8000"),
+    ],
+)
+def test_an_address_alone_is_kept(typed: str, address: str) -> None:
+    assert tool.horatio_address(typed) == (address, False)
+
+
+@pytest.mark.parametrize(
+    ("typed", "address"),
+    [
+        # What was pasted in #1450: every call went to the login endpoint.
+        ("https://horatio.lotslarp.org/api/auth/login?", "https://horatio.lotslarp.org"),
+        ("https://horatio.example.com/api", "https://horatio.example.com"),
+        ("https://horatio.example.com/api/", "https://horatio.example.com"),
+        ("http://localhost:5173/troupes/abc/characters", "http://localhost:5173"),
+        ("https://horatio.example.com?next=/home", "https://horatio.example.com"),
+        ("https://horatio.example.com/#/sheet", "https://horatio.example.com"),
+        ("https://horatio.example.com:8443/login?x=1#y", "https://horatio.example.com:8443"),
+        ("https://me:secret@horatio.example.com", "https://horatio.example.com"),
+        # Without a scheme: https://, or http:// on this machine.
+        ("horatio.lotslarp.org", "https://horatio.lotslarp.org"),
+        ("horatio.example.com/api", "https://horatio.example.com"),
+        ("localhost:5173", "http://localhost:5173"),
+        ("127.0.0.1:8000/api", "http://127.0.0.1:8000"),
+    ],
+)
+def test_a_path_query_or_fragment_is_dropped_and_said(typed: str, address: str) -> None:
+    assert tool.horatio_address(typed) == (address, True)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "ftp://horatio.example.com",
+        "http:horatio.example.com",
+        "//horatio.example.com",
+        "",
+    ],
+)
+def test_an_address_without_http_is_refused_with_an_example(typed: str) -> None:
+    with pytest.raises(ValueError, match=r"http:// or https://.*https://horatio\.example\.com"):
+        tool.horatio_address(typed)
+
+
+def test_an_address_without_a_host_or_with_a_bad_port_is_refused() -> None:
+    with pytest.raises(ValueError, match="no host"):
+        tool.horatio_address("https://")
+    with pytest.raises(ValueError, match="port"):
+        tool.horatio_address("https://horatio.example.com:port")
+
+
+class Answer:
+    def __init__(self, status: int, body: object) -> None:
+        self.status_code = status
+        self.body = body
+
+    def json(self) -> object:
+        if isinstance(self.body, str):
+            raise ValueError("not JSON")
+        return self.body
+
+
+@pytest.mark.parametrize(
+    ("answer", "horatio"),
+    [
+        (Answer(200, {"status": "ok"}), True),
+        (Answer(200, "<!doctype html><title>Some site</title>"), False),
+        (Answer(404, {"detail": "Not Found"}), False),
+        (Answer(200, {"status": "up"}), False),
+    ],
+)
+def test_only_a_horatio_health_answer_is_horatio(
+    monkeypatch: pytest.MonkeyPatch, answer: Answer, horatio: bool
+) -> None:
+    asked: list[str] = []
+
+    def get(url: str, **_: object) -> Answer:
+        asked.append(url)
+        return answer
+
+    monkeypatch.setattr(tool.requests, "get", get)
+    problem = tool.Horatio.not_horatio("https://horatio.example.com")
+    assert asked == ["https://horatio.example.com/api/health"]
+    if horatio:
+        assert problem is None
+    else:
+        assert problem is not None and "isn't Horatio" in problem
+
+
+def test_a_host_that_cannot_be_reached_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    def get(url: str, **_: object) -> None:
+        raise tool.requests.ConnectionError("refused")
+
+    monkeypatch.setattr(tool.requests, "get", get)
+    problem = tool.Horatio.not_horatio("http://localhost:5173")
+    assert problem is not None and problem.startswith("Couldn't reach http://localhost:5173")
 
 
 if __name__ == "__main__":

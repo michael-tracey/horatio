@@ -51,12 +51,17 @@ EXPORT_DIR=
 # ===========================================================================================
 
 # --- Horatio ---------------------------------------------------------------------------------
-# Horatio's address, without /api. The script asks, with this as the default.
+# Horatio's address: the host, and a port if it has one, such as
+# https://horatio.example.com. Without http:// or https:// it is taken as https://
+# (http:// for localhost). Nothing after the host: a path, /api or ?... is dropped.
+# The script asks, with this as the default, and checks it is Horatio before signing in.
 # Locally (./start-local.sh) it is the app's address: http://localhost:5173
 HORATIO_URL=http://localhost:5173
 
-# Your email or handle, offered as the default when it asks. Your password is asked each
-# run and never kept. A PC's backstory is imported only by the custodian, with custodian
+# Your Horatio account's email or handle, the one you sign in to Horatio with. This is
+# not your Google account: you sign in to Google separately, in the browser (see Google
+# Drive below). It is offered as the default when the script asks. Your Horatio password
+# is asked each run and never kept. A PC's backstory is imported only by the custodian, with custodian
 # access switched on (the script offers to switch it on); an NPC's by its troupe's staff.
 HORATIO_LOGIN=
 

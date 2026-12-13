@@ -49,6 +49,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from dotenv import load_dotenv
@@ -78,9 +79,46 @@ STOPWORDS = frozenset(
 SESSION_PATHS = ("/auth/login", "/auth/second-step", "/auth/logout", "/custodian-access")
 CSRF_HEADER = "X-Horatio"
 SWITCH_ON = "Switch on custodian access to do that."
+SECOND_STEP = "Your Horatio second step: a code from your authenticator app, or a recovery code"
+EXAMPLE_HOST = "https://horatio.example.com"
+# What Horatio answers for anyone, signed in or not (horatio.app.health).
+HEALTH = "/api/health"
 
 
 # --- the pure parts (tools/tests/test_import_backstories.py) ---------------------------------
+
+
+def horatio_address(text: str) -> tuple[str, bool]:
+    """Horatio's address from one typed or pasted: its scheme, host and port alone, and
+    whether anything else was dropped (a path such as /api/auth/login, a query, a
+    fragment). The API is reached at <address>/api/..., so a page's address pasted
+    whole would send every call to that page. ValueError, saying why, if it isn't an
+    http(s) address. One typed without a scheme ("horatio.example.com") is taken as
+    https://, or http:// for this machine ("localhost:5173"), and said."""
+    text = text.strip()
+    assumed = False
+    if text and "://" not in text and not text.startswith(("/", "http:", "https:")):
+        local = re.match(r"(localhost|127\.0\.0\.1)(:|/|$)", text.lower())
+        text = ("http://" if local else "https://") + text
+        assumed = True
+    parts = urlsplit(text)
+    scheme = parts.scheme.lower()
+    if scheme not in ("http", "https") or not text.lower().startswith(scheme + "://"):
+        raise ValueError(
+            f"Give Horatio's address starting with http:// or https://, such as {EXAMPLE_HOST}"
+        )
+    try:
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        raise ValueError(f"{text} has a port that isn't a number.") from None
+    if not host:
+        raise ValueError(f"{text} has no host. Give one such as {EXAMPLE_HOST}")
+    if ":" in host:  # IPv6
+        host = f"[{host}]"
+    address = f"{scheme}://{host}" + (f":{port}" if port is not None else "")
+    rest = text.split("://", 1)[1][len(parts.netloc) :]
+    dropped = assumed or rest not in ("", "/") or "@" in parts.netloc
+    return address, dropped
 
 
 # Letters that don't come apart into a plain letter and an accent.
@@ -123,11 +161,27 @@ def match_score(title: str, name: str) -> int:
 def guess_form(title: str) -> str | None:
     """Which form a title says it is, "short" or "long", if it says."""
     words = set(normalise(title).split())
-    if "short" in words:
+    if words & {"short", "shortform"}:
         return "short"
-    if words & {"long", "full"}:
+    if words & {"long", "longform", "full"}:
         return "long"
     return None
+
+
+def forms_from_titles(docs: Sequence[Doc]) -> tuple[Doc | None, Doc | None] | None:
+    """The short and long form, when the titles settle it: no form is claimed by two
+    Docs, and either both forms are found (any other Doc, such as a story about the
+    character, is left out) or every Doc found says which form it is. None when
+    anything is left to judge (two short forms; one form found beside a Doc that says
+    neither, which might be the other), so the person is asked."""
+    forms = [guess_form(d.name) for d in docs]
+    if forms.count("short") > 1 or forms.count("long") > 1:
+        return None
+    both = "short" in forms and "long" in forms
+    if not docs or not (both or None not in forms):
+        return None
+    by_form = {form: d for form, d in zip(forms, docs, strict=True) if form}
+    return by_form.get("short"), by_form.get("long")
 
 
 def drive_query(words: Sequence[str]) -> str:
@@ -186,14 +240,177 @@ def strip_embedded_images(markdown: str) -> tuple[str, int]:
     return text.strip(), count
 
 
+# A details table's rows left out: who played it and how to reach them, which Horatio
+# knows already and a backstory shouldn't carry, and when it was sent, said instead
+# under the form's heading.
+LEFT_OUT_ROWS = frozenset(
+    {"email", "e mail", "email address", "player", "player name", "character", "character name"}
+)
+SUBMITTED_ROWS = frozenset({"submitted", "date submitted", "timestamp", "submitted on"})
+TABLE_ROW = re.compile(r"^\s*\|")
+TABLE_RULE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+# A question on a line of its own, all in bold: "**Where were you born?**". A label
+# with its answer on the same line ("**Haven:** a garage flat") is left as written.
+QUESTION = re.compile(r"^\s*\*\*(?P<text>[^*].*?)\*\*\s*$")
+
+
+def table_cells(line: str) -> list[str]:
+    """A pipe table row's cells, split on each `|` not escaped, without the outer ones."""
+    cells = re.split(r"(?<!\\)\|", line.strip())
+    if cells and not cells[0].strip():
+        cells = cells[1:]
+    if cells and not cells[-1].strip():
+        cells = cells[:-1]
+    return [c.strip() for c in cells]
+
+
+def unbold(text: str) -> str:
+    text = text.strip()
+    while text.startswith("**") and text.endswith("**") and len(text) > 4:
+        text = text[2:-2].strip()
+    return text
+
+
+def table_as_list(rows: Sequence[str]) -> tuple[list[str], str | None]:
+    """A pipe table as a list, since a backstory shows no tables: a two-column row as
+    "- **Label:** value", a wider one with its cells joined. Rows saying who played it
+    are left out, and those without a value. Also when it was submitted, if it says."""
+    items: list[str] = []
+    submitted = None
+    for row in rows:
+        if TABLE_RULE.match(row):
+            continue
+        cells = table_cells(row)
+        if len(cells) == 2:
+            label, value = unbold(cells[0]).rstrip(":").strip(), cells[1].strip()
+            key = normalise(label)
+            if key in SUBMITTED_ROWS:
+                submitted = submitted or value or None
+                continue
+            if key in LEFT_OUT_ROWS or not value:
+                continue
+            colon = "" if label.endswith(("?", "!", ".")) else ":"
+            items.append(f"- **{label}{colon}** {value}")
+        elif any(cells):
+            items.append("- " + " · ".join(c for c in cells if c))
+    return items, submitted
+
+
+def heading_level(line: str) -> int | None:
+    found = ATX.match(line)
+    return len(found.group(2)) if found else None
+
+
+def heading_text(line: str) -> str:
+    """A heading's words, without its marks or a colon ending it ("The Basics:")."""
+    return ATX.sub("", line, count=1).strip().rstrip("#").strip().rstrip(":").strip()
+
+
+def tidy_form(markdown: str) -> tuple[str, str | None]:
+    """A form's answers made fit for a backstory, and when it was submitted if it says.
+    Forms from a Google Form are a title, a table of details, then each question in
+    bold with its answer under it, in sections. So:
+
+    - the title (a line just before the first table) goes: the form's heading says it;
+    - a table becomes a list (a backstory shows no tables), leaving out who played it
+      and their email, and when it was submitted, which is returned instead;
+    - each question in bold on a line of its own becomes a heading, a level below its
+      section, so staff can give feedback on it; one with no answer goes;
+    - a heading that is only a note in brackets becomes that note, in italics;
+    - the sections' own headings start at level 1, and one left empty goes.
+
+    Anything else is left as written, so a form of another kind comes through whole."""
+    lines = markdown.strip("\n").split("\n")
+    nonblank = [i for i, line in enumerate(lines) if line.strip()]
+    # The title: the first line, when a table comes next.
+    if (
+        len(nonblank) >= 2
+        and not TABLE_ROW.match(lines[nonblank[0]])
+        and TABLE_ROW.match(lines[nonblank[1]])
+    ):
+        lines[nonblank[0]] = ""
+
+    out: list[str] = []
+    submitted = None
+    i = 0
+    while i < len(lines):
+        if TABLE_ROW.match(lines[i]):
+            rows = []
+            while i < len(lines) and TABLE_ROW.match(lines[i]):
+                rows.append(lines[i])
+                i += 1
+            items, when = table_as_list(rows)
+            submitted = submitted or when
+            if items:
+                out.extend(["", *items, ""])
+            continue
+        out.append(lines[i])
+        i += 1
+    lines = out
+
+    # Section headings start at level 1.
+    levels = [lvl for line in lines if (lvl := heading_level(line)) is not None]
+    shift = min(levels) - 1 if levels else 0
+
+    # Blocks: ("heading", level, text) or ("text", 0, lines), questions made headings.
+    blocks: list[tuple[str, int, str]] = []
+    section = 0
+    for line in lines:
+        level = heading_level(line)
+        if level is not None:
+            text = heading_text(line)
+            if re.fullmatch(r"\(.*\)", text):
+                blocks.append(("text", 0, f"*{text}*"))
+                continue
+            section = level - shift
+            blocks.append(("heading", section, text))
+            continue
+        question = QUESTION.match(line)
+        if question:
+            blocks.append(("question", section + 1, question.group("text").strip()))
+            continue
+        blocks.append(("text", 0, line.rstrip()))
+
+    # Leave out a question with no answer, and a heading with nothing under it but
+    # headings no deeper than it: from the end, so a section of empty questions goes too.
+    kept: list[tuple[str, int, str]] = []
+    for kind, level, text in reversed(blocks):
+        if kind in ("heading", "question"):
+            following = next((b for b in kept if b[0] != "text" or b[2].strip()), None)
+            empty = following is None or (following[0] != "text" and following[1] <= level)
+            if empty:
+                continue
+            kept.insert(0, ("heading", level, text))
+        else:
+            kept.insert(0, (kind, level, text))
+
+    written: list[str] = []
+    for kind, level, text in kept:
+        if kind == "heading":
+            hashes = "#" * min(max(level, 1), 6)
+            if written and written[-1].strip():
+                written.append("")
+            written.extend([f"{hashes} {text}", ""])
+        else:
+            written.append(text)
+    tidied = re.sub(r"\n{3,}", "\n\n", "\n".join(written)).strip()
+    return tidied, submitted
+
+
 def join_forms(short: str | None, long: str | None) -> str:
     """One backstory from the short form and the long form: the short first, each
-    under its own heading, their own headings a level below it. A form not given, or
-    empty, is left out with its heading."""
+    under its own heading (with when it was submitted, if it says), tidied
+    (`tidy_form`), their own headings a level below it. A form not given, or empty,
+    is left out with its heading."""
     parts = []
     for heading, text in ((SHORT_HEADING, short), (LONG_HEADING, long)):
-        if text and text.strip():
-            parts.append(f"# {heading}\n\n{demote_headings(text.strip())}")
+        if not text or not text.strip():
+            continue
+        body, submitted = tidy_form(text)
+        if not body and not submitted:
+            continue
+        top = f"# {heading}" + (f"\n\n*Submitted {submitted}*" if submitted else "")
+        parts.append(f"{top}\n\n{demote_headings(body)}".rstrip())
     return "\n\n".join(parts) + "\n" if parts else ""
 
 
@@ -290,6 +507,27 @@ class Horatio:
     def get(self, path: str) -> Any:
         return self.call("GET", path)
 
+    @staticmethod
+    def not_horatio(host: str) -> str | None:
+        """Why `host` isn't a Horatio we can reach, or None if it is: Horatio answers
+        GET /api/health, signed in or not, with {"status": "ok"}."""
+        try:
+            response = requests.get(
+                host + HEALTH, headers={"Accept": "application/json"}, timeout=20
+            )
+        except requests.RequestException as error:
+            return f"Couldn't reach {host}: {error}"
+        try:
+            answer = response.json()
+        except ValueError:
+            answer = None
+        if response.status_code == 200 and answer == {"status": "ok"}:
+            return None
+        return (
+            f"{host} isn't Horatio: it didn't answer {HEALTH} as Horatio does."
+            f" Give the address you open Horatio at, such as {EXAMPLE_HOST}"
+        )
+
     def sign_in(self, login: str, password: str) -> dict[str, Any]:
         found = self.call("POST", "/auth/login", {"login": login, "password": password})
         if self.last_status != 202:
@@ -297,14 +535,11 @@ class Horatio:
         ways = found.get("second_step", [])
         if not set(ways) & {"app", "recovery_code"}:
             raise SystemExit(
-                "Your account's second step is a passkey alone, which this tool can't give."
-                " Add an authenticator app to your account, or use a recovery code."
+                "Your Horatio account's second step is a passkey alone, which this tool"
+                " can't give. Add an authenticator app to your account, or use a recovery code."
             )
         while True:
-            code = Prompt.ask(
-                "Your second step: a code from your authenticator app, or a recovery code",
-                console=console,
-            )
+            code = Prompt.ask(SECOND_STEP, console=console)
             try:
                 return self.call("POST", "/auth/second-step", {"code": code.strip()})
             except Refused as refused:
@@ -449,6 +684,8 @@ class Run:
     horatio: Horatio
     drive: Drive
     dry_run: bool
+    # Ask which Docs are the forms even when their titles settle it.
+    ask_forms: bool = False
     outcomes: list[Outcome] = field(default_factory=list[Outcome])
     # None until asked: whether PCs are imported this run.
     pcs: bool | None = None
@@ -582,6 +819,12 @@ class Run:
                 words, matching = name_words(again), again
                 continue
             self.show_docs(docs)
+            settled = None if self.ask_forms else forms_from_titles(docs)
+            if settled is not None:
+                for label, doc in zip(("Short form", "Long form"), settled, strict=True):
+                    shown = f"#{docs.index(doc) + 1} {doc.name}" if doc else "none"
+                    console.print(f"  {label}: {escape(shown)} [dim](from its title)[/]")
+                return settled
             short = self.ask_form("Short form", docs, "short")
             if short.kind == "search":
                 words, matching = self.ask_words(name)
@@ -725,12 +968,9 @@ def custodian_access(horatio: Horatio, why: str, instead: str | None = None) -> 
     )
     body: dict[str, Any] = {"reason": reason}
     if ways:
-        body["code"] = Prompt.ask(
-            "Your second step: a code from your authenticator app, or a recovery code",
-            console=console,
-        ).strip()
+        body["code"] = Prompt.ask(SECOND_STEP, console=console).strip()
     else:
-        body["password"] = Prompt.ask("Your password", password=True, console=console)
+        body["password"] = Prompt.ask("Your Horatio password", password=True, console=console)
     try:
         horatio.call("POST", "/custodian-access", body)
     except Refused as refused:
@@ -807,6 +1047,27 @@ def characters_of(
 # --- main -------------------------------------------------------------------------------------
 
 
+def choose_host(given: str | None, default: str) -> str:
+    """Horatio's address, from --host or asked, trimmed to scheme, host and port, and
+    checked to be a Horatio before any password is asked. Asked again if it isn't;
+    a --host that isn't stops the run."""
+    while True:
+        text = given or Prompt.ask("Horatio address", default=default, console=console)
+        try:
+            host, dropped = horatio_address(text)
+        except ValueError as error:
+            problem = str(error)
+        else:
+            if dropped:
+                console.print(f"Using [bold]{escape(host)}[/] (you gave {escape(text.strip())})")
+            problem = Horatio.not_horatio(host)
+            if problem is None:
+                return host
+        if given:
+            raise SystemExit(problem)
+        console.print(f"[red]{escape(problem)}[/]")
+
+
 class Settings:
     def __init__(self) -> None:
         load_dotenv(HERE / ".env")
@@ -823,7 +1084,14 @@ class Settings:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--dry-run", action="store_true", help="read everything, change no backstory")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="read everything, change no backstory"
+    )
+    parser.add_argument(
+        "--ask-forms",
+        action="store_true",
+        help="ask which Docs are the short and long form even when their titles say",
+    )
     parser.add_argument("--troupe", help="the troupe's id, name or abbreviation")
     parser.add_argument("--host", help="Horatio's address, such as https://horatio.example.com")
     args = parser.parse_args()
@@ -831,12 +1099,12 @@ def main() -> None:
 
     if args.dry_run:
         console.print("[cyan]Dry run:[/] nothing will be written to Horatio.")
-    host = args.host or Prompt.ask("Horatio's address", default=settings.host, console=console)
+    host = choose_host(args.host, settings.host)
     horatio = Horatio(host, dry_run=args.dry_run)
     login = ""
     while not login.strip():
-        login = Prompt.ask("Your email or handle", default=settings.login, console=console)
-    password = Prompt.ask("Your password", password=True, console=console)
+        login = Prompt.ask("Your Horatio email or handle", default=settings.login, console=console)
+    password = Prompt.ask("Your Horatio password", password=True, console=console)
     try:
         me = horatio.sign_in(login, password)
     except Refused as refused:
@@ -856,7 +1124,7 @@ def main() -> None:
         return
 
     drive = Drive(google_credentials(settings.client_file, settings.token_file))
-    run = Run(horatio, drive, args.dry_run)
+    run = Run(horatio, drive, args.dry_run, ask_forms=args.ask_forms)
     try:
         for character in characters:
             run.character(character)
