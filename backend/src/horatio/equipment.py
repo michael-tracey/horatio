@@ -36,7 +36,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, item_expiry, notifications, quick_npcs
+from horatio import audit, item_expiry, notifications, quick_npcs, request_cache
 from horatio.item_expiry import Expiry
 from horatio.models import (
     Character,
@@ -1298,16 +1298,22 @@ def items_of(
     db: Session, character: Character, statuses: Sequence[str] = ("held",)
 ) -> list[EquipmentItem]:
     """The character's items, by name."""
-    return list(
-        db.scalars(
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[EquipmentItem, ...]]:
+        found: dict[uuid.UUID, list[EquipmentItem]] = {}
+        for item in db.scalars(
             select(EquipmentItem)
             .where(
-                EquipmentItem.character_id == character.id,
+                EquipmentItem.character_id.in_(ids),
                 EquipmentItem.status.in_(list(statuses)),
             )
             .order_by(func.lower(EquipmentItem.name), EquipmentItem.id)
-        )
-    )
+        ):
+            found.setdefault(item.character_id, []).append(item)
+        return {k: tuple(v) for k, v in found.items()}
+
+    name = f"items_of:{','.join(statuses)}"
+    return list(request_cache.per_character(db, name, character.id, read, ()))
 
 
 def history(db: Session, item: EquipmentItem) -> list[EquipmentEvent]:

@@ -36,6 +36,7 @@ from horatio import (
     play_tabs,
     quest_runs,
     reference,
+    request_cache,
     sect_status,
     sheets,
     teaching,
@@ -1878,10 +1879,16 @@ def troupe_play(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[
     entries = roster(troupe_id, db, user)
     characters = [db.get_one(Character, e.character_id) for e in entries]
     without = play_tabs.without_play_view(db, characters)
+    # Each character's game, sheet and what its limits are read from, read for them
+    # all at once rather than once a character (#1429).
+    with request_cache.ahead(db, [c.id for c in characters]):
+        games = {c.id: play.current_game(db, c) for c in characters}
+        events_of = play.games_events(db, [g for g in games.values() if g is not None])
+        limits_of = {c.id: play.limits(db, c, games[c.id]) for c in characters}
     for entry, character in zip(entries, characters, strict=True):
-        game = play.current_game(db, character)
-        limits = play.limits(db, character, game)
-        events = play.game_events(db, game) if game else []
+        game = games[character.id]
+        limits = limits_of[character.id]
+        events = events_of[game.id] if game else []
         state = play.replay(limits, events).state
         found.append(
             TroupePlayEntry(

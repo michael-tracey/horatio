@@ -30,7 +30,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, event, func, inspect, select, true
 from sqlalchemy.orm import ORMExecuteState, Session, aliased
 
-from horatio import audit, free_changes, notifications, repricing, xp_range
+from horatio import audit, free_changes, notifications, repricing, request_cache, xp_range
 from horatio.models import (
     AlternateIdentity,
     AppliedHouseTrait,
@@ -280,19 +280,28 @@ def sheet_rows(db: Session, character: Character) -> list[SheetRow]:
         and not any(inspect(r.trait).expired_attributes for r in kept)
     ):
         return list(kept)
-    rows = [
-        SheetRow(t, d, c)
-        for t, d, c in db.execute(
-            select(CharacterTrait, TraitDefinition, TraitCategory)
-            .join(TraitDefinition, CharacterTrait.trait_definition_id == TraitDefinition.id)
-            .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
-            .where(CharacterTrait.character_id == character.id)
-            .order_by(TraitCategory.position, TraitDefinition.name, CharacterTrait.detail)
-        )
+    # With every other character the request reads ahead for (horatio.request_cache)
+    # whose rows aren't kept yet.
+    ahead = [
+        i for i in db.info.get(request_cache.AHEAD, ()) if i != character.id and i not in cache
     ]
+    ids = [character.id, *ahead]
+    found: dict[uuid.UUID, list[SheetRow]] = {i: [] for i in ids}
+    for t, d, c in db.execute(
+        select(CharacterTrait, TraitDefinition, TraitCategory)
+        .join(TraitDefinition, CharacterTrait.trait_definition_id == TraitDefinition.id)
+        .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
+        .where(
+            CharacterTrait.character_id.in_(ids)
+            if ahead
+            else CharacterTrait.character_id == character.id
+        )
+        .order_by(TraitCategory.position, TraitDefinition.name, CharacterTrait.detail)
+    ):
+        found[t.character_id].append(SheetRow(t, d, c))
     # Set after reading: the read may have flushed, which empties the cache.
-    db.info.setdefault(SHEET_ROWS_CACHE, {})[character.id] = rows
-    return list(rows)
+    db.info.setdefault(SHEET_ROWS_CACHE, {}).update(found)
+    return list(found[character.id])
 
 
 @event.listens_for(Session, "after_flush")
@@ -310,15 +319,18 @@ def forget_sheet_rows_on_write(state: ORMExecuteState) -> None:
 
 def memberships(db: Session, character: Character) -> list[TroupeMembership]:
     """The troupes the character is in now."""
-    return list(
-        db.scalars(
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[TroupeMembership, ...]]:
+        found: dict[uuid.UUID, list[TroupeMembership]] = {}
+        for m in db.scalars(
             select(TroupeMembership)
-            .where(
-                TroupeMembership.character_id == character.id, TroupeMembership.left_at.is_(None)
-            )
+            .where(TroupeMembership.character_id.in_(ids), TroupeMembership.left_at.is_(None))
             .order_by(TroupeMembership.joined_at, TroupeMembership.id)
-        )
-    )
+        ):
+            found.setdefault(m.character_id, []).append(m)
+        return {k: tuple(v) for k, v in found.items()}
+
+    return list(request_cache.per_character(db, "memberships", character.id, read, ()))
 
 
 def membership(db: Session, character: Character, troupe_id: uuid.UUID) -> TroupeMembership | None:
@@ -449,19 +461,24 @@ def find_definition(
     # The rule set's traits, and the house merits and flaws of the troupe whose
     # rules the character plays by (horatio.house_traits): never another troupe's.
     house = rules_troupe(character)
-    found = db.execute(
-        select(TraitDefinition, TraitCategory)
-        .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
-        .join(RuleSet, TraitCategory.rule_set_id == RuleSet.id)
-        .where(
-            RuleSet.splat == character.splat,
-            TraitCategory.key == category_key,
-            TraitDefinition.name == name,
-            TraitDefinition.troupe_id.is_(None)
-            | ((TraitDefinition.troupe_id == house) & TraitDefinition.retired.is_(False)),
-        )
-        .order_by(TraitDefinition.troupe_id.nulls_first())
-    ).first()
+    # A cart's change looks its trait up three times before it writes anything.
+    found = request_cache.remembered(
+        db,
+        ("find_definition", character.splat, house, category_key, name),
+        lambda: db.execute(
+            select(TraitDefinition, TraitCategory)
+            .join(TraitCategory, TraitDefinition.category_id == TraitCategory.id)
+            .join(RuleSet, TraitCategory.rule_set_id == RuleSet.id)
+            .where(
+                RuleSet.splat == character.splat,
+                TraitCategory.key == category_key,
+                TraitDefinition.name == name,
+                TraitDefinition.troupe_id.is_(None)
+                | ((TraitDefinition.troupe_id == house) & TraitDefinition.retired.is_(False)),
+            )
+            .order_by(TraitDefinition.troupe_id.nulls_first())
+        ).first(),
+    )
     if found is None:
         raise unprocessable(f"There is no {category_key} trait called {name!r}.")
     return found[0], found[1]
@@ -728,15 +745,18 @@ def name_primary_path(
 def held_by_exception(db: Session, character: Character) -> list[tuple[SheetRow, TraitException]]:
     """The character's traits held by exception, with their exceptions, oldest first."""
     rows = {r.trait.id: r for r in sheet_rows(db, character)}
-    return [
-        (rows[e.character_trait_id], e)
-        for e in db.scalars(
-            select(TraitException)
-            .where(TraitException.character_id == character.id)
-            .order_by(TraitException.created_at, TraitException.id)
-        )
-        if e.character_trait_id in rows
-    ]
+    exceptions = request_cache.remembered(
+        db,
+        ("trait_exceptions", character.id),
+        lambda: tuple(
+            db.scalars(
+                select(TraitException)
+                .where(TraitException.character_id == character.id)
+                .order_by(TraitException.created_at, TraitException.id)
+            )
+        ),
+    )
+    return [(rows[e.character_trait_id], e) for e in exceptions if e.character_trait_id in rows]
 
 
 def excepted_checks(db: Session, character: Character) -> dict[tuple[str, str, str, str], int]:
@@ -1163,13 +1183,21 @@ def held_status(
     wanted = named - on_sheet
     if not wanted:
         return []
+    # Every status it holds, kept for the request: asked for at each check of a cart.
+    held = request_cache.remembered(
+        db,
+        ("held_status", character.id),
+        lambda: tuple(
+            db.scalars(
+                select(HeldStatus.name)
+                .where(HeldStatus.character_id == character.id)
+                .distinct()
+                .order_by(HeldStatus.name)
+            )
+        ),
+    )
     return [
-        SheetTrait(category=STATUS_CATEGORY, name=name, rating=1)
-        for name in db.scalars(
-            select(HeldStatus.name)
-            .where(HeldStatus.character_id == character.id, HeldStatus.name.in_(wanted))
-            .distinct()
-        )
+        SheetTrait(category=STATUS_CATEGORY, name=name, rating=1) for name in held if name in wanted
     ]
 
 
@@ -2329,13 +2357,17 @@ def held_points(
     rows = sheet_rows(db, character)
     sheet = [r.as_rules_trait() for r in rows]
     # A house merit staff gave free, outside the limit (horatio.house_traits).
-    outside = set(
-        db.scalars(
-            select(AppliedHouseTrait.character_trait_id).where(
-                AppliedHouseTrait.character_id == character.id,
-                AppliedHouseTrait.counts_toward_limit.is_(False),
+    outside = request_cache.remembered(
+        db,
+        ("outside_limit", character.id),
+        lambda: frozenset(
+            db.scalars(
+                select(AppliedHouseTrait.character_trait_id).where(
+                    AppliedHouseTrait.character_id == character.id,
+                    AppliedHouseTrait.counts_toward_limit.is_(False),
+                )
             )
-        )
+        ),
     )
     return sum(
         points(rules, sheet, trait)

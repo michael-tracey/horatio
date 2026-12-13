@@ -395,6 +395,23 @@ def held(db: Session, troupe_id: uuid.UUID, character_id: uuid.UUID) -> list[str
     )
 
 
+def held_by(
+    db: Session, troupe_id: uuid.UUID, character_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, list[str]]:
+    """`held` for each of `character_ids` at once, every one there."""
+    found: dict[uuid.UUID, list[str]] = {c: [] for c in character_ids}
+    for character_id, name in db.execute(
+        select(CharacterTitle.character_id, CharacterTitle.name)
+        .where(
+            CharacterTitle.troupe_id == troupe_id,
+            CharacterTitle.character_id.in_(found),
+        )
+        .order_by(CharacterTitle.name)
+    ):
+        found[character_id].append(name)
+    return found
+
+
 def active_title(db: Session, troupe_id: uuid.UUID, character_id: uuid.UUID) -> str | None:
     """The title the character holds in the troupe that gives it status, if any."""
     return db.scalar(
