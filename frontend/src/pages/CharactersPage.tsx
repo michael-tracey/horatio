@@ -20,12 +20,18 @@ import { useWaiting, WaitingList } from "./troupe/WaitingList";
 import { waitingTotal } from "./troupe/waiting";
 import { NpcsYouPlay } from "./troupe/NpcAssignments";
 import { useCustodianOn } from "../custodianAccess";
+import { keptCharacters } from "../offline/keep";
+import { KeptCharacterList, ReadyOffline } from "../offline/KeptEntry";
+import { NeedsConnection } from "../offline/NeedsConnection";
+import { useKeptIndex } from "../offline/Offline";
 
 export function CharactersPage() {
   const navigate = useNavigate();
   const me = useMe();
   const custodianOn = useCustodianOn();
   const characters = useQuery({ queryKey: ["characters"], queryFn: () => unwrap(api.GET("/api/characters")) });
+  // Offline with the list not put back, the characters kept here (#1462).
+  const index = useKeptIndex();
   // What is next for each (#1051), in one request for them all.
   const next = useNextSteps();
   const [name, setName] = useState("");
@@ -107,7 +113,13 @@ export function CharactersPage() {
             actions={troupesFirst && more}
           >
             {characters.isPending ? (
-              <Loading />
+              characters.fetchStatus !== "paused" ? (
+                <Loading />
+              ) : index?.characters.length ? (
+                <KeptCharacterList index={index} />
+              ) : (
+                <NeedsConnection pathname="/characters" />
+              )
             ) : characters.data?.length ? (
               <ul className="divide-y divide-ash">
                 {characters.data.map((c) => (
@@ -142,6 +154,8 @@ export function CharactersPage() {
               <Welcome troupe={troupe?.name} />
             )}
             <ErrorText error={characters.error} />
+            {/* Whether they're ready for a game with no signal (#1462). */}
+            {!!me.data && keptCharacters(characters.data, me.data.id).length > 0 && <ReadyOffline className="mt-1 border-t border-ash pt-3" />}
           </Card>
           {/* NPCs their troupes assigned them to play (#1341), apart from their own. */}
           <NpcsYouPlay />

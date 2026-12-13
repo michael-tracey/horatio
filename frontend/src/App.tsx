@@ -20,6 +20,7 @@ import { ForgotPasswordPage, ResetPasswordPage, SecondStepPage, SignInPage, Sign
 import { TroupesPage } from "./pages/TroupesPage";
 import { UnsubscribePage } from "./pages/UnsubscribePage";
 import { KeepQuestion, useKeptOnDevice } from "./offline/Offline";
+import { OldKeptBoundary as Kept } from "./offline/OldKeptBoundary";
 import { UpdatePrompt } from "./offline/UpdatePrompt";
 import { RequireSignIn } from "./RequireSignIn";
 import { isLoadFailure, LazyPages, UpdatedMessage } from "./staleBuild";
@@ -102,6 +103,8 @@ export const routes = createRoutesFromElements(
         Play View, which needs every bit of a phone's screen at a game. A page about
         a troupe or a character names the clan stored as Assamite as that troupe
         does (ForTroupe, ForCharacter); any other page by the default. */}
+    {/* The screens that work offline are in Kept (#1462): one that breaks on answers kept
+        by an older version of the app says so, rather than failing. */}
     <Route element={<RequireSignIn />}>
       <Route path="/print/characters/:characterId" element={<ForCharacter><PrintPage /></ForCharacter>} />
       <Route path="/print/troupes/:troupeId" element={<ForTroupe><TroupePrintPage /></ForTroupe>} />
@@ -119,7 +122,7 @@ export const routes = createRoutesFromElements(
       <Route path="/print/characters/:characterId/item-cards" element={<ForCharacter><CharacterItemCardsPage /></ForCharacter>} />
       {/* Found by tapping the clan symbol seven times (#537): no link leads here for a player. */}
       <Route path="/print/characters/:characterId/jyhad" element={<ForCharacter><JyhadCardPage /></ForCharacter>} />
-      <Route path="/play/characters/:characterId" element={<ForCharacter><PlayPage /></ForCharacter>} />
+      <Route path="/play/characters/:characterId" element={<Kept><ForCharacter><PlayPage /></ForCharacter></Kept>} />
       <Route path="/play/characters/:characterId/ledger/*" element={<ForCharacter><HarpyLedgerPage /></ForCharacter>} />
       <Route path="/play/troupes/:troupeId/scenes" element={<ForTroupe><ScenesPage /></ForTroupe>} />
       <Route path="/play/troupes/:troupeId/scenes/:sceneId" element={<ForTroupe><ScenePage /></ForTroupe>} />
@@ -204,9 +207,9 @@ export const routes = createRoutesFromElements(
         }
       />
       <Route element={<RequireSignIn />}>
-        <Route path="/characters" element={<CharactersPage />} />
+        <Route path="/characters" element={<Kept><CharactersPage /></Kept>} />
         <Route path="/characters/import" element={<ImportCharacterPage />} />
-        <Route path="/characters/:characterId/*" element={<ForCharacter><CharacterPage /></ForCharacter>} />
+        <Route path="/characters/:characterId/*" element={<Kept><ForCharacter><CharacterPage /></ForCharacter></Kept>} />
         <Route path="/check-in" element={<CheckInPage />} />
         <Route path="/check-in/:code" element={<CheckInPage />} />
         <Route path="/troupes" element={<TroupesPage />} />

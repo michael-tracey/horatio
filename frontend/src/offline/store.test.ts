@@ -4,7 +4,28 @@ import type { CharacterListOut } from "../api/types";
 import { catalogueKey } from "../catalogue";
 import { keeping, keptTroupes, recordKey, scenesKey, setKeeping, setKeptFor, tapsWaiting } from "./keep";
 import { memoryShelf } from "./shelf";
-import { dropRestored, forget, keptScenesSummary, refresh, removeKept, removeScenes, restore, save, saveScenes, scenesTouched, type Kept, type KeptScenes } from "./store";
+import { BUILD } from "../build";
+import {
+  dropRestored,
+  forget,
+  indexKey,
+  keptIndex,
+  keptOld,
+  keptScenesSummary,
+  keptSummary,
+  OFFLINE_FORMAT,
+  readIndex,
+  refresh,
+  removeKept,
+  removeScenes,
+  restore,
+  save,
+  saveScenes,
+  scenesTouched,
+  type Kept,
+  type KeptIndex,
+  type KeptScenes,
+} from "./store";
 
 /** The server, for refresh: each path answers with a little data, but those in `failing`, which answer with
  * that status (a 500 unless said), or never answer at all. */
@@ -28,7 +49,7 @@ const ROSA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BRAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 /** What the server answers each path with, for refresh. */
-const answers: Record<string, unknown> = {};
+const answers: Record<string, unknown> = { "/api/auth/me": { id: ME } };
 
 const rosa = { id: ROSA, name: "Rosa", player_id: ME, kind: "pc", status: "active", creation_complete: true, home_troupe_id: null, building_troupe_id: null, play_view: true } as unknown as CharacterListOut;
 
@@ -52,7 +73,7 @@ describe("keeping a person's answers", () => {
     client.setQueryData(["play", BRAM], { blood: 3 });
     client.setQueryData(["scenes", "troupe", false], [{ id: "scene" }]);
     const kept = await save(client, ME, shelf);
-    expect(kept?.characters).toEqual([{ id: ROSA, name: "Rosa" }]);
+    expect(kept?.characters).toEqual([{ id: ROSA, name: "Rosa", play_view: true }]);
     const record = shelf.items.get(recordKey(ME)) as Kept;
     expect(record.queries.map((q) => q.queryKey)).toEqual(expect.arrayContaining([["me"], ["characters"], ["play", ROSA]]));
     expect(record.queries.map((q) => q.queryKey[0])).not.toContain("scenes");
@@ -93,23 +114,99 @@ describe("keeping a person's answers", () => {
     expect(opening.getQueryData(["me"])).toEqual({ id: ME });
   });
 
-  it("puts back nothing kept by another build of the app, which may lack fields added since (#1443)", async () => {
+  it("puts back nothing kept in another format, nor from before builds were stamped, and doesn't carry it over (#1443, #1462)", async () => {
     const shelf = memoryShelf();
     const before = signedIn();
     before.setQueryData(["troupes", "page"], [{ id: "t", name: "Court" }]);
     await save(before, ME, shelf);
     const record = shelf.items.get(recordKey(ME)) as Kept;
-    expect(record.build).toBeTruthy();
+    expect(record).toMatchObject({ build: BUILD, format: OFFLINE_FORMAT });
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    for (const other of [
+      { ...record, format: OFFLINE_FORMAT + 1 },
+      // Kept before #1443, when a troupe had no `former_names` and nothing said so.
+      { ...record, format: undefined, build: undefined },
+    ]) {
+      shelf.items.set(recordKey(ME), other);
+      const opening = new QueryClient();
+      await restore(opening, shelf);
+      expect(opening.getQueryData(["troupes", "page"])).toBeUndefined();
+      expect(opening.getQueryData(["me"])).toBeUndefined();
+      // And keeping again doesn't carry its answers over.
+      await save(signedIn(), ME, shelf);
+      expect((shelf.items.get(recordKey(ME)) as Kept).queries.some((q) => q.queryKey[0] === "troupes")).toBe(false);
+    }
+  });
+
+  it("puts back what an older build kept, marked old, and a refresh that all comes asks it afresh and lets go of what it didn't ask (#1462)", async () => {
+    const shelf = memoryShelf();
+    const before = signedIn();
+    before.setQueryData(["troupes", "page"], [{ id: "t", name: "Court" }]);
+    before.setQueryData(["play", ROSA], { blood: 7 });
+    await save(before, ME, shelf);
+    const record = shelf.items.get(recordKey(ME)) as Kept;
     setKeeping(ME, "on");
     setKeptFor(ME);
     shelf.items.set(recordKey(ME), { ...record, build: "an older build" });
+
+    // Opening with no signal after the new version took over: who they are, their characters and the Play View are there.
+    const opening = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    expect(await restore(opening, shelf)).toBe(ME);
+    expect(opening.getQueryData(["me"])).toEqual({ id: ME });
+    expect(opening.getQueryData(["characters"])).toEqual([rosa]);
+    expect(opening.getQueryData(["play", ROSA])).toEqual({ blood: 7 });
+    expect(keptOld()).toBe(true);
+    expect(keptSummary()?.build).toBe("an older build");
+    // Asked afresh the moment a screen opens them online.
+    expect(opening.getQueryCache().find({ queryKey: ["play", ROSA] })!.state.isInvalidated).toBe(true);
+
+    // A tap kept offline keeps the record marked old, with all it held.
+    opening.setQueryData(["play", ROSA], { blood: 6 });
+    await save(opening, ME, shelf);
+    expect(shelf.items.get(recordKey(ME))).toMatchObject({ build: "an older build" });
+    expect(keptOld()).toBe(true);
+
+    // Online: a refresh brings everything afresh. The record is this build's, and what it
+    // didn't ask for (a page of the troupe list, from before) goes, as #1443 dropped it.
+    answers["/api/characters"] = [rosa];
+    answers["/api/characters/{character_id}"] = { id: ROSA, splat: "vampire", home_troupe_id: null, building_troupe_id: null };
+    answers["/api/characters/{character_id}/play"] = { blood: 5 };
+    await refresh(opening, ME, shelf);
+    const after = shelf.items.get(recordKey(ME)) as Kept;
+    expect(after.build).toBe(BUILD);
+    expect(keptOld()).toBe(false);
+    expect(after.queries.some((q) => q.queryKey[0] === "troupes" && q.queryKey[1] === "page")).toBe(false);
+    expect(after.queries.find((q) => q.queryKey[0] === "play")?.state.data).toEqual({ blood: 5 });
+    expect(after.queries.map((q) => q.queryKey[0])).toContain("me");
+    delete answers["/api/characters/{character_id}/play"];
+  });
+
+  it("a refresh that doesn't all come leaves what an older build kept marked old (#1462)", async () => {
+    const shelf = memoryShelf();
+    await save(signedIn(), ME, shelf);
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    shelf.items.set(recordKey(ME), { ...(shelf.items.get(recordKey(ME)) as Kept), build: "an older build" });
+    const opening = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await restore(opening, shelf);
+    answers["/api/characters"] = [rosa];
+    failing.set("/api/characters/{character_id}/sheet", 500);
+    await refresh(opening, ME, shelf);
+    expect(shelf.items.get(recordKey(ME))).toMatchObject({ build: "an older build" });
+    expect(keptOld()).toBe(true);
+  });
+
+  it("puts back what a build since #1443 kept, before formats were numbered (#1462)", async () => {
+    const shelf = memoryShelf();
+    await save(signedIn(), ME, shelf);
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    shelf.items.set(recordKey(ME), { ...(shelf.items.get(recordKey(ME)) as Kept), format: undefined, build: "a build from 12 December" });
     const opening = new QueryClient();
     await restore(opening, shelf);
-    expect(opening.getQueryData(["troupes", "page"])).toBeUndefined();
-    // And keeping again doesn't carry the older build's answers over.
-    const after = signedIn();
-    await save(after, ME, shelf);
-    expect((shelf.items.get(recordKey(ME)) as Kept).queries.some((q) => q.queryKey[0] === "troupes")).toBe(false);
+    expect(opening.getQueryData(["characters"])).toEqual([rosa]);
+    expect(keptOld()).toBe(true);
   });
 
   it("has the screens ask afresh for what it puts back, however recently it was kept (#528)", async () => {
@@ -141,6 +238,84 @@ describe("keeping a person's answers", () => {
     expect(opening.getQueryData(["play", ROSA])).toBeUndefined();
     // Still kept on the device, for when they sign in again.
     expect(shelf.items.has(recordKey(ME))).toBe(true);
+  });
+});
+
+describe("the list of kept characters (#1462)", () => {
+  const PROSE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const prose = { ...rosa, id: PROSE, name: "Prose", play_view: false } as CharacterListOut;
+
+  function keeper() {
+    const client = signedIn();
+    client.setQueryData(["me"], { id: ME, display_name: "Mina" });
+    client.setQueryData(["characters"], [rosa, prose, { ...rosa, id: BRAM, name: "Bram", player_id: OTHER }]);
+    return client;
+  }
+
+  it("is kept beside the answers: who the person is, and each of their kept characters, its Play View, and when it was kept", async () => {
+    const shelf = memoryShelf();
+    const client = keeper();
+    vi.setSystemTime(5000);
+    client.setQueryData(["play", ROSA], { blood: 7 });
+    vi.setSystemTime(9000);
+    await save(client, ME, shelf);
+    vi.useRealTimers();
+    const index = shelf.items.get(indexKey(ME)) as KeptIndex;
+    expect(index).toEqual({
+      person: { id: ME, display_name: "Mina" },
+      characters: [
+        { id: ROSA, name: "Rosa", play_view: true, keptAt: 5000 },
+        // Nothing of its own kept yet: as of the record.
+        { id: PROSE, name: "Prose", play_view: false, keptAt: 9000 },
+      ],
+      savedAt: 9000,
+    });
+    // Its shape doesn't depend on the build: nothing in it says which.
+    expect(JSON.stringify(index)).not.toContain(BUILD);
+    expect(keptIndex()).toEqual(index);
+  });
+
+  it("goes back as the app opens even when the answers can't, for the person keeping theirs here alone", async () => {
+    const shelf = memoryShelf();
+    await save(keeper(), ME, shelf);
+    const record = shelf.items.get(recordKey(ME)) as Kept;
+    shelf.items.set(recordKey(ME), { ...record, format: OFFLINE_FORMAT + 1 });
+    const opening = new QueryClient();
+    // Not until their choice here is on.
+    await forget(new QueryClient(), OTHER, memoryShelf());
+    expect(await restore(opening, shelf)).toBeNull();
+    expect(keptIndex()).toBeNull();
+    setKeeping(ME, "on");
+    setKeptFor(ME);
+    expect(await restore(opening, shelf)).toBe(ME);
+    expect(opening.getQueryData(["me"])).toBeUndefined();
+    expect(keptIndex()?.person).toEqual({ id: ME, display_name: "Mina" });
+    expect(keptIndex()?.characters.map((c) => c.name)).toEqual(["Rosa", "Prose"]);
+    // Once someone else signs in, it's off screen.
+    dropRestored(opening, OTHER);
+    expect(keptIndex()).toBeNull();
+  });
+
+  it("is read only whole and the person's own", () => {
+    const good: KeptIndex = { person: { id: ME, display_name: "Mina" }, characters: [{ id: ROSA, name: "Rosa", play_view: true, keptAt: 1 }], savedAt: 1 };
+    expect(readIndex(good, ME)).toEqual(good);
+    expect(readIndex(good, OTHER)).toBeNull();
+    expect(readIndex(null, ME)).toBeNull();
+    expect(readIndex({ person: { id: ME } }, ME)).toBeNull();
+    expect(readIndex({ ...good, characters: [...good.characters, { id: BRAM }] }, ME)?.characters).toEqual(good.characters);
+  });
+
+  it("goes with Remove and with signing out", async () => {
+    const shelf = memoryShelf();
+    await save(keeper(), ME, shelf);
+    await removeKept(ME, shelf);
+    expect(shelf.items.has(indexKey(ME))).toBe(false);
+    expect(keptIndex()).toBeNull();
+    await save(keeper(), ME, shelf);
+    expect(keptIndex()).not.toBeNull();
+    await forget(keeper(), ME, shelf);
+    expect(shelf.items.has(indexKey(ME))).toBe(false);
+    expect(keptIndex()).toBeNull();
   });
 });
 

@@ -4,7 +4,7 @@ import { useMe } from "../hooks";
 import { useWriter } from "../pages/blog/writer";
 import { useAppearance } from "../loaders/useMotif";
 import { useNext, withNext } from "../next";
-import { NeedsConnection } from "../offline/NeedsConnection";
+import { OfflineEntry } from "../offline/KeptEntry";
 import { OfflineStrip, useSendWaiting, useSignOut } from "../offline/Offline";
 import { HomeLink } from "./Logo";
 import { NotificationBell } from "./NotificationBell";
@@ -28,11 +28,12 @@ export function Layout() {
     isActive ? "text-parchment" : "text-mist hover:text-parchment";
 
   // Until we know who is signed in, carry on the loading screen from index.html;
-  // offline, with nothing kept here, there is no knowing.
+  // offline, with nothing kept here, there is no knowing: the characters kept here, if
+  // a list of them is (#1462), or that the page needs a connection.
   if (me.isPending && me.fetchStatus === "paused")
     return (
       <main className="mx-auto max-w-5xl px-4 py-6">
-        <NeedsConnection />
+        <OfflineEntry />
       </main>
     );
   if (me.isPending) return <Splash />;

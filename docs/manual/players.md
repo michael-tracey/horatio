@@ -618,7 +618,7 @@ Venues are often basements with no signal. Horatio can keep your own characters 
 - **Off: online only.** Nothing is kept on the device.
 - **On: my characters work offline.** The sheets, Play Views and powers of every character you have in play, in every troupe, are kept on the device and brought up to date whenever there's signal, with their home troupe's news and announcements from the last 30 days.
 
-The same tab shows what's kept now (the characters, when they were last updated and roughly how much space it takes), with **Update now**, worth pressing before you leave for a game, and **Remove from this device**. **Updated** is the last time everything kept came through. If the last try couldn't refresh some screens, it says how many and when; those screens show what was kept before, so press **Update now** again while you still have signal.
+The same tab shows what's kept now (the characters, when they were last updated and roughly how much space it takes), with **Update now**, worth pressing before you leave for a game, and **Remove from this device**. **Updated** is the last time everything kept came through. If the last try couldn't refresh some screens, it says how many and when; those screens show what was kept before, so press **Update now** again while you still have signal. Your Characters page says the same in a line under your characters: **Ready offline · kept 2 hours ago**, or **Not kept on this device** with **Keep them here**.
 
 **With no signal.** A line under the menu says you're offline and how old what you're seeing is: *Offline · your characters as of 7:42 pm*. On the Play View, the saved pill's wifi fan is struck through and it says **Offline** with the taps waiting, and *Your sheet as of…* under it. Other screens, such as downtimes, Spend XP, other characters and every staff screen (but for the scenes staff keep; see [Scenes at a game with no signal](running-a-troupe.md#scenes-at-a-game-with-no-signal)), say they need a connection, with a link back to your character. Nothing but Play View taps waits to be sent: anything else you try offline says **Needs a connection.**
 
@@ -629,6 +629,8 @@ The same tab shows what's kept now (the characters, when they were last updated 
 **iPhone storage.** Safari may clear what a home-screen app has stored if it hasn't been opened for a few weeks. If that happens, the first game after a long gap needs signal once, so open Horatio somewhere with signal before you go.
 
 When a new version of Horatio is ready, a small **Update ready · Reload** shows at the foot of the screen. It never reloads by itself, so press **Reload** when you're between taps.
+
+**After a new version.** What an older version kept still opens with no signal, and is brought up to date the moment there's signal again. Until then the Characters page says *Ready offline · kept … by an older version of Horatio*. If a screen can't show what the older version kept, it says *This copy was kept by an older version of Horatio. Connect once to bring it up to date.* If what's kept can't be opened at all, Horatio still shows **Offline: your kept characters**, with a **Play View** and **Sheet** link for each.
 
 ## Status and titles
 

@@ -10,6 +10,7 @@ import { manualLink } from "../manualLink";
 import { isNoAnswer, useOnline } from "./connection";
 import { useKeepChoice, useKept, useSetKeeping } from "./Offline";
 import { keptText } from "./KeepScenes";
+import { readyText } from "./KeptEntry";
 import { keptScenesSummaries, keptVersion, loadSummary, refresh, removeKept, removeScenes, subscribe, type KeptSummary } from "./store";
 
 function useKeptScenesList() {
@@ -112,6 +113,7 @@ export function DevicePanel() {
           {kept && kept.characters.length > 0 ? (
             <div role="group" aria-label="Kept on this device" className="text-sm">
               <p className="text-parchment">Kept here now: {kept.characters.map((c) => c.name).join(", ")}</p>
+              <p className="text-xs text-parchment">{readyText(kept)}</p>
               <p className="text-xs text-mist">
                 {updatedText(kept, dates)} · about {sizeText(kept.bytes)}
               </p>
