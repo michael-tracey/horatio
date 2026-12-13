@@ -1,5 +1,6 @@
-# Settings for export_troupe.py. Copy this file to `.env` beside the script and fill it in.
-# `.env` holds a master key: keep it out of git (add tools/.env to .gitignore).
+# Settings for export_troupe.py, and for import_backstories.py further down. Copy this file
+# to `.env` beside the scripts and fill in what you use.
+# `.env` holds a master key: keep it out of git (tools/.env is in .gitignore).
 
 # --- Where the Parse server is ----------------------------------------------------------
 # The Parse server's public URL INCLUDING its mount path. This is the Yorick API app,
@@ -43,3 +44,37 @@ PARSE_REST_API_KEY=
 # Where bundles go. Default: tools/exports/ (add it to .gitignore too).
 # Bundles hold players' emails: somewhere private, and delete them once imported.
 EXPORT_DIR=
+
+
+# ===========================================================================================
+# Settings for import_backstories.py (#1448): backstories from Google Docs into Horatio.
+# ===========================================================================================
+
+# --- Horatio ---------------------------------------------------------------------------------
+# Horatio's address, without /api. The script asks, with this as the default.
+# Locally (./start-local.sh) it is the app's address: http://localhost:5173
+HORATIO_URL=http://localhost:5173
+
+# Your email or handle, offered as the default when it asks. Your password is asked each
+# run and never kept. A PC's backstory is imported only by the custodian, with custodian
+# access switched on (the script offers to switch it on); an NPC's by its troupe's staff.
+HORATIO_LOGIN=
+
+# --- Google Drive ----------------------------------------------------------------------------
+# The script reads Drive as you, read-only (the drive.readonly scope), through a Desktop
+# OAuth client of your own. To make one, once:
+#   1. https://console.cloud.google.com/ : make a project (or pick one).
+#   2. APIs & Services > Library: enable the "Google Drive API".
+#   3. APIs & Services > OAuth consent screen (Google Auth Platform): user type External,
+#      an app name and your email. Under Audience (or "Test users"), add your own Google
+#      account as a test user. Leave the app in Testing: it needn't be verified.
+#   4. APIs & Services > Credentials > Create credentials > OAuth client ID, application
+#      type "Desktop app". Download its JSON.
+#   5. Put the JSON beside this script as google-client.json, or set its path here.
+# The first run opens your browser to sign in to Google and allow read-only Drive access.
+# In Testing, Google lets the sign-in last a week, after which it asks again.
+GOOGLE_CLIENT_FILE=
+
+# Where the Google sign-in is cached between runs. Default: tools/.google-token.json.
+# It reads your whole Drive: keep it private (it is gitignored); delete it to sign out.
+GOOGLE_TOKEN_FILE=

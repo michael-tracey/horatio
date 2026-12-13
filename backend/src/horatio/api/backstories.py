@@ -307,6 +307,19 @@ def save_backstory(
     return backstory_out(db, user, character)
 
 
+@router.post("/characters/{character_id}/backstory/import")
+def import_backstory(
+    character_id: uuid.UUID, body: BackstoryIn, db: DbSession, user: CurrentUser
+) -> BackstoryOut:
+    """The custodian, with custodian access on, submits a PC's backstory as an import,
+    started from `version` (#1448): the next version, not approved by it, and its player
+    told. Refused if a newer one was submitted since. An NPC's is saved as usual."""
+    character = visible_character(db, user, character_id)
+    backstories.import_text(db, user, character, body.text, body.version)
+    db.commit()
+    return backstory_out(db, user, character)
+
+
 @router.put("/characters/{character_id}/backstory/draft")
 def save_draft(
     character_id: uuid.UUID, body: BackstoryDraftIn, db: DbSession, user: CurrentUser

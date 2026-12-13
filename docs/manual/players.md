@@ -365,6 +365,8 @@ Feedback and replies are kept under **Feedback**. When it comes back to you, the
 
 A troupe can require the backstory approved before it accepts a character; most do, as it's on by default. Changing an approved backstory shows the storytellers what changed, and they approve it again.
 
+When a troupe moves to Horatio, the custodian may import backstories written elsewhere, such as in Google Docs. You're told in the bell. The import is the next version, and you can change it as you like; it isn't approved by being imported, so the storytellers read it as they would any other.
+
 ## Downtimes
 
 Downtimes come from the character's home troupe, one [cycle](glossary.md#downtime-cycle) at a time. While one is open for your character, its **Downtime** tab shows **1 due**, and the Characters page shows **Downtime due**. A character with no home troupe takes no downtimes.

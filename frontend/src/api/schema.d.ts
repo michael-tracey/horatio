@@ -2194,6 +2194,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/backstory/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Backstory
+         * @description The custodian, with custodian access on, submits a PC's backstory as an import,
+         *     started from `version` (#1448): the next version, not approved by it, and its player
+         *     told. Refused if a newer one was submitted since. An NPC's is saved as usual.
+         */
+        post: operations["import_backstory_api_characters__character_id__backstory_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/backstory/questions": {
         parameters: {
             query?: never;
@@ -49400,6 +49422,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BackstoryFeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackstoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_backstory_api_characters__character_id__backstory_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackstoryIn"];
             };
         };
         responses: {
