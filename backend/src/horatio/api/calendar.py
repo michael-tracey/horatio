@@ -18,13 +18,14 @@ import secrets
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import calendar_feed, suspensions
 from horatio.api.games import member_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import CalendarFeed, Troupe, User
 from horatio.permissions import is_member, member_troupe_ids

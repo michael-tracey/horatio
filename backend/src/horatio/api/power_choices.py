@@ -8,11 +8,12 @@ Play View's forms use them (horatio.reference)."""
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from horatio import audit, reference, sheets
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User
 from horatio.permissions import can_edit_character, is_staff_for, visible_character

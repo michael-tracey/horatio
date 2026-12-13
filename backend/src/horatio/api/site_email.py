@@ -5,11 +5,12 @@ import uuid
 from email.utils import formataddr
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from horatio import email_design, mail_sender, pictures
+from horatio.api.routing import APIRouter
 from horatio.api.site_services import MailTestOut, mail_off, mail_problem
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession

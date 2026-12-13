@@ -11,7 +11,7 @@ Narrators and players never see an NPC's page, nor who spoke as it.
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from horatio.api.connectors import connector_row
 from horatio.api.discord import ChannelOut
 from horatio.api.downtimes import staff_troupe
 from horatio.api.posts import known_channel
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError, discord
 from horatio.models import Character, InCharacterMessage, Troupe, User

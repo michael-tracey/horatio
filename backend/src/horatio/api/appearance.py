@@ -7,9 +7,10 @@ so a Werewolf or Changeling one can be added later without changing what is kept
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
+from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.two_step import allowed_first

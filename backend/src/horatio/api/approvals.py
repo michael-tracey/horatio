@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -25,6 +25,7 @@ from horatio import (
     weakness_details,
     xp_range,
 )
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import ApprovalOut, approval_out
 from horatio.api.trait_exceptions import (
     DiablerieEffectsOut,

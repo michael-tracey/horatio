@@ -3,11 +3,12 @@
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from horatio import reconciliation, sheets, titles, xp_range
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import ApprovalOut, approval_out, players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, TroupeMembership

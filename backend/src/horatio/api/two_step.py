@@ -7,12 +7,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import closing
 from horatio.api.players import player
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import get_troupe
 from horatio.audit import record, sign_in_ip
 from horatio.auth import attempts, passkeys, two_step

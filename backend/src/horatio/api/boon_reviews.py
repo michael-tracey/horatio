@@ -6,7 +6,7 @@ that go straight into the ledger, which whoever runs the queue sets (#993)."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import boon_harpy, boon_reviews, boons
@@ -24,6 +24,7 @@ from horatio.api.boons import (
 )
 from horatio.api.downtimes import staff_troupe
 from horatio.api.influence_log import CharacterChoice
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import TroupeOut, troupe_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper

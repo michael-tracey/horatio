@@ -6,11 +6,12 @@ secret negatives) is never sent here."""
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import locations, quests
 from horatio.api.locations import Kind, effect
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Location, Troupe, User
 from horatio.permissions import visible_character

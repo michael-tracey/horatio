@@ -9,7 +9,7 @@ from collections import Counter
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +23,7 @@ from horatio.api.equipment import (
     facts_out,
     modifier_out,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.equipment import EquipmentRefused, ItemFields, ItemQuality, SpecialEffect
 from horatio.item_expiry import Expiry

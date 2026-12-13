@@ -8,13 +8,14 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
 from horatio import auto_bonds, bonds, quick_npcs, vinculum
 from horatio.api.downtimes import staff_troupe
 from horatio.api.influence_log import CharacterChoice
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import TroupeOut, troupe_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.auth.viewing import read_only

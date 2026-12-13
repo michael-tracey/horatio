@@ -12,11 +12,12 @@ import ipaddress
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from horatio import audit
+from horatio.api.routing import APIRouter
 from horatio.auth import attempts
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import User

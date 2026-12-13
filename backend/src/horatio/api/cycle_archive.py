@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import Query, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from horatio import cycle_archive as archives
 from horatio.api.boon_export import zone_of
 from horatio.api.downtimes import staff_cycle
 from horatio.api.responses import placed
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import DowntimeCycle, Troupe, User
 from horatio.permissions import TroupeAction

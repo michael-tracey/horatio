@@ -6,7 +6,7 @@ players."""
 import uuid
 from typing import Annotated, cast
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,6 +16,7 @@ from horatio.api.characters import CharacterOut, characters_out
 from horatio.api.chronicle import ChronicleEventOut, event_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.locations import Kind as LocationKind
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Location, StoryBibleNote, Troupe, User

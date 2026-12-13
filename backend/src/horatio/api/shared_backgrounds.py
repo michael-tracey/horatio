@@ -7,12 +7,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import or_, select
 
 from horatio import quick_npcs, shared_backgrounds
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Character,

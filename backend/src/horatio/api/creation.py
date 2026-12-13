@@ -4,10 +4,10 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import asdict
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import clan_merits, creation, creation_xp, sheets
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import TraitRefOut, players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character

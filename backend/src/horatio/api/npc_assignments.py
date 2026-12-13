@@ -5,12 +5,13 @@ holds each, and the person sees the NPCs they play."""
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import npc_assignments, pictures, social_age
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, NpcAssignment, User
 from horatio.permissions import TroupeAction

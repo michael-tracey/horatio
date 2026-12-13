@@ -4,10 +4,10 @@ the whole list, as the tab shows it."""
 
 import uuid
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import blog_tags
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import require_custodian_upkeep
 

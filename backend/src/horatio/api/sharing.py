@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ from sqlalchemy.sql import Select
 from horatio import blog_pictures, pictures, suspensions
 from horatio.api import blog_authors
 from horatio.api.blog_public import authors_of, newest, published, tag_by_slug, tagged
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import DbSession
 from horatio.blog import pictures_in, tags_of
 from horatio.config import get_settings

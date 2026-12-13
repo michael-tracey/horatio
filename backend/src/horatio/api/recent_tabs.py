@@ -4,10 +4,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from horatio import recent_tabs
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe
 from horatio.permissions import open_to

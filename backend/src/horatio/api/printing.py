@@ -5,7 +5,6 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -23,6 +22,7 @@ from horatio import (
     titles,
 )
 from horatio.api.retainers import IdentityOut, RetainerOut, identities_out, listed
+from horatio.api.routing import APIRouter
 from horatio.api.troupe_equipment import EquipmentItemOut, Reader
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, SheetVersion, TraitCategory, TraitDefinition, Troupe, User

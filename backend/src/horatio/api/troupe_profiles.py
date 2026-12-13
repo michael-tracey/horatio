@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import File, Form, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
 from PIL import Image
 from pydantic import AwareDatetime, BaseModel, Field
@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from horatio import pictures, setting_notices, troupe_abbreviations
 from horatio.api.pictures import CropIn, as_fractions, uploads
+from horatio.api.routing import APIRouter
 from horatio.api.written_rules import WrittenRuleOut, rules_out
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser

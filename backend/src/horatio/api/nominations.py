@@ -5,11 +5,12 @@ troupe's page, in its footer and on a character's page."""
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import audit, downtimes, leaving, nominations, pictures, remembrances, social_age
 from horatio.api.downtimes import my_participation, staff_cycle, staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, CycleParticipant, DowntimeCycle, Nomination, Troupe
 from horatio.permissions import TroupeAction, can_edit_character, visible_character

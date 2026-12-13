@@ -4,10 +4,11 @@ setting them by hand."""
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import xp_range
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import get_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import TroupeAction, open_to, require_troupe_action

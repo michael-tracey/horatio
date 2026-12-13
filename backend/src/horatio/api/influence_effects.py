@@ -7,12 +7,13 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal, cast
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 
 from horatio import influence, influence_effects, influence_log, influence_targets
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import InfluenceType
 from horatio.influence_effects import Lasting

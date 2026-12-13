@@ -6,12 +6,13 @@ add the in-game dates of a holding."""
 import uuid
 from datetime import date, datetime
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from horatio import audit, social_age, title_history, titles
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import get_troupe
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import TitleHolding, Troupe, User

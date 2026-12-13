@@ -3,12 +3,13 @@ seen by staff only while shared, and priced after what is in the cart."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from horatio import sheets, xp_plans
 from horatio.api.cart import CartChangeIn, TeacherNeedOut, teacher_need_out, to_change
+from horatio.api.routing import APIRouter
 from horatio.api.sheets import players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User

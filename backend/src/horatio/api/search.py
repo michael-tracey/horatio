@@ -3,10 +3,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import Query
 from pydantic import BaseModel
 
 from horatio import search
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 
 router = APIRouter(tags=["search"])

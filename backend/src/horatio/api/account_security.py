@@ -11,11 +11,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select, update
 
 from horatio import audit
+from horatio.api.routing import APIRouter
 from horatio.audit import record, sign_in_ip
 from horatio.auth import devices
 from horatio.auth.deps import CurrentUser, DbSession

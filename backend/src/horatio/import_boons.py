@@ -49,7 +49,6 @@ from typing import Any
 from xml.etree.ElementTree import ParseError
 from zoneinfo import ZoneInfo
 
-import openpyxl
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -154,6 +153,10 @@ class Workbook:
 def read_workbook(data: bytes) -> Workbook:
     """The sheet's Master tab, and its Characters and Flagged for Harpy tabs if it has
     them."""
+    # Imported here, not at the top: openpyxl is slow to import, and only an import
+    # reads a spreadsheet (#1428).
+    import openpyxl
+
     try:
         book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except Exception as error:  # openpyxl raises several kinds for a file it can't read

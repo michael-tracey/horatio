@@ -33,15 +33,15 @@ import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-import openpyxl
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
-from openpyxl.worksheet.worksheet import Worksheet
 from sqlalchemy.orm import Session
 
 from horatio import boon_reviews
+
+if TYPE_CHECKING:
+    from openpyxl.worksheet.worksheet import Worksheet
 
 # As the troupe's sheet names them.
 COLUMNS = (
@@ -185,6 +185,10 @@ def workbook(rows: Sequence[Sequence[Cell]], staff: bool) -> bytes:
 
 def book(tabs: Sequence[Tab]) -> bytes:
     """A spreadsheet of these tabs, in order."""
+    # Imported here, not at the top: openpyxl is slow to import, and only an export
+    # asks for a spreadsheet (#1428).
+    import openpyxl
+
     out_book = openpyxl.Workbook()
     first = out_book.active
     assert first is not None  # a new workbook has one sheet
@@ -196,9 +200,12 @@ def book(tabs: Sequence[Tab]) -> bytes:
     return out.getvalue()
 
 
-def written(sheet: Worksheet, tables: Sequence[Table]) -> None:
+def written(sheet: "Worksheet", tables: Sequence[Table]) -> None:
     """The tables down the sheet, the first one's header frozen with a filter over it,
     every header bold, and widths to fit (up to `WIDEST`)."""
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
     widths: dict[int, int] = {}
     top = 1
     for n, table in enumerate(tables):

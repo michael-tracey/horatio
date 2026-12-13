@@ -3,7 +3,7 @@ storytellers who resolve them (horatio.targets)."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -18,6 +18,7 @@ from horatio.api.responses import (
     response_item,
     summary_out,
 )
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character
 from horatio.permissions import TroupeAction, require_troupe_action

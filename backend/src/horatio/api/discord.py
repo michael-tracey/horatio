@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy import select, update
@@ -21,6 +21,7 @@ from horatio import (
 from horatio.api import discord_account, discord_confirm, discord_sign_in
 from horatio.api.connectors import connector_row
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser, current_user
 from horatio.auth.two_step import allowed_first, set_up_first
 from horatio.connectors import SendError, discord

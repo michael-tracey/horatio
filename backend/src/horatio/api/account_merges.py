@@ -3,12 +3,13 @@ first a preview of what will move and what clashes, then the merge, with a reaso
 
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import status
 from pydantic import BaseModel
 
 from horatio import account_merges
 from horatio.api.character_moves import MoveTroupe, someone, troupe_out
 from horatio.api.players import Someone
+from horatio.api.routing import APIRouter
 from horatio.api.troupes import existing_user
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.permissions import Role, require_custodian_upkeep

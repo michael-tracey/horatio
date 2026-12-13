@@ -7,10 +7,10 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import sect_status, sheets, titles
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User
 from horatio.permissions import sees_home_court, visible_character

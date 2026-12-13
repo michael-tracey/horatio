@@ -3,13 +3,13 @@ its storytellers and assistant storytellers (horatio.npc_influence, #1363)."""
 
 import uuid
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import influence_log, npc_influence
 from horatio.api.downtimes import staff_cycle
 from horatio.api.influence_effects import InfluenceTargetIn, target_in
 from horatio.api.influence_log import InfluenceEntryOut, entries_out
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.influence import InfluenceType
 from horatio.npc_influence import DowntimeState

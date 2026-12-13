@@ -6,7 +6,6 @@ may see it, and only while the troupe tracks bonds; players never do."""
 import uuid
 from datetime import date
 
-from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,6 +13,7 @@ from sqlalchemy.orm import Session
 from horatio import bonds, social_age, title_history
 from horatio.api.bonds import bonds_troupe
 from horatio.api.court import ClanCountOut
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import BloodBond, Character, CharacterTitle
 

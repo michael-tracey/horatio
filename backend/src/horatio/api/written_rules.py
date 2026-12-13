@@ -5,12 +5,13 @@ may the troupe's other house rules."""
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from horatio import audit, written_rules
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, WrittenRule
 from horatio.permissions import TroupeAction, open_to

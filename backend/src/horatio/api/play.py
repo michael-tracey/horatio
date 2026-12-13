@@ -8,7 +8,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -52,6 +52,7 @@ from horatio.api.npcs import PanelsOut, StockNpcOut, stock_out
 from horatio.api.play_status import PlayStatusOut, StatusChoiceIn, play_status_out
 from horatio.api.retainers import IdentityOut, RetainerOut, identities_out, listed
 from horatio.api.roster import roster
+from horatio.api.routing import APIRouter
 from horatio.api.rules import WeaknessOut, weakness_of
 from horatio.api.sect_status import StatusIn
 from horatio.api.troupe_equipment import EquipmentItemOut, Reader

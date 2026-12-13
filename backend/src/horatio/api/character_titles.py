@@ -6,10 +6,10 @@ allows."""
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from horatio import sheets, titles
+from horatio.api.routing import APIRouter
 from horatio.api.titles import TitleWhatOut, title_what
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, User

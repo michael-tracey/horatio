@@ -12,7 +12,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -22,6 +22,7 @@ from horatio import google_drive as google
 from horatio.api.boon_export import zone_of
 from horatio.api.cycle_archive import archive_of, logged
 from horatio.api.downtimes import staff_cycle, staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession, MaybeUser, current_user
 from horatio.google_drive import GoogleError
 from horatio.models import CycleDriveDoc, Troupe, TroupeDrive, User

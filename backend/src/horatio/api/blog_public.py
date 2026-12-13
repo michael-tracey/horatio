@@ -15,7 +15,7 @@ import math
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -33,6 +33,7 @@ from horatio.api.blog import (
     troupe_cards,
 )
 from horatio.api.blog_authors import AuthorCard
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import DbSession, MaybeUser
 from horatio.models import BlogAuthor, BlogPost, BlogPostTag, BlogTag, Troupe, User
 

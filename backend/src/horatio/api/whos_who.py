@@ -6,12 +6,13 @@ for a character of a clan without a seat is set by its player, or by staff."""
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import audit, feeding, pictures, remembrances, titles, whos_who
 from horatio.api.downtimes import staff_troupe
 from horatio.api.lines_veils import LinesVeils, lines_veils_of
+from horatio.api.routing import APIRouter
 from horatio.api.titles import TitlesOut, titles_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, User

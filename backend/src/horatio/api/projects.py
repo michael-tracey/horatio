@@ -6,12 +6,13 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from horatio import projects, quests
 from horatio.api.downtimes import staff_cycle
+from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, DowntimeCycle, Project, ProjectCycle, Troupe, User
 from horatio.permissions import (

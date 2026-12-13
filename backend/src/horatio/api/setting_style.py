@@ -8,12 +8,13 @@ profile."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.orm import Session
 
 from horatio import audit, setting_style
 from horatio.api.downtimes import staff_troupe
+from horatio.api.routing import APIRouter
 from horatio.api.setting_document import GeneratedOut, generated_out
 from horatio.api.troupe_profiles import Profile, viewable
 from horatio.api.written_rules import readable
