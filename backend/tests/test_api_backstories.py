@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import backstories
-from horatio.models import AuditEvent, BackstoryQuestion
+from horatio.models import AuditEvent, BackstoryQuestion, Character
 from tests.api_helpers import Person, Troupe, backstory_optional, new_character, sign_up
 
 pytestmark = pytest.mark.usefixtures("without_bank")
@@ -673,6 +673,105 @@ def test_an_empty_backstory_cannot_be_approved(troupe: Troupe) -> None:
     ask_home(troupe.player, agnes, troupe.id)
     refused = troupe.lead.client.post(f"/characters/{agnes}/backstory/approve", json={"version": 0})
     assert refused.status_code == 409
+
+
+# --- an import by the custodian (#1448) -----------------------------------------------------
+
+
+def import_as(person: Person, character_id: str, text: str, version: int) -> Any:
+    return person.client.post(
+        f"/characters/{character_id}/backstory/import", json={"text": text, "version": version}
+    )
+
+
+def bell(person: Person) -> list[str]:
+    return [n["summary"] for n in person.client.get("/notifications").json()["items"]]
+
+
+def test_the_custodian_imports_a_pcs_backstory_which_is_not_approved_by_it(
+    troupe: Troupe,
+) -> None:
+    settings(troupe, "free", required=True)
+    agnes = new_character(troupe, troupe.player)
+    save(troupe.player, agnes, "Born in 1890.", 0)
+    ask_home(troupe.player, agnes, troupe.id)
+    approved = troupe.storyteller.client.post(
+        f"/characters/{agnes}/backstory/approve", json={"version": 1}
+    )
+    assert approved.status_code == 200, approved.text
+    draft(troupe.player, agnes, "Born in 1890, in Dublin.", 1)
+
+    imported = import_as(troupe.custodian, agnes, "# Short form\n\nBorn in 1888.", 1)
+    assert imported.status_code == 200, imported.text
+    body = imported.json()
+    assert body["text"] == "# Short form\n\nBorn in 1888." and body["version"] == 2
+    assert body["changed_by_name"] == "custodian"
+    # Not approved by it: staff read it as changed since they approved it, and are told.
+    assert body["state"] == "approved" and not body["approved"]
+    assert body["changed_since_approval"]
+    staff_view = read(troupe.lead, agnes)
+    assert staff_view["changed_since_approval"] and staff_view["differences"]
+    assert any("changed since it was approved" in s for s in bell(troupe.lead))
+    # Its player is told, and their draft is kept beside the new version.
+    assert any("the custodian, imported Agnes's backstory" in s for s in bell(troupe.player))
+    mine = read(troupe.player, agnes)
+    assert mine["draft"]["text"] == "Born in 1890, in Dublin." and mine["draft"]["behind"]
+
+    # Logged as an import, in the character's log, without the text.
+    event = troupe.session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.character_id == uuid.UUID(agnes), AuditEvent.action == "backstory.changed"
+        )
+    ).all()[-1]
+    assert event.data["kind"] == "imported"
+    log = troupe.player.client.get(f"/characters/{agnes}/log").json()
+    assert any("the custodian, imported Agnes" in e["message"] for e in log)
+    assert not any("1888" in e["message"] for e in log)
+
+    # Over a version submitted since, refused.
+    stale = import_as(troupe.custodian, agnes, "Born in 1777.", 1)
+    assert stale.status_code == 409
+    assert read(troupe.player, agnes)["version"] == 2
+
+
+def test_only_the_custodian_with_custodian_access_on_imports_one(
+    troupe: Troupe, client_for: Callable[[], TestClient], session: Session
+) -> None:
+    agnes = new_character(troupe, troupe.player)
+    # The custodian with custodian access off, who is a storyteller here too.
+    keeper = sign_up(client_for, "keeper", custodian=True, session=session, switched_on=False)
+    staffed = troupe.lead.client.put(
+        f"/troupes/{troupe.id}/staff", json={"handle": keeper.handle, "role": "storyteller"}
+    )
+    assert staffed.status_code == 200, staffed.text
+    ask_home(troupe.player, agnes, troupe.id)
+
+    off = import_as(keeper, agnes, "Imported.", 0)
+    assert off.status_code == 403
+    assert off.json()["detail"] == "Switch on custodian access to do that."
+    for person in (troupe.lead, troupe.storyteller, troupe.assistant, troupe.player):
+        assert import_as(person, agnes, "Imported.", 0).status_code == 403
+    for person in (troupe.narrator, troupe.stranger):
+        assert import_as(person, agnes, "Imported.", 0).status_code == 404
+    # Nobody else gains a way to write it: storytellers still can't save it.
+    assert save(troupe.storyteller, agnes, "Imported.", 0).status_code == 403
+    assert save(troupe.custodian, agnes, "Imported.", 0).status_code == 403
+    assert read(troupe.player, agnes)["version"] == 0
+    assert not any("imported" in s for s in bell(troupe.player))
+
+
+def test_an_npcs_or_a_retired_characters_backstory_is_not_imported(troupe: Troupe) -> None:
+    made = troupe.assistant.client.post(f"/troupes/{troupe.id}/npcs", json={"name": "Old Marrow"})
+    assert made.status_code == 201, made.text
+    npc = made.json()["id"]
+    assert import_as(troupe.custodian, npc, "Older than the city.", 0).status_code == 422
+    # The custodian saves an NPC's as its staff do.
+    assert save(troupe.custodian, npc, "Older than the city.", 0).status_code == 200
+
+    agnes = new_character(troupe, troupe.player)
+    troupe.session.get_one(Character, uuid.UUID(agnes)).status = "retired"
+    troupe.session.flush()
+    assert import_as(troupe.custodian, agnes, "Imported.", 0).status_code == 409
 
 
 def test_differences_show_changed_lines_with_a_little_context() -> None:

@@ -17,5 +17,8 @@ dark-pack/*
 # Yorick exports (tools/export_troupe.py): bundles hold players' emails, and .env a key (#1386).
 tools/exports/
 tools/.env
+# tools/import_backstories.py (#1448): the Google sign-in it caches, and the OAuth client.
+tools/.google-token.json
+tools/google-client.json
 tools/yorick_export/exports/
 tools/yorick_export/.env

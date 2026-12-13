@@ -79132,6 +79132,60 @@
         ]
       }
     },
+    "/api/characters/{character_id}/backstory/import": {
+      "post": {
+        "description": "The custodian, with custodian access on, submits a PC's backstory as an import,\nstarted from `version` (#1448): the next version, not approved by it, and its player\ntold. Refused if a newer one was submitted since. An NPC's is saved as usual.",
+        "operationId": "import_backstory_api_characters__character_id__backstory_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackstoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackstoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Backstory",
+        "tags": [
+          "backstories"
+        ]
+      }
+    },
     "/api/characters/{character_id}/backstory/questions": {
       "get": {
         "description": "For its writer, the questions the character is asked, with its answers. For\nstaff reading it, the questions answered, as question and answer, including any\narchived since.",

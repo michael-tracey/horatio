@@ -640,6 +640,7 @@ MESSAGES: dict[str, str] = {
     "house.backstory_template": "{actor} added the starting template's backstory questions.",
     "backstory.changed.saved": "{actor} changed {character}'s backstory.",
     "backstory.changed.built": "{actor} built {character}'s backstory from the troupe's questions.",
+    "backstory.changed.imported": "{actor}, the custodian, imported {character}'s backstory.",
     "backstory.returned": "{actor} sent {character}'s backstory back with feedback.",
     "backstory.resubmitted": "{actor} resubmitted {character}'s backstory.",
     "backstory.approved": "{actor} approved {character}'s backstory.",

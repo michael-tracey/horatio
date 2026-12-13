@@ -180,8 +180,9 @@ GROUPS = (
             Topic(
                 "backstories",
                 "Backstories",
-                "Your troupe sending a backstory back to you, or approving it.",
-                ("backstory.returned", "backstory.approved"),
+                "Your troupe sending a backstory back to you, or approving it, and the"
+                " custodian importing one for you.",
+                ("backstory.returned", "backstory.approved", "backstory.imported"),
             ),
             Topic(
                 "renames",

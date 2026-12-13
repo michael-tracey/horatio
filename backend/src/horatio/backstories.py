@@ -40,6 +40,13 @@ assistant storytellers send it back with feedback, overall or on one section, an
 player resubmits it with a reply; or they approve it. A troupe that requires it
 (`Troupe.backstory_required`, on by default) accepts a PC only with its backstory
 approved there, as it stands. A change after approval shows staff what changed.
+
+**An import by the custodian** (issue #1448). For a one-time bring-over of backstories
+written elsewhere (`tools/import_backstories.py`), the custodian, with custodian access
+switched on, submits a PC's backstory as an import: the next version, made by them,
+logged as imported, without the text. It is not approved by it: its home troupe reads
+it as any other version, and an approved backstory it changes is shown to staff as
+changed since. Its player is told. Nobody else gains a way to write a PC's backstory.
 """
 
 import difflib
@@ -70,7 +77,9 @@ from horatio.models import (
 )
 from horatio.notifications import approvers, notify
 from horatio.permissions import (
+    SWITCH_ON,
     TroupeAction,
+    acting_as_custodian,
     can_edit_character,
     can_read_backstory,
     may,
@@ -218,8 +227,8 @@ def changed_since_approval(backstory: Backstory | None, troupe: Troupe | None) -
 def write(
     db: Session, user: User, character: Character, backstory: Backstory, text: str, how: str
 ) -> None:
-    """Put `text` in place, logged as `how` ("saved", "built"). Its staff are told when
-    an approved backstory first changes."""
+    """Put `text` in place, logged as `how` ("saved", "built", "imported"). Its staff
+    are told when an approved backstory first changes."""
     if len(text) > MAX_LENGTH:
         raise unprocessable(f"A backstory can be at most {MAX_LENGTH:,} characters.")
     if text == backstory.text:
@@ -264,6 +273,49 @@ def save(db: Session, user: User, character: Character, text: str, version: int)
     write(db, user, character, backstory, text, "saved")
     if backstory.draft_text == text:
         drop(backstory)
+    return backstory
+
+
+def import_text(
+    db: Session, custodian: User, character: Character, text: str, version: int
+) -> Backstory:
+    """The custodian, with custodian access on, submits a PC's backstory as an import,
+    started from `version` (issue #1448). It is the next version, made by them and
+    logged as imported; it is not approved by it, and its player is told. The player's
+    draft stays, to be seen beside it, unless it says the same."""
+    if character.kind != "pc":
+        raise unprocessable(
+            "Only a player's character's backstory is imported this way."
+            " An NPC's troupe staff save it as usual."
+        )
+    if not acting_as_custodian(custodian, character=character):
+        raise forbidden(
+            SWITCH_ON if custodian.is_custodian else "Only the custodian imports a backstory."
+        )
+    if character.status == "retired":
+        raise conflict("This character is retired.")
+    backstory = held(db, character)
+    if version != backstory.version:
+        raise conflict(
+            "A newer version of the backstory was submitted since you read it."
+            " Read it again before importing over it."
+        )
+    if text == backstory.text:
+        return backstory
+    write(db, custodian, character, backstory, text, "imported")
+    if backstory.draft_text == text:
+        drop(backstory)
+    db.flush()
+    if character.player_id != custodian.id:
+        notify(
+            db,
+            [character.player_id],
+            "backstory.imported",
+            f"{custodian.display_name}, the custodian, imported {character.name}'s backstory",
+            f"/characters/{character.id}/backstory",
+            troupe_id=character.home_troupe_id,
+            character_id=character.id,
+        )
     return backstory
 
 
