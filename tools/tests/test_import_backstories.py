@@ -11,8 +11,8 @@
 # ]
 # ///
 """The pure parts of tools/import_backstories.py (#1448): matching names to Doc titles,
-and joining the two forms into one backstory. The Google and Horatio parts are checked
-by hand.
+joining the two forms into one backstory, and trimming Horatio's address (#1450). The
+Google and Horatio parts are checked by hand.
 
     uv run tools/tests/test_import_backstories.py
 """
@@ -189,6 +189,112 @@ def test_a_dry_run_refuses_every_write_to_a_character() -> None:
         "/auth/logout",
         "/custodian-access",
     }
+
+
+# --- Horatio's address (#1450) ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typed", "address"),
+    [
+        ("https://horatio.example.com", "https://horatio.example.com"),
+        ("https://horatio.example.com/", "https://horatio.example.com"),
+        ("  http://localhost:5173  ", "http://localhost:5173"),
+        ("HTTPS://Horatio.Example.COM", "https://horatio.example.com"),
+        ("http://[::1]:8000/", "http://[::1]:8000"),
+    ],
+)
+def test_an_address_alone_is_kept(typed: str, address: str) -> None:
+    assert tool.horatio_address(typed) == (address, False)
+
+
+@pytest.mark.parametrize(
+    ("typed", "address"),
+    [
+        # What was pasted in #1450: every call went to the login endpoint.
+        ("https://horatio.lotslarp.org/api/auth/login?", "https://horatio.lotslarp.org"),
+        ("https://horatio.example.com/api", "https://horatio.example.com"),
+        ("https://horatio.example.com/api/", "https://horatio.example.com"),
+        ("http://localhost:5173/troupes/abc/characters", "http://localhost:5173"),
+        ("https://horatio.example.com?next=/home", "https://horatio.example.com"),
+        ("https://horatio.example.com/#/sheet", "https://horatio.example.com"),
+        ("https://horatio.example.com:8443/login?x=1#y", "https://horatio.example.com:8443"),
+        ("https://me:secret@horatio.example.com", "https://horatio.example.com"),
+    ],
+)
+def test_a_path_query_or_fragment_is_dropped_and_said(typed: str, address: str) -> None:
+    assert tool.horatio_address(typed) == (address, True)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "horatio.example.com",
+        "localhost:5173",
+        "horatio.example.com/api",
+        "ftp://horatio.example.com",
+        "http:horatio.example.com",
+        "//horatio.example.com",
+        "",
+    ],
+)
+def test_an_address_without_http_is_refused_with_an_example(typed: str) -> None:
+    with pytest.raises(ValueError, match=r"http:// or https://.*https://horatio\.example\.com"):
+        tool.horatio_address(typed)
+
+
+def test_an_address_without_a_host_or_with_a_bad_port_is_refused() -> None:
+    with pytest.raises(ValueError, match="no host"):
+        tool.horatio_address("https://")
+    with pytest.raises(ValueError, match="port"):
+        tool.horatio_address("https://horatio.example.com:port")
+
+
+class Answer:
+    def __init__(self, status: int, body: object) -> None:
+        self.status_code = status
+        self.body = body
+
+    def json(self) -> object:
+        if isinstance(self.body, str):
+            raise ValueError("not JSON")
+        return self.body
+
+
+@pytest.mark.parametrize(
+    ("answer", "horatio"),
+    [
+        (Answer(200, {"status": "ok"}), True),
+        (Answer(200, "<!doctype html><title>Some site</title>"), False),
+        (Answer(404, {"detail": "Not Found"}), False),
+        (Answer(200, {"status": "up"}), False),
+    ],
+)
+def test_only_a_horatio_health_answer_is_horatio(
+    monkeypatch: pytest.MonkeyPatch, answer: Answer, horatio: bool
+) -> None:
+    asked: list[str] = []
+
+    def get(url: str, **_: object) -> Answer:
+        asked.append(url)
+        return answer
+
+    monkeypatch.setattr(tool.requests, "get", get)
+    problem = tool.Horatio.not_horatio("https://horatio.example.com")
+    assert asked == ["https://horatio.example.com/api/health"]
+    if horatio:
+        assert problem is None
+    else:
+        assert problem is not None and "isn't Horatio" in problem
+
+
+def test_a_host_that_cannot_be_reached_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    def get(url: str, **_: object) -> None:
+        raise tool.requests.ConnectionError("refused")
+
+    monkeypatch.setattr(tool.requests, "get", get)
+    problem = tool.Horatio.not_horatio("http://localhost:5173")
+    assert problem is not None and problem.startswith("Couldn't reach http://localhost:5173")
 
 
 if __name__ == "__main__":

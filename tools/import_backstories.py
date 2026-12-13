@@ -49,6 +49,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from dotenv import load_dotenv
@@ -78,9 +79,40 @@ STOPWORDS = frozenset(
 SESSION_PATHS = ("/auth/login", "/auth/second-step", "/auth/logout", "/custodian-access")
 CSRF_HEADER = "X-Horatio"
 SWITCH_ON = "Switch on custodian access to do that."
+SECOND_STEP = "Your Horatio second step: a code from your authenticator app, or a recovery code"
+EXAMPLE_HOST = "https://horatio.example.com"
+# What Horatio answers for anyone, signed in or not (horatio.app.health).
+HEALTH = "/api/health"
 
 
 # --- the pure parts (tools/tests/test_import_backstories.py) ---------------------------------
+
+
+def horatio_address(text: str) -> tuple[str, bool]:
+    """Horatio's address from one typed or pasted: its scheme, host and port alone, and
+    whether anything else was dropped (a path such as /api/auth/login, a query, a
+    fragment). The API is reached at <address>/api/..., so a page's address pasted
+    whole would send every call to that page. ValueError, saying why, if it isn't an
+    http(s) address."""
+    text = text.strip()
+    parts = urlsplit(text)
+    scheme = parts.scheme.lower()
+    if scheme not in ("http", "https") or not text.lower().startswith(scheme + "://"):
+        raise ValueError(
+            f"Give Horatio's address starting with http:// or https://, such as {EXAMPLE_HOST}"
+        )
+    try:
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        raise ValueError(f"{text} has a port that isn't a number.") from None
+    if not host:
+        raise ValueError(f"{text} has no host. Give one such as {EXAMPLE_HOST}")
+    if ":" in host:  # IPv6
+        host = f"[{host}]"
+    address = f"{scheme}://{host}" + (f":{port}" if port is not None else "")
+    rest = text.split("://", 1)[1][len(parts.netloc) :]
+    dropped = rest not in ("", "/") or "@" in parts.netloc
+    return address, dropped
 
 
 # Letters that don't come apart into a plain letter and an accent.
@@ -290,6 +322,27 @@ class Horatio:
     def get(self, path: str) -> Any:
         return self.call("GET", path)
 
+    @staticmethod
+    def not_horatio(host: str) -> str | None:
+        """Why `host` isn't a Horatio we can reach, or None if it is: Horatio answers
+        GET /api/health, signed in or not, with {"status": "ok"}."""
+        try:
+            response = requests.get(
+                host + HEALTH, headers={"Accept": "application/json"}, timeout=20
+            )
+        except requests.RequestException as error:
+            return f"Couldn't reach {host}: {error}"
+        try:
+            answer = response.json()
+        except ValueError:
+            answer = None
+        if response.status_code == 200 and answer == {"status": "ok"}:
+            return None
+        return (
+            f"{host} isn't Horatio: it didn't answer {HEALTH} as Horatio does."
+            f" Give the address you open Horatio at, such as {EXAMPLE_HOST}"
+        )
+
     def sign_in(self, login: str, password: str) -> dict[str, Any]:
         found = self.call("POST", "/auth/login", {"login": login, "password": password})
         if self.last_status != 202:
@@ -297,14 +350,11 @@ class Horatio:
         ways = found.get("second_step", [])
         if not set(ways) & {"app", "recovery_code"}:
             raise SystemExit(
-                "Your account's second step is a passkey alone, which this tool can't give."
-                " Add an authenticator app to your account, or use a recovery code."
+                "Your Horatio account's second step is a passkey alone, which this tool"
+                " can't give. Add an authenticator app to your account, or use a recovery code."
             )
         while True:
-            code = Prompt.ask(
-                "Your second step: a code from your authenticator app, or a recovery code",
-                console=console,
-            )
+            code = Prompt.ask(SECOND_STEP, console=console)
             try:
                 return self.call("POST", "/auth/second-step", {"code": code.strip()})
             except Refused as refused:
@@ -725,12 +775,9 @@ def custodian_access(horatio: Horatio, why: str, instead: str | None = None) -> 
     )
     body: dict[str, Any] = {"reason": reason}
     if ways:
-        body["code"] = Prompt.ask(
-            "Your second step: a code from your authenticator app, or a recovery code",
-            console=console,
-        ).strip()
+        body["code"] = Prompt.ask(SECOND_STEP, console=console).strip()
     else:
-        body["password"] = Prompt.ask("Your password", password=True, console=console)
+        body["password"] = Prompt.ask("Your Horatio password", password=True, console=console)
     try:
         horatio.call("POST", "/custodian-access", body)
     except Refused as refused:
@@ -807,6 +854,30 @@ def characters_of(
 # --- main -------------------------------------------------------------------------------------
 
 
+def choose_host(given: str | None, default: str) -> str:
+    """Horatio's address, from --host or asked, trimmed to scheme, host and port, and
+    checked to be a Horatio before any password is asked. Asked again if it isn't;
+    a --host that isn't stops the run."""
+    while True:
+        text = given or Prompt.ask("Horatio address", default=default, console=console)
+        try:
+            host, dropped = horatio_address(text)
+        except ValueError as error:
+            problem = str(error)
+        else:
+            if dropped:
+                console.print(
+                    f"Using [bold]{escape(host)}[/], Horatio's address alone,"
+                    f" not {escape(text.strip())}"
+                )
+            problem = Horatio.not_horatio(host)
+            if problem is None:
+                return host
+        if given:
+            raise SystemExit(problem)
+        console.print(f"[red]{escape(problem)}[/]")
+
+
 class Settings:
     def __init__(self) -> None:
         load_dotenv(HERE / ".env")
@@ -823,7 +894,9 @@ class Settings:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    parser.add_argument("--dry-run", action="store_true", help="read everything, change no backstory")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="read everything, change no backstory"
+    )
     parser.add_argument("--troupe", help="the troupe's id, name or abbreviation")
     parser.add_argument("--host", help="Horatio's address, such as https://horatio.example.com")
     args = parser.parse_args()
@@ -831,12 +904,12 @@ def main() -> None:
 
     if args.dry_run:
         console.print("[cyan]Dry run:[/] nothing will be written to Horatio.")
-    host = args.host or Prompt.ask("Horatio's address", default=settings.host, console=console)
+    host = choose_host(args.host, settings.host)
     horatio = Horatio(host, dry_run=args.dry_run)
     login = ""
     while not login.strip():
-        login = Prompt.ask("Your email or handle", default=settings.login, console=console)
-    password = Prompt.ask("Your password", password=True, console=console)
+        login = Prompt.ask("Your Horatio email or handle", default=settings.login, console=console)
+    password = Prompt.ask("Your Horatio password", password=True, console=console)
     try:
         me = horatio.sign_in(login, password)
     except Refused as refused:
