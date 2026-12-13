@@ -22,6 +22,7 @@ const entry = (over: Partial<RosterEntry>): RosterEntry => ({
   on_whos_who: false,
   claim_expires_at: null,
   assigned_to: [],
+  archived: false,
   retired: false,
   titles: [],
   out_of_sect_titles: [],

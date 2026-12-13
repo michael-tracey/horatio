@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api, unwrap } from "../../api/client";
@@ -9,6 +9,7 @@ import { useClanName } from "../../components/ClanNames";
 import { DataTable, type Column } from "../../components/DataTable";
 import { Dialog } from "../../components/Dialog";
 import { LinesVeilsNote } from "../../components/LinesVeils";
+import { Checkbox } from "../../components/Checkbox";
 import { AtHandle } from "../../components/PersonPicker";
 import { Pronouns } from "../../components/PronounsInput";
 import { Badge, Button, Card, Empty, ErrorText, Input, Loading, PageTabs, Select } from "../../components/ui";
@@ -108,11 +109,19 @@ export function RosterTab({
   useWidePage();
   const path = { params: { path: { troupe_id: troupeId } } };
   const named = useClanName();
-  const roster = useQuery({ queryKey: ["roster", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", path)) });
+  const [params, setParams] = useSearchParams();
+  // Among NPCs, staff tick Show archived for those archived too (#1457); otherwise they are left out.
+  const showArchived = show === "npcs" && !assigned && params.get("archived") === "1";
+  const archived = showArchived ? { query: { archived: true } } : {};
+  const roster = useQuery({
+    queryKey: showArchived ? ["roster", troupeId, "archived"] : ["roster", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", { params: { ...path.params, ...archived } })),
+    // Ticking Show archived keeps the list, and the tick, until the longer list comes.
+    placeholderData: keepPreviousData,
+  });
   const catalogue = useCatalogue("vampire", troupeId);
   const titles = useQuery({ queryKey: ["titles", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/titles", path)), enabled: !assigned });
   const equipment = useEquipmentRules("vampire");
-  const [params, setParams] = useSearchParams();
   const filter = decode(params.get("filter"));
   // Each in the address, so a list can be bookmarked or shared; "" takes it out.
   const setParam = (key: string, value: string) =>
@@ -132,8 +141,8 @@ export function RosterTab({
   // Among NPCs, staff narrow the list to those assigned to anyone, or to one person (#1341).
   const assignedFilter = !assigned && show === "npcs" ? (params.get("assigned") ?? "") : "";
   const search = useQuery({
-    queryKey: ["roster-search", troupeId, encode(sent)],
-    queryFn: () => unwrap(api.POST("/api/troupes/{troupe_id}/characters/search", { ...path, body: sent })),
+    queryKey: ["roster-search", troupeId, encode(sent), showArchived],
+    queryFn: () => unwrap(api.POST("/api/troupes/{troupe_id}/characters/search", { params: { ...path.params, ...archived }, body: sent })),
     enabled: sent.items.length > 0 && !assigned,
     placeholderData: (previous) => previous,
   });
@@ -347,6 +356,9 @@ export function RosterTab({
                 </Select>
               )}
             </>
+          )}
+          {!assigned && show === "npcs" && (
+            <Checkbox label="Show archived" checked={showArchived} onChange={(on) => setParam("archived", on ? "1" : "")} />
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -642,6 +654,7 @@ function CharacterCell({ troupeId, entry, assigned = false }: { troupeId: string
           </Link>
           <Pronouns pronouns={entry.pronouns} />
           {entry.claim_expires_at && <Badge>Claim link out</Badge>}
+          {entry.archived && <Badge>Archived</Badge>}
         </span>
         <HeldTitles entry={entry} />
         <LinesVeilsNote value={entry.lines_veils} who={entry.player_name} className="text-xs text-parchment/80" />

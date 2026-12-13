@@ -222,7 +222,7 @@ def staff_forest(db: Session, troupe: Troupe) -> list[Node]:
             .where(
                 TroupeMembership.troupe_id == troupe.id,
                 TroupeMembership.left_at.is_(None),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
             .order_by(Character.name, Character.id)
         )

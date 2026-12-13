@@ -109,8 +109,9 @@ export function standingName(party: Pick<Party, "standing">): string {
 
 /** A party's name, with how it left play when it has: "Mercer (Final Death)". A name only is just the name. */
 export function partyName(party: Party): string {
-  if (!party.standing || party.standing === "active") return party.name;
-  return `${party.name} (${STANDINGS[party.standing]})`;
+  const name = party.archived ? `${party.name} (archived)` : party.name;
+  if (!party.standing || party.standing === "active") return name;
+  return `${name} (${STANDINGS[party.standing]})`;
 }
 
 /** "Agnes owes Bram", a long side cut short. */

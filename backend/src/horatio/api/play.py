@@ -1873,7 +1873,8 @@ def end_effect_made(
 
 @router.get("/troupes/{troupe_id}/play")
 def troupe_play(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[TroupePlayEntry]:
-    """Every character in the troupe at the game now, in the roster's order."""
+    """Every character in the troupe at the game now, in the roster's order: but its
+    archived NPCs (horatio.npc_archive)."""
     staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
     found: list[TroupePlayEntry] = []
     entries = roster(troupe_id, db, user)
@@ -1923,10 +1924,11 @@ def troupe_play(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[
 
 @router.post("/troupes/{troupe_id}/play/reset")
 def reset_troupe(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TroupeReset:
-    """Reset every character in the troupe for the next game, after one."""
+    """Reset every character in the troupe for the next game, after one: its archived
+    NPCs too, as archiving changes nothing in play."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.RESET_GAMES)
     count = 0
-    for entry in roster(troupe_id, db, user):
+    for entry in roster(troupe_id, db, user, archived=True):
         character = sheets.lock_character(db, entry.character_id)
         count += play.reset(db, character, user, troupe_id=troupe.id)
     audit.record(db, user, "play.troupe_reset", troupe_id=troupe.id, count=count)

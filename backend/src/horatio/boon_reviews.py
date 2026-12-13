@@ -236,7 +236,7 @@ def characters_of(db: Session, troupe: Troupe) -> list[Character]:
         db.scalars(
             select(Character).where(
                 or_(Character.id.in_(members), Character.owner_troupe_id == troupe.id),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
         )
     )

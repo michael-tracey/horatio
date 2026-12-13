@@ -169,6 +169,8 @@ class BoonPartyOut(BaseModel):
     # sheet's Debtor and Creditor Status columns do: dead (Final Death) or off-field.
     # For a Harpy, only as the court knows it; None for anyone else, a name only too.
     left: Left | None = None
+    # An NPC its staff archived (horatio.npc_archive), for staff; never for a Harpy.
+    archived: bool = False
 
 
 class BoonChangeOut(BaseModel):
@@ -357,6 +359,7 @@ def party_out(
         kind=character.kind,
         standing=found,  # type: ignore[arg-type]  # one of boons.STANDINGS
         left=LEFT.get(found or ""),
+        archived=court is None and character.archived_at is not None,
     )
 
 

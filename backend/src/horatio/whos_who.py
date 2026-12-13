@@ -166,7 +166,7 @@ def members(db: Session, troupe: Troupe, held: dict[uuid.UUID, list[str]]) -> li
             TroupeMembership.troupe_id == troupe.id,
             TroupeMembership.left_at.is_(None),
             Character.status == "active",
-            quick_npcs.listed(),
+            quick_npcs.listed(archived=True),
         )
         .order_by(Character.name, Character.id)
     )
@@ -186,7 +186,7 @@ def departed(db: Session, troupe: Troupe) -> list[Character]:
                 Character.status == "retired",
                 Character.left_listed.is_(True),
                 Character.left_reason.is_not(None),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
             .order_by(Character.name, Character.id)
         )

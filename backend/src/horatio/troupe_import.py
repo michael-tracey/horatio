@@ -705,7 +705,7 @@ class TroupeImport:
                 Character.status == "active",
                 (Character.owner_troupe_id == self.troupe.id)
                 | ((Character.home_troupe_id == self.troupe.id) & (Character.kind == "pc")),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
             .order_by(Character.name, Character.id)
         )

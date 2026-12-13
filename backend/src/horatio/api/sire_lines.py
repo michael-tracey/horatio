@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import quick_npcs, sire_lines, social_age, whos_who
+from horatio import npc_archive, quick_npcs, sire_lines, social_age, whos_who
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character, Troupe, TroupeMembership, User
 from horatio.permissions import (
@@ -65,6 +65,8 @@ class CharacterSireOut(BaseModel):
     secret: bool
     # Whether the caller may change it.
     can_change: bool
+    # The linked sire is an archived NPC, for those who see it (horatio.npc_archive).
+    archived: bool = False
 
 
 class CharacterSireIn(BaseModel):
@@ -147,6 +149,7 @@ def sire_out(db: Session, user: User, character: Character) -> CharacterSireOut:
         else character.sire_clan,
         secret=character.sire_secret,
         can_change=can_change,
+        archived=npc_archive.marked(db, user, linked),
     )
 
 
@@ -171,7 +174,9 @@ def set_sire(
     character = lock_character(db, character.id)
     sire = None
     if body.character_id is not None:
-        sire = next((c for c in candidates(db, user, character) if c.id == body.character_id), None)
+        # The sire it has stays its sire, archived or not.
+        found = candidates(db, user, character, keep=character.sire_id)
+        sire = next((c for c in found if c.id == body.character_id), None)
         if sire is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character to be the sire.")
     home = home_of(db, character)
@@ -192,9 +197,12 @@ def set_sire(
     return sire_out(db, user, character)
 
 
-def candidates(db: Session, user: User, character: Character) -> list[Character]:
+def candidates(
+    db: Session, user: User, character: Character, keep: uuid.UUID | None = None
+) -> list[Character]:
     """The vampires that could be the character's sire: those on its home troupe's
-    Who's Who, and for that troupe's staff every vampire in it."""
+    Who's Who, and for that troupe's staff every vampire in it; but NPCs archived, other
+    than `keep`, the sire it has."""
     home = home_of(db, character)
     if home is None:
         return []
@@ -206,14 +214,20 @@ def candidates(db: Session, user: User, character: Character) -> list[Character]
                 .where(
                     TroupeMembership.troupe_id == home.id,
                     TroupeMembership.left_at.is_(None),
-                    quick_npcs.listed(),
+                    quick_npcs.listed(archived=keep is not None),
                 )
                 .order_by(Character.name, Character.id)
             )
         )
     else:
         found = [e.character for e in whos_who.whos_who(db, home).entries]
-    return [c for c in found if c.id != character.id and c.splat == sire_lines.VAMPIRE]
+    return [
+        c
+        for c in found
+        if c.id != character.id
+        and c.splat == sire_lines.VAMPIRE
+        and (c.archived_at is None or c.id == keep)
+    ]
 
 
 @router.get("/characters/{character_id}/sire/choices")

@@ -12,10 +12,10 @@ import { useAction } from "../../hooks";
 import { MoveCharacter } from "../custodian/MoveCharacter";
 import { ClaimLink, GiveToPlayer } from "../troupe/GiveNpc";
 import { MakeNpc } from "../troupe/MakeNpc";
-import { rosterLink } from "../troupe/roster";
 import { ExportBackup } from "./Backup";
 import { PostAsNpc } from "./InCharacter";
 import { DiablerieForm, diablerieAction, useDiablerie } from "./Diablerie";
+import { ArchiveNpc, DeleteNpc } from "./Archive";
 import { RetireCharacter } from "./Leaving";
 
 /**
@@ -25,10 +25,11 @@ import { RetireCharacter } from "./Leaving";
  * (staff record it, the player asks them to); Export (backup), for its player or an
  * NPC's staff, retired or not; Make an NPC of a retired PC, for its home troupe's
  * staff (#764); Post in IC chat as NPC, for an NPC's storytellers and assistants while it
- * isn't retired (#884); Retire and Delete. `renameOn` is the
+ * isn't retired (#884); Archive, for an NPC's running staff (#1457); Retire and Delete. `renameOn` is the
  * first day a player who renamed lately can again; the item says so instead of
  * renaming. `canDelete` is for those who may delete it at all: a PC's player, an
- * NPC's staff. A PC still in a troupe can't be deleted yet, and Delete says why.
+ * NPC's running staff, whose dialog offers Archive instead and lets only its lead and
+ * storytellers delete. A PC still in a troupe can't be deleted yet, and Delete says why.
  */
 export function CharacterMenu({
   character,
@@ -44,6 +45,7 @@ export function CharacterMenu({
   canExport = false,
   canMakeNpc = false,
   canPostInCharacter = false,
+  canArchive = false,
 }: {
   character: CharacterOut;
   canRename: boolean;
@@ -64,6 +66,8 @@ export function CharacterMenu({
   canMakeNpc?: boolean;
   /** Post in the troupe's In-Character channel on Discord as the NPC (#884). */
   canPostInCharacter?: boolean;
+  /** Archive an NPC: out of the troupe's lists, search and pickers until unarchived (#1457). */
+  canArchive?: boolean;
 }) {
   const [retiring, setRetiring] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -73,10 +77,11 @@ export function CharacterMenu({
   const [exporting, setExporting] = useState(false);
   const [makingNpc, setMakingNpc] = useState(false);
   const [postingIc, setPostingIc] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const dates = useDates();
   const diablerieList = useDiablerie(character);
   const diablerieItem = diablerieAction(diablerieList.data);
-  if (!canRename && !renameOn && !onPronouns && !onSire && !canRetire && !canDelete && !canMove && !canGive && !canExport && !canMakeNpc && !canPostInCharacter && !diablerieItem) return null;
+  if (!canRename && !renameOn && !onPronouns && !onSire && !canRetire && !canDelete && !canMove && !canGive && !canExport && !canMakeNpc && !canPostInCharacter && !canArchive && !diablerieItem) return null;
 
   return (
     <div>
@@ -103,6 +108,7 @@ export function CharacterMenu({
         <MenuGroup label="NPC">
           {canMakeNpc && <MenuItem onSelect={() => setMakingNpc(true)}>Make an NPC…</MenuItem>}
           {canPostInCharacter && <MenuItem onSelect={() => setPostingIc(true)}>Post in IC chat as NPC…</MenuItem>}
+          {canArchive && <MenuItem onSelect={() => setArchiving(true)}>Archive…</MenuItem>}
         </MenuGroup>
         <MenuGroup label="Leaving">
           {canRetire && <MenuItem onSelect={() => setRetiring(true)}>Retire…</MenuItem>}
@@ -145,11 +151,20 @@ export function CharacterMenu({
           {postingIc && <PostAsNpc character={character} onDone={() => setPostingIc(false)} />}
         </Dialog>
       )}
+      {canArchive && (
+        <Dialog title={`Archive ${character.name}`} open={archiving} onClose={() => setArchiving(false)}>
+          {archiving && <ArchiveNpc character={character} onDone={() => setArchiving(false)} />}
+        </Dialog>
+      )}
       <Dialog title={`Retire ${character.name}`} open={retiring} onClose={() => setRetiring(false)}>
         <RetireCharacter character={character} onDone={() => setRetiring(false)} />
       </Dialog>
       <Dialog title={`Delete ${character.name}`} open={deleting} onClose={() => setDeleting(false)}>
-        <DeleteCharacter character={character} onCancel={() => setDeleting(false)} />
+        {character.kind === "npc" ? (
+          deleting && <DeleteNpc character={character} onCancel={() => setDeleting(false)} />
+        ) : (
+          <DeleteCharacter character={character} onCancel={() => setDeleting(false)} />
+        )}
       </Dialog>
     </div>
   );
@@ -207,20 +222,17 @@ function DeleteLater({ troupes }: { troupes: string[] }) {
   );
 }
 
-/** Deleting for good: a PC once it has left every troupe, an NPC by its troupe's staff. */
+/** Deleting a PC for good, once it has left every troupe. An NPC's is DeleteNpc. */
 function DeleteCharacter({ character, onCancel }: { character: CharacterOut; onCancel: () => void }) {
   const navigate = useNavigate();
-  const npc = character.kind === "npc";
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/characters/{character_id}", { params: { path: { character_id: character.id } } }));
-    navigate(npc && character.owner_troupe_id ? rosterLink(character.owner_troupe_id, "npcs") : "/characters");
+    navigate("/characters");
   });
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm">
-        {npc
-          ? `Deleting removes the NPC ${character.name} and all of its history for good.`
-          : `Deleting removes ${character.name} and all of its history for good. The troupes it was in keep its name in their logs.`}
+        Deleting removes {character.name} and all of its history for good. The troupes it was in keep its name in their logs.
       </p>
       <ErrorText error={remove.error} />
       <div className="flex justify-end gap-2">

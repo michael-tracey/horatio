@@ -10304,6 +10304,11 @@
       },
       "BoonPartyOut": {
         "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
           "boonbreaker": {
             "default": false,
             "title": "Boonbreaker",
@@ -11885,6 +11890,29 @@
       },
       "BuildingTroupeOut": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "asking_troupe_id": {
             "anyOf": [
               {
@@ -14276,6 +14304,29 @@
       "CharacterListOut": {
         "description": "A character in its player's list, with where it stands and what waits for them.",
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "asking_troupe_id": {
             "anyOf": [
               {
@@ -14585,6 +14636,29 @@
       },
       "CharacterOut": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "asking_troupe_id": {
             "anyOf": [
               {
@@ -15148,6 +15222,11 @@
       },
       "CharacterSireOut": {
         "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
           "can_change": {
             "title": "Can Change",
             "type": "boolean"
@@ -19944,6 +20023,70 @@
         "title": "DeletedCharacter",
         "type": "object"
       },
+      "DeletionLinkOut": {
+        "description": "One kind of link to the character, and what deleting it does to them\n(horatio.deletion): removed with it, kept with its name, kept without it, or ended\n(and the person told).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "outcome": {
+            "enum": [
+              "removed",
+              "kept",
+              "unlinked",
+              "ended"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "label",
+          "count",
+          "names"
+        ],
+        "title": "DeletionLinkOut",
+        "type": "object"
+      },
+      "DeletionPreviewOut": {
+        "properties": {
+          "can_archive": {
+            "title": "Can Archive",
+            "type": "boolean"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/DeletionLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          }
+        },
+        "required": [
+          "links",
+          "can_delete",
+          "can_archive"
+        ],
+        "title": "DeletionPreviewOut",
+        "type": "object"
+      },
       "DeliverIn": {
         "properties": {
           "partial": {
@@ -21623,6 +21766,11 @@
       },
       "DomitorOut": {
         "properties": {
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
+          },
           "character_id": {
             "anyOf": [
               {
@@ -41297,6 +41445,29 @@
       },
       "NpcOut": {
         "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "archived_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived By"
+          },
           "asking_troupe_id": {
             "anyOf": [
               {
@@ -54919,6 +55090,11 @@
             "title": "Note",
             "type": "string"
           },
+          "npc_archived": {
+            "default": false,
+            "title": "Npc Archived",
+            "type": "boolean"
+          },
           "npc_id": {
             "anyOf": [
               {
@@ -55548,6 +55724,11 @@
               }
             ],
             "title": "Active Title"
+          },
+          "archived": {
+            "default": false,
+            "title": "Archived",
+            "type": "boolean"
           },
           "assigned_to": {
             "default": [],
@@ -56732,6 +56913,11 @@
       },
       "SearchOut": {
         "properties": {
+          "archived": {
+            "default": 0,
+            "title": "Archived",
+            "type": "integer"
+          },
           "groups": {
             "items": {
               "$ref": "#/components/schemas/GroupOut"
@@ -78557,6 +78743,50 @@
         ]
       }
     },
+    "/api/characters/{character_id}/archive": {
+      "post": {
+        "description": "Archive an NPC (#1457): out of the troupe's lists, search and pickers until it\nis unarchived. Nothing in play changes.",
+        "operationId": "archive_npc_api_characters__character_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Npc",
+        "tags": [
+          "characters"
+        ]
+      }
+    },
     "/api/characters/{character_id}/attendance": {
       "get": {
         "description": "The games the character came to, newest first.",
@@ -80619,6 +80849,50 @@
         "summary": "Remove Pick",
         "tags": [
           "creation"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/deletion/preview": {
+      "get": {
+        "description": "What deleting the character would do (#1457): each kind of link to it, with how\nmany, a few by name, and what happens to them. For whoever may delete it, or archive\nit instead.",
+        "operationId": "deletion_preview_api_characters__character_id__deletion_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deletion Preview",
+        "tags": [
+          "characters"
         ]
       }
     },
@@ -90017,6 +90291,50 @@
         "summary": "Leaving",
         "tags": [
           "membership"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/unarchive": {
+      "post": {
+        "description": "Put an archived NPC back in its troupe's lists.",
+        "operationId": "unarchive_npc_api_characters__character_id__unarchive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unarchive Npc",
+        "tags": [
+          "characters"
         ]
       }
     },
@@ -100507,7 +100825,7 @@
     },
     "/api/search": {
       "get": {
-        "description": "What `q` finds among what the person may see, each kind a group, the hits of\n`troupe_id` (the troupe they are in now) first. Nothing for fewer than two letters.",
+        "description": "What `q` finds among what the person may see, each kind a group, the hits of\n`troupe_id` (the troupe they are in now) first. Nothing for fewer than two letters.\nArchived NPCs only if `archived` asks for them; otherwise it says how many it left\nout.",
         "operationId": "search_everything_api_search_get",
         "parameters": [
           {
@@ -100536,6 +100854,16 @@
                 }
               ],
               "title": "Troupe Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
             }
           }
         ],
@@ -102943,7 +103271,7 @@
     },
     "/api/troupes/{troupe_id}/badges": {
       "get": {
-        "description": "Badges for the characters named, in that order, or every character in the\ntroupe now, in the roster's order.",
+        "description": "Badges for the characters named, in that order, or every character in the\ntroupe now, in the roster's order. An archived NPC only when named.",
         "operationId": "troupe_badges_api_troupes__troupe_id__badges_get",
         "parameters": [
           {
@@ -107569,7 +107897,7 @@
     },
     "/api/troupes/{troupe_id}/characters": {
       "get": {
-        "description": "Every character in the troupe now, its NPCs among them: those whose home it is\nfirst, then visitors. For a narrator or player with NPCs assigned to them here\n(#1341), those NPCs alone, and nothing that is staff's.",
+        "description": "Every character in the troupe now, its NPCs among them: those whose home it is\nfirst, then visitors; its archived NPCs only if `archived` asks for them. For a\nnarrator or player with NPCs assigned to them here (#1341), those NPCs alone, and\nnothing that is staff's.",
         "operationId": "roster_api_troupes__troupe_id__characters_get",
         "parameters": [
           {
@@ -107580,6 +107908,16 @@
               "format": "uuid",
               "title": "Troupe Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
             }
           }
         ],
@@ -107617,7 +107955,7 @@
     },
     "/api/troupes/{troupe_id}/characters/search": {
       "post": {
-        "description": "The troupe's characters whose sheets match the filter, in the roster's order.",
+        "description": "The troupe's characters whose sheets match the filter, in the roster's order:\nits archived NPCs among them if `archived` asks for them.",
         "operationId": "search_characters_api_troupes__troupe_id__characters_search_post",
         "parameters": [
           {
@@ -107628,6 +107966,16 @@
               "format": "uuid",
               "title": "Troupe Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Archived",
+              "type": "boolean"
             }
           }
         ],
@@ -115611,7 +115959,7 @@
     },
     "/api/troupes/{troupe_id}/play": {
       "get": {
-        "description": "Every character in the troupe at the game now, in the roster's order.",
+        "description": "Every character in the troupe at the game now, in the roster's order: but its\narchived NPCs (horatio.npc_archive).",
         "operationId": "troupe_play_api_troupes__troupe_id__play_get",
         "parameters": [
           {
@@ -115659,7 +116007,7 @@
     },
     "/api/troupes/{troupe_id}/play/reset": {
       "post": {
-        "description": "Reset every character in the troupe for the next game, after one.",
+        "description": "Reset every character in the troupe for the next game, after one: its archived\nNPCs too, as archiving changes nothing in play.",
         "operationId": "reset_troupe_api_troupes__troupe_id__play_reset_post",
         "parameters": [
           {
@@ -116403,7 +116751,7 @@
     },
     "/api/troupes/{troupe_id}/print": {
       "get": {
-        "description": "Printed sheets, headed for this troupe: the characters named, in that order, or\nevery character in the troupe now, in the roster's order.",
+        "description": "Printed sheets, headed for this troupe: the characters named, in that order, or\nevery character in the troupe now, in the roster's order. An archived NPC only when\nnamed.",
         "operationId": "print_characters_api_troupes__troupe_id__print_get",
         "parameters": [
           {

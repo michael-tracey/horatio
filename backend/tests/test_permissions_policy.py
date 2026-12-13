@@ -20,6 +20,8 @@ STORYTELLERS_ONLY = {
     TroupeAction.EDIT_PROFILE,
     # Giving an NPC to a player, which makes it theirs (issue #481).
     TroupeAction.GIVE_NPCS,
+    # Deleting an NPC for good; assistant storytellers archive it (issue #1457).
+    TroupeAction.DELETE_NPCS,
 }
 NARRATOR_CAN = {
     TroupeAction.VIEW_STAFF,

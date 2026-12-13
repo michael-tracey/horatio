@@ -25,6 +25,7 @@ import { NpcBuilder } from "./NpcBuilder";
 import { KindBadge } from "./NpcKindBadge";
 import { CharacterMenu } from "./Actions";
 import { givable } from "../troupe/GiveNpc";
+import { ArchivedCard } from "./Archive";
 import { LeavingCard } from "./Leaving";
 import { RenameCharacter } from "./Rename";
 import { CharacterPronouns } from "./Pronouns";
@@ -178,6 +179,7 @@ export function CharacterPage() {
             actions={
               <div className="flex flex-wrap items-center gap-3">
                 <Badge tone="gold">NPC</Badge>
+                {c.archived_at && <Badge>Archived</Badge>}
                 <KindBadge kind={c.npc_kind} name={c.npc_kind_name} />
                 {play}
                 <GiveEquipment character={c} />
@@ -190,6 +192,7 @@ export function CharacterPage() {
                   onPronouns={saying ? undefined : () => setSaying(true)}
                   onSire={onSire}
                   canDelete
+                  canArchive={!c.archived_at}
                   canExport
                   canGive={!!npcTroupe.data && abilities(npcTroupe.data.my_role, custodian).storyteller && !npcTroupe.data.archived && givable(c)}
                   canPostInCharacter={c.status === "active" && !!npcTroupe.data && abilities(npcTroupe.data.my_role, custodian).running && !npcTroupe.data.archived}
@@ -209,6 +212,7 @@ export function CharacterPage() {
           />
         )}
         {rename}
+        {c.archived_at && <ArchivedCard character={c} canUnarchive />}
         {c.status === "retired" && <LeavingCard character={c} canChange />}
         {pronouns}
         {sire}

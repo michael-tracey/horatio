@@ -2006,6 +2006,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive Npc
+         * @description Archive an NPC (#1457): out of the troupe's lists, search and pickers until it
+         *     is unarchived. Nothing in play changes.
+         */
+        post: operations["archive_npc_api_characters__character_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/attendance": {
         parameters: {
             query?: never;
@@ -2698,6 +2719,28 @@ export interface paths {
         put?: never;
         /** Remove Pick */
         post: operations["remove_pick_api_characters__character_id__creation_picks_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/deletion/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deletion Preview
+         * @description What deleting the character would do (#1457): each kind of link to it, with how
+         *     many, a few by name, and what happens to them. For whoever may delete it, or archive
+         *     it instead.
+         */
+        get: operations["deletion_preview_api_characters__character_id__deletion_preview_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5822,6 +5865,26 @@ export interface paths {
         get: operations["leaving_api_characters__character_id__troupes__troupe_id__leaving_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive Npc
+         * @description Put an archived NPC back in its troupe's lists.
+         */
+        post: operations["unarchive_npc_api_characters__character_id__unarchive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9480,6 +9543,8 @@ export interface paths {
          * Search Everything
          * @description What `q` finds among what the person may see, each kind a group, the hits of
          *     `troupe_id` (the troupe they are in now) first. Nothing for fewer than two letters.
+         *     Archived NPCs only if `archived` asks for them; otherwise it says how many it left
+         *     out.
          */
         get: operations["search_everything_api_search_get"];
         put?: never;
@@ -10412,7 +10477,7 @@ export interface paths {
         /**
          * Troupe Badges
          * @description Badges for the characters named, in that order, or every character in the
-         *     troupe now, in the roster's order.
+         *     troupe now, in the roster's order. An archived NPC only when named.
          */
         get: operations["troupe_badges_api_troupes__troupe_id__badges_get"];
         put?: never;
@@ -11827,8 +11892,9 @@ export interface paths {
         /**
          * Roster
          * @description Every character in the troupe now, its NPCs among them: those whose home it is
-         *     first, then visitors. For a narrator or player with NPCs assigned to them here
-         *     (#1341), those NPCs alone, and nothing that is staff's.
+         *     first, then visitors; its archived NPCs only if `archived` asks for them. For a
+         *     narrator or player with NPCs assigned to them here (#1341), those NPCs alone, and
+         *     nothing that is staff's.
          */
         get: operations["roster_api_troupes__troupe_id__characters_get"];
         put?: never;
@@ -11850,7 +11916,8 @@ export interface paths {
         put?: never;
         /**
          * Search Characters
-         * @description The troupe's characters whose sheets match the filter, in the roster's order.
+         * @description The troupe's characters whose sheets match the filter, in the roster's order:
+         *     its archived NPCs among them if `archived` asks for them.
          */
         post: operations["search_characters_api_troupes__troupe_id__characters_search_post"];
         delete?: never;
@@ -14194,7 +14261,8 @@ export interface paths {
         };
         /**
          * Troupe Play
-         * @description Every character in the troupe at the game now, in the roster's order.
+         * @description Every character in the troupe at the game now, in the roster's order: but its
+         *     archived NPCs (horatio.npc_archive).
          */
         get: operations["troupe_play_api_troupes__troupe_id__play_get"];
         put?: never;
@@ -14216,7 +14284,8 @@ export interface paths {
         put?: never;
         /**
          * Reset Troupe
-         * @description Reset every character in the troupe for the next game, after one.
+         * @description Reset every character in the troupe for the next game, after one: its archived
+         *     NPCs too, as archiving changes nothing in play.
          */
         post: operations["reset_troupe_api_troupes__troupe_id__play_reset_post"];
         delete?: never;
@@ -14446,7 +14515,8 @@ export interface paths {
         /**
          * Print Characters
          * @description Printed sheets, headed for this troupe: the characters named, in that order, or
-         *     every character in the troupe now, in the roster's order.
+         *     every character in the troupe now, in the roster's order. An archived NPC only when
+         *     named.
          */
         get: operations["print_characters_api_troupes__troupe_id__print_get"];
         put?: never;
@@ -20907,6 +20977,11 @@ export interface components {
         /** BoonPartyOut */
         BoonPartyOut: {
             /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
+            /**
              * Boonbreaker
              * @default false
              */
@@ -21473,6 +21548,10 @@ export interface components {
         };
         /** BuildingTroupeOut */
         BuildingTroupeOut: {
+            /** Archived At */
+            archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /** Asking Troupe Id */
             asking_troupe_id: string | null;
             /**
@@ -22360,6 +22439,10 @@ export interface components {
          * @description A character in its player's list, with where it stands and what waits for them.
          */
         CharacterListOut: {
+            /** Archived At */
+            archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /** Asking Troupe Id */
             asking_troupe_id: string | null;
             /** Asking Troupe Name */
@@ -22451,6 +22534,10 @@ export interface components {
         };
         /** CharacterOut */
         CharacterOut: {
+            /** Archived At */
+            archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /** Asking Troupe Id */
             asking_troupe_id: string | null;
             /**
@@ -22634,6 +22721,11 @@ export interface components {
         };
         /** CharacterSireOut */
         CharacterSireOut: {
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
             /** Can Change */
             can_change: boolean;
             /** Character Id */
@@ -24454,6 +24546,34 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * DeletionLinkOut
+         * @description One kind of link to the character, and what deleting it does to them
+         *     (horatio.deletion): removed with it, kept with its name, kept without it, or ended
+         *     (and the person told).
+         */
+        DeletionLinkOut: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Names */
+            names: string[];
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "removed" | "kept" | "unlinked" | "ended";
+        };
+        /** DeletionPreviewOut */
+        DeletionPreviewOut: {
+            /** Can Archive */
+            can_archive: boolean;
+            /** Can Delete */
+            can_delete: boolean;
+            /** Links */
+            links: components["schemas"]["DeletionLinkOut"][];
+        };
         /** DeliverIn */
         DeliverIn: {
             /**
@@ -25053,6 +25173,11 @@ export interface components {
         };
         /** DomitorOut */
         DomitorOut: {
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
             /** Character Id */
             character_id: string | null;
             /** Clan */
@@ -32894,6 +33019,10 @@ export interface components {
         };
         /** NpcOut */
         NpcOut: {
+            /** Archived At */
+            archived_at?: string | null;
+            /** Archived By */
+            archived_by?: string | null;
             /** Asking Troupe Id */
             asking_troupe_id: string | null;
             /**
@@ -38374,6 +38503,11 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Npc Archived
+             * @default false
+             */
+            npc_archived: boolean;
             /** Npc Id */
             npc_id: string | null;
             /** Npc Name */
@@ -38602,6 +38736,11 @@ export interface components {
         RosterEntry: {
             /** Active Title */
             active_title?: string | null;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
             /**
              * Assigned To
              * @default []
@@ -39046,6 +39185,11 @@ export interface components {
         };
         /** SearchOut */
         SearchOut: {
+            /**
+             * Archived
+             * @default 0
+             */
+            archived: number;
             /** Groups */
             groups: components["schemas"]["GroupOut"][];
         };
@@ -49069,6 +49213,37 @@ export interface operations {
             };
         };
     };
+    archive_npc_api_characters__character_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     attended_api_characters__character_id__attendance_get: {
         parameters: {
             query?: never;
@@ -50380,6 +50555,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deletion_preview_api_characters__character_id__deletion_preview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletionPreviewOut"];
                 };
             };
             /** @description Validation Error */
@@ -56291,6 +56497,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeavingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unarchive_npc_api_characters__character_id__unarchive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterOut"];
                 };
             };
             /** @description Validation Error */
@@ -63211,6 +63448,7 @@ export interface operations {
             query?: {
                 q?: string;
                 troupe_id?: string | null;
+                archived?: boolean;
             };
             header?: never;
             path?: never;
@@ -67557,7 +67795,9 @@ export interface operations {
     };
     roster_api_troupes__troupe_id__characters_get: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: boolean;
+            };
             header?: never;
             path: {
                 troupe_id: string;
@@ -67588,7 +67828,9 @@ export interface operations {
     };
     search_characters_api_troupes__troupe_id__characters_search_post: {
         parameters: {
-            query?: never;
+            query?: {
+                archived?: boolean;
+            };
             header?: never;
             path: {
                 troupe_id: string;

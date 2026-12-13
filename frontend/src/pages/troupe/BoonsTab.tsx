@@ -585,6 +585,7 @@ function PartyName({ party, disgraced = false, to }: { party: BoonOut["debtor"];
         {party.name}
       </Link>
       {party.left && <Badge className="shrink-0">{LEFT[party.left]}</Badge>}
+      {party.archived && <Badge className="shrink-0">Archived</Badge>}
       {party.boonbreaker && (
         <Badge tone="blood" className="shrink-0">
           Boonbreaker

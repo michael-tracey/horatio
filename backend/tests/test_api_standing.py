@@ -367,7 +367,7 @@ def test_a_diablerist_is_deleted_with_its_diableries(troupe: Troupe) -> None:
 def test_deleting_clears_every_table_that_points_at_a_character() -> None:
     """A new table with a character in it must go with the character, by its own
     ON DELETE or in horatio.deletion; otherwise deleting one fails."""
-    cleared = {
+    cleared = {link.table for link in deletion.LINKS if link.clear is not None} | {
         getattr(models, name).__tablename__
         for name in re.findall(r"(?:delete|update)\(([A-Z]\w+)\)", inspect.getsource(deletion))
     }
@@ -381,6 +381,32 @@ def test_deleting_clears_every_table_that_points_at_a_character() -> None:
     )
 
     assert left == []
+
+
+def test_every_link_to_a_character_says_what_deleting_does_to_it() -> None:
+    """Every foreign key to characters is declared once in horatio.deletion.LINKS, with a
+    label for the delete dialog (#1457), so a new table can't be missing from it. One
+    the database doesn't clear by its own ON DELETE is cleared there, and one it
+    cascades is removed with the character."""
+    links = {link.key: link for link in deletion.LINKS}
+    keys = {
+        f"{table.name}.{fk.parent.name}": fk.ondelete
+        for table in models.Base.metadata.sorted_tables
+        for fk in table.foreign_keys
+        if fk.column.table.name == "characters"
+    }
+
+    assert len(links) == len(deletion.LINKS)
+    assert sorted(keys.keys() - links.keys()) == []
+    assert sorted(links.keys() - keys.keys()) == []
+    assert [k for k, link in links.items() if not link.label.strip()] == []
+    assert [k for k, on in keys.items() if on is None and links[k].clear is None] == []
+    assert [
+        k
+        for k, on in keys.items()
+        if on == "CASCADE" and links[k].outcome not in ("removed", "ended")
+    ] == []
+    assert [k for k, on in keys.items() if on == "SET NULL" and links[k].outcome == "removed"] == []
 
 
 # --- the log -------------------------------------------------------------------------------------

@@ -27,9 +27,12 @@ export function DomitorSummary({ domitor }: { domitor: DomitorOut }) {
       <p>
         Bound to{" "}
         {domitor.character_id ? (
-          <Link className="text-gold underline" to={`/characters/${domitor.character_id}`}>
-            {domitor.name}
-          </Link>
+          <>
+            <Link className="text-gold underline" to={`/characters/${domitor.character_id}`}>
+              {domitor.name}
+            </Link>
+            {domitor.archived && " (archived)"}
+          </>
         ) : (
           <span className="text-parchment">{domitor.name}</span>
         )}

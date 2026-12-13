@@ -18,6 +18,7 @@ from horatio import (
     downtimes,
     leaving,
     next_steps,
+    npc_archive,
     pictures,
     play_tabs,
     pronouns,
@@ -34,6 +35,7 @@ from horatio.permissions import (
     acting_as_custodian,
     assigned_only,
     can_change_leaving,
+    can_delete_character,
     can_edit_character,
     may,
     playable_character,
@@ -100,6 +102,10 @@ class CharacterOut(BaseModel):
     # The caller sees it only as an NPC assigned to them to view and play (#1341), not
     # as its player or staff: its sheet and Play View, nothing else.
     assigned_to_you: bool = False
+    # When its troupe's staff archived an NPC, and who (horatio.npc_archive); None while
+    # it isn't.
+    archived_at: datetime | None = None
+    archived_by: str | None = None
 
 
 class CharacterListOut(CharacterOut):
@@ -199,6 +205,8 @@ class DomitorOut(BaseModel):
     # The domitor's in-clan disciplines, which are the ghoul's: its clan's, or the
     # three a Caitiff chose.
     in_clan: list[str]
+    # The linked one is an archived NPC, for those who see it (horatio.npc_archive).
+    archived: bool = False
 
 
 class DomitorChoiceOut(BaseModel):
@@ -289,6 +297,27 @@ class LeavingWarningsOut(BaseModel):
     staff: bool
 
 
+class DeletionLinkOut(BaseModel):
+    """One kind of link to the character, and what deleting it does to them
+    (horatio.deletion): removed with it, kept with its name, kept without it, or ended
+    (and the person told)."""
+
+    outcome: deletion.Outcome
+    label: str
+    count: int
+    # Up to a few of them by name; empty where they have none to give.
+    names: list[str]
+
+
+class DeletionPreviewOut(BaseModel):
+    links: list[DeletionLinkOut]
+    # Whether the reader may delete it; an NPC's assistant storytellers may only
+    # archive it.
+    can_delete: bool
+    # Whether they may archive it instead: an NPC's running staff, while it isn't.
+    can_archive: bool
+
+
 class PronounsIn(BaseModel):
     # Free text, such as "she/her" or "any"; empty or None for none.
     pronouns: str | None = Field(default=None, max_length=200)
@@ -310,6 +339,12 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
     called = clan_names.for_characters(db, found)
     without = play_tabs.without_play_view(db, found)
     sects = rules_sects(db, found)
+    archivers = [c.archived_by for c in found if c.archived_by is not None]
+    archived_by = (
+        dict(db.execute(select(User.id, User.display_name).where(User.id.in_(archivers))).all())
+        if archivers
+        else {}
+    )
     return [
         CharacterOut(
             id=character.id,
@@ -335,6 +370,8 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
             assamite_name=called[character.id],  # type: ignore[arg-type]  # checked by the database
             play_view=character.id not in without,
             rules_sect=sects.get(character.id),
+            archived_at=character.archived_at,
+            archived_by=archived_by.get(character.archived_by) if character.archived_by else None,
         )
         for character in found
     ]
@@ -549,7 +586,7 @@ def bind(db: DbSession, user: User, ghoul: Character, body: DomitorIn) -> None:
     creation_xp.refuse(creation_xp.settle(db, ghoul, user.id))
 
 
-def domitor_out(db: DbSession, ghoul: Character) -> DomitorOut | None:
+def domitor_out(db: DbSession, ghoul: Character, user: User) -> DomitorOut | None:
     found = domitors.domitor_info(db, ghoul)
     if found is None:
         return None
@@ -558,13 +595,14 @@ def domitor_out(db: DbSession, ghoul: Character) -> DomitorOut | None:
         name=found.name,
         clan=found.clan,
         in_clan=found.in_clan,
+        archived=npc_archive.marked(db, user, found.character),
     )
 
 
 @router.get("/{character_id}/domitor")
 def read_domitor(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> DomitorOut | None:
     """A ghoul's domitor; None while it has none, and for a vampire."""
-    return domitor_out(db, visible_character(db, user, character_id))
+    return domitor_out(db, visible_character(db, user, character_id), user)
 
 
 def binding_ghoul(db: DbSession, user: User, character_id: uuid.UUID) -> Character:
@@ -613,7 +651,7 @@ def change_domitor(
     ghoul = binding_ghoul(db, user, character_id)
     bind(db, user, lock_character(db, ghoul.id), body)
     db.commit()
-    return domitor_out(db, ghoul)
+    return domitor_out(db, ghoul, user)
 
 
 @router.delete("/{character_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -621,13 +659,69 @@ def delete_character(character_id: uuid.UUID, db: DbSession, user: CurrentUser) 
     """Delete a character for good. It must be in no troupe: leaving each one first
     is what tells those troupes' storytellers."""
     character = visible_character(db, user, character_id)
-    if not can_edit_character(db, user, character):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the character's player can delete it.")
+    if not can_delete_character(db, user, character):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the troupe's lead and storytellers can delete an NPC. Archive it instead."
+            if character.kind == "npc"
+            else "Only the character's player can delete it.",
+        )
     deletion.delete_character(db, user, lock_character(db, character.id))
     db.commit()
     root = pictures.upload_dir()
     if root is not None:
         pictures.remove(pictures.character_dir(root, character_id))
+
+
+@router.get("/{character_id}/deletion/preview")
+def deletion_preview(
+    character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> DeletionPreviewOut:
+    """What deleting the character would do (#1457): each kind of link to it, with how
+    many, a few by name, and what happens to them. For whoever may delete it, or archive
+    it instead."""
+    character = visible_character(db, user, character_id)
+    can_delete = can_delete_character(db, user, character)
+    can_edit = can_edit_character(db, user, character)
+    if not (can_delete or can_edit):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only those who can delete it see this.")
+    return DeletionPreviewOut(
+        links=[DeletionLinkOut(**asdict(f)) for f in deletion.preview(db, character)],
+        can_delete=can_delete,
+        can_archive=character.kind == "npc" and can_edit and character.archived_at is None,
+    )
+
+
+def archivable_npc(db: DbSession, user: CurrentUser, character_id: uuid.UUID) -> Character:
+    """The NPC, if `user` may archive or unarchive it: its troupe's running staff, and
+    the custodian with custodian access on. Retired or not."""
+    character = visible_character(db, user, character_id)
+    if character.kind != "npc":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only an NPC can be archived.")
+    if not can_edit_character(db, user, character):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the troupe's running staff can archive its NPCs."
+        )
+    return lock_character(db, character.id)
+
+
+@router.post("/{character_id}/archive")
+def archive_npc(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CharacterOut:
+    """Archive an NPC (#1457): out of the troupe's lists, search and pickers until it
+    is unarchived. Nothing in play changes."""
+    character = archivable_npc(db, user, character_id)
+    npc_archive.archive(db, user, character)
+    db.commit()
+    return character_out(db, character)
+
+
+@router.post("/{character_id}/unarchive")
+def unarchive_npc(character_id: uuid.UUID, db: DbSession, user: CurrentUser) -> CharacterOut:
+    """Put an archived NPC back in its troupe's lists."""
+    character = archivable_npc(db, user, character_id)
+    npc_archive.unarchive(db, user, character)
+    db.commit()
+    return character_out(db, character)
 
 
 @router.post("/{character_id}/retire")

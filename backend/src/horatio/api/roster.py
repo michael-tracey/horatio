@@ -132,6 +132,8 @@ class RosterEntry(BaseModel):
     # Those an NPC is assigned to, to view and play (#1341), for the troupe's running
     # staff; empty for anyone else, and for a PC.
     assigned_to: list[AssigneeOut] = []
+    # An NPC its staff archived (horatio.npc_archive): listed only when asked for.
+    archived: bool = False
 
 
 class LogEntry(BaseModel):
@@ -150,10 +152,13 @@ class LogEntry(BaseModel):
 
 
 @router.get("/characters")
-def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[RosterEntry]:
+def roster(
+    troupe_id: uuid.UUID, db: DbSession, user: CurrentUser, archived: bool = False
+) -> list[RosterEntry]:
     """Every character in the troupe now, its NPCs among them: those whose home it is
-    first, then visitors. For a narrator or player with NPCs assigned to them here
-    (#1341), those NPCs alone, and nothing that is staff's."""
+    first, then visitors; its archived NPCs only if `archived` asks for them. For a
+    narrator or player with NPCs assigned to them here (#1341), those NPCs alone, and
+    nothing that is staff's."""
     troupe = db.get(Troupe, troupe_id)
     if troupe is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
@@ -170,7 +175,7 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
         .where(TroupeMembership.troupe_id == troupe_id, TroupeMembership.left_at.is_(None))
     )
     # A Quick NPC assigned to someone is among theirs; staff find theirs under Quick NPCs.
-    query = query.where(Character.id.in_(held) if not staff else quick_npcs.listed())
+    query = query.where(Character.id.in_(held) if not staff else quick_npcs.listed(archived))
     rows = list(db.execute(query))
     standing = social_age.standings(db, [c.id for _, c, _ in rows])
     suspended = suspensions.suspended_ids(db, [c.player_id for _, c, _ in rows if c.kind == "pc"])
@@ -263,6 +268,7 @@ def roster(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[Roste
             if shows_lines_veils and c.kind == "pc" and c.status == "active"
             else None,
             assigned_to=assigned.get(c.id, []),
+            archived=c.archived_at is not None,
         )
         for m, c, player in rows
     ]
@@ -329,11 +335,18 @@ def troupe_catalogue(db: DbSession, troupe_id: uuid.UUID) -> RuleSetData:
 
 @router.post("/characters/search")
 def search_characters(
-    troupe_id: uuid.UUID, body: FilterGroup, db: DbSession, user: CurrentUser
+    troupe_id: uuid.UUID,
+    body: FilterGroup,
+    db: DbSession,
+    user: CurrentUser,
+    archived: bool = False,
 ) -> list[FilterMatch]:
-    """The troupe's characters whose sheets match the filter, in the roster's order."""
+    """The troupe's characters whose sheets match the filter, in the roster's order:
+    its archived NPCs among them if `archived` asks for them."""
     staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
-    characters = [db.get_one(Character, e.character_id) for e in roster(troupe_id, db, user)]
+    characters = [
+        db.get_one(Character, e.character_id) for e in roster(troupe_id, db, user, archived)
+    ]
     rules = troupe_catalogue(db, troupe_id)
     try:
         found = character_filter.search(db, troupe_id, characters, body.model_dump(), rules)
@@ -353,9 +366,10 @@ def print_characters(
     characters: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> list[PrintedSheet]:
     """Printed sheets, headed for this troupe: the characters named, in that order, or
-    every character in the troupe now, in the roster's order."""
+    every character in the troupe now, in the roster's order. An archived NPC only when
+    named."""
     staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
-    members = [e.character_id for e in roster(troupe_id, db, user)]
+    members = [e.character_id for e in roster(troupe_id, db, user, archived=bool(characters))]
     wanted = characters or members
     if not set(wanted) <= set(members):
         raise HTTPException(
@@ -662,6 +676,8 @@ MESSAGES: dict[str, str] = {
     " rated {rating}; specializations: {specializations}; left off the sheet: {left_out})."
     " Its notes: {notes}",
     "npc.deleted": "{actor} deleted the NPC {character}.",
+    "npc.archived": "{actor} archived the NPC {character}.",
+    "npc.unarchived": "{actor} unarchived the NPC {character}.",
     "npc.ic_posted": "{actor} posted in IC chat as {character}: “{text}”",
     "npc.ic_edited": "{actor} edited a message {character} posted in IC chat: “{text}”",
     "npc.ic_deleted": "{actor} deleted a message {character} posted in IC chat: “{text}”",

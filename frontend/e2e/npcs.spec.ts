@@ -543,6 +543,113 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   expect(notes.items.map((i: { summary: string }) => i.summary)).toContain(`npca-lead took back Corvin Hale in ${masks}. You can no longer see or play it.`);
 });
 
+test("a storyteller archives an NPC: it leaves the NPC list, search and the sire picker until Show archived is ticked, and is unarchived (#1457)", async ({ browser }) => {
+  const custodian = await person(browser, "npcarc-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcarc-lead");
+  // A word only this test's NPCs have, for the search.
+  const word = `Gaunt${run}`;
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Dust Covers", `Philippa ${word}`);
+  const headers = { "X-Horatio": "1" };
+  const other = await custodian.page.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: `Linus ${word}`, wizard: false } });
+  expect(other.status(), await other.text()).toBe(201);
+  const linus = (await other.json()).id;
+  const philippa = `Philippa ${word}`;
+
+  // From its ⋯: archived, with a badge and a banner to undo it.
+  const p = lead.page;
+  await p.goto(`/characters/${npcId}`);
+  await p.getByRole("button", { name: `More for ${philippa}` }).click();
+  await p.getByRole("menuitem", { name: "Archive…" }).click();
+  const dialog = p.getByRole("dialog", { name: `Archive ${philippa}` });
+  await expect(dialog.getByText(/Nothing in play changes, and you can unarchive it at any time/)).toBeVisible();
+  await dialog.getByRole("button", { name: `Archive ${philippa}` }).click();
+  await expect(dialog).toBeHidden();
+  const banner = p.locator("section", { has: p.getByRole("heading", { name: "Archived", exact: true }) });
+  await expect(banner.getByText(`npcarc-lead archived ${philippa} on`)).toBeVisible();
+  await p.screenshot(shots("archived-npc"));
+
+  // Gone from the NPCs, until Show archived is ticked.
+  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await expect(p.getByRole("link", { name: `Linus ${word}` })).toBeVisible();
+  await expect(p.getByRole("link", { name: philippa })).toHaveCount(0);
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show archived" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show archived" })).toBeChecked();
+  await expect(p.getByRole("link", { name: philippa })).toBeVisible();
+  await expect(p).toHaveURL(/archived=1/);
+
+  // Gone from search, which offers Show archived.
+  await p.getByRole("banner").getByRole("button", { name: "Search everything" }).click();
+  await p.getByRole("searchbox", { name: "Search for" }).fill(word);
+  const search = p.getByRole("dialog", { name: "Search" });
+  const characters = search.getByRole("region", { name: "Characters" });
+  await expect(characters.getByRole("link", { name: `Linus ${word}` })).toBeVisible();
+  await expect(characters.getByRole("link", { name: philippa })).toHaveCount(0);
+  await search.getByRole("checkbox", { name: "Show archived" }).check();
+  await expect(characters.getByRole("link", { name: philippa })).toBeVisible();
+  await p.keyboard.press("Escape");
+
+  // Gone from a picker: Linus's sire can't be her.
+  await p.goto(`/characters/${linus}`);
+  await p.getByRole("button", { name: `More for Linus ${word}` }).click();
+  await p.getByRole("menuitem", { name: "Sire…" }).click();
+  const form = p.locator("section", { has: p.getByRole("heading", { name: `Linus ${word}'s sire` }) });
+  await form.getByRole("radio", { name: "A vampire in the troupe" }).check();
+  const sire = form.getByLabel("Sire", { exact: true });
+  await expect(sire.locator("option")).toHaveText(["Choose…"]);
+
+  // Unarchived from her banner: back in the NPCs.
+  await p.goto(`/characters/${npcId}`);
+  await banner.getByRole("button", { name: "Unarchive" }).click();
+  await expect(banner).toBeHidden();
+  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await expect(p.getByRole("link", { name: philippa })).toBeVisible();
+  await expect(p.getByRole("checkbox", { name: "Show archived" })).not.toBeChecked();
+});
+
+test("a storyteller deletes an NPC that owes a boon and has a ghoul: the dialog lists both as kept with its name, and they keep it (#1457)", async ({ browser }) => {
+  const custodian = await person(browser, "npcdel-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "npcdel-lead");
+  const { troupeId, npcId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Last Rites", "Ambrose Kettle");
+  const p = lead.page;
+  const headers = { "X-Horatio": "1" };
+  const send = async (method: "POST" | "PUT" | "PATCH", url: string, data: object) => {
+    const response = await p.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  // A Toreador, who owes the Harbourmaster a boon and is domitor to Fennick Dray.
+  await send("PUT", `/api/characters/${npcId}/npc/ratings`, { category: "clan", name: "Toreador" });
+  await send("PUT", `/api/troupes/${troupeId}/boon-ledger`, { on: true });
+  await send("POST", `/api/troupes/${troupeId}/boons`, {
+    boons: [{ debtor: { character_id: npcId }, creditor: { name: "The Harbourmaster" }, kind: "minor", made_on: "2026-10-03", reason: "Passage past the docks" }],
+    note: "",
+  });
+  const ghoul = await send("POST", "/api/characters", { splat: "ghoul", name: "Fennick Dray", domitor: { character_id: npcId } });
+
+  await p.goto(`/characters/${npcId}`);
+  await p.getByRole("button", { name: "More for Ambrose Kettle" }).click();
+  await p.getByRole("menuitem", { name: "Delete…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Delete Ambrose Kettle" });
+  const kept = dialog.getByRole("region", { name: "Kept, with its name" });
+  await expect(kept.getByText("Boons it owes (1): The Harbourmaster")).toBeVisible();
+  await expect(kept.getByText("Ghouls it is domitor to (1): Fennick Dray")).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Removed with it" })).toBeVisible();
+  // Archive instead is the default.
+  await expect(dialog.getByRole("button", { name: "Archive instead" })).toBeFocused();
+  await p.screenshot(shots("delete-npc"));
+  await dialog.getByRole("button", { name: "Delete Ambrose Kettle for good" }).click();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs`));
+
+  // The boon and the ghoul still name it.
+  await p.goto(`/troupes/${troupeId}/boons`);
+  await expect(p.getByText("Ambrose Kettle").first()).toBeVisible();
+  await p.goto(`/characters/${ghoul.id}`);
+  await expect(p.getByText(/Bound to Ambrose Kettle/).first()).toBeVisible();
+});
+
 test("a storyteller makes an NPC of a retired character, and its player keeps the original (#764)", async ({ browser }) => {
   const custodian = await person(browser, "turn-cust");
   makeCustodian(custodian.email);

@@ -331,7 +331,7 @@ class Importer:
                     Character.building_troupe_id == self.troupe.id,
                     Character.id.in_(visiting),
                 ),
-                quick_npcs.listed(),
+                quick_npcs.listed(archived=True),
             )
             .order_by(Character.name, Character.id)
         )

@@ -139,6 +139,7 @@ def test_a_ghoul_with_a_domitor_not_in_horatio(troupe: Troupe) -> None:
         "name": "Lady Vasquez",
         "clan": "Toreador",
         "in_clan": TOREADOR,
+        "archived": False,
     }
     # No Humanity: a ghoul starts with the rest of a vampire's starting traits, and 30 XP.
     found = sheet(troupe.player, ghoul.json()["id"])
@@ -174,6 +175,7 @@ def test_a_ghoul_linked_to_a_vampire_takes_its_clan(troupe: Troupe) -> None:
         "name": "Vasquez",
         "clan": "Toreador",
         "in_clan": TOREADOR,
+        "archived": False,
     }
     assert ratings(troupe.player, ghoul, "clan") == {"Toreador": None}
     # Nor can the ghoul's player give it another clan.
@@ -435,6 +437,7 @@ def test_a_new_domitor_and_the_dots_kept(troupe: Troupe) -> None:
         "name": "Marcus",
         "clan": "Brujah",
         "in_clan": ["Celerity", "Potence", "Presence"],
+        "archived": False,
     }
     assert ratings(troupe.player, ghoul, "clan") == {"Brujah": None}
     assert ratings(troupe.player, ghoul, "disciplines") == {"Auspex": 3, "Presence": 2}
@@ -527,6 +530,7 @@ def test_a_deleted_domitor_is_kept_by_name(troupe: Troupe) -> None:
         "name": "Vasquez",
         "clan": "Toreador",
         "in_clan": TOREADOR,
+        "archived": False,
     }
 
 

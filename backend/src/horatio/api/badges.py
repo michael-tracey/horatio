@@ -97,9 +97,9 @@ def troupe_badges(
     characters: Annotated[list[uuid.UUID] | None, Query()] = None,
 ) -> BadgesOut:
     """Badges for the characters named, in that order, or every character in the
-    troupe now, in the roster's order."""
+    troupe now, in the roster's order. An archived NPC only when named."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.VIEW_MEMBER_CHARACTERS)
-    members = [e.character_id for e in roster(troupe_id, db, user)]
+    members = [e.character_id for e in roster(troupe_id, db, user, archived=bool(characters))]
     wanted = characters or members
     if not set(wanted) <= set(members):
         raise HTTPException(
