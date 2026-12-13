@@ -89,12 +89,41 @@ def test_ranked_puts_the_best_match_first_then_the_newest() -> None:
         ("Agnes Moreau - Short Form", "short"),
         ("Agnes Moreau (long form)", "long"),
         ("Agnes Moreau full backstory", "long"),
+        # As named in the user's Drive (#1450).
+        ("long-form- Erin Yesse", "long"),
+        ("Erin Yesse - Short Form - 29/05/2024 12:36pm", "short"),
+        ("Erin Yesse shortform", "short"),
+        ("Erin Yesse LongForm", "long"),
         ("Agnes Moreau", None),
         ("Shortbread recipes", None),
     ],
 )
 def test_guess_form(title: str, form: str | None) -> None:
     assert tool.guess_form(title) == form
+
+
+doc = tool.Doc
+
+
+def test_the_titles_settle_both_forms() -> None:
+    long = doc("1", "long-form- Erin Yesse", "a", "2025-08-05", "")
+    short = doc("2", "Erin Yesse - Short Form - 29/05/2024 12:36pm", "a", "2024-05-29", "")
+    assert tool.forms_from_titles([long, short]) == (short, long)
+
+
+def test_the_titles_settle_one_form_alone() -> None:
+    short = doc("2", "Erin Yesse - Short Form", "a", "2024-05-29", "")
+    assert tool.forms_from_titles([short]) == (short, None)
+
+
+def test_the_titles_leave_it_to_the_person_when_in_doubt() -> None:
+    short = doc("1", "Erin Yesse - Short Form", "a", "2024-05-29", "")
+    newer = doc("2", "Erin Yesse - Short Form (redone)", "a", "2025-01-01", "")
+    plain = doc("3", "Erin Yesse", "a", "2025-01-01", "")
+    long = doc("4", "Erin Yesse long form", "a", "2025-08-05", "")
+    assert tool.forms_from_titles([short, newer, long]) is None  # two short forms
+    assert tool.forms_from_titles([short, plain, long]) is None  # one says neither
+    assert tool.forms_from_titles([]) is None
 
 
 def test_drive_query_escapes_quotes_and_looks_only_at_docs() -> None:

@@ -161,11 +161,24 @@ def match_score(title: str, name: str) -> int:
 def guess_form(title: str) -> str | None:
     """Which form a title says it is, "short" or "long", if it says."""
     words = set(normalise(title).split())
-    if "short" in words:
+    if words & {"short", "shortform"}:
         return "short"
-    if words & {"long", "full"}:
+    if words & {"long", "longform", "full"}:
         return "long"
     return None
+
+
+def forms_from_titles(docs: Sequence[Doc]) -> tuple[Doc | None, Doc | None] | None:
+    """The short and long form, when the titles settle it: every Doc found says which
+    form it is, and no form is claimed twice. None when anything is left to judge (a
+    Doc saying neither, two short forms), so the person is asked."""
+    if not docs:
+        return None
+    forms = [guess_form(d.name) for d in docs]
+    if None in forms or forms.count("short") > 1 or forms.count("long") > 1:
+        return None
+    by_form = dict(zip(forms, docs, strict=True))
+    return by_form.get("short"), by_form.get("long")
 
 
 def drive_query(words: Sequence[str]) -> str:
@@ -505,6 +518,8 @@ class Run:
     horatio: Horatio
     drive: Drive
     dry_run: bool
+    # Ask which Docs are the forms even when their titles settle it.
+    ask_forms: bool = False
     outcomes: list[Outcome] = field(default_factory=list[Outcome])
     # None until asked: whether PCs are imported this run.
     pcs: bool | None = None
@@ -638,6 +653,12 @@ class Run:
                 words, matching = name_words(again), again
                 continue
             self.show_docs(docs)
+            settled = None if self.ask_forms else forms_from_titles(docs)
+            if settled is not None:
+                for label, doc in zip(("Short form", "Long form"), settled, strict=True):
+                    shown = f"#{docs.index(doc) + 1} {doc.name}" if doc else "none"
+                    console.print(f"  {label}: {escape(shown)} [dim](from its title)[/]")
+                return settled
             short = self.ask_form("Short form", docs, "short")
             if short.kind == "search":
                 words, matching = self.ask_words(name)
@@ -900,6 +921,11 @@ def main() -> None:
     parser.add_argument(
         "--dry-run", action="store_true", help="read everything, change no backstory"
     )
+    parser.add_argument(
+        "--ask-forms",
+        action="store_true",
+        help="ask which Docs are the short and long form even when their titles say",
+    )
     parser.add_argument("--troupe", help="the troupe's id, name or abbreviation")
     parser.add_argument("--host", help="Horatio's address, such as https://horatio.example.com")
     args = parser.parse_args()
@@ -932,7 +958,7 @@ def main() -> None:
         return
 
     drive = Drive(google_credentials(settings.client_file, settings.token_file))
-    run = Run(horatio, drive, args.dry_run)
+    run = Run(horatio, drive, args.dry_run, ask_forms=args.ask_forms)
     try:
         for character in characters:
             run.character(character)
