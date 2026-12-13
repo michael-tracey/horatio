@@ -588,7 +588,8 @@ test("a Tremere takes Thaumaturgic Expertise from the Disciplines step, and the 
 
   await fromMerits.getByLabel("Thaumaturgic Expertise: which?").selectOption("Thaumaturgy: Path of Conjuring");
   await fromMerits.getByRole("switch", { name: /^Thaumaturgic Expertise/ }).click();
-  await expect(fromMerits.getByRole("switch", { name: /^Thaumaturgic Expertise/ })).toBeChecked();
+  // Taken, it is a line of its own, to remove or take again for another path (#1452).
+  await expect(fromMerits.getByRole("button", { name: "Remove Thaumaturgic Expertise: Thaumaturgy: Path of Conjuring" })).toBeVisible();
   await expect(p.getByText(/In-clan now: .*Thaumaturgy: Path of Conjuring/)).toBeVisible();
   const conjuring = (await openSlot(p, "Disciplines", 1)).getByRole("option", { name: "Thaumaturgy: Path of Conjuring", exact: true });
   await expect(conjuring).toBeVisible();

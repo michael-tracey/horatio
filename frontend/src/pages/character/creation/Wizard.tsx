@@ -18,7 +18,7 @@ import { SlotGrid } from "./Slots";
 import { AttributeBlocks } from "./AttributeBlocks";
 import { Because } from "./Because";
 import { FreeChoicesStep, withFreeChoices } from "./FreeChoicesStep";
-import { BACKGROUND_MERITS, FOCUS_MERITS, SKILL_MERITS, freedPicks, givenIn, takenAway, unchosenFree } from "./gifts";
+import { BACKGROUND_MERITS, FOCUS_MERITS, SKILL_MERITS, freedPicks, givenIn, raisedIn, takenAway, unchosenFree } from "./gifts";
 import { detailNeed, fieldSkills } from "../fields";
 import { SetField } from "../Specializations";
 import { CUSTOM_ARCHETYPE, fieldProblems, identityChoices, keyed, pointsText, spent, traitOf, xpText, xpWith, type Allowed, type Picks } from "./logic";
@@ -734,6 +734,7 @@ function StepView({
         misfits={new Set(pools.flatMap((p) => p.traits.filter((t) => !t.fits).map((t) => t.name)))}
         barredFor={withoutDot}
         held={givenIn(creation, category)}
+        raised={raisedIn(creation, catalogue, category)}
         budget={budget && { dots: budget.allowed, max: Math.min(maxRating, budget.allowed) }}
         lost={creation.lost_picks.filter((p) => p.category === category)}
         steps={steps}
@@ -1386,7 +1387,7 @@ function CheckedPicks({
   const { refusals, bars, why } = useCheckedRefusals({ characterId, category, ratings, budget: !!budget, steps, step });
   const unavailable = { ...Object.fromEntries(Object.entries(refusals).map(([name, r]) => [name, r.message])), ...barredFor };
   if (budget) {
-    const { allowed: _, bought: _b, misfits: _m, rowLabel: _r, ...rest } = props;
+    const { allowed: _, bought: _b, misfits: _m, rowLabel: _r, raised: _ra, ...rest } = props;
     return <DotGrid {...rest} budget={budget} unavailable={unavailable} why={why} barredAt={bars} />;
   }
   const taken = lost.map((l) => ({ rating: l.rating, picks: l.picks, why: <Because characterId={characterId} refs={l.because} steps={steps} step={step} /> }));

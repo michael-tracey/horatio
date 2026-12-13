@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogueOut, CreationOut, PoolOut, SheetOut, SheetTraitOut } from "../../../api/types";
-import { freedPicks, givenIn, takenAway, unchosenFree } from "./gifts";
+import { freedPicks, givenIn, raisedIn, takenAway, unchosenFree } from "./gifts";
 import { brokenChecks, type StepRef } from "./notices";
 
 const STEPS: StepRef[] = [
@@ -20,7 +20,7 @@ function trait(category: string, name: string, over: Partial<SheetTraitOut> = {}
 }
 
 const sheet = (traits: SheetTraitOut[], problems: SheetOut["problems"] = []) => ({ traits, problems }) as SheetOut;
-const creation = (pools: PoolOut[], given: CreationOut["given"] = []): CreationOut => ({ complete: false, pools, needs: [], path_starts: [], budget_changes: [], lost_picks: [], given, clan_merits: [], rarity_known: false, shortfalls: [] });
+const creation = (pools: PoolOut[], given: CreationOut["given"] = []): CreationOut => ({ complete: false, pools, needs: [], path_starts: [], budget_changes: [], lost_picks: [], given, clan_merits: [], rarity_known: false, shortfalls: [], raised: [] });
 
 describe("freedPicks", () => {
   it("marks a pick a merit now makes free, where it was placed and on Merits", () => {
@@ -88,6 +88,25 @@ describe("givenIn", () => {
 
     expect(givenIn(creation([], given), "backgrounds")).toEqual({ Fame: { rating: 2, text: "Diva gives you Fame 2 free." } });
     expect(givenIn(creation([], given), "skills")).toEqual({});
+  });
+});
+
+describe("raisedIn", () => {
+  it("says how high each skill a merit raises can go, and what raises every skill (#1452)", () => {
+    const aptitude = [{ category: "merits", name: "Skill Aptitude" }];
+    const raised: CreationOut["raised"] = [
+      { category: "skills", name: "Occult", detail: "", max: 6, because: aptitude },
+      { category: "skills", name: "Melee", detail: "", max: 6, because: aptitude },
+      { category: "skills", name: "", detail: "", max: 6, because: [{ category: "merits", name: "Obsessive Study" }] },
+      { category: "backgrounds", name: "Herd", detail: "", max: 6, because: [] },
+    ];
+    const catalogue = { categories: [{ key: "skills", name: "Skills" }] } as CatalogueOut;
+
+    expect(raisedIn({ ...creation([]), raised }, catalogue, "skills")).toEqual({
+      Occult: "Up to 6: Skill Aptitude.",
+      Melee: "Up to 6: Skill Aptitude.",
+      "": "Every skill up to 6: Obsessive Study.",
+    });
   });
 });
 
