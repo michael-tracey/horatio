@@ -183,10 +183,12 @@ export function togglePoints(picks: Picks, budget: number, name: string, points:
 }
 
 /** One more copy of a merit or flaw taken more than once, each for another path or
- * skill named in its detail (Thaumaturgic Expertise, #1434), if the budget has room. */
-export function addCopy(picks: Picks, budget: number, name: string, points: number): Picks {
-  if (spent(picks) + points > budget) return picks;
-  return { ...picks, [nextCopy(Object.keys(picks), name)]: points };
+ * skill named in its detail (Thaumaturgic Expertise, #1434), if the budget has room:
+ * the picks, and the new copy's key (its own name, if no copy has it now). */
+export function addCopy(picks: Picks, budget: number, name: string, points: number): { picks: Picks; key: string | null } {
+  if (spent(picks) + points > budget) return { picks, key: null };
+  const key = name in picks ? nextCopy(Object.keys(picks), name) : name;
+  return { picks: { ...picks, [key]: points }, key };
 }
 
 export function spent(picks: Picks): number {

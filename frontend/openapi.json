@@ -18569,6 +18569,14 @@
             "title": "Pools",
             "type": "array"
           },
+          "raised": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RaisedOut"
+            },
+            "title": "Raised",
+            "type": "array"
+          },
           "rarity_known": {
             "default": false,
             "title": "Rarity Known",
@@ -52007,6 +52015,43 @@
           "suggested"
         ],
         "title": "RackOut",
+        "type": "object"
+      },
+      "RaisedOut": {
+        "description": "A trait a merit lets go higher than its category's usual maximum: Skill Aptitude's\nskill to 6. With no name, every trait of the category (Obsessive Study).",
+        "properties": {
+          "because": {
+            "items": {
+              "$ref": "#/components/schemas/TraitRefOut"
+            },
+            "title": "Because",
+            "type": "array"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "detail",
+          "max",
+          "because"
+        ],
+        "title": "RaisedOut",
         "type": "object"
       },
       "RareDisciplinesIn": {

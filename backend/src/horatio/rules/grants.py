@@ -195,8 +195,10 @@ class Effects:
     added: dict[TraitKey, int] = field(default_factory=dict)
     # The most dots `free_up_to` grants make free.
     free_up_to: dict[TraitKey, int] = field(default_factory=dict)
-    # Raises: (category, name or None for the whole category, detail or None, amount).
+    # Raises: (category, name or None for the whole category, detail or None, amount),
+    # and the source trait (category, name) of each, in step.
     raises: list[tuple[str, str | None, str | None, int]] = field(default_factory=list)
+    raise_sources: list[tuple[str, str]] = field(default_factory=list)
     # Traits priced as in-clan, and price percentages, by (category, name, detail
     # or None for any).
     in_clan_priced: set[tuple[str, str, str | None]] = field(default_factory=set)
@@ -508,6 +510,7 @@ def effects(
                 category, name, detail = target
                 if grant.kind == "raise_max":
                     found.raises.append((category, name, detail or None, grant.amount))
+                    found.raise_sources.append((trait.category, trait.name))
                     continue
                 if grant.kind == "price_in_clan":
                     found.in_clan_priced.add((category, name, detail or None))
@@ -560,6 +563,7 @@ def effects(
                         found.raises.append(
                             (category, name, grant.target.get("detail"), grant.amount)
                         )
+                        found.raise_sources.append((trait.category, trait.name))
                 continue
             else:
                 category = grant.target["category"]

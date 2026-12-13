@@ -23897,6 +23897,11 @@ export interface components {
             /** Pools */
             pools: components["schemas"]["PoolOut"][];
             /**
+             * Raised
+             * @default []
+             */
+            raised: components["schemas"]["RaisedOut"][];
+            /**
              * Rarity Known
              * @default false
              */
@@ -37198,6 +37203,23 @@ export interface components {
             players: number;
             /** Suggested */
             suggested: number;
+        };
+        /**
+         * RaisedOut
+         * @description A trait a merit lets go higher than its category's usual maximum: Skill Aptitude's
+         *     skill to 6. With no name, every trait of the category (Obsessive Study).
+         */
+        RaisedOut: {
+            /** Because */
+            because: components["schemas"]["TraitRefOut"][];
+            /** Category */
+            category: string;
+            /** Detail */
+            detail: string;
+            /** Max */
+            max: number;
+            /** Name */
+            name: string;
         };
         /** RareDisciplinesIn */
         RareDisciplinesIn: {

@@ -242,6 +242,45 @@ def test_the_wizard_takes_expertise_twice_but_not_for_one_path(troupe: Troupe) -
     assert copies(troupe.player, tremere, EXPERTISE) == [LURE, MIND]
 
 
+def test_a_steps_from_merits_fold_adds_and_removes_one_copy_at_a_time(troupe: Troupe) -> None:
+    """The fold on the Skills and Disciplines steps places each copy on its own
+    (#1452): a second, for another skill, goes beside the first, and taking one back
+    leaves the other."""
+    character = new_character(troupe, troupe.player, clan="Brujah", finished=False)
+    picks = f"/characters/{character}/creation/picks"
+
+    def place(detail: str) -> Any:
+        return troupe.player.client.put(
+            picks,
+            json={"category": "merits", "name": "Skill Aptitude", "detail": detail, "rating": 2},
+        )
+
+    assert place("Occult").status_code == 200
+    second = place("Melee")
+    assert second.status_code == 200, second.text
+    assert copies(troupe.player, character, "Skill Aptitude") == ["Melee", "Occult"]
+    merits = next(p for p in second.json()["pools"] if p["category"] == "merits")
+    assert merits["used"] == 4
+    # The Skills step says how high each skill can go now, and why.
+    aptitude = [{"category": "merits", "name": "Skill Aptitude"}]
+    assert sorted(
+        (r["name"], r["max"], r["because"] == aptitude)
+        for r in second.json()["raised"]
+        if r["category"] == "skills"
+    ) == [("Melee", 6, True), ("Occult", 6, True)]
+
+    # The same skill again is refused, and changes nothing.
+    assert place("Occult").status_code == 409
+    assert copies(troupe.player, character, "Skill Aptitude") == ["Melee", "Occult"]
+
+    removed = troupe.player.client.post(
+        f"{picks}/remove",
+        json={"category": "merits", "name": "Skill Aptitude", "detail": "Occult"},
+    )
+    assert removed.status_code == 200, removed.text
+    assert copies(troupe.player, character, "Skill Aptitude") == ["Melee"]
+
+
 def test_the_add_list_offers_a_held_expertise_again(troupe: Troupe) -> None:
     tremere = new_character(troupe, troupe.player, clan="Tremere")
     award(troupe, tremere)
