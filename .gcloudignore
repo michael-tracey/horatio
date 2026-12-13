@@ -28,3 +28,9 @@ dark-pack/
 brag-output*/
 .claude/
 ideas.md
+# Local helper scripts and what they keep: Yorick exports (players' emails), a Google
+# sign-in and its client. The image needs none of it.
+tools/
+# Private working notes at the top level.
+SECURITY-TODO.md
+CODE-SMELLS.md
