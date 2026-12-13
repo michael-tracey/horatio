@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TraitOut } from "../../../api/types";
 import { PointsList } from "./DotGrid";
@@ -48,5 +48,27 @@ describe("PointsList", () => {
     expect(held.disabled).toBe(false);
     fireEvent.click(held);
     expect(onChange).toHaveBeenCalledWith({});
+  });
+
+  it("lists each copy of a repeatable merit on its own line, adding and removing one at a time (#1452)", () => {
+    const aptitude = { ...flaw("Skill Aptitude", 2), category: "merits", repeatable: true, choices: ["Melee", "Occult", "Stealth"], detail_asks: "Which skill?" } as TraitOut;
+    const onChange = vi.fn();
+    const onDetail = vi.fn();
+    const picks = { "Skill Aptitude": 2, "Skill Aptitude #2": 2 };
+    const details = { "Skill Aptitude": "Occult", "Skill Aptitude #2": "Melee" };
+    render(<PointsList title="Merits" traits={[aptitude]} budget={7} picks={picks} details={details} onChange={onChange} onDetail={onDetail} />);
+
+    expect(screen.queryByRole("checkbox", { name: /Skill Aptitude/ })).toBeNull();
+    expect(screen.getByText("×2")).toBeTruthy();
+    expect((screen.getByLabelText("Skill Aptitude 2: which?") as HTMLSelectElement).value).toBe("Melee");
+
+    const another = screen.getByRole("group", { name: "Add another Skill Aptitude" });
+    fireEvent.change(within(another).getByLabelText("Another Skill Aptitude: Which skill?"), { target: { value: "Stealth" } });
+    fireEvent.click(within(another).getByRole("button", { name: "Add · 2 points" }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...picks, "Skill Aptitude #3": 2 });
+    expect(onDetail).toHaveBeenLastCalledWith("Skill Aptitude #3", "Stealth");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Skill Aptitude: Occult" }));
+    expect(onChange).toHaveBeenLastCalledWith({ "Skill Aptitude #2": 2 });
   });
 });

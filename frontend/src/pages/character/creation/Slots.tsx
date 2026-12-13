@@ -52,6 +52,7 @@ export function SlotGrid({
   lost = [],
   bought = new Set(),
   misfits = new Set(),
+  raised = {},
   splat,
   rowLabel,
 }: {
@@ -87,6 +88,8 @@ export function SlotGrid({
   bought?: Set<string>;
   /** Traits whose picks no longer meet their restriction (in-clan): kept, but not offered in other slots. */
   misfits?: Set<string>;
+  /** How high a merit lets a trait go, by name ("Up to 6: Skill Aptitude."); "" for every one (gifts' `raisedIn`). */
+  raised?: Record<string, string>;
 }) {
   const named = useClanName();
   // Where each pick sits, by rating, so choosing one doesn't shuffle the rest.
@@ -192,6 +195,8 @@ export function SlotGrid({
   const anywhere = Object.values(allowed).some((n) => n > 0);
   const moveIt = anywhere ? " Clear it and place it on another." : "";
   const heldHere = Object.entries(held).filter(([name]) => !Object.keys(picks).some((k) => traitOf(k) === name));
+  // Raised where no pick is on it yet: listed under the slots, as one held is.
+  const raisedHere = Object.entries(raised).filter(([name]) => !name || !Object.keys(picks).some((k) => traitOf(k) === name));
   const widest = Math.max(1, ...Object.keys(allowed).map(Number), ...lost.map((l) => l.rating), ...Object.values(picks));
 
   return (
@@ -246,6 +251,7 @@ export function SlotGrid({
                         className="h-9 min-h-9 py-0 text-sm"
                       />
                     )}
+                    {name && raised[name] && <p className="text-xs text-gold">{named(raised[name])}</p>}
                     {mark && <p className="text-xs text-blood-bright">{`${named(mark)}${moveIt}`}</p>}
                     {key && problems[key] && <p className="text-xs text-blood-bright">{problems[key].message}</p>}
                     {said?.rating === rating && said.slot === i && <p className="text-xs text-mist">{said.text}</p>}
@@ -276,6 +282,16 @@ export function SlotGrid({
                   <span className="text-sm text-parchment">{named(name)}</span>
                   <Rating value={gift.rating} of={gift.rating} className="text-xs text-parchment" />
                   <span>{gift.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {raisedHere.length > 0 && (
+            <ul aria-label={`${title} that can go higher`} className="flex flex-col gap-1" style={indent}>
+              {raisedHere.map(([name, text]) => (
+                <li key={name} className="flex items-baseline gap-2 text-xs text-gold">
+                  {name && <span className="text-sm text-parchment">{named(name)}</span>}
+                  <span>{named(text)}</span>
                 </li>
               ))}
             </ul>

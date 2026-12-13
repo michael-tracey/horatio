@@ -10,7 +10,8 @@ import { pageText } from "../../troupe/bookPage";
 import { Because } from "./Because";
 import { comesWithClan } from "./clanMerits";
 import { ChoiceSelect } from "../ChoiceSelect";
-import { fieldSkills } from "../fields";
+import { detailNeed, fieldSkills, isRepeatable } from "../fields";
+import { Copies, shortText, type Copy } from "./Copies";
 import { pointsText } from "./logic";
 import type { StepRef } from "./notices";
 import { CategoryMark, HouseWording } from "../../../components/TroupeChange";
@@ -94,15 +95,19 @@ function FromBudget({
   // The one switched shows so at once, while it is saved and the page read again (#638).
   const [tapped, setTapped] = useState<{ name: string; on: boolean } | null>(null);
   const held = (name: string) => sheet.traits.find((t) => t.category === pool.category && t.name === name && (t.rating ?? 0) > 0);
-  const change = useAction(async ({ trait, on }: { trait: TraitOut; on: boolean }) => {
+  // Every copy held of one taken more than once (#1452), each by what it is for.
+  const copiesOf = (name: string): Copy[] =>
+    sheet.traits.filter((t) => t.category === pool.category && t.name === name && (t.rating ?? 0) > 0).map((t) => ({ key: `${t.name}/${t.detail}`, detail: t.detail }));
+  // One copy is added or removed by its detail; else the one chosen, or the one held.
+  const change = useAction(async ({ trait, on, detail: given }: { trait: TraitOut; on: boolean; detail?: string }) => {
     const path = { params: { path: { character_id: character.id } } };
     const points = trait.fixed_rating ?? 1;
     if (on) {
-      const detail = choices[trait.name] ?? "";
+      const detail = given ?? choices[trait.name] ?? "";
       return unwrap(api.PUT("/api/characters/{character_id}/creation/picks", { ...path, body: { category: pool.category, name: trait.name, detail, rating: points } }));
     }
-    const detail = held(trait.name)?.detail ?? "";
-    if (pool.traits.some((t) => t.name === trait.name))
+    const detail = given ?? held(trait.name)?.detail ?? "";
+    if (pool.traits.some((t) => t.name === trait.name && t.detail === detail))
       return unwrap(api.POST("/api/characters/{character_id}/creation/picks/remove", { ...path, body: { category: pool.category, name: trait.name, detail } }));
     // Taken some other way than from the budget (bought on the Sheet tab): taken off.
     return unwrap(api.PUT("/api/characters/{character_id}/traits", { ...path, body: { category: pool.category, name: trait.name, detail, rating: 0, teacher: "" } }));
@@ -133,16 +138,45 @@ function FromBudget({
           // Flaws can go past their budget, with the Storyteller's OK (p. 85).
           const short = !mine && !pool.past_budget && points > pool.remaining;
           const unchosen = !mine && !!t.choices?.length && !choices[t.name];
+          const about = (
+            <span className="text-gold">
+              ({points}-point {kind}
+              {t.page_reference ? `, ${pageText(t.page_reference)}` : ""})
+            </span>
+          );
+          // Taken, and the rules let it be taken again: each copy on its own line (#1452).
+          if (mine && isRepeatable(t))
+            return (
+              <li key={t.name} className="flex flex-col gap-1">
+                <Copies
+                  name={t.name}
+                  about={
+                    <>
+                      {about}
+                      <CategoryMark change={t.changed} />
+                    </>
+                  }
+                  points={points}
+                  copies={copiesOf(t.name)}
+                  choices={t.choices}
+                  fields={fields}
+                  asks={t.detail_asks}
+                  placeholder={detailNeed(t)?.placeholder}
+                  left={pool.past_budget ? null : pool.remaining}
+                  refused={refusals[t.name]?.message}
+                  busy={change.isPending}
+                  onAdd={(detail) => change.mutate({ trait: t, on: true, detail })}
+                  onRemove={(copy) => change.mutate({ trait: t, on: false, detail: copy.detail })}
+                />
+                <FreeChoicesHere character={character} sheet={sheet} category={pool.category} name={t.name} />
+              </li>
+            );
           return (
             <li key={t.name} className="flex flex-col gap-1 text-sm">
               <Toggle
                 label={
                   <>
-                    <span className="text-parchment">{t.name}</span>{" "}
-                    <span className="text-gold">
-                      ({points}-point {kind}
-                      {t.page_reference ? `, ${pageText(t.page_reference)}` : ""})
-                    </span>
+                    <span className="text-parchment">{t.name}</span> {about}
                     {mine?.detail && <span className="text-parchment">: {mine.detail}</span>}
                     <CategoryMark change={t.changed} />
                   </>
@@ -177,11 +211,7 @@ function FromBudget({
                 </p>
               )}
               {mine && <FreeChoicesHere character={character} sheet={sheet} category={pool.category} name={t.name} />}
-              {!refused && short && (
-                <p className="ml-14 text-xs text-mist">
-                  Needs {points} points; {pool.remaining} left.
-                </p>
-              )}
+              {!refused && short && <p className="ml-14 text-xs text-mist">{shortText(points, pool.remaining)}</p>}
             </li>
           );
         })}

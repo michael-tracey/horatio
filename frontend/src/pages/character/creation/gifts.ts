@@ -124,3 +124,20 @@ export function takenAway(creation: CreationOut, catalogue: CatalogueOut, catego
       return [`${listed(causes(by))}: no ${name.charAt(0)}${name.slice(1).toLowerCase()}${pages.length ? ` (${pages.map(pageText).join(", ")})` : ""}.`];
     });
 }
+
+/**
+ * How high a merit lets each trait of a category go, past its usual maximum, by name:
+ * "Up to 6: Skill Aptitude." (#1452). Under "" is what raises every trait of the
+ * category ("Every skill up to 6: Obsessive Study."). For the step the dots go on.
+ */
+export function raisedIn(creation: CreationOut, catalogue: CatalogueOut, category: string): Record<string, string> {
+  const found: Record<string, string[]> = {};
+  for (const r of creation.raised ?? []) {
+    if (r.category !== category) continue;
+    const by = listed(causes(r.because));
+    const one = (catalogue.categories.find((c) => c.key === category)?.name ?? category).toLowerCase().replace(/s$/, "");
+    const what = r.name ? (r.detail ? `${r.detail} up to` : "Up to") : `Every ${one} up to`;
+    (found[r.name] ??= []).push(`${what} ${r.max}${by ? `: ${by}` : ""}.`);
+  }
+  return Object.fromEntries(Object.entries(found).map(([name, texts]) => [name, texts.join(" ")]));
+}

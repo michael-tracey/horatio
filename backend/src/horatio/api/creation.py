@@ -12,6 +12,7 @@ from horatio.api.sheets import TraitRefOut, players_character
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Character
 from horatio.permissions import visible_character
+from horatio.rules.grants import raised_by
 from horatio.rules.splats import clan_choice
 
 router = APIRouter(prefix="/characters/{character_id}/creation", tags=["creation"])
@@ -154,6 +155,17 @@ class CreationXpOut(BaseModel):
     left: int
 
 
+class RaisedOut(BaseModel):
+    """A trait a merit lets go higher than its category's usual maximum: Skill Aptitude's
+    skill to 6. With no name, every trait of the category (Obsessive Study)."""
+
+    category: str
+    name: str
+    detail: str
+    max: int
+    because: list[TraitRefOut]
+
+
 class CreationOut(BaseModel):
     complete: bool
     pools: list[PoolOut]
@@ -179,6 +191,8 @@ class CreationOut(BaseModel):
     shortfalls: list[ShortfallOut] = []
     # The clan's in-clan choice, for a clan that leaves one to its player.
     clan_choice: ClanChoiceOut | None = None
+    # Traits merits let go past their usual maximum, for the step their dots are placed on.
+    raised: list[RaisedOut] = []
 
 
 class Pick(BaseModel):
@@ -208,6 +222,35 @@ class Unpick(BaseModel):
 
 def refs(found: Iterable[tuple[str, str]]) -> list[TraitRefOut]:
     return [TraitRefOut(category=c, name=n) for c, n in dict.fromkeys(found)]
+
+
+def raised_out(db: DbSession, character: Character) -> list[RaisedOut]:
+    """Each trait the sheet's grants raise the maximum of, how high it can go now, and
+    the traits that raise it."""
+    categories = creation.rules_for(db, character).rule_set.categories
+    effects = sheets.sheet_effects(db, character)
+    by: dict[tuple[str, str, str], list[tuple[str, str]]] = {}
+    for (category, name, detail, _), source in zip(
+        effects.raises, effects.raise_sources, strict=True
+    ):
+        by.setdefault((category, name or "", detail or ""), []).append(source)
+    found: list[RaisedOut] = []
+    for (category, name, detail), sources in by.items():
+        usual = categories[category].usual_max if category in categories else None
+        if usual is None:
+            continue
+        # A trait named is raised by whatever raises its whole category, too.
+        every = by.get((category, "", ""), []) if name else []
+        found.append(
+            RaisedOut(
+                category=category,
+                name=name,
+                detail=detail,
+                max=usual + raised_by(effects, category, name, detail),
+                because=refs([*sources, *every]),
+            )
+        )
+    return found
 
 
 def creation_out(db: DbSession, character: Character) -> CreationOut:
@@ -323,6 +366,7 @@ def creation_out(db: DbSession, character: Character) -> CreationOut:
             )
             for s in creation.path_starts(db, character)
         ],
+        raised=raised_out(db, character),
     )
 
 

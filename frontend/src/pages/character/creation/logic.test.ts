@@ -340,12 +340,17 @@ describe("a merit taken more than once (#1434)", () => {
   it("takes another copy under a key of its own, within the budget", () => {
     const one = togglePoints({}, 7, EXPERTISE, 1);
     const two = addCopy(one, 7, EXPERTISE, 1);
-    expect(two).toEqual({ [EXPERTISE]: 1, [copyKey(EXPERTISE, 2)]: 1 });
-    expect(addCopy({ Rugged: 7 }, 7, EXPERTISE, 1)).toEqual({ Rugged: 7 });
+    expect(two).toEqual({ picks: { [EXPERTISE]: 1, [copyKey(EXPERTISE, 2)]: 1 }, key: copyKey(EXPERTISE, 2) });
+    expect(addCopy({ Rugged: 7 }, 7, EXPERTISE, 1)).toEqual({ picks: { Rugged: 7 }, key: null });
+  });
+
+  it("takes the merit's own key again once its first copy is removed (#1452)", () => {
+    const left = { [copyKey(EXPERTISE, 2)]: 1 };
+    expect(addCopy(left, 7, EXPERTISE, 1)).toEqual({ picks: { [copyKey(EXPERTISE, 2)]: 1, [EXPERTISE]: 1 }, key: EXPERTISE });
   });
 
   it("unticked, takes back every copy", () => {
-    const two = addCopy(togglePoints({ Rugged: 1 }, 7, EXPERTISE, 1), 7, EXPERTISE, 1);
+    const two = addCopy(togglePoints({ Rugged: 1 }, 7, EXPERTISE, 1), 7, EXPERTISE, 1).picks;
     expect(togglePoints(two, 7, EXPERTISE, 1)).toEqual({ Rugged: 1 });
   });
 
