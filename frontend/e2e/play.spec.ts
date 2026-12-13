@@ -1938,6 +1938,90 @@ test("online only, nothing is kept: with no signal, the app says it needs a conn
   await expect(p.getByText("The Characters page needs a connection.")).toBeVisible();
 });
 
+/** Change what the phone keeps for a person, as a new version of the app (or a new format) would find it. */
+async function changeKept(p: Page, userId: string, change: Record<string, unknown>) {
+  await p.evaluate(
+    ({ key, change }) =>
+      new Promise<void>((done, fail) => {
+        const opened = indexedDB.open("horatio-offline");
+        opened.onerror = () => fail(opened.error);
+        opened.onsuccess = () => {
+          const store = opened.result.transaction("kept", "readwrite").objectStore("kept");
+          const got = store.get(key);
+          got.onsuccess = () => {
+            const put = store.put({ ...got.result, ...change }, key);
+            put.onsuccess = () => done();
+            put.onerror = () => fail(put.error);
+          };
+        };
+      }),
+    { key: `person:${userId}`, change },
+  );
+}
+
+test("after a new version, kept characters still open with no signal: an older version's answers come back, and the list of them when nothing else can (#1462)", async ({ browser }) => {
+  const { page: p } = await person(browser, "offline-new-version", { serviceWorkers: "allow", storageState: { cookies: [], origins: [] } });
+  const question = p.getByRole("dialog", { name: "Your own phone?" });
+  const id = await builtVampire(p, "Vesper", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Fame", 3], ["Herd", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  await question.getByRole("button", { name: "Yes, keep them here" }).click();
+  await expect(question).toBeHidden();
+  await p.goto("/account/device");
+  await p.getByRole("button", { name: "Update now" }).click();
+  const kept = p.getByRole("group", { name: "Kept on this device" });
+  await expect(kept).toContainText("Kept here now: Vesper");
+  await expect(kept).toContainText(/Ready offline · kept /);
+  // The Characters page says so too.
+  await p.goto("/characters");
+  const ready = p.getByRole("group", { name: "This device" });
+  await expect(ready).toContainText("Ready offline · kept ");
+  await expect(ready).not.toContainText("older version");
+  const me = await (await p.request.get("/api/auth/me")).json();
+  await p.evaluate(async () => void (await navigator.serviceWorker.ready));
+
+  // A new version takes over, and the phone opens it with no signal: what the older one kept comes back.
+  await p.context().setOffline(true);
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  await changeKept(p, me.id, { build: "an older build" });
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  await expect(ready).toContainText("by an older version of Horatio");
+  await p.getByRole("link", { name: /Vesper/ }).click();
+  await expect(p.getByRole("heading", { name: /Vesper/ })).toBeVisible();
+  await p.goto(`/play/characters/${id}`);
+  await expect(p.getByRole("heading", { name: "Vesper" })).toBeVisible();
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText("Celerity", { exact: true }).first()).toBeVisible();
+
+  // The signal returns: it's all asked afresh at once, and kept by this version.
+  await p.context().setOffline(false);
+  await p.goto("/characters");
+  await expect(ready).toBeVisible();
+  await expect(ready).not.toContainText("older version", { timeout: 20_000 });
+  await expect(ready).toContainText("Ready offline · kept ");
+
+  // Kept in a format this version can't read: the list of kept characters is the way in, from / and /characters.
+  await p.context().setOffline(true);
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Your characters" })).toBeVisible();
+  await changeKept(p, me.id, { format: 999 });
+  await p.reload();
+  const entry = p.getByRole("region", { name: "Your kept characters" });
+  await expect(entry.getByRole("heading", { name: "Offline: your kept characters" })).toBeVisible();
+  const vesper = entry.getByRole("listitem", { name: "Vesper" });
+  await expect(vesper).toContainText(/kept /);
+  await expect(vesper.getByRole("link", { name: "Play View" })).toHaveAttribute("href", `/play/characters/${id}`);
+  await expect(vesper.getByRole("link", { name: "Sheet" })).toHaveAttribute("href", `/characters/${id}`);
+  await p.screenshot(shots("offline-kept-list"));
+  await p.goto("/");
+  await expect(p.getByRole("heading", { name: "Offline: your kept characters" })).toBeVisible();
+  await p.context().setOffline(false);
+});
+
 test("Throws on the Play View: rock, paper or scissors, the last three kept, with no signal too, and the Play View can open on it (#668)", async ({ browser }) => {
   const { page: p } = await person(browser, "rps-thrower");
   await p.getByLabel("Name").fill("Corvina");

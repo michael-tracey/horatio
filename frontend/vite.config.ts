@@ -32,7 +32,7 @@ function loadingScreen(): Plugin {
 
 export default defineConfig({
   // Which build this is (src/build.ts, #1443): what the device keeps is stamped with
-  // it, so answers kept by an older build are asked for afresh rather than put back.
+  // it, so answers kept by an older build are marked old and asked for afresh (#1462).
   define: { __BUILD_ID__: JSON.stringify(process.env.HORATIO_BUILD_ID ?? new Date().toISOString()) },
   plugins: [
     react(),

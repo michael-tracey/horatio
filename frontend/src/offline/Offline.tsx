@@ -11,7 +11,7 @@ import { isNoAnswer, useOnline } from "./connection";
 import { dropSent, keeping, keepsQuery, markAsked, mineOf, setKeeping, setKeptFor, tapsWaiting, waitingTaps, wasAsked, type Keeping } from "./keep";
 import { notepadSaved, waitingNotepads } from "../pages/play/notepad";
 import { stopPushHere } from "./push";
-import { choicesChanged, dropRestored, forget, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, subscribe, type KeptSummary } from "./store";
+import { choicesChanged, dropRestored, forget, keptIndex, keptOld, keptSummary, keptVersion, refresh, removeKept, save, saveScenes, scenesTouched, subscribe, type KeptIndex, type KeptSummary } from "./store";
 
 /** This person's choice on this device, kept up to date as it changes. */
 export function useKeepChoice(userId: string | undefined): Keeping | null {
@@ -25,9 +25,23 @@ export function useKept(): KeptSummary | null {
   return keptSummary();
 }
 
+/** The list of kept characters the app opened with (#1462), for getting around when nothing else was put back. */
+export function useKeptIndex(): KeptIndex | null {
+  useSyncExternalStore(subscribe, keptVersion);
+  return keptIndex();
+}
+
+/** Whether what's kept was kept by an older version of the app, and not yet asked afresh (#1462). */
+export function useKeptOld(): boolean {
+  useSyncExternalStore(subscribe, keptVersion);
+  return keptOld();
+}
+
 /** Ask afresh at most this often on its own (Update now asks whenever pressed). */
 const REFRESH_EVERY = 5 * 60_000;
 let lastRefresh = 0;
+/** Answers kept by an older version are asked afresh the moment there's a connection, once per page load. */
+let oldRefreshed = false;
 
 /**
  * Keeps the signed-in person's characters on the device while their choice here is
@@ -41,6 +55,8 @@ export function useKeptOnDevice() {
   const id = me.data?.id;
   const on = useKeepChoice(id) === "on";
   const online = useOnline();
+  // A new version took over (#1462): what was kept is asked afresh straight away, so it's ready again.
+  const old = useKeptOld();
 
   // Answers restored for someone whose session has since ended leave the screen (not the device).
   useEffect(() => {
@@ -76,10 +92,16 @@ export function useKeptOnDevice() {
   }, [client, id, on]);
 
   useEffect(() => {
-    if (!id || !on || !online || Date.now() - lastRefresh < REFRESH_EVERY) return;
+    if (!id || !on || !online) return;
+    const now = old && !oldRefreshed;
+    if (!now && Date.now() - lastRefresh < REFRESH_EVERY) return;
     lastRefresh = Date.now();
-    void refresh(client, id).catch(() => undefined);
-  }, [client, id, on, online]);
+    if (now) oldRefreshed = true;
+    void refresh(client, id).catch(() => {
+      // No answer at all (the connection dropped again): try again when it's back.
+      if (now) oldRefreshed = false;
+    });
+  }, [client, id, on, online, old]);
 }
 
 /** Turn keeping on or off for a person on this device. On asks for everything at once. */

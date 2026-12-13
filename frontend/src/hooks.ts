@@ -6,18 +6,21 @@ import type { components } from "./api/schema";
 
 type RefusalOut = components["schemas"]["RefusalOut"];
 
+/** Who is signed in, or null when no one is: useMe's answer, also asked by what's kept offline (#1462). */
+export async function fetchMe(): Promise<Me | null> {
+  try {
+    return await unwrap(api.GET("/api/auth/me"));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
+  }
+}
+
 /** The signed-in user, or null when signed out. */
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
-    queryFn: async (): Promise<Me | null> => {
-      try {
-        return await unwrap(api.GET("/api/auth/me"));
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
-        throw error;
-      }
-    },
+    queryFn: fetchMe,
     staleTime: 60_000,
     // A failed check is asked again by Try again (SessionCheckFailed), on focus or
     // reconnecting, not by each screen that opens on it: asking puts the query back to

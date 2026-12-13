@@ -3,6 +3,7 @@ import { api, ApiError, unwrap } from "../api/client";
 import type { CharacterListOut, Me, PlayView, SceneOut } from "../api/types";
 import { BUILD } from "../build";
 import { catalogueKey, fetchCatalogue } from "../catalogue";
+import { fetchMe } from "../hooks";
 import { rulesTroupe } from "../pages/character/rules";
 import { fetchThrowImages, THROW_IMAGES } from "../pages/play/chosenThrows";
 import {
@@ -38,11 +39,15 @@ export type Kept = {
   refreshedAt: number | null;
   /** The last time it was asked for afresh, if some of it didn't come (#619): those screens keep what was kept before. */
   partial?: PartialRefresh | null;
-  characters: { id: string; name: string }[];
+  /** Whether each uses the Play View (#1462): none on those kept before it was. */
+  characters: { id: string; name: string; play_view?: boolean }[];
   troupes: string[];
   queries: Queries;
-  /** The build of the app that kept it (#1443); none before builds were stamped. */
+  /** The build of the app whose answers it holds (#1443); none before builds were stamped. Another
+   * build's are put back but asked afresh at once, and the screens that use them say so if they break. */
   build?: string;
+  /** The shape it is kept in (OFFLINE_FORMAT): none before #1462. */
+  format?: number;
   /** Roughly how much space it takes. */
   bytes: number;
 };
@@ -52,6 +57,33 @@ export type PartialRefresh = { failed: number; triedAt: number };
 
 /** What Account › This device shows: a person's kept answers, without the answers. */
 export type KeptSummary = Omit<Kept, "queries">;
+
+/**
+ * The shape kept answers are in (#1462). Bump it only when a kept shape changes in a
+ * way the app can't read at all: records in another format are dropped, not put back.
+ * A new build of the app is not such a change. Answers kept by an older build in this
+ * format are put back, marked old (their `build`), and asked afresh the moment the
+ * device is online; a screen that breaks on them says so (OldKeptBoundary).
+ */
+export const OFFLINE_FORMAT = 1;
+
+type Stamped = { build?: string; format?: number };
+
+/** The format a record is in. Those kept before formats were numbered are format 1 if a
+ * build stamped them (#1443, after #1405's `former_names`), and older still if none did. */
+function formatOf(record: Stamped): number {
+  return record.format ?? (record.build ? 1 : 0);
+}
+
+/** A record, if it is in the format this app reads. */
+function usable<T extends Stamped>(record: T | null | undefined): T | null {
+  return record && formatOf(record) === OFFLINE_FORMAT ? record : null;
+}
+
+/** Whether a record's answers were kept by another build of the app (#1462). */
+export function keptByOlder(record: Stamped | null | undefined): boolean {
+  return !!record && record.build !== BUILD;
+}
 
 // --- Telling the screens ------------------------------------------------------
 
@@ -78,6 +110,11 @@ export function keptVersion(): number {
 
 export function keptSummary(): KeptSummary | null {
   return summary;
+}
+
+/** The person's kept answers on screen were kept by an older build, and not yet asked afresh. */
+export function keptOld(): boolean {
+  return keptByOlder(summary);
 }
 
 /** The device's choices changed (a setting turned on or off): screens read them again. */
@@ -128,34 +165,30 @@ async function stopWriting(): Promise<void> {
  * moment ago, before a change on another device or one made just before closing, the
  * person's settings would otherwise stand for a minute (#528).
  */
-/** The answers a record holds, if this build of the app kept them (#1443). One kept by
- * another build may lack a field added since (a troupe's `former_names`), and a page
- * reading it would break before the fresh answer came: those are asked for afresh. */
-function keptQueries(record: { build?: string; queries: Queries } | null | undefined): Queries {
-  return record && record.build === BUILD ? record.queries : [];
-}
-
 function askAfresh(queries: Queries): Queries {
   return queries.map((q) => ({ ...q, state: { ...q.state, isInvalidated: true } }));
 }
 
-/** As the app opens: put back the answers kept for whoever last kept theirs here. */
+/** As the app opens: put back the answers kept for whoever last kept theirs here, and the
+ * list of their kept characters, which is there to show even if the answers aren't. */
 export async function restore(client: QueryClient, shelf: Shelf = indexedShelf, storage: Storage | undefined = globalThis.localStorage): Promise<string | null> {
   const who = keptFor(storage);
   if (!who) return null;
-  const kept = await shelf.get<Kept>(recordKey(who));
-  if (!kept) return null;
+  const list = readIndex(await shelf.get(indexKey(who)), who);
+  const kept = usable(await shelf.get<Kept>(recordKey(who)));
+  if (!kept && !list) return null;
   // Kept answers stay in memory while the app is open, whether a screen shows them or not.
   const options = { defaultOptions: { queries: { gcTime: Infinity } } };
-  hydrate(client, { queries: askAfresh(keptQueries(kept)), mutations: [] }, options);
+  if (kept) hydrate(client, { queries: askAfresh(kept.queries), mutations: [] }, options);
   for (const troupeId of keptTroupes(who, storage)) {
-    const scenes = await shelf.get<KeptScenes>(scenesKey(who, troupeId));
+    const scenes = usable(await shelf.get<KeptScenes>(scenesKey(who, troupeId)));
     if (!scenes) continue;
-    hydrate(client, { queries: askAfresh(keptQueries(scenes)), mutations: [] }, options);
+    hydrate(client, { queries: askAfresh(scenes.queries), mutations: [] }, options);
     sceneSummaries.set(troupeId, summariseScenes(scenes));
   }
   restored = who;
-  told(summarise(kept));
+  index = list;
+  told(kept ? summarise(kept) : null);
   return who;
 }
 
@@ -163,20 +196,74 @@ export async function restore(client: QueryClient, shelf: Shelf = indexedShelf, 
 export function dropRestored(client: QueryClient, signedIn: string | null): void {
   if (!restored || restored === signedIn) return;
   restored = null;
+  index = null;
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+  // Nor what it says about them.
+  told(null);
 }
 
 /** Read a person's kept answers, for Account › This device. */
 export async function loadSummary(userId: string, shelf: Shelf = indexedShelf): Promise<KeptSummary | null> {
-  const kept = await shelf.get<Kept>(recordKey(userId));
+  const kept = usable(await shelf.get<Kept>(recordKey(userId)));
   const found = kept ? summarise(kept) : null;
   sceneSummaries.clear();
   for (const troupeId of keptTroupes(userId)) {
-    const scenes = await shelf.get<KeptScenes>(scenesKey(userId, troupeId));
+    const scenes = usable(await shelf.get<KeptScenes>(scenesKey(userId, troupeId)));
     if (scenes) sceneSummaries.set(troupeId, summariseScenes(scenes));
   }
   told(found);
   return found;
+}
+
+// --- The list of kept characters (#1462) ---------------------------------------
+
+/**
+ * Which characters are kept here for a person, kept beside their answers: enough to
+ * get around with no signal when the answers can't be put back (a format the app
+ * no longer reads, a write that didn't land). Its shape never changes and doesn't
+ * depend on the build, so any version of the app can read it.
+ */
+export type KeptIndex = {
+  person: { id: string; display_name: string };
+  characters: { id: string; name: string; play_view: boolean; keptAt: number }[];
+  savedAt: number;
+};
+
+let index: KeptIndex | null = null;
+
+/** The key a person's list of kept characters is stored under, beside their answers. */
+export function indexKey(userId: string): string {
+  return `index:${userId}`;
+}
+
+/** The kept characters' list for the person whose answers the app opened with, if any. */
+export function keptIndex(): KeptIndex | null {
+  return index;
+}
+
+/** A list read from the shelf, if it is whole and the person's own. */
+export function readIndex(value: unknown, userId: string): KeptIndex | null {
+  if (!value || typeof value !== "object") return null;
+  const { person, characters, savedAt } = value as Partial<KeptIndex>;
+  if (!person || person.id !== userId || typeof person.display_name !== "string" || !Array.isArray(characters)) return null;
+  const valid = characters.filter(
+    (c): c is KeptIndex["characters"][number] => !!c && typeof c.id === "string" && typeof c.name === "string" && typeof c.play_view === "boolean" && typeof c.keptAt === "number",
+  );
+  return { person: { id: person.id, display_name: person.display_name }, characters: valid, savedAt: typeof savedAt === "number" ? savedAt : 0 };
+}
+
+/** The list, from a record just written: each character kept when its own answers last were. */
+function indexOf(me: Me, record: Omit<Kept, "bytes">): KeptIndex {
+  const at = new Map<string, number>();
+  for (const q of record.queries) {
+    const of = q.queryKey[1];
+    if (typeof of === "string") at.set(of, Math.max(at.get(of) ?? 0, q.state.dataUpdatedAt));
+  }
+  return {
+    person: { id: me.id, display_name: me.display_name ?? "" },
+    characters: record.characters.map((c) => ({ id: c.id, name: c.name, play_view: c.play_view ?? true, keptAt: at.get(c.id) || record.savedAt })),
+    savedAt: record.savedAt,
+  };
 }
 
 /** What a refresh found: when, how many fetches failed, and the answers the server says are no longer there. */
@@ -191,32 +278,58 @@ function nothingThere(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 404 || error.status === 403);
 }
 
+/**
+ * What a record holds after a write: the answers it held (those still wanted) and those
+ * the app has now, newer winning. A record of an older build's answers stays marked with
+ * that build until everything is asked afresh and all of it comes (`allCame`); then what
+ * wasn't asked afresh goes, as #1443 dropped it, and the record is this build's.
+ */
+function merge(before: (Stamped & { queries: Queries }) | null, now: Queries, wanted: (q: Queries[number]) => boolean, allCame: boolean): { queries: Queries; build: string } {
+  const old = keptByOlder(before);
+  const keptAt = new Map(before?.queries.map((q) => [q.queryHash, q.state.dataUpdatedAt]));
+  // Still as the older build kept it: put back as the app opened, and not asked afresh since.
+  const unchanged = (q: Queries[number]) => keptAt.has(q.queryHash) && q.state.dataUpdatedAt <= keptAt.get(q.queryHash)!;
+  const clean = old && allCame;
+  const queries = new Map<string, Queries[number]>();
+  if (!clean) for (const q of before?.queries ?? []) if (wanted(q)) queries.set(q.queryHash, q);
+  for (const q of now) if (!(clean && unchanged(q))) queries.set(q.queryHash, { ...q, promise: undefined });
+  return { queries: [...queries.values()], build: old && !clean ? before!.build! : BUILD };
+}
+
 /** Write what the app has now for a person's own characters, keeping what it had before for those not on screen. */
 export async function save(client: QueryClient, userId: string, shelf: Shelf = indexedShelf, refreshed?: Refreshed): Promise<KeptSummary | null> {
   // Only ever the signed-in person's own answers, under their own key.
-  if (client.getQueryData<Me | null>(["me"])?.id !== userId) return null;
+  const me = client.getQueryData<Me | null>(["me"]);
+  if (me?.id !== userId) return null;
   const begun = clearedAt;
-  const before = await shelf.get<Kept>(recordKey(userId));
+  const before = usable(await shelf.get<Kept>(recordKey(userId)));
   const list = client.getQueryData<CharacterListOut[]>(["characters"]);
   const ids = new Set(before?.characters.map((c) => c.id));
   const mine: Mine = list ? mineOf(list, userId) : { characters: ids, plays: ids, troupes: new Set(before?.troupes) };
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsQuery(q.queryKey, mine) }).queries;
-  const queries = new Map<string, Queries[number]>();
   const gone = new Set(refreshed?.gone.map((key) => hashKey(key)));
-  for (const q of keptQueries(before)) if (keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash)) queries.set(q.queryHash, q);
-  for (const q of now) queries.set(q.queryHash, { ...q, promise: undefined });
+  const merged = merge(
+    before,
+    now,
+    (q) => keepsQuery(q.queryKey, mine) && !gone.has(q.queryHash),
+    !!refreshed && !refreshed.failed,
+  );
   const kept: Omit<Kept, "bytes"> = {
     savedAt: Date.now(),
     // Updated only when all of it came; otherwise the time it last did, and what didn't.
     refreshedAt: refreshed && !refreshed.failed ? refreshed.at : (before?.refreshedAt ?? null),
     partial: refreshed ? (refreshed.failed ? { failed: refreshed.failed, triedAt: refreshed.at } : null) : (before?.partial ?? null),
-    characters: list ? keptCharacters(list, userId).map((c) => ({ id: c.id, name: c.name })) : (before?.characters ?? []),
+    characters: list ? keptCharacters(list, userId).map((c) => ({ id: c.id, name: c.name, play_view: !!c.play_view })) : (before?.characters ?? []),
     troupes: [...mine.troupes],
-    queries: [...queries.values()],
-    build: BUILD,
+    ...merged,
+    format: OFFLINE_FORMAT,
   };
   const record: Kept = { ...kept, bytes: new Blob([JSON.stringify(kept)]).size };
   if (!(await keep(client, userId, begun, shelf, recordKey(userId), record))) return null;
+  // Beside it, the list to get around by if it can't be put back (#1462).
+  const listed = indexOf(me, kept);
+  if (!(await keep(client, userId, begun, shelf, indexKey(userId), listed))) return null;
+  index = listed;
   const found = summarise(record);
   told(found);
   return found;
@@ -244,6 +357,8 @@ export async function refresh(client: QueryClient, userId: string, shelf: Shelf 
   };
   const list = await fetch(["characters"], () => unwrap(api.GET("/api/characters")));
   await settled([
+    // Who they are too: an older version's answer for it goes once everything has come (#1462).
+    fetch(["me"], fetchMe),
     fetch(["troupes"], () => unwrap(api.GET("/api/troupes"))),
     fetch(["splats"], () => unwrap(api.GET("/api/rules"))),
     // The throw pictures the person chose (#671), the pictures themselves with them.
@@ -299,6 +414,8 @@ export async function removeKept(userId: string, shelf: Shelf = indexedShelf, st
   setKeptFor(null, storage);
   await stopWriting();
   await shelf.remove(recordKey(userId));
+  await shelf.remove(indexKey(userId));
+  index = null;
   // Kept scenes need the device's setting: they go with it.
   await removeAllScenes(userId, shelf, storage);
   told(null);
@@ -309,8 +426,10 @@ export async function forget(client: QueryClient, userId: string, shelf: Shelf =
   clearDevice(storage);
   await stopWriting();
   await shelf.remove(recordKey(userId));
+  await shelf.remove(indexKey(userId));
   await removeAllScenes(userId, shelf, storage);
   restored = null;
+  index = null;
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
   client.setQueryData(["me"], null);
   told(null);
@@ -330,8 +449,9 @@ export type KeptScenes = {
   npcs: number;
   pcs: number;
   queries: Queries;
-  /** The build of the app that kept it (#1443). */
+  /** The build of the app whose answers it holds (#1443), as a person's own record's. */
   build?: string;
+  format?: number;
   bytes: number;
 };
 
@@ -366,7 +486,7 @@ function setOf(k: Pick<KeptScenes, "troupeId" | "sceneIds" | "cards">): SceneSet
 export async function saveScenes(client: QueryClient, userId: string, troupeId: string, shelf: Shelf = indexedShelf, keptAt?: number): Promise<KeptScenesSummary | null> {
   if (client.getQueryData<Me | null>(["me"])?.id !== userId) return null;
   const begun = clearedAt;
-  const before = await shelf.get<KeptScenes>(scenesKey(userId, troupeId));
+  const before = usable(await shelf.get<KeptScenes>(scenesKey(userId, troupeId)));
   // Every scene, as the All list last said, and any of the person's own made since.
   const all = client.getQueryData<{ id: string }[]>(["scenes", troupeId, false]);
   const mine = client.getQueryData<{ id: string }[]>(["scenes", troupeId, true]) ?? [];
@@ -376,10 +496,9 @@ export async function saveScenes(client: QueryClient, userId: string, troupeId: 
   ];
   const kept = setOf({ troupeId, sceneIds, cards });
   const now = dehydrate(client, { shouldDehydrateQuery: (q) => q.state.status === "success" && keepsSceneQuery(q.queryKey, kept) }).queries;
-  const queries = new Map<string, Queries[number]>();
-  for (const q of keptQueries(before)) if (keepsSceneQuery(q.queryKey, kept)) queries.set(q.queryHash, q);
-  for (const q of now) queries.set(q.queryHash, { ...q, promise: undefined });
-  const plays = [...queries.values()].filter((q) => q.queryKey[0] === "play").map((q) => q.state.data as PlayView | undefined);
+  // Keep (and Update) ask for all of it afresh.
+  const merged = merge(before, now, (q) => keepsSceneQuery(q.queryKey, kept), keptAt !== undefined);
+  const plays = merged.queries.filter((q) => q.queryKey[0] === "play").map((q) => q.state.data as PlayView | undefined);
   const record: Omit<KeptScenes, "bytes"> = {
     troupeId,
     troupeName: client.getQueryData<{ name: string }>(["troupe", troupeId])?.name ?? before?.troupeName ?? "",
@@ -389,8 +508,8 @@ export async function saveScenes(client: QueryClient, userId: string, troupeId: 
     cards,
     npcs: plays.filter((p) => p?.kind === "npc").length,
     pcs: plays.filter((p) => p?.kind === "pc").length,
-    queries: [...queries.values()],
-    build: BUILD,
+    ...merged,
+    format: OFFLINE_FORMAT,
   };
   const full: KeptScenes = { ...record, bytes: new Blob([JSON.stringify(record)]).size };
   if (!(await keep(client, userId, begun, shelf, scenesKey(userId, troupeId), full))) return null;
