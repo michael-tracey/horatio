@@ -13022,6 +13022,30 @@
         "title": "CatchingUp",
         "type": "object"
       },
+      "CategoryCountOut": {
+        "description": "One of Horatio's categories on a server, and how many channels it holds, of\nthe 50 Discord allows.",
+        "properties": {
+          "channels": {
+            "title": "Channels",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "channels"
+        ],
+        "title": "CategoryCountOut",
+        "type": "object"
+      },
       "CategoryOut": {
         "properties": {
           "change_cost": {
@@ -13451,7 +13475,7 @@
         "type": "object"
       },
       "ChannelProblemOut": {
-        "description": "Something wrong with a channel Horatio made (#856), and its fix, if any:\n\"fix\" (put it right), \"remake\" (make it again), \"invite\" (invite its player) or\n\"relink\" (send its character's results there again).",
+        "description": "Something wrong with a channel Horatio made (#856), or with one of the\ntroupe's servers (#1464), and its fix, if any: \"fix\" (put it right), \"remake\"\n(make it again), \"invite\" (invite its player), \"relink\" (send its character's\nresults there again) or \"readd\" (add the bot to the server again).",
         "properties": {
           "character_id": {
             "anyOf": [
@@ -13471,7 +13495,8 @@
                   "fix",
                   "remake",
                   "invite",
-                  "relink"
+                  "relink",
+                  "readd"
                 ],
                 "type": "string"
               },
@@ -13481,6 +13506,17 @@
             ],
             "title": "Fix"
           },
+          "guild_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guild Id"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -13488,6 +13524,11 @@
           "kind": {
             "title": "Kind",
             "type": "string"
+          },
+          "main": {
+            "default": false,
+            "title": "Main",
+            "type": "boolean"
           },
           "name": {
             "anyOf": [
@@ -13503,6 +13544,17 @@
           "note": {
             "title": "Note",
             "type": "string"
+          },
+          "server": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server"
           },
           "since": {
             "format": "date-time",
@@ -21437,6 +21489,14 @@
                 "type": "null"
               }
             ]
+          },
+          "servers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ServerOut"
+            },
+            "title": "Servers",
+            "type": "array"
           },
           "suggestions": {
             "additionalProperties": {
@@ -57596,6 +57656,113 @@
           "removable"
         ],
         "title": "SeenOut",
+        "type": "object"
+      },
+      "ServerInvite": {
+        "properties": {
+          "guild_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guild Id"
+          }
+        },
+        "title": "ServerInvite",
+        "type": "object"
+      },
+      "ServerOrder": {
+        "properties": {
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Order",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "ServerOrder",
+        "type": "object"
+      },
+      "ServerOut": {
+        "description": "One of the troupe's servers (#1464): the main one first, then its overflow\nservers in order, with how full each is.",
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCountOut"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "channels": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channels"
+          },
+          "guild_id": {
+            "title": "Guild Id",
+            "type": "string"
+          },
+          "lacks": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lacks"
+          },
+          "main": {
+            "title": "Main",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "readd": {
+            "default": false,
+            "title": "Readd",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "guild_id",
+          "name",
+          "main",
+          "channels",
+          "categories"
+        ],
+        "title": "ServerOut",
         "type": "object"
       },
       "SetChangeIn": {
@@ -109627,7 +109794,7 @@
         ]
       },
       "get": {
-        "description": "The connected server, its text channels with the permissions the bot lacks in\neach, and the troupe's characters, with the channel each one's name suggests.\nFour calls to Discord.",
+        "description": "The connected server, its text channels with the permissions the bot lacks in\neach, and the troupe's characters, with the channel each one's name suggests;\nand each of the troupe's servers with how full it is (#1464). Four calls to\nDiscord, and four more for each overflow server.",
         "operationId": "discord_setup_api_troupes__troupe_id__discord_get",
         "parameters": [
           {
@@ -110161,6 +110328,153 @@
           }
         },
         "summary": "Change Managed",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/discord/servers": {
+      "put": {
+        "description": "Put the troupe's overflow servers in a new order (#1464): new channels that\ndon't fit on the main server go to the first with room. The main server stays\nfirst.",
+        "operationId": "reorder_servers_api_troupes__troupe_id__discord_servers_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Servers",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/discord/servers/invite": {
+      "post": {
+        "description": "Discord's page for adding the Horatio bot to another of the troupe's servers,\nan overflow server (#1464), or, for one it has already, for updating the bot's\npermissions there or adding it again. Discord sends the storyteller back to\n`/api/discord/callback`.",
+        "operationId": "overflow_invite_api_troupes__troupe_id__discord_servers_invite_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerInvite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invite"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overflow Invite",
+        "tags": [
+          "connectors"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/discord/servers/{guild_id}": {
+      "delete": {
+        "description": "Forget one of the troupe's overflow servers (#1464): Horatio puts nothing new\nthere. The bot stays on it until someone there removes it, and so does every\nchannel on it.",
+        "operationId": "remove_server_api_troupes__troupe_id__discord_servers__guild_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "guild_id",
+            "required": true,
+            "schema": {
+              "title": "Guild Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Server",
         "tags": [
           "connectors"
         ]

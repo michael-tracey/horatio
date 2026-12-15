@@ -46,6 +46,10 @@ export function ConnectorsTab({ troupeId, canEdit }: { troupeId: string; canEdit
             ? "The Discord server is connected. Now choose each character's channel and switch Discord on."
             : discordOutcome === "updated"
               ? "Discord has updated the Horatio bot's permissions on the server."
+              : discordOutcome === "server_added"
+                ? "The overflow server is added. Horatio puts new channels there once the servers before it are full."
+                : discordOutcome === "server_updated"
+                  ? "Discord has updated the Horatio bot's permissions on the overflow server."
               : discordOutcome === "cancelled"
                 ? "Adding Horatio to Discord was cancelled."
                 : `Discord could not be connected: ${discordOutcome}`}

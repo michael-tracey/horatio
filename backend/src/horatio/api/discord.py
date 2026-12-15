@@ -3,7 +3,7 @@
 import secrets
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request, status
@@ -15,6 +15,7 @@ from horatio import (
     audit,
     discord_channels,
     discord_emoji,
+    discord_servers,
     discord_webhooks,
     notification_choices,
 )
@@ -81,18 +82,23 @@ class ManagedCharacter(BaseModel):
 
 
 class ChannelProblemOut(BaseModel):
-    """Something wrong with a channel Horatio made (#856), and its fix, if any:
-    "fix" (put it right), "remake" (make it again), "invite" (invite its player) or
-    "relink" (send its character's results there again)."""
+    """Something wrong with a channel Horatio made (#856), or with one of the
+    troupe's servers (#1464), and its fix, if any: "fix" (put it right), "remake"
+    (make it again), "invite" (invite its player), "relink" (send its character's
+    results there again) or "readd" (add the bot to the server again)."""
 
     key: str
-    # The character, or None for the server as a whole.
+    # The character, or None for a server as a whole.
     character_id: str | None
     name: str | None
     kind: str
     note: str
-    fix: Literal["fix", "remake", "invite", "relink"] | None
+    fix: Literal["fix", "remake", "invite", "relink", "readd"] | None
     since: datetime
+    # For a server's own problem: which server, and whether it's the main one.
+    guild_id: str | None = None
+    server: str | None = None
+    main: bool = False
 
 
 class ManagedOut(BaseModel):
@@ -120,6 +126,36 @@ class ManagedOut(BaseModel):
     syncing: int = 0
 
 
+class CategoryCountOut(BaseModel):
+    """One of Horatio's categories on a server, and how many channels it holds, of
+    the 50 Discord allows."""
+
+    id: str
+    name: str
+    channels: int
+
+
+class ServerOut(BaseModel):
+    """One of the troupe's servers (#1464): the main one first, then its overflow
+    servers in order, with how full each is."""
+
+    guild_id: str
+    name: str
+    main: bool
+    # Channels on the server, categories included, of the 500 Discord allows; None
+    # when Discord wouldn't say.
+    channels: int | None
+    # Horatio's own categories there.
+    categories: list[CategoryCountOut]
+    # On an overflow server, what the bot lacks there to make channels, or None
+    # when Discord wouldn't say.
+    lacks: list[str] | None = None
+    # Why Discord wouldn't say, such as the bot having been removed from it, and
+    # whether adding the bot again would help.
+    problem: str | None = None
+    readd: bool = False
+
+
 class DiscordSetup(BaseModel):
     guild_id: str | None
     guild_name: str | None
@@ -134,6 +170,8 @@ class DiscordSetup(BaseModel):
     # Of every permission adding the bot asks for, those it lacks on the server
     # (#891), or None when Discord wouldn't say.
     lacks: list[str] | None = None
+    # The troupe's servers, the main one first (#1464).
+    servers: list[ServerOut] = []
 
 
 def discord_row(db: DbSession, troupe_id: uuid.UUID) -> TroupeConnector:
@@ -159,10 +197,38 @@ def discord_invite(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> In
     available()
     row = discord_row(db, troupe.id)
     token = secrets.token_urlsafe(24)
-    row.settings = {**row.settings, "pending_state": token}
+    row.settings = {
+        **{k: v for k, v in row.settings.items() if k != "pending_overflow"},
+        "pending_state": token,
+    }
     db.commit()
     guild_id = row.settings.get("guild_id")
     return Invite(url=discord.invite_url(f"{troupe.id}.{token}", guild_id=guild_id))
+
+
+class ServerInvite(BaseModel):
+    # One of the troupe's overflow servers, to update the bot's permissions there or
+    # add it again; None to add another overflow server.
+    guild_id: str | None = None
+
+
+@router.post("/troupes/{troupe_id}/discord/servers/invite")
+def overflow_invite(
+    troupe_id: uuid.UUID, body: ServerInvite, db: DbSession, user: CurrentUser
+) -> Invite:
+    """Discord's page for adding the Horatio bot to another of the troupe's servers,
+    an overflow server (#1464), or, for one it has already, for updating the bot's
+    permissions there or adding it again. Discord sends the storyteller back to
+    `/api/discord/callback`."""
+    troupe, row = managing_troupe(db, user, troupe_id)
+    if body.guild_id is not None and body.guild_id not in {
+        s["guild_id"] for s in discord_servers.overflow(row.settings)
+    }:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't one of the troupe's servers.")
+    token = secrets.token_urlsafe(24)
+    row.settings = {**row.settings, "pending_state": token, "pending_overflow": True}
+    db.commit()
+    return Invite(url=discord.invite_url(f"{troupe.id}.{token}", guild_id=body.guild_id))
 
 
 @router.get("/discord/callback", include_in_schema=False)
@@ -205,7 +271,10 @@ def discord_callback(
         query = urlencode({"discord": outcome})
         return RedirectResponse(f"/troupes/{troupe.id}/connectors?{query}", status_code=303)
 
-    settings = {k: v for k, v in row.settings.items() if k != "pending_state"}
+    overflow = bool(row.settings.get("pending_overflow"))
+    settings = {
+        k: v for k, v in row.settings.items() if k not in ("pending_state", "pending_overflow")
+    }
     if error or not code:
         row.settings = settings
         db.commit()
@@ -216,6 +285,11 @@ def discord_callback(
         row.settings = settings
         db.commit()
         return back(failure.reason)
+    if overflow:
+        row.settings = settings
+        outcome = add_overflow(db, user, troupe, row, guild_id, guild_name)
+        db.commit()
+        return back(outcome)
     if guild_id == settings.get("guild_id"):
         # The server already connected: Discord has given the bot's role what the
         # invite asked for (#891), and everything chosen there stays.
@@ -226,8 +300,10 @@ def discord_callback(
         db.commit()
         return back("updated")
     # A different server: channels picked in the old one mean nothing here,
-    # including those for the troupe's news (horatio.posts).
-    settings = {"channels": {}, "test_channel": None}
+    # including those for the troupe's news (horatio.posts). The overflow servers
+    # stay (#1464), but for the new main server if it was one of them.
+    kept = [s for s in discord_servers.overflow(settings) if s["guild_id"] != guild_id]
+    settings = {"channels": {}, "test_channel": None, **({"servers": kept} if kept else {})}
     db.execute(
         update(NewsAgency).where(NewsAgency.troupe_id == troupe.id).values(discord_channel=None)
     )
@@ -235,6 +311,99 @@ def discord_callback(
     audit.record(db, user, "connector.discord_connected", troupe_id=troupe.id, server=guild_name)
     db.commit()
     return back("connected")
+
+
+def add_overflow(
+    db: DbSession,
+    user: User,
+    troupe: Troupe,
+    row: TroupeConnector,
+    guild_id: str,
+    guild_name: str,
+) -> str:
+    """The bot was added to a server for the troupe's overflow (#1464): add it after
+    the others, or, for one of them already, keep it with its name as Discord gives
+    it now. Returns what the Connectors page says."""
+    if not row.settings.get("guild_id"):
+        return "Connect the troupe's main server first."
+    if guild_id == row.settings.get("guild_id"):
+        return "That's the troupe's main server already. Add the bot to another server."
+    servers = discord_servers.overflow(row.settings)
+    found = next((s for s in servers if s["guild_id"] == guild_id), None)
+    if found is not None:
+        found["guild_name"] = guild_name
+        row.settings = {**row.settings, "servers": servers}
+        audit.record(
+            db, user, "connector.discord_permissions", troupe_id=troupe.id, server=guild_name
+        )
+        return "server_updated"
+    servers.append({"guild_id": guild_id, "guild_name": guild_name})
+    row.settings = {**row.settings, "servers": servers}
+    audit.record(db, user, "connector.discord_server_added", troupe_id=troupe.id, server=guild_name)
+    return "server_added"
+
+
+class ServerOrder(BaseModel):
+    # Every overflow server's id, in the order wanted.
+    order: list[str]
+
+
+@router.put("/troupes/{troupe_id}/discord/servers", status_code=status.HTTP_204_NO_CONTENT)
+def reorder_servers(
+    troupe_id: uuid.UUID, body: ServerOrder, db: DbSession, user: CurrentUser
+) -> None:
+    """Put the troupe's overflow servers in a new order (#1464): new channels that
+    don't fit on the main server go to the first with room. The main server stays
+    first."""
+    troupe, _ = managing_troupe(db, user, troupe_id)
+    row = discord_channels.locked(db, troupe.id)
+    assert row is not None
+    servers = {s["guild_id"]: s for s in discord_servers.overflow(row.settings)}
+    if sorted(body.order) != sorted(servers) or len(set(body.order)) != len(body.order):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "List each of the troupe's overflow servers once.",
+        )
+    if body.order != list(servers):
+        row.settings = {**row.settings, "servers": [servers[g] for g in body.order]}
+        audit.record(
+            db,
+            user,
+            "connector.discord_servers_ordered",
+            troupe_id=troupe.id,
+            servers=", ".join(servers[g]["guild_name"] for g in body.order),
+        )
+    db.commit()
+
+
+@router.delete(
+    "/troupes/{troupe_id}/discord/servers/{guild_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+def remove_server(troupe_id: uuid.UUID, guild_id: str, db: DbSession, user: CurrentUser) -> None:
+    """Forget one of the troupe's overflow servers (#1464): Horatio puts nothing new
+    there. The bot stays on it until someone there removes it, and so does every
+    channel on it."""
+    troupe, _ = managing_troupe(db, user, troupe_id)
+    row = discord_channels.locked(db, troupe.id)
+    assert row is not None
+    servers = discord_servers.overflow(row.settings)
+    gone = next((s for s in servers if s["guild_id"] == guild_id), None)
+    if gone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That isn't one of the troupe's servers.")
+    state = discord_servers.sorting(row.settings)
+    state["queue"].pop(guild_id, None)
+    row.settings = {
+        **row.settings,
+        "servers": [s for s in servers if s["guild_id"] != guild_id],
+        discord_servers.SORTING: state,
+    }
+    parts = discord_channels.managed(row.settings)
+    if parts["problems"].pop(f"{guild_id}:{discord_channels.SERVER}", None):
+        discord_channels.save(row, parts)
+    audit.record(
+        db, user, "connector.discord_server_removed", troupe_id=troupe.id, server=gone["guild_name"]
+    )
+    db.commit()
 
 
 @router.delete("/troupes/{troupe_id}/discord", status_code=status.HTTP_204_NO_CONTENT)
@@ -256,22 +425,27 @@ def discord_disconnect(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -
 @router.get("/troupes/{troupe_id}/discord")
 def discord_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> DiscordSetup:
     """The connected server, its text channels with the permissions the bot lacks in
-    each, and the troupe's characters, with the channel each one's name suggests.
-    Four calls to Discord."""
+    each, and the troupe's characters, with the channel each one's name suggests;
+    and each of the troupe's servers with how full it is (#1464). Four calls to
+    Discord, and four more for each overflow server."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.DELIVER_RESPONSES)
     row = connector_row(db, troupe.id, "discord")
     guild_id = row.settings.get("guild_id") if row else None
     found: list[discord.Channel] = []
     access: discord.BotAccess | None = None
+    every: list[dict[str, Any]] | None = None
     if guild_id and discord.configured():
         try:
             access = discord.bot_access(guild_id)
         except SendError:
             access = None
         try:
-            found = discord.text_channels(guild_id, permissions=access is not None, access=access)
+            every = discord.guild_channels(guild_id)
         except SendError as failure:
             raise HTTPException(status.HTTP_502_BAD_GATEWAY, failure.reason) from None
+        found = discord.text_channels(
+            guild_id, permissions=access is not None, access=access, found=every
+        )
     listed = discord_channels.characters(db, troupe.id)
     players = {
         u.id: u for u in db.scalars(select(User).where(User.id.in_({c.player_id for c in listed})))
@@ -294,7 +468,51 @@ def discord_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Dis
         lacks=discord.missing(access.server_permissions(), discord.FOR_INVITE)
         if access is not None
         else None,
+        servers=servers_out(row.settings, every) if row is not None and every is not None else [],
     )
+
+
+def servers_out(settings: dict[str, Any], main_channels: list[dict[str, Any]]) -> list[ServerOut]:
+    """Each of the troupe's servers with how full it is and Horatio's categories
+    there: the main server from its channels listed already, and each overflow
+    server from Discord."""
+    categories = discord_servers.horatio_categories(settings)
+    found: list[ServerOut] = []
+    for server in discord_servers.servers(settings):
+        mine = categories.get(server.guild_id) or []
+        lacks: list[str] | None = None
+        try:
+            channels = main_channels if server.main else discord.guild_channels(server.guild_id)
+            if not server.main:
+                access = discord.bot_access(server.guild_id)
+                lacks = discord.missing(access.server_permissions(), discord.FOR_MANAGED)
+        except SendError as failure:
+            found.append(
+                ServerOut(
+                    guild_id=server.guild_id,
+                    name=server.name,
+                    main=server.main,
+                    channels=None,
+                    categories=[],
+                    problem="The Horatio bot isn't on this server any more, or can't see it."
+                    if failure.status in (403, 404)
+                    else failure.reason,
+                    readd=failure.status in (403, 404),
+                )
+            )
+            continue
+        total, counted = discord_servers.counts(channels, mine)
+        found.append(
+            ServerOut(
+                guild_id=server.guild_id,
+                name=server.name,
+                main=server.main,
+                channels=total,
+                categories=[CategoryCountOut(**c.__dict__) for c in counted],
+                lacks=lacks,
+            )
+        )
+    return found
 
 
 def managed_out(
@@ -356,6 +574,9 @@ def managed_out(
                     note=p.get("note", ""),
                     fix=p.get("fix"),
                     since=datetime.fromisoformat(p["since"]),
+                    guild_id=p.get("guild_id"),
+                    server=p.get("server"),
+                    main=p.get("guild_id") == row.settings.get("guild_id"),
                 )
                 for key, p in parts["problems"].items()
             ),

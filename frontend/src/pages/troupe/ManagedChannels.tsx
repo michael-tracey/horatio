@@ -4,6 +4,7 @@ import type { components } from "../../api/schema";
 import { Badge, Button, ErrorText } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { page } from "../../navigate";
 
 type Managed = components["schemas"]["ManagedOut"];
 type ManagedCharacter = components["schemas"]["ManagedCharacter"];
@@ -17,6 +18,7 @@ export const FIX_LABELS: Record<Fix, string> = {
   remake: "Make it again",
   invite: "Send an invite",
   relink: "Link it again",
+  readd: "Add the bot again",
 };
 
 function listed(names: string[]): string {
@@ -66,8 +68,9 @@ export function ManagedChannels({
         Let Horatio make each character's private channel
       </label>
       <p className="text-xs text-mist">
-        Horatio makes a channel in a "Horatio · Characters" category, lets in the character's player, the roles below and the bot, and keeps everyone
-        else out. A player known only by the Discord username they typed is let in once a storyteller confirms it's them.
+        Horatio makes a channel in a "Horatio · Characters" category on the main server, lets in the character's player, the roles below and the
+        bot, and keeps everyone else out. It keeps each of its categories in alphabetical order. A player known only by the Discord username they
+        typed is let in once a storyteller confirms it's them.
       </p>
       {managed.on && managed.lacks && managed.lacks.length > 0 && (
         <p className="text-xs text-blood-bright" role="status">
@@ -163,7 +166,7 @@ function Keeping({ troupeId, managed, canEdit }: { troupeId: string; managed: Ma
 }
 
 function ProblemRow({ troupeId, problem, canEdit }: { troupeId: string; problem: Problem; canEdit: boolean }) {
-  const fix = useAction((how: Fix) =>
+  const fix = useAction((how: Exclude<Fix, "readd">) =>
     unwrap(
       api.POST("/api/troupes/{troupe_id}/discord/characters/{character_id}/fix", {
         params: { path: { troupe_id: troupeId, character_id: problem.character_id ?? "" } },
@@ -171,24 +174,46 @@ function ProblemRow({ troupeId, problem, canEdit }: { troupeId: string; problem:
       }),
     ),
   );
-  const what = problem.name ? `${problem.name}: ${problem.note}` : problem.note;
+  // A server the bot was removed from (#1464): Discord's add-bot screen, for that server.
+  const readd = useAction(async () => {
+    const path = { params: { path: { troupe_id: troupeId } } };
+    const { url } = await unwrap(
+      problem.main
+        ? api.POST("/api/troupes/{troupe_id}/discord/invite", path)
+        : api.POST("/api/troupes/{troupe_id}/discord/servers/invite", { ...path, body: { guild_id: problem.guild_id } }),
+    );
+    page.load(url);
+  });
+  const what = problem.name ? `${problem.name}: ${problem.note}` : problem.server ? `${problem.server}: ${problem.note}` : problem.note;
   return (
     <li className="flex flex-wrap items-center gap-2 text-xs">
       <span className="text-blood-bright">{what}</span>
-      {canEdit && problem.fix && problem.character_id && (
+      {canEdit && problem.fix && problem.fix !== "readd" && problem.character_id && (
         <Button
           type="button"
           variant="ghost"
           className="min-h-8 px-2 text-xs"
           aria-label={`${FIX_LABELS[problem.fix]}: ${what}`}
-          onClick={() => fix.mutate(problem.fix!)}
+          onClick={() => fix.mutate(problem.fix as Exclude<Fix, "readd">)}
           disabled={fix.isPending}
         >
           {FIX_LABELS[problem.fix]}
         </Button>
       )}
+      {canEdit && problem.fix === "readd" && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-8 px-2 text-xs"
+          aria-label={`${FIX_LABELS.readd}: ${what}`}
+          onClick={() => readd.mutate(undefined)}
+          disabled={readd.isPending}
+        >
+          {FIX_LABELS.readd}
+        </Button>
+      )}
       {fix.data && <span className="text-mist">{fix.data.note}</span>}
-      <ErrorText error={fix.error} />
+      <ErrorText error={fix.error ?? readd.error} />
     </li>
   );
 }

@@ -558,6 +558,12 @@ MESSAGES: dict[str, str] = {
     "connector.google_disconnected": "{actor} disconnected the Google account {account}.",
     "connector.discord_permissions": "{actor} updated the Horatio bot's permissions on the"
     " Discord server {server}.",
+    "connector.discord_server_added": "{actor} added the Discord server {server} as one of the"
+    " troupe's overflow servers.",
+    "connector.discord_server_removed": "{actor} removed the Discord server {server} from the"
+    " troupe's overflow servers.",
+    "connector.discord_servers_ordered": "{actor} put the troupe's overflow Discord servers in"
+    " this order: {servers}.",
     "connector.discord_managed": "{actor} turned Horatio making the troupe's Discord character"
     " channels {state}.",
     "connector.discord_staff_roles": "{actor} chose the Discord roles let into every character"
@@ -568,6 +574,8 @@ MESSAGES: dict[str, str] = {
     " {count} characters.",
     "connector.discord_invited": "{actor} had Horatio invite {character}'s player to the troupe's"
     " Discord server.",
+    "connector.discord_invited_to": "{actor} had Horatio invite {character}'s player to the"
+    " troupe's Discord server {server}.",
     "connector.discord_match_confirmed": "{actor} confirmed that the Discord user @{username} is"
     " {character}'s player.",
     "connector.discord_match_rejected": "{actor} said the Discord user @{username} isn't"

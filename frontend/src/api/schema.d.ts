@@ -12381,8 +12381,9 @@ export interface paths {
         /**
          * Discord Setup
          * @description The connected server, its text channels with the permissions the bot lacks in
-         *     each, and the troupe's characters, with the channel each one's name suggests.
-         *     Four calls to Discord.
+         *     each, and the troupe's characters, with the channel each one's name suggests;
+         *     and each of the troupe's servers with how full it is (#1464). Four calls to
+         *     Discord, and four more for each overflow server.
          */
         get: operations["discord_setup_api_troupes__troupe_id__discord_get"];
         put?: never;
@@ -12587,6 +12588,73 @@ export interface paths {
         put: operations["change_managed_api_troupes__troupe_id__discord_managed_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/discord/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder Servers
+         * @description Put the troupe's overflow servers in a new order (#1464): new channels that
+         *     don't fit on the main server go to the first with room. The main server stays
+         *     first.
+         */
+        put: operations["reorder_servers_api_troupes__troupe_id__discord_servers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/discord/servers/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Overflow Invite
+         * @description Discord's page for adding the Horatio bot to another of the troupe's servers,
+         *     an overflow server (#1464), or, for one it has already, for updating the bot's
+         *     permissions there or adding it again. Discord sends the storyteller back to
+         *     `/api/discord/callback`.
+         */
+        post: operations["overflow_invite_api_troupes__troupe_id__discord_servers_invite_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/discord/servers/{guild_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Server
+         * @description Forget one of the troupe's overflow servers (#1464): Horatio puts nothing new
+         *     there. The bot stays on it until someone there removes it, and so does every
+         *     channel on it.
+         */
+        delete: operations["remove_server_api_troupes__troupe_id__discord_servers__guild_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -21927,6 +21995,19 @@ export interface components {
             given: number;
             setting: components["schemas"]["CatchUp"];
         };
+        /**
+         * CategoryCountOut
+         * @description One of Horatio's categories on a server, and how many channels it holds, of
+         *     the 50 Discord allows.
+         */
+        CategoryCountOut: {
+            /** Channels */
+            channels: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Change Cost */
@@ -22111,23 +22192,33 @@ export interface components {
         };
         /**
          * ChannelProblemOut
-         * @description Something wrong with a channel Horatio made (#856), and its fix, if any:
-         *     "fix" (put it right), "remake" (make it again), "invite" (invite its player) or
-         *     "relink" (send its character's results there again).
+         * @description Something wrong with a channel Horatio made (#856), or with one of the
+         *     troupe's servers (#1464), and its fix, if any: "fix" (put it right), "remake"
+         *     (make it again), "invite" (invite its player), "relink" (send its character's
+         *     results there again) or "readd" (add the bot to the server again).
          */
         ChannelProblemOut: {
             /** Character Id */
             character_id: string | null;
             /** Fix */
-            fix: ("fix" | "remake" | "invite" | "relink") | null;
+            fix: ("fix" | "remake" | "invite" | "relink" | "readd") | null;
+            /** Guild Id */
+            guild_id?: string | null;
             /** Key */
             key: string;
             /** Kind */
             kind: string;
+            /**
+             * Main
+             * @default false
+             */
+            main: boolean;
             /** Name */
             name: string | null;
             /** Note */
             note: string;
+            /** Server */
+            server?: string | null;
             /**
              * Since
              * Format: date-time
@@ -25052,6 +25143,11 @@ export interface components {
             /** Lacks */
             lacks?: string[] | null;
             managed?: components["schemas"]["ManagedOut"] | null;
+            /**
+             * Servers
+             * @default []
+             */
+            servers: components["schemas"]["ServerOut"][];
             /** Suggestions */
             suggestions: {
                 [key: string]: string;
@@ -39439,6 +39535,42 @@ export interface components {
             story: string | null;
             /** Type */
             type: string;
+        };
+        /** ServerInvite */
+        ServerInvite: {
+            /** Guild Id */
+            guild_id?: string | null;
+        };
+        /** ServerOrder */
+        ServerOrder: {
+            /** Order */
+            order: string[];
+        };
+        /**
+         * ServerOut
+         * @description One of the troupe's servers (#1464): the main one first, then its overflow
+         *     servers in order, with how full each is.
+         */
+        ServerOut: {
+            /** Categories */
+            categories: components["schemas"]["CategoryCountOut"][];
+            /** Channels */
+            channels: number | null;
+            /** Guild Id */
+            guild_id: string;
+            /** Lacks */
+            lacks?: string[] | null;
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+            /** Problem */
+            problem?: string | null;
+            /**
+             * Readd
+             * @default false
+             */
+            readd: boolean;
         };
         /**
          * SetChangeIn
@@ -69211,6 +69343,104 @@ export interface operations {
                 "application/json": components["schemas"]["ManagedChange"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_servers_api_troupes__troupe_id__discord_servers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overflow_invite_api_troupes__troupe_id__discord_servers_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServerInvite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invite"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_server_api_troupes__troupe_id__discord_servers__guild_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {

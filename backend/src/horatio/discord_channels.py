@@ -59,6 +59,12 @@ each new one once through the bell, not every day. A check also queues whatever
 Horatio should have changed and didn't (a player whose characters moved when two
 accounts were merged, say), so nothing waits for the next change to come right.
 
+Character channels are always on the troupe's main server, never an overflow one
+(#1464, horatio.discord_servers). Horatio keeps the channels in each of its
+categories in alphabetical order, queueing a category to be sorted after a channel
+is made or renamed; the daily check covers every one of the troupe's servers, says
+when the bot was removed from one, and queues any category dragged out of order.
+
 Everything lives in the troupe's Discord connector settings, under `managed`, and
 is changed only here; the connector's own Save keeps it (DiscordConnector.
 check_settings).
@@ -67,7 +73,6 @@ check_settings).
 import copy
 import re
 import uuid
-from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -76,7 +81,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit
+from horatio import audit, discord_servers
 from horatio.connectors import SendError, discord
 from horatio.models import Character, Troupe, TroupeConnector, User
 from horatio.notifications import notify, staff_for
@@ -84,9 +89,9 @@ from horatio.permissions import TroupeAction
 
 KEY = "managed"
 CATEGORY_NAME = "Horatio · Characters"
-# Discord's limits: channels in one category, and in one server.
-CATEGORY_LIMIT = 50
-SERVER_LIMIT = 500
+# Discord's limits: channels in one category, and in one server (#1464).
+CATEGORY_LIMIT = discord_servers.CATEGORY_LIMIT
+SERVER_LIMIT = discord_servers.SERVER_LIMIT
 # Who may do what in a character's channel: its player reads it back and may
 # answer; the bot posts results there; staff roles read and write.
 PLAYER_ALLOW = (
@@ -302,10 +307,15 @@ def invite(
     character: Character,
     player: User,
     actor: User,
+    overflow: discord_servers.Server | None = None,
+    where: str | None = None,
 ) -> Outcome:
     """Their player isn't on the server: send them an invite through the bell, once
-    a week at most, when the bot may make one."""
-    sent = parts["invited"].get(str(player.id))
+    a week at most, when the bot may make one. To the main server, where the
+    character's results go; or to one of the troupe's `overflow` servers (#1464),
+    saying `where` ("where Agnès Wren's conversation with Bram is", say)."""
+    key = invited_key(player, overflow)
+    sent = parts["invited"].get(key)
     if sent and now() - datetime.fromisoformat(sent) < INVITE_AGAIN:
         return Outcome(
             INVITED,
@@ -326,25 +336,48 @@ def invite(
             "see to invite them to. Invite them yourself.",
         )
     link = discord.create_invite(through)
-    parts["invited"][str(player.id)] = now().isoformat()
+    parts["invited"][key] = now().isoformat()
+    if overflow is None:
+        said = (
+            f"You're invited to {troupe.name}'s Discord server, where {character.name}'s "
+            "results will go."
+        )
+    else:
+        said = f"You're invited to {overflow.name}, another of {troupe.name}'s Discord servers"
+        said += f", {where}." if where else "."
     notify(
         db,
         [player.id],
         "discord.invite",
-        f"You're invited to {troupe.name}'s Discord server, where {character.name}'s "
-        "results will go. The invite works once, for a week.",
+        f"{said} The invite works once, for a week.",
         link,
         troupe_id=troupe.id,
         character_id=character.id,
     )
-    audit.record(
-        db, actor, "connector.discord_invited", troupe_id=troupe.id, character_id=character.id
-    )
+    if overflow is None:
+        audit.record(
+            db, actor, "connector.discord_invited", troupe_id=troupe.id, character_id=character.id
+        )
+    else:
+        audit.record(
+            db,
+            actor,
+            "connector.discord_invited_to",
+            troupe_id=troupe.id,
+            character_id=character.id,
+            server=overflow.name,
+        )
     return Outcome(
         INVITED,
         "Their player isn't on the server yet. Horatio sent them an invite: make the "
         "channel again once they've joined.",
     )
+
+
+def invited_key(player: User, overflow: discord_servers.Server | None) -> str:
+    """Where `invited` keeps when a player was last invited: by their id for the main
+    server, and by their id and the server's for an overflow server."""
+    return str(player.id) if overflow is None else f"{player.id}@{overflow.guild_id}"
 
 
 def invite_channel(access: discord.BotAccess, guild: str) -> str | None:
@@ -400,7 +433,7 @@ def build(
     found = discord.guild_channels(guild)
     staff = [r for r in parts["staff_roles"] if r in access.roles and r != guild]
     category = category_for(parts, found, guild, access, staff)
-    if category is None or len(found) >= SERVER_LIMIT - 1:
+    if category is None:
         return Outcome(FAILED, "The server has as many channels as Discord allows (500).")
     taken = {str(c.get("name", "")) for c in found}
     base = discord.channel_slug(character.name)
@@ -419,6 +452,8 @@ def build(
         },
     )
     channel = str(made["id"])
+    # Discord puts it at the bottom of its category: the worker sorts it (#1464).
+    discord_servers.queue_sort(row, guild, [category])
     channels[str(character.id)] = channel
     parts["made"][str(character.id)] = channel
     parts["given"][str(character.id)] = {"slug": base, "player": member.id, "roles": staff}
@@ -452,14 +487,14 @@ def category_for(
     staff: Sequence[str],
 ) -> str | None:
     """Horatio's category with room for another channel, made when none has.
-    None when the server can take no more."""
-    existing = {str(c["id"]) for c in found if c.get("type") == 4}
+    None when the server can take no more: a new category needs room for itself
+    and the channel."""
+    existing = {str(c["id"]) for c in found if c.get("type") == discord_servers.CATEGORY}
     parts["categories"] = [c for c in parts["categories"] if c in existing]
-    children = Counter(str(c.get("parent_id") or "") for c in found)
-    for category in parts["categories"]:
-        if children[category] < CATEGORY_LIMIT:
-            return category
-    if len(found) >= SERVER_LIMIT - 1:
+    category = discord_servers.category_with_room(found, parts["categories"])
+    if category is not None:
+        return category
+    if discord_servers.free(found) < 2:
         return None
     count = len(parts["categories"])
     made = discord.create_channel(
@@ -696,6 +731,9 @@ DELETED, NAME, ACCESS, BOT, ABSENT, UNLINKED, SERVER = (
     "server",
 )
 FIX, REMAKE, INVITE, RELINK = "fix", "remake", "invite", "relink"
+# A server's own fix (#1464): add the bot to it again, through Discord's add-bot
+# screen, which staff go through themselves.
+READD = "readd"
 # How often Horatio checks its channels unasked.
 CHECK_EVERY = timedelta(days=1)
 # Every channel Horatio made, in the queue of channels to bring into step.
@@ -862,6 +900,10 @@ def apply(
         discord.rename_channel(channel_id, new)
         done.append(f"renamed #{name} to #{new}")
         name = new
+        # Its new name may belong elsewhere in its category (#1464).
+        parent = str(channel.get("parent_id") or "")
+        if parent in parts["categories"]:
+            discord_servers.queue_sort(row, guild, [parent])
 
     if full:
         everyone = rules.get(guild)
@@ -927,11 +969,12 @@ def flag(
     note: str,
     fix: str | None,
     key: str | None = None,
+    server: discord_servers.Server | None = None,
 ) -> bool:
-    """Record a problem with one of Horatio's channels. The first time it's found,
-    the troupe's staff hear of it through the bell; never again while it lasts.
-    Returns whether it is new."""
-    key = key or str(character.id if character else "")
+    """Record a problem with one of Horatio's channels, or with one of the troupe's
+    servers (`server`, #1464). The first time it's found, the troupe's staff hear
+    of it through the bell; never again while it lasts. Returns whether it is new."""
+    key = key or (server.guild_id if server else str(character.id if character else ""))
     problem = f"{key}:{kind}"
     if problem in parts["problems"]:
         parts["problems"][problem].update(note=note, fix=fix)
@@ -943,10 +986,17 @@ def flag(
         "note": note,
         "fix": fix,
         "since": now().isoformat(),
+        **({"guild_id": server.guild_id, "server": server.name} if server else {}),
     }
     troupe = db.get(Troupe, row.troupe_id)
     if troupe is not None:
-        about = f"{character.name}'s Discord channel" if character else "Discord channels"
+        about = (
+            f"{character.name}'s Discord channel"
+            if character
+            else f"The Discord server {server.name}"
+            if server
+            else "Discord channels"
+        )
         notify(
             db,
             staff_for(db, troupe, TroupeAction.MANAGE_CONNECTORS),
@@ -1034,15 +1084,19 @@ def server_of(
     """The bot's place in the troupe's server and its channels, or None when Discord
     won't say: then the troupe waits (when asking again may help) or its staff hear
     why (when it won't)."""
-    guild = str(row.settings.get("guild_id") or "")
+    connected = discord_servers.servers(row.settings)
+    if not connected:
+        parts["sync"] = []
+        return None
+    main = connected[0]
     try:
-        return discord.bot_access(guild), discord.guild_channels(guild)
+        return discord.bot_access(main.guild_id), discord.guild_channels(main.guild_id)
     except SendError as error:
         if error.retry:
             wait = max(SLOW_DOWN, timedelta(seconds=error.retry_after or 0))
             parts["next_at"] = (at + wait).isoformat()
         else:
-            flag(db, row, parts, None, SERVER, error.reason, None, key="server")
+            server_problem(db, row, parts, main, error)
             parts["sync"] = []
             parts["check_asked"] = False
             parts["checked_at"] = at.isoformat()
@@ -1127,21 +1181,76 @@ def sync_due(db: Session, at: datetime | None = None) -> int:
 # --- checking (#856) ---------------------------------------------------------------------
 
 
+def server_problem(
+    db: Session,
+    row: TroupeConnector,
+    parts: dict[str, Any],
+    server: discord_servers.Server,
+    error: SendError,
+) -> str:
+    """Record that Discord won't let Horatio see one of the troupe's servers. A bot
+    removed from it (or that can no longer see it) can be added again. Returns the
+    problem's key."""
+    if error.status in (403, 404):
+        note = "The Horatio bot isn't on this server any more, or can't see it."
+        fix: str | None = READD
+    else:
+        note, fix = error.reason, None
+    flag(db, row, parts, None, SERVER, note, fix, server=server)
+    return f"{server.guild_id}:{SERVER}"
+
+
 def check(db: Session, row: TroupeConnector, at: datetime) -> int:
-    """Check every channel Horatio made in the troupe's server against what it set,
-    record what's wrong (the staff hear of each new problem once), and queue what
-    Horatio should have changed and didn't. Commits nothing. Returns how many
-    problems there are; raises SendError when Discord can't be asked now."""
+    """Check each of the troupe's servers (#1464): that the bot is still on it, and
+    that Horatio's categories there are still in alphabetical order (queueing any
+    that aren't to be sorted). Then, with Horatio making the troupe's character
+    channels, check every channel it made against what it set, and queue what
+    Horatio should have changed and didn't. Record what's wrong (the staff hear of
+    each new problem once). Commits nothing. Returns how many problems there are;
+    raises SendError when Discord can't be asked now."""
     parts = managed(row.settings)
-    guild = str(row.settings.get("guild_id") or "")
-    access = discord.bot_access(guild)
-    found = discord.guild_channels(guild)
+    seen: set[str] = set()
+    main: tuple[discord.BotAccess, list[dict[str, Any]]] | None = None
+    categories = discord_servers.horatio_categories(row.settings)
+    for server in discord_servers.servers(row.settings):
+        try:
+            looked = discord.bot_access(server.guild_id), discord.guild_channels(server.guild_id)
+        except SendError as error:
+            if error.retry:
+                raise
+            seen.add(server_problem(db, row, parts, server, error))
+            continue
+        if server.main:
+            main = looked
+        mixed = discord_servers.out_of_order(looked[1], categories.get(server.guild_id) or [])
+        discord_servers.queue_sort(row, server.guild_id, mixed)
+    if main is not None and parts["on"]:
+        check_channels(db, row, parts, main, seen)
+    elif main is None:
+        # The main server can't be seen: what was found wrong with its channels stays.
+        seen |= {k for k, p in parts["problems"].items() if p.get("kind") != SERVER}
+    parts["problems"] = {k: v for k, v in parts["problems"].items() if k in seen}
+    parts["checked_at"] = at.isoformat()
+    parts["check_asked"] = False
+    save(row, parts)
+    return len(parts["problems"])
+
+
+def check_channels(
+    db: Session,
+    row: TroupeConnector,
+    parts: dict[str, Any],
+    main: tuple[discord.BotAccess, list[dict[str, Any]]],
+    seen: set[str],
+) -> None:
+    """Check every channel Horatio made on the main server against what it set,
+    adding what's wrong to `seen`. Raises SendError."""
+    access, found = main
     by_id = {str(c.get("id")): c for c in found}
     channels = row.settings.get("channels") or {}
     server = access.server_permissions()
     can_fix = bool(server & discord.MANAGE_ROLES and server & discord.MANAGE_CHANNELS)
     names = role_names(access)
-    seen: set[str] = set()
 
     def problem(character: Character, kind: str, note: str, fix: str | None) -> None:
         flag(db, row, parts, character, kind, note, fix)
@@ -1221,11 +1330,6 @@ def check(db: Session, row: TroupeConnector, at: datetime) -> int:
                 f"Its results go to another channel now, not #{name}.",
                 RELINK,
             )
-    parts["problems"] = {k: v for k, v in parts["problems"].items() if k in seen}
-    parts["checked_at"] = at.isoformat()
-    parts["check_asked"] = False
-    save(row, parts)
-    return len(parts["problems"])
 
 
 def check_due(db: Session, at: datetime | None = None) -> int:
@@ -1260,7 +1364,8 @@ def check_due(db: Session, at: datetime | None = None) -> int:
                 wait = max(SLOW_DOWN, timedelta(seconds=error.retry_after or 0))
                 parts["next_at"] = (at + wait).isoformat()
             else:
-                flag(db, row, parts, None, SERVER, error.reason, None, key="server")
+                main = discord_servers.servers(row.settings)[0]
+                flag(db, row, parts, None, SERVER, error.reason, None, server=main)
                 parts["checked_at"] = at.isoformat()
                 parts["check_asked"] = False
             save(row, parts)
@@ -1270,12 +1375,16 @@ def check_due(db: Session, at: datetime | None = None) -> int:
 
 
 def due_check(settings: Mapping[str, Any], at: datetime) -> bool:
+    """Whether the troupe's servers and channels are due a check: at once when staff
+    asked, and once a day while Horatio has channels of its own there to check, or
+    the troupe has overflow servers (#1464)."""
     parts = settings.get(KEY) or {}
-    if not parts.get("on") or not settings.get("guild_id") or waiting(parts, at):
+    if not settings.get("guild_id") or waiting(parts, at):
         return False
-    if parts.get("check_asked"):
+    if parts.get("on") and parts.get("check_asked"):
         return True
-    if not parts.get("made"):
+    ours = (parts.get("on") and parts.get("made")) or discord_servers.horatio_categories(settings)
+    if not ours and not discord_servers.overflow(settings):
         return False
     last = parts.get("checked_at")
     return not last or at - datetime.fromisoformat(last) >= CHECK_EVERY
@@ -1301,7 +1410,7 @@ def keep_in_step_now() -> int:
     if not discord.configured():
         return 0
     with get_sessionmaker()() as db:
-        return sync_due(db) + check_due(db)
+        return sync_due(db) + check_due(db) + discord_servers.sort_due(db)
 
 
 # --- fixing (#856) -----------------------------------------------------------------------

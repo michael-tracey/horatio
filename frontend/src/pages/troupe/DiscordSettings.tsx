@@ -16,6 +16,7 @@ import { manualLink } from "../../manualLink";
 import { BotLacks, FOR_RESULTS, lacking } from "./botPermissions";
 import { DiscordEmoji } from "./DiscordEmoji";
 import { DiscordPostChannels } from "./DiscordPostChannels";
+import { DiscordServers } from "./DiscordServers";
 import { InCharacterChannel } from "./InCharacterChannel";
 import { ManagedCharacterRow, ManagedChannels } from "./ManagedChannels";
 import { UpdateBotPermissions } from "./UpdateBotPermissions";
@@ -180,6 +181,13 @@ export function DiscordSettings({
         lacks={setup.data.lacks}
         canEdit={canEdit}
       />
+      {setup.data.servers && setup.data.servers.length > 0 && (
+        <DiscordServers
+          troupeId={troupeId}
+          servers={setup.data.servers}
+          canEdit={canEdit}
+        />
+      )}
       <DiscordPostChannels troupeId={troupeId} />
       <Notice>
         Each character's channel should be private: visible only to that player,

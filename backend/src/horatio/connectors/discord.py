@@ -478,13 +478,18 @@ def guild_channels(guild_id: str) -> list[dict[str, Any]]:
 
 
 def text_channels(
-    guild_id: str, permissions: bool = False, access: "BotAccess | None" = None
+    guild_id: str,
+    permissions: bool = False,
+    access: "BotAccess | None" = None,
+    found: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[Channel]:
     """The server's text channels, in Discord's order, with whether each is private,
     and with `permissions`, which of the permissions Horatio needs the bot lacks in
-    each (from `access`, when the caller has it already). A failure to check them
-    leaves them unchecked rather than failing."""
-    found = guild_channels(guild_id)
+    each (from `access`, when the caller has it already). From every channel in the
+    server, when the caller has listed them already (`found`). A failure to check
+    them leaves them unchecked rather than failing."""
+    if found is None:
+        found = guild_channels(guild_id)
     categories = {c["id"]: c["name"] for c in found if c.get("type") == 4}
     if permissions and access is None:
         try:
@@ -739,6 +744,13 @@ def remove_permission(channel_id: str, overwrite_id: str) -> None:
             raise
 
 
+def sort_channels(guild_id: str, positions: Sequence[Mapping[str, Any]]) -> None:
+    """Set the positions of some of the server's channels in one call (#1464), each
+    {"id", "position"}, moving none to another category. Needs Manage Channels.
+    Raises SendError."""
+    request("PATCH", f"/guilds/{guild_id}/channels", json=[dict(p) for p in positions])
+
+
 def create_invite(channel_id: str, max_age: int = 7 * 24 * 3600) -> str:
     """A single-use invite to the server, through a channel; returns its link.
     Raises SendError."""
@@ -970,6 +982,11 @@ class DiscordConnector(Connector):
             # What Horatio does with the server's character channels (#855) is
             # changed only through horatio.discord_channels.
             **({"managed": current["managed"]} if current.get("managed") else {}),
+            # The troupe's overflow servers, and Horatio's categories waiting to be
+            # sorted (#1464), are changed only through horatio.api.discord and
+            # horatio.discord_servers.
+            **({"servers": current["servers"]} if current.get("servers") else {}),
+            **({"sorting": current["sorting"]} if current.get("sorting") else {}),
             # And so is what it does with the server's emoji (#870), through
             # horatio.discord_emoji.
             **({"emoji": current["emoji"]} if current.get("emoji") else {}),

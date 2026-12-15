@@ -109,15 +109,31 @@ describe("channels Horatio makes (#855)", () => {
               note: "Its channel was deleted on Discord.",
               fix: "remake",
               since: "2026-11-13T21:00:00Z",
+              main: false,
             },
             {
-              key: "server:server",
+              key: "111:server",
               character_id: null,
               name: null,
               kind: "server",
               note: "Discord refused Horatio's bot token.",
               fix: null,
               since: "2026-11-13T21:05:00Z",
+              guild_id: "111",
+              server: null,
+              main: true,
+            },
+            {
+              key: "222:server",
+              character_id: null,
+              name: null,
+              kind: "server",
+              note: "The Horatio bot isn't on this server any more, or can't see it.",
+              fix: "readd",
+              since: "2026-11-13T21:06:00Z",
+              guild_id: "222",
+              server: "Court of Ash II",
+              main: false,
             },
           ],
         }}
@@ -128,6 +144,8 @@ describe("channels Horatio makes (#855)", () => {
     expect(screen.getByRole("button", { name: "Make it again: Agnes Wren: Its channel was deleted on Discord." })).toBeTruthy();
     expect(screen.getByText("Discord refused Horatio's bot token.")).toBeTruthy();
     expect(screen.queryAllByRole("button", { name: /Discord refused/ })).toHaveLength(0);
+    // A server the bot was removed from (#1464) can have it added again.
+    expect(screen.getByRole("button", { name: "Add the bot again: Court of Ash II: The Horatio bot isn't on this server any more, or can't see it." })).toBeTruthy();
     expect(screen.getByText(/Bringing 2 channels into step/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Check channels" })).toBeTruthy();
     expect(screen.getByText(/Last checked/)).toBeTruthy();

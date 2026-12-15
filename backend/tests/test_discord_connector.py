@@ -84,7 +84,7 @@ class FakeDiscord:
         # Responses to give, in order, before posting normally: (status, body).
         self.next: list[tuple[int, dict[str, Any]]] = []
         self.waits: list[float] = []
-        self.guild = (GUILD, "Court of Ash")
+        self.guild: tuple[str, str] = (GUILD, "Court of Ash")
         # The permissions of the bot's own role: those an invite asked for, and Manage
         # Webhooks, for stories to post as their agencies (#883).
         self.bot_role = discord.PERMISSIONS | discord.FOR_WEBHOOKS

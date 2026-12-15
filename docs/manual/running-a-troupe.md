@@ -1004,11 +1004,25 @@ Discord's screen lists what the bot asks for: every permission Horatio's feature
 | **Manage Channels**, **Manage Roles**, **Read Message History** | Making each character's private channel, if you let Horatio (see [Letting Horatio make the channels](#letting-horatio-make-the-channels)) |
 | **Create Expressions** | Adding the clan and discipline symbols as emoji, if you ask (see [Clan and discipline emoji](#clan-and-discipline-emoji)) |
 
-It never asks for Administrator. Horatio doesn't read what people write there, it never mentions (pings) anyone, and it posts only where you choose. **Disconnect** makes Horatio forget the server and its channels; the bot stays in the server until someone there removes it.
+It never asks for Administrator. Horatio doesn't read what people write there, it never mentions (pings) anyone, and it posts only where you choose. **Disconnect** makes Horatio forget the server and its channels, and the troupe's overflow servers too; the bot stays in each server until someone there removes it.
 
 #### Updating the bot's permissions
 
 A server that added the bot before Horatio asked for all of these, or where someone unticked some, can give them later. When the bot lacks any of them, Connectors names them under Discord, with **Update the bot's permissions**. It takes you through Discord's screen again, for the connected server only: accept, and Discord gives the bot's role what Horatio asks for now. Back on Connectors, everything you chose stays as it was. You can also give a permission by hand, on the bot's role in Discord's Server Settings › Roles.
+
+#### Overflow servers
+
+Discord allows 500 channels in a server, counting categories, and 50 channels in a category. A troupe with many players can outgrow one server, so as well as its **main server** (the one connected first) it can add **overflow servers**. Under Discord on **Setting up › Connectors**, **Servers** lists the main server, then each overflow server in order, with how many channels each has of its 500, and how many each of Horatio's categories holds of its 50.
+
+- **Add an overflow server** takes you through Discord's add-bot screen, as adding the bot did: pick the other server and accept. Back on Connectors, it's listed after the others.
+- **Up** and **Down** put the overflow servers in order. The main server always stays first.
+- **Remove** makes Horatio forget an overflow server and put nothing new there. The bot and every channel on it stay until someone there removes them.
+- Where the bot lacks something on an overflow server to make channels there, the server says so, with **Update the bot's permissions**.
+- A server the bot was removed from says so, with **Add the bot again**.
+
+Results, news, announcements, the In-Character channel and each character's channel always stay on the main server. Only new channels that can go anywhere use overflow servers: Horatio puts one on the first server with room, the main server first, counting every channel really there, including any made by hand or by other bots. Every player joins every server: when Horatio needs a player on a server they aren't on, it sends them an invite through their notifications, as for the main server.
+
+Connecting a different main server keeps the overflow servers, but for the new main server if it was one of them.
 
 #### Making a channel for each character
 
@@ -1030,7 +1044,9 @@ Instead of making each channel by hand, a storyteller can tick **Let Horatio mak
 - the Horatio bot;
 - the server's roles ticked under **Staff roles let into every channel**, such as `@sts`. **Save staff roles** keeps a change to them.
 
-The channel is named after the character (`#agnes-wren`, or `#agnes-wren-2` if that name is taken) and becomes its results channel at once, as one you chose would. Its player gets a notification with a link to it. A category holds 50 channels at most, so Horatio starts **Horatio · Characters 2** when the first is full.
+The channel is named after the character (`#agnes-wren`, or `#agnes-wren-2` if that name is taken) and becomes its results channel at once, as one you chose would. Its player gets a notification with a link to it. A category holds 50 channels at most, so Horatio starts **Horatio · Characters 2** when the first is full. Character channels are always made on the main server.
+
+Horatio keeps the channels in each of its categories in alphabetical order. Discord puts a new channel at the bottom of its category, so shortly after a channel is made or renamed, Horatio puts it in its place, a category at a time: it never moves a channel to another category or server to keep the order. Once a day it also puts back any channel someone dragged out of order by hand. It only sorts the categories it made; anything else on the server stays where you put it.
 
 To make channels, the bot needs more on the server than results do, so the troupe switches this on itself. Adding the bot asks for these; if it lacks any, Horatio says so beside the switch, and you can [update the bot's permissions](#updating-the-bots-permissions):
 
@@ -1061,7 +1077,7 @@ Horatio keeps the channels it made matching the troupe, a few at a time as Disco
 
 Horatio only changes what it set itself. A role or person you let into a channel by hand on Discord stays, and so does a name you changed there, until the character itself is renamed. A retired, inactive or dead character's channel is left as it is.
 
-**Check channels** asks Horatio to look at every channel it made, and it also checks once a day by itself. It lists what it finds, each with a way to put it right where it has one:
+**Check channels** asks Horatio to look at every channel it made, and it also checks once a day by itself. It checks every one of the troupe's servers too: that the bot is still on each. It lists what it finds, each with a way to put it right where it has one:
 
 | What it found | What to do |
 | --- | --- |
@@ -1070,6 +1086,7 @@ Horatio only changes what it set itself. A role or person you let into a channel
 | The Horatio bot can no longer see or post in it | **Fix** lets the bot back in |
 | The player isn't on the server | **Send an invite**, if the bot has Create Invite |
 | The character's results go to another channel now | **Link it again** |
+| The bot was removed from one of the troupe's servers | **Add the bot again**, through Discord's add-bot screen for that server |
 
 The troupe's storytellers hear of each new problem once in their notifications, not every day it lasts. The changes Horatio makes, each check you ask for and each fix are in the troupe's log.
 
