@@ -291,14 +291,16 @@ GROUPS = (
                 "conversations",
                 "Private conversations",
                 "A private conversation on Discord between your character and others being"
-                " ready, approved or refused, your character being taken out of one, or one"
-                " closing because its characters have another.",
+                " ready, approved or refused, your character being taken out of one, one"
+                " closing because its characters have another, or one closing because"
+                " nobody has written in it for a while.",
                 (
                     "conversation.ready",
                     "conversation.approved",
                     "conversation.refused",
                     "conversation.taken_out",
                     "conversation.merged",
+                    "conversation.idle",
                 ),
             ),
         ),

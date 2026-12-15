@@ -99,7 +99,7 @@ export function DiscordServers({ troupeId, servers, canEdit }: { troupeId: strin
               )}
               {!s.main && s.lacks && s.lacks.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-blood-bright">To make channels here, the Horatio bot needs {listed(s.lacks)}.</span>
+                  <span className="text-blood-bright">To make and close conversations here, the Horatio bot needs {listed(s.lacks)}.</span>
                   {canEdit && (
                     <Button
                       type="button"

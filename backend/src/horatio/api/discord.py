@@ -562,7 +562,7 @@ def managed_out(
         on=parts["on"],
         staff_roles=parts["staff_roles"],
         roles=[RoleOut(id=r.id, name=r.name) for r in access.named_roles] if access else [],
-        lacks=discord.missing(server, discord.FOR_MANAGED) if server is not None else None,
+        lacks=discord.missing(server, discord.FOR_CHANNELS) if server is not None else None,
         can_invite=bool(server & discord.CREATE_INSTANT_INVITE) if server is not None else None,
         queued=len(parts["queue"]),
         characters=found,

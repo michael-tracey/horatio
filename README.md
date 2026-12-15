@@ -152,7 +152,9 @@ messages use `HORATIO_PUBLIC_URL` (default `http://localhost:5173`).
 server. To set it up once for the whole site:
 
 1. Create an application at <https://discord.com/developers/applications>.
-2. Under *Bot*, reset and copy the token. No privileged intents are needed.
+2. Under *Bot*, reset and copy the token. Turn on the *Message Content Intent*,
+   which saving a private conversation's history before its channel closes needs
+   (#1466); no other privileged intent is needed.
 3. Under *OAuth2*, copy the client id and secret, and add the redirect
    `{HORATIO_PUBLIC_URL}/api/discord/callback`.
 4. Set `HORATIO_DISCORD_CLIENT_ID`, `HORATIO_DISCORD_CLIENT_SECRET` and

@@ -18506,6 +18506,13 @@
       },
       "ConversationSettingsIn": {
         "properties": {
+          "idle_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 7.0,
+            "title": "Idle Days",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "off",
@@ -18538,6 +18545,13 @@
       },
       "ConversationSettingsOut": {
         "properties": {
+          "idle_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 7.0,
+            "title": "Idle Days",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "off",
@@ -61690,6 +61704,17 @@
             "title": "Can Decide",
             "type": "boolean"
           },
+          "closing_waits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Waits"
+          },
           "conversations": {
             "items": {
               "$ref": "#/components/schemas/ConversationOut"
@@ -61737,6 +61762,7 @@
           "settings",
           "can_decide",
           "unavailable",
+          "closing_waits",
           "waiting",
           "conversations",
           "stopped",
@@ -110428,7 +110454,7 @@
     },
     "/api/troupes/{troupe_id}/conversations/settings": {
       "put": {
-        "description": "Whether players can ask for conversations (off, open, or with approval), and the\nlimits: the troupe's storytellers.",
+        "description": "Whether players can ask for conversations (off, open, or with approval), the\nlimits, and the days without a message before one closes: the troupe's\nstorytellers.",
         "operationId": "change_conversation_settings_api_troupes__troupe_id__conversations_settings_put",
         "parameters": [
           {

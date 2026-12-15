@@ -43,7 +43,13 @@ from horatio.models.characters import (
     XpPlan,
 )
 from horatio.models.conditions import CharacterCondition
-from horatio.models.conversations import Conversation, ConversationMember, ConversationPrompt
+from horatio.models.conversations import (
+    Conversation,
+    ConversationClosing,
+    ConversationExport,
+    ConversationMember,
+    ConversationPrompt,
+)
 from horatio.models.discord_webhooks import DiscordWebhook
 from horatio.models.downtimes import (
     AllowanceAdjustment,
@@ -301,6 +307,8 @@ __all__ = [
     "GameAttendance",
     "GameRequest",
     "Conversation",
+    "ConversationClosing",
+    "ConversationExport",
     "ConversationMember",
     "ConversationPrompt",
     "CycleDriveDoc",

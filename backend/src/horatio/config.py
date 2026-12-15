@@ -78,6 +78,12 @@ class Settings(BaseSettings):
     # button press came from Discord (horatio.api.discord_interactions, #1465). Without
     # it Horatio's questions in conversations have no buttons; nothing else changes.
     discord_public_key: str | None = None
+    # Where closed conversations' histories are kept (horatio.conversation_storage,
+    # #1466): a private Cloud Storage bucket, reached as the server's own Google
+    # account; or, in development and tests, a folder on disk standing in for it.
+    # With neither, no conversation closes: those due wait, and Horatio says why.
+    conversations_bucket: str | None = None
+    conversations_dir: str | None = None
 
     # Google Drive (horatio.google_drive, #1430): one Google OAuth client for the
     # site, through which each troupe's storytellers connect a Google account, and

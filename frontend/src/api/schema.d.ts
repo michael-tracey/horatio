@@ -12425,8 +12425,9 @@ export interface paths {
         get?: never;
         /**
          * Change Conversation Settings
-         * @description Whether players can ask for conversations (off, open, or with approval), and the
-         *     limits: the troupe's storytellers.
+         * @description Whether players can ask for conversations (off, open, or with approval), the
+         *     limits, and the days without a message before one closes: the troupe's
+         *     storytellers.
          */
         put: operations["change_conversation_settings_api_troupes__troupe_id__conversations_settings_put"];
         post?: never;
@@ -24317,6 +24318,11 @@ export interface components {
         /** ConversationSettingsIn */
         ConversationSettingsIn: {
             /**
+             * Idle Days
+             * @default 30
+             */
+            idle_days: number;
+            /**
              * Mode
              * @enum {string}
              */
@@ -24328,6 +24334,11 @@ export interface components {
         };
         /** ConversationSettingsOut */
         ConversationSettingsOut: {
+            /**
+             * Idle Days
+             * @default 30
+             */
+            idle_days: number;
             /**
              * Mode
              * @enum {string}
@@ -41329,6 +41340,8 @@ export interface components {
         StaffConversationsOut: {
             /** Can Decide */
             can_decide: boolean;
+            /** Closing Waits */
+            closing_waits: string | null;
             /** Conversations */
             conversations: components["schemas"]["ConversationOut"][];
             /** Players */

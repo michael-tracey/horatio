@@ -617,7 +617,10 @@ MESSAGES: dict[str, str] = {
     " {conversation}, and it {what}.",
     "conversation.settings": "{actor} set the troupe's private Discord conversations to {mode},"
     " with at most {most_characters} characters in one and {most_open} open for each"
-    " character.",
+    " character{closing_idle}.",
+    "conversation.stays_open_idle": "The private Discord conversation {conversation} stays"
+    " open: someone wrote in it after Horatio said it was idle.",
+    "conversation.kept_open": "{actor} kept the private Discord conversation {conversation} open.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"
@@ -1519,6 +1522,12 @@ def message(
     attempt = data.get("attempt")
     values["on_attempt"] = (
         f" (attempt {attempt})" if isinstance(attempt, int) and attempt > 1 else ""
+    )
+    # A conversation idle for this many days closes (#1466).
+    values["closing_idle"] = (
+        f", closing one nobody writes in for {data['idle_days']} days"
+        if data.get("idle_days")
+        else ""
     )
     # Given at a Play View game: " at game 3".
     values["at_game"] = f" at game {data['game']}" if data.get("game") else ""

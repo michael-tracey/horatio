@@ -617,6 +617,8 @@ Asking through **Contacts** or **Allies** names which of them, and spends one of
 
 Your character's **Conversations** tab lists the ones it is in, each with where it stands: queued, made, waiting for someone to join a server, or closed. Each one's page shows who is in it. Anyone in it can add another character; you can take your own character out. A conversation left with one character closes, and Horatio keeps its history first.
 
+A conversation nobody has written in for a month (or however long the troupe sets) closes: Horatio says so in the channel a week before, and tells you through your notifications. Any message keeps it open. Horatio keeps the history of a conversation before it deletes the channel. Asking for the same characters again reopens it, with a link to its earlier history.
+
 When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
 
 ### Others at this game

@@ -164,11 +164,19 @@ from horatio.config import get_settings
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Run the delivery worker alongside the API (horatio.delivery)."""
+    """Run the delivery worker alongside the API (horatio.delivery), and its slow round
+    apart, for long jobs such as closing conversations."""
     interval = get_settings().delivery_interval
-    worker = asyncio.create_task(delivery.send_forever(interval)) if interval > 0 else None
+    workers = (
+        [
+            asyncio.create_task(delivery.send_forever(interval)),
+            asyncio.create_task(delivery.slow_forever(max(interval, 60))),
+        ]
+        if interval > 0
+        else []
+    )
     yield
-    if worker is not None:
+    for worker in workers:
         worker.cancel()
 
 
