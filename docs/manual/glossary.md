@@ -42,6 +42,10 @@ How players say they're at a game. Staff open check-in for the night, and player
 
 A way out of Horatio that a troupe sets up, such as its Discord server or email, for sending downtime results. Results always arrive in Horatio too.
 
+## Conversation
+
+A private channel on a troupe's Discord between characters of the troupe, that a player asks for (see [Talking privately on Discord](players.md#talking-privately-on-discord)). It is its exact set of characters: asking for the same ones again takes you to theirs. Its characters' players and the troupe's staff are let in.
+
 ## Custodian
 
 The person who looks after the whole site, above every troupe. The custodian appoints lead storytellers, looks after people's accounts and the system, and can do anything in any troupe, once they switch on custodian access (see [Custodian access](custodian.md#custodian-access)). Until then a custodian sees Horatio as their troupe roles make them, as any player does.

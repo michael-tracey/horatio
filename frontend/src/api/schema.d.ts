@@ -2637,6 +2637,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Character Conversations
+         * @description A character's private conversations on Discord, for its player and staff, and
+         *     whether they can ask for another in each of its troupes.
+         */
+        get: operations["character_conversations_api_characters__character_id__conversations_get"];
+        put?: never;
+        /**
+         * Ask Conversation
+         * @description Ask for a private conversation between the character and others: as its player,
+         *     or as staff on its behalf. A set of characters that has one already takes you to
+         *     it; one that was closed is reopened.
+         */
+        post: operations["ask_conversation_api_characters__character_id__conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/conversations/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation Choices
+         * @description Whom the character can talk privately with in the troupe: its other characters,
+         *     as the troupe's pickers offer them, and for staff every one.
+         */
+        get: operations["conversation_choices_api_characters__character_id__conversations_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/creation": {
         parameters: {
             query?: never;
@@ -6277,6 +6325,159 @@ export interface paths {
         post?: never;
         /** Remove Logo */
         delete: operations["remove_logo_api_clan_logos__logo_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Conversation
+         * @description One conversation, for the people in it and the troupe's staff.
+         */
+        get: operations["read_conversation_api_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Conversation */
+        post: operations["approve_conversation_api_conversations__conversation_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/characters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Character
+         * @description Add a character: refused when the new set has a conversation already, which the
+         *     refusal names.
+         */
+        post: operations["add_character_api_conversations__conversation_id__characters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/characters/{character_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take Out Character
+         * @description Take a character out: its player their own, staff any.
+         */
+        delete: operations["take_out_character_api_conversations__conversation_id__characters__character_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Adding Choices
+         * @description Whom the viewer can add to the conversation.
+         */
+        get: operations["adding_choices_api_conversations__conversation_id__choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fix Conversation
+         * @description Put a conversation's channel right, or make one deleted on Discord again: the
+         *     troupe's running staff.
+         */
+        post: operations["fix_conversation_api_conversations__conversation_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Conversation */
+        put: operations["rename_conversation_api_conversations__conversation_id__name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Conversation */
+        post: operations["refuse_conversation_api_conversations__conversation_id__refuse_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -12166,6 +12367,72 @@ export interface paths {
         put: operations["change_connector_api_troupes__troupe_id__connectors__kind__put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Conversations
+         * @description The troupe's private conversations, for its running staff: the requests waiting
+         *     for approval, the rest not closed, the settings and who is stopped from asking.
+         */
+        get: operations["staff_conversations_api_troupes__troupe_id__conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Conversation Settings
+         * @description Whether players can ask for conversations (off, open, or with approval), and the
+         *     limits: the troupe's storytellers.
+         */
+        put: operations["change_conversation_settings_api_troupes__troupe_id__conversations_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/stopped/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop Player
+         * @description Stop one player from asking for conversations, with a reason only staff see.
+         */
+        put: operations["stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put"];
+        post?: never;
+        /**
+         * Allow Player
+         * @description Let a stopped player ask again.
+         */
+        delete: operations["allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -22301,6 +22568,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** CharacterConversationsOut */
+        CharacterConversationsOut: {
+            /** Conversations */
+            conversations: components["schemas"]["ConversationOut"][];
+            /** Troupes */
+            troupes: components["schemas"]["ConversationTroupeOut"][];
+        };
         /**
          * CharacterDocument
          * @description A character, as Export writes it and Import reads it.
@@ -23817,6 +24091,256 @@ export interface components {
             character_id: string;
             /** Dots */
             dots: number;
+        };
+        /** ConversationAdd */
+        ConversationAdd: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Name */
+            name?: string | null;
+        };
+        /** ConversationAsk */
+        ConversationAsk: {
+            /** Name */
+            name?: string | null;
+            /** Others */
+            others: string[];
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+        };
+        /** ConversationAsked */
+        ConversationAsked: {
+            conversation: components["schemas"]["ConversationOut"];
+            /** Existing */
+            existing: boolean;
+        };
+        /** ConversationChoiceOut */
+        ConversationChoiceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+        };
+        /** ConversationFix */
+        ConversationFix: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "fix" | "remake";
+        };
+        /** ConversationMemberOut */
+        ConversationMemberOut: {
+            /** Can Take Out */
+            can_take_out: boolean;
+            /** Character Id */
+            character_id: string | null;
+            /** Kind */
+            kind: string | null;
+            /** Left At */
+            left_at: string | null;
+            /** Left Why */
+            left_why: string | null;
+            /** Name */
+            name: string;
+        };
+        /** ConversationName */
+        ConversationName: {
+            /** Name */
+            name: string;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string;
+            /** Can Add */
+            can_add: boolean;
+            /** Can Decide */
+            can_decide: boolean;
+            /** Can Fix */
+            can_fix: boolean;
+            /** Can Rename */
+            can_rename: boolean;
+            /** Chosen */
+            chosen: boolean;
+            /** Closed At */
+            closed_at: string | null;
+            /** Closing At */
+            closing_at: string | null;
+            /** Closing Reason */
+            closing_reason: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Link */
+            link: string | null;
+            /** Made At */
+            made_at: string | null;
+            /** Members */
+            members: components["schemas"]["ConversationMemberOut"][];
+            /** Merged Into Id */
+            merged_into_id: string | null;
+            /** Needs Name To Add */
+            needs_name_to_add: boolean;
+            /** Note */
+            note: string | null;
+            /** Problems */
+            problems: components["schemas"]["ConversationProblemOut"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "queued" | "made" | "closed";
+            /** Title */
+            title: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Waiting For */
+            waiting_for: components["schemas"]["ConversationWaitingOut"][];
+        };
+        /** ConversationPlayerOut */
+        ConversationPlayerOut: {
+            /** Handle */
+            handle: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ConversationProblemOut */
+        ConversationProblemOut: {
+            /** Fix */
+            fix: string | null;
+            /** Kind */
+            kind: string;
+            /** Note */
+            note: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+        };
+        /** ConversationRefusal */
+        ConversationRefusal: {
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** ConversationSettingsIn */
+        ConversationSettingsIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /** Most Characters */
+            most_characters: number;
+            /** Most Open */
+            most_open: number;
+        };
+        /** ConversationSettingsOut */
+        ConversationSettingsOut: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /** Most Characters */
+            most_characters: number;
+            /** Most Open */
+            most_open: number;
+        };
+        /** ConversationStopIn */
+        ConversationStopIn: {
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** ConversationStoppedOut */
+        ConversationStoppedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Handle */
+            handle: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** ConversationTroupeOut */
+        ConversationTroupeOut: {
+            /** As Player */
+            as_player: boolean;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /** Most Characters */
+            most_characters: number;
+            /** On Behalf */
+            on_behalf: boolean;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Unavailable */
+            unavailable: string | null;
+            /** Why Not */
+            why_not: string | null;
+        };
+        /** ConversationWaitingOut */
+        ConversationWaitingOut: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
         };
         /**
          * Cost
@@ -40744,6 +41268,22 @@ export interface components {
             /** Lead */
             lead: boolean;
         };
+        /** StaffConversationsOut */
+        StaffConversationsOut: {
+            /** Can Decide */
+            can_decide: boolean;
+            /** Conversations */
+            conversations: components["schemas"]["ConversationOut"][];
+            /** Players */
+            players: components["schemas"]["ConversationPlayerOut"][];
+            settings: components["schemas"]["ConversationSettingsOut"];
+            /** Stopped */
+            stopped: components["schemas"]["ConversationStoppedOut"][];
+            /** Unavailable */
+            unavailable: string | null;
+            /** Waiting */
+            waiting: components["schemas"]["ConversationOut"][];
+        };
         /** StaffIn */
         StaffIn: {
             /**
@@ -50532,6 +51072,105 @@ export interface operations {
             };
         };
     };
+    character_conversations_api_characters__character_id__conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterConversationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_conversation_api_characters__character_id__conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationAsked"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversation_choices_api_characters__character_id__conversations_choices_get: {
+        parameters: {
+            query: {
+                troupe_id: string;
+            };
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationChoiceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_creation_api_characters__character_id__creation_get: {
         parameters: {
             query?: never;
@@ -57469,6 +58108,269 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_conversation_api_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_conversation_api_conversations__conversation_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_character_api_conversations__conversation_id__characters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_out_character_api_conversations__conversation_id__characters__character_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adding_choices_api_conversations__conversation_id__choices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationChoiceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_conversation_api_conversations__conversation_id__fix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationFix"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_conversation_api_conversations__conversation_id__name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuse_conversation_api_conversations__conversation_id__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationRefusal"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -68449,6 +69351,134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConnectorOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_conversations_api_troupes__troupe_id__conversations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffConversationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_conversation_settings_api_troupes__troupe_id__conversations_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationStopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

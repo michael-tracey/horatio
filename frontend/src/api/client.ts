@@ -8,6 +8,9 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** What else the refusal said, beside its message: the conversation a change would
+     * duplicate (#1465), say. */
+    readonly detail?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -87,6 +90,7 @@ function detailOf(error: unknown, status: number): string {
   if (error && typeof error === "object" && "detail" in error) {
     const detail = (error as { detail: unknown }).detail;
     if (typeof detail === "string") return detail;
+    if (detail && typeof detail === "object" && "message" in detail && typeof detail.message === "string") return detail.message;
     if (Array.isArray(detail)) {
       return detail
         .map((d) => (d && typeof d === "object" && "msg" in d ? String(d.msg) : String(d)))
@@ -97,11 +101,18 @@ function detailOf(error: unknown, status: number): string {
   return `Something went wrong (${status}).`;
 }
 
+/** A refusal's detail when it says more than a message, as an object. */
+function detailObject(error: unknown): Record<string, unknown> | undefined {
+  if (!error || typeof error !== "object" || !("detail" in error)) return undefined;
+  const detail = (error as { detail: unknown }).detail;
+  return detail && typeof detail === "object" && !Array.isArray(detail) ? (detail as Record<string, unknown>) : undefined;
+}
+
 /** The response's data, or an ApiError. */
 export async function unwrap<T>(
   call: Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<T> {
   const { data, error, response } = await call;
-  if (!response.ok) throw new ApiError(response.status, detailOf(error, response.status));
+  if (!response.ok) throw new ApiError(response.status, detailOf(error, response.status), detailObject(error));
   return data as T;
 }

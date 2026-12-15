@@ -20,6 +20,7 @@ import { DiscordServers } from "./DiscordServers";
 import { InCharacterChannel } from "./InCharacterChannel";
 import { ManagedCharacterRow, ManagedChannels } from "./ManagedChannels";
 import { UpdateBotPermissions } from "./UpdateBotPermissions";
+import { ConversationSettings } from "../conversations/TroupeConversations";
 import { SectionLabel } from "../../components/Headings";
 import { page } from "../../navigate";
 
@@ -231,6 +232,7 @@ export function DiscordSettings({
           without={missing.length}
         />
       )}
+      <ConversationSettings troupeId={troupeId} canEdit={canEdit} />
       <DiscordEmoji troupeId={troupeId} canEdit={canEdit} />
       <InCharacterChannel troupeId={troupeId} canEdit={canEdit} />
       <div>
@@ -311,13 +313,14 @@ export function DiscordSettings({
                   </option>
                 ))}
               </Select>
-              {managed?.on && (
+              {/* A match for a conversation (#1465) shows with Horatio's channels off too. */}
+              {managed && (managed.on || managed.characters[c.id]?.match) && (
                 <ManagedCharacterRow
                   troupeId={troupeId}
                   characterId={c.id}
                   name={c.name}
                   state={managed.characters[c.id]}
-                  hasChannel={!!chosen[c.id]}
+                  hasChannel={!!chosen[c.id] || !managed.on}
                   canEdit={canEdit}
                   onMade={(channel) => choose(c.id, channel)}
                 />

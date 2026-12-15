@@ -23,6 +23,7 @@ const CHECKED: Record<string, number> = {
   "pages/character/ResultsTab.tsx": 1, // marks results seen
   "pages/character/Retainers.tsx": 1, // a menu's options
   "pages/character/TroupesTab.tsx": 1, // isPending first
+  "pages/conversations/TalkPrivately.tsx": 2, // the pickers' `loading`
   "pages/custodian/AuditTab.tsx": 1, // isPending first
   "pages/blog/WritePage.tsx": 1, // the tags' chips, none shown until they're in
   "pages/custodian/BlogTab.tsx": 1, // the tags' chips, none shown until they're in

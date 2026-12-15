@@ -126,7 +126,15 @@ GROUPS: dict[AuditGroup, tuple[str, tuple[str, ...]]] = {
     ),
     AuditGroup.TROUPES: (
         "Troupes",
-        ("troupe.", "troupe_request.", "connector.", "location.", "post.", "agency."),
+        (
+            "troupe.",
+            "troupe_request.",
+            "connector.",
+            "conversation.",
+            "location.",
+            "post.",
+            "agency.",
+        ),
     ),
     AuditGroup.ACCOUNTS: ("Accounts", ("account.",)),
     AuditGroup.BLOG: ("Blog", ("blog.",)),

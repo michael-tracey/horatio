@@ -86,13 +86,17 @@ def servers(settings: Mapping[str, Any]) -> list[Server]:
 
 def horatio_categories(settings: Mapping[str, Any]) -> dict[str, list[str]]:
     """Every category Horatio made, by server, which it keeps in alphabetical order:
-    the character channels' categories (#855), on the main server. Conversation
-    categories (#1465) join them here."""
+    the character channels' categories (#855), on the main server, and the
+    conversations' (#1465, `chat-1`, `chat-2`…) on any."""
     found: dict[str, list[str]] = {}
     main = settings.get("guild_id")
     characters = (settings.get("managed") or {}).get("categories") or []
     if main and characters:
         found[str(main)] = [str(c) for c in characters]
+    talks = (settings.get("conversations") or {}).get("categories") or {}
+    for guild, ids in talks.items():
+        if ids:
+            found[str(guild)] = [*found.get(str(guild), []), *(str(c) for c in ids)]
     return found
 
 

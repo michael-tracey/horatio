@@ -1,0 +1,1748 @@
+"""Conversations: private Discord channels between characters, that players ask for
+(#1465), on the troupe's Discord servers (#1464, horatio.discord_servers).
+
+**Between characters, not players.** A conversation is its exact set of characters,
+of one troupe: one player's two characters get separate ones. NPCs can be in one,
+and those they are assigned to (horatio.npc_assignments) are let in. Its key
+(`Conversation.members_key`) is the troupe and its characters' ids, sorted, and is
+unique: written in the same transaction as the request, before Discord is asked for
+anything, so two requests at the same moment can't both make a channel. Asking for
+a set that has a conversation, or a request still waiting for approval, takes you
+to it; one that was closed is reopened, not made again. Who is in a conversation
+finds it, never its name.
+
+**Names.** With two characters the channel is named for them, in alphabetical order
+whoever asked (#agnes-wren-marcus-vale), and follows their names. With three or more
+its asker chooses the name, which Horatio never changes; the asker and the troupe's
+staff can rename it. A name taken on the server gets -2, -3… The topic always lists
+every character.
+
+**Who sees it.** Everyone else is kept out. Let in: the players of its characters
+still in the troupe, those its NPCs are assigned to, the bot, and the troupe's staff
+roles (`staff_roles`, as with character channels, #855; on an overflow server, the
+roles there with the same names). Each with the permissions a character channel
+gives. A player's Discord account is the one they linked, or a typed username a
+storyteller confirmed (horatio.discord_channels.discord_of); one not on the server
+is invited through the bell (horatio.discord_channels.invite), and let in once
+they've joined.
+
+**Asking.** A troupe's storytellers choose, in its Discord settings, whether players
+can ask (`off`), have one made at once (`open`, the default), or wait for a
+storyteller to approve it (`approval`); and the most characters in one conversation
+and the most open conversations a character can be in. They can stop one player
+from asking, with a reason only staff see. Staff can always ask on behalf of any
+character, whatever the setting.
+
+**Making it.** The delivery worker makes queued conversations, a few each round,
+waiting when Discord asks it to, in Horatio's categories `chat-1`, `chat-2`… on the
+first of the troupe's servers with room (horatio.discord_servers.place_for), each
+kept in alphabetical order. When every server is full the request waits, and the
+troupe's staff hear of it once. Channels people made by hand are never touched.
+
+**Changes later.** Adding or taking out a character changes the set: refused when
+the new set is another conversation's. A conversation left with one character is
+marked to close. A character renamed, moved to another player or to another troupe,
+an NPC assigned or taken back, a player linking their Discord account, and the staff
+roles changing each queue the conversations they touch to be brought into step
+(`changed`), as #856 does for character channels; the daily check covers these
+channels too (horatio.discord_channels.check).
+
+**Closing** (#1466). A conversation marked to close (`mark_closing`: when, and why)
+stays on Discord until #1466 closes it, saving its history first (`closed`). One
+not yet made closes at once. Asking for it again reopens it (`reopen`).
+
+Settings live in the troupe's Discord connector settings, under `conversations`;
+the conversations themselves in `conversations` and `conversation_members`.
+"""
+
+import copy
+import uuid
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from horatio import audit, discord_channels, discord_servers, npc_archive, quick_npcs
+from horatio.connectors import SendError, discord
+from horatio.models import (
+    Character,
+    Conversation,
+    ConversationMember,
+    NpcAssignment,
+    Troupe,
+    TroupeConnector,
+    TroupeMembership,
+    User,
+)
+from horatio.notifications import notify, staff_for
+from horatio.permissions import TroupeAction, may, troupe_role
+
+KEY = "conversations"
+# Whether the troupe's players can ask: not at all, at once, or with a storyteller's
+# approval.
+OFF, OPEN, APPROVAL = "off", "open", "approval"
+MODES = (OFF, OPEN, APPROVAL)
+# The defaults for the most characters in one conversation, and the most open
+# conversations one character can be in, and the highest a troupe can set them.
+MOST_CHARACTERS, MOST_OPEN = 8, 20
+MOST_CHARACTERS_LIMIT, MOST_OPEN_LIMIT = 50, 200
+# Where a conversation stands.
+WAITING, QUEUED, MADE, CLOSED = "waiting", "queued", "made", "closed"
+LIVE = (WAITING, QUEUED, MADE)
+# Why one is marked to close.
+DEPARTED, ARCHIVED, ALONE, DUPLICATE = "departed", "archived", "alone", "duplicate"
+# Why a character left one.
+TAKEN_OUT, FINAL_DEATH, RETIRED = "taken_out", "final_death", "retired"
+# Horatio's categories for conversations: chat-1, chat-2…
+CATEGORY_PREFIX = "chat-"
+# A chosen name: at most as long as a channel's, and at least one letter or digit.
+NAME_LIMIT = 90
+# How many the worker takes from one troupe each round; how long it waits at least
+# when Discord asks it to slow down; when it tries again with every server full (or
+# none connected, or the bot lacking a permission); and how often it looks again
+# for someone it invited, for as long as the invite lasts.
+PER_ROUND = 5
+SLOW_DOWN = timedelta(seconds=60)
+TRY_AGAIN = timedelta(hours=1)
+LOOK_AGAIN = timedelta(minutes=30)
+LOOK_FOR = timedelta(days=7)
+# What staying out of the channel can be, for someone Horatio can't let in yet.
+ABSENT, CONFIRM, NO_DISCORD = "absent", "confirm", "no_discord"
+# What the daily check can find wrong with a conversation's channel, and its fixes.
+DELETED, NAME, ACCESS = "deleted", "name", "access"
+FIX, REMAKE = "fix", "remake"
+TOPIC_LIMIT = 1024
+
+
+def now() -> datetime:
+    """The current time; tests replace this."""
+    return datetime.now(UTC)
+
+
+def conflict(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, message)
+
+
+def unprocessable(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, message)
+
+
+def forbidden(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_403_FORBIDDEN, message)
+
+
+def listed(names: Sequence[str]) -> str:
+    """Names as a sentence lists them: "Agnes, Bram and Cora"."""
+    if len(names) <= 1:
+        return "".join(names)
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+# --- the troupe's settings -----------------------------------------------------------------
+
+
+def settings_of(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """The troupe's conversation settings, with every part present: who can ask
+    (`mode`), the limits, the players stopped from asking (by user id: the reason,
+    who and when), Horatio's categories by server, and whether staff were told that
+    every server is full."""
+    found = copy.deepcopy(dict(settings.get(KEY) or {}))
+    found.setdefault("mode", OPEN)
+    found.setdefault("most_characters", MOST_CHARACTERS)
+    found.setdefault("most_open", MOST_OPEN)
+    found.setdefault("stopped", {})
+    found.setdefault("categories", {})
+    found.setdefault("full_told", False)
+    return found
+
+
+def save(row: TroupeConnector, parts: Mapping[str, Any]) -> None:
+    row.settings = {**row.settings, KEY: dict(parts)}
+
+
+def connector(db: Session, troupe_id: uuid.UUID) -> TroupeConnector | None:
+    return db.scalar(
+        select(TroupeConnector).where(
+            TroupeConnector.troupe_id == troupe_id, TroupeConnector.kind == "discord"
+        )
+    )
+
+
+def settings_for(db: Session, troupe_id: uuid.UUID) -> dict[str, Any]:
+    row = connector(db, troupe_id)
+    return settings_of(row.settings if row is not None else {})
+
+
+def kept_on_disconnect(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """What disconnecting the troupe's server keeps: who can ask, the limits and the
+    players stopped, but not the categories, which were on that server."""
+    parts = settings_of(settings)
+    parts["categories"] = {}
+    parts["full_told"] = False
+    return {KEY: parts} if settings.get(KEY) else {}
+
+
+def categories(settings: Mapping[str, Any]) -> dict[str, list[str]]:
+    """Horatio's conversation categories, by server (horatio.discord_servers)."""
+    found = (settings.get(KEY) or {}).get("categories") or {}
+    return {str(g): [str(c) for c in ids] for g, ids in found.items() if ids}
+
+
+def server_ready(settings: Mapping[str, Any]) -> bool:
+    return bool(settings.get("guild_id")) and discord.configured()
+
+
+def unavailable(db: Session, troupe: Troupe) -> str | None:
+    """Why nobody can ask for a conversation in the troupe from Horatio's pages, or
+    None when they can: Discord set up on this site, the troupe's server connected,
+    and the troupe not having turned them off."""
+    if troupe.archived_at is not None:
+        return f"{troupe.name} is archived."
+    row = connector(db, troupe.id)
+    settings = row.settings if row is not None else {}
+    if not discord.configured():
+        return "Discord isn't set up on this server."
+    if not settings.get("guild_id"):
+        return f"{troupe.name} has no Discord server connected."
+    if settings_of(settings)["mode"] == OFF:
+        return f"{troupe.name}'s storytellers have turned conversations off."
+    return None
+
+
+def stopped_reason(parts: Mapping[str, Any], user: User) -> dict[str, Any] | None:
+    return parts["stopped"].get(str(user.id))
+
+
+# --- who is who ----------------------------------------------------------------------------
+
+
+def running(db: Session, user: User, troupe: Troupe) -> bool:
+    """The troupe's running staff, who ask on behalf of any character, see every
+    conversation, and change any."""
+    return may(user, troupe_role(db, user, troupe), TroupeAction.VIEW_MEMBER_CHARACTERS, troupe)
+
+
+def deciding(db: Session, user: User, troupe: Troupe) -> bool:
+    """Its lead and storytellers, who change the settings, approve and refuse requests,
+    and stop players from asking."""
+    return may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_CONVERSATIONS, troupe)
+
+
+def in_troupe(
+    db: Session, troupe_id: uuid.UUID, character_ids: Iterable[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Of these characters, those in the troupe now."""
+    ids = list(character_ids)
+    if not ids:
+        return set()
+    return set(
+        db.scalars(
+            select(TroupeMembership.character_id).where(
+                TroupeMembership.troupe_id == troupe_id,
+                TroupeMembership.left_at.is_(None),
+                TroupeMembership.character_id.in_(ids),
+            )
+        )
+    )
+
+
+def own_characters(db: Session, user: User, troupe: Troupe) -> list[Character]:
+    """The characters `user` can ask as in the troupe: their own player characters in
+    it, and the NPCs of the troupe assigned to them, not retired, by name."""
+    mine = db.scalars(
+        select(Character)
+        .join(TroupeMembership, TroupeMembership.character_id == Character.id)
+        .where(
+            TroupeMembership.troupe_id == troupe.id,
+            TroupeMembership.left_at.is_(None),
+            Character.status == "active",
+            Character.kind == "pc",
+            Character.player_id == user.id,
+        )
+    )
+    assigned = db.scalars(
+        select(Character)
+        .join(NpcAssignment, NpcAssignment.character_id == Character.id)
+        .where(
+            NpcAssignment.troupe_id == troupe.id,
+            NpcAssignment.user_id == user.id,
+            Character.status == "active",
+        )
+    )
+    found = {c.id: c for c in [*mine, *assigned]}
+    return sorted(found.values(), key=lambda c: (c.name.casefold(), str(c.id)))
+
+
+def choices(db: Session, troupe: Troupe, as_staff: bool) -> list[Character]:
+    """The characters that can be in a conversation, by name, as the troupe's other
+    pickers offer them: none retired, archived, or a Quick NPC still in its scene.
+    For a player, its player characters and the NPCs its Who's Who shows players
+    (horatio.targets.choices), so the list gives none away; for staff, every one."""
+    from horatio import whos_who
+
+    if as_staff:
+        found = db.scalars(
+            select(Character)
+            .join(TroupeMembership, TroupeMembership.character_id == Character.id)
+            .where(
+                TroupeMembership.troupe_id == troupe.id,
+                TroupeMembership.left_at.is_(None),
+                Character.status == "active",
+                quick_npcs.listed(),
+                npc_archive.shown(),
+            )
+            .order_by(Character.name, Character.id)
+        )
+        return list(found)
+    shown = whos_who.members(db, troupe, whos_who.titles_held(db, troupe))
+    return [c for c in shown if c.archived_at is None]
+
+
+def members(
+    db: Session, conversation: Conversation, *, left: bool = False
+) -> list[ConversationMember]:
+    """Who is in a conversation (with `left`, those who left it too), by name."""
+    query = select(ConversationMember).where(ConversationMember.conversation_id == conversation.id)
+    if not left:
+        query = query.where(ConversationMember.left_at.is_(None))
+    return sorted(
+        db.scalars(query),
+        key=lambda m: (m.character_name.casefold(), str(m.character_id)),
+    )
+
+
+def characters_of(db: Session, conversation: Conversation) -> list[Character]:
+    """Its characters now, alphabetical by name."""
+    ids = [m.character_id for m in members(db, conversation) if m.character_id]
+    if not ids:
+        return []
+    found = db.scalars(select(Character).where(Character.id.in_(ids)))
+    return sorted(found, key=lambda c: (c.name.casefold(), str(c.id)))
+
+
+def people(db: Session, conversation: Conversation) -> dict[uuid.UUID, list[Character]]:
+    """The people let into its channel, by user id, each with their characters in it:
+    the players of its player characters still in the troupe, and those its NPCs are
+    assigned to."""
+    found: dict[uuid.UUID, list[Character]] = {}
+    characters = characters_of(db, conversation)
+    still = in_troupe(db, conversation.troupe_id, [c.id for c in characters if c.kind == "pc"])
+    npcs = [c.id for c in characters if c.kind == "npc"]
+    assigned: dict[uuid.UUID, list[uuid.UUID]] = {}
+    if npcs:
+        for character_id, user_id in db.execute(
+            select(NpcAssignment.character_id, NpcAssignment.user_id).where(
+                NpcAssignment.character_id.in_(npcs)
+            )
+        ):
+            assigned.setdefault(character_id, []).append(user_id)
+    for character in characters:
+        if character.kind == "pc":
+            if character.id in still:
+                found.setdefault(character.player_id, []).append(character)
+        else:
+            for user_id in assigned.get(character.id, []):
+                found.setdefault(user_id, []).append(character)
+    return found
+
+
+def players_of(db: Session, conversation: Conversation) -> set[uuid.UUID]:
+    return set(people(db, conversation))
+
+
+def may_see(db: Session, user: User, conversation: Conversation) -> bool:
+    """Its asker, the people let in, and the troupe's running staff."""
+    if conversation.asked_by_id == user.id or user.id in players_of(db, conversation):
+        return True
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    return running(db, user, troupe)
+
+
+def open_count(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """How many conversations not closed nor marked to close each character is in."""
+    if not character_ids:
+        return {}
+    rows = db.execute(
+        select(ConversationMember.character_id, func.count())
+        .join(Conversation, Conversation.id == ConversationMember.conversation_id)
+        .where(
+            ConversationMember.character_id.in_(character_ids),
+            ConversationMember.left_at.is_(None),
+            Conversation.state.in_(LIVE),
+            Conversation.closing_at.is_(None),
+        )
+        .group_by(ConversationMember.character_id)
+    )
+    return {character_id: count for character_id, count in rows if character_id}
+
+
+# --- names -------------------------------------------------------------------------------
+
+
+def key_of(troupe_id: uuid.UUID, character_ids: Iterable[uuid.UUID]) -> str:
+    """A set of characters in a troupe, as the unique key says it."""
+    return f"{troupe_id}:{','.join(sorted(str(c) for c in set(character_ids)))}"
+
+
+def chosen_slug(name: str) -> str:
+    """A chosen name as a channel's: lower case, no accents or punctuation, words
+    joined by hyphens, at most 90 characters (horatio.connectors.discord.channel_slug).
+    Empty when it has no letter or digit."""
+    if not any(c.isalnum() for c in name):
+        return ""
+    return discord.channel_slug(name)
+
+
+def slug_for(conversation: Conversation, characters: Sequence[Character | str]) -> str:
+    """Its channel's name as Horatio wants it: the chosen name, or with none its
+    characters' names in alphabetical order."""
+    if conversation.chosen_name:
+        return conversation.chosen_name
+    names = sorted((c if isinstance(c, str) else c.name for c in characters), key=str.casefold)
+    return discord.channel_slug(" ".join(names))
+
+
+def title_of(db: Session, conversation: Conversation) -> str:
+    """How Horatio's pages name it: its channel, as it is or will be."""
+    if conversation.channel_name:
+        return f"#{conversation.channel_name}"
+    return f"#{slug_for(conversation, [m.character_name for m in members(db, conversation)])}"
+
+
+def topic_for(characters: Sequence[Character | str]) -> str:
+    names = [c if isinstance(c, str) else c.name for c in characters]
+    return f"A private conversation between {listed(names)}, from Horatio."[:TOPIC_LIMIT]
+
+
+def link_of(conversation: Conversation) -> str | None:
+    if conversation.state != MADE or not conversation.channel_id:
+        return None
+    return f"https://discord.com/channels/{conversation.guild_id}/{conversation.channel_id}"
+
+
+def page_of(conversation: Conversation) -> str:
+    return f"/conversations/{conversation.id}"
+
+
+# --- asking --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What asking came to: the conversation, and whether it was there already (made,
+    queued or waiting), so the asker is taken to it."""
+
+    conversation: Conversation
+    existing: bool
+
+
+def check_name(name: str | None) -> str:
+    slug = chosen_slug((name or "").strip())
+    if not slug:
+        raise unprocessable(
+            "A conversation between three or more characters needs a name, with a letter"
+            " or a number in it."
+        )
+    return slug
+
+
+def check_set(
+    db: Session,
+    troupe: Troupe,
+    parts: Mapping[str, Any],
+    characters: Sequence[Character],
+    allowed: Sequence[Character],
+    *,
+    adding: bool = False,
+) -> None:
+    """Refuse a set of characters that can't be a conversation: fewer than two, more
+    than the troupe allows, one that can't be picked, or one in as many open
+    conversations as the troupe allows."""
+    if len({c.id for c in characters}) < 2:
+        raise unprocessable("Pick at least one other character.")
+    if len(characters) > parts["most_characters"]:
+        raise unprocessable(
+            f"{troupe.name} allows at most {parts['most_characters']} characters in one"
+            " conversation."
+        )
+    can = {c.id for c in allowed}
+    outside = [c.name for c in characters if c.id not in can]
+    if outside:
+        raise unprocessable(f"{listed(outside)} can't be in a conversation in {troupe.name}.")
+    if adding:
+        return
+    counts = open_count(db, [c.id for c in characters])
+    full = [c.name for c in characters if counts.get(c.id, 0) >= parts["most_open"]]
+    if full:
+        raise conflict(
+            f"{listed(full)} {'is' if len(full) == 1 else 'are'} in as many open conversations"
+            f" as {troupe.name} allows ({parts['most_open']})."
+        )
+
+
+def ask(
+    db: Session,
+    actor: User,
+    troupe: Troupe,
+    characters: Sequence[Character],
+    name: str | None,
+    asked_as: Character | None,
+) -> Asked:
+    """Ask for a conversation between `characters`: as `asked_as`, one of the actor's
+    own characters among them, or with None as staff on behalf of them. Writes its key
+    before anything else, so a second request for the same set finds this one. Commits
+    nothing; raises HTTPException when it can't be asked for."""
+    as_staff = asked_as is None
+    if as_staff and not running(db, actor, troupe):
+        raise forbidden("Only the troupe's staff ask on behalf of characters.")
+    row = connector(db, troupe.id)
+    parts = settings_of(row.settings if row is not None else {})
+    if troupe.archived_at is not None:
+        raise conflict(f"{troupe.name} is archived.")
+    if not as_staff:
+        assert asked_as is not None
+        if parts["mode"] == OFF:
+            raise conflict(f"{troupe.name}'s storytellers have turned conversations off.")
+        if stopped_reason(parts, actor) is not None:
+            raise forbidden(
+                f"{troupe.name}'s storytellers have turned asking for conversations off for you."
+            )
+        if asked_as.id not in {c.id for c in own_characters(db, actor, troupe)}:
+            raise forbidden("Ask as one of your own characters in the troupe.")
+        if asked_as.id not in {c.id for c in characters}:
+            raise unprocessable(f"{asked_as.name} must be in the conversation.")
+    characters = sorted({c.id: c for c in characters}.values(), key=lambda c: c.name.casefold())
+    allowed = choices(db, troupe, as_staff) + ([asked_as] if asked_as is not None else [])
+    key = key_of(troupe.id, [c.id for c in characters])
+    found = db.scalar(select(Conversation).where(Conversation.members_key == key).with_for_update())
+    if found is not None and found.state in LIVE:
+        return Asked(found, existing=True)
+    check_set(db, troupe, parts, characters, allowed)
+    chosen = check_name(name) if len(characters) > 2 else None
+    wait = parts["mode"] == APPROVAL and not as_staff
+    if found is not None:
+        reopen(db, actor, found, asked_as, wait=wait)
+        return Asked(found, existing=False)
+    conversation = Conversation(
+        troupe_id=troupe.id,
+        members_key=key,
+        state=WAITING if wait else QUEUED,
+        chosen_name=chosen,
+        asked_by_id=actor.id,
+        asked_as_id=asked_as.id if asked_as else None,
+        asked_at=now(),
+        due_at=None if wait else now(),
+        given={},
+        waiting={},
+        problems={},
+    )
+    try:
+        with db.begin_nested():
+            db.add(conversation)
+            db.flush()
+    except IntegrityError:
+        # Someone asked for the same set a moment ago: theirs is the one.
+        found = db.scalar(
+            select(Conversation).where(Conversation.members_key == key).with_for_update()
+        )
+        if found is None:
+            raise
+        return Asked(found, existing=True)
+    for character in characters:
+        db.add(
+            ConversationMember(
+                conversation_id=conversation.id,
+                character_id=character.id,
+                character_name=character.name,
+                added_by_id=actor.id,
+            )
+        )
+    db.flush()
+    audit.record(
+        db,
+        actor,
+        "conversation.asked",
+        troupe_id=troupe.id,
+        character_id=asked_as.id if asked_as else None,
+        names=listed([c.name for c in characters]),
+        how="for approval" if wait else "made at once" if not as_staff else "on their behalf",
+    )
+    if wait:
+        tell_deciders(db, troupe, conversation, actor, characters)
+    return Asked(conversation, existing=False)
+
+
+def tell_deciders(
+    db: Session,
+    troupe: Troupe,
+    conversation: Conversation,
+    actor: User,
+    characters: Sequence[Character],
+) -> None:
+    notify(
+        db,
+        [u for u in staff_for(db, troupe, TroupeAction.MANAGE_CONVERSATIONS) if u != actor.id],
+        "conversation.asked",
+        f"{actor.display_name} asks for a private Discord conversation between"
+        f" {listed([c.name for c in characters])}.",
+        f"/troupes/{troupe.id}/conversations",
+        troupe_id=troupe.id,
+    )
+
+
+def reopen(
+    db: Session, actor: User, conversation: Conversation, asked_as: Character | None, wait: bool
+) -> None:
+    """Reopen a closed conversation for its set of characters, asked for again: it
+    waits for approval, or is made again by the worker, as a new channel (#1466 starts
+    it with a link to the history it kept)."""
+    conversation.state = WAITING if wait else QUEUED
+    conversation.asked_by_id = actor.id
+    conversation.asked_as_id = asked_as.id if asked_as else None
+    conversation.asked_at = now()
+    conversation.decided_by_id = None
+    conversation.decided_at = None
+    conversation.channel_id = None
+    conversation.channel_name = None
+    conversation.category_id = None
+    conversation.given = {}
+    conversation.waiting = {}
+    conversation.problems = {}
+    conversation.note = None
+    conversation.closing_at = None
+    conversation.closing_reason = None
+    conversation.closing_by_id = None
+    conversation.closed_at = None
+    conversation.due_at = None if wait else now()
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    characters = characters_of(db, conversation)
+    audit.record(
+        db,
+        actor,
+        "conversation.reopened",
+        troupe_id=troupe.id,
+        character_id=asked_as.id if asked_as else None,
+        names=listed([c.name for c in characters]),
+    )
+    if wait:
+        tell_deciders(db, troupe, conversation, actor, characters)
+
+
+# --- approving -------------------------------------------------------------------------------
+
+
+def waiting_in(db: Session, troupe: Troupe) -> list[Conversation]:
+    """The requests waiting for the troupe's storytellers, oldest first."""
+    return list(
+        db.scalars(
+            select(Conversation)
+            .where(Conversation.troupe_id == troupe.id, Conversation.state == WAITING)
+            .order_by(Conversation.asked_at, Conversation.id)
+        )
+    )
+
+
+def approve(db: Session, actor: User, conversation: Conversation) -> None:
+    """A storyteller approves a request: the worker makes it, and its asker is told."""
+    if conversation.state != WAITING:
+        raise conflict("This request isn't waiting for approval.")
+    conversation.state = QUEUED
+    conversation.decided_by_id = actor.id
+    conversation.decided_at = now()
+    conversation.due_at = now()
+    names = listed([c.name for c in characters_of(db, conversation)])
+    audit.record(
+        db,
+        actor,
+        "conversation.approved",
+        troupe_id=conversation.troupe_id,
+        character_id=conversation.asked_as_id,
+        names=names,
+    )
+    notify(
+        db,
+        [conversation.asked_by_id],
+        "conversation.approved",
+        f"The storytellers approved your conversation between {names}: Horatio makes"
+        " its Discord channel shortly.",
+        page_of(conversation),
+        troupe_id=conversation.troupe_id,
+        character_id=conversation.asked_as_id,
+    )
+
+
+def refuse(db: Session, actor: User, conversation: Conversation, reason: str) -> None:
+    """A storyteller refuses a request, with an optional reason its asker reads. A
+    request for a conversation never made is gone, so its characters can be asked for
+    again; one asking to reopen a closed conversation leaves it closed."""
+    if conversation.state != WAITING:
+        raise conflict("This request isn't waiting for approval.")
+    names = listed([c.name for c in characters_of(db, conversation)])
+    reason = reason.strip()
+    audit.record(
+        db,
+        actor,
+        "conversation.refused",
+        troupe_id=conversation.troupe_id,
+        character_id=conversation.asked_as_id,
+        names=names,
+        reason=reason or "No reason given.",
+    )
+    notify(
+        db,
+        [conversation.asked_by_id],
+        "conversation.refused",
+        f"The storytellers refused your conversation between {names}."
+        + (f" They said: {reason}" if reason else ""),
+        f"/characters/{conversation.asked_as_id}/conversations"
+        if conversation.asked_as_id
+        else "/characters",
+        troupe_id=conversation.troupe_id,
+        character_id=conversation.asked_as_id,
+    )
+    if conversation.made_at is None:
+        db.delete(conversation)
+    else:
+        conversation.state = CLOSED
+        conversation.closed_at = conversation.closed_at or now()
+        conversation.due_at = None
+    db.flush()
+
+
+# --- stopping a player ---------------------------------------------------------------------
+
+
+def stop(db: Session, actor: User, troupe: Troupe, player: User, reason: str) -> None:
+    """Stop one player from asking for conversations in the troupe, with a reason only
+    staff see. Others can still include their characters, and conversations they're in
+    are untouched."""
+    row = discord_channels.locked(db, troupe.id)
+    if row is None:
+        row = TroupeConnector(troupe_id=troupe.id, kind="discord", settings={})
+        db.add(row)
+    parts = settings_of(row.settings)
+    parts["stopped"][str(player.id)] = {
+        "reason": reason.strip(),
+        "by": str(actor.id),
+        "at": now().isoformat(),
+    }
+    save(row, parts)
+    audit.record(
+        db,
+        actor,
+        "conversation.requests_stopped",
+        troupe_id=troupe.id,
+        player=player.display_name,
+        reason=reason.strip() or "No reason given.",
+    )
+
+
+def allow(db: Session, actor: User, troupe: Troupe, player: User) -> None:
+    """Let a player stopped from asking ask again."""
+    row = discord_channels.locked(db, troupe.id)
+    parts = settings_of(row.settings if row is not None else {})
+    if row is None or str(player.id) not in parts["stopped"]:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That player isn't stopped from asking.")
+    del parts["stopped"][str(player.id)]
+    save(row, parts)
+    audit.record(
+        db, actor, "conversation.requests_allowed", troupe_id=troupe.id, player=player.display_name
+    )
+
+
+def change_settings(
+    db: Session, actor: User, troupe: Troupe, mode: str, most_characters: int, most_open: int
+) -> None:
+    """Change who can ask and the limits. Turned off, existing conversations stay as
+    they are; requests waiting for approval still wait."""
+    if mode not in MODES:
+        raise unprocessable("Choose off, open or needs approval.")
+    row = discord_channels.locked(db, troupe.id)
+    if row is None:
+        row = TroupeConnector(troupe_id=troupe.id, kind="discord", settings={})
+        db.add(row)
+    parts = settings_of(row.settings)
+    changed = (parts["mode"], parts["most_characters"], parts["most_open"]) != (
+        mode,
+        most_characters,
+        most_open,
+    )
+    parts.update(mode=mode, most_characters=most_characters, most_open=most_open)
+    save(row, parts)
+    if changed:
+        audit.record(
+            db,
+            actor,
+            "conversation.settings",
+            troupe_id=troupe.id,
+            mode=MODE_WORDS[mode],
+            most_characters=most_characters,
+            most_open=most_open,
+        )
+
+
+MODE_WORDS = {
+    OFF: "off",
+    OPEN: "made at once",
+    APPROVAL: "needing a storyteller's approval",
+}
+
+
+# --- changing the set ----------------------------------------------------------------------
+
+
+def changing(db: Session, user: User, conversation: Conversation) -> bool:
+    """Who can add characters: the people in it, and the troupe's running staff."""
+    if conversation.state == CLOSED:
+        return False
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    return user.id in players_of(db, conversation) or running(db, user, troupe)
+
+
+def renaming(db: Session, user: User, conversation: Conversation) -> bool:
+    """Who can rename one of three or more: its asker and the troupe's running staff."""
+    if conversation.state == CLOSED or len(members(db, conversation)) < 3:
+        return False
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    return conversation.asked_by_id == user.id or running(db, user, troupe)
+
+
+def taking_out(db: Session, user: User, conversation: Conversation) -> set[uuid.UUID]:
+    """The characters `user` can take out: their own, or as running staff any."""
+    if conversation.state == CLOSED:
+        return set()
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    found = members(db, conversation)
+    if running(db, user, troupe):
+        return {m.character_id for m in found if m.character_id}
+    mine = {c.id for c in people(db, conversation).get(user.id, [])}
+    return {m.character_id for m in found if m.character_id and m.character_id in mine}
+
+
+def other_with(db: Session, conversation: Conversation, key: str) -> Conversation | None:
+    return db.scalar(
+        select(Conversation).where(
+            Conversation.members_key == key, Conversation.id != conversation.id
+        )
+    )
+
+
+def refuse_duplicate(other: Conversation, db: Session) -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        {
+            "message": f"Those characters have a conversation already: {title_of(db, other)}.",
+            "conversation_id": str(other.id),
+        },
+    )
+
+
+def add(
+    db: Session, actor: User, conversation: Conversation, character: Character, name: str | None
+) -> None:
+    """Add a character to a conversation, refused when the new set is another
+    conversation's. A conversation of two that becomes three needs a chosen name.
+    The worker lets its player in."""
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    if not changing(db, actor, conversation):
+        raise forbidden("Only the people in a conversation, and its troupe's staff, add to it.")
+    found = members(db, conversation, left=True)
+    current = [m for m in found if m.left_at is None]
+    if any(m.character_id == character.id for m in current):
+        raise conflict(f"{character.name} is in the conversation already.")
+    parts = settings_for(db, troupe.id)
+    allowed = choices(db, troupe, running(db, actor, troupe))
+    ids = [m.character_id for m in current if m.character_id] + [character.id]
+    if len(ids) > parts["most_characters"]:
+        raise unprocessable(
+            f"{troupe.name} allows at most {parts['most_characters']} characters in one"
+            " conversation."
+        )
+    if character.id not in {c.id for c in allowed}:
+        raise unprocessable(f"{character.name} can't be in a conversation in {troupe.name}.")
+    if open_count(db, [character.id]).get(character.id, 0) >= parts["most_open"]:
+        raise conflict(
+            f"{character.name} is in as many open conversations as {troupe.name} allows"
+            f" ({parts['most_open']})."
+        )
+    key = key_of(troupe.id, ids)
+    other = other_with(db, conversation, key)
+    if other is not None:
+        raise refuse_duplicate(other, db)
+    if len(ids) > 2 and not conversation.chosen_name:
+        conversation.chosen_name = check_name(name)
+    left = next((m for m in found if m.character_id == character.id), None)
+    if left is not None:
+        left.left_at = None
+        left.left_why = None
+        left.character_name = character.name
+        left.added_by_id = actor.id
+    else:
+        db.add(
+            ConversationMember(
+                conversation_id=conversation.id,
+                character_id=character.id,
+                character_name=character.name,
+                added_by_id=actor.id,
+            )
+        )
+    conversation.members_key = key
+    queue(conversation)
+    db.flush()
+    audit.record(
+        db,
+        actor,
+        "conversation.character_added",
+        troupe_id=troupe.id,
+        character_id=character.id,
+        conversation=title_of(db, conversation),
+    )
+
+
+def take_out(
+    db: Session,
+    actor: User | None,
+    conversation: Conversation,
+    character_id: uuid.UUID,
+    why: str = TAKEN_OUT,
+) -> None:
+    """Take a character out of a conversation: its player is let out of the channel,
+    its past messages stay. Refused when the new set is another conversation's; a
+    conversation left with one character is marked to close at once."""
+    member = next((m for m in members(db, conversation) if m.character_id == character_id), None)
+    if member is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That character isn't in it.")
+    rest = [m.character_id for m in members(db, conversation) if m.character_id != character_id]
+    key = key_of(conversation.troupe_id, [c for c in rest if c])
+    if len(rest) >= 2:
+        other = other_with(db, conversation, key)
+        if other is not None:
+            raise refuse_duplicate(other, db)
+    theirs = [
+        u for u, mine in people(db, conversation).items() if character_id in {c.id for c in mine}
+    ]
+    member.left_at = now()
+    member.left_why = why
+    if len(rest) >= 2:
+        conversation.members_key = key
+    queue(conversation)
+    db.flush()
+    title = title_of(db, conversation)
+    audit.record(
+        db,
+        actor,
+        "conversation.character_taken_out",
+        troupe_id=conversation.troupe_id,
+        character_id=character_id,
+        conversation=title,
+    )
+    told = [u for u in theirs if actor is None or u != actor.id]
+    if why == TAKEN_OUT and told:
+        notify(
+            db,
+            told,
+            "conversation.taken_out",
+            f"{actor.display_name if actor else 'Horatio'} took {member.character_name} out of"
+            f" the private conversation {title}.",
+            f"/characters/{character_id}/conversations",
+            troupe_id=conversation.troupe_id,
+            character_id=character_id,
+        )
+    if len(rest) < 2:
+        mark_closing(db, conversation, ALONE, now(), by=actor)
+
+
+def rename(db: Session, actor: User, conversation: Conversation, name: str) -> None:
+    """Rename a conversation of three or more characters: its asker or the troupe's
+    staff. The worker renames its channel."""
+    if not renaming(db, actor, conversation):
+        raise forbidden(
+            "Only its asker and the troupe's staff rename a conversation of three or more."
+        )
+    slug = check_name(name)
+    if slug == conversation.chosen_name:
+        return
+    was = title_of(db, conversation)
+    conversation.chosen_name = slug
+    queue(conversation)
+    audit.record(
+        db,
+        actor,
+        "conversation.renamed",
+        troupe_id=conversation.troupe_id,
+        was=was,
+        name=f"#{slug}",
+    )
+
+
+# --- closing (#1466) -----------------------------------------------------------------------
+
+
+def mark_closing(
+    db: Session,
+    conversation: Conversation,
+    reason: str,
+    at: datetime,
+    by: User | None = None,
+    merged_into: Conversation | None = None,
+) -> None:
+    """Mark a conversation to close at `at`, for `reason`. One not yet made has no
+    channel to keep, and closes at once. One left with one character, or the same set
+    as another, no longer stands for a set of characters. #1466 closes those due,
+    saving their history, and calls `closed`."""
+    if reason in (ALONE, DUPLICATE):
+        conversation.members_key = None
+    conversation.merged_into_id = merged_into.id if merged_into else None
+    if conversation.state in (WAITING, QUEUED):
+        closed(db, conversation)
+        return
+    conversation.closing_at = at
+    conversation.closing_reason = reason
+    conversation.closing_by_id = by.id if by else None
+    audit.record(
+        db,
+        by,
+        "conversation.closing",
+        troupe_id=conversation.troupe_id,
+        conversation=title_of(db, conversation),
+        why=CLOSING_WORDS[reason],
+    )
+
+
+CLOSING_WORDS = {
+    DEPARTED: "a character in it has died or retired",
+    ARCHIVED: "someone in it chose to archive it",
+    ALONE: "it has one character left",
+    DUPLICATE: "its characters have another conversation",
+}
+
+
+def keep_open(db: Session, conversation: Conversation, *reasons: str) -> bool:
+    """Lift the mark to close, if it was for one of `reasons` (any, with none).
+    Returns whether it was lifted."""
+    if conversation.closing_at is None or (reasons and conversation.closing_reason not in reasons):
+        return False
+    conversation.closing_at = None
+    conversation.closing_reason = None
+    conversation.closing_by_id = None
+    return True
+
+
+def closing_due(db: Session, at: datetime | None = None) -> list[Conversation]:
+    """The conversations whose time to close has come, for #1466 to close."""
+    return list(
+        db.scalars(
+            select(Conversation)
+            .where(
+                Conversation.state == MADE,
+                Conversation.closing_at.is_not(None),
+                Conversation.closing_at <= (at or now()),
+            )
+            .order_by(Conversation.closing_at, Conversation.id)
+        )
+    )
+
+
+def closed(db: Session, conversation: Conversation) -> None:
+    """The conversation is closed: its channel is gone (#1466 deletes it once its
+    history is saved), or it never had one. Asking for its set again reopens it."""
+    conversation.state = CLOSED
+    conversation.closed_at = now()
+    conversation.closing_at = None
+    conversation.due_at = None
+    conversation.waiting = {}
+    audit.record(
+        db,
+        None,
+        "conversation.closed",
+        troupe_id=conversation.troupe_id,
+        conversation=title_of(db, conversation),
+    )
+
+
+# --- making it, through the worker ---------------------------------------------------------
+
+
+def queue(conversation: Conversation, at: datetime | None = None) -> None:
+    """Have the worker make it, or bring its channel into step, now."""
+    if conversation.state in (QUEUED, MADE):
+        conversation.due_at = at or now()
+
+
+def changed(db: Session, character: Character) -> int:
+    """Call when a character is renamed, moved to another player or another troupe,
+    or an NPC is assigned or taken back: the conversations it is in are brought into
+    step. Returns how many; commits nothing."""
+    found = list(
+        db.scalars(
+            select(Conversation)
+            .join(ConversationMember, ConversationMember.conversation_id == Conversation.id)
+            .where(
+                ConversationMember.character_id == character.id,
+                ConversationMember.left_at.is_(None),
+                Conversation.state.in_((QUEUED, MADE)),
+            )
+        )
+    )
+    for conversation in found:
+        queue(conversation)
+    for member in db.scalars(
+        select(ConversationMember).where(
+            ConversationMember.character_id == character.id,
+            ConversationMember.left_at.is_(None),
+        )
+    ):
+        member.character_name = character.name
+    return len(found)
+
+
+def player_changed(db: Session, user: User) -> int:
+    """Call when a player links their Discord account, or a storyteller confirms the
+    one their typed username found: the conversations they are waiting on let them in.
+    Returns how many; commits nothing."""
+    count = 0
+    for conversation in db.scalars(
+        select(Conversation).where(
+            Conversation.state == MADE, Conversation.waiting.has_key(str(user.id))
+        )
+    ):
+        queue(conversation)
+        count += 1
+    return count
+
+
+def staff_roles_changed(db: Session, troupe_id: uuid.UUID) -> None:
+    """The troupe's staff roles changed: every channel lets the new ones in and the old
+    ones out."""
+    for conversation in db.scalars(
+        select(Conversation).where(Conversation.troupe_id == troupe_id, Conversation.state == MADE)
+    ):
+        queue(conversation)
+
+
+def work_due(db: Session, at: datetime | None = None) -> int:
+    """Make the queued conversations, and bring those changed into step, `PER_ROUND` a
+    troupe each round, each in its own transaction. Discord asking Horatio to slow down
+    stops that troupe's round and waits. Returns how many were tried."""
+    at = at or now()
+    found = db.execute(
+        select(Conversation.troupe_id, Conversation.id)
+        .where(
+            Conversation.state.in_((QUEUED, MADE)),
+            Conversation.due_at.is_not(None),
+            Conversation.due_at <= at,
+        )
+        .order_by(Conversation.due_at, Conversation.id)
+    ).all()
+    by_troupe: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for troupe_id, conversation_id in found:
+        by_troupe.setdefault(troupe_id, []).append(conversation_id)
+    tried = 0
+    for troupe_id, ids in by_troupe.items():
+        for conversation_id in ids[:PER_ROUND]:
+            row = discord_channels.locked(db, troupe_id)
+            conversation = db.scalar(
+                select(Conversation).where(Conversation.id == conversation_id).with_for_update()
+            )
+            if (
+                conversation is None
+                or conversation.state not in (QUEUED, MADE)
+                or conversation.due_at is None
+                or conversation.due_at > at
+            ):
+                db.commit()
+                continue
+            tried += 1
+            try:
+                work(db, row, conversation, at)
+            except SendError as error:
+                # Discord asked Horatio to wait: the troupe's round stops, and its due
+                # conversations wait as long.
+                db.rollback()
+                wait = max(SLOW_DOWN, timedelta(seconds=error.retry_after or 0))
+                for each in db.scalars(
+                    select(Conversation).where(Conversation.id.in_(ids)).with_for_update()
+                ):
+                    if each.due_at is not None and each.due_at <= at:
+                        each.due_at = at + wait
+                db.commit()
+                break
+            db.commit()
+    return tried
+
+
+def work_due_now() -> int:
+    """`work_due` in a session of its own, for the delivery worker."""
+    from horatio.db import get_sessionmaker
+
+    if not discord.configured():
+        return 0
+    with get_sessionmaker()() as db:
+        return work_due(db)
+
+
+def work(
+    db: Session, row: TroupeConnector | None, conversation: Conversation, at: datetime
+) -> None:
+    """Make a queued conversation's channel, or bring a made one's into step. Records
+    what holds it up. Commits nothing; raises SendError when Discord asks Horatio to
+    wait (nothing is changed then)."""
+    conversation.due_at = None
+    if row is None or not row.settings.get("guild_id"):
+        conversation.note = "Waiting for the troupe's Discord server to be connected."
+        conversation.due_at = at + TRY_AGAIN
+        return
+    try:
+        if conversation.state == QUEUED:
+            build(db, row, conversation, at)
+        else:
+            step(db, row, conversation, at, full=False)
+    except SendError as error:
+        if error.retry:
+            raise
+        conversation.note = f"Horatio couldn't reach its channel: {error.reason}"
+        conversation.due_at = at + TRY_AGAIN
+
+
+@dataclass(frozen=True)
+class Seat:
+    """One person let into a conversation's channel, or waiting to be."""
+
+    user: User
+    characters: tuple[Character, ...]
+    # Their Discord id, when Horatio knows it.
+    discord_id: str | None
+    kind: str
+
+
+def seats(db: Session, conversation: Conversation, managed: dict[str, Any]) -> list[Seat]:
+    found: list[Seat] = []
+    for user_id, characters in people(db, conversation).items():
+        user = db.get(User, user_id)
+        if user is None:
+            continue
+        kind, discord_id = discord_channels.discord_of(managed, user)
+        found.append(Seat(user, tuple(characters), discord_id, kind))
+    return found
+
+
+def server_of(settings: Mapping[str, Any], guild_id: str) -> discord_servers.Server | None:
+    return next((s for s in discord_servers.servers(settings) if s.guild_id == guild_id), None)
+
+
+def staff_roles_on(
+    settings: Mapping[str, Any], managed: Mapping[str, Any], access: discord.BotAccess
+) -> list[str]:
+    """The troupe's staff roles on this server: on the main server, those chosen; on an
+    overflow server, its roles with the same names. Raises SendError."""
+    chosen = [str(r) for r in managed.get("staff_roles") or []]
+    if not chosen:
+        return []
+    guild = access.guild_id
+    if guild == str(settings.get("guild_id")):
+        return [r for r in chosen if r in access.roles and r != guild]
+    main = discord.bot_access(str(settings["guild_id"]))
+    names = {r.name for r in main.named_roles if r.id in chosen}
+    return [r.id for r in access.named_roles if r.name in names]
+
+
+def tell_staff(db: Session, troupe: Troupe, kind: str, text: str) -> None:
+    notify(
+        db,
+        staff_for(db, troupe, TroupeAction.MANAGE_CONVERSATIONS),
+        kind,
+        text,
+        f"/troupes/{troupe.id}/conversations",
+        troupe_id=troupe.id,
+    )
+
+
+def build(db: Session, row: TroupeConnector, conversation: Conversation, at: datetime) -> None:
+    """Make a queued conversation's channel on the first server with room. Raises
+    SendError."""
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    settings = row.settings
+    parts = settings_of(settings)
+    managed = discord_channels.managed(settings)
+    characters = characters_of(db, conversation)
+    if len(characters) < 2:
+        closed(db, conversation)
+        return
+    place = discord_servers.place_for(settings, categories(settings))
+    if place is None:
+        conversation.note = (
+            "Every one of the troupe's Discord servers is full: Horatio makes it once one"
+            " has room, or another server is added."
+        )
+        conversation.due_at = at + TRY_AGAIN
+        if not parts["full_told"]:
+            parts["full_told"] = True
+            save(row, parts)
+            tell_staff(
+                db,
+                troupe,
+                "conversation.full",
+                f"Every one of {troupe.name}'s Discord servers is full, so conversations wait."
+                " Add another server, or make room on one.",
+            )
+        return
+    if parts["full_told"]:
+        parts["full_told"] = False
+    guild = place.guild_id
+    server = server_of(settings, guild)
+    assert server is not None
+    access = discord.bot_access(guild)
+    lacks = discord.missing(access.server_permissions(), discord.FOR_MANAGED)
+    if lacks:
+        conversation.note = (
+            f"The Horatio bot needs {discord.listed(lacks)} on {server.name} to make it."
+        )
+        conversation.due_at = at + TRY_AGAIN
+        return
+    roles = staff_roles_on(settings, managed, access)
+    category = place.category or new_category(parts, place, access, roles)
+    taken = {str(c.get("name", "")) for c in place.channels}
+    slug = slug_for(conversation, characters)
+    name = discord_channels.unique_name(slug, taken)
+    seated, waiting = placed(
+        db, troupe, conversation, seats(db, conversation, managed), managed, access, server
+    )
+    topic = topic_for(characters)
+    rules = discord_channels.overwrites(guild, access.bot_id, roles, None) + [
+        {
+            "id": s.discord_id,
+            "type": discord_channels.MEMBER,
+            "allow": str(discord_channels.PLAYER_ALLOW),
+            "deny": "0",
+        }
+        for s in seated
+    ]
+    made = discord.create_channel(
+        guild,
+        {
+            "name": name,
+            "type": 0,
+            "parent_id": category,
+            "topic": topic,
+            "permission_overwrites": rules,
+        },
+    )
+    channel = str(made["id"])
+    discord_servers.queue_sort(row, guild, [category])
+    discord_channels.save(row, managed)
+    save(row, {**settings_of(row.settings), "categories": parts["categories"], "full_told": False})
+    conversation.state = MADE
+    conversation.guild_id = guild
+    conversation.category_id = category
+    conversation.channel_id = channel
+    conversation.channel_name = name
+    conversation.made_at = at
+    conversation.note = None
+    conversation.given = {
+        "slug": slug,
+        "topic": topic,
+        "people": [s.discord_id for s in seated],
+        "roles": roles,
+    }
+    conversation.waiting = waiting
+    if any(w["status"] == ABSENT for w in waiting.values()):
+        conversation.due_at = at + LOOK_AGAIN
+    audit.record(
+        db,
+        None,
+        "conversation.made",
+        troupe_id=troupe.id,
+        conversation=f"#{name}",
+        server=server.name,
+    )
+    for seat in seated:
+        tell_ready(db, troupe, conversation, seat)
+
+
+def tell_ready(db: Session, troupe: Troupe, conversation: Conversation, seat: Seat) -> None:
+    others = [m.character_name for m in members(db, conversation)]
+    mine = {c.name for c in seat.characters}
+    with_whom = listed([n for n in others if n not in mine]) or listed(others)
+    notify(
+        db,
+        [seat.user.id],
+        "conversation.ready",
+        f"{listed(sorted(mine, key=str.casefold))}'s private conversation with {with_whom} is"
+        f" ready on Discord: #{conversation.channel_name}.",
+        link_of(conversation) or page_of(conversation),
+        troupe_id=troupe.id,
+        character_id=seat.characters[0].id,
+    )
+
+
+def new_category(
+    parts: dict[str, Any],
+    place: discord_servers.Place,
+    access: discord.BotAccess,
+    roles: Sequence[str],
+) -> str:
+    """Make another of Horatio's conversation categories on the server: chat-1, chat-2…,
+    the first name not taken there. Raises SendError."""
+    guild = place.guild_id
+    names = {
+        str(c.get("name", "")).casefold()
+        for c in place.channels
+        if c.get("type") == discord_servers.CATEGORY
+    }
+    n = 1
+    while f"{CATEGORY_PREFIX}{n}" in names:
+        n += 1
+    made = discord.create_channel(
+        guild,
+        {
+            "name": f"{CATEGORY_PREFIX}{n}",
+            "type": discord_servers.CATEGORY,
+            "permission_overwrites": discord_channels.overwrites(guild, access.bot_id, roles, None),
+        },
+    )
+    present = {
+        str(c.get("id")) for c in place.channels if c.get("type") == discord_servers.CATEGORY
+    }
+    mine = [c for c in parts["categories"].get(guild, []) if c in present]
+    parts["categories"][guild] = [*mine, str(made["id"])]
+    return str(made["id"])
+
+
+def placed(
+    db: Session,
+    troupe: Troupe,
+    conversation: Conversation,
+    found: Sequence[Seat],
+    managed: dict[str, Any],
+    access: discord.BotAccess,
+    server: discord_servers.Server,
+) -> tuple[list[Seat], dict[str, Any]]:
+    """Of the people to let in, those on the server, and what the others wait for:
+    an invite (sent through the bell), a storyteller to confirm their typed username,
+    or a Discord account. Raises SendError."""
+    seated: list[Seat] = []
+    waiting: dict[str, Any] = {}
+    before = conversation.waiting or {}
+    for seat in found:
+        key = str(seat.user.id)
+        since = (before.get(key) or {}).get("since") or now().isoformat()
+        if seat.discord_id is None:
+            if seat.kind == "typed" and key not in managed["pending"]:
+                discord_channels.typed_match(
+                    managed, access.guild_id, seat.user, seat.characters[0]
+                )
+            waiting[key] = {
+                "status": CONFIRM if seat.kind == "typed" else NO_DISCORD,
+                "name": seat.user.display_name,
+                "since": since,
+            }
+            continue
+        if discord.find_member(access.guild_id, seat.discord_id) is None:
+            shown = conversation.channel_name or slug_for(
+                conversation, characters_of(db, conversation)
+            )
+            asker = db.get(User, conversation.asked_by_id)
+            assert asker is not None
+            discord_channels.invite(
+                db,
+                managed,
+                access,
+                access.guild_id,
+                troupe,
+                seat.characters[0],
+                seat.user,
+                asker,
+                overflow=None if server.main else server,
+                where=f"where {seat.characters[0].name}'s private conversation #{shown} is",
+            )
+            waiting[key] = {"status": ABSENT, "name": seat.user.display_name, "since": since}
+            continue
+        seated.append(seat)
+    return seated, waiting
+
+
+def step(
+    db: Session, row: TroupeConnector, conversation: Conversation, at: datetime, *, full: bool
+) -> list[str]:
+    """Bring a made conversation's channel into step: its name (one of two characters
+    follows their names; a chosen name changes only when chosen again), its topic, the
+    staff roles and the people let in. Changes only what Horatio set itself, or with
+    `full` everything Horatio sets, as when staff ask it to fix the channel. Returns
+    what changed, in words. Raises SendError."""
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    settings = row.settings
+    managed = discord_channels.managed(settings)
+    guild = str(conversation.guild_id)
+    server = server_of(settings, guild)
+    channel_id = str(conversation.channel_id)
+    if server is None:
+        conversation.note = "Its Discord server is no longer one of the troupe's."
+        return []
+    found = discord.guild_channels(guild)
+    channel = next((c for c in found if str(c.get("id")) == channel_id), None)
+    if channel is None:
+        problem(db, troupe, conversation, DELETED, "Its channel was deleted on Discord.", REMAKE)
+        return []
+    access = discord.bot_access(guild)
+    characters = characters_of(db, conversation)
+    given = dict(conversation.given or {})
+    rules = discord_channels.rules_of(channel)
+    done: list[str] = []
+
+    slug = slug_for(conversation, characters)
+    name = str(channel.get("name", ""))
+    if not discord_channels.fits(name, slug) and (full or slug != given.get("slug")):
+        taken = {str(c.get("name", "")) for c in found if str(c.get("id")) != channel_id}
+        new = discord_channels.unique_name(slug, taken)
+        discord.rename_channel(channel_id, new)
+        done.append(f"renamed #{name} to #{new}")
+        name = new
+        parent = str(channel.get("parent_id") or "")
+        if parent in categories(settings).get(guild, []):
+            discord_servers.queue_sort(row, guild, [parent])
+    conversation.channel_name = name
+    topic = topic_for(characters)
+    if topic != given.get("topic") or (full and channel.get("topic") != topic):
+        discord.edit_channel(channel_id, {"topic": topic})
+        done.append("updated its topic")
+
+    if full:
+        everyone = rules.get(guild)
+        if everyone is None or not int(everyone.get("deny", 0)) & discord.VIEW_CHANNEL:
+            allow = int((everyone or {}).get("allow", 0)) & ~discord.VIEW_CHANNEL
+            deny = int((everyone or {}).get("deny", 0)) | discord.VIEW_CHANNEL
+            discord.set_permission(channel_id, guild, discord_channels.ROLE, allow, deny)
+            done.append("kept everyone else out")
+        if not discord_channels.allows(rules.get(access.bot_id), discord_channels.BOT_ALLOW):
+            discord.set_permission(
+                channel_id, access.bot_id, discord_channels.MEMBER, discord_channels.BOT_ALLOW, 0
+            )
+            done.append("let the Horatio bot in")
+
+    roles = staff_roles_on(settings, managed, access)
+    given_roles = [str(r) for r in given.get("roles") or []]
+    for role in given_roles:
+        if role not in roles and role in rules:
+            discord.remove_permission(channel_id, role)
+            done.append("took a staff role out")
+    for role in roles:
+        if not discord_channels.allows(rules.get(role), discord_channels.STAFF_ALLOW) and (
+            full or role not in given_roles
+        ):
+            discord.set_permission(
+                channel_id, role, discord_channels.ROLE, discord_channels.STAFF_ALLOW, 0
+            )
+            done.append("let a staff role in")
+
+    seated, waiting = placed(
+        db, troupe, conversation, seats(db, conversation, managed), managed, access, server
+    )
+    wanted = {s.discord_id for s in seated if s.discord_id}
+    given_people = {str(p) for p in given.get("people") or []}
+    for person in given_people - wanted:
+        if person in rules:
+            discord.remove_permission(channel_id, person)
+            done.append("took someone out")
+    newly: list[Seat] = []
+    for seat in seated:
+        assert seat.discord_id is not None
+        if not discord_channels.allows(
+            rules.get(seat.discord_id), discord_channels.PLAYER_ALLOW
+        ) and (full or seat.discord_id not in given_people):
+            discord.set_permission(
+                channel_id,
+                seat.discord_id,
+                discord_channels.MEMBER,
+                discord_channels.PLAYER_ALLOW,
+                0,
+            )
+            done.append(f"let {seat.user.display_name} in")
+            if seat.discord_id not in given_people:
+                newly.append(seat)
+    discord_channels.save(row, managed)
+    conversation.given = {"slug": slug, "topic": topic, "people": sorted(wanted), "roles": roles}
+    conversation.waiting = waiting
+    conversation.note = None
+    if full:
+        conversation.problems = {}
+    else:
+        conversation.problems = {
+            k: v for k, v in (conversation.problems or {}).items() if k not in (NAME, ACCESS)
+        }
+    absent_since = [
+        datetime.fromisoformat(w["since"]) for w in waiting.values() if w["status"] == ABSENT
+    ]
+    if absent_since and at - min(absent_since) < LOOK_FOR:
+        conversation.due_at = at + LOOK_AGAIN
+    for seat in newly:
+        tell_ready(db, troupe, conversation, seat)
+    if done:
+        audit.record(
+            db,
+            None,
+            "conversation.kept",
+            troupe_id=troupe.id,
+            conversation=f"#{name}",
+            changes="; ".join(done),
+        )
+    return done
+
+
+# --- the daily check ------------------------------------------------------------------------
+
+
+def problem(
+    db: Session, troupe: Troupe, conversation: Conversation, kind: str, note: str, fix: str | None
+) -> None:
+    """Record what is wrong with a conversation's channel. The troupe's staff hear of
+    it the first time it's found; never again while it lasts."""
+    problems = dict(conversation.problems or {})
+    if kind in problems:
+        problems[kind] = {**problems[kind], "note": note, "fix": fix}
+        conversation.problems = problems
+        return
+    problems[kind] = {"note": note, "fix": fix, "since": now().isoformat()}
+    conversation.problems = problems
+    tell_staff(db, troupe, "conversation.problem", f"{title_of(db, conversation)}: {note}")
+
+
+def check(
+    db: Session,
+    row: TroupeConnector,
+    looked: Mapping[str, tuple[discord.BotAccess, list[dict[str, Any]]]],
+    at: datetime,
+) -> None:
+    """The daily check, for the troupe's conversation channels on the servers Discord
+    listed (`looked`, by server): one deleted, renamed or opened up by hand is recorded
+    for staff, and one Horatio should have changed, or with someone it is waiting for,
+    is queued to be brought into step. Commits nothing."""
+    troupe = db.get_one(Troupe, row.troupe_id)
+    for conversation in db.scalars(
+        select(Conversation).where(
+            Conversation.troupe_id == row.troupe_id, Conversation.state == MADE
+        )
+    ):
+        server = looked.get(str(conversation.guild_id))
+        if server is None:
+            continue
+        access, found = server
+        by_id = {str(c.get("id")): c for c in found}
+        channel = by_id.get(str(conversation.channel_id))
+        seen: set[str] = set()
+        if channel is None:
+            problem(
+                db, troupe, conversation, DELETED, "Its channel was deleted on Discord.", REMAKE
+            )
+            seen.add(DELETED)
+        else:
+            given = conversation.given or {}
+            name = str(channel.get("name", ""))
+            characters = characters_of(db, conversation)
+            if not discord_channels.fits(name, str(given.get("slug") or "")):
+                problem(
+                    db,
+                    troupe,
+                    conversation,
+                    NAME,
+                    f"Its channel #{name} was renamed on Discord.",
+                    FIX,
+                )
+                seen.add(NAME)
+            rules = discord_channels.rules_of(channel)
+            shut: list[str] = []
+            everyone = rules.get(access.guild_id)
+            if everyone is None or not int(everyone.get("deny", 0)) & discord.VIEW_CHANNEL:
+                shut.append("everyone can see it")
+            if not discord_channels.allows(rules.get(access.bot_id), discord_channels.BOT_ALLOW):
+                shut.append("the Horatio bot isn't let in")
+            if any(
+                not discord_channels.allows(rules.get(str(p)), discord_channels.PLAYER_ALLOW)
+                for p in given.get("people") or []
+            ):
+                shut.append("someone in it isn't let in")
+            if shut:
+                problem(
+                    db,
+                    troupe,
+                    conversation,
+                    ACCESS,
+                    f"#{name} was changed on Discord: {'; '.join(shut)}.",
+                    FIX,
+                )
+                seen.add(ACCESS)
+            behind = slug_for(conversation, characters) != given.get("slug") or topic_for(
+                characters
+            ) != given.get("topic")
+            if behind or conversation.waiting:
+                queue(conversation, at)
+        conversation.problems = {
+            k: v for k, v in (conversation.problems or {}).items() if k in seen
+        }
+
+
+FIX_WORDS = {FIX: "put its channel right", REMAKE: "made its channel again"}
+
+
+def fix(db: Session, actor: User, conversation: Conversation, how: str) -> list[str]:
+    """Put a conversation's channel right, as staff ask: `fix` sets everything Horatio
+    sets on it again; `remake` makes a channel deleted on Discord again. Commits
+    nothing. Raises SendError when Discord could not be asked."""
+    if how not in FIX_WORDS:
+        raise unprocessable("Horatio has no such fix.")
+    if conversation.state != MADE:
+        raise conflict("Only a conversation made on Discord can be put right.")
+    row = discord_channels.locked(db, conversation.troupe_id)
+    if row is None or not row.settings.get("guild_id"):
+        raise conflict("Connect a Discord server first.")
+    if how == REMAKE:
+        conversation.state = QUEUED
+        conversation.channel_id = None
+        conversation.channel_name = None
+        conversation.category_id = None
+        conversation.given = {}
+        conversation.problems = {}
+        conversation.due_at = now()
+        done = ["queued its channel to be made again"]
+    else:
+        done = step(db, row, conversation, now(), full=True)
+    audit.record(
+        db,
+        actor,
+        "conversation.fixed",
+        troupe_id=conversation.troupe_id,
+        conversation=title_of(db, conversation),
+        what=FIX_WORDS[how],
+    )
+    return done
+
+
+def counts_by_state(db: Session, troupe_id: uuid.UUID) -> dict[str, int]:
+    return {
+        state: count
+        for state, count in db.execute(
+            select(Conversation.state, func.count())
+            .where(Conversation.troupe_id == troupe_id)
+            .group_by(Conversation.state)
+        )
+    }
+
+
+def of_character(db: Session, character: Character) -> list[Conversation]:
+    """The conversations a character is in, or was asked for as, not closed long ago:
+    the live ones, and the closed ones it is still in, newest first."""
+    in_it = select(ConversationMember.conversation_id).where(
+        ConversationMember.character_id == character.id,
+        ConversationMember.left_at.is_(None),
+    )
+    return list(
+        db.scalars(
+            select(Conversation)
+            .where(Conversation.id.in_(in_it))
+            .order_by(Conversation.asked_at.desc(), Conversation.id)
+        )
+    )

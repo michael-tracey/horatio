@@ -1090,6 +1090,24 @@ Horatio only changes what it set itself. A role or person you let into a channel
 
 The troupe's storytellers hear of each new problem once in their notifications, not every day it lasts. The changes Horatio makes, each check you ask for and each fix are in the troupe's log.
 
+#### Private conversations between characters
+
+Players can ask Horatio for a private channel on the troupe's Discord between their character and others of the troupe (see [Talking privately on Discord](players.md#talking-privately-on-discord)). Under Discord on **Setting up › Connectors**, **Private conversations** sets whether they can, and the troupe's storytellers change it:
+
+- **Yes, made at once** (the default): Horatio makes the channel as soon as it can.
+- **Yes, once a storyteller approves**: the request waits under **Game night › Conversations** (see [Approving conversations](#approving-conversations)).
+- **No**: nobody can ask, and the option is hidden. Conversations already made stay as they are.
+
+**Most characters in one** (8 unless you change it) and **Most open for one character** (20) keep the servers from filling up. Staff can always ask on behalf of any character, from its Play View or its **Conversations** tab, whatever the setting.
+
+A conversation is between characters, not players: one player's two characters each have their own. It is its exact set of characters, so asking for the same ones again takes you to theirs. With two characters the channel is named for them, in alphabetical order (`#agnes-wren-marcus-vale`), and follows their names; with three or more, whoever asks chooses its name, which Horatio never changes, and they or the troupe's staff can rename it later. The channel's topic lists every character.
+
+Everyone else is kept out. Let in are the players of its characters, the people an NPC in it is assigned to, the Horatio bot, and the **Staff roles let into every channel** (on an overflow server, its roles with the same names). Horatio makes the channels in categories named **chat-1**, **chat-2** and so on, 50 to a category, on the first of the troupe's servers with room (see [Overflow servers](#overflow-servers)), and keeps each category in alphabetical order. When every server is full, requests wait, and the storytellers hear of it once. A player who isn't on that server is sent an invite, and is let in once they've joined; one who only typed a Discord username is let in once a storyteller confirms it's them, under **Each character's channel**. Channels people made by hand are never touched.
+
+Horatio keeps the conversations in step as it does character channels: a renamed character renames a two-character channel, a character passed to another player lets the new player in and the old one out, one that leaves the troupe takes its player out, and a change to the staff roles reaches every conversation. The daily check covers them too; what it finds shows on the conversation's page, with **Fix** or **Make it again**.
+
+Making conversations needs the same permissions as making character channels: **Manage Channels** and **Manage Roles**, on every server, and **Create Invite** to invite players.
+
 #### Clan and discipline emoji
 
 Horatio can add the clan, discipline and path symbols the Jyhad card uses to the troupe's server as custom emoji, so players can write `:brujah:` or `:aus_sup:` in their own messages. They're KRCG's symbols, which the custodian fetches (Custodian › Tools); until they have, there's nothing to add. Under Discord on **Setting up › Connectors**, tick **Let Horatio add the clan and discipline symbols to the server as emoji**. The bot then needs **Create Expressions** on the server too, which adding it asks for; Horatio says beside the switch if it's missing, and you can [update the bot's permissions](#updating-the-bots-permissions).
@@ -1575,6 +1593,16 @@ A player asks for **a scene**, **a rules question**, **Contacts**, **Allies** or
 - A Contacts ask has a link to the influence log, to look up an influence action.
 
 A player can withdraw a request while it's open. A Contacts or Allies use comes back if no one had claimed it yet. A request still open when the game ends is **Unanswered**, and stays there to read.
+
+### Approving conversations
+
+**Game night › Conversations**, for the troupe's running staff, lists the private Discord conversations players have asked for (see [Private conversations between characters](#private-conversations-between-characters)):
+
+- **Waiting for approval**, oldest first, where the troupe asks for it. Its storytellers **Approve** one, and Horatio makes it, or **Refuse** it with a reason its player reads. Either way the player is told; the other characters' players hear of it only once it's made. A refused request can be asked for again. The **Waiting on you** box counts them.
+- **Conversations**: every one not closed, with where it stands and its link on Discord.
+- **Players stopped from asking**: a storyteller can stop one player asking for conversations, with a reason only staff see. The player is told the storytellers have turned it off for them. Others can still include their characters, and the conversations they're in stay as they are. **Let them ask again** lifts it. Both are in the troupe's log.
+
+A conversation's own page shows who is in it and who left, where it stands, and what holds it up. Staff can add characters, take any out and rename it. A conversation left with one character is to close: Horatio closes it, keeping its history first.
 
 ### Scenes
 

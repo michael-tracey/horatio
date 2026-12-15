@@ -13,6 +13,7 @@ from sqlalchemy import select, update
 
 from horatio import (
     audit,
+    conversations,
     discord_channels,
     discord_emoji,
     discord_servers,
@@ -415,7 +416,8 @@ def discord_disconnect(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -
     if row is None or not row.settings.get("guild_id"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No Discord server is connected.")
     server = row.settings.get("guild_name") or row.settings["guild_id"]
-    row.settings = {}
+    # Who can ask for private conversations, and who is stopped from it, stay (#1465).
+    row.settings = conversations.kept_on_disconnect(row.settings)
     row.enabled = False
     discord_webhooks.forget(db, troupe.id)
     audit.record(db, user, "connector.discord_disconnected", troupe_id=troupe.id, server=server)
@@ -668,8 +670,10 @@ def change_managed(
             roles=", ".join(f"@{names[r]}" for r in roles) if roles else "none",
         )
     if parts["staff_roles"] != roles:
-        # Every channel Horatio made lets the new roles in and the old ones out (#856).
+        # Every channel Horatio made lets the new roles in and the old ones out (#856),
+        # conversations' too (#1465).
         discord_channels.staff_roles_changed(parts)
+        conversations.staff_roles_changed(db, troupe.id)
     parts["on"] = body.on
     parts["staff_roles"] = roles
     if not body.on:

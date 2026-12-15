@@ -1,0 +1,666 @@
+"""Private Discord conversations between characters (#1465, horatio.conversations):
+asking for one from the Play View or the character page, a character's conversations,
+a conversation's own page, and the staff's side under Game night: the requests
+waiting for approval, every conversation, the troupe's settings and the players
+stopped from asking."""
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from fastapi import HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from horatio import conversations, whos_who
+from horatio.api.routing import APIRouter
+from horatio.auth.deps import CurrentUser, DbSession
+from horatio.connectors import SendError
+from horatio.models import (
+    Character,
+    Conversation,
+    Troupe,
+    TroupeMembership,
+    User,
+)
+from horatio.permissions import visible_character
+
+router = APIRouter(tags=["conversations"])
+
+State = Literal["waiting", "queued", "made", "closed"]
+Mode = Literal["off", "open", "approval"]
+
+
+class ConversationMemberOut(BaseModel):
+    character_id: uuid.UUID | None
+    name: str
+    kind: str | None
+    # When and why it left: taken out, Final Death, or retired. None while it is in it.
+    left_at: datetime | None
+    left_why: str | None
+    # Whether the viewer can take it out.
+    can_take_out: bool
+
+
+class ConversationWaitingOut(BaseModel):
+    # Someone Horatio can't let in yet, and why: not on the server, a storyteller to
+    # confirm their Discord username, or no Discord account Horatio knows.
+    name: str
+    status: str
+
+
+class ConversationProblemOut(BaseModel):
+    kind: str
+    note: str
+    fix: str | None
+    since: datetime
+
+
+class ConversationOut(BaseModel):
+    id: uuid.UUID
+    troupe_id: uuid.UUID
+    troupe_name: str
+    state: State
+    # Its channel's name as it is, or as it will be: "#agnes-wren-marcus-vale".
+    title: str
+    # Whether its asker chose the name (a conversation of three or more).
+    chosen: bool
+    # The channel on Discord, once made.
+    link: str | None
+    # What holds it up, in words.
+    note: str | None
+    waiting_for: list[ConversationWaitingOut]
+    members: list[ConversationMemberOut]
+    asked_by: str
+    asked_at: datetime
+    made_at: datetime | None
+    # Marked to close (#1466 closes it): when, and why.
+    closing_at: datetime | None
+    closing_reason: str | None
+    closed_at: datetime | None
+    # The conversation of the same characters its members were pointed to.
+    merged_into_id: uuid.UUID | None
+    can_add: bool
+    can_rename: bool
+    # Adding a third character to two needs a name chosen.
+    needs_name_to_add: bool
+    # For the troupe's running staff: what the daily check found wrong.
+    problems: list[ConversationProblemOut]
+    can_fix: bool
+    can_decide: bool
+
+
+class ConversationTroupeOut(BaseModel):
+    troupe_id: uuid.UUID
+    troupe_name: str
+    # Why nobody can ask from Horatio's pages there now, or None.
+    unavailable: str | None
+    # Why the viewer can't ask now (turned off for them, say), or None when they can.
+    why_not: str | None
+    mode: Mode
+    most_characters: int
+    # Asking as the character, its player; or on its behalf, as running staff.
+    as_player: bool
+    on_behalf: bool
+
+
+class CharacterConversationsOut(BaseModel):
+    troupes: list[ConversationTroupeOut]
+    conversations: list[ConversationOut]
+
+
+class ConversationChoiceOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: str
+    # The titles it holds in the troupe, for the picker.
+    title: str
+
+
+class ConversationAsk(BaseModel):
+    troupe_id: uuid.UUID
+    # The others, beside the character asked from.
+    others: list[uuid.UUID] = Field(min_length=1, max_length=conversations.MOST_CHARACTERS_LIMIT)
+    # Needed with three or more characters.
+    name: str | None = Field(default=None, max_length=200)
+
+
+class ConversationAsked(BaseModel):
+    conversation: ConversationOut
+    # It was there already, made, queued or waiting: the asker is taken to it.
+    existing: bool
+
+
+class ConversationAdd(BaseModel):
+    character_id: uuid.UUID
+    name: str | None = Field(default=None, max_length=200)
+
+
+class ConversationName(BaseModel):
+    name: str = Field(max_length=200)
+
+
+class ConversationRefusal(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+class ConversationFix(BaseModel):
+    how: Literal["fix", "remake"]
+
+
+class ConversationSettingsIn(BaseModel):
+    mode: Mode
+    most_characters: int = Field(ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
+    most_open: int = Field(ge=1, le=conversations.MOST_OPEN_LIMIT)
+
+
+class ConversationSettingsOut(ConversationSettingsIn):
+    pass
+
+
+class ConversationStoppedOut(BaseModel):
+    user_id: uuid.UUID
+    name: str
+    handle: str
+    reason: str
+    by: str
+    at: datetime
+
+
+class ConversationPlayerOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    handle: str
+
+
+class StaffConversationsOut(BaseModel):
+    settings: ConversationSettingsOut
+    # Whether the viewer changes the settings, approves and stops players.
+    can_decide: bool
+    unavailable: str | None
+    waiting: list[ConversationOut]
+    conversations: list[ConversationOut]
+    stopped: list[ConversationStoppedOut]
+    # The troupe's players, to stop one from asking.
+    players: list[ConversationPlayerOut]
+
+
+class ConversationStopIn(BaseModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+# --- reading -------------------------------------------------------------------------------
+
+
+def conversation_out(db: Session, user: User, conversation: Conversation) -> ConversationOut:
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    staff = conversations.running(db, user, troupe)
+    found = conversations.members(db, conversation, left=True)
+    kinds = {
+        c.id: c.kind
+        for c in db.scalars(
+            select(Character).where(
+                Character.id.in_([m.character_id for m in found if m.character_id])
+            )
+        )
+    }
+    out = conversations.taking_out(db, user, conversation)
+    asker = db.get(User, conversation.asked_by_id)
+    current = [m for m in found if m.left_at is None]
+    return ConversationOut(
+        id=conversation.id,
+        troupe_id=troupe.id,
+        troupe_name=troupe.name,
+        state=conversation.state,  # type: ignore[arg-type]  # one of the four
+        title=conversations.title_of(db, conversation),
+        chosen=conversation.chosen_name is not None,
+        link=conversations.link_of(conversation),
+        note=conversation.note,
+        waiting_for=[
+            ConversationWaitingOut(
+                name=str(w.get("name") or "Someone"), status=str(w.get("status"))
+            )
+            for w in (conversation.waiting or {}).values()
+        ],
+        members=[
+            ConversationMemberOut(
+                character_id=m.character_id,
+                name=m.character_name,
+                kind=kinds.get(m.character_id) if m.character_id else None,
+                left_at=m.left_at,
+                left_why=m.left_why,
+                can_take_out=m.left_at is None and m.character_id in out,
+            )
+            for m in found
+        ],
+        asked_by=asker.display_name if asker else "Someone",
+        asked_at=conversation.asked_at,
+        made_at=conversation.made_at,
+        closing_at=conversation.closing_at,
+        closing_reason=conversation.closing_reason,
+        closed_at=conversation.closed_at,
+        merged_into_id=conversation.merged_into_id,
+        can_add=conversations.changing(db, user, conversation),
+        can_rename=conversations.renaming(db, user, conversation),
+        needs_name_to_add=len(current) == 2 and conversation.chosen_name is None,
+        problems=[
+            ConversationProblemOut(
+                kind=kind,
+                note=str(p.get("note") or ""),
+                fix=p.get("fix"),
+                since=datetime.fromisoformat(p["since"]),
+            )
+            for kind, p in (conversation.problems or {}).items()
+        ]
+        if staff
+        else [],
+        can_fix=staff and conversation.state == conversations.MADE,
+        can_decide=conversation.state == conversations.WAITING
+        and conversations.deciding(db, user, troupe),
+    )
+
+
+def seen_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
+    """The conversation, or 404 when it isn't there or `user` may not see it."""
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None or not conversations.may_see(db, user, conversation):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such conversation.")
+    return conversation
+
+
+def locked_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
+    seen_conversation(db, user, conversation_id)
+    conversation = db.get(
+        Conversation, conversation_id, with_for_update=True, populate_existing=True
+    )
+    assert conversation is not None
+    return conversation
+
+
+def troupes_of(db: Session, character: Character) -> list[Troupe]:
+    """The troupes the character is in now, not archived, by name."""
+    return list(
+        db.scalars(
+            select(Troupe)
+            .join(TroupeMembership, TroupeMembership.troupe_id == Troupe.id)
+            .where(
+                TroupeMembership.character_id == character.id,
+                TroupeMembership.left_at.is_(None),
+                Troupe.archived_at.is_(None),
+            )
+            .order_by(Troupe.name)
+        )
+    )
+
+
+def asking_in(db: Session, user: User, character: Character, troupe: Troupe) -> tuple[bool, bool]:
+    """Whether `user` asks as the character there (its player, or the person an NPC is
+    assigned to), and whether on its behalf (the troupe's running staff)."""
+    as_player = character.id in {c.id for c in conversations.own_characters(db, user, troupe)}
+    return as_player, not as_player and conversations.running(db, user, troupe)
+
+
+def troupe_out(
+    db: Session, user: User, character: Character, troupe: Troupe
+) -> ConversationTroupeOut:
+    parts = conversations.settings_for(db, troupe.id)
+    as_player, on_behalf = asking_in(db, user, character, troupe)
+    why_not: str | None = None
+    if as_player:
+        if character.status != "active":
+            why_not = f"{character.name} is retired."
+        elif conversations.stopped_reason(parts, user) is not None:
+            why_not = (
+                f"{troupe.name}'s storytellers have turned asking for conversations off for you."
+            )
+    elif not on_behalf:
+        why_not = "Only its player, or the troupe's staff, ask for its conversations."
+    return ConversationTroupeOut(
+        troupe_id=troupe.id,
+        troupe_name=troupe.name,
+        unavailable=conversations.unavailable(db, troupe),
+        why_not=why_not,
+        mode=parts["mode"],
+        most_characters=parts["most_characters"],
+        as_player=as_player,
+        on_behalf=on_behalf,
+    )
+
+
+@router.get("/characters/{character_id}/conversations")
+def character_conversations(
+    character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> CharacterConversationsOut:
+    """A character's private conversations on Discord, for its player and staff, and
+    whether they can ask for another in each of its troupes."""
+    character = visible_character(db, user, character_id)
+    troupes = [troupe_out(db, user, character, t) for t in troupes_of(db, character)]
+    found = [
+        c for c in conversations.of_character(db, character) if conversations.may_see(db, user, c)
+    ]
+    return CharacterConversationsOut(
+        troupes=troupes,
+        conversations=[conversation_out(db, user, c) for c in found],
+    )
+
+
+def asking_troupe(db: Session, user: User, character: Character, troupe_id: uuid.UUID) -> Troupe:
+    troupe = next((t for t in troupes_of(db, character) if t.id == troupe_id), None)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{character.name} isn't in that troupe.")
+    as_player, on_behalf = asking_in(db, user, character, troupe)
+    if not as_player and not on_behalf:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only its player, or the troupe's staff, ask for its conversations.",
+        )
+    return troupe
+
+
+def choice_list(db: Session, troupe: Troupe, found: list[Character]) -> list[ConversationChoiceOut]:
+    held = whos_who.titles_held(db, troupe)
+    return [
+        ConversationChoiceOut(
+            id=c.id, name=c.name, kind=c.kind, title=", ".join(sorted(held.get(c.id, [])))
+        )
+        for c in found
+    ]
+
+
+@router.get("/characters/{character_id}/conversations/choices")
+def conversation_choices(
+    character_id: uuid.UUID, troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> list[ConversationChoiceOut]:
+    """Whom the character can talk privately with in the troupe: its other characters,
+    as the troupe's pickers offer them, and for staff every one."""
+    character = visible_character(db, user, character_id)
+    troupe = asking_troupe(db, user, character, troupe_id)
+    as_player, _ = asking_in(db, user, character, troupe)
+    found = conversations.choices(db, troupe, as_staff=not as_player)
+    return choice_list(db, troupe, [c for c in found if c.id != character.id])
+
+
+@router.post("/characters/{character_id}/conversations")
+def ask_conversation(
+    character_id: uuid.UUID, body: ConversationAsk, db: DbSession, user: CurrentUser
+) -> ConversationAsked:
+    """Ask for a private conversation between the character and others: as its player,
+    or as staff on its behalf. A set of characters that has one already takes you to
+    it; one that was closed is reopened."""
+    character = visible_character(db, user, character_id)
+    troupe = asking_troupe(db, user, character, body.troupe_id)
+    as_player, _ = asking_in(db, user, character, troupe)
+    others = list(db.scalars(select(Character).where(Character.id.in_(body.others))))
+    if len(others) != len(set(body.others)):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character.")
+    asked = conversations.ask(
+        db, user, troupe, [character, *others], body.name, character if as_player else None
+    )
+    db.commit()
+    return ConversationAsked(
+        conversation=conversation_out(db, user, asked.conversation), existing=asked.existing
+    )
+
+
+@router.get("/conversations/{conversation_id}")
+def read_conversation(
+    conversation_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """One conversation, for the people in it and the troupe's staff."""
+    return conversation_out(db, user, seen_conversation(db, user, conversation_id))
+
+
+@router.get("/conversations/{conversation_id}/choices")
+def adding_choices(
+    conversation_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> list[ConversationChoiceOut]:
+    """Whom the viewer can add to the conversation."""
+    conversation = seen_conversation(db, user, conversation_id)
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    if not conversations.changing(db, user, conversation):
+        return []
+    inside = {m.character_id for m in conversations.members(db, conversation)}
+    found = conversations.choices(db, troupe, conversations.running(db, user, troupe))
+    return choice_list(db, troupe, [c for c in found if c.id not in inside])
+
+
+# --- changing one ----------------------------------------------------------------------------
+
+
+@router.post("/conversations/{conversation_id}/characters")
+def add_character(
+    conversation_id: uuid.UUID, body: ConversationAdd, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """Add a character: refused when the new set has a conversation already, which the
+    refusal names."""
+    conversation = locked_conversation(db, user, conversation_id)
+    character = db.get(Character, body.character_id)
+    if character is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such character.")
+    conversations.add(db, user, conversation, character, body.name)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+@router.delete("/conversations/{conversation_id}/characters/{character_id}")
+def take_out_character(
+    conversation_id: uuid.UUID, character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """Take a character out: its player their own, staff any."""
+    conversation = locked_conversation(db, user, conversation_id)
+    if character_id not in conversations.taking_out(db, user, conversation):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only its player, or the troupe's staff, take a character out.",
+        )
+    conversations.take_out(db, user, conversation, character_id)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+@router.put("/conversations/{conversation_id}/name")
+def rename_conversation(
+    conversation_id: uuid.UUID, body: ConversationName, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    conversation = locked_conversation(db, user, conversation_id)
+    conversations.rename(db, user, conversation, body.name)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+def deciding_on(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
+    conversation = locked_conversation(db, user, conversation_id)
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    if not conversations.deciding(db, user, troupe):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the troupe's storytellers approve conversations."
+        )
+    return conversation
+
+
+@router.post("/conversations/{conversation_id}/approve")
+def approve_conversation(
+    conversation_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    conversation = deciding_on(db, user, conversation_id)
+    conversations.approve(db, user, conversation)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+@router.post("/conversations/{conversation_id}/refuse", status_code=status.HTTP_204_NO_CONTENT)
+def refuse_conversation(
+    conversation_id: uuid.UUID, body: ConversationRefusal, db: DbSession, user: CurrentUser
+) -> None:
+    conversation = deciding_on(db, user, conversation_id)
+    conversations.refuse(db, user, conversation, body.reason)
+    db.commit()
+
+
+@router.post("/conversations/{conversation_id}/fix")
+def fix_conversation(
+    conversation_id: uuid.UUID, body: ConversationFix, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """Put a conversation's channel right, or make one deleted on Discord again: the
+    troupe's running staff."""
+    conversation = locked_conversation(db, user, conversation_id)
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    if not conversations.running(db, user, troupe):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the troupe's staff fix its channels.")
+    try:
+        conversations.fix(db, user, conversation, body.how)
+    except SendError as failure:
+        db.rollback()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, failure.reason) from None
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+# --- the staff's side --------------------------------------------------------------------------
+
+
+def staff_of(db: Session, user: User, troupe_id: uuid.UUID, *, deciding: bool = False) -> Troupe:
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    allowed = (
+        conversations.deciding(db, user, troupe)
+        if deciding
+        else conversations.running(db, user, troupe)
+    )
+    if not allowed:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the troupe's storytellers do that."
+            if deciding
+            else "Only the troupe's staff see its conversations.",
+        )
+    return troupe
+
+
+def players_in(db: Session, troupe: Troupe) -> list[User]:
+    """The players of the troupe's player characters now, by name."""
+    return list(
+        db.scalars(
+            select(User)
+            .where(
+                User.id.in_(
+                    select(Character.player_id)
+                    .join(TroupeMembership, TroupeMembership.character_id == Character.id)
+                    .where(
+                        TroupeMembership.troupe_id == troupe.id,
+                        TroupeMembership.left_at.is_(None),
+                        Character.kind == "pc",
+                    )
+                )
+            )
+            .order_by(User.display_name, User.id)
+        )
+    )
+
+
+@router.get("/troupes/{troupe_id}/conversations")
+def staff_conversations(
+    troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> StaffConversationsOut:
+    """The troupe's private conversations, for its running staff: the requests waiting
+    for approval, the rest not closed, the settings and who is stopped from asking."""
+    troupe = staff_of(db, user, troupe_id)
+    parts = conversations.settings_for(db, troupe.id)
+    live = list(
+        db.scalars(
+            select(Conversation)
+            .where(
+                Conversation.troupe_id == troupe.id,
+                Conversation.state.in_((conversations.QUEUED, conversations.MADE)),
+            )
+            .order_by(Conversation.asked_at.desc(), Conversation.id)
+        )
+    )
+    people = {
+        u.id: u
+        for u in db.scalars(
+            select(User).where(
+                User.id.in_(
+                    [uuid.UUID(k) for k in parts["stopped"]]
+                    + [uuid.UUID(s["by"]) for s in parts["stopped"].values() if s.get("by")]
+                )
+            )
+        )
+    }
+    stopped = [
+        ConversationStoppedOut(
+            user_id=uuid.UUID(key),
+            name=people[uuid.UUID(key)].display_name,
+            handle=people[uuid.UUID(key)].handle,
+            reason=str(s.get("reason") or ""),
+            by=people[uuid.UUID(s["by"])].display_name if s.get("by") else "Someone",
+            at=datetime.fromisoformat(s["at"]),
+        )
+        for key, s in parts["stopped"].items()
+        if uuid.UUID(key) in people
+    ]
+    return StaffConversationsOut(
+        settings=ConversationSettingsOut(
+            mode=parts["mode"],
+            most_characters=parts["most_characters"],
+            most_open=parts["most_open"],
+        ),
+        can_decide=conversations.deciding(db, user, troupe),
+        unavailable=conversations.unavailable(db, troupe),
+        waiting=[conversation_out(db, user, c) for c in conversations.waiting_in(db, troupe)],
+        conversations=[conversation_out(db, user, c) for c in live],
+        stopped=sorted(stopped, key=lambda s: s.name.casefold()),
+        players=[
+            ConversationPlayerOut(id=p.id, name=p.display_name, handle=p.handle)
+            for p in players_in(db, troupe)
+        ],
+    )
+
+
+@router.put("/troupes/{troupe_id}/conversations/settings", status_code=status.HTTP_204_NO_CONTENT)
+def change_conversation_settings(
+    troupe_id: uuid.UUID, body: ConversationSettingsIn, db: DbSession, user: CurrentUser
+) -> None:
+    """Whether players can ask for conversations (off, open, or with approval), and the
+    limits: the troupe's storytellers."""
+    troupe = staff_of(db, user, troupe_id, deciding=True)
+    conversations.change_settings(db, user, troupe, body.mode, body.most_characters, body.most_open)
+    db.commit()
+
+
+@router.put(
+    "/troupes/{troupe_id}/conversations/stopped/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def stop_player(
+    troupe_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: ConversationStopIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> None:
+    """Stop one player from asking for conversations, with a reason only staff see."""
+    troupe = staff_of(db, user, troupe_id, deciding=True)
+    player = db.get(User, user_id)
+    if player is None or player not in players_in(db, troupe):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such player in this troupe.")
+    conversations.stop(db, user, troupe, player, body.reason)
+    db.commit()
+
+
+@router.delete(
+    "/troupes/{troupe_id}/conversations/stopped/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def allow_player(
+    troupe_id: uuid.UUID, user_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> None:
+    """Let a stopped player ask again."""
+    troupe = staff_of(db, user, troupe_id, deciding=True)
+    player = db.get(User, user_id)
+    if player is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such player.")
+    conversations.allow(db, user, troupe, player)
+    db.commit()

@@ -313,7 +313,8 @@ def invite(
     """Their player isn't on the server: send them an invite through the bell, once
     a week at most, when the bot may make one. To the main server, where the
     character's results go; or to one of the troupe's `overflow` servers (#1464),
-    saying `where` ("where Agnès Wren's conversation with Bram is", say)."""
+    saying `where` ("where Agnès Wren's conversation with Bram is", say), which the
+    main server's invite can say too."""
     key = invited_key(player, overflow)
     sent = parts["invited"].get(key)
     if sent and now() - datetime.fromisoformat(sent) < INVITE_AGAIN:
@@ -338,9 +339,8 @@ def invite(
     link = discord.create_invite(through)
     parts["invited"][key] = now().isoformat()
     if overflow is None:
-        said = (
-            f"You're invited to {troupe.name}'s Discord server, where {character.name}'s "
-            "results will go."
+        said = f"You're invited to {troupe.name}'s Discord server, " + (
+            f"{where}." if where else f"where {character.name}'s results will go."
         )
     else:
         said = f"You're invited to {overflow.name}, another of {troupe.name}'s Discord servers"
@@ -556,6 +556,18 @@ def confirm(
         character_id=character.id,
         username=match["username"],
     )
+    # The conversations waiting for them let them in (#1465).
+    from horatio import conversations
+
+    player = db.get(User, character.player_id) if character.player_id else None
+    if player is not None:
+        conversations.player_changed(db, player)
+    if not parts["on"]:
+        # Matched for a conversation's sake: Horatio makes none of the troupe's
+        # character channels.
+        set_state(parts, character.id, Outcome(READY, "Confirmed."))
+        save(row, parts)
+        return Outcome(READY, "Confirmed: Horatio lets them into their conversations shortly.")
     key = str(character.id)
     made = parts["made"].get(key)
     if made and (row.settings.get("channels") or {}).get(key) == made:
@@ -714,6 +726,10 @@ def linked(db: Session, user: User) -> int:
                 )
         save(row, parts)
         touched += 1
+    # The conversations waiting to let them in (#1465).
+    from horatio import conversations
+
+    conversations.player_changed(db, user)
     return touched
 
 
@@ -774,6 +790,10 @@ def changed(db: Session, character: Character) -> int:
         queue_sync(parts, key)
         save(row, parts)
         queued += 1
+    # And its private conversations (#1465).
+    from horatio import conversations
+
+    conversations.changed(db, character)
     return queued
 
 
@@ -1203,15 +1223,19 @@ def server_problem(
 def check(db: Session, row: TroupeConnector, at: datetime) -> int:
     """Check each of the troupe's servers (#1464): that the bot is still on it, and
     that Horatio's categories there are still in alphabetical order (queueing any
-    that aren't to be sorted). Then, with Horatio making the troupe's character
+    that aren't to be sorted), and its conversations' channels there (#1465,
+    horatio.conversations.check). Then, with Horatio making the troupe's character
     channels, check every channel it made against what it set, and queue what
     Horatio should have changed and didn't. Record what's wrong (the staff hear of
     each new problem once). Commits nothing. Returns how many problems there are;
     raises SendError when Discord can't be asked now."""
+    from horatio import conversations
+
     parts = managed(row.settings)
     seen: set[str] = set()
     main: tuple[discord.BotAccess, list[dict[str, Any]]] | None = None
     categories = discord_servers.horatio_categories(row.settings)
+    every: dict[str, tuple[discord.BotAccess, list[dict[str, Any]]]] = {}
     for server in discord_servers.servers(row.settings):
         try:
             looked = discord.bot_access(server.guild_id), discord.guild_channels(server.guild_id)
@@ -1220,10 +1244,13 @@ def check(db: Session, row: TroupeConnector, at: datetime) -> int:
                 raise
             seen.add(server_problem(db, row, parts, server, error))
             continue
+        every[server.guild_id] = looked
         if server.main:
             main = looked
         mixed = discord_servers.out_of_order(looked[1], categories.get(server.guild_id) or [])
         discord_servers.queue_sort(row, server.guild_id, mixed)
+    # The conversations' channels (#1465), on every server listed.
+    conversations.check(db, row, every, at)
     if main is not None and parts["on"]:
         check_channels(db, row, parts, main, seen)
     elif main is None:

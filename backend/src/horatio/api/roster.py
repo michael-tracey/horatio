@@ -594,6 +594,34 @@ MESSAGES: dict[str, str] = {
     " server.",
     "connector.discord_emoji_removed": "{actor} had Horatio remove {names} from the troupe's"
     " Discord server.",
+    # Private conversations between characters on Discord (#1465).
+    "conversation.asked": "{actor} asked for a private Discord conversation between {names},"
+    " {how}.",
+    "conversation.reopened": "{actor} asked again for the private Discord conversation between"
+    " {names}, which reopens it.",
+    "conversation.approved": "{actor} approved the private Discord conversation between {names}.",
+    "conversation.refused": "{actor} refused the private Discord conversation between"
+    " {names}{because}.",
+    "conversation.made": "Horatio made the private Discord conversation {conversation} on"
+    " {server}.",
+    "conversation.kept": "Horatio kept the private Discord conversation {conversation} in step:"
+    " it {changes}.",
+    "conversation.character_added": "{actor} added {character} to the private Discord"
+    " conversation {conversation}.",
+    "conversation.character_taken_out": "{actor} took {character} out of the private Discord"
+    " conversation {conversation}.",
+    "conversation.renamed": "{actor} renamed the private Discord conversation {was} to {name}.",
+    "conversation.closing": "The private Discord conversation {conversation} is to close: {why}.",
+    "conversation.closed": "The private Discord conversation {conversation} closed.",
+    "conversation.fixed": "{actor} asked Horatio to fix the private Discord conversation"
+    " {conversation}, and it {what}.",
+    "conversation.settings": "{actor} set the troupe's private Discord conversations to {mode},"
+    " with at most {most_characters} characters in one and {most_open} open for each"
+    " character.",
+    "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
+    " conversations{because}.",
+    "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"
+    " again.",
     "delivery.retried": "{actor} retried {character}'s {channel} delivery.",
     "delivery.marked_sent": "{actor} marked {character}'s {channel} delivery as sent by hand.",
     "delivery.cancelled": "{character}'s {what} was cancelled, not sent to its own Discord"

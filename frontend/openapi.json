@@ -13791,6 +13791,30 @@
         "title": "CharacterChoice",
         "type": "object"
       },
+      "CharacterConversationsOut": {
+        "properties": {
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "troupes": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationTroupeOut"
+            },
+            "title": "Troupes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "troupes",
+          "conversations"
+        ],
+        "title": "CharacterConversationsOut",
+        "type": "object"
+      },
       "CharacterDocument": {
         "additionalProperties": false,
         "description": "A character, as Export writes it and Import reads it.",
@@ -17913,6 +17937,682 @@
           "dots"
         ],
         "title": "ContributionIn",
+        "type": "object"
+      },
+      "ConversationAdd": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "character_id"
+        ],
+        "title": "ConversationAdd",
+        "type": "object"
+      },
+      "ConversationAsk": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "others": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Others",
+            "type": "array"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "troupe_id",
+          "others"
+        ],
+        "title": "ConversationAsk",
+        "type": "object"
+      },
+      "ConversationAsked": {
+        "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationOut"
+          },
+          "existing": {
+            "title": "Existing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversation",
+          "existing"
+        ],
+        "title": "ConversationAsked",
+        "type": "object"
+      },
+      "ConversationChoiceOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "title"
+        ],
+        "title": "ConversationChoiceOut",
+        "type": "object"
+      },
+      "ConversationFix": {
+        "properties": {
+          "how": {
+            "enum": [
+              "fix",
+              "remake"
+            ],
+            "title": "How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "how"
+        ],
+        "title": "ConversationFix",
+        "type": "object"
+      },
+      "ConversationMemberOut": {
+        "properties": {
+          "can_take_out": {
+            "title": "Can Take Out",
+            "type": "boolean"
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "left_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left At"
+          },
+          "left_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Why"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "kind",
+          "left_at",
+          "left_why",
+          "can_take_out"
+        ],
+        "title": "ConversationMemberOut",
+        "type": "object"
+      },
+      "ConversationName": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ConversationName",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "title": "Asked By",
+            "type": "string"
+          },
+          "can_add": {
+            "title": "Can Add",
+            "type": "boolean"
+          },
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_fix": {
+            "title": "Can Fix",
+            "type": "boolean"
+          },
+          "can_rename": {
+            "title": "Can Rename",
+            "type": "boolean"
+          },
+          "chosen": {
+            "title": "Chosen",
+            "type": "boolean"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closing_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing At"
+          },
+          "closing_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Reason"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationMemberOut"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "merged_into_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged Into Id"
+          },
+          "needs_name_to_add": {
+            "title": "Needs Name To Add",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationProblemOut"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "queued",
+              "made",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "waiting_for": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationWaitingOut"
+            },
+            "title": "Waiting For",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "state",
+          "title",
+          "chosen",
+          "link",
+          "note",
+          "waiting_for",
+          "members",
+          "asked_by",
+          "asked_at",
+          "made_at",
+          "closing_at",
+          "closing_reason",
+          "closed_at",
+          "merged_into_id",
+          "can_add",
+          "can_rename",
+          "needs_name_to_add",
+          "problems",
+          "can_fix",
+          "can_decide"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
+      "ConversationPlayerOut": {
+        "properties": {
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "handle"
+        ],
+        "title": "ConversationPlayerOut",
+        "type": "object"
+      },
+      "ConversationProblemOut": {
+        "properties": {
+          "fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fix"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "note",
+          "fix",
+          "since"
+        ],
+        "title": "ConversationProblemOut",
+        "type": "object"
+      },
+      "ConversationRefusal": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "ConversationRefusal",
+        "type": "object"
+      },
+      "ConversationSettingsIn": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_characters": {
+            "maximum": 50.0,
+            "minimum": 2.0,
+            "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_open": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Most Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "most_characters",
+          "most_open"
+        ],
+        "title": "ConversationSettingsIn",
+        "type": "object"
+      },
+      "ConversationSettingsOut": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_characters": {
+            "maximum": 50.0,
+            "minimum": 2.0,
+            "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_open": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Most Open",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "most_characters",
+          "most_open"
+        ],
+        "title": "ConversationSettingsOut",
+        "type": "object"
+      },
+      "ConversationStopIn": {
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "ConversationStopIn",
+        "type": "object"
+      },
+      "ConversationStoppedOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "handle",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "ConversationStoppedOut",
+        "type": "object"
+      },
+      "ConversationTroupeOut": {
+        "properties": {
+          "as_player": {
+            "title": "As Player",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_characters": {
+            "title": "Most Characters",
+            "type": "integer"
+          },
+          "on_behalf": {
+            "title": "On Behalf",
+            "type": "boolean"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "troupe_id",
+          "troupe_name",
+          "unavailable",
+          "why_not",
+          "mode",
+          "most_characters",
+          "as_player",
+          "on_behalf"
+        ],
+        "title": "ConversationTroupeOut",
+        "type": "object"
+      },
+      "ConversationWaitingOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ConversationWaitingOut",
         "type": "object"
       },
       "Cost": {
@@ -60893,6 +61593,67 @@
         "title": "StaffChoiceOut",
         "type": "object"
       },
+      "StaffConversationsOut": {
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationPlayerOut"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ConversationSettingsOut"
+          },
+          "stopped": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationStoppedOut"
+            },
+            "title": "Stopped",
+            "type": "array"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "can_decide",
+          "unavailable",
+          "waiting",
+          "conversations",
+          "stopped",
+          "players"
+        ],
+        "title": "StaffConversationsOut",
+        "type": "object"
+      },
       "StaffIn": {
         "properties": {
           "user_id": {
@@ -80764,6 +81525,160 @@
         ]
       }
     },
+    "/api/characters/{character_id}/conversations": {
+      "get": {
+        "description": "A character's private conversations on Discord, for its player and staff, and\nwhether they can ask for another in each of its troupes.",
+        "operationId": "character_conversations_api_characters__character_id__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterConversationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Character Conversations",
+        "tags": [
+          "conversations"
+        ]
+      },
+      "post": {
+        "description": "Ask for a private conversation between the character and others: as its player,\nor as staff on its behalf. A set of characters that has one already takes you to\nit; one that was closed is reopened.",
+        "operationId": "ask_conversation_api_characters__character_id__conversations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/conversations/choices": {
+      "get": {
+        "description": "Whom the character can talk privately with in the troupe: its other characters,\nas the troupe's pickers offer them, and for staff every one.",
+        "operationId": "conversation_choices_api_characters__character_id__conversations_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationChoiceOut"
+                  },
+                  "title": "Response Conversation Choices Api Characters  Character Id  Conversations Choices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation Choices",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/characters/{character_id}/creation": {
       "get": {
         "operationId": "read_creation_api_characters__character_id__creation_get",
@@ -91740,6 +92655,402 @@
         "summary": "Remove Logo",
         "tags": [
           "clan logos"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}": {
+      "get": {
+        "description": "One conversation, for the people in it and the troupe's staff.",
+        "operationId": "read_conversation_api_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/approve": {
+      "post": {
+        "operationId": "approve_conversation_api_conversations__conversation_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/characters": {
+      "post": {
+        "description": "Add a character: refused when the new set has a conversation already, which the\nrefusal names.",
+        "operationId": "add_character_api_conversations__conversation_id__characters_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Character",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/characters/{character_id}": {
+      "delete": {
+        "description": "Take a character out: its player their own, staff any.",
+        "operationId": "take_out_character_api_conversations__conversation_id__characters__character_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take Out Character",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/choices": {
+      "get": {
+        "description": "Whom the viewer can add to the conversation.",
+        "operationId": "adding_choices_api_conversations__conversation_id__choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationChoiceOut"
+                  },
+                  "title": "Response Adding Choices Api Conversations  Conversation Id  Choices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Adding Choices",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/fix": {
+      "post": {
+        "description": "Put a conversation's channel right, or make one deleted on Discord again: the\ntroupe's running staff.",
+        "operationId": "fix_conversation_api_conversations__conversation_id__fix_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationFix"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fix Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/name": {
+      "put": {
+        "operationId": "rename_conversation_api_conversations__conversation_id__name_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/refuse": {
+      "post": {
+        "operationId": "refuse_conversation_api_conversations__conversation_id__refuse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationRefusal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refuse Conversation",
+        "tags": [
+          "conversations"
         ]
       }
     },
@@ -108913,6 +110224,199 @@
         "summary": "Change Connector",
         "tags": [
           "connectors"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations": {
+      "get": {
+        "description": "The troupe's private conversations, for its running staff: the requests waiting\nfor approval, the rest not closed, the settings and who is stopped from asking.",
+        "operationId": "staff_conversations_api_troupes__troupe_id__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffConversationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Conversations",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/settings": {
+      "put": {
+        "description": "Whether players can ask for conversations (off, open, or with approval), and the\nlimits: the troupe's storytellers.",
+        "operationId": "change_conversation_settings_api_troupes__troupe_id__conversations_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Conversation Settings",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/stopped/{user_id}": {
+      "delete": {
+        "description": "Let a stopped player ask again.",
+        "operationId": "allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allow Player",
+        "tags": [
+          "conversations"
+        ]
+      },
+      "put": {
+        "description": "Stop one player from asking for conversations, with a reason only staff see.",
+        "operationId": "stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationStopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Player",
+        "tags": [
+          "conversations"
         ]
       }
     },

@@ -290,7 +290,23 @@ def _linkable(w: World) -> Any:
     return w.get(f"/cycles/{cycle['id']}/aimed/linkable")
 
 
+def _talking_with(w: World) -> Any:
+    """Whom staff can add to a private conversation (#1465): one between Agnes and
+    Beatrice, asked for on their behalf."""
+    asked = ok(
+        w.troupe.storyteller.client.post(
+            f"/characters/{w.agnes}/conversations",
+            json={"troupe_id": w.troupe.id, "others": [w.beatrice]},
+        )
+    )
+    return w.get(f"/conversations/{asked['conversation']['id']}/choices")
+
+
 PICKERS: dict[str, Ask] = {
+    "/characters/{character_id}/conversations/choices": lambda w: w.get(
+        f"/characters/{w.agnes}/conversations/choices", troupe_id=w.troupe.id
+    ),
+    "/conversations/{conversation_id}/choices": _talking_with,
     "/characters/{character_id}/domitor/choices": lambda w: w.get(
         f"/characters/{w.ghoul}/domitor/choices"
     ),

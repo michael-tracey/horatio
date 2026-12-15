@@ -189,6 +189,10 @@ def assign(db: Session, actor: User, npc: Character, person: User) -> NpcAssignm
     from horatio import downtimes  # imports horatio.notifications
 
     downtimes.join_on_assignment(db, actor, npc)
+    # Its private conversations on Discord let them in (#1465).
+    from horatio import conversations
+
+    conversations.changed(db, npc)
     return row
 
 
@@ -208,6 +212,10 @@ def end(
     person = db.get_one(User, row.user_id)
     db.delete(row)
     db.flush()
+    # Its private conversations on Discord let them out (#1465).
+    from horatio import conversations
+
+    conversations.changed(db, npc)
     audit.record(
         db,
         actor,
