@@ -618,8 +618,16 @@ test("changes on the sheet wait in a cart, and only Spend XP makes them, all or 
   await expect(p.getByRole("button", { name: "Spend XP" })).toBeDisabled();
   await expect(p.getByText("A change can't be made; see the line marked.")).toBeVisible();
   if (test.info().project.name === "phone") {
+    // A control scrolled to only just, as some browsers do one tabbed to, stops above that bar, not under it (#1459).
+    const review = p.getByRole("button", { name: /^3 changes · 8 XP · \d+ XP left · Review$/ });
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const add = part("Merits and Flaws").getByRole("button", { name: "Add" });
+    await add.evaluate((b) => b.scrollIntoView({ block: "nearest" }));
+    await expect(add).toBeInViewport();
+    const [button, bar] = [(await add.boundingBox())!, (await review.boundingBox())!];
+    expect(button.y + button.height).toBeLessThanOrEqual(bar.y);
     // Below the sheet on a phone, the cart is a tap away from the bar at the foot of the screen.
-    await p.getByRole("button", { name: /^3 changes · 8 XP · \d+ XP left · Review$/ }).click();
+    await review.click();
     await expect(p.getByRole("button", { name: "Spend XP" })).toBeInViewport();
   }
   await p.screenshot(shots("cart"));

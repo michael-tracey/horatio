@@ -47,6 +47,8 @@ test("a Tremere buys a second Thaumaturgic Expertise for another path, never the
   await expect(cart.getByRole("listitem").filter({ hasText: `Add ${MIND}` })).toContainText("3 XP");
   await p.screenshot(shots("expertise-twice-cart"));
   await p.getByRole("button", { name: "Spend XP" }).click();
+  // Spent: the sheet shows the cart's adds before it is, and goes back to reading when it is (#1459).
+  await expect(p.getByText("Spent 4 XP.")).toBeVisible();
   await expect(expertise).toHaveCount(2);
   await expect(expertise.filter({ hasText: "Movement of the Mind" })).toBeVisible();
   await expect(p.locator(`li[data-trait="${MIND}"]`)).toBeVisible();
@@ -85,6 +87,7 @@ test("an Assamite Sorcerer with Thaumaturgically Gifted buys two more paths, and
     await expect(cart.getByRole("listitem").filter({ hasText: `Add ${path}` })).toContainText("4 XP");
   }
   await p.getByRole("button", { name: "Spend XP" }).click();
+  await expect(p.getByText("Spent 8 XP.")).toBeVisible();
   await expect(p.locator(`li[data-trait="${MIND}"]`)).toBeVisible();
   await expect(p.locator(`li[data-trait="${CONJURING}"]`)).toBeVisible();
 
