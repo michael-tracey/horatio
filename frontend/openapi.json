@@ -17238,6 +17238,60 @@
         "title": "CloseIn",
         "type": "object"
       },
+      "ClosedOut": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "histories": {
+            "title": "Histories",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "closed_at",
+          "reason",
+          "histories",
+          "messages"
+        ],
+        "title": "ClosedOut",
+        "type": "object"
+      },
       "ClosingCharacter": {
         "properties": {
           "character_id": {
@@ -18083,6 +18137,37 @@
         "title": "ConversationFix",
         "type": "object"
       },
+      "ConversationHistoryOut": {
+        "properties": {
+          "can_close": {
+            "title": "Can Close",
+            "type": "boolean"
+          },
+          "can_keep_open": {
+            "title": "Can Keep Open",
+            "type": "boolean"
+          },
+          "can_reopen": {
+            "title": "Can Reopen",
+            "type": "boolean"
+          },
+          "histories": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryOut"
+            },
+            "title": "Histories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "histories",
+          "can_close",
+          "can_keep_open",
+          "can_reopen"
+        ],
+        "title": "ConversationHistoryOut",
+        "type": "object"
+      },
       "ConversationMemberOut": {
         "properties": {
           "can_take_out": {
@@ -18235,6 +18320,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "last_active_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active At"
           },
           "link": {
             "anyOf": [
@@ -26768,6 +26865,73 @@
         "title": "ExpiryOut",
         "type": "object"
       },
+      "ExportOut": {
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "asked_at",
+          "ready_at",
+          "size",
+          "note"
+        ],
+        "title": "ExportOut",
+        "type": "object"
+      },
       "FadeIn": {
         "properties": {
           "fades_on": {
@@ -30874,6 +31038,36 @@
         "title": "HereOut",
         "type": "object"
       },
+      "HistoryAuthorOut": {
+        "properties": {
+          "bot": {
+            "title": "Bot",
+            "type": "boolean"
+          },
+          "character": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "character",
+          "bot"
+        ],
+        "title": "HistoryAuthorOut",
+        "type": "object"
+      },
       "HistoryEntryOut": {
         "properties": {
           "action": {
@@ -31042,6 +31236,300 @@
           "findable"
         ],
         "title": "HistoryEntryOut",
+        "type": "object"
+      },
+      "HistoryFileOut": {
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "HistoryFileOut",
+        "type": "object"
+      },
+      "HistoryHitOut": {
+        "properties": {
+          "history_id": {
+            "format": "uuid",
+            "title": "History Id",
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/HistoryMessageOut"
+          },
+          "part": {
+            "title": "Part",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "history_id",
+          "part",
+          "message"
+        ],
+        "title": "HistoryHitOut",
+        "type": "object"
+      },
+      "HistoryMessageOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/HistoryAuthorOut"
+          },
+          "edited": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "reactions": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryReactionOut"
+            },
+            "title": "Reactions",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread"
+          },
+          "thread_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Name"
+          },
+          "type": {
+            "title": "Type",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "edited",
+          "author",
+          "text",
+          "pinned",
+          "reactions",
+          "files",
+          "thread",
+          "thread_name",
+          "type"
+        ],
+        "title": "HistoryMessageOut",
+        "type": "object"
+      },
+      "HistoryOut": {
+        "description": "One closing of a conversation: its channel's history, kept when it closed.",
+        "properties": {
+          "channel_name": {
+            "title": "Channel Name",
+            "type": "string"
+          },
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last At"
+          },
+          "messages": {
+            "title": "Messages",
+            "type": "integer"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
+          "pictures": {
+            "title": "Pictures",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "threads": {
+            "title": "Threads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "channel_name",
+          "closed_at",
+          "reason",
+          "first_at",
+          "last_at",
+          "messages",
+          "threads",
+          "pictures",
+          "parts"
+        ],
+        "title": "HistoryOut",
+        "type": "object"
+      },
+      "HistoryPartOut": {
+        "properties": {
+          "history_id": {
+            "format": "uuid",
+            "title": "History Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "part": {
+            "title": "Part",
+            "type": "integer"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "history_id",
+          "part",
+          "parts",
+          "messages"
+        ],
+        "title": "HistoryPartOut",
+        "type": "object"
+      },
+      "HistoryReactionOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "emoji": {
+            "title": "Emoji",
+            "type": "string"
+          }
+        },
+        "required": [
+          "emoji",
+          "count"
+        ],
+        "title": "HistoryReactionOut",
         "type": "object"
       },
       "HitOut": {
@@ -58463,6 +58951,40 @@
         "title": "SeenOut",
         "type": "object"
       },
+      "ServerFullnessOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "channels": {
+            "title": "Channels",
+            "type": "integer"
+          },
+          "guild_id": {
+            "title": "Guild Id",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guild_id",
+          "name",
+          "channels",
+          "limit",
+          "at"
+        ],
+        "title": "ServerFullnessOut",
+        "type": "object"
+      },
       "ServerInvite": {
         "properties": {
           "guild_id": {
@@ -68721,6 +69243,61 @@
           "not_shown"
         ],
         "title": "TroupeEquipmentOut",
+        "type": "object"
+      },
+      "TroupeHistoriesOut": {
+        "description": "For the troupe's running staff: how full each server is, the conversations\nclosed, and the .zip of their histories. The conversations still open, the\nquietest first, are in its conversations' list (horatio.api.conversations).",
+        "properties": {
+          "closed": {
+            "items": {
+              "$ref": "#/components/schemas/ClosedOut"
+            },
+            "title": "Closed",
+            "type": "array"
+          },
+          "exports": {
+            "items": {
+              "$ref": "#/components/schemas/ExportOut"
+            },
+            "title": "Exports",
+            "type": "array"
+          },
+          "large": {
+            "title": "Large",
+            "type": "boolean"
+          },
+          "servers": {
+            "items": {
+              "$ref": "#/components/schemas/ServerFullnessOut"
+            },
+            "title": "Servers",
+            "type": "array"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          }
+        },
+        "required": [
+          "servers",
+          "closed",
+          "size",
+          "large",
+          "exports",
+          "unavailable"
+        ],
+        "title": "TroupeHistoriesOut",
         "type": "object"
       },
       "TroupeImportOut": {
@@ -93018,6 +93595,50 @@
         ]
       }
     },
+    "/api/conversations/{conversation_id}/close": {
+      "post": {
+        "description": "Close a conversation now, the troupe's running staff: Horatio saves its history\nand deletes its channel shortly.",
+        "operationId": "close_conversation_api_conversations__conversation_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/fix": {
       "post": {
         "description": "Put a conversation's channel right, or make one deleted on Discord again: the\ntroupe's running staff.",
@@ -93067,6 +93688,319 @@
           }
         },
         "summary": "Fix Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/history": {
+      "get": {
+        "description": "A conversation's histories, one for each time it closed, in order; and what the\ntroupe's staff can do to it by hand.",
+        "operationId": "conversation_history_api_conversations__conversation_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation History",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/history/markdown": {
+      "get": {
+        "description": "A conversation's histories as Markdown to download, its pictures linked to\nHoratio (where only those who may read it can open them).",
+        "operationId": "history_markdown_api_conversations__conversation_id__history_markdown_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History Markdown",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/history/search": {
+      "get": {
+        "description": "The messages in a conversation's histories with every word searched for, in\ntheir words, their author's name or their files' names, oldest first: at most 50.",
+        "operationId": "search_history_api_conversations__conversation_id__history_search_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HistoryHitOut"
+                  },
+                  "title": "Response Search History Api Conversations  Conversation Id  History Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search History",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/history/{history_id}/parts/{part}": {
+      "get": {
+        "description": "One part of a history: up to 1,000 messages, in reading order, each thread's\nafter the message it started from.",
+        "operationId": "history_part_api_conversations__conversation_id__history__history_id__parts__part__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "history_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "History Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "title": "Part",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History Part",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/history/{history_id}/pictures/{name}": {
+      "get": {
+        "description": "One of a history's pictures, for those who may read it.",
+        "operationId": "history_picture_api_conversations__conversation_id__history__history_id__pictures__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "history_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "History Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History Picture",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/keep-open": {
+      "post": {
+        "description": "Lift a mark to close, whatever it was for: the troupe's running staff.",
+        "operationId": "keep_conversation_open_api_conversations__conversation_id__keep_open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Conversation Open",
         "tags": [
           "conversations"
         ]
@@ -93230,6 +94164,50 @@
           }
         },
         "summary": "Refuse Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/reopen": {
+      "post": {
+        "description": "Reopen a closed conversation in a new channel, which starts with a link to its\nhistory: the troupe's running staff.",
+        "operationId": "reopen_conversation_api_conversations__conversation_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Conversation",
         "tags": [
           "conversations"
         ]
@@ -110410,7 +111388,7 @@
     },
     "/api/troupes/{troupe_id}/conversations": {
       "get": {
-        "description": "The troupe's private conversations, for its running staff: the requests waiting\nfor approval, the rest not closed, the settings and who is stopped from asking.",
+        "description": "The troupe's private conversations, for its running staff: the requests waiting\nfor approval, the rest not closed (those made, by when they were last written in,\nthe quietest first), the settings and who is stopped from asking.",
         "operationId": "staff_conversations_api_troupes__troupe_id__conversations_get",
         "parameters": [
           {
@@ -110447,6 +111425,184 @@
           }
         },
         "summary": "Staff Conversations",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/histories": {
+      "get": {
+        "description": "For the troupe's running staff: how full each of its servers was at the last\ndaily check, its conversations closed, and the .zip of their histories.",
+        "operationId": "troupe_histories_api_troupes__troupe_id__conversations_histories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TroupeHistoriesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Troupe Histories",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/histories/exports": {
+      "post": {
+        "description": "Ask Horatio to make the .zip of every closed conversation's history, too large\nto make while you wait: it tells you through the bell when it's ready.",
+        "operationId": "ask_for_troupe_histories_api_troupes__troupe_id__conversations_histories_exports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask For Troupe Histories",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/histories/exports/{export_id}": {
+      "get": {
+        "description": "A .zip Horatio made, for the one who asked for it, while they're still the\ntroupe's staff.",
+        "operationId": "troupe_histories_export_api_troupes__troupe_id__conversations_histories_exports__export_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "export_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Export Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Troupe Histories Export",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/conversations/histories/zip": {
+      "get": {
+        "description": "Every closed conversation's history as a .zip, made while you wait, for the\ntroupe's running staff: each as Markdown, with its pictures. A large one is made\nby Horatio instead (`POST \u2026/histories/exports`).",
+        "operationId": "troupe_histories_zip_api_troupes__troupe_id__conversations_histories_zip_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Troupe Histories Zip",
         "tags": [
           "conversations"
         ]

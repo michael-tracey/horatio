@@ -95,6 +95,8 @@ class ConversationOut(BaseModel):
     closing_at: datetime | None
     closing_reason: str | None
     closed_at: datetime | None
+    # When anyone last wrote in it, as the daily check found (#1466).
+    last_active_at: datetime | None = None
     # The conversation of the same characters its members were pointed to.
     merged_into_id: uuid.UUID | None
     can_add: bool
@@ -270,6 +272,7 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         closing_at=conversation.closing_at,
         closing_reason=conversation.closing_reason,
         closed_at=conversation.closed_at,
+        last_active_at=conversation.last_active_at,
         merged_into_id=conversation.merged_into_id,
         can_add=conversations.changing(db, user, conversation),
         can_rename=conversations.renaming(db, user, conversation),
@@ -642,18 +645,24 @@ def staff_conversations(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> StaffConversationsOut:
     """The troupe's private conversations, for its running staff: the requests waiting
-    for approval, the rest not closed, the settings and who is stopped from asking."""
+    for approval, the rest not closed (those made, by when they were last written in,
+    the quietest first), the settings and who is stopped from asking."""
     troupe = staff_of(db, user, troupe_id)
     parts = conversations.settings_for(db, troupe.id)
-    live = list(
+    # Those made, the quietest first (#1466): the ones to close to make room; then
+    # those still to be made.
+    live = sorted(
         db.scalars(
-            select(Conversation)
-            .where(
+            select(Conversation).where(
                 Conversation.troupe_id == troupe.id,
                 Conversation.state.in_((conversations.QUEUED, conversations.MADE)),
             )
-            .order_by(Conversation.asked_at.desc(), Conversation.id)
-        )
+        ),
+        key=lambda c: (
+            c.state != conversations.MADE,
+            c.last_active_at or c.made_at or c.asked_at,
+            str(c.id),
+        ),
     )
     people = {
         u.id: u

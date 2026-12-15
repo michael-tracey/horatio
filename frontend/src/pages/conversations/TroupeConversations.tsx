@@ -10,6 +10,7 @@ import { useAction } from "../../hooks";
 import { listed } from "./conversations";
 import { Refuse } from "./ConversationPage";
 import { ConversationRow } from "./TalkPrivately";
+import { TroupeHistories } from "./TroupeHistories";
 
 function useStaffConversations(troupeId: string) {
   return useQuery({
@@ -21,7 +22,8 @@ function useStaffConversations(troupeId: string) {
 /**
  * The troupe's private Discord conversations (#1465), under Game night, for its staff:
  * the requests waiting for a storyteller's approval, oldest first, each approved or
- * refused with a reason its asker reads; every conversation not closed; and the players
+ * refused with a reason its asker reads; every conversation not closed, the quietest
+ * first; how full each server is, and those closed with their histories (#1466); and the players
  * stopped from asking, with the reason only staff see. Who can ask, and the limits, are
  * set under Connectors › Discord.
  */
@@ -63,13 +65,17 @@ export function TroupeConversations({ troupeId }: { troupeId: string }) {
         {data.conversations.length === 0 ? (
           <Empty>No conversations yet.</Empty>
         ) : (
-          <ul aria-label="Conversations" className="flex flex-col divide-y divide-ash text-sm">
-            {data.conversations.map((c) => (
-              <ConversationRow key={c.id} conversation={c} dates={dates} />
-            ))}
-          </ul>
+          <>
+            <p className="mb-2 text-sm text-mist">The quietest first, by when anyone last wrote in them, at the last daily check.</p>
+            <ul aria-label="Conversations" className="flex flex-col divide-y divide-ash text-sm">
+              {data.conversations.map((c) => (
+                <ConversationRow key={c.id} conversation={c} dates={dates} activity />
+              ))}
+            </ul>
+          </>
         )}
       </Card>
+      <TroupeHistories troupeId={troupeId} />
       <Stopped troupeId={troupeId} data={data} />
     </div>
   );

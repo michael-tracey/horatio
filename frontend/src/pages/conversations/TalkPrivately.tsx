@@ -169,7 +169,7 @@ export function TalkPrivately({
 }
 
 /** One conversation in a list: its name, who is in it, where it stands, and its link. */
-export function ConversationRow({ conversation, dates }: { conversation: ConversationOut; dates?: { date: (at: string) => string } }) {
+export function ConversationRow({ conversation, dates, activity = false }: { conversation: ConversationOut; dates?: { date: (at: string) => string }; activity?: boolean }) {
   const inIt = conversation.members.filter((m) => !m.left_at).map((m) => m.name);
   return (
     <li className="flex flex-col gap-1 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
@@ -177,6 +177,9 @@ export function ConversationRow({ conversation, dates }: { conversation: Convers
         {conversation.title}
       </Link>
       <span className="min-w-0 text-mist sm:flex-1">{listed(inIt)}</span>
+      {activity && dates && conversation.state === "made" && (
+        <span className="text-xs text-mist">{conversation.last_active_at ? `Last written in ${dates.date(conversation.last_active_at)}` : "Not checked yet"}</span>
+      )}
       <span className="flex flex-wrap items-center gap-2">
         <Badge tone={conversation.state === "made" ? "gold" : "mist"}>{stateLabel(conversation)}</Badge>
         {conversation.closing_at && dates && <Badge tone="blood">Closing {dates.date(conversation.closing_at)}</Badge>}
