@@ -250,7 +250,7 @@ def attempt(
 ) -> Outcome:
     guild = str(row.settings["guild_id"])
     access = discord.bot_access(guild)
-    lacks = discord.missing(access.server_permissions(), discord.FOR_MANAGED)
+    lacks = discord.missing(access.server_permissions(), discord.FOR_CHANNELS)
     if lacks:
         return Outcome(
             BOT_LACKS,

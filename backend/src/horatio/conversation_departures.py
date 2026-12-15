@@ -63,8 +63,10 @@ from horatio.permissions import troupe_role
 # one whose members chose to archive it.
 NOTICE = timedelta(days=7)
 ARCHIVE_AFTER = timedelta(hours=24)
-# What Horatio says in a channel.
+# What Horatio says in a channel; idle and history are #1466's
+# (horatio.conversation_closing).
 CLOSING, BACK, ASK, MERGED = "closing", "back", "ask", "merged"
+IDLE, HISTORY = "idle", "history"
 # The choices, and taking an archive back.
 ARCHIVE, KEEP, UNDO = "archive", "keep", "undo"
 # A button's custom_id: the conversation, the question, and the choice.
@@ -260,6 +262,19 @@ def message(db: Session, conversation: Conversation, prompt: ConversationPrompt)
         )
     elif prompt.kind == BACK:
         content = f"{name} is back: this conversation stays open."
+    elif prompt.kind == IDLE:
+        days = conversations.settings_for(db, conversation.troupe_id)["idle_days"]
+        content = (
+            f"Nobody has written here for {days} days, so this conversation closes"
+            f" {stamp(conversation.closing_at, 'D')} unless someone does: any message keeps it"
+            " open. Horatio keeps its history first."
+        )
+    elif prompt.kind == HISTORY:
+        url = get_settings().public_url.rstrip("/")
+        content = (
+            "This conversation was closed before, and Horatio kept its history:"
+            f" {url}{conversations.page_of(conversation)}"
+        )
     elif prompt.kind == MERGED:
         other = (
             db.get(Conversation, conversation.merged_into_id)

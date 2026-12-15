@@ -47,9 +47,12 @@ roles changing each queue the conversations they touch to be brought into step
 (`changed`), as #856 does for character channels; the daily check covers these
 channels too (horatio.discord_channels.check).
 
-**Closing** (#1466). A conversation marked to close (`mark_closing`: when, and why)
-stays on Discord until #1466 closes it, saving its history first (`closed`). One
-not yet made closes at once. Asking for it again reopens it (`reopen`).
+**Closing** (#1466, horatio.conversation_closing). A conversation marked to close
+(`mark_closing`: when, and why) stays on Discord until the worker closes it, saving
+its history first (horatio.conversation_history) and then deleting its channel
+(`closed`). One not yet made closes at once. One nobody has written in for the
+troupe's idle days is marked to close in a week. Asking for it again reopens it
+(`reopen`), in a new channel that starts with a link to its history.
 
 Settings live in the troupe's Discord connector settings, under `conversations`;
 the conversations themselves in `conversations` and `conversation_members`.
@@ -94,8 +97,9 @@ MOST_CHARACTERS_LIMIT, MOST_OPEN_LIMIT = 50, 200
 # Where a conversation stands.
 WAITING, QUEUED, MADE, CLOSED = "waiting", "queued", "made", "closed"
 LIVE = (WAITING, QUEUED, MADE)
-# Why one is marked to close.
+# Why one is marked to close: idle and by hand are #1466's (horatio.conversation_closing).
 DEPARTED, ARCHIVED, ALONE, DUPLICATE = "departed", "archived", "alone", "duplicate"
+IDLE, BY_HAND = "idle", "by_hand"
 # Why a character left one.
 TAKEN_OUT, FINAL_DEATH, RETIRED = "taken_out", "final_death", "retired"
 # Horatio's categories for conversations: chat-1, chat-2…
@@ -117,6 +121,8 @@ ABSENT, CONFIRM, NO_DISCORD = "absent", "confirm", "no_discord"
 DELETED, NAME, ACCESS = "deleted", "name", "access"
 FIX, REMAKE = "fix", "remake"
 TOPIC_LIMIT = 1024
+# Days without a message before a conversation is idle (#1466), by default.
+IDLE_DAYS = 30
 
 
 def now() -> datetime:
@@ -158,6 +164,10 @@ def settings_of(settings: Mapping[str, Any]) -> dict[str, Any]:
     found.setdefault("stopped", {})
     found.setdefault("categories", {})
     found.setdefault("full_told", False)
+    # Days without a message before a conversation closes (#1466).
+    found.setdefault("idle_days", IDLE_DAYS)
+    # How full each server was at the daily check, for the staff's list.
+    found.setdefault("fullness", {})
     return found
 
 
@@ -184,6 +194,7 @@ def kept_on_disconnect(settings: Mapping[str, Any]) -> dict[str, Any]:
     parts = settings_of(settings)
     parts["categories"] = {}
     parts["full_told"] = False
+    parts["fullness"] = {}
     return {KEY: parts} if settings.get(KEY) else {}
 
 
@@ -618,6 +629,8 @@ def reopen(
     conversation.closing_reason = None
     conversation.closing_by_id = None
     conversation.closed_at = None
+    conversation.last_active_at = None
+    conversation.closing_try_at = None
     conversation.due_at = None if wait else now()
     troupe = db.get_one(Troupe, conversation.troupe_id)
     characters = characters_of(db, conversation)
@@ -756,10 +769,17 @@ def allow(db: Session, actor: User, troupe: Troupe, player: User) -> None:
 
 
 def change_settings(
-    db: Session, actor: User, troupe: Troupe, mode: str, most_characters: int, most_open: int
+    db: Session,
+    actor: User,
+    troupe: Troupe,
+    mode: str,
+    most_characters: int,
+    most_open: int,
+    idle_days: int = IDLE_DAYS,
 ) -> None:
-    """Change who can ask and the limits. Turned off, existing conversations stay as
-    they are; requests waiting for approval still wait."""
+    """Change who can ask, the limits, and the days without a message before one
+    closes. Turned off, existing conversations stay as they are; requests waiting for
+    approval still wait."""
     if mode not in MODES:
         raise unprocessable("Choose off, open or needs approval.")
     row = discord_channels.locked(db, troupe.id)
@@ -767,12 +787,15 @@ def change_settings(
         row = TroupeConnector(troupe_id=troupe.id, kind="discord", settings={})
         db.add(row)
     parts = settings_of(row.settings)
-    changed = (parts["mode"], parts["most_characters"], parts["most_open"]) != (
-        mode,
-        most_characters,
-        most_open,
+    changed = (
+        parts["mode"],
+        parts["most_characters"],
+        parts["most_open"],
+        parts["idle_days"],
+    ) != (mode, most_characters, most_open, idle_days)
+    parts.update(
+        mode=mode, most_characters=most_characters, most_open=most_open, idle_days=idle_days
     )
-    parts.update(mode=mode, most_characters=most_characters, most_open=most_open)
     save(row, parts)
     if changed:
         audit.record(
@@ -783,6 +806,7 @@ def change_settings(
             mode=MODE_WORDS[mode],
             most_characters=most_characters,
             most_open=most_open,
+            idle_days=idle_days,
         )
 
 
@@ -1019,6 +1043,8 @@ CLOSING_WORDS = {
     ARCHIVED: "someone in it chose to archive it",
     ALONE: "it has one character left",
     DUPLICATE: "its characters have another conversation",
+    IDLE: "nobody has written in it for a while",
+    BY_HAND: "the troupe's staff closed it",
 }
 
 
@@ -1054,6 +1080,7 @@ def closed(db: Session, conversation: Conversation) -> None:
     conversation.state = CLOSED
     conversation.closed_at = now()
     conversation.closing_at = None
+    conversation.closing_try_at = None
     conversation.due_at = None
     conversation.waiting = {}
     audit.record(
@@ -1302,7 +1329,7 @@ def build(db: Session, row: TroupeConnector, conversation: Conversation, at: dat
     server = server_of(settings, guild)
     assert server is not None
     access = discord.bot_access(guild)
-    lacks = discord.missing(access.server_permissions(), discord.FOR_MANAGED)
+    lacks = discord.missing(access.server_permissions(), discord.FOR_CHANNELS)
     if lacks:
         conversation.note = (
             f"The Horatio bot needs {discord.listed(lacks)} on {server.name} to make it."
@@ -1357,6 +1384,10 @@ def build(db: Session, row: TroupeConnector, conversation: Conversation, at: dat
     conversation.waiting = waiting
     if any(w["status"] == ABSENT for w in waiting.values()):
         conversation.due_at = at + LOOK_AGAIN
+    # Reopened: the new channel starts with a link to its history (#1466).
+    from horatio import conversation_closing
+
+    conversation_closing.history_said(db, conversation, channel)
     audit.record(
         db,
         None,
@@ -1688,6 +1719,11 @@ def check(
         conversation.problems = {
             k: v for k, v in (conversation.problems or {}).items() if k in seen
         }
+    # How full each server is, and which conversations have gone quiet (#1466).
+    from horatio import conversation_closing
+
+    conversation_closing.fullness(row, looked)
+    conversation_closing.check_idle(db, row, looked, at)
 
 
 FIX_WORDS = {FIX: "put its channel right", REMAKE: "made its channel again"}

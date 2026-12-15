@@ -50,6 +50,10 @@ export function closingWhy(reason: string | null | undefined): string {
       return "it has one character left";
     case "duplicate":
       return "its characters have another conversation";
+    case "idle":
+      return "nobody has written in it for a while";
+    case "by_hand":
+      return "the troupe's staff closed it";
     default:
       return "it is being closed";
   }

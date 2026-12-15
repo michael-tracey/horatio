@@ -51,7 +51,7 @@ describe("the troupe's Discord servers (#1464)", () => {
     expect(screen.queryByRole("button", { name: "Move Court of Ash II up" })).toBeNull();
     expect(screen.getByRole("button", { name: "Move Court of Ash II down" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Move Court of Ash III up" })).toBeTruthy();
-    expect(screen.getByText("To make channels here, the Horatio bot needs Manage Channels.")).toBeTruthy();
+    expect(screen.getByText("To make and close conversations here, the Horatio bot needs Manage Channels.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Update the bot's permissions on Court of Ash II" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add the bot again" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add an overflow server" })).toBeTruthy();

@@ -75,6 +75,20 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      answered on Horatio's pages instead. Horatio checks every request's signature
      against the key and refuses one that fails (401); the endpoint needs no sign-in
      and no `X-Horatio` header, and a source sending too many is held back.
+   - **Closed conversations' histories** (#1466): before Horatio closes a private
+     conversation's channel it saves every message, thread and picture in it to a
+     Cloud Storage bucket. Make the bucket in the infra repo beside
+     `lotslarp-horatio-backups` (uniform access, public access prevented, object
+     versioning), and give the host's service account (`docker-host-sa`, the one
+     `backup.sh` uploads with) `roles/storage.objectAdmin` on it. Then set
+     `HORATIO_CONVERSATIONS_BUCKET` to its name in `production.env`; the playbook
+     copies it into `app.env` like every `HORATIO_*` setting. The app gets the
+     account's token from the metadata server, as `backup.sh` does, so there is no
+     key. In the Discord developer portal, turn on the bot's **Message Content
+     Intent** (Bot › Privileged Gateway Intents), or the saved messages have no
+     words. Without the bucket, nothing closes: conversations due to close wait, and
+     the troupe's Discord settings say why. The histories are not in the nightly
+     backups; the bucket's object versioning keeps what is overwritten or deleted.
    - **Optional, Google Drive** (#1430, troupes saving each downtime cycle's archive
      as a Google Doc): `HORATIO_GOOGLE_CLIENT_ID`, `HORATIO_GOOGLE_CLIENT_SECRET` and
      `HORATIO_GOOGLE_TOKEN_KEY`; it stays off until all three are set. In Google

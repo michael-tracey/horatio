@@ -148,11 +148,13 @@ def test_staff_add_order_and_remove_overflow_servers(court: Court, fake: FakeSer
         (OVERFLOW, False),
         (THIRD, False),
     ]
-    # Each overflow server says what the bot lacks there to make channels.
+    # Each overflow server says what the bot lacks there to make and close
+    # conversations.
     assert shown[1]["lacks"] == [
         "Read Message History",
         "Manage Channels",
         "Manage Roles",
+        "Manage Threads",
     ]
 
     # Going through Discord again for one keeps it where it is.

@@ -278,6 +278,40 @@ def write_post_picture(directory: Path, image: Image.Image) -> Sizes:
     return sizes
 
 
+def write_shrunk(data: bytes, path: Path, width: int = POST_WIDTHS[0]) -> tuple[int, int]:
+    """A picture someone posted elsewhere, such as on Discord (#1466), kept as a
+    post's is: checked and cleaned as an upload is (`read_image`), shrunk to at most
+    `width` wide and written to `path` as WebP. A JPEG is decoded at about the size
+    kept, so a large photo never needs its full size in memory. Returns its width and
+    height; raises PictureError when it is no picture Horatio can use."""
+    if len(data) > MAX_BYTES:
+        raise PictureError("That picture is over 10 MB.")
+    try:
+        with Image.open(BytesIO(data)) as probe:
+            if probe.format not in FORMATS:
+                raise PictureError("Only JPEG, PNG, WebP and HEIC pictures can be kept.")
+            if probe.width * probe.height > MAX_PIXELS:
+                raise PictureError("That picture is too large.")
+            probe.verify()
+        image = Image.open(BytesIO(data))
+        if image.format in ("JPEG", "MPO") and image.width > width:
+            image.draft("RGB", (width, max(1, image.height * width // image.width)))
+        image.load()
+        image = ImageOps.exif_transpose(image)
+    except PictureError:
+        raise
+    except Exception:
+        raise PictureError("That file is not a picture Horatio can read.") from None
+    alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+    image = image.convert("RGBA" if alpha else "RGB")
+    if image.width > width:
+        height = max(1, round(image.height * width / image.width))
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
+    image.info = {}
+    _webp(image, path)
+    return image.width, image.height
+
+
 def post_picture_sizes(directory: Path) -> Sizes | None:
     """The size of each copy of a picture kept as a post's is, read from its files;
     None if any of them is missing or unreadable."""

@@ -539,9 +539,10 @@ def test_the_invite_asks_for_every_permission_a_feature_uses() -> None:
         "Read Message History",
         "Manage Channels",
         "Manage Roles",
+        "Manage Threads",
         "Create Expressions",
     ]
-    assert discord.FOR_INVITE == 8796898446352
+    assert discord.FOR_INVITE == 8814078315536
 
 
 def test_adding_the_bot_again_to_the_same_server_updates_its_permissions(
@@ -559,6 +560,7 @@ def test_adding_the_bot_again_to_the_same_server_updates_its_permissions(
         "Read Message History",
         "Manage Channels",
         "Manage Roles",
+        "Manage Threads",
         "Create Expressions",
     ]
 

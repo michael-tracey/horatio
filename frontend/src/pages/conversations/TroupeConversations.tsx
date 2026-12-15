@@ -202,14 +202,13 @@ function SettingsForm({ troupeId, data, canEdit }: { troupeId: string; data: Sta
   const [mode, setMode] = useState(data.settings.mode);
   const [most, setMost] = useState(String(data.settings.most_characters));
   const [open, setOpen] = useState(String(data.settings.most_open));
-  const save = useAction((body: { mode: typeof mode; most_characters: number; most_open: number }) =>
-    unwrap(api.PUT("/api/troupes/{troupe_id}/conversations/settings", { params: { path: { troupe_id: troupeId } }, body })),
-  );
+  const [idle, setIdle] = useState(String(data.settings.idle_days));
+  type Body = { mode: typeof mode; most_characters: number; most_open: number; idle_days: number };
+  const save = useAction((body: Body) => unwrap(api.PUT("/api/troupes/{troupe_id}/conversations/settings", { params: { path: { troupe_id: troupeId } }, body })));
   // Saved as it changes, as the troupe's own channels are: a choice at once, a number once left.
-  const saveWith = (changes: Partial<{ mode: typeof mode; most_characters: number; most_open: number }>) =>
-    save.mutate({ mode, most_characters: Number(most), most_open: Number(open), ...changes });
+  const saveWith = (changes: Partial<Body>) => save.mutate({ mode, most_characters: Number(most), most_open: Number(open), idle_days: Number(idle), ...changes });
   const saveNumbers = () => {
-    if (Number(most) !== data.settings.most_characters || Number(open) !== data.settings.most_open) saveWith({});
+    if (Number(most) !== data.settings.most_characters || Number(open) !== data.settings.most_open || Number(idle) !== data.settings.idle_days) saveWith({});
   };
   return (
     <section aria-label="Private conversations" className="flex flex-col gap-2 rounded-md border border-ash p-3">
@@ -242,7 +241,11 @@ function SettingsForm({ troupeId, data, canEdit }: { troupeId: string; data: Sta
         <Field label="Most open for one character">
           <Input type="number" min={1} max={200} value={open} disabled={!canEdit} onChange={(e) => setOpen(e.target.value)} onBlur={saveNumbers} className="w-24" />
         </Field>
+        <Field label="Days without a message before one closes" hint="Horatio warns in the channel a week before, and keeps its history.">
+          <Input type="number" min={7} max={365} value={idle} disabled={!canEdit} onChange={(e) => setIdle(e.target.value)} onBlur={saveNumbers} className="w-24" />
+        </Field>
       </div>
+      {data.closing_waits && <Notice>{data.closing_waits}</Notice>}
       {save.isSuccess && !save.isPending && <p className="text-xs text-mist">Saved.</p>}
       <ErrorText error={save.error} />
     </section>

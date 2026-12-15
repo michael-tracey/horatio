@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,7 +28,7 @@ class Conversation(Record):
     __table_args__ = (
         CheckConstraint("state in ('waiting', 'queued', 'made', 'closed')", name="state"),
         CheckConstraint(
-            "closing_reason in ('departed', 'archived', 'alone', 'duplicate')",
+            "closing_reason in ('departed', 'archived', 'alone', 'duplicate', 'idle', 'by_hand')",
             name="closing_reason",
         ),
     )
@@ -78,6 +78,12 @@ class Conversation(Record):
     # pointed to.
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id"))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When anyone last wrote in its channel or one of its threads, as the daily check
+    # last found (#1466): what the idle rule goes by, and the staff's list is sorted by.
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When Horatio next tries to save its history and close it, once due: set while it
+    # is saving, so no other worker starts too, and after a failure, to try again.
+    closing_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ConversationMember(Record):
@@ -111,13 +117,18 @@ class ConversationPrompt(Record):
     it stays open (`back`). Of one with three or more, that the character has left,
     asking with two buttons, Archive this channel and Keep it going, which the
     conversation's page in Horatio offers too (`ask`); or, the characters left having
-    another conversation, pointing to it (`merged`). `choice` is what someone chose,
+    another conversation, pointing to it (`merged`). Of one nobody has written in for a
+    while, that it closes in a week unless someone does (`idle`, #1466); and in a
+    reopened one's new channel, where its earlier history is (`history`). `choice` is
+    what someone chose,
     and Undo takes an archive back while the channel is still there. A choice made in
     Horatio leaves the message `stale`, for the worker to edit to match."""
 
     __tablename__ = "conversation_prompts"
     __table_args__ = (
-        CheckConstraint("kind in ('closing', 'back', 'ask', 'merged')", name="kind"),
+        CheckConstraint(
+            "kind in ('closing', 'back', 'ask', 'merged', 'idle', 'history')", name="kind"
+        ),
         CheckConstraint("choice in ('archive', 'keep')", name="choice"),
     )
 
@@ -134,3 +145,53 @@ class ConversationPrompt(Record):
     chosen_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     stale: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+
+class ConversationClosing(Record):
+    """One closing of a conversation (#1466, horatio.conversation_history): its
+    channel's history, saved before the channel was deleted. The history itself is
+    kept outside the database (horatio.conversation_storage), under `path`: its
+    messages in parts of 1,000, a manifest, and its pictures. Here are only where it is,
+    its dates, its counts and its size. A conversation closed, reopened and closed again
+    has two, read in order."""
+
+    __tablename__ = "conversation_closings"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    # The channel's name when it closed, and why it closed.
+    channel_name: Mapped[str]
+    reason: Mapped[str | None]
+    # Where its files are: conversations/<troupe>/<conversation>/<closing>/.
+    path: Mapped[str]
+    # Its first and last messages' times (None with none), and when it closed.
+    first_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    messages: Mapped[int]
+    threads: Mapped[int]
+    pictures: Mapped[int]
+    parts: Mapped[int]
+    # Every file of it together, in bytes.
+    size: Mapped[int] = mapped_column(BigInteger)
+
+
+class ConversationExport(Record):
+    """Every closed conversation of a troupe, as a .zip its staff asked for (#1466),
+    too large to make while they wait: the delivery worker makes it, keeps it where
+    the histories are (`path`), and tells them through the bell. Deleted a week
+    after it is ready."""
+
+    __tablename__ = "conversation_exports"
+    __table_args__ = (CheckConstraint("state in ('queued', 'ready', 'failed')", name="state"),)
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    asked_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    state: Mapped[str]
+    path: Mapped[str | None]
+    size: Mapped[int | None] = mapped_column(BigInteger)
+    # Why it failed, in words.
+    note: Mapped[str | None]
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

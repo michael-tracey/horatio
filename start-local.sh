@@ -89,6 +89,15 @@ if [[ -z "${HORATIO_UPLOAD_DIR:-}" ]] && ! grep -qs '^HORATIO_UPLOAD_DIR=' .env;
   mkdir -p "$HORATIO_UPLOAD_DIR"
 fi
 
+# Closed conversations' histories (#1466) are kept under .local/ too, a folder
+# standing in for the Cloud Storage bucket, unless backend/.env names a bucket or
+# another folder.
+if [[ -z "${HORATIO_CONVERSATIONS_DIR:-}${HORATIO_CONVERSATIONS_BUCKET:-}" ]] \
+  && ! grep -qs '^HORATIO_CONVERSATIONS_\(DIR\|BUCKET\)=' .env; then
+  export HORATIO_CONVERSATIONS_DIR="$STATE/conversations"
+  mkdir -p "$HORATIO_CONVERSATIONS_DIR"
+fi
+
 # Authenticator apps' secrets are sealed with a key made once and kept under .local/
 # (horatio.auth.two_step), unless backend/.env gives one. A new key would stop every
 # authenticator app set up here.

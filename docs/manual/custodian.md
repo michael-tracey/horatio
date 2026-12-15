@@ -771,7 +771,7 @@ The server has one Discord bot, which every troupe adds to its own Discord serve
 1. Sign in to Discord's developer portal at [discord.com/developers/applications](https://discord.com/developers/applications) and create a new application. Its name is the bot's name in every troupe's server, so "Horatio" or your site's name works well. You can give it an icon under **General Information**.
 2. Open **Bot**. Choose **Reset Token** and copy the token it shows: Discord shows it only once. If you lose it, reset it again and change the setting.
    - Leave **Public Bot** on (the default). Switched off, only you could add the bot to a server, and troupes couldn't add it to theirs.
-   - Leave the privileged intents off. Horatio needs none of them: it never reads messages, members or presence.
+   - Under **Privileged Gateway Intents**, turn on **Message Content Intent** and save. Before Horatio closes a private conversation's channel, it saves the messages in it (see [Closed conversations' histories](#closed-conversations-histories)); without the intent, Discord gives it the messages without their words. Leave **Presence Intent** and **Server Members Intent** off: Horatio never reads presence or lists members.
 3. Open **OAuth2**. Copy the client ID, and the client secret (you may have to reset it to see it; copy it straight away).
 4. Still under **OAuth2**, add a redirect: `https://<your site>/api/discord/callback`, for example `https://horatio.example.org/api/discord/callback`. It must start with `HORATIO_PUBLIC_URL` exactly, `https` and all. Save the change. The same redirect serves troupes adding the bot, players linking their Discord account and everyone signing in with Discord.
 
@@ -787,6 +787,7 @@ You don't need to make an invite link in the portal: Horatio makes its own, aski
 | Manage Channels | To make each character's private channel, if the troupe lets Horatio make them |
 | Manage Roles | To set who can see each of those channels |
 | Read Message History | So a player can read back their own channel; Discord lets the bot give that only if it has it too |
+| Manage Threads | To read a private conversation's archived private threads, so they're kept with its history when it closes |
 | Create Expressions | To add the clan and discipline symbols to the server as emoji, if the troupe asks |
 
 Discord's screen lets whoever adds the bot untick any of them. Horatio then says, where a feature needs one, that the bot lacks it. It never asks for Administrator or Manage Expressions (which would let it change anyone's emoji, not just its own). **Create Invite**, which lets Horatio invite a player who isn't on a server yet, isn't asked for; a troupe can give it to the bot's role if it wants.
@@ -819,6 +820,17 @@ In a private conversation between three or more characters, when one of them die
 2. Then, on the same page, set **Interactions Endpoint URL** to `https://<your site>/api/discord/interactions`, for example `https://horatio.example.org/api/discord/interactions`, and save. Discord sends it a test straight away, and saves only once Horatio answers it, so Horatio must have the key first.
 
 Horatio checks that every request there was signed with that key, and refuses any other. Without the key, nothing else changes: Horatio posts the question with no buttons, and the conversation's page in Horatio offers the same choice.
+
+#### Closed conversations' histories
+
+When Horatio closes a private conversation (one nobody has written in for a month, say; see [Private conversations between characters](running-a-troupe.md#private-conversations-between-characters)), it first saves every message in its channel and its threads, with their pictures, and only then deletes the channel. The histories are kept in a Google Cloud Storage bucket, not in the database or on the server's disk, so backups don't grow with every channel closed.
+
+1. Make a bucket for them, private: uniform bucket-level access, public access prevented, and object versioning on. On the repository's own deployment it is made in the infra repo, beside the backup bucket.
+2. Give the server's own service account, the one the nightly backup uploads with, **Storage Object Admin** on it. Horatio gets that account's token from the server's metadata, so there is no key to set.
+3. Put the bucket's name in `HORATIO_CONVERSATIONS_BUCKET`, and deploy.
+4. In the Discord developer portal, turn on the bot's **Message Content Intent** (see above).
+
+Horatio checks every file once it's written, and deletes nothing until all of them are. The bucket stays private: Horatio hands a history to someone only after checking they may read it. Without the setting, no conversation closes: those due wait, and the troupe's Discord settings say why.
 
 ### Email: an SMTP service
 

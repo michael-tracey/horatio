@@ -23,8 +23,9 @@ import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import httpx
 
@@ -49,6 +50,9 @@ EMBED_LINKS = 1 << 14
 ATTACH_FILES = 1 << 15
 READ_MESSAGE_HISTORY = 1 << 16
 MANAGE_ROLES = 1 << 28
+# To read a conversation's archived private threads before its channel is deleted
+# (#1466, horatio.conversation_history).
+MANAGE_THREADS = 1 << 34
 # To make the channel's Horatio webhook, through which a news story posts as its
 # agency (#883, horatio.discord_webhooks).
 MANAGE_WEBHOOKS = 1 << 29
@@ -60,8 +64,13 @@ PERMISSIONS = VIEW_CHANNEL | SEND_MESSAGES | EMBED_LINKS | ATTACH_FILES
 # What a troupe that lets Horatio make its characters' channels grants the bot as
 # well (#855, horatio.discord_channels): Manage Channels to make them, Manage Roles
 # to set who sees each, and Read Message History, since the bot may only let a player
-# read a channel's history if it may itself. Create Invite is optional.
-FOR_MANAGED = PERMISSIONS | MANAGE_CHANNELS | MANAGE_ROLES | READ_MESSAGE_HISTORY
+# read a channel's history if it may itself. Create Invite is optional. Closing a
+# private conversation (#1466) needs Manage Threads as well, to save its archived
+# private threads before its channel is deleted.
+FOR_MANAGED = PERMISSIONS | MANAGE_CHANNELS | MANAGE_ROLES | READ_MESSAGE_HISTORY | MANAGE_THREADS
+# What making a channel needs: all of those but Manage Threads, so a bot not yet
+# given it still makes character channels and conversations.
+FOR_CHANNELS = FOR_MANAGED & ~MANAGE_THREADS
 # What a troupe that lets Horatio add the clan and discipline symbols to its server
 # as emoji grants the bot as well (#870, horatio.discord_emoji).
 FOR_EMOJI = CREATE_EXPRESSIONS
@@ -87,6 +96,7 @@ PERMISSION_NAMES = {
     READ_MESSAGE_HISTORY: "Read Message History",
     MANAGE_CHANNELS: "Manage Channels",
     MANAGE_ROLES: "Manage Roles",
+    MANAGE_THREADS: "Manage Threads",
     CREATE_INSTANT_INVITE: "Create Invite",
     CREATE_EXPRESSIONS: "Create Expressions",
 }
@@ -766,6 +776,92 @@ def create_invite(channel_id: str, max_age: int = 7 * 24 * 3600) -> str:
         json={"max_age": max_age, "max_uses": 1, "unique": True},
     ).json()
     return f"https://discord.gg/{found['code']}"
+
+
+# --- a channel's history, saved before it is deleted (#1466) ---------------------------------
+
+# Discord's ids (snowflakes) carry the time they were made: milliseconds since the
+# start of 2015, in all but their lowest 22 bits.
+EPOCH_MS = 1_420_070_400_000
+# Where an attachment's file can be fetched from.
+ATTACHMENT_HOSTS = ("cdn.discordapp.com", "media.discordapp.net")
+
+
+def time_of(snowflake: str | int) -> datetime:
+    """When a Discord id was made: a message's time, from its id."""
+    return datetime.fromtimestamp(((int(snowflake) >> 22) + EPOCH_MS) / 1000, UTC)
+
+
+def snowflake_at(at: datetime) -> int:
+    """The smallest Discord id made at `at`, to compare ids with a time."""
+    return max(0, int(at.timestamp() * 1000) - EPOCH_MS) << 22
+
+
+def messages_after(channel_id: str, after: str = "0") -> list[dict[str, Any]]:
+    """The 100 messages after `after` in a channel or thread, oldest first. Needs
+    Read Message History, and the Message Content Intent for their words. Raises
+    SendError."""
+    found = request(
+        "GET", f"/channels/{channel_id}/messages", params={"after": after, "limit": 100}
+    ).json()
+    return sorted(found, key=lambda m: int(m["id"]))
+
+
+def active_threads(guild_id: str) -> list[dict[str, Any]]:
+    """Every thread not archived in the server, in one call. Raises SendError."""
+    return list(request("GET", f"/guilds/{guild_id}/threads/active").json().get("threads") or [])
+
+
+def archived_threads(
+    channel_id: str, private: bool, before: str | None = None
+) -> tuple[list[dict[str, Any]], bool]:
+    """A page of a channel's archived threads, public or private (which needs Manage
+    Threads), the most recently archived first, before `before` (an archive time): the
+    threads, and whether there are more. Raises SendError."""
+    params: dict[str, Any] = {"limit": 100}
+    if before:
+        params["before"] = before
+    found = request(
+        "GET",
+        f"/channels/{channel_id}/threads/archived/{'private' if private else 'public'}",
+        params=params,
+    ).json()
+    return list(found.get("threads") or []), bool(found.get("has_more"))
+
+
+def delete_channel(channel_id: str) -> None:
+    """Delete a channel, and its threads with it. Needs Manage Channels. One already
+    gone is no failure. Raises SendError."""
+    try:
+        request("DELETE", f"/channels/{channel_id}")
+    except SendError as error:
+        if error.status != 404:
+            raise
+
+
+def download(url: str, limit: int) -> bytes | None:
+    """An attachment's file from Discord's CDN, or None when it is bigger than
+    `limit` bytes or not on Discord's CDN. Raises SendError."""
+    if urlparse(url).hostname not in ATTACHMENT_HOSTS:
+        return None
+    with httpx.Client(transport=transport, timeout=60, follow_redirects=True) as http:
+        try:
+            with http.stream("GET", url) as response:
+                if response.status_code == 404:
+                    return None
+                if response.is_error:
+                    raise SendError(
+                        f"Discord wouldn't give an attachment ({response.status_code}).",
+                        retry=response.status_code >= 500 or response.status_code == 429,
+                    )
+                data = bytearray()
+                for chunk in response.iter_bytes(64 * 1024):
+                    data += chunk
+                    if len(data) > limit:
+                        return None
+                return bytes(data)
+        except httpx.TransportError as error:
+            raise SendError(f"Could not reach Discord: {error}", retry=True) from error
 
 
 # --- emoji, for the clan and discipline symbols Horatio adds to a server (#870) ----------------

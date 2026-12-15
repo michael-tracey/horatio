@@ -13,10 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import conversation_departures, conversations, whos_who
+from horatio import conversation_closing, conversation_departures, conversations, whos_who
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError
+from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.models import (
     Character,
     Conversation,
@@ -174,6 +175,12 @@ class ConversationSettingsIn(BaseModel):
     mode: Mode
     most_characters: int = Field(ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
     most_open: int = Field(ge=1, le=conversations.MOST_OPEN_LIMIT)
+    # Days without a message before a conversation closes, its history kept (#1466).
+    idle_days: int = Field(
+        default=conversations.IDLE_DAYS,
+        ge=conversation_closing.IDLE_DAYS_LEAST,
+        le=conversation_closing.IDLE_DAYS_MOST,
+    )
 
 
 class ConversationSettingsOut(ConversationSettingsIn):
@@ -200,6 +207,8 @@ class StaffConversationsOut(BaseModel):
     # Whether the viewer changes the settings, approves and stops players.
     can_decide: bool
     unavailable: str | None
+    # Why no conversation can close here, its history kept, or None when one can.
+    closing_waits: str | None
     waiting: list[ConversationOut]
     conversations: list[ConversationOut]
     stopped: list[ConversationStoppedOut]
@@ -674,9 +683,11 @@ def staff_conversations(
             mode=parts["mode"],
             most_characters=parts["most_characters"],
             most_open=parts["most_open"],
+            idle_days=parts["idle_days"],
         ),
         can_decide=conversations.deciding(db, user, troupe),
         unavailable=conversations.unavailable(db, troupe),
+        closing_waits=NOT_SET_UP if storage() is None else None,
         waiting=[conversation_out(db, user, c) for c in conversations.waiting_in(db, troupe)],
         conversations=[conversation_out(db, user, c) for c in live],
         stopped=sorted(stopped, key=lambda s: s.name.casefold()),
@@ -691,10 +702,13 @@ def staff_conversations(
 def change_conversation_settings(
     troupe_id: uuid.UUID, body: ConversationSettingsIn, db: DbSession, user: CurrentUser
 ) -> None:
-    """Whether players can ask for conversations (off, open, or with approval), and the
-    limits: the troupe's storytellers."""
+    """Whether players can ask for conversations (off, open, or with approval), the
+    limits, and the days without a message before one closes: the troupe's
+    storytellers."""
     troupe = staff_of(db, user, troupe_id, deciding=True)
-    conversations.change_settings(db, user, troupe, body.mode, body.most_characters, body.most_open)
+    conversations.change_settings(
+        db, user, troupe, body.mode, body.most_characters, body.most_open, body.idle_days
+    )
     db.commit()
 
 

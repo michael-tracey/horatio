@@ -1116,6 +1116,20 @@ When a character in a conversation meets Final Death or retires (but not Inactiv
 
 A character who comes back isn't let back in by itself: the conversation lists them as having left, and anyone in it can add them again.
 
+#### Closing conversations, and keeping their history
+
+Discord allows 50 channels in a category and 500 in a server, so conversations nobody uses are closed. **Days without a message before one closes** (30 unless you change it, from 7 to 365) sets when:
+
+- The daily check looks at when each conversation's channel, and each of its threads, was last written in. A channel whose own messages are old but whose thread is busy is still in use.
+- When nobody has written anywhere in it for that long, Horatio says in the channel that it closes in a week unless someone writes, and tells the people in it through their notifications. Any message, by anyone, keeps it open.
+- A week later, Horatio saves its history and only then deletes the channel. The history is every message in the channel and in each of its threads (active or archived, public or private): who wrote it, as their character where Horatio knows whose Discord account it is, when, what it said, edits, pins, reactions as counts, and attachments. Pictures are copied, shrunk as a post's picture is; other files keep their names. If anything can't be read or written, nothing is deleted, and Horatio tries again an hour later, saying why on the conversation's page.
+
+Conversations marked to close for other reasons (a character died or retired, the members chose to archive it, one character left) are closed the same way, history first.
+
+Asking for the same characters again reopens a closed conversation, in a new channel that starts with a link to its earlier history. Closed again, it has a second history.
+
+Closing needs **Manage Channels**, to delete the channel, and **Manage Threads**, to read archived private threads, on every server the troupe's conversations are on. Without Manage Threads, conversations due to close wait, saying so on their page; [update the bot's permissions](#updating-the-bots-permissions) to give it. The site's custodian sets up where histories are kept (see [Closed conversations' histories](custodian.md#closed-conversations-histories)); until they have, nothing closes, and **Private conversations** says so.
+
 #### Clan and discipline emoji
 
 Horatio can add the clan, discipline and path symbols the Jyhad card uses to the troupe's server as custom emoji, so players can write `:brujah:` or `:aus_sup:` in their own messages. They're KRCG's symbols, which the custodian fetches (Custodian › Tools); until they have, there's nothing to add. Under Discord on **Setting up › Connectors**, tick **Let Horatio add the clan and discipline symbols to the server as emoji**. The bot then needs **Create Expressions** on the server too, which adding it asks for; Horatio says beside the switch if it's missing, and you can [update the bot's permissions](#updating-the-bots-permissions).

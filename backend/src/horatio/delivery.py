@@ -508,6 +508,25 @@ def send_due_now() -> int:
     return sent
 
 
+def slow_due_now() -> int:
+    """The worker's slow round, apart from the rest so a long job never holds up a
+    delivery: closing the private conversations whose time has come, saving their
+    history first (horatio.conversation_closing, #1466)."""
+    from horatio import conversation_closing
+
+    return conversation_closing.close_due_now()
+
+
+async def slow_forever(interval: float) -> None:
+    """The worker's slow round, every `interval` seconds, for as long as the API runs."""
+    while True:
+        try:
+            await asyncio.to_thread(slow_due_now)
+        except Exception:
+            log.exception("closing conversations")
+        await asyncio.sleep(interval)
+
+
 async def send_forever(interval: float) -> None:
     """The worker: send whatever is due every `interval` seconds, for as long as
     the API runs. Several API processes can each run one; row locks keep them
