@@ -183,7 +183,7 @@ def of_troupe(db: Session, troupe_id: object, user: User) -> list[ConversationEx
                 ConversationExport.troupe_id == troupe_id,
                 ConversationExport.asked_by_id == user.id,
             )
-            .order_by(ConversationExport.created_at.desc())
+            .order_by(ConversationExport.created_at.desc(), ConversationExport.id.desc())
         )
     )
 
@@ -212,7 +212,7 @@ def build_due(db: Session, at: datetime | None = None) -> int:
         db.scalars(
             select(ConversationExport.id)
             .where(ConversationExport.state == QUEUED)
-            .order_by(ConversationExport.created_at)
+            .order_by(ConversationExport.created_at, ConversationExport.id)
         )
     ):
         export = db.scalar(
