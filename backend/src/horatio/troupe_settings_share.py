@@ -1055,6 +1055,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "boonbreakers": PLAY,
     "boons": PLAY,
     "chronicle_motifs": "the chronicle's setting is its own",
+    "conversations": "its players' private Discord conversations, on its own servers",
     "calendar_feeds": "people's own calendar links",
     "character_conditions": PLAY,
     "character_titles": PLAY,
