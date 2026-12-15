@@ -98,6 +98,9 @@ def test_a_character_who_left_still_reads_it(talk: Talk, kept: Path) -> None:
     talk.session.flush()
 
     assert talk.cass.client.get(f"/conversations/{asked['id']}/history").status_code == 200
+    # Its page too, though Cora is no longer in it; she changes nothing there.
+    page = talk.cass.client.get(f"/conversations/{asked['id']}").json()
+    assert (page["can_add"], page["can_rename"]) == (False, False)
 
 
 def test_searching_within_a_conversation(talk: Talk, kept: Path) -> None:

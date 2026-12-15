@@ -13,7 +13,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import conversation_closing, conversation_departures, conversations, whos_who
+from horatio import (
+    conversation_closing,
+    conversation_departures,
+    conversation_reading,
+    conversations,
+    whos_who,
+)
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError
@@ -317,15 +323,20 @@ def prompts_out(db: Session, user: User, conversation: Conversation) -> list[Con
 
 
 def seen_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
-    """The conversation, or 404 when it isn't there or `user` may not see it."""
+    """The conversation, or 404 when it isn't there or `user` may not see it: those who
+    may see it, and those who left it too, who may still read its history (#1466)."""
     conversation = db.get(Conversation, conversation_id)
-    if conversation is None or not conversations.may_see(db, user, conversation):
+    if conversation is None or not conversation_reading.may_read(db, user, conversation):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such conversation.")
     return conversation
 
 
 def locked_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
-    seen_conversation(db, user, conversation_id)
+    """The conversation, locked to change it, or 404 unless `user` may see it now: one
+    who left it only reads it."""
+    found = seen_conversation(db, user, conversation_id)
+    if not conversations.may_see(db, user, found):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such conversation.")
     conversation = db.get(
         Conversation, conversation_id, with_for_update=True, populate_existing=True
     )
