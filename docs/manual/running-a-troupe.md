@@ -1621,10 +1621,16 @@ A player can withdraw a request while it's open. A Contacts or Allies use comes 
 **Game night › Conversations**, for the troupe's running staff, lists the private Discord conversations players have asked for (see [Private conversations between characters](#private-conversations-between-characters)):
 
 - **Waiting for approval**, oldest first, where the troupe asks for it. Its storytellers **Approve** one, and Horatio makes it, or **Refuse** it with a reason its player reads. Either way the player is told; the other characters' players hear of it only once it's made. A refused request can be asked for again. The **Waiting on you** box counts them.
-- **Conversations**: every one not closed, with where it stands and its link on Discord.
+- **Conversations**: every one not closed, with where it stands and its link on Discord. Those made come the quietest first, with when anyone last wrote in each (as the daily check found): the ones to close if the servers fill up.
+- **How full the servers are**: each of the troupe's Discord servers' channels, categories included, against Discord's 500, as the daily check counted them. Nine tenths full shows in red.
+- **Closed**: every conversation closed, when and why, and how many messages Horatio kept of it. **Download every history (.zip)** gives each one's history as Markdown, with its pictures beside it. A large one Horatio makes for you instead (**Make the .zip**), and tells you through your notifications when it's ready; it's kept for a week. Horatio refuses one its server hasn't room on its disk for. Each download is in the troupe's log.
 - **Players stopped from asking**: a storyteller can stop one player asking for conversations, with a reason only staff see. The player is told the storytellers have turned it off for them. Others can still include their characters, and the conversations they're in stay as they are. **Let them ask again** lifts it. Both are in the troupe's log.
 
 A conversation's own page shows who is in it and who left, where it stands, and what holds it up. Staff can add characters, take any out and rename it. A conversation left with one character is to close: Horatio closes it, keeping its history first.
+
+Under **By hand**, staff can **Close it now** (Horatio keeps its history, then deletes its channel, within a minute or two), **Keep it open** when it's marked to close for any reason, or **Reopen it** once closed, in a new channel that starts with a link to its history. A conversation left with one character, or whose characters have another, can't be reopened: ask for a new one.
+
+Once a conversation has closed, its page has its **History**, for the players of every character that was ever in it, those who left too, and the troupe's staff. It shows a part of 1,000 messages at a time (**Earlier** and **Later**), each thread under the message it started from, with pins, edits, reactions and pictures. **Search this conversation** finds the messages holding every word you give (at most 50), and **Show** opens one where it is. **Print or save as PDF** opens it as a page to print, as a downtime cycle's archive is; **Download as Markdown** saves it as a file, its pictures linked to Horatio, where only those who may read it can open them. A conversation closed more than once has a history for each time.
 
 ### Scenes
 

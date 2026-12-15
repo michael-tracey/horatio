@@ -13,7 +13,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import conversation_closing, conversation_departures, conversations, whos_who
+from horatio import (
+    conversation_closing,
+    conversation_departures,
+    conversation_reading,
+    conversations,
+    whos_who,
+)
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError
@@ -95,6 +101,8 @@ class ConversationOut(BaseModel):
     closing_at: datetime | None
     closing_reason: str | None
     closed_at: datetime | None
+    # When anyone last wrote in it, as the daily check found (#1466).
+    last_active_at: datetime | None = None
     # The conversation of the same characters its members were pointed to.
     merged_into_id: uuid.UUID | None
     can_add: bool
@@ -270,6 +278,7 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         closing_at=conversation.closing_at,
         closing_reason=conversation.closing_reason,
         closed_at=conversation.closed_at,
+        last_active_at=conversation.last_active_at,
         merged_into_id=conversation.merged_into_id,
         can_add=conversations.changing(db, user, conversation),
         can_rename=conversations.renaming(db, user, conversation),
@@ -314,15 +323,20 @@ def prompts_out(db: Session, user: User, conversation: Conversation) -> list[Con
 
 
 def seen_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
-    """The conversation, or 404 when it isn't there or `user` may not see it."""
+    """The conversation, or 404 when it isn't there or `user` may not see it: those who
+    may see it, and those who left it too, who may still read its history (#1466)."""
     conversation = db.get(Conversation, conversation_id)
-    if conversation is None or not conversations.may_see(db, user, conversation):
+    if conversation is None or not conversation_reading.may_read(db, user, conversation):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such conversation.")
     return conversation
 
 
 def locked_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
-    seen_conversation(db, user, conversation_id)
+    """The conversation, locked to change it, or 404 unless `user` may see it now: one
+    who left it only reads it."""
+    found = seen_conversation(db, user, conversation_id)
+    if not conversations.may_see(db, user, found):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such conversation.")
     conversation = db.get(
         Conversation, conversation_id, with_for_update=True, populate_existing=True
     )
@@ -642,18 +656,24 @@ def staff_conversations(
     troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
 ) -> StaffConversationsOut:
     """The troupe's private conversations, for its running staff: the requests waiting
-    for approval, the rest not closed, the settings and who is stopped from asking."""
+    for approval, the rest not closed (those made, by when they were last written in,
+    the quietest first), the settings and who is stopped from asking."""
     troupe = staff_of(db, user, troupe_id)
     parts = conversations.settings_for(db, troupe.id)
-    live = list(
+    # Those made, the quietest first (#1466): the ones to close to make room; then
+    # those still to be made.
+    live = sorted(
         db.scalars(
-            select(Conversation)
-            .where(
+            select(Conversation).where(
                 Conversation.troupe_id == troupe.id,
                 Conversation.state.in_((conversations.QUEUED, conversations.MADE)),
             )
-            .order_by(Conversation.asked_at.desc(), Conversation.id)
-        )
+        ),
+        key=lambda c: (
+            c.state != conversations.MADE,
+            c.last_active_at or c.made_at or c.asked_at,
+            str(c.id),
+        ),
     )
     people = {
         u.id: u

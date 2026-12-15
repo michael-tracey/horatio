@@ -24,6 +24,7 @@ DB=horatio_e2e
 DB_PORT=54329
 LOG="$ROOT/.local/logs/e2e-api.log"
 UPLOADS="$ROOT/.local/e2e-uploads"
+HISTORIES="$ROOT/.local/e2e-conversations"
 
 build=true
 parallel=false
@@ -92,6 +93,7 @@ if $parallel; then
   PROJECT="horatio-e2e-$slot"
   LOG="$ROOT/.local/logs/e2e-api-slot-$slot.log"
   UPLOADS="$ROOT/.local/e2e-uploads-slot-$slot"
+  HISTORIES="$ROOT/.local/e2e-conversations-slot-$slot"
   export HORATIO_E2E_DB_PORT="$DB_PORT"
   stack() { docker compose -p "$PROJECT" -f "$ROOT/compose.e2e.yaml" "$@"; }
   remove_stack() { stack down -v --remove-orphans >/dev/null 2>&1 || true; }
@@ -154,6 +156,11 @@ cd "$ROOT/backend"
 # count in whatever other test is running then.
 E2E_TOTP_KEY="ZTJlIG9ubHk6IG5vdCBhIHJlYWwga2V5ICEhISEhISE="
 rm -rf "$UPLOADS" && mkdir -p "$UPLOADS"
+# Closed conversations' histories (#1466) in a folder standing in for the bucket,
+# fresh each run like the pictures; the tests write made-up ones there too
+# (horatio.conversation_samples), so the suite sees it as well as the API.
+rm -rf "$HISTORIES" && mkdir -p "$HISTORIES"
+export HORATIO_CONVERSATIONS_DIR="$HISTORIES"
 HORATIO_COOKIE_SECURE=false HORATIO_FRONTEND_DIST="$ROOT/frontend/dist" HORATIO_UPLOAD_DIR="$UPLOADS" \
   HORATIO_AUTH_LIMITS=false HORATIO_TWO_STEP_FOR_CUSTODIANS=false HORATIO_TOTP_KEY="$E2E_TOTP_KEY" \
   HORATIO_WEBAUTHN_ORIGIN="http://localhost:$PORT" \

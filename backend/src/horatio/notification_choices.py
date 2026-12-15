@@ -549,6 +549,13 @@ GROUPS = (
                 ("discord.channel_problem", "conversation.problem", "conversation.full"),
             ),
             Topic(
+                "conversation_exports",
+                "Conversations' histories to download",
+                "The .zip of your troupe's closed private conversations you asked for being"
+                " ready to download.",
+                ("conversation.export_ready",),
+            ),
+            Topic(
                 "conversation_requests",
                 "Private conversations asked for",
                 "A player asking for a private conversation on Discord, where your troupe's"

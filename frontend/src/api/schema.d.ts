@@ -6428,6 +6428,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Conversation
+         * @description Close a conversation now, the troupe's running staff: Horatio saves its history
+         *     and deletes its channel shortly.
+         */
+        post: operations["close_conversation_api_conversations__conversation_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/fix": {
         parameters: {
             query?: never;
@@ -6443,6 +6464,130 @@ export interface paths {
          *     troupe's running staff.
          */
         post: operations["fix_conversation_api_conversations__conversation_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conversation History
+         * @description A conversation's histories, one for each time it closed, in order; and what the
+         *     troupe's staff can do to it by hand.
+         */
+        get: operations["conversation_history_api_conversations__conversation_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/history/markdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History Markdown
+         * @description A conversation's histories as Markdown to download, its pictures linked to
+         *     Horatio (where only those who may read it can open them).
+         */
+        get: operations["history_markdown_api_conversations__conversation_id__history_markdown_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/history/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search History
+         * @description The messages in a conversation's histories with every word searched for, in
+         *     their words, their author's name or their files' names, oldest first: at most 50.
+         */
+        get: operations["search_history_api_conversations__conversation_id__history_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/history/{history_id}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History Part
+         * @description One part of a history: up to 1,000 messages, in reading order, each thread's
+         *     after the message it started from.
+         */
+        get: operations["history_part_api_conversations__conversation_id__history__history_id__parts__part__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/history/{history_id}/pictures/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History Picture
+         * @description One of a history's pictures, for those who may read it.
+         */
+        get: operations["history_picture_api_conversations__conversation_id__history__history_id__pictures__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/keep-open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Conversation Open
+         * @description Lift a mark to close, whatever it was for: the troupe's running staff.
+         */
+        post: operations["keep_conversation_open_api_conversations__conversation_id__keep_open_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6499,6 +6644,27 @@ export interface paths {
         put?: never;
         /** Refuse Conversation */
         post: operations["refuse_conversation_api_conversations__conversation_id__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Conversation
+         * @description Reopen a closed conversation in a new channel, which starts with a link to its
+         *     history: the troupe's running staff.
+         */
+        post: operations["reopen_conversation_api_conversations__conversation_id__reopen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12404,9 +12570,95 @@ export interface paths {
         /**
          * Staff Conversations
          * @description The troupe's private conversations, for its running staff: the requests waiting
-         *     for approval, the rest not closed, the settings and who is stopped from asking.
+         *     for approval, the rest not closed (those made, by when they were last written in,
+         *     the quietest first), the settings and who is stopped from asking.
          */
         get: operations["staff_conversations_api_troupes__troupe_id__conversations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/histories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Troupe Histories
+         * @description For the troupe's running staff: how full each of its servers was at the last
+         *     daily check, its conversations closed, and the .zip of their histories.
+         */
+        get: operations["troupe_histories_api_troupes__troupe_id__conversations_histories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/histories/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask For Troupe Histories
+         * @description Ask Horatio to make the .zip of every closed conversation's history, too large
+         *     to make while you wait: it tells you through the bell when it's ready.
+         */
+        post: operations["ask_for_troupe_histories_api_troupes__troupe_id__conversations_histories_exports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/histories/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Troupe Histories Export
+         * @description A .zip Horatio made, for the one who asked for it, while they're still the
+         *     troupe's staff.
+         */
+        get: operations["troupe_histories_export_api_troupes__troupe_id__conversations_histories_exports__export_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/conversations/histories/zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Troupe Histories Zip
+         * @description Every closed conversation's history as a .zip, made while you wait, for the
+         *     troupe's running staff: each as Markdown, with its pictures. A large one is made
+         *     by Horatio instead (`POST …/histories/exports`).
+         */
+        get: operations["troupe_histories_zip_api_troupes__troupe_id__conversations_histories_zip_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23845,6 +24097,24 @@ export interface components {
              */
             answer: string;
         };
+        /** ClosedOut */
+        ClosedOut: {
+            /** Closed At */
+            closed_at: string | null;
+            /** Histories */
+            histories: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: number;
+            /** Reason */
+            reason: string | null;
+            /** Title */
+            title: string;
+        };
         /** ClosingCharacter */
         ClosingCharacter: {
             /**
@@ -24173,6 +24443,17 @@ export interface components {
              */
             how: "fix" | "remake";
         };
+        /** ConversationHistoryOut */
+        ConversationHistoryOut: {
+            /** Can Close */
+            can_close: boolean;
+            /** Can Keep Open */
+            can_keep_open: boolean;
+            /** Can Reopen */
+            can_reopen: boolean;
+            /** Histories */
+            histories: components["schemas"]["HistoryOut"][];
+        };
         /** ConversationMemberOut */
         ConversationMemberOut: {
             /** Can Take Out */
@@ -24223,6 +24504,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Last Active At */
+            last_active_at?: string | null;
             /** Link */
             link: string | null;
             /** Made At */
@@ -27370,6 +27653,30 @@ export interface components {
             /** On */
             on: string | null;
         };
+        /** ExportOut */
+        ExportOut: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Ready At */
+            ready_at: string | null;
+            /** Size */
+            size: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "ready" | "failed";
+        };
         /** FadeIn */
         FadeIn: {
             /**
@@ -29143,6 +29450,15 @@ export interface components {
             /** Whose */
             whose: string;
         };
+        /** HistoryAuthorOut */
+        HistoryAuthorOut: {
+            /** Bot */
+            bot: boolean;
+            /** Character */
+            character: string | null;
+            /** Name */
+            name: string;
+        };
         /** HistoryEntryOut */
         HistoryEntryOut: {
             /** Action */
@@ -29204,6 +29520,108 @@ export interface components {
              * @enum {string}
              */
             type: "elite" | "underworld";
+        };
+        /** HistoryFileOut */
+        HistoryFileOut: {
+            /** Height */
+            height?: number | null;
+            /** Name */
+            name: string;
+            /** Picture */
+            picture?: string | null;
+            /** Width */
+            width?: number | null;
+        };
+        /** HistoryHitOut */
+        HistoryHitOut: {
+            /**
+             * History Id
+             * Format: uuid
+             */
+            history_id: string;
+            message: components["schemas"]["HistoryMessageOut"];
+            /** Part */
+            part: number;
+        };
+        /** HistoryMessageOut */
+        HistoryMessageOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            author: components["schemas"]["HistoryAuthorOut"];
+            /** Edited */
+            edited: string | null;
+            /** Files */
+            files: components["schemas"]["HistoryFileOut"][];
+            /** Id */
+            id: string;
+            /** Pinned */
+            pinned: boolean;
+            /** Reactions */
+            reactions: components["schemas"]["HistoryReactionOut"][];
+            /** Text */
+            text: string;
+            /** Thread */
+            thread: string | null;
+            /** Thread Name */
+            thread_name: string | null;
+            /** Type */
+            type: number;
+        };
+        /**
+         * HistoryOut
+         * @description One closing of a conversation: its channel's history, kept when it closed.
+         */
+        HistoryOut: {
+            /** Channel Name */
+            channel_name: string;
+            /**
+             * Closed At
+             * Format: date-time
+             */
+            closed_at: string;
+            /** First At */
+            first_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last At */
+            last_at: string | null;
+            /** Messages */
+            messages: number;
+            /** Parts */
+            parts: number;
+            /** Pictures */
+            pictures: number;
+            /** Reason */
+            reason: string | null;
+            /** Threads */
+            threads: number;
+        };
+        /** HistoryPartOut */
+        HistoryPartOut: {
+            /**
+             * History Id
+             * Format: uuid
+             */
+            history_id: string;
+            /** Messages */
+            messages: components["schemas"]["HistoryMessageOut"][];
+            /** Part */
+            part: number;
+            /** Parts */
+            parts: number;
+        };
+        /** HistoryReactionOut */
+        HistoryReactionOut: {
+            /** Count */
+            count: number;
+            /** Emoji */
+            emoji: string;
         };
         /** HitOut */
         HitOut: {
@@ -40128,6 +40546,22 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** ServerFullnessOut */
+        ServerFullnessOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Channels */
+            channels: number;
+            /** Guild Id */
+            guild_id: string;
+            /** Limit */
+            limit: number;
+            /** Name */
+            name: string;
+        };
         /** ServerInvite */
         ServerInvite: {
             /** Guild Id */
@@ -44009,6 +44443,26 @@ export interface components {
             };
             /** Troupe Name */
             troupe_name: string;
+        };
+        /**
+         * TroupeHistoriesOut
+         * @description For the troupe's running staff: how full each server is, the conversations
+         *     closed, and the .zip of their histories. The conversations still open, the
+         *     quietest first, are in its conversations' list (horatio.api.conversations).
+         */
+        TroupeHistoriesOut: {
+            /** Closed */
+            closed: components["schemas"]["ClosedOut"][];
+            /** Exports */
+            exports: components["schemas"]["ExportOut"][];
+            /** Large */
+            large: boolean;
+            /** Servers */
+            servers: components["schemas"]["ServerFullnessOut"][];
+            /** Size */
+            size: number;
+            /** Unavailable */
+            unavailable: string | null;
         };
         /** TroupeImportOut */
         TroupeImportOut: {
@@ -58357,6 +58811,37 @@ export interface operations {
             };
         };
     };
+    close_conversation_api_conversations__conversation_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fix_conversation_api_conversations__conversation_id__fix_post: {
         parameters: {
             query?: never;
@@ -58371,6 +58856,198 @@ export interface operations {
                 "application/json": components["schemas"]["ConversationFix"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversation_history_api_conversations__conversation_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_markdown_api_conversations__conversation_id__history_markdown_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_history_api_conversations__conversation_id__history_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryHitOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_part_api_conversations__conversation_id__history__history_id__parts__part__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                history_id: string;
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_picture_api_conversations__conversation_id__history__history_id__pictures__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                history_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_conversation_open_api_conversations__conversation_id__keep_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -58484,6 +59161,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_conversation_api_conversations__conversation_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -69487,6 +70195,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffConversationsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    troupe_histories_api_troupes__troupe_id__conversations_histories_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroupeHistoriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_for_troupe_histories_api_troupes__troupe_id__conversations_histories_exports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    troupe_histories_export_api_troupes__troupe_id__conversations_histories_exports__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    troupe_histories_zip_api_troupes__troupe_id__conversations_histories_zip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */

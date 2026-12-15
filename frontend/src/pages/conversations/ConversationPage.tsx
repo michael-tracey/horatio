@@ -8,6 +8,7 @@ import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Texta
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
+import { ConversationHistory } from "./ConversationHistory";
 import { channelSlug, closingWhy, leftWhy, stateLabel, waitingLine } from "./conversations";
 import { AddToConversation } from "./TalkPrivately";
 
@@ -16,7 +17,7 @@ import { AddToConversation } from "./TalkPrivately";
  * who is in it and who left, where it stands, its link on Discord, and what each may
  * change: add a character, take their own out (staff any), rename one of three or more
  * (its asker and staff). Storytellers approve or refuse a request here too, and staff
- * put right what the daily check found.
+ * put right what the daily check found. Once closed, its history is read here (#1466).
  */
 export function ConversationPage() {
   const { conversationId = "" } = useParams();
@@ -128,6 +129,7 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
         )}
       </Card>
       {c.can_rename && <Rename conversation={c} />}
+      <ConversationHistory conversation={c} />
       {c.problems.length > 0 && (
         <Card title="Found by the daily check">
           <ul className="flex flex-col gap-2 text-sm">

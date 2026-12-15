@@ -66,6 +66,7 @@ const BoonAuditPrintPage = lazy(() => import("./pages/BoonAuditPrintPage").then(
 const SettingPrintPage = lazy(() => import("./pages/SettingPrintPage").then((m) => ({ default: m.SettingPrintPage })));
 const StoryBiblePrintPage = lazy(() => import("./pages/StoryBiblePrintPage").then((m) => ({ default: m.StoryBiblePrintPage })));
 const CycleArchivePrintPage = lazy(() => import("./pages/CycleArchivePrintPage").then((m) => ({ default: m.CycleArchivePrintPage })));
+const ConversationPrintPage = lazy(() => import("./pages/conversations/ConversationPrintPage").then((m) => ({ default: m.ConversationPrintPage })));
 
 function ToScenes() {
   const { troupeId = "" } = useParams();
@@ -119,6 +120,8 @@ export const routes = createRoutesFromElements(
       <Route path="/print/story-bible/:troupeId" element={<ForTroupe><StoryBiblePrintPage /></ForTroupe>} />
       {/* A downtime cycle's archive, to print or save as a PDF (#1430). */}
       <Route path="/print/cycles/:cycleId" element={<CycleArchivePrintPage />} />
+      {/* A closed conversation's history, to print or save as a PDF (#1466). */}
+      <Route path="/print/conversations/:conversationId" element={<ConversationPrintPage />} />
       <Route path="/print/characters/:characterId/badge" element={<ForCharacter><CharacterBadgePage /></ForCharacter>} />
       <Route path="/print/characters/:characterId/item-cards" element={<ForCharacter><CharacterItemCardsPage /></ForCharacter>} />
       {/* Found by tapping the clan symbol seven times (#537): no link leads here for a player. */}

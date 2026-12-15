@@ -621,6 +621,8 @@ MESSAGES: dict[str, str] = {
     "conversation.stays_open_idle": "The private Discord conversation {conversation} stays"
     " open: someone wrote in it after Horatio said it was idle.",
     "conversation.kept_open": "{actor} kept the private Discord conversation {conversation} open.",
+    "conversation.histories_exported": "{actor} downloaded the histories of the troupe's"
+    " {count} closed private Discord conversations, {how}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"

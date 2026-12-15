@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, settingsPart, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
 
@@ -3772,6 +3773,77 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(v.getByText("Asked for twenty in one night.")).toHaveCount(0);
   // Marcus is still in the conversation Agnes asked for.
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
+});
+
+test("staff read a closed conversation's history a part at a time, search it, print it and reopen it, and see the closed ones and the servers (#1466)", async ({ browser }) => {
+  const custodian = await person(browser, "hist-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "hist-lead");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Quiet Harbour ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  const odile = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Odile Thorn" });
+  const bram = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Bram Kessel" });
+  // The lead asks on behalf of the two; there's no Discord here, so it waits, and a
+  // made-up history of 1,206 messages closes it, written where the API keeps them.
+  const asked = await send(l, "POST", `/api/characters/${odile.id}/conversations`, { troupe_id: troupeId, others: [bram.id] });
+  const conversationId = asked.conversation.id;
+  execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", conversationId], { cwd: "../backend", stdio: "ignore" });
+
+  await l.goto(`/conversations/${conversationId}`);
+  await expect(l.getByText("Closed", { exact: true })).toBeVisible();
+  const history = l.getByRole("region", { name: "History" });
+  await expect(history.getByText("1,206 messages, 1 thread, 1 picture")).toBeVisible();
+  await expect(history.getByText("Part 1 of 2").first()).toBeVisible();
+  const opening = history.getByRole("article").first();
+  await expect(opening).toContainText("The lighthouse keeper owes us a favour.");
+  await expect(opening.getByText("Pinned")).toBeVisible();
+  await expect(opening.getByLabel("Reactions")).toContainText("🦇 2");
+  // The thread is under the message it started from, with its name.
+  const thread = history.getByRole("region", { name: "Thread: the lighthouse" });
+  await expect(thread).toContainText("Which favour? He owes everyone.");
+  await expect(history.getByRole("img", { name: "harbour.png" })).toBeVisible();
+  await history.getByRole("navigation", { name: "Parts of the history" }).first().getByRole("button", { name: "Later" }).click();
+  await expect(history.getByText("Part 2 of 2").first()).toBeVisible();
+
+  // Searching finds a message in the first part, and shows it there.
+  const search = history.getByRole("search", { name: "Search this conversation" });
+  await search.getByLabel("Search this conversation").fill("lighthouse favour");
+  await search.getByRole("button", { name: "Search" }).click();
+  const found = history.getByRole("list", { name: "Found" });
+  await expect(found.getByRole("listitem")).toHaveCount(1);
+  await found.getByRole("button", { name: "Show" }).click();
+  await expect(history.getByText("Part 1 of 2").first()).toBeVisible();
+  await expect(history.getByRole("article").filter({ hasText: "The lighthouse keeper owes us a favour." })).toBeVisible();
+  await expect(history.getByRole("link", { name: "Download as Markdown" })).toHaveAttribute("href", `/api/conversations/${conversationId}/history/markdown`);
+
+  // The print view has every part, the thread under its message.
+  await history.getByRole("link", { name: "Print or save as PDF" }).click();
+  await expect(l.getByRole("button", { name: "Print or save as PDF" })).toBeEnabled();
+  await expect(l.getByRole("heading", { name: "#bram-kessel-odile-thorn", level: 1 })).toBeVisible();
+  await expect(l.getByRole("region", { name: "Thread: the lighthouse" })).toContainText("Which favour? He owes everyone.");
+  await expect(l.getByText("Keep this between us for now. (1204)")).toBeAttached();
+
+  // Game night › Conversations lists it as closed, with its history to download, and
+  // says the servers haven't been counted yet.
+  await l.goto(`/troupes/${troupeId}/conversations`);
+  const closed = l.getByRole("list", { name: "Closed conversations" });
+  await expect(closed.getByRole("listitem")).toContainText("1,206 messages kept");
+  await expect(l.getByRole("link", { name: "Download every history (.zip)" })).toHaveAttribute("href", `/api/troupes/${troupeId}/conversations/histories/zip`);
+  await expect(l.getByText("Not checked yet: the daily check counts each server's channels.")).toBeVisible();
+
+  // Reopened by hand, it is queued for a new channel, and can be closed again.
+  await closed.getByRole("link", { name: "#bram-kessel-odile-thorn" }).click();
+  await l.getByRole("button", { name: "Reopen it" }).click();
+  await expect(l.getByText("Queued", { exact: true })).toBeVisible();
+  await expect(l.getByRole("button", { name: "Close it now" })).toBeVisible();
+  await expect(l.getByRole("region", { name: "History" })).toBeVisible();
 });
 
 test("staff set a tapering game XP chart and award a game by it, with an absentee and an adjustment", async ({ browser }) => {
