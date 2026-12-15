@@ -3717,11 +3717,16 @@ test("storytellers have private conversations wait for approval, a player asks f
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByRole("radio", { name: "Yes, made at once" })).toBeChecked();
   await settings.getByRole("radio", { name: "Yes, once a storyteller approves" }).check();
+  await expect(settings.getByText("Saved.")).toBeVisible();
   await settings.getByLabel("Most characters in one").fill("3");
-  await settings.getByRole("button", { name: "Save" }).click();
-  await expect(settings.getByRole("button", { name: "Save" })).toBeDisabled();
+  // Saved once the field is left.
+  const savedLimit = l.waitForResponse((r) => r.url().endsWith(`/api/troupes/${troupeId}/conversations/settings`) && r.request().method() === "PUT");
+  await settings.getByLabel("Most open for one character").focus();
+  expect((await savedLimit).status()).toBe(204);
   await l.reload();
-  await expect(l.getByRole("region", { name: "Private conversations" }).getByRole("radio", { name: "Yes, once a storyteller approves" })).toBeChecked();
+  const saved = l.getByRole("region", { name: "Private conversations" });
+  await expect(saved.getByRole("radio", { name: "Yes, once a storyteller approves" })).toBeChecked();
+  await expect(saved.getByLabel("Most characters in one")).toHaveValue("3");
 
   // Agnes's player asks for one with Marcus from her Play View: it waits for approval.
   const p = wren.page;
