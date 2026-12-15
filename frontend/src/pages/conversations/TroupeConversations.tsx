@@ -187,35 +187,36 @@ const MODE_SHORT: Record<string, string> = {
 };
 
 /**
- * Who can ask for private conversations, under the troupe's Discord settings (#1465):
+ * Who can ask for private conversations, under the troupe's Discord settings (#1465),
+ * saved as each is changed:
  * nobody (the option is hidden; conversations stay as they are), anyone with one made
  * at once, or with a storyteller's approval; and the limits. Its storytellers change it.
  */
 export function ConversationSettings({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const found = useStaffConversations(troupeId);
   if (!found.data) return <ErrorText error={found.error} />;
-  return <SettingsForm key={JSON.stringify(found.data.settings)} troupeId={troupeId} data={found.data} canEdit={canEdit && found.data.can_decide} />;
+  return <SettingsForm troupeId={troupeId} data={found.data} canEdit={canEdit && found.data.can_decide} />;
 }
 
 function SettingsForm({ troupeId, data, canEdit }: { troupeId: string; data: StaffConversationsOut; canEdit: boolean }) {
   const [mode, setMode] = useState(data.settings.mode);
   const [most, setMost] = useState(String(data.settings.most_characters));
   const [open, setOpen] = useState(String(data.settings.most_open));
-  const save = useAction(() =>
-    unwrap(
-      api.PUT("/api/troupes/{troupe_id}/conversations/settings", {
-        params: { path: { troupe_id: troupeId } },
-        body: { mode, most_characters: Number(most), most_open: Number(open) },
-      }),
-    ),
+  const save = useAction((body: { mode: typeof mode; most_characters: number; most_open: number }) =>
+    unwrap(api.PUT("/api/troupes/{troupe_id}/conversations/settings", { params: { path: { troupe_id: troupeId } }, body })),
   );
-  const changed = mode !== data.settings.mode || Number(most) !== data.settings.most_characters || Number(open) !== data.settings.most_open;
+  // Saved as it changes, as the troupe's own channels are: a choice at once, a number once left.
+  const saveWith = (changes: Partial<{ mode: typeof mode; most_characters: number; most_open: number }>) =>
+    save.mutate({ mode, most_characters: Number(most), most_open: Number(open), ...changes });
+  const saveNumbers = () => {
+    if (Number(most) !== data.settings.most_characters || Number(open) !== data.settings.most_open) saveWith({});
+  };
   return (
     <section aria-label="Private conversations" className="flex flex-col gap-2 rounded-md border border-ash p-3">
       <h3 className="font-semibold text-parchment">Private conversations</h3>
       <p className="text-xs text-mist">
         Players ask for a private channel between their character and others, which Horatio makes in its <span className="text-parchment">chat-1</span>, <span className="text-parchment">chat-2</span>…
-        categories, on the first of the troupe's servers with room.{" "}
+        categories, on the first of the troupe's servers with room. Each choice is saved as you make it.{" "}
         <Link to={`/troupes/${troupeId}/conversations`} className="underline hover:text-parchment">
           The troupe's conversations
         </Link>
@@ -223,8 +224,11 @@ function SettingsForm({ troupeId, data, canEdit }: { troupeId: string; data: Sta
       <RadioList
         label="Players can ask for conversations"
         value={mode}
-        disabled={!canEdit}
-        onChange={setMode}
+        disabled={!canEdit || save.isPending}
+        onChange={(chosen) => {
+          setMode(chosen);
+          saveWith({ mode: chosen });
+        }}
         options={[
           { value: "open", label: "Yes, made at once" },
           { value: "approval", label: "Yes, once a storyteller approves" },
@@ -233,20 +237,14 @@ function SettingsForm({ troupeId, data, canEdit }: { troupeId: string; data: Sta
       />
       <div className="flex flex-wrap gap-3">
         <Field label="Most characters in one">
-          <Input type="number" min={2} max={50} value={most} disabled={!canEdit} onChange={(e) => setMost(e.target.value)} className="w-24" />
+          <Input type="number" min={2} max={50} value={most} disabled={!canEdit} onChange={(e) => setMost(e.target.value)} onBlur={saveNumbers} className="w-24" />
         </Field>
         <Field label="Most open for one character">
-          <Input type="number" min={1} max={200} value={open} disabled={!canEdit} onChange={(e) => setOpen(e.target.value)} className="w-24" />
+          <Input type="number" min={1} max={200} value={open} disabled={!canEdit} onChange={(e) => setOpen(e.target.value)} onBlur={saveNumbers} className="w-24" />
         </Field>
       </div>
+      {save.isSuccess && !save.isPending && <p className="text-xs text-mist">Saved.</p>}
       <ErrorText error={save.error} />
-      {canEdit && (
-        <div>
-          <Button type="button" variant="secondary" disabled={!changed || save.isPending} onClick={() => save.mutate(undefined)}>
-            Save
-          </Button>
-        </div>
-      )}
     </section>
   );
 }
