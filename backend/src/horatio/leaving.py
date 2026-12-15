@@ -68,6 +68,10 @@ def retire(
     from horatio import npc_assignments  # imports horatio.notifications
 
     npc_assignments.character_retired(db, user, character)
+    # Dead or retired, it leaves its private conversations on Discord (#1465).
+    from horatio import conversation_departures  # imports horatio.notifications
+
+    conversation_departures.character_left(db, user, character)
 
 
 def change(
@@ -85,3 +89,7 @@ def change(
     character.left_listed = listed
     log(db, user, "character.leaving", character, note)
     bonds.leaving_changed(db, user, character, was, reason)
+    # To or from Inactive, its private conversations on Discord follow (#1465).
+    from horatio import conversation_departures  # imports horatio.notifications
+
+    conversation_departures.leaving_changed(db, user, character, was)

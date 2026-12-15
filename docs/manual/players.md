@@ -617,6 +617,8 @@ Asking through **Contacts** or **Allies** names which of them, and spends one of
 
 Your character's **Conversations** tab lists the ones it is in, each with where it stands: queued, made, waiting for someone to join a server, or closed. Each one's page shows who is in it. Anyone in it can add another character; you can take your own character out. A conversation left with one character closes, and Horatio keeps its history first.
 
+When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

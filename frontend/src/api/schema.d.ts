@@ -6466,6 +6466,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/prompts/{prompt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose On Prompt
+         * @description Keep a conversation going once a character in it died or retired, archive it,
+         *     or take an archive back, as its buttons on Discord do: the players of its
+         *     characters, and the troupe's staff. The message on Discord follows.
+         */
+        post: operations["choose_on_prompt_api_conversations__conversation_id__prompts__prompt_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/refuse": {
         parameters: {
             query?: never;
@@ -24120,6 +24142,14 @@ export interface components {
             /** Existing */
             existing: boolean;
         };
+        /** ConversationChoice */
+        ConversationChoice: {
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "archive" | "keep" | "undo";
+        };
         /** ConversationChoiceOut */
         ConversationChoiceOut: {
             /**
@@ -24207,6 +24237,11 @@ export interface components {
             /** Problems */
             problems: components["schemas"]["ConversationProblemOut"][];
             /**
+             * Prompts
+             * @default []
+             */
+            prompts: components["schemas"]["ConversationPromptOut"][];
+            /**
              * State
              * @enum {string}
              */
@@ -24248,6 +24283,28 @@ export interface components {
              * Format: date-time
              */
             since: string;
+        };
+        /**
+         * ConversationPromptOut
+         * @description Horatio's question once a character left a conversation of three or more,
+         *     dead or retired (#1465): Archive this channel or Keep it going, as on Discord.
+         */
+        ConversationPromptOut: {
+            /** Can Choose */
+            can_choose: boolean;
+            /** Character Name */
+            character_name: string;
+            /** Choice */
+            choice: ("archive" | "keep") | null;
+            /** Chosen By */
+            chosen_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Why */
+            why: string | null;
         };
         /** ConversationRefusal */
         ConversationRefusal: {
@@ -58334,6 +58391,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConversationName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_on_prompt_api_conversations__conversation_id__prompts__prompt_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                prompt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationChoice"];
             };
         };
         responses: {

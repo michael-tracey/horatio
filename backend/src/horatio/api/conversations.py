@@ -13,13 +13,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import conversations, whos_who
+from horatio import conversation_departures, conversations, whos_who
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.connectors import SendError
 from horatio.models import (
     Character,
     Conversation,
+    ConversationPrompt,
     Troupe,
     TroupeMembership,
     User,
@@ -57,6 +58,20 @@ class ConversationProblemOut(BaseModel):
     since: datetime
 
 
+class ConversationPromptOut(BaseModel):
+    """Horatio's question once a character left a conversation of three or more,
+    dead or retired (#1465): Archive this channel or Keep it going, as on Discord."""
+
+    id: uuid.UUID
+    character_name: str
+    # Why they left: "final_death" or "retired".
+    why: str | None
+    # What was chosen, and by whom: "archive" still to be taken back with Undo.
+    choice: Literal["archive", "keep"] | None
+    chosen_by: str | None
+    can_choose: bool
+
+
 class ConversationOut(BaseModel):
     id: uuid.UUID
     troupe_id: uuid.UUID
@@ -89,6 +104,8 @@ class ConversationOut(BaseModel):
     problems: list[ConversationProblemOut]
     can_fix: bool
     can_decide: bool
+    # Horatio's questions still open, once a character in it died or retired.
+    prompts: list[ConversationPromptOut] = []
 
 
 class ConversationTroupeOut(BaseModel):
@@ -143,6 +160,10 @@ class ConversationName(BaseModel):
 
 class ConversationRefusal(BaseModel):
     reason: str = Field(default="", max_length=1000)
+
+
+class ConversationChoice(BaseModel):
+    choice: Literal["archive", "keep", "undo"]
 
 
 class ConversationFix(BaseModel):
@@ -258,7 +279,29 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         can_fix=staff and conversation.state == conversations.MADE,
         can_decide=conversation.state == conversations.WAITING
         and conversations.deciding(db, user, troupe),
+        prompts=prompts_out(db, user, conversation),
     )
+
+
+def prompts_out(db: Session, user: User, conversation: Conversation) -> list[ConversationPromptOut]:
+    found = conversation_departures.open_prompts(db, conversation)
+    if not found:
+        return []
+    can = conversation_departures.may_choose(db, user, conversation)
+    out: list[ConversationPromptOut] = []
+    for p in found:
+        chooser = db.get(User, p.chosen_by_id) if p.chosen_by_id else None
+        out.append(
+            ConversationPromptOut(
+                id=p.id,
+                character_name=p.character_name,
+                why=p.why,
+                choice=p.choice,  # type: ignore[arg-type]  # one of the two, or None
+                chosen_by=chooser.display_name if chooser else None,
+                can_choose=can,
+            )
+        )
+    return out
 
 
 def seen_conversation(db: Session, user: User, conversation_id: uuid.UUID) -> Conversation:
@@ -496,6 +539,31 @@ def refuse_conversation(
     conversation = deciding_on(db, user, conversation_id)
     conversations.refuse(db, user, conversation, body.reason)
     db.commit()
+
+
+@router.post("/conversations/{conversation_id}/prompts/{prompt_id}")
+def choose_on_prompt(
+    conversation_id: uuid.UUID,
+    prompt_id: uuid.UUID,
+    body: ConversationChoice,
+    db: DbSession,
+    user: CurrentUser,
+) -> ConversationOut:
+    """Keep a conversation going once a character in it died or retired, archive it,
+    or take an archive back, as its buttons on Discord do: the players of its
+    characters, and the troupe's staff. The message on Discord follows."""
+    conversation = locked_conversation(db, user, conversation_id)
+    prompt = db.get(ConversationPrompt, prompt_id, with_for_update=True)
+    if prompt is None or prompt.conversation_id != conversation.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such question.")
+    if not conversation_departures.may_choose(db, user, conversation):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the players of the characters in it, and the troupe's staff, choose.",
+        )
+    conversation_departures.choose_in_horatio(db, user, conversation, prompt, body.choice)
+    db.commit()
+    return conversation_out(db, user, conversation)
 
 
 @router.post("/conversations/{conversation_id}/fix")

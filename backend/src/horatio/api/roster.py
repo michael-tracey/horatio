@@ -622,6 +622,16 @@ MESSAGES: dict[str, str] = {
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"
     " again.",
+    "conversation.character_left": "{character} left the private Discord conversation"
+    " {conversation}: they {why}.",
+    "conversation.stays_open": "The private Discord conversation {conversation} stays open:"
+    " {character} is back.",
+    "conversation.kept_going": "{actor} chose to keep the private Discord conversation"
+    " {conversation} going, after {name} left.",
+    "conversation.archive_chosen": "{actor} chose to archive the private Discord conversation"
+    " {conversation}, after {name} left.",
+    "conversation.archive_undone": "{actor} undid archiving the private Discord conversation"
+    " {conversation}.",
     "delivery.retried": "{actor} retried {character}'s {channel} delivery.",
     "delivery.marked_sent": "{actor} marked {character}'s {channel} delivery as sent by hand.",
     "delivery.cancelled": "{character}'s {what} was cancelled, not sent to its own Discord"

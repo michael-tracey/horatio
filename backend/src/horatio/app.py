@@ -59,6 +59,7 @@ from horatio.api import (
     discord,
     discord_account,
     discord_confirm,
+    discord_interactions,
     discord_sign_in,
     downtime_effects,
     downtimes,
@@ -175,6 +176,9 @@ app = FastAPI(title="Horatio", lifespan=lifespan)
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_HEADER = "X-Horatio"
+# Called by another service, not a browser: Discord's interactions, which carry its
+# signature instead (horatio.api.discord_interactions).
+NOT_FROM_BROWSERS = {"/api/discord/interactions"}
 
 
 @app.middleware("http")
@@ -187,9 +191,14 @@ async def require_csrf_header(
     signed-in player's browser send requests here. Browsers will not add a
     custom header to a cross-site request without CORS permission, which this
     API never grants, so requiring one blocks that. SameSite=Lax cookies are a
-    second line of defence.
+    second line of defence. Discord's interactions (`NOT_FROM_BROWSERS`) carry no
+    cookie, and are let in by Discord's signature alone.
     """
-    if request.method not in SAFE_METHODS and CSRF_HEADER not in request.headers:
+    if (
+        request.method not in SAFE_METHODS
+        and CSRF_HEADER not in request.headers
+        and request.url.path not in NOT_FROM_BROWSERS
+    ):
         return JSONResponse({"detail": f"Missing the {CSRF_HEADER} header."}, status_code=403)
     return await call_next(request)
 
@@ -348,6 +357,7 @@ for module in (
     discord_account,
     discord_confirm,
     discord_sign_in,
+    discord_interactions,
     conversations,
     players,
     game_requests,

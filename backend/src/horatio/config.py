@@ -74,6 +74,10 @@ class Settings(BaseSettings):
     discord_client_id: str | None = None
     discord_client_secret: str | None = None
     discord_bot_token: str | None = None
+    # The app's public key, from its General Information page, which checks that a
+    # button press came from Discord (horatio.api.discord_interactions, #1465). Without
+    # it Horatio's questions in conversations have no buttons; nothing else changes.
+    discord_public_key: str | None = None
 
     # Google Drive (horatio.google_drive, #1430): one Google OAuth client for the
     # site, through which each troupe's storytellers connect a Google account, and

@@ -1254,6 +1254,10 @@ def died(
     from horatio import npc_assignments  # imports horatio.notifications
 
     npc_assignments.character_retired(db, staff, character)
+    # Dead, it leaves its private conversations on Discord (#1465).
+    from horatio import conversation_departures
+
+    conversation_departures.character_left(db, staff, character)
     audit.record(
         db,
         staff,
