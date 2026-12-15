@@ -1299,6 +1299,68 @@ test("staff update the Horatio bot's permissions on a server it's in already (#8
 });
 
 /**
+ * A troupe's overflow servers (#1464). As above, the browser is shown Horatio's
+ * answers, and Discord's add-bot screen is skipped: staff see how full each server
+ * and Horatio category is, add an overflow server, put them in order and remove one.
+ */
+test("staff add, order and remove the troupe's overflow Discord servers (#1464)", async ({ browser }) => {
+  const custodian = await person(browser, "mserv-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mserv-lead");
+  await custodian.page.reload();
+  const created = await custodian.page.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name: `Overflow Servers ${run}`, lead_handle: lead.handle } });
+  expect(created.status(), await created.text()).toBeLessThan(300);
+  const troupe = await created.json();
+  const l = lead.page;
+  const settings = { guild_id: "111", guild_name: "Court of Ash", channels: {}, test_channel: null };
+  await l.route(`**/api/troupes/${troupe.id}/connectors`, (route) =>
+    route.fulfill({ json: [{ kind: "discord", name: "Discord", unavailable: null, needs: [], enabled: true, mode: "alert", test_mode: false, settings }] }),
+  );
+  const server = (guild_id: string, name: string, channels: number) => ({ guild_id, name, main: false, channels, categories: [], lacks: [], problem: null, readd: false });
+  let servers = [
+    { ...server("111", "Court of Ash", 497), main: true, categories: [{ id: "10", name: "Horatio · Characters", channels: 50 }] },
+    server("222", "Court of Ash II", 12),
+  ];
+  await l.route(`**/api/troupes/${troupe.id}/discord`, (route) =>
+    route.fulfill({ json: { guild_id: "111", guild_name: "Court of Ash", channels: [], characters: [], suggestions: {}, managed: null, lacks: [], servers } }),
+  );
+  await l.route(`**/api/troupes/${troupe.id}/discord/servers/invite`, async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ guild_id: null });
+    servers = [...servers, server("333", "Court of Ash III", 3)];
+    await route.fulfill({ json: { url: `/troupes/${troupe.id}/connectors?discord=server_added` } });
+  });
+  const ordered: unknown[] = [];
+  await l.route(`**/api/troupes/${troupe.id}/discord/servers`, async (route) => {
+    const { order } = route.request().postDataJSON();
+    ordered.push(order);
+    servers = [servers[0]!, ...order.map((g: string) => servers.find((s) => s.guild_id === g)!)];
+    await route.fulfill({ status: 204 });
+  });
+  await l.route(`**/api/troupes/${troupe.id}/discord/servers/222`, async (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    servers = servers.filter((s) => s.guild_id !== "222");
+    await route.fulfill({ status: 204 });
+  });
+
+  await l.goto(`/troupes/${troupe.id}/connectors`);
+  const list = l.getByRole("list", { name: "The troupe's Discord servers" });
+  await expect(list).toContainText("Court of AshMain server497 of 500 channels");
+  await expect(l.getByRole("list", { name: "Horatio's categories on Court of Ash" })).toHaveText("Horatio · Characters: 50 of 50 channels");
+  await expect(list).toContainText("Court of Ash IIOverflow 112 of 500 channels");
+
+  await l.getByRole("button", { name: "Add an overflow server" }).click();
+  await expect(l.getByText("The overflow server is added. Horatio puts new channels there once the servers before it are full.")).toBeVisible();
+  await expect(list).toContainText("Court of Ash IIIOverflow 23 of 500 channels");
+
+  await list.getByRole("button", { name: "Move Court of Ash III up" }).click();
+  await expect(list).toContainText("Court of Ash IIIOverflow 1");
+  expect(ordered).toEqual([["333", "222"]]);
+  await list.getByRole("button", { name: "Remove Court of Ash II", exact: true }).click();
+  await expect(list.getByText("Court of Ash II", { exact: true })).toHaveCount(0);
+  await expect(list).toContainText("Court of Ash IIIOverflow 1");
+});
+
+/**
  * The troupe's own channels under Connectors › Discord (#882), where News agencies
  * had them: the news and announcements channels, apart, and an agency's own. As
  * above, the browser is shown a connected server; the agency is real, and the News
