@@ -254,6 +254,10 @@ export const isNarrow = (page: Page) => (page.viewportSize()?.width ?? 1280) < 1
  * for reading, with them behind Make changes (#1055); a wide screen shows them already,
  * and so does a phone while the cart holds changes (its bar at the foot says so), or
  * when Make changes was left on for the character on this device (#1115).
+ *
+ * After Spend XP, wait for it to land ("Spent 4 XP.") first: until then the cart's bar
+ * is still out, so this does nothing, and the spend then puts the sheet back to
+ * reading, its Add buttons hidden again (#1459).
  */
 export async function makeChanges(page: Page) {
   if (!isNarrow(page)) return;

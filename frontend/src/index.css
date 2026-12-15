@@ -224,6 +224,14 @@ html[data-theme="goblet"] .backdrop-blur {
     0 6px 14px -2px color-mix(in oklab, var(--color-night) 90%, transparent);
 }
 
+/* While the cart's bar is at the foot of a phone's screen, a control scrolled or
+   tabbed to stops above the bar rather than under it (#1459). */
+@media (width < 64rem) {
+  html:has([data-cart-bar]) {
+    scroll-padding-bottom: 4rem;
+  }
+}
+
 @layer base {
   html {
     background: var(--color-night);
