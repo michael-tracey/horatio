@@ -1108,6 +1108,14 @@ Horatio keeps the conversations in step as it does character channels: a renamed
 
 Making conversations needs the same permissions as making character channels: **Manage Channels** and **Manage Roles**, on every server, and **Create Invite** to invite players.
 
+When a character in a conversation meets Final Death or retires (but not Inactive, which is a pause):
+
+- **With two characters**, Horatio says in the channel that it closes in 7 days because the character has died or retired, and closes it then, keeping its history first. If the character comes back before then (its reason changed to Inactive), it stays open, and Horatio says so.
+- **With three or more**, it carries on without them: the character leaves it at once and their player is let out, while their messages stay. Horatio asks in the channel whether to **Archive this channel** or **Keep it going**. Only the players of the characters still in it, and the troupe's staff, can choose. Archived, it closes in 24 hours, and anyone still in it can **Undo** that until then. With no choice it stays open. The conversation's page in Horatio offers the same choice, and every choice is in the troupe's log. The buttons need the custodian to have set up Discord's buttons (see [Discord's buttons](custodian.md#discords-buttons-optional)); without them, Horatio's message in the channel links to the conversation's page instead.
+- **If the characters left have another conversation together**, this one closes, and Horatio points its members to the other, in the channel and in their notifications.
+
+A character who comes back isn't let back in by itself: the conversation lists them as having left, and anyone in it can add them again.
+
 #### Clan and discipline emoji
 
 Horatio can add the clan, discipline and path symbols the Jyhad card uses to the troupe's server as custom emoji, so players can write `:brujah:` or `:aus_sup:` in their own messages. They're KRCG's symbols, which the custodian fetches (Custodian › Tools); until they have, there's nothing to add. Under Discord on **Setting up › Connectors**, tick **Let Horatio add the clan and discipline symbols to the server as emoji**. The bot then needs **Create Expressions** on the server too, which adding it asks for; Horatio says beside the switch if it's missing, and you can [update the bot's permissions](#updating-the-bots-permissions).

@@ -62,6 +62,19 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      the OAuth2 redirect to register (`<HORATIO_PUBLIC_URL>/api/discord/callback`).
      The custodian manual has the same steps: [Setting up Discord and
      email](../docs/manual/custodian.md#setting-up-discord-and-email).
+   - **Optional, Discord's buttons** (#1465, the Archive and Keep buttons in private
+     conversations): `HORATIO_DISCORD_PUBLIC_KEY`, the Public Key from the Discord
+     application's **General Information** page. Deploy with it first, then set the
+     same page's **Interactions Endpoint URL** to
+     `<HORATIO_PUBLIC_URL>/api/discord/interactions` (here
+     `https://horatio.lotslarp.org/api/discord/interactions`) and save: Discord checks
+     the address at once, sending a request signed with its key, and refuses to save
+     it until Horatio answers. Like every `HORATIO_*` setting it goes only in
+     `production.env`, and the playbook copies it into the container's `app.env`.
+     Without it, nothing else changes: the questions those buttons answer are
+     answered on Horatio's pages instead. Horatio checks every request's signature
+     against the key and refuses one that fails (401); the endpoint needs no sign-in
+     and no `X-Horatio` header, and a source sending too many is held back.
    - **Optional, Google Drive** (#1430, troupes saving each downtime cycle's archive
      as a Google Doc): `HORATIO_GOOGLE_CLIENT_ID`, `HORATIO_GOOGLE_CLIENT_SECRET` and
      `HORATIO_GOOGLE_TOKEN_KEY`; it stays off until all three are set. In Google

@@ -811,6 +811,15 @@ Horatio also uses the client secret to sign the addresses of the pictures it sen
 
 Each Discord channel a troupe's news stories go to gets one webhook named Horatio, which the bot makes so a story can post as its agency. Horatio keeps the webhook's token in its database, as it must to post through it; disconnecting the troupe's server forgets them (the webhooks stay on Discord, for the server's staff to delete).
 
+#### Discord's buttons (optional)
+
+In a private conversation between three or more characters, when one of them dies or retires, Horatio asks in the channel whether to keep it going, with **Archive this channel** and **Keep it going** buttons (see [Private conversations between characters](running-a-troupe.md#private-conversations-between-characters)). For Horatio to hear a press, Discord must know where to send it:
+
+1. In the developer portal, on your application's **General Information**, copy the **Public Key** into `HORATIO_DISCORD_PUBLIC_KEY`, and deploy.
+2. Then, on the same page, set **Interactions Endpoint URL** to `https://<your site>/api/discord/interactions`, for example `https://horatio.example.org/api/discord/interactions`, and save. Discord sends it a test straight away, and saves only once Horatio answers it, so Horatio must have the key first.
+
+Horatio checks that every request there was signed with that key, and refuses any other. Without the key, nothing else changes: Horatio posts the question with no buttons, and the conversation's page in Horatio offers the same choice.
+
 ### Email: an SMTP service
 
 Horatio sends email through one SMTP service, from one address of its own; replies to downtime results go to each troupe's storytellers. The same service sends password reset links and the links that confirm a new email address. Any mail provider that offers SMTP works.

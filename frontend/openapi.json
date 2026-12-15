@@ -18019,6 +18019,24 @@
         "title": "ConversationAsked",
         "type": "object"
       },
+      "ConversationChoice": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "archive",
+              "keep",
+              "undo"
+            ],
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "ConversationChoice",
+        "type": "object"
+      },
       "ConversationChoiceOut": {
         "properties": {
           "id": {
@@ -18282,6 +18300,14 @@
             "title": "Problems",
             "type": "array"
           },
+          "prompts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConversationPromptOut"
+            },
+            "title": "Prompts",
+            "type": "array"
+          },
           "state": {
             "enum": [
               "waiting",
@@ -18399,6 +18425,71 @@
           "since"
         ],
         "title": "ConversationProblemOut",
+        "type": "object"
+      },
+      "ConversationPromptOut": {
+        "description": "Horatio's question once a character left a conversation of three or more,\ndead or retired (#1465): Archive this channel or Keep it going, as on Discord.",
+        "properties": {
+          "can_choose": {
+            "title": "Can Choose",
+            "type": "boolean"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "archive",
+                  "keep"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "chosen_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "character_name",
+          "why",
+          "choice",
+          "chosen_by",
+          "can_choose"
+        ],
+        "title": "ConversationPromptOut",
         "type": "object"
       },
       "ConversationRefusal": {
@@ -93003,6 +93094,70 @@
           }
         },
         "summary": "Rename Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/prompts/{prompt_id}": {
+      "post": {
+        "description": "Keep a conversation going once a character in it died or retired, archive it,\nor take an archive back, as its buttons on Discord do: the players of its\ncharacters, and the troupe's staff. The message on Discord follows.",
+        "operationId": "choose_on_prompt_api_conversations__conversation_id__prompts__prompt_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "prompt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Prompt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose On Prompt",
         "tags": [
           "conversations"
         ]

@@ -1197,11 +1197,16 @@ def work(
         conversation.note = "Waiting for the troupe's Discord server to be connected."
         conversation.due_at = at + TRY_AGAIN
         return
+    from horatio import conversation_departures
+
     try:
         if conversation.state == QUEUED:
             build(db, row, conversation, at)
         else:
             step(db, row, conversation, at, full=False)
+        if conversation.state == MADE:
+            # What Horatio says once a character in it dies or retires.
+            conversation_departures.post_due(db, conversation)
     except SendError as error:
         if error.retry:
             raise

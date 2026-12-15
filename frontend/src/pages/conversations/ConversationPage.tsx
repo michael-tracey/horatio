@@ -80,6 +80,9 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
               .
             </p>
           )}
+          {c.prompts.map((p) => (
+            <Departed key={p.id} conversation={c} prompt={p} />
+          ))}
           {c.can_decide && (
             <div className="flex flex-wrap gap-2">
               <Button type="button" onClick={() => approve.mutate(undefined)} disabled={approve.isPending}>
@@ -142,6 +145,53 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
           <ErrorText error={fix.error} />
         </Card>
       )}
+    </div>
+  );
+}
+
+/**
+ * A character in it died or retired, and it carries on without them (#1465): keep it
+ * going, or archive it, which closes it in 24 hours unless someone undoes it. The same
+ * choice as the buttons on Discord, whose message follows.
+ */
+function Departed({ conversation, prompt }: { conversation: ConversationOut; prompt: ConversationOut["prompts"][number] }) {
+  const dates = useDates();
+  const choose = useAction((choice: "archive" | "keep" | "undo") =>
+    unwrap(
+      api.POST("/api/conversations/{conversation_id}/prompts/{prompt_id}", {
+        params: { path: { conversation_id: conversation.id, prompt_id: prompt.id } },
+        body: { choice },
+      }),
+    ),
+  );
+  const gone = prompt.why === "final_death" ? "met Final Death" : "retired";
+  return (
+    <div role="group" aria-label={`After ${prompt.character_name} left`} className="flex flex-col gap-2 rounded-md border border-ash p-3">
+      <p>
+        {prompt.character_name} has {gone} and has left this conversation.{" "}
+        {prompt.choice === "archive"
+          ? `${prompt.chosen_by ?? "Someone"} chose to archive it: it closes ${conversation.closing_at ? `on ${dates.dateTime(conversation.closing_at)}` : "soon"}, unless someone undoes it.`
+          : "Keep it going, or archive it? Archived, it closes in 24 hours, and Horatio keeps its history first."}
+      </p>
+      {prompt.can_choose && (
+        <div className="flex flex-wrap gap-2">
+          {prompt.choice === "archive" ? (
+            <Button type="button" variant="secondary" onClick={() => choose.mutate("undo")} disabled={choose.isPending}>
+              Undo
+            </Button>
+          ) : (
+            <>
+              <Button type="button" variant="danger" onClick={() => choose.mutate("archive")} disabled={choose.isPending}>
+                Archive this channel
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => choose.mutate("keep")} disabled={choose.isPending}>
+                Keep it going
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+      <ErrorText error={choose.error} />
     </div>
   );
 }
