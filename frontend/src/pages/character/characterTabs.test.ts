@@ -11,11 +11,12 @@ const none: TabsFor = {
   keepsProjects: false,
   shared: false,
   backstory: false,
+  conversations: false,
   due: 0,
   newResults: 0,
 };
 
-const flags = ["mine", "creating", "staffQuests", "questsOn", "influence", "keepsProjects", "shared", "backstory"] as const;
+const flags = ["mine", "creating", "staffQuests", "questsOn", "influence", "keepsProjects", "shared", "backstory", "conversations"] as const;
 
 /** Every combination of the flags. */
 function everyCase(): TabsFor[] {

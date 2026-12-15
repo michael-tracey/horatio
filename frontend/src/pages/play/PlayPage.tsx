@@ -42,6 +42,7 @@ import { load } from "./challenge";
 import { DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
 import { AskStorytellers } from "./AskStorytellers";
+import { PlayConversations } from "../conversations/TalkPrivately";
 import { FightNotice } from "./Fight";
 import { TonightsVenue } from "./Venue";
 import { usePlay, type Play, type Sync } from "./usePlay";
@@ -242,6 +243,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
         <>
           <TeachingAsks characterId={characterId} />
           <AskStorytellers characterId={characterId} online={sync.online} />
+          {sync.online && <PlayConversations characterId={characterId} characterName={shown.character_name} />}
           <PlayBondReports characterId={characterId} name={shown.character_name} online={sync.online} />
           <PlayConditions conditions={shown.conditions ?? []} />
           <TonightsVenue view={shown} online={sync.online} onChange={accept} />

@@ -605,6 +605,18 @@ The **Equipment** tab shows what the character carries, weapons first, each with
 
 Asking through **Contacts** or **Allies** names which of them, and spends one of their uses for the game. Each request shows where it stands: waiting, which storyteller has it, and their answer, which also goes in your character's log. **Withdraw** takes a request back; a Contacts or Allies use comes back if no one had taken it yet. Anything still open when the game ends goes unanswered.
 
+### Talking privately on Discord
+
+> **If your troupe uses this:** with the troupe's Discord server connected, the Play View's **Tracker** tab and your character's **Conversations** tab have **Talk privately with…**. Pick the characters, from the troupe's, and choose **Ask for a conversation**. Horatio makes a private channel on the troupe's Discord between them, lets in their players, and tells everyone through their notifications when it's ready, with a link.
+
+- A conversation is between characters, not players: your two characters each have their own. Asking for the same characters again takes you to theirs.
+- With two characters, the channel is named for them, in alphabetical order, such as `#agnes-wren-marcus-vale`. With three or more, give it a name, such as *The Boathouse*; the form shows it as Discord will. You can rename it later.
+- The troupe's staff can read it.
+- Where the troupe asks for it, the storytellers approve it first, and you're told either way.
+- If you're not on the server Horatio made it on, you get an invite in your notifications, and are let in once you've joined.
+
+Your character's **Conversations** tab lists the ones it is in, each with where it stands: queued, made, waiting for someone to join a server, or closed. Each one's page shows who is in it. Anyone in it can add another character; you can take your own character out. A conversation left with one character closes, and Horatio keeps its history first.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

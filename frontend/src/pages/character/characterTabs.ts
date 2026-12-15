@@ -17,6 +17,8 @@ export type TabsFor = {
   keepsProjects: boolean;
   shared: boolean;
   backstory: boolean;
+  /** Its private Discord conversations (#1465): one of its troupes offers them, or it is in any. */
+  conversations: boolean;
   /** The counts on Downtime and Results. */
   due: number;
   newResults: number;
@@ -70,6 +72,7 @@ export function characterTabGroups(t: TabsFor): TabGroup[] {
       label: "About",
       tabs: [
         ...(mine ? [{ to: `${base}/troupes`, label: "Troupes" }] : []),
+        ...(t.conversations && !creating ? [{ to: `${base}/conversations`, label: "Conversations" }] : []),
         ...(t.backstory ? [{ to: `${base}/backstory`, label: "Backstory" }] : []),
         { to: `${base}/log`, label: "Log" },
       ],

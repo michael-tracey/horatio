@@ -1,0 +1,136 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from horatio.models.base import Record
+
+
+class Conversation(Record):
+    """A private Discord channel between characters of one troupe, that a player asked
+    for (#1465, horatio.conversations). It is its exact set of characters: `members_key`
+    is their ids, sorted and joined, and unique, written in the same transaction as the
+    request, before Discord is asked for anything, so two requests at the same moment
+    can't both make one. Asking again for a set that has one takes you to it, and one
+    that was closed is reopened.
+
+    `state` is where it stands: `waiting` for the troupe's storytellers to approve it,
+    `queued` for the delivery worker to make, `made` on Discord, or `closed`. A
+    conversation marked to close (`closing_at`, with `closing_reason`) stays made until
+    Horatio closes it (#1466), which saves its history and deletes the channel; until
+    then the mark can be lifted. One that no longer stands for a set of characters (left
+    with one, or the same set as another, `merged_into_id`) has no key."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        CheckConstraint("state in ('waiting', 'queued', 'made', 'closed')", name="state"),
+        CheckConstraint(
+            "closing_reason in ('departed', 'archived', 'alone', 'duplicate')",
+            name="closing_reason",
+        ),
+    )
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    members_key: Mapped[str | None] = mapped_column(unique=True)
+    state: Mapped[str]
+    # The name its asker chose, as a channel's name, which a conversation of three or
+    # more characters needs. None: it is named for its two characters.
+    chosen_name: Mapped[str | None]
+    # Who asked for it last, as which of their characters (None when staff asked on
+    # behalf of the characters), and when.
+    asked_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    asked_as_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL")
+    )
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The storyteller who approved it, where the troupe asks for approval.
+    decided_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where it is on Discord: the server, the category and the channel, and the
+    # channel's name as Horatio last set it.
+    guild_id: Mapped[str | None]
+    category_id: Mapped[str | None]
+    channel_id: Mapped[str | None]
+    channel_name: Mapped[str | None]
+    made_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # What Horatio last set on the channel, so it changes only that: the name it
+    # gave ("slug"), its topic, and the people ("people", Discord ids) and roles it
+    # let in. An overwrite added by hand stays.
+    given: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # The people Horatio can't let in yet, by user id: not on the server ("absent"),
+    # known only by a typed username a storyteller is to confirm ("confirm"), or with
+    # no Discord account Horatio knows ("no_discord"); with since when.
+    waiting: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # What holds it up, in words its players and staff read.
+    note: Mapped[str | None]
+    # What the daily check found wrong with its channel, by kind, for staff.
+    problems: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # When the delivery worker next makes it, or brings it into step. None: nothing to do.
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # Marked to close (#1466 closes it): when, why, and who chose to.
+    closing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closing_reason: Mapped[str | None]
+    closing_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # The conversation it is the same set of characters as, which its members are
+    # pointed to.
+    merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("conversations.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConversationMember(Record):
+    """A character in a conversation. One that left it (taken out, or gone from the
+    story) keeps its row, with when and why, so a conversation still open lists it as
+    "left"; added again, it is the same row. The character's name is kept, so the
+    conversation still reads properly once a character is deleted."""
+
+    __tablename__ = "conversation_members"
+    __table_args__ = (
+        UniqueConstraint("conversation_id", "character_id"),
+        CheckConstraint("left_why in ('taken_out', 'final_death', 'retired')", name="left_why"),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    character_name: Mapped[str]
+    added_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    left_why: Mapped[str | None]
+
+
+class ConversationPrompt(Record):
+    """What Horatio says in a conversation's channel once a character in it dies or
+    retires (#1465), posted by the delivery worker (`message_id` once it is). Of one
+    with two characters, that it is to close (`closing`), or, the character back, that
+    it stays open (`back`). Of one with three or more, that the character has left,
+    asking with two buttons, Archive this channel and Keep it going, which the
+    conversation's page in Horatio offers too (`ask`); or, the characters left having
+    another conversation, pointing to it (`merged`). `choice` is what someone chose,
+    and Undo takes an archive back while the channel is still there. A choice made in
+    Horatio leaves the message `stale`, for the worker to edit to match."""
+
+    __tablename__ = "conversation_prompts"
+    __table_args__ = (
+        CheckConstraint("kind in ('closing', 'back', 'ask', 'merged')", name="kind"),
+        CheckConstraint("choice in ('archive', 'keep')", name="choice"),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str]
+    # Who left or came back, and why they left: "final_death" or "retired".
+    character_name: Mapped[str]
+    why: Mapped[str | None]
+    channel_id: Mapped[str | None]
+    message_id: Mapped[str | None]
+    choice: Mapped[str | None]
+    chosen_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stale: Mapped[bool] = mapped_column(default=False, server_default="false")

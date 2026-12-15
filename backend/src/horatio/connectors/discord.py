@@ -721,7 +721,13 @@ def create_channel(guild_id: str, body: Mapping[str, Any]) -> dict[str, Any]:
 
 def rename_channel(channel_id: str, name: str) -> None:
     """Rename a channel (#856). Needs Manage Channels. Raises SendError."""
-    request("PATCH", f"/channels/{channel_id}", json={"name": name})
+    edit_channel(channel_id, {"name": name})
+
+
+def edit_channel(channel_id: str, body: Mapping[str, Any]) -> None:
+    """Change a channel's name or topic (#1465). Needs Manage Channels. Raises
+    SendError."""
+    request("PATCH", f"/channels/{channel_id}", json=dict(body))
 
 
 def set_permission(channel_id: str, overwrite_id: str, kind: int, allow: int, deny: int) -> None:
@@ -990,6 +996,9 @@ class DiscordConnector(Connector):
             # And so is what it does with the server's emoji (#870), through
             # horatio.discord_emoji.
             **({"emoji": current["emoji"]} if current.get("emoji") else {}),
+            # And the troupe's private conversations (#1465), through
+            # horatio.conversations.
+            **({"conversations": current["conversations"]} if current.get("conversations") else {}),
         }
 
     def unreachable(

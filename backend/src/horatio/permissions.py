@@ -114,6 +114,7 @@ class TroupeAction(StrEnum):
     MANAGE_CONDITIONS = "manage_conditions"
     ANSWER_REQUESTS = "answer_requests"
     HAND_ON_REQUESTS = "hand_on_requests"
+    MANAGE_CONVERSATIONS = "manage_conversations"
 
 
 _LEAD = {Role.LEAD_STORYTELLER}
@@ -227,6 +228,10 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # Handing a player's request to another member of staff, such as a narrator: the
     # lead assigns the night's work, as the book's request form does (core p. 331).
     TroupeAction.HAND_ON_REQUESTS: frozenset(_LEAD),
+    # Whether players can ask for private Discord conversations between characters, and
+    # the limits; approving and refusing their requests; and stopping one player from
+    # asking (horatio.conversations, #1465). Running staff ask on behalf of anyone.
+    TroupeAction.MANAGE_CONVERSATIONS: frozenset(_STORYTELLERS),
 }
 
 # What the custodian may do in any troupe that isn't archived without custodian access

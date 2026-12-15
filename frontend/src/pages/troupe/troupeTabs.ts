@@ -88,6 +88,8 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         // What players ask the storytellers at a game, where the troupe takes requests (#1371):
         // for every member of staff, narrators too.
         ...(can.staff && t.at_game_requests && live ? [{ to: `${base}/requests`, label: "Requests" }] : []),
+        // Players' private Discord conversations (#1465): the requests to approve, and every one.
+        ...(can.running && live ? [{ to: `${base}/conversations`, label: "Conversations" }] : []),
         ...(can.running ? [{ to: `${base}/award-xp`, label: "Award XP" }] : []),
       ],
     },

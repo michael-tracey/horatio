@@ -470,12 +470,14 @@ def send_due_now() -> int:
     (horatio.item_expiry), the lasting conditions whose end has come
     (horatio.lasting_conditions), the Yorick pages kept long enough
     (horatio.yorick_imports), the Discord character channels troupes asked
-    Horatio to make, keep in step and check (horatio.discord_channels), the
+    Horatio to make, keep in step and check (horatio.discord_channels), the private
+    conversations players asked for (horatio.conversations), the
     emoji they asked it to add or remove (horatio.discord_emoji), and, once a day,
     the audit log's events kept long enough (horatio.audit_retention)."""
     from horatio import (
         audit_retention,
         blog_bell,
+        conversations,
         discord_channels,
         discord_emoji,
         free_changes,
@@ -500,6 +502,7 @@ def send_due_now() -> int:
     yorick_imports.expire_due_now()
     sent += discord_channels.make_due_now()
     sent += discord_channels.keep_in_step_now()
+    sent += conversations.work_due_now()
     sent += discord_emoji.push_due_now()
     audit_retention.purge_due_now()
     return sent

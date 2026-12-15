@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from horatio import (
     backstories,
     bonds,
+    conversations,
     downtimes,
     elysium_breaches,
     influence_effects,
@@ -39,6 +40,7 @@ from horatio.models import (
     Approval,
     Character,
     CharacterTrait,
+    Conversation,
     CycleParticipant,
     DowntimeCycle,
     InfluenceEntry,
@@ -143,6 +145,25 @@ def quest_requests(asked: Asked) -> list[WaitingLine]:
             label="Quest requests to answer",
             count=len(quests.queue(asked.db, asked.user, troupe, "open")),
             link=f"/troupes/{troupe.id}/quests",
+        )
+    ]
+
+
+def conversation_requests(asked: Asked) -> list[WaitingLine]:
+    """Private Discord conversations waiting for the troupe's storytellers to approve
+    (horatio.conversations, #1465)."""
+    troupe = asked.troupe
+    count = asked.db.scalar(
+        select(func.count(Conversation.id)).where(
+            Conversation.troupe_id == troupe.id, Conversation.state == conversations.WAITING
+        )
+    )
+    return [
+        WaitingLine(
+            kind="conversation_requests",
+            label="Conversations to approve",
+            count=count or 0,
+            link=f"/troupes/{troupe.id}/conversations",
         )
     ]
 
@@ -381,6 +402,7 @@ LINES: list[tuple[TroupeAction, Gather]] = [
     (TroupeAction.CHANGE_STATUS, status_to_resolve),
     (TroupeAction.CHANGE_STATUS, patronage_lost),
     (TroupeAction.MANAGE_LOCATIONS, breaches_unpunished),
+    (TroupeAction.MANAGE_CONVERSATIONS, conversation_requests),
 ]
 
 

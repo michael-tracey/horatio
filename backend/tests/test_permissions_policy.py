@@ -22,6 +22,9 @@ STORYTELLERS_ONLY = {
     TroupeAction.GIVE_NPCS,
     # Deleting an NPC for good; assistant storytellers archive it (issue #1457).
     TroupeAction.DELETE_NPCS,
+    # Players' private Discord conversations: the settings, approving, and stopping a
+    # player from asking (#1465).
+    TroupeAction.MANAGE_CONVERSATIONS,
 }
 NARRATOR_CAN = {
     TroupeAction.VIEW_STAFF,

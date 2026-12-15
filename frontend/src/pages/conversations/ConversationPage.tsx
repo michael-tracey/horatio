@@ -1,0 +1,212 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { api, unwrap } from "../../api/client";
+import type { ConversationOut } from "../../api/types";
+import { BackLink } from "../../components/BackLink";
+import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Textarea } from "../../components/ui";
+import { useDates } from "../../dates";
+import { useAction } from "../../hooks";
+import { useTitle } from "../../title";
+import { channelSlug, closingWhy, leftWhy, stateLabel, waitingLine } from "./conversations";
+import { AddToConversation } from "./TalkPrivately";
+
+/**
+ * One private Discord conversation (#1465), for the people in it and the troupe's staff:
+ * who is in it and who left, where it stands, its link on Discord, and what each may
+ * change: add a character, take their own out (staff any), rename one of three or more
+ * (its asker and staff). Storytellers approve or refuse a request here too, and staff
+ * put right what the daily check found.
+ */
+export function ConversationPage() {
+  const { conversationId = "" } = useParams();
+  const found = useQuery({
+    queryKey: ["conversations", "one", conversationId],
+    queryFn: () => unwrap(api.GET("/api/conversations/{conversation_id}", { params: { path: { conversation_id: conversationId } } })),
+  });
+  useTitle(found.data ? found.data.title : "Conversation");
+  if (found.isPending) return <Loading />;
+  if (found.error) return <ErrorText error={found.error} />;
+  return <Conversation conversation={found.data} />;
+}
+
+function Conversation({ conversation: c }: { conversation: ConversationOut }) {
+  const dates = useDates();
+  const navigate = useNavigate();
+  const path = { params: { path: { conversation_id: c.id } } };
+  const takeOut = useAction((characterId: string) =>
+    unwrap(api.DELETE("/api/conversations/{conversation_id}/characters/{character_id}", { params: { path: { conversation_id: c.id, character_id: characterId } } })),
+  );
+  const approve = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/approve", path)));
+  const fix = useAction((how: "fix" | "remake") => unwrap(api.POST("/api/conversations/{conversation_id}/fix", { ...path, body: { how } })));
+  const inIt = c.members.filter((m) => !m.left_at);
+  const left = c.members.filter((m) => m.left_at);
+  return (
+    <div className="flex flex-col gap-4">
+      <BackLink to={`/troupes/${c.troupe_id}`} label={c.troupe_name} />
+      <PageTitle subtitle={`A private conversation on ${c.troupe_name}'s Discord`}>{c.title}</PageTitle>
+      <Card title="Where it stands">
+        <div className="flex flex-col gap-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={c.state === "made" ? "gold" : "mist"}>{stateLabel(c)}</Badge>
+            {c.link && (
+              <a href={c.link} target="_blank" rel="noreferrer" className="underline hover:text-parchment">
+                Open in Discord
+              </a>
+            )}
+          </div>
+          <p className="text-mist">
+            Asked for by {c.asked_by} on {dates.date(c.asked_at)}
+            {c.made_at ? `, made on ${dates.date(c.made_at)}` : ""}
+            {c.closed_at ? `, closed on ${dates.date(c.closed_at)}` : ""}.
+          </p>
+          {c.state === "waiting" && <p>The troupe's storytellers approve it before Horatio makes it.</p>}
+          {c.state === "queued" && !c.note && <p>Horatio makes its channel on Discord shortly.</p>}
+          {c.note && <p className="text-blood-bright">{c.note}</p>}
+          {c.waiting_for.map((w) => (
+            <p key={w.name}>{waitingLine(w)}</p>
+          ))}
+          {c.closing_at && (
+            <p className="text-blood-bright">
+              To close on {dates.dateTime(c.closing_at)}: {closingWhy(c.closing_reason)}. Its history is kept first.
+            </p>
+          )}
+          {c.merged_into_id && (
+            <p>
+              Its characters have{" "}
+              <Link to={`/conversations/${c.merged_into_id}`} className="underline hover:text-parchment">
+                another conversation
+              </Link>
+              .
+            </p>
+          )}
+          {c.can_decide && (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => approve.mutate(undefined)} disabled={approve.isPending}>
+                Approve
+              </Button>
+              <Refuse conversation={c} onDone={() => navigate(`/troupes/${c.troupe_id}/conversations`)} />
+            </div>
+          )}
+          <ErrorText error={approve.error} />
+        </div>
+      </Card>
+      <Card title="Who is in it">
+        <ul aria-label="Characters in it" className="flex flex-col divide-y divide-ash text-sm">
+          {inIt.map((m) => (
+            <li key={m.character_id ?? m.name} className="flex flex-wrap items-center gap-2 py-2">
+              {m.character_id ? (
+                <Link to={`/characters/${m.character_id}`} className="flex-1 text-parchment underline-offset-2 hover:underline">
+                  {m.name}
+                </Link>
+              ) : (
+                <span className="flex-1 text-parchment">{m.name}</span>
+              )}
+              {m.kind === "npc" && <Badge>NPC</Badge>}
+              {m.can_take_out && m.character_id && (
+                <Button type="button" variant="ghost" className="min-h-8 px-2 text-xs" aria-label={`Take ${m.name} out`} onClick={() => takeOut.mutate(m.character_id!)} disabled={takeOut.isPending}>
+                  Take out
+                </Button>
+              )}
+            </li>
+          ))}
+          {left.map((m) => (
+            <li key={`left-${m.character_id ?? m.name}`} className="flex flex-wrap items-center gap-2 py-2 text-mist">
+              <span className="flex-1">{m.name}</span>
+              <span>Left: {leftWhy(m.left_why)}</span>
+            </li>
+          ))}
+        </ul>
+        <ErrorText error={takeOut.error} />
+        {c.can_add && (
+          <div className="mt-3">
+            <AddToConversation conversation={c} />
+          </div>
+        )}
+      </Card>
+      {c.can_rename && <Rename conversation={c} />}
+      {c.problems.length > 0 && (
+        <Card title="Found by the daily check">
+          <ul className="flex flex-col gap-2 text-sm">
+            {c.problems.map((p) => (
+              <li key={p.kind} className="flex flex-wrap items-center gap-2">
+                <span className="flex-1">{p.note}</span>
+                {c.can_fix && p.fix && (
+                  <Button type="button" variant="secondary" className="min-h-8 px-3 text-xs" onClick={() => fix.mutate(p.fix as "fix" | "remake")} disabled={fix.isPending}>
+                    {p.fix === "remake" ? "Make it again" : "Fix"}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <ErrorText error={fix.error} />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** Refuse a request, with an optional reason its asker reads. */
+export function Refuse({ conversation, onDone }: { conversation: ConversationOut; onDone?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const refuse = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/refuse", { params: { path: { conversation_id: conversation.id } }, body: { reason } })));
+  if (!open)
+    return (
+      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
+        Refuse…
+      </Button>
+    );
+  return (
+    <form
+      aria-label={`Refuse ${conversation.title}`}
+      className="flex w-full flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        refuse.mutate(undefined, { onSuccess: () => onDone?.() });
+      }}
+    >
+      <Field label="Why (optional)" hint="Its asker reads it.">
+        <Textarea value={reason} maxLength={1000} rows={2} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <ErrorText error={refuse.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="danger" disabled={refuse.isPending}>
+          Refuse
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Rename a conversation of three or more: its asker, and staff. */
+function Rename({ conversation }: { conversation: ConversationOut }) {
+  const [name, setName] = useState("");
+  const rename = useAction(() => unwrap(api.PUT("/api/conversations/{conversation_id}/name", { params: { path: { conversation_id: conversation.id } }, body: { name } })));
+  const slug = channelSlug(name);
+  return (
+    <Card title="Rename">
+      <form
+        aria-label="Rename the conversation"
+        className="flex flex-col gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          rename.mutate(undefined, { onSuccess: () => setName("") });
+        }}
+      >
+        <Field label="New name" hint={slug ? `On Discord: #${slug}` : "Horatio never changes a name chosen for a conversation."}>
+          <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <ErrorText error={rename.error} />
+        <div>
+          <Button type="submit" variant="secondary" disabled={!slug || rename.isPending}>
+            Rename
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}

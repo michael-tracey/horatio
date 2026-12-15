@@ -18,6 +18,7 @@ import { DiscordSignUpPage } from "./pages/DiscordSignIn";
 import { Home } from "./Home";
 import { ForgotPasswordPage, ResetPasswordPage, SecondStepPage, SignInPage, SignUpPage } from "./pages/SignIn";
 import { TroupesPage } from "./pages/TroupesPage";
+import { ConversationPage } from "./pages/conversations/ConversationPage";
 import { UnsubscribePage } from "./pages/UnsubscribePage";
 import { KeepQuestion, useKeptOnDevice } from "./offline/Offline";
 import { OldKeptBoundary as Kept } from "./offline/OldKeptBoundary";
@@ -218,6 +219,7 @@ export const routes = createRoutesFromElements(
         {/* A cycle now lives under its troupe (#776): old links go on there. */}
         <Route path="/cycles/:cycleId/*" element={<OldCycleLink />} />
         <Route path="/players/:userId" element={<PlayerPage />} />
+        <Route path="/conversations/:conversationId" element={<ConversationPage />} />
         <Route path="/account/*" element={<AccountPage />} />
         <Route path="/two-step" element={<TwoStepSetupPage />} />
         <Route path="/custodian/*" element={<CustodianPage />} />

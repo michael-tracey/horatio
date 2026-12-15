@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, settingsPart, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
@@ -3658,6 +3658,115 @@ test("with requests on, a player at the game asks through Contacts and a narrato
   await p.reload();
   await expect(ask.getByText("A shell company of the Giovanni.")).toBeVisible();
   await expect(ask.getByText("Answered")).toBeVisible();
+});
+
+test("storytellers have private conversations wait for approval, a player asks from the Play View, one is approved and another player is stopped from asking (#1465)", async ({ browser }) => {
+  const custodian = await person(browser, "talk-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "talk-lead");
+  const wren = await person(browser, "talk-wren");
+  const vale = await person(browser, "talk-vale");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Velvet Rooms ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const agnes = await member(wren.page, "Agnes Wren");
+  const marcus = await member(vale.page, "Marcus Vale");
+  // This server has no Discord: its pages are shown a connected server, and the
+  // troupe's conversations as on offer. The rest is the real thing.
+  const connected = async (page: Page) => {
+    // A page that moves on drops what it was still asking; so does each handler here.
+    const changed = async (route: Route, change: (found: never) => object) => {
+      try {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: change(await response.json()) });
+      } catch {
+        // The page moved on.
+      }
+    };
+    await page.route(`**/api/troupes/${troupeId}/connectors`, (route) =>
+      changed(route, (real: { kind: string }[]) => real.map((c) => (c.kind === "discord" ? { ...c, unavailable: null, needs: [], enabled: true, settings: { guild_id: "111", guild_name: "The Velvet Rooms" } } : c))),
+    );
+    await page.route(`**/api/troupes/${troupeId}/discord`, (route) =>
+      route.fulfill({ json: { guild_id: "111", guild_name: "The Velvet Rooms", channels: [], characters: [], suggestions: {}, managed: null, lacks: [], servers: [] } }),
+    );
+    await page.route("**/api/characters/*/conversations", (route) =>
+      route.request().method() !== "GET" ? route.fallback() : changed(route, (found: { troupes: object[] }) => ({ ...found, troupes: found.troupes.map((t) => ({ ...t, unavailable: null })) })),
+    );
+  };
+
+  // The lead has requests wait for a storyteller, under Connectors › Discord.
+  const l = lead.page;
+  await connected(l);
+  await l.goto(`/troupes/${troupeId}/connectors`);
+  const settings = l.getByRole("region", { name: "Private conversations" });
+  await expect(settings.getByRole("radio", { name: "Yes, made at once" })).toBeChecked();
+  await settings.getByRole("radio", { name: "Yes, once a storyteller approves" }).check();
+  await settings.getByLabel("Most characters in one").fill("3");
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByRole("button", { name: "Save" })).toBeDisabled();
+  await l.reload();
+  await expect(l.getByRole("region", { name: "Private conversations" }).getByRole("radio", { name: "Yes, once a storyteller approves" })).toBeChecked();
+
+  // Agnes's player asks for one with Marcus from her Play View: it waits for approval.
+  const p = wren.page;
+  await connected(p);
+  await p.goto(`/play/characters/${agnes}?tab=tracker`);
+  const talk = p.getByRole("region", { name: "Private conversations" });
+  await expect(talk.getByText("None yet.")).toBeVisible();
+  await talk.getByRole("button", { name: "Talk privately with…" }).click();
+  const dialog = p.getByRole("dialog", { name: "Talk privately as Agnes Wren" });
+  await expect(dialog.getByText("The storytellers approve it first.")).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Talk with" }).fill("Marc");
+  await dialog.getByRole("option", { name: /Marcus Vale/ }).click();
+  await expect(dialog.getByText("On Discord: #agnes-wren-marcus-vale")).toBeVisible();
+  await dialog.getByRole("button", { name: "Ask for a conversation with Marcus Vale" }).click();
+  await expect(p.getByRole("heading", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
+  await expect(p.getByText("Waiting for approval")).toBeVisible();
+
+  // The lead finds it waiting under Game night › Conversations, and approves it.
+  await l.goto(`/troupes/${troupeId}/conversations`);
+  const request = l.getByRole("listitem", { name: "Request for #agnes-wren-marcus-vale" });
+  await expect(request.getByText("Agnes Wren and Marcus Vale")).toBeVisible();
+  await request.getByRole("button", { name: "Approve" }).click();
+  await expect(l.getByText("No requests are waiting.")).toBeVisible();
+  await expect(l.getByRole("list", { name: "Conversations" }).getByText("#agnes-wren-marcus-vale")).toBeVisible();
+
+  // Agnes's Conversations tab lists it, queued for Horatio to make.
+  await p.goto(`/characters/${agnes}/conversations`);
+  const listed = p.getByRole("list", { name: "Agnes Wren's conversations" });
+  await expect(listed.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
+  await expect(listed.getByText("Queued")).toBeVisible();
+
+  // The lead stops Marcus's player asking, with a reason only staff see.
+  const stop = l.getByRole("form", { name: "Stop a player asking" });
+  await stop.getByLabel("Player").selectOption({ label: `talk-vale (@${vale.handle})` });
+  await stop.getByLabel("Why").fill("Asked for twenty in one night.");
+  await stop.getByRole("button", { name: "Stop them asking" }).click();
+  await expect(l.getByRole("list", { name: "Players stopped from asking" })).toContainText("Asked for twenty in one night.");
+  const v = vale.page;
+  await connected(v);
+  await v.goto(`/characters/${marcus}/conversations`);
+  await expect(v.getByText("Velvet Rooms " + run + "'s storytellers have turned asking for conversations off for you.")).toBeVisible();
+  await expect(v.getByRole("button", { name: "Talk privately with…" })).toHaveCount(0);
+  await expect(v.getByText("Asked for twenty in one night.")).toHaveCount(0);
+  // Marcus is still in the conversation Agnes asked for.
+  await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
 });
 
 test("staff set a tapering game XP chart and award a game by it, with an absentee and an adjustment", async ({ browser }) => {

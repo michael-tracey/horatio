@@ -287,6 +287,18 @@ GROUPS = (
                 " being ready.",
                 ("discord.invite", "discord.channel_ready"),
             ),
+            Topic(
+                "conversations",
+                "Private conversations",
+                "A private conversation on Discord between your character and others being"
+                " ready, approved or refused, or your character being taken out of one.",
+                (
+                    "conversation.ready",
+                    "conversation.approved",
+                    "conversation.refused",
+                    "conversation.taken_out",
+                ),
+            ),
         ),
     ),
     Group(
@@ -528,8 +540,16 @@ GROUPS = (
             Topic(
                 "discord_problems",
                 "Discord channel problems",
-                "A character's Discord channel Horatio couldn't make or keep in step.",
-                ("discord.channel_problem",),
+                "A character's Discord channel, or a private conversation, Horatio couldn't"
+                " make or keep in step, or every Discord server being full.",
+                ("discord.channel_problem", "conversation.problem", "conversation.full"),
+            ),
+            Topic(
+                "conversation_requests",
+                "Private conversations asked for",
+                "A player asking for a private conversation on Discord, where your troupe's"
+                " storytellers approve them.",
+                ("conversation.asked",),
             ),
         ),
     ),
