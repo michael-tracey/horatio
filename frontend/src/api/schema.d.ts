@@ -5409,6 +5409,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/signet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Signet
+         * @description Choose the character's signet, the seal on its letters: its initial, style and
+         *     wax, each left out for the default. Only where one of its troupes uses letters, by
+         *     its player or that troupe's running staff.
+         */
+        put: operations["change_signet_api_characters__character_id__signet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/sire": {
         parameters: {
             query?: never;
@@ -19910,6 +19932,19 @@ export interface components {
              */
             specialties: string[];
         };
+        /**
+         * BackupSignet
+         * @description The seal on its letters (#1475), where one was chosen: each part empty for the
+         *     default.
+         */
+        BackupSignet: {
+            /** Initial */
+            initial?: string | null;
+            /** Style */
+            style?: ("decorative" | "gothic" | "roman") | null;
+            /** Wax */
+            wax?: ("red" | "black" | "green" | "navy" | "gold" | "purple") | null;
+        };
         /** BackupStatus */
         BackupStatus: {
             /**
@@ -23280,6 +23315,7 @@ export interface components {
              * @default []
              */
             sections: ("equipment" | "retainers" | "titles")[];
+            signet?: components["schemas"]["BackupSignet"] | null;
             /**
              * Status
              * @default []
@@ -23458,12 +23494,17 @@ export interface components {
         };
         /** CharacterLettersOut */
         CharacterLettersOut: {
+            /** Can Change Signet */
+            can_change_signet: boolean;
+            /** Computer */
+            computer: number;
             /** Drafts */
             drafts: components["schemas"]["LetterSummaryOut"][];
             /** Received */
             received: components["schemas"]["LetterSummaryOut"][];
             /** Sent */
             sent: components["schemas"]["LetterSummaryOut"][];
+            signet: components["schemas"]["Signet"];
             /** Troupes */
             troupes: components["schemas"]["LetterTroupeOut"][];
             /** Unread */
@@ -32171,6 +32212,11 @@ export interface components {
             allowance: string | null;
             /** As Player */
             as_player: boolean;
+            /**
+             * Delivery
+             * @enum {string}
+             */
+            delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /** Left */
             left: number | null;
             /**
@@ -42182,6 +42228,38 @@ export interface components {
         SignedOutElsewhere: {
             /** Ended */
             ended: number;
+        };
+        /**
+         * Signet
+         * @description A character's signet as it stands, the defaults filled in.
+         */
+        Signet: {
+            /** Default */
+            default: boolean;
+            /** Initial */
+            initial: string | null;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "decorative" | "gothic" | "roman";
+            /**
+             * Wax
+             * @enum {string}
+             */
+            wax: "red" | "black" | "green" | "navy" | "gold" | "purple";
+        };
+        /**
+         * SignetChoice
+         * @description What its player or staff chose: each part None for the default.
+         */
+        SignetChoice: {
+            /** Initial */
+            initial?: string | null;
+            /** Style */
+            style?: ("decorative" | "gothic" | "roman") | null;
+            /** Wax */
+            wax?: ("red" | "black" | "green" | "navy" | "gold" | "purple") | null;
         };
         /** SireChoiceOut */
         SireChoiceOut: {
@@ -57667,6 +57745,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_signet_api_characters__character_id__signet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignetChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Signet"];
                 };
             };
             /** @description Validation Error */

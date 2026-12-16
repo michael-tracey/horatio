@@ -12,7 +12,8 @@ creation picks and merit choices (so nothing is guessed again by fitting), the X
 history line by line with what was paid for each trait, its backstory, and its
 picture. Equipment, Retainers (with Alternate Identities) and titles and status are
 optional sections, chosen at export. Its letters (#1473), sent and received, with the
-characters' names, are always in it, and never imported. Downtime history is not in
+characters' names, are always in it, and never imported. Its signet (#1475), where one
+was chosen, comes and goes with it. Downtime history is not in
 this version.
 
 What is never in it: staff notes of any kind (an item's, an approval's, a
@@ -47,7 +48,7 @@ import re
 import unicodedata
 import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -61,7 +62,16 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
-from horatio import audit, backstories, domitors, equipment, pictures, reconciliation, retainers
+from horatio import (
+    audit,
+    backstories,
+    domitors,
+    equipment,
+    pictures,
+    reconciliation,
+    retainers,
+    signets,
+)
 from horatio.models import (
     AlternateIdentity,
     Backstory,
@@ -332,6 +342,15 @@ class BackupLetter(Strict):
     delivered_at: datetime | None = None
 
 
+class BackupSignet(Strict):
+    """The seal on its letters (#1475), where one was chosen: each part empty for the
+    default."""
+
+    initial: str | None = Field(default=None, max_length=1)
+    style: signets.Style | None = None
+    wax: signets.Wax | None = None
+
+
 class CharacterDocument(Strict):
     """A character, as Export writes it and Import reads it."""
 
@@ -358,6 +377,7 @@ class CharacterDocument(Strict):
     titles: list[BackupTitle] = Field(default=[], max_length=100)
     status: list[BackupStatus] = Field(default=[], max_length=500)
     letters: list[BackupLetter] = Field(default=[], max_length=20_000)
+    signet: BackupSignet | None = None
 
     @model_validator(mode="after")
     def corrections_come_after(self) -> "CharacterDocument":
@@ -725,6 +745,7 @@ def export(
         titles=titles_of(db, character) if "titles" in chosen else [],
         status=status_of(db, character) if "titles" in chosen else [],
         letters=letters_of(db, character, letter_troupes),
+        signet=BackupSignet.model_validate(character.signet) if character.signet else None,
     )
 
 
@@ -1257,6 +1278,10 @@ def import_character(
         # of what it spent there, not as creation lines (horatio.creation_xp).
         merits_flaws_xp=False,
     )
+    if document.signet is not None:
+        with suppress(ValidationError):
+            chosen = signets.SignetChoice.model_validate(document.signet.model_dump())
+            character.signet = chosen.model_dump(exclude_none=True)
     db.add(character)
     db.flush()
     found = Imported(character)

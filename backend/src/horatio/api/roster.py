@@ -639,6 +639,8 @@ MESSAGES: dict[str, str] = {
     "letter.delivered_by_hand": "{actor} delivered {letter}.",
     "letter.delivered_now": "{actor} delivered the {count} letters waiting to go out.",
     "letter.extra": "{actor} gave {character} {count} extra letters{because}.",
+    "letter.signet": "{actor} changed {character_name}'s signet to {initial}, {style}, in {wax}"
+    " wax.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"

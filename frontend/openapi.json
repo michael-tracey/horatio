@@ -5076,6 +5076,61 @@
         "title": "BackupRetainer",
         "type": "object"
       },
+      "BackupSignet": {
+        "additionalProperties": false,
+        "description": "The seal on its letters (#1475), where one was chosen: each part empty for the\ndefault.",
+        "properties": {
+          "initial": {
+            "anyOf": [
+              {
+                "maxLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "decorative",
+                  "gothic",
+                  "roman"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "wax": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "black",
+                  "green",
+                  "navy",
+                  "gold",
+                  "purple"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wax"
+          }
+        },
+        "title": "BackupSignet",
+        "type": "object"
+      },
       "BackupStatus": {
         "additionalProperties": false,
         "properties": {
@@ -14099,6 +14154,16 @@
             "title": "Sections",
             "type": "array"
           },
+          "signet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackupSignet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "default": [],
             "items": {
@@ -14555,6 +14620,14 @@
       },
       "CharacterLettersOut": {
         "properties": {
+          "can_change_signet": {
+            "title": "Can Change Signet",
+            "type": "boolean"
+          },
+          "computer": {
+            "title": "Computer",
+            "type": "integer"
+          },
           "drafts": {
             "items": {
               "$ref": "#/components/schemas/LetterSummaryOut"
@@ -14575,6 +14648,9 @@
             },
             "title": "Sent",
             "type": "array"
+          },
+          "signet": {
+            "$ref": "#/components/schemas/Signet"
           },
           "troupes": {
             "items": {
@@ -14601,7 +14677,10 @@
           "sent",
           "waiting",
           "drafts",
-          "unread"
+          "unread",
+          "signet",
+          "can_change_signet",
+          "computer"
         ],
         "title": "CharacterLettersOut",
         "type": "object"
@@ -37159,6 +37238,16 @@
             "title": "As Player",
             "type": "boolean"
           },
+          "delivery": {
+            "enum": [
+              "at_once",
+              "delay",
+              "before_due",
+              "by_hand"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
           "left": {
             "anyOf": [
               {
@@ -37226,6 +37315,7 @@
           "why_not",
           "mode",
           "most_recipients",
+          "delivery",
           "as_player",
           "on_behalf",
           "allowance",
@@ -62317,6 +62407,110 @@
           "ended"
         ],
         "title": "SignedOutElsewhere",
+        "type": "object"
+      },
+      "Signet": {
+        "description": "A character's signet as it stands, the defaults filled in.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "boolean"
+          },
+          "initial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "style": {
+            "enum": [
+              "decorative",
+              "gothic",
+              "roman"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "wax": {
+            "enum": [
+              "red",
+              "black",
+              "green",
+              "navy",
+              "gold",
+              "purple"
+            ],
+            "title": "Wax",
+            "type": "string"
+          }
+        },
+        "required": [
+          "initial",
+          "style",
+          "wax",
+          "default"
+        ],
+        "title": "Signet",
+        "type": "object"
+      },
+      "SignetChoice": {
+        "additionalProperties": false,
+        "description": "What its player or staff chose: each part None for the default.",
+        "properties": {
+          "initial": {
+            "anyOf": [
+              {
+                "maxLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "decorative",
+                  "gothic",
+                  "roman"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "wax": {
+            "anyOf": [
+              {
+                "enum": [
+                  "red",
+                  "black",
+                  "green",
+                  "navy",
+                  "gold",
+                  "purple"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wax"
+          }
+        },
+        "title": "SignetChoice",
         "type": "object"
       },
       "SireChoiceOut": {
@@ -91719,6 +91913,60 @@
         "summary": "Read Sheet",
         "tags": [
           "sheets"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/signet": {
+      "put": {
+        "description": "Choose the character's signet, the seal on its letters: its initial, style and\nwax, each left out for the default. Only where one of its troupes uses letters, by\nits player or that troupe's running staff.",
+        "operationId": "change_signet_api_characters__character_id__signet_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignetChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Signet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Signet",
+        "tags": [
+          "letters"
         ]
       }
     },
