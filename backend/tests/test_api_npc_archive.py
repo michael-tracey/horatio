@@ -346,6 +346,10 @@ SAME_QUERY: dict[str, str] = {
     # teaching.holders asks quick_npcs.listed(), as the roster does; it needs a troupe's
     # teacher rules to answer at all (tests/test_api_teachers.py).
     "/characters/{character_id}/teachers": "/troupes/{troupe_id}/characters",
+    # Whom a letter can go to are those a conversation can be with: conversations.choices.
+    "/characters/{character_id}/letters/choices": (
+        "/characters/{character_id}/conversations/choices"
+    ),
 }
 NOT_PICKERS: dict[str, str] = {
     "/audit/characters": "the custodian's search of the audit log, by any character ever",
@@ -356,6 +360,7 @@ NOT_PICKERS: dict[str, str] = {
     "/characters/{character_id}/sire": "the sire it has, marked archived for staff",
     "/cycles/{cycle_id}/participant-choices": "PCs, and NPCs assigned, which archived aren't",
     "/responses/{response_id}/investigation/targets": "those the action was aimed at",
+    "/troupes/{troupe_id}/between-characters": "settings and players, not characters",
     "/troupes/{troupe_id}/house-traits/choices": "traits, not characters",
     "/troupes/{troupe_id}/house-traits/{house_trait_id}/holders": "those holding a trait",
     "/troupes/{troupe_id}/npc-assignments/people": "people, not characters",
