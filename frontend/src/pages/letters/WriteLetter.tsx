@@ -2,12 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../api/types";
+import type { ConversationChoiceOut, LetterOut, LetterTroupeOut, Signet } from "../../api/types";
 import { CharacterPicker } from "../../components/CharacterPicker";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction, useLeaveWarning } from "../../hooks";
 import { listed } from "../conversations/conversations";
+import { SendAnimation, type Outgoing } from "./SendAnimation";
+import { endingFor, sendingFor, type Sending } from "./sending";
+import { sealFor } from "./signet";
 
 const RichEditor = lazy(() => import("../character/RichEditor"));
 
@@ -20,6 +23,9 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * formatted text, as posts have. Save as a draft, which counts for nothing, or Send. A draft
  * comes back here (`draft`); a reply starts with its recipient, subject and the letter it
  * answers quoted (`start`, `replyTo`). The allowance left shows above Send.
+ *
+ * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the
+ * character's signet, or, with Computer 3 or more (`computer`), sent from a terminal.
  */
 export function WriteLetter({
   characterId,
@@ -29,10 +35,14 @@ export function WriteLetter({
   replyTo,
   draft,
   onDone,
+  signet,
+  computer = 0,
 }: {
   characterId: string;
   characterName: string;
   troupes: LetterTroupeOut[];
+  signet: Signet;
+  computer?: number;
   start?: Partial<LetterFields>;
   replyTo?: string;
   draft?: LetterOut;
@@ -78,6 +88,8 @@ export function WriteLetter({
   );
   // Where to go once saved: after the warning about leaving is gone.
   const [goTo, setGoTo] = useState<string | null>(null);
+  // The letter going out, while its animation plays.
+  const [going, setGoing] = useState<{ sending: Exclude<Sending, { kind: "none" }>; letter: Outgoing; then: () => void } | null>(null);
   useLeaveWarning(touched && !goTo, { inApp: true });
   useEffect(() => {
     if (goTo) navigate(goTo);
@@ -87,10 +99,28 @@ export function WriteLetter({
   const left = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
   const full = fields.to.length >= troupe.most_recipients;
   const out = troupe.left === 0 && !troupe.on_behalf;
-  const done = (letter: LetterOut, sent: boolean) => {
+  const finish = (letter: LetterOut, sent: boolean) => {
     toast({ message: !sent ? "Saved as a draft." : letter.state === "waiting" ? "Sent: the storytellers approve it first." : letter.state === "delivered" ? "Sent and delivered." : "Sent: it goes out as the troupe delivers letters." });
     onDone?.();
     setGoTo(sent || !draft ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
+  };
+  const done = (letter: LetterOut, sent: boolean) => {
+    const sending = sendingFor(computer, reducedMotion());
+    if (!sent || sending.kind === "none") return finish(letter, sent);
+    setGoing({
+      sending,
+      letter: {
+        subject: letter.subject,
+        body: letter.body,
+        to: letter.recipients.map((r) => r.name),
+        seal: sealFor(signet),
+        ending: endingFor(letter, troupe.delivery),
+      },
+      then: () => {
+        setGoing(null);
+        finish(letter, true);
+      },
+    });
   };
   return (
     <form
@@ -101,6 +131,7 @@ export function WriteLetter({
         save.mutate(true, { onSuccess: (letter) => done(letter, true) });
       }}
     >
+      {going && <SendAnimation sending={going.sending} letter={going.letter} onDone={going.then} />}
       <p className="text-mist">
         A letter from {characterName}. Its recipients' players read it once it is delivered, and the troupe's staff read every letter.
         {troupe.mode === "approval" && troupe.as_player ? " The storytellers approve it first." : ""}
@@ -156,7 +187,7 @@ export function WriteLetter({
       {troupe.allowance && <p className={out ? "text-blood-bright" : "text-mist"}>{troupe.allowance}.</p>}
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!fields.to.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending}>
+        <Button type="submit" disabled={!fields.to.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending || !!going}>
           {fields.to.length ? `Send to ${listed(fields.to.map((c) => c.name))}` : "Send"}
         </Button>
         <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
@@ -183,3 +214,5 @@ export function WriteLetter({
     </form>
   );
 }
+
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

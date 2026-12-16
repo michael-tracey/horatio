@@ -633,6 +633,8 @@ When a character in a conversation dies or retires, a conversation of two closes
 
 The **Letters** tab lists what your character has **Received** (the unread marked), what is **Waiting to be delivered**, what it **Sent**, and your **Drafts**. When letters arrive, you hear once in your notifications for each of your characters. **Reply** on a letter starts a new letter to its sender, with the letter you're answering quoted and linked. Letters are part of your character's export.
 
+Your character's letters go out sealed with its **signet**: the first letter of its name, pressed into deep red wax. To change it, open **Signet** at the bottom of the **Letters** tab and choose another initial, one of three styles (**Decorative**, **Gothic** or **Roman**) and a wax colour. It saves as you choose. **Back to the default** puts the name's first letter back. The signet shows only while your troupe uses letters, and it goes with your character's export.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.
