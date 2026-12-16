@@ -111,7 +111,7 @@ A troupe's page has its tabs in groups, one for each job. Which tabs you see dep
 | --- | --- |
 | Troupe | Overview, The setting, Who's Who, News, Announcements, Nominations (Remembrances, when the troupe uses only those), Chronicle, House rules (players and narrators), Staff |
 | Characters | Approvals, Roster, Players, Lines and veils, Equipment, Shared backgrounds |
-| Game night | At game, Scenes ↗ (opens the scenes page), Award XP |
+| Game night | At game, Scenes ↗ (opens the scenes page), Requests, Conversations, Letters, Award XP |
 | Court | Titles, Court over time, Boons, Bonds, Web of obligation |
 | Between games | Downtimes, My work, Fill tables, Influence log, Locations, Quests |
 | Setting up | Settings, House rules, Specialisations, Connectors, Export and import |
@@ -635,7 +635,7 @@ Everything under **Setting up** can stay as the book has it. Storytellers and th
 
 **Find a setting**, at the top of every Setting up tab, finds a setting by its name or by a word of what it does. Type part of it, such as `ceiling` or `stickers`, and choose a setting from the list, or press Enter for the first. It opens where the setting is: its tab or its part, or the **Settings** of the tab it belongs to, with its card scrolled to and lit gold for a moment. It finds the Setting up tabs, the parts of Settings and House rules, each feature's switch, each tab's Settings and every settings card, such as **Settings › XP**. The search in the top bar finds them too, under **Settings**, while you're on the troupe's pages or the page of a character whose home troupe it is, but only for its storytellers and the custodian, and only the troupe they're on. Assistant storytellers find a setting here, on Setting up, but not from the top bar.
 
-**Setting up › Settings** holds the settings for the whole troupe, in parts, one page each: **Features** (the list of its features, which the tab opens on), **Getting ready**, **The setting**, **Who may join**, **XP**, **Status and titles**, **Blood, diablerie and feeding**, **Names** and **Time zone**. On a wide screen the parts are listed down the left of the page, with the open one beside them. On a phone or a tablet, one button above the page names the open part, such as **XP**; tap it for them all. Each part has its own address (`settings/xp`, say), so a link can go straight to it; a link to a card's old place on the one long page, such as `settings#feature-feeding`, still lands on that card. A feature with a tab of its own keeps the rest of its settings behind the **Settings** button of that tab (see [A feature's own settings](#a-features-own-settings)).
+**Setting up › Settings** holds the settings for the whole troupe, in parts, one page each: **Features** (the list of its features, which the tab opens on), **Getting ready**, **The setting**, **Who may join**, **XP**, **Status and titles**, **Blood, diablerie and feeding**, **Names**, **Time zone** and **Between characters**. On a wide screen the parts are listed down the left of the page, with the open one beside them. On a phone or a tablet, one button above the page names the open part, such as **XP**; tap it for them all. Each part has its own address (`settings/xp`, say), so a link can go straight to it; a link to a card's old place on the one long page, such as `settings#feature-feeding`, still lands on that card. A feature with a tab of its own keeps the rest of its settings behind the **Settings** button of that tab (see [A feature's own settings](#a-features-own-settings)).
 
 Every settings card saves the same way, here and in a feature's own settings. Switches, ticks and choices save as you make them, and Horatio says **Saved.** each time. A card with fields to type in, such as **Experience**, is always open: change what you like, then choose its **Save**, at the bottom of the card. Until you do, it says **Not saved yet**, and leaving the page asks first. A card you can only read says who changes it.
 
@@ -832,6 +832,27 @@ The old name is kept for good, with the date: the Troupes page's search and the 
 A character's Retainers, status and XP lines go by its home troupe's zone (an NPC's, its own troupe's), wherever it plays.
 
 A troupe that hasn't chosen one uses its lead storyteller's time zone, or UTC if they haven't chosen one either; the card says which, and **Use the lead storyteller's** clears it. The rules' days and months, and records' days, are the exception: until the troupe chooses a zone, they stay in UTC, as they always were, and a spend at a game is named by its day in the player's own time zone. A new troupe starts with the time zone of whoever asked for it or made it, or their device's if they haven't chosen one. Changing it moves no game: each stays at the same moment, and only the day it falls on in the new zone can change. Each change is kept in the troupe's log.
+
+### Between characters
+
+**Settings › Between characters** holds every way the troupe's characters reach each other. Each is turned on apart, so a troupe can use either or both:
+
+- **Private conversations**: channels on the troupe's Discord between characters, which need a connected server, and say so when there isn't one (see [Private conversations between characters](#private-conversations-between-characters)).
+- **Letters**: letters characters write each other in Horatio (see [Letters between characters](#letters-between-characters)).
+- **Players stopped**: one list for both. A storyteller can stop one player asking for conversations and sending letters, with a reason only staff see. The player is told the storytellers have turned it off for them. Others can still include their characters, and what they're in already stays as it is. **Let them again** lifts it. Both are in the troupe's log.
+
+Its storytellers change them, and the rest of the running staff read them. Both settings go with the troupe's settings when you export them (see [Export and import](#setting-up-export-and-import)); the players stopped never do.
+
+#### Letters between characters
+
+Characters write letters to each other in Horatio (see [Writing letters](players.md#writing-letters)). **Letters** is off unless you turn it on:
+
+- **Characters write letters**: **Yes**, **Yes, once a storyteller approves each** (a sent letter waits under **Game night › Letters**), or **No**. Staff can always write on behalf of any character, from its **Letters** tab, whatever the setting: such a letter needs no approval and never counts.
+- **Most recipients for one letter** (8 unless you change it).
+- **How many each character sends**: **No limit**, **So many each downtime cycle**, or **So many each week** (3 unless you change it). Each letter sent counts once, whatever its recipients, and only a player's own player character's: letters from NPCs never count. A cycle's renew as a cycle opens: everything sent since the latest cycle opened counts, so a letter sent after a cycle closes counts towards it until the next opens; a troupe that has never opened a cycle counts from when letters were turned on. A week's renew at midnight on Monday, in the troupe's time zone. A letter refused, stopped or returned undelivered gives its letter back.
+- **When they arrive**: **At once**; **After a delay** of 1 to 168 hours (24 unless you change it); **Before downtimes are due**, all together a set number of days (0 to 14, 3 unless you change it) before the open cycle is due, so characters can act on them in their downtimes (if a cycle opens later than that, they go as it opens; letters sent after a batch wait for the next cycle's); or **By hand**, held until a storyteller presses **Deliver**.
+
+When letters arrive, each recipient's player hears once for all of a character's letters ("4 letters arrived for Agnes Wren"), in their notifications, and by email and push as they chose. A letter to an NPC goes to the people it is assigned to, or with nobody assigned, to the storytellers; any of the running staff can answer as it.
 
 ## Setting up: house rules
 
@@ -1092,13 +1113,13 @@ The troupe's storytellers hear of each new problem once in their notifications, 
 
 #### Private conversations between characters
 
-Players can ask Horatio for a private channel on the troupe's Discord between their character and others of the troupe (see [Talking privately on Discord](players.md#talking-privately-on-discord)). Under Discord on **Setting up › Connectors**, **Private conversations** sets whether they can, and the troupe's storytellers change it:
+Players can ask Horatio for a private channel on the troupe's Discord between their character and others of the troupe (see [Talking privately on Discord](players.md#talking-privately-on-discord)). **Private conversations**, under **Setting up › Settings › Between characters** (see [Between characters](#between-characters)), sets whether they can, and the troupe's storytellers change it. It needs the troupe's Discord server connected here, under **Connectors**:
 
 - **Yes, made at once** (the default): Horatio makes the channel as soon as it can.
 - **Yes, once a storyteller approves**: the request waits under **Game night › Conversations** (see [Approving conversations](#approving-conversations)).
 - **No**: nobody can ask, and the option is hidden. Conversations already made stay as they are.
 
-**Most characters in one** (8 unless you change it) and **Most open for one character** (20) keep the servers from filling up. Staff can always ask on behalf of any character, from its Play View or its **Conversations** tab, whatever the setting.
+**Most characters in one** (8 unless you change it) and **Most open for one character** (20) keep the servers from filling up. The card's **Save** saves them, with the choice above. Staff can always ask on behalf of any character, from its Play View or its **Conversations** tab, whatever the setting.
 
 A conversation is between characters, not players: one player's two characters each have their own. It is its exact set of characters, so asking for the same ones again takes you to theirs. With two characters the channel is named for them, in alphabetical order (`#agnes-wren-marcus-vale`), and follows their names; with three or more, whoever asks chooses its name, which Horatio never changes, and they or the troupe's staff can rename it later. The channel's topic lists every character.
 
@@ -1624,13 +1645,27 @@ A player can withdraw a request while it's open. A Contacts or Allies use comes 
 - **Conversations**: every one not closed, with where it stands and its link on Discord. Those made come the quietest first, with when anyone last wrote in each (as the daily check found): the ones to close if the servers fill up.
 - **How full the servers are**: each of the troupe's Discord servers' channels, categories included, against Discord's 500, as the daily check counted them. Nine tenths full shows in red.
 - **Closed**: every conversation closed, when and why, and how many messages Horatio kept of it. **Download every history (.zip)** gives each one's history as Markdown, with its pictures beside it. A large one Horatio makes for you instead (**Make the .zip**), and tells you through your notifications when it's ready; it's kept for a week. Horatio refuses one its server hasn't room on its disk for. Each download is in the troupe's log.
-- **Players stopped from asking**: a storyteller can stop one player asking for conversations, with a reason only staff see. The player is told the storytellers have turned it off for them. Others can still include their characters, and the conversations they're in stay as they are. **Let them ask again** lifts it. Both are in the troupe's log.
 
 A conversation's own page shows who is in it and who left, where it stands, and what holds it up. Staff can add characters, take any out and rename it. A conversation left with one character is to close: Horatio closes it, keeping its history first.
 
 Under **By hand**, staff can **Close it now** (Horatio keeps its history, then deletes its channel, within a minute or two), **Keep it open** when it's marked to close for any reason, or **Reopen it** once closed, in a new channel that starts with a link to its history. A conversation left with one character, or whose characters have another, can't be reopened: ask for a new one.
 
+A storyteller stops one player asking for conversations (and sending letters) under **Settings › Between characters** (see [Between characters](#between-characters)).
+
 Once a conversation has closed, its page has its **History**, for the players of every character that was ever in it, those who left too, and the troupe's staff. It shows a part of 1,000 messages at a time (**Earlier** and **Later**), each thread under the message it started from, with pins, edits, reactions and pictures. **Search this conversation** finds the messages holding every word you give (at most 50), and **Show** opens one where it is. **Print or save as PDF** opens it as a page to print, as a downtime cycle's archive is; **Download as Markdown** saves it as a file, its pictures linked to Horatio, where only those who may read it can open them. A conversation closed more than once has a history for each time.
+
+### Letters
+
+**Game night › Letters**, for the troupe's running staff, lists every letter sent between the troupe's characters (never a draft), or with **Letters of one character**, only those from or to it (see [Letters between characters](#letters-between-characters)):
+
+- **Waiting for approval**, oldest first, where the troupe asks for it. Its storytellers **Approve** one, and it goes out as the troupe delivers letters, or **Refuse…** it, with a reason its sender reads; a refused letter doesn't count. The **Waiting on you** box counts them.
+- **Waiting to be delivered**, oldest first, with when they go out. **Deliver now** sends every one not held; **Deliver** sends one.
+- **Delivered**, the latest first, and **Refused, stopped or returned**.
+- **Extra letters**, where letters have an allowance: each character's letters left this period, and **Give them** extra for this cycle or week, with a reason for the troupe's log.
+
+Before a letter is delivered, any of the running staff can **Hold…** it, with a note its sender reads, and **Release** it later; or **Stop…** it, with a note: it comes back to its sender, and its letter is given back. Staff never edit a letter. Each of these, and each change to the settings, is in the troupe's log.
+
+A recipient who has met Final Death or retired (not one Inactive) by the time a letter goes out doesn't get it: it comes back to its sender, unread, and its letter is given back, while its other recipients still get it. A sender who dies or retires still has their letters delivered. A character that moves to another troupe keeps its letters, which its player still reads, but the new troupe's staff don't see the old troupe's.
 
 ### Scenes
 

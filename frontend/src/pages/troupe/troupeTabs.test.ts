@@ -47,15 +47,15 @@ function layout(can: ReturnType<typeof abilities>, t: TroupeTabsTroupe = troupe,
 const storytellerLayout = {
   Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "Staff"],
   Characters: ["Approvals", "Roster", "Players", "Lines and veils", "Equipment", "Shared backgrounds"],
-  "Game night": ["At game", "Scenes ↗", "Requests", "Conversations", "Award XP"],
+  "Game night": ["At game", "Scenes ↗", "Requests", "Conversations", "Letters", "Award XP"],
   Court: ["Titles", "Court over time", "Boons", "Bonds", "Web of obligation"],
   "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Locations", "Quests"],
   "Setting up": ["Settings", "House rules", "Specialisations", "Connectors", "Export and import"],
 };
 
 describe("troupeTabGroups (#779, #1048)", () => {
-  it("groups a lead storyteller's tabs by what staff are doing: 35 tabs in six groups", () => {
-    expect(Object.values(storytellerLayout).flat()).toHaveLength(35);
+  it("groups a lead storyteller's tabs by what staff are doing: 36 tabs in six groups", () => {
+    expect(Object.values(storytellerLayout).flat()).toHaveLength(36);
     expect(layout(abilities("lead_storyteller", false))).toEqual(storytellerLayout);
   });
 
@@ -142,6 +142,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/play/troupes/t1/scenes",
       "/troupes/t1/requests",
       "/troupes/t1/conversations",
+      "/troupes/t1/letters",
       "/troupes/t1/award-xp",
       "/troupes/t1/titles",
       "/troupes/t1/court-over-time",

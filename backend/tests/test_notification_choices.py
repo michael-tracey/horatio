@@ -37,6 +37,7 @@ PASSED_ON = {
     ("quests.py", "tell"),
     ("titles.py", "tell_staff"),
     ("conversations.py", "tell_staff"),
+    ("letters.py", "tell"),
     # `KIND`, setting.changed.
     ("setting_notices.py", "changed"),
     # A post's kind and "published" (the others, f"{post.kind}.missed", are read).

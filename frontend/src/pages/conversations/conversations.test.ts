@@ -44,7 +44,7 @@ describe("askingTroupes", () => {
   });
 
   it("says why when the storytellers turned it off for them", () => {
-    const stopped = { ...troupe, why_not: "Court's storytellers have turned asking for conversations off for you." };
+    const stopped = { ...troupe, why_not: "Court's storytellers have turned asking for conversations and sending letters off for you." };
     expect(askingTroupes([stopped])).toEqual({ can: [], why: stopped.why_not });
   });
 });

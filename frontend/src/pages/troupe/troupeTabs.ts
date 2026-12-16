@@ -90,6 +90,8 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         ...(can.staff && t.at_game_requests && live ? [{ to: `${base}/requests`, label: "Requests" }] : []),
         // Players' private Discord conversations (#1465): the requests to approve, and every one.
         ...(can.running && live ? [{ to: `${base}/conversations`, label: "Conversations" }] : []),
+        // Letters between characters in Horatio (#1473): those to approve, to deliver, and every one.
+        ...(can.running && live ? [{ to: `${base}/letters`, label: "Letters" }] : []),
         ...(can.running ? [{ to: `${base}/award-xp`, label: "Award XP" }] : []),
       ],
     },

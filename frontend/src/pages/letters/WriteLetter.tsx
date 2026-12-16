@@ -1,0 +1,185 @@
+import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { useNavigate } from "react-router";
+import { api, unwrap } from "../../api/client";
+import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../api/types";
+import { CharacterPicker } from "../../components/CharacterPicker";
+import { useToast } from "../../components/Toast";
+import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { useAction, useLeaveWarning } from "../../hooks";
+import { listed } from "../conversations/conversations";
+
+const RichEditor = lazy(() => import("../character/RichEditor"));
+
+/** A letter's fields as the form keeps them. */
+export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subject: string; body: string };
+
+/**
+ * Writing a letter as a character (#1473): to one or more of its troupe's characters, picked
+ * one at a time with the troupe's character picker (no archived NPCs), a subject and a body of
+ * formatted text, as posts have. Save as a draft, which counts for nothing, or Send. A draft
+ * comes back here (`draft`); a reply starts with its recipient, subject and the letter it
+ * answers quoted (`start`, `replyTo`). The allowance left shows above Send.
+ */
+export function WriteLetter({
+  characterId,
+  characterName,
+  troupes,
+  start,
+  replyTo,
+  draft,
+  onDone,
+}: {
+  characterId: string;
+  characterName: string;
+  troupes: LetterTroupeOut[];
+  start?: Partial<LetterFields>;
+  replyTo?: string;
+  draft?: LetterOut;
+  onDone?: () => void;
+}) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const bodyHint = useId();
+  const [fields, setFields] = useState<LetterFields>({
+    troupeId: draft?.troupe_id ?? start?.troupeId ?? troupes[0]?.troupe_id ?? "",
+    to: draft ? draft.recipients.filter((r) => r.character_id).map((r) => ({ id: r.character_id!, name: r.name, kind: "pc", title: "" })) : (start?.to ?? []),
+    subject: draft?.subject ?? start?.subject ?? "",
+    body: draft?.body ?? start?.body ?? "",
+  });
+  const [touched, setTouched] = useState(false);
+  const set = (change: Partial<LetterFields>) => {
+    setTouched(true);
+    setFields((f) => ({ ...f, ...change }));
+  };
+  const troupe = troupes.find((t) => t.troupe_id === fields.troupeId) ?? troupes[0];
+  const choices = useQuery({
+    queryKey: ["letters", "choices", characterId, fields.troupeId],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/characters/{character_id}/letters/choices", {
+          params: { path: { character_id: characterId }, query: { troupe_id: fields.troupeId } },
+        }),
+      ),
+    enabled: !!fields.troupeId,
+  });
+  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send });
+  const save = useAction((send: boolean) =>
+    draft
+      ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
+          send ? unwrap(api.POST("/api/letters/{letter_id}/send", { params: { path: { letter_id: saved.id } } })) : saved,
+        )
+      : unwrap(
+          api.POST("/api/characters/{character_id}/letters", {
+            params: { path: { character_id: characterId } },
+            body: { troupe_id: fields.troupeId, reply_to_id: replyTo ?? null, ...body(send) },
+          }),
+        ),
+  );
+  // Where to go once saved: after the warning about leaving is gone.
+  const [goTo, setGoTo] = useState<string | null>(null);
+  useLeaveWarning(touched && !goTo, { inApp: true });
+  useEffect(() => {
+    if (goTo) navigate(goTo);
+  }, [goTo, navigate]);
+  const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })));
+  if (!troupe) return null;
+  const left = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
+  const full = fields.to.length >= troupe.most_recipients;
+  const out = troupe.left === 0 && !troupe.on_behalf;
+  const done = (letter: LetterOut, sent: boolean) => {
+    toast({ message: !sent ? "Saved as a draft." : letter.state === "waiting" ? "Sent: the storytellers approve it first." : letter.state === "delivered" ? "Sent and delivered." : "Sent: it goes out as the troupe delivers letters." });
+    onDone?.();
+    setGoTo(sent || !draft ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
+  };
+  return (
+    <form
+      aria-label="Write a letter"
+      className="flex flex-col gap-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(true, { onSuccess: (letter) => done(letter, true) });
+      }}
+    >
+      <p className="text-mist">
+        A letter from {characterName}. Its recipients' players read it once it is delivered, and the troupe's staff read every letter.
+        {troupe.mode === "approval" && troupe.as_player ? " The storytellers approve it first." : ""}
+        {troupe.on_behalf ? ` You write as staff, on ${characterName}'s behalf: it needs no approval, and doesn't count.` : ""}
+      </p>
+      {troupes.length > 1 && !draft && !replyTo && (
+        <Field label="Troupe">
+          <Select value={fields.troupeId} onChange={(e) => set({ troupeId: e.target.value, to: [] })}>
+            {troupes.map((t) => (
+              <option key={t.troupe_id} value={t.troupe_id}>
+                {t.troupe_name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      {fields.to.length > 0 && (
+        <ul aria-label="To" className="flex flex-wrap gap-2">
+          {fields.to.map((c) => (
+            <li key={c.id} className="flex items-center gap-1 rounded-full border border-ash px-3 py-1">
+              <span className="text-parchment">{c.name}</span>
+              <button type="button" className="text-mist hover:text-parchment" aria-label={`Leave out ${c.name}`} onClick={() => set({ to: fields.to.filter((p) => p.id !== c.id) })}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {full ? (
+        <p className="text-mist">
+          {troupe.troupe_name} allows at most {troupe.most_recipients} recipients for one letter.
+        </p>
+      ) : (
+        <CharacterPicker
+          key={fields.to.length}
+          label={fields.to.length ? "And to" : "To"}
+          listLabel="Characters"
+          choices={left}
+          picked={null}
+          onPick={(choice) => choice && set({ to: [...fields.to, choice] })}
+          loading={choices.isPending}
+        />
+      )}
+      <Field label="Subject">
+        <Input value={fields.subject} maxLength={120} onChange={(e) => set({ subject: e.target.value })} />
+      </Field>
+      <Suspense fallback={<Loading compact />}>
+        <RichEditor initial={fields.body} label="The letter" describedBy={bodyHint} placeholder="Write the letter here…" onChange={(text) => set({ body: text })} />
+      </Suspense>
+      <p id={bodyHint} className="text-xs text-mist">
+        Up to 20,000 characters. A heading, bold, italics, lists and links show as written.
+      </p>
+      {troupe.allowance && <p className={out ? "text-blood-bright" : "text-mist"}>{troupe.allowance}.</p>}
+      <ErrorText error={save.error ?? discard.error} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={!fields.to.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending}>
+          {fields.to.length ? `Send to ${listed(fields.to.map((c) => c.name))}` : "Send"}
+        </Button>
+        <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
+          Save as a draft
+        </Button>
+        {draft && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={discard.isPending}
+            onClick={() =>
+              discard.mutate(undefined, {
+                onSuccess: () => {
+                  toast({ message: "Draft thrown away." });
+                  setGoTo(`/characters/${characterId}/letters`);
+                },
+              })
+            }
+          >
+            Throw it away
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

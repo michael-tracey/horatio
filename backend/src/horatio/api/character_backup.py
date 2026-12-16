@@ -87,7 +87,35 @@ def export_character(
     """The character as a file, its picture in it, with the optional `sections` chosen.
     Its player exports it, retired, killed or departed too."""
     character = exportable(db, user, character_id)
-    return backup.export(db, character, sections or [], root=pictures.upload_dir())
+    return backup.export(
+        db,
+        character,
+        sections or [],
+        root=pictures.upload_dir(),
+        letter_troupes=letter_troupes(db, user, character),
+    )
+
+
+def letter_troupes(db: Session, user: User, character: Character) -> list[uuid.UUID] | None:
+    """Whose letters an export holds (#1473): every one, for the character's player and
+    the custodian; for a troupe's staff exporting an NPC, their troupes' only, as a
+    character that moved keeps its old troupe's letters from its new one's staff."""
+    if character.kind == "pc" and character.player_id == user.id:
+        return None
+    if acting_as_custodian(user, character=character):
+        return None
+    from horatio import letters
+    from horatio.models import Letter, LetterRecipient
+
+    received = select(LetterRecipient.letter_id).where(LetterRecipient.character_id == character.id)
+    ids = set(
+        db.scalars(
+            select(Letter.troupe_id).where(
+                (Letter.sender_id == character.id) | Letter.id.in_(received)
+            )
+        )
+    )
+    return [t for t in ids if letters.running(db, user, db.get_one(Troupe, t))]
 
 
 def attachment(content: bytes | str, media_type: str, name: str) -> Response:
@@ -177,6 +205,8 @@ def zipped(
                 root=root,
                 picture_file=f"pictures/{name}.webp",
                 player=player,
+                # A troupe's export holds that troupe's letters only (#1473).
+                letter_troupes=[troupe.id] if troupe else None,
             )
             picture = document.picture.file if document.picture else None
             if picture is not None and root is not None and character.picture_id is not None:

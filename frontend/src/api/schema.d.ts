@@ -3801,6 +3801,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Character Letters
+         * @description A character's letters, for those who write as it and the staff of the troupes
+         *     they went through: received, sent, waiting to go out, and the viewer's drafts; and
+         *     whether they can write another in each of its troupes.
+         */
+        get: operations["character_letters_api_characters__character_id__letters_get"];
+        put?: never;
+        /**
+         * Write Letter
+         * @description Write a letter as the character: kept as a draft, or sent at once. A reply names
+         *     the letter it answers.
+         */
+        post: operations["write_letter_api_characters__character_id__letters_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/characters/{character_id}/letters/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Letter Choices
+         * @description Whom the character can write to in the troupe: its other characters, as the
+         *     troupe's pickers offer them, and for staff every one.
+         */
+        get: operations["letter_choices_api_characters__character_id__letters_choices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/location-requests": {
         parameters: {
             query?: never;
@@ -7770,6 +7818,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Letter
+         * @description One letter, for its sender's side, those it came to and the troupe's staff.
+         *     Opened by one it came to, it is read.
+         */
+        get: operations["read_letter_api_letters__letter_id__get"];
+        /**
+         * Edit Letter
+         * @description Change a draft.
+         */
+        put: operations["edit_letter_api_letters__letter_id__put"];
+        post?: never;
+        /**
+         * Discard Letter
+         * @description Throw a draft away.
+         */
+        delete: operations["discard_letter_api_letters__letter_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Letter */
+        post: operations["approve_letter_api_letters__letter_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deliver Letter
+         * @description Deliver one letter waiting to go out, now.
+         */
+        post: operations["deliver_letter_api_letters__letter_id__deliver_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold Letter
+         * @description Hold a letter before delivery, with a note its sender reads.
+         */
+        post: operations["hold_letter_api_letters__letter_id__hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse Letter */
+        post: operations["refuse_letter_api_letters__letter_id__refuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release Letter */
+        post: operations["release_letter_api_letters__letter_id__release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Letter
+         * @description Send a draft.
+         */
+        post: operations["send_letter_api_letters__letter_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Letter
+         * @description Stop a letter before delivery: it goes back to its sender with the note.
+         */
+        post: operations["stop_letter_api_letters__letter_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations/{location_id}": {
         parameters: {
             query?: never;
@@ -10916,6 +11124,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/between-characters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Between Characters Settings
+         * @description The troupe's settings Between characters, for its running staff: private
+         *     conversations on Discord, letters, and the players stopped from both.
+         */
+        get: operations["between_characters_settings_api_troupes__troupe_id__between_characters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/between-characters/stopped/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop Player
+         * @description Stop one player from asking for conversations and sending letters, with a reason
+         *     only staff see.
+         */
+        put: operations["stop_player_api_troupes__troupe_id__between_characters_stopped__user_id__put"];
+        post?: never;
+        /**
+         * Allow Player
+         * @description Let a stopped player ask and write again.
+         */
+        delete: operations["allow_player_api_troupes__troupe_id__between_characters_stopped__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/blood-bonds": {
         parameters: {
             query?: never;
@@ -12571,7 +12825,8 @@ export interface paths {
          * Staff Conversations
          * @description The troupe's private conversations, for its running staff: the requests waiting
          *     for approval, the rest not closed (those made, by when they were last written in,
-         *     the quietest first), the settings and who is stopped from asking.
+         *     the quietest first) and the settings. The players stopped from asking are under
+         *     Settings › Between characters (horatio.api.letters).
          */
         get: operations["staff_conversations_api_troupes__troupe_id__conversations_get"];
         put?: never;
@@ -12684,30 +12939,6 @@ export interface paths {
         put: operations["change_conversation_settings_api_troupes__troupe_id__conversations_settings_put"];
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/troupes/{troupe_id}/conversations/stopped/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Stop Player
-         * @description Stop one player from asking for conversations, with a reason only staff see.
-         */
-        put: operations["stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put"];
-        post?: never;
-        /**
-         * Allow Player
-         * @description Let a stopped player ask again.
-         */
-        delete: operations["allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -14479,6 +14710,90 @@ export interface paths {
          *     anyone choosing it, and the Staff tab can add them back.
          */
         put: operations["appoint_lead_api_troupes__troupe_id__lead_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff Letters
+         * @description The troupe's letters, for its running staff, by one character (from it or to
+         *     it) if asked: waiting for approval, waiting to go out (and when they do),
+         *     delivered, and refused, stopped or returned; the latest first, but for those
+         *     waiting, oldest first.
+         */
+        get: operations["staff_letters_api_troupes__troupe_id__letters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/letters/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deliver Troupe Letters
+         * @description Deliver every letter waiting to go out and not held, now.
+         */
+        post: operations["deliver_troupe_letters_api_troupes__troupe_id__letters_deliver_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/letters/extra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give Extra Letters
+         * @description Give a character extra letters for the current period, with a reason.
+         */
+        post: operations["give_extra_letters_api_troupes__troupe_id__letters_extra_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/letters/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Letter Settings
+         * @description Whether the troupe's characters write letters, the allowance and delivery: the
+         *     troupe's storytellers.
+         */
+        put: operations["change_letter_settings_api_troupes__troupe_id__letters_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -19463,6 +19778,36 @@ export interface components {
              */
             status: "new" | "differs" | "kept" | "left_alone" | "cannot" | "info";
         };
+        /**
+         * BackupLetter
+         * @description A letter it sent or received (#1473), with the characters' names. Shown, never
+         *     imported.
+         */
+        BackupLetter: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Delivered At */
+            delivered_at?: string | null;
+            /**
+             * Recipients
+             * @default []
+             */
+            recipients: string[];
+            /** Sender */
+            sender: string;
+            /** Sent */
+            sent: boolean;
+            /** Sent At */
+            sent_at?: string | null;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+        };
         /** BackupOut */
         BackupOut: {
             /**
@@ -19888,6 +20233,38 @@ export interface components {
             name: string;
             /** Splat */
             splat: string;
+        };
+        /** BetweenCharactersOut */
+        BetweenCharactersOut: {
+            /** Can Decide */
+            can_decide: boolean;
+            conversations: components["schemas"]["BetweenConversationsOut"];
+            letters: components["schemas"]["LetterSettingsOut"];
+            /** Players */
+            players: components["schemas"]["ConversationPlayerOut"][];
+            /** Stopped */
+            stopped: components["schemas"]["StoppedOut"][];
+        };
+        /** BetweenConversationsOut */
+        BetweenConversationsOut: {
+            /** Closing Waits */
+            closing_waits: string | null;
+            /**
+             * Idle Days
+             * @default 30
+             */
+            idle_days: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /** Most Characters */
+            most_characters: number;
+            /** Most Open */
+            most_open: number;
+            /** Needs */
+            needs: string | null;
         };
         /** BlockChoicesOut */
         BlockChoicesOut: {
@@ -22884,6 +23261,11 @@ export interface components {
              * @default []
              */
             identities: components["schemas"]["BackupAlternateIdentity"][];
+            /**
+             * Letters
+             * @default []
+             */
+            letters: components["schemas"]["BackupLetter"][];
             picture?: components["schemas"]["BackupPicture"] | null;
             player?: components["schemas"]["BackupPlayer"] | null;
             /**
@@ -23073,6 +23455,21 @@ export interface components {
             left_out: number;
             /** Name */
             name: string;
+        };
+        /** CharacterLettersOut */
+        CharacterLettersOut: {
+            /** Drafts */
+            drafts: components["schemas"]["LetterSummaryOut"][];
+            /** Received */
+            received: components["schemas"]["LetterSummaryOut"][];
+            /** Sent */
+            sent: components["schemas"]["LetterSummaryOut"][];
+            /** Troupes */
+            troupes: components["schemas"]["LetterTroupeOut"][];
+            /** Unread */
+            unread: number;
+            /** Waiting */
+            waiting: components["schemas"]["LetterSummaryOut"][];
         };
         /**
          * CharacterListOut
@@ -24640,27 +25037,6 @@ export interface components {
              */
             reason: string;
         };
-        /** ConversationStoppedOut */
-        ConversationStoppedOut: {
-            /**
-             * At
-             * Format: date-time
-             */
-            at: string;
-            /** By */
-            by: string;
-            /** Handle */
-            handle: string;
-            /** Name */
-            name: string;
-            /** Reason */
-            reason: string;
-            /**
-             * User Id
-             * Format: uuid
-             */
-            user_id: string;
-        };
         /** ConversationTroupeOut */
         ConversationTroupeOut: {
             /** As Player */
@@ -25562,6 +25938,11 @@ export interface components {
              * @default 0
              */
             updated: number;
+        };
+        /** DeliveredOut */
+        DeliveredOut: {
+            /** Delivered */
+            delivered: number;
         };
         /** DeliveryOut */
         DeliveryOut: {
@@ -31462,6 +31843,357 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** LetterCharacterOut */
+        LetterCharacterOut: {
+            /** Allowance */
+            allowance: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+        };
+        /** LetterGrantIn */
+        LetterGrantIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Count */
+            count: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** LetterGrantOut */
+        LetterGrantOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** Character Name */
+            character_name: string;
+            /** Count */
+            count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+        };
+        /** LetterIn */
+        LetterIn: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
+        };
+        /** LetterNew */
+        LetterNew: {
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /** Reply To Id */
+            reply_to_id?: string | null;
+            /**
+             * Send
+             * @default false
+             */
+            send: boolean;
+            /**
+             * Subject
+             * @default
+             */
+            subject: string;
+            /**
+             * To
+             * @default []
+             */
+            to: string[];
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+        };
+        /** LetterNote */
+        LetterNote: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** LetterOut */
+        LetterOut: {
+            /** Body */
+            body: string;
+            /** Can Decide */
+            can_decide: boolean;
+            /** Can Deliver */
+            can_deliver: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Hold */
+            can_hold: boolean;
+            /** Can Release */
+            can_release: boolean;
+            /** Can Stop */
+            can_stop: boolean;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Held */
+            held: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** On Behalf */
+            on_behalf: boolean;
+            /** Recipients */
+            recipients: components["schemas"]["LetterRecipientOut"][];
+            /** Reply As */
+            reply_as: components["schemas"]["ConversationChoiceOut"][];
+            reply_to: components["schemas"]["LetterReplyToOut"] | null;
+            /** Sender Id */
+            sender_id: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned";
+            /** Subject */
+            subject: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Unread */
+            unread: boolean;
+            /** Written By */
+            written_by: string | null;
+        };
+        /** LetterRecipientOut */
+        LetterRecipientOut: {
+            /** Character Id */
+            character_id: string | null;
+            /** Name */
+            name: string;
+            /** Returned Why */
+            returned_why: string | null;
+        };
+        /** LetterReplyToOut */
+        LetterReplyToOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Readable */
+            readable: boolean;
+            /** Sender Name */
+            sender_name: string;
+            /** Subject */
+            subject: string;
+        };
+        /**
+         * LetterSettings
+         * @description How a troupe's characters write letters, as Settings › Between characters sets
+         *     it. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's
+         *     toggles (languages, aliases, seals, couriers) go here too, each off by default.
+         */
+        LetterSettings: {
+            /**
+             * Allowance
+             * @default none
+             * @enum {string}
+             */
+            allowance: "none" | "cycle" | "week";
+            /**
+             * Allowance Count
+             * @default 3
+             */
+            allowance_count: number;
+            /**
+             * Days Before
+             * @default 3
+             */
+            days_before: number;
+            /**
+             * Delay Hours
+             * @default 24
+             */
+            delay_hours: number;
+            /**
+             * Delivery
+             * @default at_once
+             * @enum {string}
+             */
+            delivery: "at_once" | "delay" | "before_due" | "by_hand";
+            /**
+             * Mode
+             * @default off
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /**
+             * Most Recipients
+             * @default 8
+             */
+            most_recipients: number;
+        };
+        /** LetterSettingsOut */
+        LetterSettingsOut: {
+            /**
+             * Allowance
+             * @default none
+             * @enum {string}
+             */
+            allowance: "none" | "cycle" | "week";
+            /**
+             * Allowance Count
+             * @default 3
+             */
+            allowance_count: number;
+            /**
+             * Days Before
+             * @default 3
+             */
+            days_before: number;
+            /**
+             * Delay Hours
+             * @default 24
+             */
+            delay_hours: number;
+            /**
+             * Delivery
+             * @default at_once
+             * @enum {string}
+             */
+            delivery: "at_once" | "delay" | "before_due" | "by_hand";
+            /**
+             * Mode
+             * @default off
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /**
+             * Most Recipients
+             * @default 8
+             */
+            most_recipients: number;
+        };
+        /** LetterSummaryOut */
+        LetterSummaryOut: {
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Held */
+            held: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** On Behalf */
+            on_behalf: boolean;
+            /** Recipients */
+            recipients: components["schemas"]["LetterRecipientOut"][];
+            /** Sender Id */
+            sender_id: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned";
+            /** Subject */
+            subject: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Unread */
+            unread: boolean;
+            /** Written By */
+            written_by: string | null;
+        };
+        /** LetterTroupeOut */
+        LetterTroupeOut: {
+            /** Allowance */
+            allowance: string | null;
+            /** As Player */
+            as_player: boolean;
+            /** Left */
+            left: number | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "off" | "open" | "approval";
+            /** Most Recipients */
+            most_recipients: number;
+            /** On Behalf */
+            on_behalf: boolean;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Unavailable */
+            unavailable: string | null;
+            /** Why Not */
+            why_not: string | null;
+        };
         /** LiftIn */
         LiftIn: {
             /** Reason */
@@ -33748,6 +34480,13 @@ export interface components {
              * @constant
              */
             type: "news_agency";
+        };
+        /** NextDeliveryOut */
+        NextDeliveryOut: {
+            /** At */
+            at: string | null;
+            /** Words */
+            words: string;
         };
         /**
          * NextStepOut
@@ -40383,7 +41122,7 @@ export interface components {
         };
         /**
          * Sections
-         * @description The settings by section, as Setting up groups them. The first seven are the
+         * @description The settings by section, as Setting up groups them. The first eight are the
          *     groups of its Settings page.
          */
         Sections: {
@@ -40402,6 +41141,11 @@ export interface components {
              * @default []
              */
             backstories: components["schemas"]["SettingItem"][];
+            /**
+             * Between Characters
+             * @default []
+             */
+            between_characters: components["schemas"]["SettingItem"][];
             /**
              * Book Traits
              * @default []
@@ -40835,6 +41579,7 @@ export interface components {
              *       "actions": [],
              *       "at_game": [],
              *       "backstories": [],
+             *       "between_characters": [],
              *       "book_traits": [],
              *       "checks": [],
              *       "costs": [],
@@ -40992,7 +41737,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
+            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "between_characters" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
             /** Label */
             label: string;
         };
@@ -41009,7 +41754,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
+            section: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "between_characters" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
         };
         /** ShareReviewIn */
         ShareReviewIn: {
@@ -41033,7 +41778,7 @@ export interface components {
              * Section
              * @enum {string}
              */
-            section: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
+            section: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "between_characters" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
             /**
              * Status
              * @enum {string}
@@ -41059,7 +41804,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
+            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "between_characters" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
             /** Label */
             label: string;
         };
@@ -41073,7 +41818,7 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
+            key: "who_may_join" | "xp" | "status_titles" | "at_game" | "downtimes" | "feeding" | "names" | "between_characters" | "checks" | "costs" | "starting" | "actions" | "keywords" | "languages" | "house_traits" | "written_rules" | "book_traits" | "locations" | "quests" | "retainers" | "backstories" | "free_changes" | "teachers" | "specialisations" | "fill_tables" | "news_agencies";
             /** Label */
             label: string;
         };
@@ -41778,11 +42523,7 @@ export interface components {
             closing_waits: string | null;
             /** Conversations */
             conversations: components["schemas"]["ConversationOut"][];
-            /** Players */
-            players: components["schemas"]["ConversationPlayerOut"][];
             settings: components["schemas"]["ConversationSettingsOut"];
-            /** Stopped */
-            stopped: components["schemas"]["ConversationStoppedOut"][];
             /** Unavailable */
             unavailable: string | null;
             /** Waiting */
@@ -41795,6 +42536,27 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** StaffLettersOut */
+        StaffLettersOut: {
+            /** Can Decide */
+            can_decide: boolean;
+            /** Characters */
+            characters: components["schemas"]["LetterCharacterOut"][];
+            /** Delivered */
+            delivered: components["schemas"]["LetterSummaryOut"][];
+            /** Ended */
+            ended: components["schemas"]["LetterSummaryOut"][];
+            /** Grants */
+            grants: components["schemas"]["LetterGrantOut"][];
+            next_delivery: components["schemas"]["NextDeliveryOut"];
+            /** Queued */
+            queued: components["schemas"]["LetterSummaryOut"][];
+            settings: components["schemas"]["LetterSettingsOut"];
+            /** Unavailable */
+            unavailable: string | null;
+            /** Waiting */
+            waiting: components["schemas"]["LetterSummaryOut"][];
         };
         /** StaffMember */
         StaffMember: {
@@ -42472,6 +43234,27 @@ export interface components {
             like: string;
             /** Name */
             name: string;
+        };
+        /** StoppedOut */
+        StoppedOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** Handle */
+            handle: string;
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** StoryBibleLocaleOut */
         StoryBibleLocaleOut: {
@@ -53908,6 +54691,105 @@ export interface operations {
             };
         };
     };
+    character_letters_api_characters__character_id__letters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CharacterLettersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_letter_api_characters__character_id__letters_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterNew"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    letter_choices_api_characters__character_id__letters_choices_get: {
+        parameters: {
+            query: {
+                troupe_id: string;
+            };
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationChoiceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_location_quest_api_characters__character_id__location_requests_post: {
         parameters: {
             query?: never;
@@ -61260,6 +62142,330 @@ export interface operations {
             };
         };
     };
+    read_letter_api_letters__letter_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_letter_api_letters__letter_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_letter_api_letters__letter_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_letter_api_letters__letter_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deliver_letter_api_letters__letter_id__deliver_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hold_letter_api_letters__letter_id__hold_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refuse_letter_api_letters__letter_id__refuse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_letter_api_letters__letter_id__release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_letter_api_letters__letter_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_letter_api_letters__letter_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_location_api_locations__location_id__get: {
         parameters: {
             query?: never;
@@ -67196,6 +68402,101 @@ export interface operations {
             };
         };
     };
+    between_characters_settings_api_troupes__troupe_id__between_characters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BetweenCharactersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_player_api_troupes__troupe_id__between_characters_stopped__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationStopIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allow_player_api_troupes__troupe_id__between_characters_stopped__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_blood_bonds_api_troupes__troupe_id__blood_bonds_put: {
         parameters: {
             query?: never;
@@ -70347,70 +71648,6 @@ export interface operations {
                 "application/json": components["schemas"]["ConversationSettingsIn"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                troupe_id: string;
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConversationStopIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                troupe_id: string;
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             204: {
@@ -74131,6 +75368,138 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    staff_letters_api_troupes__troupe_id__letters_get: {
+        parameters: {
+            query?: {
+                character_id?: string | null;
+            };
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLettersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deliver_troupe_letters_api_troupes__troupe_id__letters_deliver_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_extra_letters_api_troupes__troupe_id__letters_extra_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterGrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_letter_settings_api_troupes__troupe_id__letters_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

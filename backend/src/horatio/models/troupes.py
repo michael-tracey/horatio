@@ -360,6 +360,22 @@ class Troupe(Imported, Record):
     # adjustments, the monthly cap and absentee games, as GameXpSettings writes it.
     # Empty is the book's way: the session XP for everyone there, warned past 10 a month.
     game_xp: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Between characters (#1473), set under Settings › Between characters: how its
+    # players ask for private conversations on Discord (horatio.conversations: who can
+    # ask and the limits), and how its characters write letters in Horatio
+    # (horatio.letters: who can write, the allowance and delivery). Each holds only
+    # what differs from the default. `letters_since` is when letters were last turned
+    # on, which a troupe that has never opened a cycle counts its allowance from.
+    conversation_rules: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
+    letters: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    letters_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The players stopped from asking for conversations and from sending letters, by
+    # user id: the reason (for staff only), who stopped them and when.
+    contact_stopped: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
     # Changed by the database whenever this row or anything its rules are read from
     # changes (migration 0162), so each process can keep them: read it with
     # horatio.rules.store.rules_version, as a row loaded before a change keeps the old.

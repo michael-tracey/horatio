@@ -1,8 +1,7 @@
 """Private Discord conversations between characters (#1465, horatio.conversations):
 asking for one from the Play View or the character page, a character's conversations,
 a conversation's own page, and the staff's side under Game night: the requests
-waiting for approval, every conversation, the troupe's settings and the players
-stopped from asking."""
+waiting for approval, every conversation and the troupe's settings."""
 
 import uuid
 from datetime import datetime
@@ -14,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import (
+    between_characters,
     conversation_closing,
     conversation_departures,
     conversation_reading,
@@ -195,15 +195,6 @@ class ConversationSettingsOut(ConversationSettingsIn):
     pass
 
 
-class ConversationStoppedOut(BaseModel):
-    user_id: uuid.UUID
-    name: str
-    handle: str
-    reason: str
-    by: str
-    at: datetime
-
-
 class ConversationPlayerOut(BaseModel):
     id: uuid.UUID
     name: str
@@ -219,9 +210,6 @@ class StaffConversationsOut(BaseModel):
     closing_waits: str | None
     waiting: list[ConversationOut]
     conversations: list[ConversationOut]
-    stopped: list[ConversationStoppedOut]
-    # The troupe's players, to stop one from asking.
-    players: list[ConversationPlayerOut]
 
 
 class ConversationStopIn(BaseModel):
@@ -377,9 +365,7 @@ def troupe_out(
         if character.status != "active":
             why_not = f"{character.name} is retired."
         elif conversations.stopped_reason(parts, user) is not None:
-            why_not = (
-                f"{troupe.name}'s storytellers have turned asking for conversations off for you."
-            )
+            why_not = between_characters.stopped_words(troupe)
     elif not on_behalf:
         why_not = "Only its player, or the troupe's staff, ask for its conversations."
     return ConversationTroupeOut(
@@ -657,7 +643,8 @@ def staff_conversations(
 ) -> StaffConversationsOut:
     """The troupe's private conversations, for its running staff: the requests waiting
     for approval, the rest not closed (those made, by when they were last written in,
-    the quietest first), the settings and who is stopped from asking."""
+    the quietest first) and the settings. The players stopped from asking are under
+    Settings › Between characters (horatio.api.letters)."""
     troupe = staff_of(db, user, troupe_id)
     parts = conversations.settings_for(db, troupe.id)
     # Those made, the quietest first (#1466): the ones to close to make room; then
@@ -675,29 +662,6 @@ def staff_conversations(
             str(c.id),
         ),
     )
-    people = {
-        u.id: u
-        for u in db.scalars(
-            select(User).where(
-                User.id.in_(
-                    [uuid.UUID(k) for k in parts["stopped"]]
-                    + [uuid.UUID(s["by"]) for s in parts["stopped"].values() if s.get("by")]
-                )
-            )
-        )
-    }
-    stopped = [
-        ConversationStoppedOut(
-            user_id=uuid.UUID(key),
-            name=people[uuid.UUID(key)].display_name,
-            handle=people[uuid.UUID(key)].handle,
-            reason=str(s.get("reason") or ""),
-            by=people[uuid.UUID(s["by"])].display_name if s.get("by") else "Someone",
-            at=datetime.fromisoformat(s["at"]),
-        )
-        for key, s in parts["stopped"].items()
-        if uuid.UUID(key) in people
-    ]
     return StaffConversationsOut(
         settings=ConversationSettingsOut(
             mode=parts["mode"],
@@ -710,11 +674,6 @@ def staff_conversations(
         closing_waits=NOT_SET_UP if storage() is None else None,
         waiting=[conversation_out(db, user, c) for c in conversations.waiting_in(db, troupe)],
         conversations=[conversation_out(db, user, c) for c in live],
-        stopped=sorted(stopped, key=lambda s: s.name.casefold()),
-        players=[
-            ConversationPlayerOut(id=p.id, name=p.display_name, handle=p.handle)
-            for p in players_in(db, troupe)
-        ],
     )
 
 
@@ -729,40 +688,4 @@ def change_conversation_settings(
     conversations.change_settings(
         db, user, troupe, body.mode, body.most_characters, body.most_open, body.idle_days
     )
-    db.commit()
-
-
-@router.put(
-    "/troupes/{troupe_id}/conversations/stopped/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-def stop_player(
-    troupe_id: uuid.UUID,
-    user_id: uuid.UUID,
-    body: ConversationStopIn,
-    db: DbSession,
-    user: CurrentUser,
-) -> None:
-    """Stop one player from asking for conversations, with a reason only staff see."""
-    troupe = staff_of(db, user, troupe_id, deciding=True)
-    player = db.get(User, user_id)
-    if player is None or player not in players_in(db, troupe):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such player in this troupe.")
-    conversations.stop(db, user, troupe, player, body.reason)
-    db.commit()
-
-
-@router.delete(
-    "/troupes/{troupe_id}/conversations/stopped/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-def allow_player(
-    troupe_id: uuid.UUID, user_id: uuid.UUID, db: DbSession, user: CurrentUser
-) -> None:
-    """Let a stopped player ask again."""
-    troupe = staff_of(db, user, troupe_id, deciding=True)
-    player = db.get(User, user_id)
-    if player is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such player.")
-    conversations.allow(db, user, troupe, player)
     db.commit()

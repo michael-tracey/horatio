@@ -621,6 +621,18 @@ A conversation nobody has written in for a month (or however long the troupe set
 
 When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
 
+### Writing letters
+
+> **If your troupe uses this:** your character's **Letters** tab, and the Play View's **Tracker** tab, have **Write a letter**. Pick who it's to, one at a time, from the troupe's characters, give it a subject, write it, and choose **Send**, or **Save as a draft** to finish it later.
+
+- A letter is from your character to one or more others of the troupe. Their players read it once it's delivered, and the troupe's staff read every letter. You're never told whether it was read.
+- Your troupe may limit how many letters each character sends, each downtime cycle or each week: the form says how many are left, such as "2 of 3 letters left this cycle". Each letter counts once, whatever its recipients; a draft counts for nothing.
+- Your troupe chooses when letters arrive: at once, some hours later, all together a few days before downtimes are due, or when a storyteller delivers them. Where it asks for it, the storytellers approve each letter first.
+- The storytellers can hold a letter before it goes out, with a note to you, or stop it: it comes back to you with their note, and doesn't count. A refused letter doesn't count either.
+- If a recipient has met Final Death or retired by the time it goes out, it comes back to you for them, unread, and doesn't count; the others still get it.
+
+The **Letters** tab lists what your character has **Received** (the unread marked), what is **Waiting to be delivered**, what it **Sent**, and your **Drafts**. When letters arrive, you hear once in your notifications for each of your characters. **Reply** on a letter starts a new letter to its sender, with the letter you're answering quoted and linked. Letters are part of your character's export.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

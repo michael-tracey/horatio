@@ -50,6 +50,7 @@ import { RemembrancesCard } from "../nominations/Remembrances";
 import { StatusTitlesTab } from "./StatusTitlesTab";
 import { TroupesTab } from "./TroupesTab";
 import { CharacterConversations, useCharacterConversations } from "../conversations/TalkPrivately";
+import { CharacterLetters, CharacterWriteLetter, showsLetters, useCharacterLetters } from "../letters/CharacterLetters";
 import { XpTab } from "./XpTab";
 import { useSevenTaps } from "../jyhad/taps";
 import { useCharacterCatalogue } from "../../catalogue";
@@ -114,6 +115,9 @@ export function CharacterPage() {
   // them to the viewer, or it is in any.
   const talks = useCharacterConversations(characterId);
   const talking = !!talks.data && (talks.data.conversations.length > 0 || talks.data.troupes.some((t) => !t.unavailable && (t.as_player || t.on_behalf)));
+  // Its letters (#1473): a tab where one of its troupes uses them, or it has any.
+  const mail = useCharacterLetters(characterId);
+  const writes = showsLetters(mail.data);
   // The counts on Downtime and Results, for its player once the character is in play; and
   // for a sheeted NPC, which takes part in downtimes while it is assigned (#1361).
   const sheetedNpc = character.data?.kind === "npc" && character.data.npc_form === "sheeted";
@@ -236,6 +240,7 @@ export function CharacterPage() {
                 ...downtimeTabs,
                 { to: `${base}/ic-chat`, label: "IC chat" },
                 ...(talking ? [{ to: `${base}/conversations`, label: "Conversations" }] : []),
+                ...(writes ? [{ to: `${base}/letters`, label: "Letters" }] : []),
                 ...(backstory.data?.read ? [{ to: `${base}/backstory`, label: "Backstory" }] : []),
                 { to: `${base}/log`, label: "Log" },
               ],
@@ -252,11 +257,13 @@ export function CharacterPage() {
           {downtimeRoutes}
           <Route path="ic-chat" element={<InCharacterTab character={c} />} />
           {talking && <Route path="conversations" element={<CharacterConversations characterId={c.id} characterName={c.name} />} />}
+          {writes && <Route path="letters" element={<CharacterLetters characterId={c.id} characterName={c.name} />} />}
+          {writes && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
           <Route path="log" element={<CharacterLogTab characterId={c.id} />} />
           {/* Once it's made, the wizard's address leads to the NPC (as finishing it does). */}
           <Route path="create/:step?" element={c.creation_complete ? <Navigate to={base} replace /> : <CreationWizard character={c} />} />
           {/* A tab not open to them, or no such tab (#907); not before Backstory is known. */}
-          <Route path="*" element={backstory.isLoading || talks.isLoading || (sheetedNpc && waiting.isLoading) ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
+          <Route path="*" element={backstory.isLoading || talks.isLoading || mail.isLoading || (sheetedNpc && waiting.isLoading) ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
         </Routes>
       </>
     );
@@ -337,6 +344,7 @@ export function CharacterPage() {
           shared: !!shared.data?.length,
           backstory: !!backstory.data?.read,
           conversations: talking,
+          letters: writes,
           due,
           newResults: fresh,
         })}
@@ -356,6 +364,8 @@ export function CharacterPage() {
         {quests.data?.enabled && (mine || staffQuests) && <Route path="quests/*" element={<QuestsTab characterId={c.id} staffOf={mine ? undefined : home.data?.id} />} />}
         {backstory.data?.read && <Route path="backstory" element={<BackstoryTab character={c} />} />}
         {talking && <Route path="conversations" element={<CharacterConversations characterId={c.id} characterName={c.name} />} />}
+        {writes && <Route path="letters" element={<CharacterLetters characterId={c.id} characterName={c.name} />} />}
+        {writes && <Route path="letters/write" element={<CharacterWriteLetter characterId={c.id} characterName={c.name} />} />}
         {/* Once it's made, the wizard's address leads to the sheet (as finishing it does). */}
         {mine && <Route path="create/:step?" element={creating ? <CreationWizard character={c} /> : <Navigate to={base} replace />} />}
         {mine && (
@@ -366,7 +376,7 @@ export function CharacterPage() {
           </>
         )}
         {/* A tab not open to them, or no such tab (#907); not before the tabs that wait on an answer are known. */}
-        <Route path="*" element={backstory.isLoading || quests.isLoading || home.isLoading || talks.isLoading ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
+        <Route path="*" element={backstory.isLoading || quests.isLoading || home.isLoading || talks.isLoading || mail.isLoading ? <Loading /> : <NotOpenHere name={c.name} to={base} />} />
       </Routes>
     </>
   );

@@ -50,6 +50,8 @@ from horatio import (
     boons,
     catch_up_xp,
     clan_weaknesses,
+    conversation_closing,
+    conversations,
     downtimes,
     feeding,
     free_changes,
@@ -59,6 +61,7 @@ from horatio import (
     influence_lookups,
     keywords,
     languages,
+    letters,
     npcs,
     play_tabs,
     posts,
@@ -356,7 +359,7 @@ Settings = list[SettingItem]
 
 
 class Sections(Strict):
-    """The settings by section, as Setting up groups them. The first seven are the
+    """The settings by section, as Setting up groups them. The first eight are the
     groups of its Settings page."""
 
     who_may_join: Settings = []
@@ -366,6 +369,7 @@ class Sections(Strict):
     downtimes: Settings = []
     feeding: Settings = []
     names: Settings = []
+    between_characters: Settings = []
     checks: list[Annotated[CheckItem | HouseCheckItem, Field(discriminator="type")]] = []
     costs: list[CostItem] = []
     starting: list[
@@ -400,6 +404,7 @@ SectionKey = Literal[
     "downtimes",
     "feeding",
     "names",
+    "between_characters",
     "checks",
     "costs",
     "starting",
@@ -431,6 +436,7 @@ SECTIONS: dict[SectionKey, tuple[str, str | None]] = {
     "downtimes": ("Downtimes", TROUPE_SETTINGS),
     "feeding": ("Feeding", TROUPE_SETTINGS),
     "names": ("Names", TROUPE_SETTINGS),
+    "between_characters": ("Between characters", TROUPE_SETTINGS),
     "checks": ("Checks", None),
     "costs": ("Costs", None),
     "starting": ("Starting points", None),
@@ -576,6 +582,45 @@ def retainer_rules_of(value: Any) -> retainer_upkeep.Rules:
         if upkeep
         else None,
         growth=found.growth,
+    )
+
+
+class ConversationRulesIn(Strict):
+    """Who can ask for private conversations and the limits (horatio.conversations):
+    each left out is Horatio's default."""
+
+    mode: Literal["off", "open", "approval"] | None = None
+    most_characters: int | None = Field(default=None, ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
+    most_open: int | None = Field(default=None, ge=1, le=conversations.MOST_OPEN_LIMIT)
+    idle_days: int | None = Field(
+        default=None,
+        ge=conversation_closing.IDLE_DAYS_LEAST,
+        le=conversation_closing.IDLE_DAYS_MOST,
+    )
+
+
+def conversation_rules_words(value: Any) -> str:
+    found = ConversationRulesIn.model_validate(value or {}).model_dump(exclude_none=True)
+    rules = {
+        "mode": conversations.OPEN,
+        "most_characters": conversations.MOST_CHARACTERS,
+        "most_open": conversations.MOST_OPEN,
+        "idle_days": conversations.IDLE_DAYS,
+        **found,
+    }
+    return (
+        f"Players ask: {conversations.MODE_WORDS[rules['mode']]}; at most"
+        f" {rules['most_characters']} characters in one, {rules['most_open']} open for a"
+        f" character; closing after {rules['idle_days']} days without a message"
+    )
+
+
+def letters_words(value: Any) -> str:
+    found = letters.LetterSettings.model_validate(value or {})
+    return (
+        f"{letters.MODE_WORDS[found.mode].capitalize()}; {letters.allowance_words(found)};"
+        f" delivered {letters.delivery_words(found)}; at most {found.most_recipients}"
+        " recipients"
     )
 
 
@@ -981,6 +1026,14 @@ SETTINGS: dict[str, Setting] = {
             Annotated[list[ExcludedTrait], Field(max_length=100)],
             excluded_words,
         ),
+        Setting(
+            "conversation_rules",
+            "between_characters",
+            "Private conversations",
+            ConversationRulesIn,
+            conversation_rules_words,
+        ),
+        Setting("letters", "between_characters", "Letters", letters.LetterSettings, letters_words),
     ]
 }
 
@@ -994,6 +1047,8 @@ NOT_EXPORTED_COLUMNS: dict[str, str] = {
     "description": "the troupe's own description",
     "time_zone": "where it plays is its own (#1211)",
     "lead_user_id": "its staff are its own",
+    "letters_since": "when its letters were turned on is its own (#1473)",
+    "contact_stopped": "the players stopped from conversations and letters are its own (#1473)",
     "staff_two_step": "its staff are its own, and their lead asks two-step sign-in of them (#1057)",
     "archived_at": "whether the troupe is open",
     "public": "its profile is its own",
@@ -1058,6 +1113,8 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "conversations": "its players' private Discord conversations, on its own servers",
     "conversation_closings": "its closed conversations' histories, its players' own words",
     "conversation_exports": "its staff's downloads of its closed conversations",
+    "letters": "letters between its characters, their own words",
+    "letter_grants": "extra letters given are play",
     "calendar_feeds": "people's own calendar links",
     "character_conditions": PLAY,
     "character_titles": PLAY,
@@ -2678,6 +2735,20 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             quests.set_settings(
                 db, user, troupe, now("quests_enabled"), now("quest_requests_per_cycle")
             )
+        if touched("conversation_rules"):
+            given = values["conversation_rules"].model_dump(exclude_none=True)
+            rules = {**conversations.rules_of(troupe), **given}
+            conversations.change_settings(
+                db,
+                user,
+                troupe,
+                rules["mode"],
+                rules["most_characters"],
+                rules["most_open"],
+                rules["idle_days"],
+            )
+        if touched("letters"):
+            letters.change_settings(db, user, troupe, values["letters"])
         if touched("retainer_rules"):
             retainer_upkeep.set_rules(
                 db, user, troupe, retainer_rules_of(values["retainer_rules"].model_dump())

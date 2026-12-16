@@ -23,6 +23,7 @@ export const TROUPE_SETTINGS_PARTS: { part: TroupeSettingsPart; label: string }[
   { part: "blood", label: "Blood, diablerie and feeding" },
   { part: "names", label: "Names" },
   { part: "time-zone", label: "Time zone" },
+  { part: "between-characters", label: "Between characters" },
 ];
 
 /** The parts of the house rules staff change, each a part of the House rules tab (#782). */
@@ -212,6 +213,25 @@ export const SETTINGS = {
     "time-zone",
   ),
 
+  conversations: card(
+    "conversations",
+    "Private conversations",
+    "Players ask for a private channel on the troupe's Discord between their character and others, which Horatio makes in its chat-1, chat-2… categories, on the first of the troupe's servers with room. They need a connected Discord server. Staff ask on behalf of any character, whatever the setting.",
+    "between-characters",
+  ),
+  letters: card(
+    "letters",
+    "Letters",
+    "Characters write letters to each other in Horatio, from the character page and the Play View, and staff read every one under Game night › Letters. Staff write on behalf of any character, whatever the setting; letters from NPCs never count against an allowance.",
+    "between-characters",
+  ),
+  contactStopped: card(
+    "contactStopped",
+    "Players stopped",
+    "A player stopped here can't ask for conversations or send letters, and is told the storytellers have turned it off for them; the reason is for staff alone. Others can still include their characters, and what they're in already stays as it is.",
+    "between-characters",
+  ),
+
   whosWho: card("whosWho", "Who's Who", "The troupe’s players and staff see its characters there. It shows no sect status unless you add negative status.", "whos_who"),
 
   playTabs: card(
@@ -324,6 +344,7 @@ const TAB_WORDS: Record<string, string> = {
   "Getting ready": "Setting up a new troupe, step by step, and whether the steps show on the Overview.",
   Specialisations: "The troupe's own lists of specialisations: the areas its Influences cover, the notable people Contacts can be.",
   Connectors: "How downtime results reach players: Discord, its channels, and email.",
+  "Between characters": "How characters reach each other: private conversations on Discord, letters in Horatio, and the players stopped from both.",
   "Export and import": "Share the troupe's house rules, costs, wording and the rest of its settings with another troupe, as a file or from a troupe you run.",
 };
 

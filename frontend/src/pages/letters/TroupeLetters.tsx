@@ -1,0 +1,252 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { api, unwrap } from "../../api/client";
+import type { LetterSummaryOut, StaffLettersOut } from "../../api/types";
+import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { useDates } from "../../dates";
+import { useAction } from "../../hooks";
+import { allowanceWords, deliveryWords, LETTER_MODES, returnedLine, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
+
+/**
+ * The troupe's letters (#1473), under Game night, for its running staff: every letter sent,
+ * by one character if chosen. Those waiting for a storyteller's approval, each approved or
+ * refused with a reason its sender reads; those waiting to be delivered, and when they go,
+ * each held, released, stopped or delivered, with Deliver now for them all; those delivered;
+ * and those refused, stopped or returned. And extra letters for a character this period.
+ * The settings are under Settings › Between characters.
+ */
+export function TroupeLetters({ troupeId }: { troupeId: string }) {
+  const [characterId, setCharacterId] = useState("");
+  const dates = useDates();
+  const found = useQuery({
+    queryKey: ["letters", "troupe", troupeId, characterId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/letters", { params: { path: { troupe_id: troupeId }, query: characterId ? { character_id: characterId } : {} } })),
+  });
+  const deliver = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/letters/deliver", { params: { path: { troupe_id: troupeId } } })));
+  if (found.isPending) return <Loading />;
+  if (found.error) return <ErrorText error={found.error} />;
+  const data = found.data;
+  const s = data.settings;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="Letters">
+        <p className="text-sm text-mist">
+          Letters characters write each other in Horatio, from the character page and the Play View. Staff read every letter sent, and write on behalf of any character, whatever the setting.
+          Characters write: <span className="text-parchment">{LETTER_MODES.find((m) => m.value === s.mode)?.label}</span>; {allowanceWords(s).toLowerCase()}; delivered {deliveryWords(s)}.{" "}
+          <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
+            Change it under Settings › Between characters
+          </Link>
+          .
+        </p>
+        {data.unavailable && (
+          <div className="mt-2">
+            <Notice>{data.unavailable}</Notice>
+          </div>
+        )}
+        <div className="mt-3 max-w-sm">
+          <Field label="Letters of one character">
+            <Select value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
+              <option value="">Every character</option>
+              {data.characters.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </Card>
+      <Card title="Waiting for approval">
+        <Letters label="Waiting for approval" letters={data.waiting} empty="No letters are waiting." canDecide={data.can_decide} />
+      </Card>
+      <Card title="Waiting to be delivered">
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-mist">
+            {data.next_delivery.words}
+            {data.next_delivery.at ? ` Next: ${dates.dateTime(data.next_delivery.at)}.` : ""}
+          </span>
+          {data.queued.some((l) => !l.held) && (
+            <Button type="button" variant="secondary" disabled={deliver.isPending} onClick={() => deliver.mutate(undefined)}>
+              Deliver now
+            </Button>
+          )}
+        </div>
+        <ErrorText error={deliver.error} />
+        <Letters label="Waiting to be delivered" letters={data.queued} empty="No letters are waiting to go out." />
+      </Card>
+      <Card title="Delivered">
+        <Letters label="Delivered" letters={data.delivered} empty="None delivered yet." />
+      </Card>
+      {data.ended.length > 0 && (
+        <Card title="Refused, stopped or returned">
+          <Letters label="Refused, stopped or returned" letters={data.ended} empty="" />
+        </Card>
+      )}
+      {s.allowance !== "none" && <ExtraLetters troupeId={troupeId} data={data} />}
+    </div>
+  );
+}
+
+function Letters({ label, letters, empty, canDecide = false }: { label: string; letters: LetterSummaryOut[]; empty: string; canDecide?: boolean }) {
+  if (!letters.length) return <Empty>{empty}</Empty>;
+  return (
+    <ul aria-label={label} className="flex flex-col divide-y divide-ash text-sm">
+      {letters.map((l) => (
+        <StaffRow key={l.id} letter={l} canDecide={canDecide} />
+      ))}
+    </ul>
+  );
+}
+
+function StaffRow({ letter: l, canDecide }: { letter: LetterSummaryOut; canDecide: boolean }) {
+  const dates = useDates();
+  const [note, setNote] = useState("");
+  const [noting, setNoting] = useState<StaffAction | null>(null);
+  const act = useAction(({ action, withNote }: { action: StaffAction; withNote: boolean }) => staffAct(l.id, action, withNote ? note : ""));
+  const run = (action: StaffAction, withNote = false) =>
+    act.mutate(
+      { action, withNote },
+      {
+        onSuccess: () => {
+          setNote("");
+          setNoting(null);
+        },
+      },
+    );
+  const unsent = l.state === "waiting" || l.state === "queued";
+  const at = l.delivered_at ?? l.sent_at;
+  const returned = returnedLine(l);
+  const button = (action: StaffAction, label: string, variant: "secondary" | "ghost" = "ghost", withNote = false) => (
+    <Button type="button" variant={variant} className="min-h-8 px-3" disabled={act.isPending} onClick={() => (withNote ? setNoting(action) : run(action))}>
+      {label}
+    </Button>
+  );
+  return (
+    <li className="flex flex-col gap-2 py-3" aria-label={`${l.sender_name}'s letter “${l.subject}”`}>
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+        <Link to={`/letters/${l.id}`} className="font-semibold break-words text-parchment underline-offset-2 hover:underline">
+          {l.subject || "(No subject)"}
+        </Link>
+        <span className="min-w-0 text-mist sm:flex-1">
+          {l.sender_name} to {toLine(l)}
+          {l.on_behalf ? ` (by ${l.written_by ?? "staff"}, on their behalf)` : ""}
+        </span>
+        {at && <span className="text-xs text-mist">{dates.dateTime(at)}</span>}
+        <Badge tone={l.held || l.state === "stopped" || l.state === "refused" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>
+      </div>
+      {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
+      {returned && <p className="text-xs text-mist">{returned}</p>}
+      {unsent && (
+        <div className="flex flex-wrap gap-2">
+          {l.state === "waiting" && canDecide && (
+            <>
+              {button("approve", "Approve", "secondary")}
+              {button("refuse", "Refuse…", "ghost", true)}
+            </>
+          )}
+          {l.state === "queued" && !l.held && button("deliver", "Deliver", "secondary")}
+          {l.held ? button("release", "Release") : button("hold", "Hold…", "ghost", true)}
+          {button("stop", "Stop…", "ghost", true)}
+        </div>
+      )}
+      {noting && (
+        <form
+          aria-label={`A note to ${l.sender_name}`}
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(noting, true);
+          }}
+        >
+          <Field label="A note to its sender" hint={noting === "stop" ? "It comes back to them with this, and doesn't count." : "Read by its sender."}>
+            <Textarea value={note} rows={2} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="secondary" disabled={act.isPending}>
+              {noting === "refuse" ? "Refuse it" : noting === "hold" ? "Hold it" : "Stop it"}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setNoting(null)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      <ErrorText error={act.error} />
+    </li>
+  );
+}
+
+/** Extra letters for one character this period, with a reason, and those given. */
+function ExtraLetters({ troupeId, data }: { troupeId: string; data: StaffLettersOut }) {
+  const dates = useDates();
+  const [characterId, setCharacterId] = useState("");
+  const [count, setCount] = useState("1");
+  const [reason, setReason] = useState("");
+  const give = useAction(() =>
+    unwrap(api.POST("/api/troupes/{troupe_id}/letters/extra", { params: { path: { troupe_id: troupeId } }, body: { character_id: characterId, count: Number(count), reason } })),
+  );
+  const counted = data.characters.filter((c) => c.allowance);
+  return (
+    <Card title="Extra letters">
+      <p className="mb-2 text-sm text-mist">Give a character more letters for this {data.settings.allowance === "cycle" ? "cycle" : "week"}, with a reason for the troupe's log.</p>
+      {counted.length > 0 && (
+        <ul aria-label="Letters left" className="mb-3 grid gap-1 text-sm sm:grid-cols-2">
+          {counted.map((c) => (
+            <li key={c.id}>
+              <span className="text-parchment">{c.name}</span>: <span className="text-mist">{c.allowance}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data.grants.length > 0 && (
+        <ul aria-label="Extra letters given" className="mb-3 flex flex-col divide-y divide-ash text-sm">
+          {data.grants.map((g) => (
+            <li key={g.id} className="py-1">
+              {g.character_name}: {g.count} more{g.reason ? ` (${g.reason})` : ""}, {g.by}, {dates.date(g.at)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        aria-label="Give extra letters"
+        className="flex flex-col gap-2 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (characterId)
+            give.mutate(undefined, {
+              onSuccess: () => {
+                setReason("");
+                setCount("1");
+              },
+            });
+        }}
+      >
+        <div className="flex flex-wrap gap-3">
+          <Field label="Character">
+            <Select value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
+              <option value="">Choose a character</option>
+              {counted.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="How many">
+            <Input type="number" min={1} max={20} value={count} onChange={(e) => setCount(e.target.value)} className="w-20" />
+          </Field>
+        </div>
+        <Field label="Why">
+          <Input value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <ErrorText error={give.error} />
+        <div>
+          <Button type="submit" variant="secondary" disabled={!characterId || give.isPending}>
+            Give them
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}

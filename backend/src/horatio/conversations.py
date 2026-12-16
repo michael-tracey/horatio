@@ -26,11 +26,12 @@ storyteller confirmed (horatio.discord_channels.discord_of); one not on the serv
 is invited through the bell (horatio.discord_channels.invite), and let in once
 they've joined.
 
-**Asking.** A troupe's storytellers choose, in its Discord settings, whether players
-can ask (`off`), have one made at once (`open`, the default), or wait for a
+**Asking.** A troupe's storytellers choose, under Settings › Between characters
+(#1473), whether players can ask (`off`), have one made at once (`open`, the default), or wait for a
 storyteller to approve it (`approval`); and the most characters in one conversation
 and the most open conversations a character can be in. They can stop one player
-from asking, with a reason only staff see. Staff can always ask on behalf of any
+from asking, with a reason only staff see, which stops them sending letters too
+(horatio.between_characters). Staff can always ask on behalf of any
 character, whatever the setting.
 
 **Making it.** The delivery worker makes queued conversations, a few each round,
@@ -54,8 +55,10 @@ its history first (horatio.conversation_history) and then deleting its channel
 troupe's idle days is marked to close in a week. Asking for it again reopens it
 (`reopen`), in a new channel that starts with a link to its history.
 
-Settings live in the troupe's Discord connector settings, under `conversations`;
-the conversations themselves in `conversations` and `conversation_members`.
+Who can ask and the limits live on the troupe (`Troupe.conversation_rules`), so they
+hold without Discord; what Horatio keeps of its categories on the servers lives in the
+troupe's Discord connector settings, under `conversations`; the conversations
+themselves in `conversations` and `conversation_members`.
 """
 
 import copy
@@ -70,7 +73,14 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from horatio import audit, discord_channels, discord_servers, npc_archive, quick_npcs
+from horatio import (
+    audit,
+    between_characters,
+    discord_channels,
+    discord_servers,
+    npc_archive,
+    quick_npcs,
+)
 from horatio.connectors import SendError, discord
 from horatio.models import (
     Character,
@@ -153,26 +163,34 @@ def listed(names: Sequence[str]) -> str:
 
 
 def settings_of(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """The troupe's conversation settings, with every part present: who can ask
-    (`mode`), the limits, the players stopped from asking (by user id: the reason,
-    who and when), Horatio's categories by server, and whether staff were told that
-    every server is full."""
+    """What the troupe's Discord connector keeps of its conversations, with every part
+    present: Horatio's categories by server, whether staff were told that every server
+    is full, and how full each was at the daily check. Who can ask and the limits are
+    the troupe's own (`rules_of`)."""
     found = copy.deepcopy(dict(settings.get(KEY) or {}))
-    found.setdefault("mode", OPEN)
-    found.setdefault("most_characters", MOST_CHARACTERS)
-    found.setdefault("most_open", MOST_OPEN)
-    found.setdefault("stopped", {})
     found.setdefault("categories", {})
     found.setdefault("full_told", False)
-    # Days without a message before a conversation closes (#1466).
-    found.setdefault("idle_days", IDLE_DAYS)
     # How full each server was at the daily check, for the staff's list.
     found.setdefault("fullness", {})
     return found
 
 
+def rules_of(troupe: Troupe) -> dict[str, Any]:
+    """Who can ask (`mode`) and the limits, as the troupe sets them under Settings ›
+    Between characters (#1473): kept on the troupe, so they hold without Discord."""
+    found = troupe.conversation_rules or {}
+    return {
+        "mode": found.get("mode", OPEN),
+        "most_characters": found.get("most_characters", MOST_CHARACTERS),
+        "most_open": found.get("most_open", MOST_OPEN),
+        # Days without a message before a conversation closes (#1466).
+        "idle_days": found.get("idle_days", IDLE_DAYS),
+    }
+
+
 def save(row: TroupeConnector, parts: Mapping[str, Any]) -> None:
-    row.settings = {**row.settings, KEY: dict(parts)}
+    kept = {k: v for k, v in parts.items() if k in ("categories", "full_told", "fullness")}
+    row.settings = {**row.settings, KEY: kept}
 
 
 def connector(db: Session, troupe_id: uuid.UUID) -> TroupeConnector | None:
@@ -184,18 +202,24 @@ def connector(db: Session, troupe_id: uuid.UUID) -> TroupeConnector | None:
 
 
 def settings_for(db: Session, troupe_id: uuid.UUID) -> dict[str, Any]:
+    """Every part: the connector's, the troupe's rules, and the players stopped from
+    asking (horatio.between_characters)."""
+    from horatio import between_characters
+
     row = connector(db, troupe_id)
-    return settings_of(row.settings if row is not None else {})
+    troupe = db.get_one(Troupe, troupe_id)
+    return {
+        **settings_of(row.settings if row is not None else {}),
+        **rules_of(troupe),
+        "stopped": between_characters.stopped_of(troupe),
+    }
 
 
 def kept_on_disconnect(settings: Mapping[str, Any]) -> dict[str, Any]:
-    """What disconnecting the troupe's server keeps: who can ask, the limits and the
-    players stopped, but not the categories, which were on that server."""
-    parts = settings_of(settings)
-    parts["categories"] = {}
-    parts["full_told"] = False
-    parts["fullness"] = {}
-    return {KEY: parts} if settings.get(KEY) else {}
+    """What disconnecting the troupe's server keeps of its connector settings: nothing,
+    as the categories were on that server. Who can ask, the limits and the players
+    stopped are the troupe's own, and stay."""
+    return {}
 
 
 def categories(settings: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -214,14 +238,19 @@ def unavailable(db: Session, troupe: Troupe) -> str | None:
     and the troupe not having turned them off."""
     if troupe.archived_at is not None:
         return f"{troupe.name} is archived."
+    if rules_of(troupe)["mode"] == OFF:
+        return f"{troupe.name}'s storytellers have turned conversations off."
+    return no_server(db, troupe)
+
+
+def no_server(db: Session, troupe: Troupe) -> str | None:
+    """Why conversations can't be had in the troupe for want of Discord, or None."""
     row = connector(db, troupe.id)
     settings = row.settings if row is not None else {}
     if not discord.configured():
         return "Discord isn't set up on this server."
     if not settings.get("guild_id"):
         return f"{troupe.name} has no Discord server connected."
-    if settings_of(settings)["mode"] == OFF:
-        return f"{troupe.name}'s storytellers have turned conversations off."
     return None
 
 
@@ -511,8 +540,7 @@ def ask(
     as_staff = asked_as is None
     if as_staff and not running(db, actor, troupe):
         raise forbidden("Only the troupe's staff ask on behalf of characters.")
-    row = connector(db, troupe.id)
-    parts = settings_of(row.settings if row is not None else {})
+    parts = settings_for(db, troupe.id)
     if troupe.archived_at is not None:
         raise conflict(f"{troupe.name} is archived.")
     if not as_staff:
@@ -520,9 +548,7 @@ def ask(
         if parts["mode"] == OFF:
             raise conflict(f"{troupe.name}'s storytellers have turned conversations off.")
         if stopped_reason(parts, actor) is not None:
-            raise forbidden(
-                f"{troupe.name}'s storytellers have turned asking for conversations off for you."
-            )
+            raise forbidden(between_characters.stopped_words(troupe))
         if asked_as.id not in {c.id for c in own_characters(db, actor, troupe)}:
             raise forbidden("Ask as one of your own characters in the troupe.")
         if asked_as.id not in {c.id for c in characters}:
@@ -727,45 +753,7 @@ def refuse(db: Session, actor: User, conversation: Conversation, reason: str) ->
     db.flush()
 
 
-# --- stopping a player ---------------------------------------------------------------------
-
-
-def stop(db: Session, actor: User, troupe: Troupe, player: User, reason: str) -> None:
-    """Stop one player from asking for conversations in the troupe, with a reason only
-    staff see. Others can still include their characters, and conversations they're in
-    are untouched."""
-    row = discord_channels.locked(db, troupe.id)
-    if row is None:
-        row = TroupeConnector(troupe_id=troupe.id, kind="discord", settings={})
-        db.add(row)
-    parts = settings_of(row.settings)
-    parts["stopped"][str(player.id)] = {
-        "reason": reason.strip(),
-        "by": str(actor.id),
-        "at": now().isoformat(),
-    }
-    save(row, parts)
-    audit.record(
-        db,
-        actor,
-        "conversation.requests_stopped",
-        troupe_id=troupe.id,
-        player=player.display_name,
-        reason=reason.strip() or "No reason given.",
-    )
-
-
-def allow(db: Session, actor: User, troupe: Troupe, player: User) -> None:
-    """Let a player stopped from asking ask again."""
-    row = discord_channels.locked(db, troupe.id)
-    parts = settings_of(row.settings if row is not None else {})
-    if row is None or str(player.id) not in parts["stopped"]:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That player isn't stopped from asking.")
-    del parts["stopped"][str(player.id)]
-    save(row, parts)
-    audit.record(
-        db, actor, "conversation.requests_allowed", troupe_id=troupe.id, player=player.display_name
-    )
+# --- the settings ------------------------------------------------------------------------
 
 
 def change_settings(
@@ -782,21 +770,22 @@ def change_settings(
     approval still wait."""
     if mode not in MODES:
         raise unprocessable("Choose off, open or needs approval.")
-    row = discord_channels.locked(db, troupe.id)
-    if row is None:
-        row = TroupeConnector(troupe_id=troupe.id, kind="discord", settings={})
-        db.add(row)
-    parts = settings_of(row.settings)
-    changed = (
-        parts["mode"],
-        parts["most_characters"],
-        parts["most_open"],
-        parts["idle_days"],
-    ) != (mode, most_characters, most_open, idle_days)
-    parts.update(
-        mode=mode, most_characters=most_characters, most_open=most_open, idle_days=idle_days
-    )
-    save(row, parts)
+    was = rules_of(troupe)
+    wanted = {
+        "mode": mode,
+        "most_characters": most_characters,
+        "most_open": most_open,
+        "idle_days": idle_days,
+    }
+    changed = was != wanted
+    defaults = {
+        "mode": OPEN,
+        "most_characters": MOST_CHARACTERS,
+        "most_open": MOST_OPEN,
+        "idle_days": IDLE_DAYS,
+    }
+    # Only what differs from the default is kept, as the settings export reads it.
+    troupe.conversation_rules = {k: v for k, v in wanted.items() if v != defaults[k]}
     if changed:
         audit.record(
             db,

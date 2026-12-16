@@ -11,7 +11,9 @@ It holds the character's identity, its sheet trait by trait with its free dots,
 creation picks and merit choices (so nothing is guessed again by fitting), the XP
 history line by line with what was paid for each trait, its backstory, and its
 picture. Equipment, Retainers (with Alternate Identities) and titles and status are
-optional sections, chosen at export. Downtime history is not in this version.
+optional sections, chosen at export. Its letters (#1473), sent and received, with the
+characters' names, are always in it, and never imported. Downtime history is not in
+this version.
 
 What is never in it: staff notes of any kind (an item's, an approval's, a
 diablerie's victim), the backstory's feedback thread, other characters' data (a
@@ -317,6 +319,19 @@ class BackupStatus(Strict):
     story: Text = ""
 
 
+class BackupLetter(Strict):
+    """A letter it sent or received (#1473), with the characters' names. Shown, never
+    imported."""
+
+    sent: bool
+    sender: Name
+    recipients: list[Name] = Field(default=[], max_length=50)
+    subject: Name = ""
+    body: Annotated[str, Field(max_length=20_000)] = ""
+    sent_at: datetime | None = None
+    delivered_at: datetime | None = None
+
+
 class CharacterDocument(Strict):
     """A character, as Export writes it and Import reads it."""
 
@@ -342,6 +357,7 @@ class CharacterDocument(Strict):
     identities: list[BackupAlternateIdentity] = Field(default=[], max_length=50)
     titles: list[BackupTitle] = Field(default=[], max_length=100)
     status: list[BackupStatus] = Field(default=[], max_length=500)
+    letters: list[BackupLetter] = Field(default=[], max_length=20_000)
 
     @model_validator(mode="after")
     def corrections_come_after(self) -> "CharacterDocument":
@@ -617,6 +633,46 @@ def status_of(db: Session, character: Character) -> list[BackupStatus]:
     ]
 
 
+def letters_of(
+    db: Session, character: Character, troupe_ids: Iterable[uuid.UUID] | None
+) -> list[BackupLetter]:
+    """The letters it sent (not drafts) and those delivered to it, oldest first: of
+    every troupe, or with `troupe_ids` only of those (a troupe's staff export only
+    their own troupe's letters)."""
+    from horatio.models import Letter, LetterRecipient
+
+    received = select(LetterRecipient.letter_id).where(
+        LetterRecipient.character_id == character.id, LetterRecipient.delivered_at.is_not(None)
+    )
+    query = select(Letter).where(
+        Letter.state != "draft",
+        (Letter.sender_id == character.id) | Letter.id.in_(received),
+    )
+    if troupe_ids is not None:
+        query = query.where(Letter.troupe_id.in_(list(troupe_ids)))
+    found = list(db.scalars(query.order_by(Letter.sent_at, Letter.id)))
+    names: dict[uuid.UUID, list[str]] = {}
+    if found:
+        for letter_id, name in db.execute(
+            select(LetterRecipient.letter_id, LetterRecipient.character_name)
+            .where(LetterRecipient.letter_id.in_([lt.id for lt in found]))
+            .order_by(LetterRecipient.character_name)
+        ):
+            names.setdefault(letter_id, []).append(name)
+    return [
+        BackupLetter(
+            sent=lt.sender_id == character.id,
+            sender=lt.sender_name,
+            recipients=names.get(lt.id, []),
+            subject=lt.subject,
+            body=lt.body,
+            sent_at=lt.sent_at,
+            delivered_at=lt.delivered_at,
+        )
+        for lt in found
+    ]
+
+
 def export(
     db: Session,
     character: Character,
@@ -625,9 +681,11 @@ def export(
     root: Path | None = None,
     picture_file: str | None = None,
     player: BackupPlayer | None = None,
+    letter_troupes: Iterable[uuid.UUID] | None = None,
 ) -> CharacterDocument:
     """The character as a document, with the optional `sections` chosen. Its picture is
-    in it, or with `picture_file`, named as that file beside it."""
+    in it, or with `picture_file`, named as that file beside it. Its letters are in it,
+    those of `letter_troupes` only where given."""
     chosen: list[Section] = [s for s in SECTIONS if s in set(sections)]
     troupe_id = character.owner_troupe_id or character.home_troupe_id
     troupe = db.get(Troupe, troupe_id) if troupe_id else None
@@ -666,6 +724,7 @@ def export(
         identities=identities_of(db, character) if "retainers" in chosen else [],
         titles=titles_of(db, character) if "titles" in chosen else [],
         status=status_of(db, character) if "titles" in chosen else [],
+        letters=letters_of(db, character, letter_troupes),
     )
 
 
