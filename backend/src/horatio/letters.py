@@ -73,7 +73,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import false, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, between_characters, conversations, identities, troupe_zones
+from horatio import (
+    audit,
+    between_characters,
+    conversations,
+    identities,
+    retainers,
+    troupe_zones,
+)
 from horatio.models import (
     Character,
     DowntimeCycle,
@@ -81,7 +88,6 @@ from horatio.models import (
     LetterGrant,
     LetterRecipient,
     NpcAssignment,
-    Retainer,
     Troupe,
     User,
 )
@@ -392,15 +398,24 @@ def aliases_of(db: Session, character: Character) -> list[str]:
     return list(seen.values())
 
 
-def couriers_of(db: Session, character: Character) -> list[Retainer]:
-    """The character's Retainers who can carry a letter: those not lost."""
-    return list(
-        db.scalars(
-            select(Retainer)
-            .where(Retainer.character_id == character.id, Retainer.lost.is_(None))
-            .order_by(Retainer.position, Retainer.name, Retainer.id)
-        )
-    )
+@dataclass(frozen=True)
+class Courier:
+    """One of a character's Retainers who can carry a letter: by its name, with its
+    row where one is kept (one bought on the sheet may have none yet)."""
+
+    name: str
+    retainer_id: uuid.UUID | None
+
+
+def couriers_of(db: Session, character: Character) -> list[Courier]:
+    """The character's named Retainers who are not lost, in the sheet's order."""
+    seen: dict[str, Courier] = {}
+    for found in retainers.read(db, character):
+        name = (found.row.name if found.row else found.name).strip()
+        if not name or (found.row is not None and found.row.lost):
+            continue
+        seen.setdefault(name.casefold(), Courier(name, found.row.id if found.row else None))
+    return list(seen.values())
 
 
 @dataclass(frozen=True)
@@ -412,7 +427,7 @@ class Touches:
     alias: str | None = None
     sealed: bool = False
     seal_description: str = ""
-    courier_id: uuid.UUID | None = None
+    courier: str | None = None
 
 
 def touches_of(letter: Letter) -> Touches:
@@ -422,7 +437,7 @@ def touches_of(letter: Letter) -> Touches:
         alias=letter.alias,
         sealed=letter.sealed,
         seal_description=letter.seal_description or "",
-        courier_id=letter.courier_id,
+        courier=letter.courier_name,
     )
 
 
@@ -460,10 +475,14 @@ def apply_touches(
     if len(description) > SEAL_LIMIT:
         raise unprocessable(f"A seal is described in at most {SEAL_LIMIT} characters.")
     courier = None
-    if touches.courier_id is not None:
+    wanted_courier = (touches.courier or "").strip()
+    if wanted_courier:
         if not found.couriers:
             raise unprocessable(f"{troupe.name} doesn't send letters by courier.")
-        courier = next((r for r in couriers_of(db, sender) if r.id == touches.courier_id), None)
+        courier = next(
+            (c for c in couriers_of(db, sender) if c.name.casefold() == wanted_courier.casefold()),
+            None,
+        )
         if courier is None:
             raise unprocessable(f"That isn't one of {sender.name}'s Retainers who can carry it.")
     letter.language = language
@@ -471,7 +490,7 @@ def apply_touches(
     letter.alias = alias
     letter.sealed = touches.sealed
     letter.seal_description = description if touches.sealed and description else None
-    letter.courier_id = courier.id if courier else None
+    letter.courier_id = courier.retainer_id if courier else None
     letter.courier_name = courier.name if courier else None
 
 

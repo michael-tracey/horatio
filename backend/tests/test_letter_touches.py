@@ -33,11 +33,9 @@ def alias(post: Post, character: str, name: str) -> None:
     put(post.troupe, character, "backgrounds", "Alternate Identity", 2, name)
 
 
-def retainer(post: Post, character: str, name: str, lost: str | None = None) -> str:
-    row = Retainer(character_id=uuid.UUID(character), name=name, dots=1, lost=lost)
-    post.session.add(row)
+def retainer(post: Post, character: str, name: str, lost: str | None = None) -> None:
+    post.session.add(Retainer(character_id=uuid.UUID(character), name=name, dots=1, lost=lost))
     post.session.flush()
-    return str(row.id)
 
 
 def read(post: Post, letter: dict[str, Any], person: Person) -> dict[str, Any]:
@@ -74,14 +72,14 @@ def test_each_touch_is_off_until_the_storytellers_turn_it_on(post: Post) -> None
 
     post.turn_on(languages=True, aliases=True, seals=True, couriers=True)
     alias(post, post.agnes, "Lady Ashcombe")
-    maria = retainer(post, post.agnes, "Maria")
+    retainer(post, post.agnes, "Maria")
     retainer(post, post.agnes, "Tobias", lost="killed")
 
     [troupe] = post.mine()["troupes"]
     assert troupe["languages"] == ["Arabic"]
     assert troupe["aliases"] == ["Lady Ashcombe"]
     assert troupe["seals"] is True
-    assert troupe["couriers"] == [{"id": maria, "name": "Maria"}]
+    assert troupe["couriers"] == ["Maria"]
     assert (
         "storyteller set the troupe's letters to open, with no limit, delivered at once, to at"
         " most 8 characters each. In-world touches: in a language, under an alias or unsigned,"
@@ -219,14 +217,13 @@ def test_an_unsigned_letter_can_t_be_answered(post: Post) -> None:
 
 def test_a_sealed_letter_by_courier_and_staff_breaking_its_seal(post: Post) -> None:
     post.turn_on(seals=True, couriers=True, delivery="by_hand")
-    maria = retainer(post, post.agnes, "Maria")
-    lost = retainer(post, post.agnes, "Tobias", lost="released")
-    assert post.write(courier_id=lost).status_code == 422
+    retainer(post, post.agnes, "Maria")
+    retainer(post, post.agnes, "Tobias", lost="released")
+    assert post.write(courier="Tobias").status_code == 422
     letter = post.wrote(
-        sealed=True, seal_description="the Ventrue crest in black wax", courier_id=maria
+        sealed=True, seal_description="the Ventrue crest in black wax", courier="maria"
     )
     assert (letter["sealed"], letter["courier_name"]) == (True, "Maria")
-    assert letter["courier_id"] == maria
 
     staff = read(post, letter, post.troupe.storyteller)
     assert staff["can_break_seal"] and staff["can_waylay"]
@@ -241,7 +238,7 @@ def test_a_sealed_letter_by_courier_and_staff_breaking_its_seal(post: Post) -> N
         "the Ventrue crest in black wax",
         "Maria",
     )
-    assert (seen["seal_broken"], seen["seal_note"], seen["courier_id"]) == (True, None, None)
+    assert (seen["seal_broken"], seen["seal_note"]) == (True, None)
     # Its sender isn't told; staff read who opened it.
     assert read(post, letter, post.troupe.player)["seal_broken"] is False
     assert read(post, letter, post.troupe.storyteller)["seal_note"] == (
@@ -252,10 +249,10 @@ def test_a_sealed_letter_by_courier_and_staff_breaking_its_seal(post: Post) -> N
 
 def test_a_waylaid_courier_loses_the_letter_and_it_isn_t_given_back(post: Post) -> None:
     post.turn_on(couriers=True, delivery="by_hand", allowance="cycle", allowance_count=2)
-    maria = retainer(post, post.agnes, "Maria")
+    retainer(post, post.agnes, "Maria")
     plain = post.wrote(subject="No courier")
     assert post.act(plain, "waylay", fate="lost").status_code == 409
-    letter = post.wrote(courier_id=maria)
+    letter = post.wrote(courier="Maria")
 
     waylaid = post.act(letter, "waylay", fate="lost")
 
@@ -276,8 +273,8 @@ def test_a_waylaid_courier_loses_the_letter_and_it_isn_t_given_back(post: Post) 
 
 def test_a_late_courier_waits_for_its_time_whatever_the_delivery(post: Post) -> None:
     post.turn_on(couriers=True, delivery="by_hand")
-    maria = retainer(post, post.agnes, "Maria")
-    letter = post.wrote(courier_id=maria)
+    retainer(post, post.agnes, "Maria")
+    letter = post.wrote(courier="Maria")
     until = datetime.now(UTC) + timedelta(hours=3)
 
     late = post.act(
@@ -299,8 +296,8 @@ def test_a_late_courier_waits_for_its_time_whatever_the_delivery(post: Post) -> 
 
 def test_late_with_the_next_batch_needs_a_troupe_that_batches(post: Post) -> None:
     post.turn_on(couriers=True, delivery="delay")
-    maria = retainer(post, post.agnes, "Maria")
-    letter = post.wrote(courier_id=maria)
+    retainer(post, post.agnes, "Maria")
+    letter = post.wrote(courier="Maria")
 
     refused = post.act(letter, "waylay", fate="late")
 

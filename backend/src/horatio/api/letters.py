@@ -100,9 +100,8 @@ class LetterOut(LetterSummaryOut):
     # for staff alone.
     seal_broken: bool
     seal_note: str | None
-    # For its sender's side and staff: the Retainer, and what the sender was told of a
-    # waylaid courier; for staff, until when a late one waits.
-    courier_id: uuid.UUID | None
+    # For its sender's side and staff: what the sender was told of a waylaid courier;
+    # for staff, until when a late one waits.
     waylaid_message: str | None
     late_until: datetime | None
     reply_to: LetterReplyToOut | None
@@ -118,11 +117,6 @@ class LetterOut(LetterSummaryOut):
     can_deliver: bool
     can_break_seal: bool
     can_waylay: bool
-
-
-class LetterCourierOut(BaseModel):
-    id: uuid.UUID
-    name: str
 
 
 class LetterTroupeOut(BaseModel):
@@ -145,7 +139,7 @@ class LetterTroupeOut(BaseModel):
     languages: list[str] | None
     aliases: list[str] | None
     seals: bool
-    couriers: list[LetterCourierOut] | None
+    couriers: list[str] | None
 
 
 class CharacterLettersOut(BaseModel):
@@ -168,7 +162,8 @@ class LetterIn(BaseModel):
     alias: str | None = Field(default=None, max_length=200)
     sealed: bool = False
     seal_description: str = Field(default="", max_length=letters.SEAL_LIMIT + 100)
-    courier_id: uuid.UUID | None = None
+    # One of the character's Retainers, by name.
+    courier: str | None = Field(default=None, max_length=200)
 
     def touches(self) -> letters.Touches:
         return letters.Touches(
@@ -177,7 +172,7 @@ class LetterIn(BaseModel):
             alias=self.alias,
             sealed=self.sealed,
             seal_description=self.seal_description,
-            courier_id=self.courier_id,
+            courier=self.courier,
         )
 
 
@@ -370,7 +365,6 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "body": letter.body if readable else "",
             "seal_broken": letter.seal_broken_at is not None and (staff or bool(mine)),
             "seal_note": letter.seal_note if staff else None,
-            "courier_id": letter.courier_id if sender_side or staff else None,
             "waylaid_message": letter.waylaid_message if sender_side or staff else None,
             "late_until": letter.late_until if staff else None,
             "reply_to": LetterReplyToOut(
@@ -428,9 +422,7 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
         languages=letters.languages_of(db, character) if writes and found.languages else None,
         aliases=letters.aliases_of(db, character) if writes and found.aliases else None,
         seals=writes and found.seals,
-        couriers=[
-            LetterCourierOut(id=r.id, name=r.name) for r in letters.couriers_of(db, character)
-        ]
+        couriers=[c.name for c in letters.couriers_of(db, character)]
         if writes and found.couriers
         else None,
     )
