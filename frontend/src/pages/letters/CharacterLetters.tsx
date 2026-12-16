@@ -18,12 +18,13 @@ export function useCharacterLetters(characterId: string) {
 
 /**
  * Whether a character's page shows its Letters tab (#1473): one of its troupes uses letters
- * and the viewer writes as it there (or on its behalf), or it has any letter.
+ * and the viewer writes as it there (or on its behalf), or it has any letter. A troupe with
+ * letters off shows none, even to its staff, as conversations do.
  */
 export function showsLetters(data: ReturnType<typeof useCharacterLetters>["data"]): boolean {
   if (!data) return false;
   const any = data.received.length + data.sent.length + data.waiting.length + data.drafts.length > 0;
-  return any || data.troupes.some((t) => t.on_behalf || (t.as_player && !t.unavailable));
+  return any || data.troupes.some((t) => !t.unavailable && (t.as_player || t.on_behalf));
 }
 
 /** One letter in a list: its subject, who it is from or to, when, and where it stands. */
