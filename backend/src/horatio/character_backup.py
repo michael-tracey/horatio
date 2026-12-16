@@ -57,7 +57,7 @@ from typing import Annotated, Any, Literal, cast
 from fastapi import HTTPException
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
@@ -330,6 +330,11 @@ class BackupLetter(Strict):
     body: Annotated[str, Field(max_length=20_000)] = ""
     sent_at: datetime | None = None
     delivered_at: datetime | None = None
+    # #1474: the language it is in, and for one received that the character can't
+    # read, no subject or body; the alias a sent one went under.
+    language: Name | None = None
+    unreadable: bool = False
+    signed_as: Name | None = None
 
 
 class CharacterDocument(Strict):
@@ -638,7 +643,11 @@ def letters_of(
 ) -> list[BackupLetter]:
     """The letters it sent (not drafts) and those delivered to it, oldest first: of
     every troupe, or with `troupe_ids` only of those (a troupe's staff export only
-    their own troupe's letters)."""
+    their own troupe's letters). Each as the character itself reads it (#1474): one
+    received under an alias or unsigned names the alias or "Unsigned", never who sent
+    it; one in a language it doesn't know has no subject or words; and a recipient
+    written to as an alias is the alias."""
+    from horatio import letters
     from horatio.models import Letter, LetterRecipient
 
     received = select(LetterRecipient.letter_id).where(
@@ -654,23 +663,33 @@ def letters_of(
     names: dict[uuid.UUID, list[str]] = {}
     if found:
         for letter_id, name in db.execute(
-            select(LetterRecipient.letter_id, LetterRecipient.character_name)
+            select(
+                LetterRecipient.letter_id,
+                func.coalesce(LetterRecipient.shown_as, LetterRecipient.character_name),
+            )
             .where(LetterRecipient.letter_id.in_([lt.id for lt in found]))
-            .order_by(LetterRecipient.character_name)
+            .order_by(func.coalesce(LetterRecipient.shown_as, LetterRecipient.character_name))
         ):
             names.setdefault(letter_id, []).append(name)
-    return [
-        BackupLetter(
-            sent=lt.sender_id == character.id,
-            sender=lt.sender_name,
+    known = {n.casefold() for n in letters.languages_of(db, character)}
+
+    def one(lt: Letter) -> BackupLetter:
+        sent = lt.sender_id == character.id
+        readable = sent or lt.language is None or lt.language.casefold() in known
+        return BackupLetter(
+            sent=sent,
+            sender=lt.sender_name if sent else letters.shown_sender(lt),
             recipients=names.get(lt.id, []),
-            subject=lt.subject,
-            body=lt.body,
+            subject=lt.subject if readable else "",
+            body=lt.body if readable else "",
             sent_at=lt.sent_at,
             delivered_at=lt.delivered_at,
+            language=lt.language,
+            unreadable=not readable,
+            signed_as=lt.alias if sent and lt.signature == letters.ALIAS else None,
         )
-        for lt in found
-    ]
+
+    return [one(lt) for lt in found]
 
 
 def export(
