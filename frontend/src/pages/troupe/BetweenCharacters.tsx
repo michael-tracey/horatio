@@ -1,0 +1,264 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { api, unwrap } from "../../api/client";
+import type { BetweenCharactersOut, LetterSettingsOut } from "../../api/types";
+import { RadioList } from "../../components/RadioList";
+import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
+import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
+import { useDates } from "../../dates";
+import { useAction } from "../../hooks";
+import { allowanceWords, deliveryWords, LETTER_MODES } from "../letters/letters";
+import { SETTINGS } from "./settingsIndex";
+
+export function useBetweenCharacters(troupeId: string) {
+  return useQuery({
+    queryKey: ["between-characters", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/between-characters", { params: { path: { troupe_id: troupeId } } })),
+  });
+}
+
+/**
+ * Settings › Between characters (#1473): every way the troupe's characters reach each other,
+ * each turned on apart. Private conversations on Discord (#1465), moved here from Connectors ›
+ * Discord, which need a connected server and say so; letters in Horatio; and the one list of
+ * players stopped from both, with a reason only staff see. Its storytellers change them; its
+ * other running staff read them.
+ */
+export function BetweenCharacters({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+  const found = useBetweenCharacters(troupeId);
+  if (found.isPending) return <Loading />;
+  if (found.error) return <ErrorText error={found.error} />;
+  const edit = canEdit && found.data.can_decide;
+  return (
+    <>
+      <ConversationsCard troupeId={troupeId} data={found.data} canEdit={edit} />
+      <LettersCard troupeId={troupeId} data={found.data} canEdit={edit} />
+      <StoppedCard troupeId={troupeId} data={found.data} canEdit={edit} />
+    </>
+  );
+}
+
+type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days">;
+
+const CONVERSATION_MODES = [
+  { value: "open", label: "Yes, made at once" },
+  { value: "approval", label: "Yes, once a storyteller approves" },
+  { value: "off", label: "No", hint: "The option is hidden. Conversations already made stay as they are." },
+] as const;
+
+function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
+  const c = data.conversations;
+  const saved = { mode: c.mode, most_characters: String(c.most_characters), most_open: String(c.most_open), idle_days: String(c.idle_days) };
+  const form = useSettingForm(saved, (v: typeof saved) =>
+    unwrap(
+      api.PUT("/api/troupes/{troupe_id}/conversations/settings", {
+        params: { path: { troupe_id: troupeId } },
+        body: { mode: v.mode, most_characters: Number(v.most_characters), most_open: Number(v.most_open), idle_days: Number(v.idle_days) } satisfies ConversationRules,
+      }),
+    ),
+  );
+  const needs = c.needs && (
+    <Notice>
+      {c.needs} Conversations need a connected Discord server:{" "}
+      <Link to={`/troupes/${troupeId}/connectors`} className="underline hover:text-parchment">
+        Connectors › Discord
+      </Link>
+      .
+    </Notice>
+  );
+  const link = (
+    <Link to={`/troupes/${troupeId}/conversations`} className="text-sm underline hover:text-parchment">
+      The troupe's conversations
+    </Link>
+  );
+  if (!canEdit)
+    return (
+      <SettingCard setting={SETTINGS.conversations} state={c.mode === "off" ? "Off" : "On"} actions={link} readOnly>
+        <p className="text-sm">
+          <span className="text-mist">Players can ask:</span> {CONVERSATION_MODES.find((m) => m.value === c.mode)?.label}. At most {c.most_characters} characters in one, {c.most_open} open for one character;
+          one closes after {c.idle_days} days without a message.
+        </p>
+        {needs}
+      </SettingCard>
+    );
+  const v = form.value;
+  return (
+    <SettingCard setting={SETTINGS.conversations} state={c.mode === "off" ? "Off" : "On"} actions={link}>
+      <SettingForm form={form}>
+        {needs}
+        <RadioList label="Players can ask for conversations" value={v.mode} onChange={(mode) => form.set({ mode })} options={[...CONVERSATION_MODES]} />
+        <div className="flex flex-wrap gap-3">
+          <Field label="Most characters in one">
+            <Input type="number" min={2} max={50} value={v.most_characters} onChange={(e) => form.set({ most_characters: e.target.value })} className="w-24" />
+          </Field>
+          <Field label="Most open for one character">
+            <Input type="number" min={1} max={200} value={v.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
+          </Field>
+          <Field label="Days without a message before one closes" hint="Horatio warns in the channel a week before, and keeps its history.">
+            <Input type="number" min={7} max={365} value={v.idle_days} onChange={(e) => form.set({ idle_days: e.target.value })} className="w-24" />
+          </Field>
+        </div>
+        {c.closing_waits && <Notice>{c.closing_waits}</Notice>}
+      </SettingForm>
+    </SettingCard>
+  );
+}
+
+type LetterFields = { [K in keyof LetterSettingsOut]: LetterSettingsOut[K] extends number ? string : LetterSettingsOut[K] };
+
+function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
+  const l = data.letters;
+  const saved: LetterFields = {
+    ...l,
+    most_recipients: String(l.most_recipients),
+    allowance_count: String(l.allowance_count),
+    delay_hours: String(l.delay_hours),
+    days_before: String(l.days_before),
+  };
+  const form = useSettingForm(saved, (v: LetterFields) =>
+    unwrap(
+      api.PUT("/api/troupes/{troupe_id}/letters/settings", {
+        params: { path: { troupe_id: troupeId } },
+        body: {
+          ...v,
+          most_recipients: Number(v.most_recipients),
+          allowance_count: Number(v.allowance_count),
+          delay_hours: Number(v.delay_hours),
+          days_before: Number(v.days_before),
+        },
+      }),
+    ),
+  );
+  const link = (
+    <Link to={`/troupes/${troupeId}/letters`} className="text-sm underline hover:text-parchment">
+      The troupe's letters
+    </Link>
+  );
+  if (!canEdit)
+    return (
+      <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
+        <p className="text-sm">
+          <span className="text-mist">Characters write letters:</span> {LETTER_MODES.find((m) => m.value === l.mode)?.label}. {allowanceWords(l)}; delivered {deliveryWords(l)}; at most{" "}
+          {l.most_recipients} recipients for one letter.
+        </p>
+      </SettingCard>
+    );
+  const v = form.value;
+  const number = (key: "allowance_count" | "delay_hours" | "days_before", label: string, min: number, max: number) => (
+    <Field label={label}>
+      <Input type="number" min={min} max={max} value={v[key]} onChange={(e) => form.set({ [key]: e.target.value })} className="w-24" />
+    </Field>
+  );
+  return (
+    <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link}>
+      <SettingForm form={form}>
+        <RadioList label="Characters write letters" value={v.mode} onChange={(mode) => form.set({ mode })} options={[...LETTER_MODES]} />
+        <Field label="Most recipients for one letter">
+          <Input type="number" min={1} max={50} value={v.most_recipients} onChange={(e) => form.set({ most_recipients: e.target.value })} className="w-24" />
+        </Field>
+        <RadioList
+          label="How many each character sends"
+          hint="Each letter sent counts once, whatever its recipients. A letter refused, stopped or returned undelivered gives its letter back, and staff can give extra letters."
+          value={v.allowance}
+          onChange={(allowance) => form.set({ allowance })}
+          options={[
+            { value: "none", label: "No limit" },
+            { value: "cycle", label: "So many each downtime cycle", hint: "Renewed as a cycle opens. A troupe that has never opened one counts from when letters were turned on." },
+            { value: "week", label: "So many each week", hint: "Renewed at midnight on Monday, in the troupe's time zone." },
+          ]}
+        />
+        {v.allowance !== "none" && number("allowance_count", v.allowance === "cycle" ? "Letters each cycle" : "Letters each week", 1, 100)}
+        <RadioList
+          label="When they arrive"
+          value={v.delivery}
+          onChange={(delivery) => form.set({ delivery })}
+          options={[
+            { value: "at_once", label: "At once" },
+            { value: "delay", label: "After a delay" },
+            {
+              value: "before_due",
+              label: "Before downtimes are due",
+              hint: "All together, so characters can act on them in their downtimes. If a cycle opens later than that, they go as it opens; letters sent after go with the next cycle's.",
+            },
+            { value: "by_hand", label: "By hand", hint: "Held until a storyteller presses Deliver under Game night › Letters." },
+          ]}
+        />
+        {v.delivery === "delay" && number("delay_hours", "Hours after sending (1 to 168)", 1, 168)}
+        {v.delivery === "before_due" && number("days_before", "Days before the cycle is due (0 to 14)", 0, 14)}
+      </SettingForm>
+    </SettingCard>
+  );
+}
+
+/** The players stopped from asking for conversations and sending letters, and stopping one. */
+function StoppedCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
+  const dates = useDates();
+  const [player, setPlayer] = useState("");
+  const [reason, setReason] = useState("");
+  const path = (userId: string) => ({ params: { path: { troupe_id: troupeId, user_id: userId } } });
+  const stop = useAction(() => unwrap(api.PUT("/api/troupes/{troupe_id}/between-characters/stopped/{user_id}", { ...path(player), body: { reason } })));
+  const allow = useAction((userId: string) => unwrap(api.DELETE("/api/troupes/{troupe_id}/between-characters/stopped/{user_id}", path(userId))));
+  const stopped = new Set(data.stopped.map((s) => s.user_id));
+  const free = data.players.filter((p) => !stopped.has(p.id));
+  return (
+    <SettingCard setting={SETTINGS.contactStopped} readOnly={!canEdit}>
+      {data.stopped.length === 0 ? (
+        <Empty>Nobody is stopped.</Empty>
+      ) : (
+        <ul aria-label="Players stopped" className="flex flex-col divide-y divide-ash text-sm">
+          {data.stopped.map((s) => (
+            <li key={s.user_id} className="flex flex-col gap-1 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+              <span className="text-parchment">{s.name}</span>
+              <span className="min-w-0 text-mist sm:flex-1">
+                {s.reason || "No reason given."} ({s.by}, {dates.date(s.at)})
+              </span>
+              {canEdit && (
+                <Button type="button" variant="ghost" className="min-h-8 px-2 text-xs" aria-label={`Let ${s.name} ask and write again`} onClick={() => allow.mutate(s.user_id)} disabled={allow.isPending}>
+                  Let them again
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorText error={allow.error} />
+      {canEdit && free.length > 0 && (
+        <form
+          aria-label="Stop a player"
+          className="mt-3 flex flex-col gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (player)
+              stop.mutate(undefined, {
+                onSuccess: () => {
+                  setPlayer("");
+                  setReason("");
+                },
+              });
+          }}
+        >
+          <Field label="Player">
+            <Select value={player} onChange={(e) => setPlayer(e.target.value)}>
+              <option value="">Choose a player</option>
+              {free.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} (@{p.handle})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Why" hint="Only staff see it.">
+            <Textarea value={reason} rows={2} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <ErrorText error={stop.error} />
+          <div>
+            <Button type="submit" variant="secondary" disabled={!player || stop.isPending}>
+              Stop them
+            </Button>
+          </div>
+        </form>
+      )}
+    </SettingCard>
+  );
+}

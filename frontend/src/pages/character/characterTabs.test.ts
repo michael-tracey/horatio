@@ -12,6 +12,7 @@ const none: TabsFor = {
   shared: false,
   backstory: false,
   conversations: false,
+  letters: false,
   due: 0,
   newResults: 0,
 };

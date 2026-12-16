@@ -4776,6 +4776,73 @@
         "title": "BackupItemOut",
         "type": "object"
       },
+      "BackupLetter": {
+        "additionalProperties": false,
+        "description": "A letter it sent or received (#1473), with the characters' names. Shown, never\nimported.",
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Body",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "recipients": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Recipients",
+            "type": "array"
+          },
+          "sender": {
+            "maxLength": 200,
+            "title": "Sender",
+            "type": "string"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sent",
+          "sender"
+        ],
+        "title": "BackupLetter",
+        "type": "object"
+      },
       "BackupOut": {
         "properties": {
           "made_at": {
@@ -5885,6 +5952,106 @@
           "excepted"
         ],
         "title": "BannedHolderOut",
+        "type": "object"
+      },
+      "BetweenCharactersOut": {
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "conversations": {
+            "$ref": "#/components/schemas/BetweenConversationsOut"
+          },
+          "letters": {
+            "$ref": "#/components/schemas/LetterSettingsOut"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationPlayerOut"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "stopped": {
+            "items": {
+              "$ref": "#/components/schemas/StoppedOut"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "can_decide",
+          "conversations",
+          "letters",
+          "stopped",
+          "players"
+        ],
+        "title": "BetweenCharactersOut",
+        "type": "object"
+      },
+      "BetweenConversationsOut": {
+        "properties": {
+          "closing_waits": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Waits"
+          },
+          "idle_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 7.0,
+            "title": "Idle Days",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_characters": {
+            "maximum": 50.0,
+            "minimum": 2.0,
+            "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_open": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Most Open",
+            "type": "integer"
+          },
+          "needs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs"
+          }
+        },
+        "required": [
+          "mode",
+          "most_characters",
+          "most_open",
+          "needs",
+          "closing_waits"
+        ],
+        "title": "BetweenConversationsOut",
         "type": "object"
       },
       "BlockChoicesOut": {
@@ -13870,6 +14037,15 @@
             "title": "Identities",
             "type": "array"
           },
+          "letters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BackupLetter"
+            },
+            "maxItems": 20000,
+            "title": "Letters",
+            "type": "array"
+          },
           "picture": {
             "anyOf": [
               {
@@ -14375,6 +14551,59 @@
           "left_out"
         ],
         "title": "CharacterImportOut",
+        "type": "object"
+      },
+      "CharacterLettersOut": {
+        "properties": {
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "received": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Received",
+            "type": "array"
+          },
+          "sent": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Sent",
+            "type": "array"
+          },
+          "troupes": {
+            "items": {
+              "$ref": "#/components/schemas/LetterTroupeOut"
+            },
+            "title": "Troupes",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "troupes",
+          "received",
+          "sent",
+          "waiting",
+          "drafts",
+          "unread"
+        ],
+        "title": "CharacterLettersOut",
         "type": "object"
       },
       "CharacterListOut": {
@@ -18691,46 +18920,6 @@
         "title": "ConversationStopIn",
         "type": "object"
       },
-      "ConversationStoppedOut": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "by": {
-            "title": "By",
-            "type": "string"
-          },
-          "handle": {
-            "title": "Handle",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "user_id",
-          "name",
-          "handle",
-          "reason",
-          "by",
-          "at"
-        ],
-        "title": "ConversationStoppedOut",
-        "type": "object"
-      },
       "ConversationTroupeOut": {
         "properties": {
           "as_player": {
@@ -21073,6 +21262,19 @@
           "delivered"
         ],
         "title": "Delivered",
+        "type": "object"
+      },
+      "DeliveredOut": {
+        "properties": {
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delivered"
+        ],
+        "title": "DeliveredOut",
         "type": "object"
       },
       "DeliveryOut": {
@@ -36214,6 +36416,824 @@
         "title": "LedTroupe",
         "type": "object"
       },
+      "LetterCharacterOut": {
+        "properties": {
+          "allowance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "allowance"
+        ],
+        "title": "LetterCharacterOut",
+        "type": "object"
+      },
+      "LetterGrantIn": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "count": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "count"
+        ],
+        "title": "LetterGrantIn",
+        "type": "object"
+      },
+      "LetterGrantOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "character_id",
+          "character_name",
+          "count",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "LetterGrantOut",
+        "type": "object"
+      },
+      "LetterIn": {
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 21000,
+            "title": "Body",
+            "type": "string"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 220,
+            "title": "Subject",
+            "type": "string"
+          },
+          "to": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "To",
+            "type": "array"
+          }
+        },
+        "title": "LetterIn",
+        "type": "object"
+      },
+      "LetterNew": {
+        "properties": {
+          "body": {
+            "default": "",
+            "maxLength": 21000,
+            "title": "Body",
+            "type": "string"
+          },
+          "reply_to_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To Id"
+          },
+          "send": {
+            "default": false,
+            "title": "Send",
+            "type": "boolean"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 220,
+            "title": "Subject",
+            "type": "string"
+          },
+          "to": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "To",
+            "type": "array"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "troupe_id"
+        ],
+        "title": "LetterNew",
+        "type": "object"
+      },
+      "LetterNote": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "LetterNote",
+        "type": "object"
+      },
+      "LetterOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "can_deliver": {
+            "title": "Can Deliver",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_hold": {
+            "title": "Can Hold",
+            "type": "boolean"
+          },
+          "can_release": {
+            "title": "Can Release",
+            "type": "boolean"
+          },
+          "can_stop": {
+            "title": "Can Stop",
+            "type": "boolean"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "on_behalf": {
+            "title": "On Behalf",
+            "type": "boolean"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/LetterRecipientOut"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "reply_as": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationChoiceOut"
+            },
+            "title": "Reply As",
+            "type": "array"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LetterReplyToOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Id"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "waiting",
+              "refused",
+              "queued",
+              "delivered",
+              "stopped",
+              "returned"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "sender_id",
+          "sender_name",
+          "recipients",
+          "subject",
+          "state",
+          "sent_at",
+          "delivered_at",
+          "held",
+          "unread",
+          "note",
+          "written_by",
+          "on_behalf",
+          "body",
+          "reply_to",
+          "reply_as",
+          "can_edit",
+          "can_decide",
+          "can_hold",
+          "can_release",
+          "can_stop",
+          "can_deliver"
+        ],
+        "title": "LetterOut",
+        "type": "object"
+      },
+      "LetterRecipientOut": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "returned_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned Why"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "returned_why"
+        ],
+        "title": "LetterRecipientOut",
+        "type": "object"
+      },
+      "LetterReplyToOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "sender_name",
+          "readable"
+        ],
+        "title": "LetterReplyToOut",
+        "type": "object"
+      },
+      "LetterSettings": {
+        "additionalProperties": false,
+        "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntoggles (languages, aliases, seals, couriers) go here too, each off by default.",
+        "properties": {
+          "allowance": {
+            "default": "none",
+            "enum": [
+              "none",
+              "cycle",
+              "week"
+            ],
+            "title": "Allowance",
+            "type": "string"
+          },
+          "allowance_count": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Allowance Count",
+            "type": "integer"
+          },
+          "days_before": {
+            "default": 3,
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Days Before",
+            "type": "integer"
+          },
+          "delay_hours": {
+            "default": 24,
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Delay Hours",
+            "type": "integer"
+          },
+          "delivery": {
+            "default": "at_once",
+            "enum": [
+              "at_once",
+              "delay",
+              "before_due",
+              "by_hand"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_recipients": {
+            "default": 8,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Most Recipients",
+            "type": "integer"
+          }
+        },
+        "title": "LetterSettings",
+        "type": "object"
+      },
+      "LetterSettingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "allowance": {
+            "default": "none",
+            "enum": [
+              "none",
+              "cycle",
+              "week"
+            ],
+            "title": "Allowance",
+            "type": "string"
+          },
+          "allowance_count": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Allowance Count",
+            "type": "integer"
+          },
+          "days_before": {
+            "default": 3,
+            "maximum": 14.0,
+            "minimum": 0.0,
+            "title": "Days Before",
+            "type": "integer"
+          },
+          "delay_hours": {
+            "default": 24,
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Delay Hours",
+            "type": "integer"
+          },
+          "delivery": {
+            "default": "at_once",
+            "enum": [
+              "at_once",
+              "delay",
+              "before_due",
+              "by_hand"
+            ],
+            "title": "Delivery",
+            "type": "string"
+          },
+          "mode": {
+            "default": "off",
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_recipients": {
+            "default": 8,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Most Recipients",
+            "type": "integer"
+          }
+        },
+        "title": "LetterSettingsOut",
+        "type": "object"
+      },
+      "LetterSummaryOut": {
+        "properties": {
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "on_behalf": {
+            "title": "On Behalf",
+            "type": "boolean"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/LetterRecipientOut"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "sender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Id"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "waiting",
+              "refused",
+              "queued",
+              "delivered",
+              "stopped",
+              "returned"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "sender_id",
+          "sender_name",
+          "recipients",
+          "subject",
+          "state",
+          "sent_at",
+          "delivered_at",
+          "held",
+          "unread",
+          "note",
+          "written_by",
+          "on_behalf"
+        ],
+        "title": "LetterSummaryOut",
+        "type": "object"
+      },
+      "LetterTroupeOut": {
+        "properties": {
+          "allowance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance"
+          },
+          "as_player": {
+            "title": "As Player",
+            "type": "boolean"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "mode": {
+            "enum": [
+              "off",
+              "open",
+              "approval"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "most_recipients": {
+            "title": "Most Recipients",
+            "type": "integer"
+          },
+          "on_behalf": {
+            "title": "On Behalf",
+            "type": "boolean"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "troupe_id",
+          "troupe_name",
+          "unavailable",
+          "why_not",
+          "mode",
+          "most_recipients",
+          "as_player",
+          "on_behalf",
+          "allowance",
+          "left"
+        ],
+        "title": "LetterTroupeOut",
+        "type": "object"
+      },
       "LiftIn": {
         "properties": {
           "reason": {
@@ -41762,6 +42782,32 @@
           "name"
         ],
         "title": "NewsAgencyItem",
+        "type": "object"
+      },
+      "NextDeliveryOut": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "words"
+        ],
+        "title": "NextDeliveryOut",
         "type": "object"
       },
       "NextStepOut": {
@@ -58550,7 +59596,7 @@
       },
       "Sections": {
         "additionalProperties": false,
-        "description": "The settings by section, as Setting up groups them. The first seven are the\ngroups of its Settings page.",
+        "description": "The settings by section, as Setting up groups them. The first eight are the\ngroups of its Settings page.",
         "properties": {
           "actions": {
             "default": [],
@@ -58592,6 +59638,14 @@
               "$ref": "#/components/schemas/SettingItem"
             },
             "title": "Backstories",
+            "type": "array"
+          },
+          "between_characters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SettingItem"
+            },
+            "title": "Between Characters",
             "type": "array"
           },
           "book_traits": {
@@ -59594,6 +60648,7 @@
               "actions": [],
               "at_game": [],
               "backstories": [],
+              "between_characters": [],
               "book_traits": [],
               "checks": [],
               "costs": [],
@@ -59943,6 +60998,7 @@
               "downtimes",
               "feeding",
               "names",
+              "between_characters",
               "checks",
               "costs",
               "starting",
@@ -60015,6 +61071,7 @@
               "downtimes",
               "feeding",
               "names",
+              "between_characters",
               "checks",
               "costs",
               "starting",
@@ -60117,6 +61174,7 @@
               "downtimes",
               "feeding",
               "names",
+              "between_characters",
               "checks",
               "costs",
               "starting",
@@ -60221,6 +61279,7 @@
               "downtimes",
               "feeding",
               "names",
+              "between_characters",
               "checks",
               "costs",
               "starting",
@@ -60283,6 +61342,7 @@
               "downtimes",
               "feeding",
               "names",
+              "between_characters",
               "checks",
               "costs",
               "starting",
@@ -62244,22 +63304,8 @@
             "title": "Conversations",
             "type": "array"
           },
-          "players": {
-            "items": {
-              "$ref": "#/components/schemas/ConversationPlayerOut"
-            },
-            "title": "Players",
-            "type": "array"
-          },
           "settings": {
             "$ref": "#/components/schemas/ConversationSettingsOut"
-          },
-          "stopped": {
-            "items": {
-              "$ref": "#/components/schemas/ConversationStoppedOut"
-            },
-            "title": "Stopped",
-            "type": "array"
           },
           "unavailable": {
             "anyOf": [
@@ -62286,9 +63332,7 @@
           "unavailable",
           "closing_waits",
           "waiting",
-          "conversations",
-          "stopped",
-          "players"
+          "conversations"
         ],
         "title": "StaffConversationsOut",
         "type": "object"
@@ -62305,6 +63349,87 @@
           "user_id"
         ],
         "title": "StaffIn",
+        "type": "object"
+      },
+      "StaffLettersOut": {
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "characters": {
+            "items": {
+              "$ref": "#/components/schemas/LetterCharacterOut"
+            },
+            "title": "Characters",
+            "type": "array"
+          },
+          "delivered": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Delivered",
+            "type": "array"
+          },
+          "ended": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Ended",
+            "type": "array"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/LetterGrantOut"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "next_delivery": {
+            "$ref": "#/components/schemas/NextDeliveryOut"
+          },
+          "queued": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Queued",
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/LetterSettingsOut"
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSummaryOut"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "settings",
+          "can_decide",
+          "unavailable",
+          "waiting",
+          "queued",
+          "delivered",
+          "ended",
+          "next_delivery",
+          "characters",
+          "grants"
+        ],
+        "title": "StaffLettersOut",
         "type": "object"
       },
       "StaffMember": {
@@ -64063,6 +65188,46 @@
           "attacks"
         ],
         "title": "StockSizeOut",
+        "type": "object"
+      },
+      "StoppedOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "title": "By",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "handle",
+          "reason",
+          "by",
+          "at"
+        ],
+        "title": "StoppedOut",
         "type": "object"
       },
       "StoryBibleLocaleOut": {
@@ -85786,6 +86951,160 @@
         ]
       }
     },
+    "/api/characters/{character_id}/letters": {
+      "get": {
+        "description": "A character's letters, for those who write as it and the staff of the troupes\nthey went through: received, sent, waiting to go out, and the viewer's drafts; and\nwhether they can write another in each of its troupes.",
+        "operationId": "character_letters_api_characters__character_id__letters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterLettersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Character Letters",
+        "tags": [
+          "letters"
+        ]
+      },
+      "post": {
+        "description": "Write a letter as the character: kept as a draft, or sent at once. A reply names\nthe letter it answers.",
+        "operationId": "write_letter_api_characters__character_id__letters_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/letters/choices": {
+      "get": {
+        "description": "Whom the character can write to in the troupe: its other characters, as the\ntroupe's pickers offer them, and for staff every one.",
+        "operationId": "letter_choices_api_characters__character_id__letters_choices_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationChoiceOut"
+                  },
+                  "title": "Response Letter Choices Api Characters  Character Id  Letters Choices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Letter Choices",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
     "/api/characters/{character_id}/location-requests": {
       "post": {
         "description": "Ask to acquire, add a quality to, undermine or repair a location, or to learn\nwhose locations are whose. Counts toward the troupe's requests per cycle.",
@@ -97375,6 +98694,472 @@
         ]
       }
     },
+    "/api/letters/{letter_id}": {
+      "delete": {
+        "description": "Throw a draft away.",
+        "operationId": "discard_letter_api_letters__letter_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Letter",
+        "tags": [
+          "letters"
+        ]
+      },
+      "get": {
+        "description": "One letter, for its sender's side, those it came to and the troupe's staff.\nOpened by one it came to, it is read.",
+        "operationId": "read_letter_api_letters__letter_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Letter",
+        "tags": [
+          "letters"
+        ]
+      },
+      "put": {
+        "description": "Change a draft.",
+        "operationId": "edit_letter_api_letters__letter_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/approve": {
+      "post": {
+        "operationId": "approve_letter_api_letters__letter_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/deliver": {
+      "post": {
+        "description": "Deliver one letter waiting to go out, now.",
+        "operationId": "deliver_letter_api_letters__letter_id__deliver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deliver Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/hold": {
+      "post": {
+        "description": "Hold a letter before delivery, with a note its sender reads.",
+        "operationId": "hold_letter_api_letters__letter_id__hold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hold Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/refuse": {
+      "post": {
+        "operationId": "refuse_letter_api_letters__letter_id__refuse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refuse Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/release": {
+      "post": {
+        "operationId": "release_letter_api_letters__letter_id__release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/send": {
+      "post": {
+        "description": "Send a draft.",
+        "operationId": "send_letter_api_letters__letter_id__send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/stop": {
+      "post": {
+        "description": "Stop a letter before delivery: it goes back to its sender with the note.",
+        "operationId": "stop_letter_api_letters__letter_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
     "/api/locations/{location_id}": {
       "delete": {
         "description": "Take a location off the list; its subsidiaries stay, with no conglomerate.",
@@ -106113,6 +107898,152 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/between-characters": {
+      "get": {
+        "description": "The troupe's settings Between characters, for its running staff: private\nconversations on Discord, letters, and the players stopped from both.",
+        "operationId": "between_characters_settings_api_troupes__troupe_id__between_characters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetweenCharactersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Between Characters Settings",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/between-characters/stopped/{user_id}": {
+      "delete": {
+        "description": "Let a stopped player ask and write again.",
+        "operationId": "allow_player_api_troupes__troupe_id__between_characters_stopped__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Allow Player",
+        "tags": [
+          "letters"
+        ]
+      },
+      "put": {
+        "description": "Stop one player from asking for conversations and sending letters, with a reason\nonly staff see.",
+        "operationId": "stop_player_api_troupes__troupe_id__between_characters_stopped__user_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationStopIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Player",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/blood-bonds": {
       "put": {
         "description": "How far Horatio tracks the troupe's blood bonds. Off hides them everywhere;\nwhat was recorded is kept, and comes back when it is switched on again.",
@@ -111388,7 +113319,7 @@
     },
     "/api/troupes/{troupe_id}/conversations": {
       "get": {
-        "description": "The troupe's private conversations, for its running staff: the requests waiting\nfor approval, the rest not closed (those made, by when they were last written in,\nthe quietest first), the settings and who is stopped from asking.",
+        "description": "The troupe's private conversations, for its running staff: the requests waiting\nfor approval, the rest not closed (those made, by when they were last written in,\nthe quietest first) and the settings. The players stopped from asking are under\nSettings \u203a Between characters (horatio.api.letters).",
         "operationId": "staff_conversations_api_troupes__troupe_id__conversations_get",
         "parameters": [
           {
@@ -111650,108 +113581,6 @@
           }
         },
         "summary": "Change Conversation Settings",
-        "tags": [
-          "conversations"
-        ]
-      }
-    },
-    "/api/troupes/{troupe_id}/conversations/stopped/{user_id}": {
-      "delete": {
-        "description": "Let a stopped player ask again.",
-        "operationId": "allow_player_api_troupes__troupe_id__conversations_stopped__user_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "troupe_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Troupe Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Allow Player",
-        "tags": [
-          "conversations"
-        ]
-      },
-      "put": {
-        "description": "Stop one player from asking for conversations, with a reason only staff see.",
-        "operationId": "stop_player_api_troupes__troupe_id__conversations_stopped__user_id__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "troupe_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Troupe Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConversationStopIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Stop Player",
         "tags": [
           "conversations"
         ]
@@ -117974,6 +119803,210 @@
         "summary": "Appoint Lead",
         "tags": [
           "troupes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/letters": {
+      "get": {
+        "description": "The troupe's letters, for its running staff, by one character (from it or to\nit) if asked: waiting for approval, waiting to go out (and when they do),\ndelivered, and refused, stopped or returned; the latest first, but for those\nwaiting, oldest first.",
+        "operationId": "staff_letters_api_troupes__troupe_id__letters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "character_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffLettersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff Letters",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/letters/deliver": {
+      "post": {
+        "description": "Deliver every letter waiting to go out and not held, now.",
+        "operationId": "deliver_troupe_letters_api_troupes__troupe_id__letters_deliver_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveredOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deliver Troupe Letters",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/letters/extra": {
+      "post": {
+        "description": "Give a character extra letters for the current period, with a reason.",
+        "operationId": "give_extra_letters_api_troupes__troupe_id__letters_extra_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterGrantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Give Extra Letters",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/letters/settings": {
+      "put": {
+        "description": "Whether the troupe's characters write letters, the allowance and delivery: the\ntroupe's storytellers.",
+        "operationId": "change_letter_settings_api_troupes__troupe_id__letters_settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Letter Settings",
+        "tags": [
+          "letters"
         ]
       }
     },

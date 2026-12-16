@@ -19,6 +19,7 @@ import { Home } from "./Home";
 import { ForgotPasswordPage, ResetPasswordPage, SecondStepPage, SignInPage, SignUpPage } from "./pages/SignIn";
 import { TroupesPage } from "./pages/TroupesPage";
 import { ConversationPage } from "./pages/conversations/ConversationPage";
+import { LetterPage } from "./pages/letters/LetterPage";
 import { UnsubscribePage } from "./pages/UnsubscribePage";
 import { KeepQuestion, useKeptOnDevice } from "./offline/Offline";
 import { OldKeptBoundary as Kept } from "./offline/OldKeptBoundary";
@@ -223,6 +224,7 @@ export const routes = createRoutesFromElements(
         <Route path="/cycles/:cycleId/*" element={<OldCycleLink />} />
         <Route path="/players/:userId" element={<PlayerPage />} />
         <Route path="/conversations/:conversationId" element={<ConversationPage />} />
+        <Route path="/letters/:letterId" element={<LetterPage />} />
         <Route path="/account/*" element={<AccountPage />} />
         <Route path="/two-step" element={<TwoStepSetupPage />} />
         <Route path="/custodian/*" element={<CustodianPage />} />

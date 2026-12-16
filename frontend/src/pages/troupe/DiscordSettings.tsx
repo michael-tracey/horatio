@@ -20,7 +20,6 @@ import { DiscordServers } from "./DiscordServers";
 import { InCharacterChannel } from "./InCharacterChannel";
 import { ManagedCharacterRow, ManagedChannels } from "./ManagedChannels";
 import { UpdateBotPermissions } from "./UpdateBotPermissions";
-import { ConversationSettings } from "../conversations/TroupeConversations";
 import { SectionLabel } from "../../components/Headings";
 import { page } from "../../navigate";
 
@@ -232,7 +231,13 @@ export function DiscordSettings({
           without={missing.length}
         />
       )}
-      <ConversationSettings troupeId={troupeId} canEdit={canEdit} />
+      <p className="text-xs text-mist">
+        Private conversations between characters, made on this server, are set under{" "}
+        <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
+          Settings › Between characters
+        </Link>
+        .
+      </p>
       <DiscordEmoji troupeId={troupeId} canEdit={canEdit} />
       <InCharacterChannel troupeId={troupeId} canEdit={canEdit} />
       <div>

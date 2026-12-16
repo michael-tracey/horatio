@@ -1,0 +1,108 @@
+/**
+ * Letters between characters (#1473): what the pages say of one and of a troupe's settings,
+ * and a reply's quoting.
+ */
+import { api, unwrap } from "../../api/client";
+import type { LetterSettingsOut, LetterSummaryOut, LetterTroupeOut } from "../../api/types";
+import { listed } from "../conversations/conversations";
+
+/** Whether a troupe's characters write letters, as its settings offer it. */
+export const LETTER_MODES = [
+  { value: "open", label: "Yes" },
+  { value: "approval", label: "Yes, once a storyteller approves each" },
+  { value: "off", label: "No", hint: "Nobody but staff writes one. Letters already sent stay, and still go out." },
+] as const;
+
+/** The allowance, in words: "3 letters each downtime cycle". */
+export function allowanceWords(s: Pick<LetterSettingsOut, "allowance" | "allowance_count">): string {
+  if (s.allowance === "none") return "No limit";
+  const noun = s.allowance_count === 1 ? "letter" : "letters";
+  return `${s.allowance_count} ${noun} each ${s.allowance === "cycle" ? "downtime cycle" : "week"}`;
+}
+
+/** How letters go out, in words, after "delivered". */
+export function deliveryWords(s: Pick<LetterSettingsOut, "delivery" | "delay_hours" | "days_before">): string {
+  switch (s.delivery) {
+    case "at_once":
+      return "at once";
+    case "delay":
+      return `${s.delay_hours} ${s.delay_hours === 1 ? "hour" : "hours"} after sending`;
+    case "before_due":
+      return s.days_before === 0 ? "together as downtimes are due" : `together ${s.days_before} ${s.days_before === 1 ? "day" : "days"} before downtimes are due`;
+    default:
+      return "by hand, by a storyteller";
+  }
+}
+
+/** Where a letter stands, as its sender's side and staff read it. */
+export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held">): string {
+  if (l.held && (l.state === "waiting" || l.state === "queued")) return "Held by the storytellers";
+  switch (l.state) {
+    case "draft":
+      return "Draft";
+    case "waiting":
+      return "Waiting for approval";
+    case "queued":
+      return "Waiting to be delivered";
+    case "delivered":
+      return "Delivered";
+    case "refused":
+      return "Refused";
+    case "stopped":
+      return "Stopped by the storytellers";
+    default:
+      return "Couldn't be delivered";
+  }
+}
+
+/** Who a letter is to, as a sentence: "Cora Lind and Marcus Vale". */
+export function toLine(l: Pick<LetterSummaryOut, "recipients">): string {
+  return listed(l.recipients.map((r) => r.name));
+}
+
+/** Those it couldn't be delivered to, as they had died or retired. */
+export function returnedLine(l: Pick<LetterSummaryOut, "recipients">): string | null {
+  const gone = l.recipients.filter((r) => r.returned_why);
+  if (!gone.length) return null;
+  return `It couldn't be delivered to ${listed(gone.map((r) => r.name))}, who ${gone.length === 1 ? "has" : "have"} left the story, and doesn't count.`;
+}
+
+/** A reply's subject: "Re: " once, before the one it answers. */
+export function replySubject(subject: string): string {
+  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`.slice(0, 120);
+}
+
+/** The letter it answers, quoted at the top of a reply: each line after "> ". */
+export function quoted(sender: string, body: string): string {
+  const lines = body.trim().split("\n").map((line) => (line ? `> ${line}` : ">"));
+  return `${sender} wrote:\n\n${lines.join("\n")}\n\n`;
+}
+
+/** The troupes where the viewer can write as the character now, and the one reason to show when they can't. */
+export function writingTroupes(troupes: LetterTroupeOut[]): { can: LetterTroupeOut[]; why: string | null } {
+  const shown = troupes.filter((t) => t.as_player || t.on_behalf);
+  const can = shown.filter((t) => !t.why_not);
+  const offered = shown.filter((t) => !t.unavailable || t.on_behalf);
+  return { can, why: can.length ? null : (offered.find((t) => t.why_not)?.why_not ?? null) };
+}
+
+export type StaffAction = "approve" | "refuse" | "hold" | "release" | "stop" | "deliver";
+
+/** A staff action on a letter, with the note its sender reads where it takes one. */
+export function staffAct(letterId: string, action: StaffAction, note = "") {
+  const path = { params: { path: { letter_id: letterId } } };
+  switch (action) {
+    case "approve":
+      return unwrap(api.POST("/api/letters/{letter_id}/approve", path));
+    case "refuse":
+      return unwrap(api.POST("/api/letters/{letter_id}/refuse", { ...path, body: { note } }));
+    case "hold":
+      return unwrap(api.POST("/api/letters/{letter_id}/hold", { ...path, body: { note } }));
+    case "release":
+      return unwrap(api.POST("/api/letters/{letter_id}/release", path));
+    case "stop":
+      return unwrap(api.POST("/api/letters/{letter_id}/stop", { ...path, body: { note } }));
+    default:
+      return unwrap(api.POST("/api/letters/{letter_id}/deliver", path));
+  }
+}

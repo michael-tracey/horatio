@@ -3711,19 +3711,19 @@ test("storytellers have private conversations wait for approval, a player asks f
     );
   };
 
-  // The lead has requests wait for a storyteller, under Connectors › Discord.
+  // The lead has requests wait for a storyteller, under Settings › Between characters.
   const l = lead.page;
   await connected(l);
-  await l.goto(`/troupes/${troupeId}/connectors`);
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByRole("radio", { name: "Yes, made at once" })).toBeChecked();
   await settings.getByRole("radio", { name: "Yes, once a storyteller approves" }).check();
-  await expect(settings.getByText("Saved.")).toBeVisible();
   await settings.getByLabel("Most characters in one").fill("3");
-  // Saved once the field is left.
+  await expect(settings.getByText("Not saved yet")).toBeVisible();
   const savedLimit = l.waitForResponse((r) => r.url().endsWith(`/api/troupes/${troupeId}/conversations/settings`) && r.request().method() === "PUT");
-  await settings.getByLabel("Most open for one character").focus();
+  await settings.getByRole("button", { name: "Save" }).click();
   expect((await savedLimit).status()).toBe(204);
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
   await l.reload();
   const saved = l.getByRole("region", { name: "Private conversations" });
   await expect(saved.getByRole("radio", { name: "Yes, once a storyteller approves" })).toBeChecked();
@@ -3759,20 +3759,107 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(listed.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
   await expect(listed.getByText("Queued")).toBeVisible();
 
-  // The lead stops Marcus's player asking, with a reason only staff see.
-  const stop = l.getByRole("form", { name: "Stop a player asking" });
+  // The lead stops Marcus's player asking, with a reason only staff see, under Settings ›
+  // Between characters, which stops their letters too.
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const stop = l.getByRole("form", { name: "Stop a player" });
   await stop.getByLabel("Player").selectOption({ label: `talk-vale (@${vale.handle})` });
   await stop.getByLabel("Why").fill("Asked for twenty in one night.");
-  await stop.getByRole("button", { name: "Stop them asking" }).click();
-  await expect(l.getByRole("list", { name: "Players stopped from asking" })).toContainText("Asked for twenty in one night.");
+  await stop.getByRole("button", { name: "Stop them" }).click();
+  await expect(l.getByRole("list", { name: "Players stopped" })).toContainText("Asked for twenty in one night.");
   const v = vale.page;
   await connected(v);
   await v.goto(`/characters/${marcus}/conversations`);
-  await expect(v.getByText("Velvet Rooms " + run + "'s storytellers have turned asking for conversations off for you.")).toBeVisible();
+  await expect(v.getByText("Velvet Rooms " + run + "'s storytellers have turned asking for conversations and sending letters off for you.")).toBeVisible();
   await expect(v.getByRole("button", { name: "Talk privately with…" })).toHaveCount(0);
   await expect(v.getByText("Asked for twenty in one night.")).toHaveCount(0);
   // Marcus is still in the conversation Agnes asked for.
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
+});
+
+test("characters write letters: one waits to be delivered, the allowance runs out, the lead delivers it and the other reads and answers it (#1473)", async ({ browser }) => {
+  const custodian = await person(browser, "letter-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "letter-lead");
+  const wren = await person(browser, "letter-wren");
+  const vale = await person(browser, "letter-vale");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Sealing Wax ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const ysolde = await member(wren.page, "Ysolde Barrow");
+  const tobiah = await member(vale.page, "Tobiah Crane");
+
+  // The lead turns letters on, one a cycle, delivered by hand.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await expect(settings.getByRole("radio", { name: "No", exact: true })).toBeChecked();
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  await settings.getByRole("radio", { name: "So many each downtime cycle" }).check();
+  await settings.getByLabel("Letters each cycle").fill("1");
+  await settings.getByRole("radio", { name: "By hand" }).check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Ysolde's player writes from her Play View.
+  const p = wren.page;
+  await p.goto(`/play/characters/${ysolde}?tab=tracker`);
+  await p.getByRole("region", { name: "Letters" }).getByRole("link", { name: "Write a letter" }).click();
+  const form = p.getByRole("form", { name: "Write a letter" });
+  await expect(form.getByText("1 of 1 letter left this cycle.")).toBeVisible();
+  await form.getByRole("combobox", { name: "To" }).fill("Tobi");
+  await p.getByRole("option", { name: /Tobiah Crane/ }).click();
+  await form.getByLabel("Subject").fill("The masked ball");
+  await form.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await p.keyboard.type("Wear the silver mask, and come before midnight.");
+  await form.getByRole("button", { name: "Send to Tobiah Crane" }).click();
+  await expect(p.getByRole("heading", { name: "The masked ball" })).toBeVisible();
+  await expect(p.getByText("Waiting to be delivered")).toBeVisible();
+
+  // Her allowance has run out: she can't send another this cycle.
+  await p.goto(`/characters/${ysolde}/letters/write`);
+  const again = p.getByRole("form", { name: "Write a letter" });
+  await expect(again.getByText("0 of 1 letter left this cycle.")).toBeVisible();
+  await expect(again.getByRole("button", { name: /^Send/ })).toBeDisabled();
+
+  // Not delivered yet: Tobiah has nothing.
+  const v = vale.page;
+  await v.goto(`/characters/${tobiah}/letters`);
+  await expect(v.getByText("No letters have come for Tobiah Crane yet.")).toBeVisible();
+
+  // The lead delivers it under Game night › Letters.
+  await l.goto(`/troupes/${troupeId}/letters`);
+  await expect(l.getByRole("list", { name: "Waiting to be delivered" }).getByText("The masked ball")).toBeVisible();
+  await l.getByRole("button", { name: "Deliver now" }).click();
+  await expect(l.getByText("No letters are waiting to go out.")).toBeVisible();
+  await expect(l.getByRole("list", { name: "Delivered" }).getByText("The masked ball")).toBeVisible();
+
+  // Tobiah's player sees it unread on the Play View, reads it, and answers it.
+  await v.goto(`/play/characters/${tobiah}?tab=tracker`);
+  await v.getByRole("region", { name: "Letters" }).getByRole("link", { name: "1 unread" }).click();
+  await v.getByRole("list", { name: "Received" }).getByRole("link", { name: "The masked ball" }).click();
+  await expect(v.getByText("Wear the silver mask, and come before midnight.")).toBeVisible();
+  await v.getByRole("link", { name: "Reply" }).click();
+  const reply = v.getByRole("form", { name: "Write a letter" });
+  await expect(reply.getByLabel("Subject")).toHaveValue("Re: The masked ball");
+  await expect(reply.getByRole("list", { name: "To" })).toContainText("Ysolde Barrow");
+  await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
 });
 
 test("staff read a closed conversation's history a part at a time, search it, print it and reopen it, and see the closed ones and the servers (#1466)", async ({ browser }) => {

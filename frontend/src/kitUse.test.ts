@@ -21,7 +21,8 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 152: Print on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
   // 153: Print or save as PDF on a cycle archive's print bar (#1430), black on white as the item cards' is.
   // 154: the same on a closed conversation's history's print bar (#1466).
-  { what: "<button", pattern: /<button\b/g, max: 154, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
+  // 155: a letter's recipients' chips, × to leave one out, as on Talk privately's (#1473).
+  { what: "<button", pattern: /<button\b/g, max: 155, use: "`Button` (components/ui.tsx) or `LinkButton` (components/LinkButton.tsx)" },
   // 162: the blog article's hidden picture input (#1156), opened by a Button, as a post's is.
   // 163: the slider sizing a blog article's hero picture (#1157), as the crop dialog's does.
   // 164: the file chooser for a picture in a blog article's words (#1163), which `Input` doesn't take.
