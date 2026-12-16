@@ -36,9 +36,7 @@ def upgrade() -> None:
     op.add_column("letters", sa.Column("seal_description", sa.String(), nullable=True))
     op.add_column("letters", sa.Column("courier_id", sa.Uuid(), nullable=True))
     op.add_column("letters", sa.Column("courier_name", sa.String(), nullable=True))
-    op.add_column(
-        "letters", sa.Column("seal_broken_at", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("letters", sa.Column("seal_broken_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("letters", sa.Column("seal_broken_by_id", sa.Uuid(), nullable=True))
     op.add_column("letters", sa.Column("seal_note", sa.String(), nullable=True))
     op.add_column("letters", sa.Column("waylaid", sa.String(), nullable=True))
@@ -55,7 +53,11 @@ def upgrade() -> None:
         ondelete="SET NULL",
     )
     op.create_foreign_key(
-        op.f("fk_letters_seal_broken_by_id_users"), "letters", "users", ["seal_broken_by_id"], ["id"]
+        op.f("fk_letters_seal_broken_by_id_users"),
+        "letters",
+        "users",
+        ["seal_broken_by_id"],
+        ["id"],
     )
     op.create_foreign_key(
         op.f("fk_letters_waylaid_by_id_users"), "letters", "users", ["waylaid_by_id"], ["id"]
