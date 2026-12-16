@@ -623,6 +623,22 @@ MESSAGES: dict[str, str] = {
     "conversation.kept_open": "{actor} kept the private Discord conversation {conversation} open.",
     "conversation.histories_exported": "{actor} downloaded the histories of the troupe's"
     " {count} closed private Discord conversations, {how}.",
+    "troupe.contact_stopped": "{actor} stopped {player} asking for private Discord conversations"
+    " and sending letters{because}.",
+    "troupe.contact_allowed": "{actor} let {player} ask for private Discord conversations and"
+    " send letters again.",
+    # Letters between characters (#1473).
+    "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
+    " {delivery}, to at most {most_recipients} characters each.",
+    "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
+    "letter.approved": "{actor} approved {letter}.",
+    "letter.refused": "{actor} refused {letter}{because}.",
+    "letter.held": "{actor} held {letter}{because}.",
+    "letter.released": "{actor} released {letter}.",
+    "letter.stopped": "{actor} stopped {letter}, returning it to its sender{because}.",
+    "letter.delivered_by_hand": "{actor} delivered {letter}.",
+    "letter.delivered_now": "{actor} delivered the {count} letters waiting to go out.",
+    "letter.extra": "{actor} gave {character} {count} extra letters{because}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"

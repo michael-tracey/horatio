@@ -168,6 +168,20 @@ def conversation_requests(asked: Asked) -> list[WaitingLine]:
     ]
 
 
+def letter_requests(asked: Asked) -> list[WaitingLine]:
+    """Letters waiting for the troupe's storytellers to approve (horatio.letters, #1473)."""
+    from horatio import letters
+
+    return [
+        WaitingLine(
+            kind="letter_requests",
+            label="Letters to approve",
+            count=letters.waiting_count(asked.db, asked.troupe),
+            link=f"/troupes/{asked.troupe.id}/letters",
+        )
+    ]
+
+
 def late_drafts(db: Session, cycle: DowntimeCycle) -> int:
     """Downtimes started but not submitted by the end of the grace period, which
     only a storyteller's say-so now lets in."""
@@ -403,6 +417,7 @@ LINES: list[tuple[TroupeAction, Gather]] = [
     (TroupeAction.CHANGE_STATUS, patronage_lost),
     (TroupeAction.MANAGE_LOCATIONS, breaches_unpunished),
     (TroupeAction.MANAGE_CONVERSATIONS, conversation_requests),
+    (TroupeAction.MANAGE_CONVERSATIONS, letter_requests),
 ]
 
 

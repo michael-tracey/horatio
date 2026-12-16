@@ -303,6 +303,21 @@ GROUPS = (
                     "conversation.idle",
                 ),
             ),
+            Topic(
+                "letters",
+                "Letters",
+                "A letter arriving for your character (or an NPC assigned to you), and one"
+                " it sent approved, refused, held, released, stopped or returned undelivered.",
+                (
+                    "letter.arrived",
+                    "letter.approved",
+                    "letter.refused",
+                    "letter.held",
+                    "letter.released",
+                    "letter.stopped",
+                    "letter.returned",
+                ),
+            ),
         ),
     ),
     Group(
@@ -561,6 +576,13 @@ GROUPS = (
                 "A player asking for a private conversation on Discord, where your troupe's"
                 " storytellers approve them.",
                 ("conversation.asked",),
+            ),
+            Topic(
+                "letter_requests",
+                "Letters to approve",
+                "A letter waiting for a storyteller's approval, where your troupe's"
+                " storytellers approve them.",
+                ("letter.waiting",),
             ),
         ),
     ),

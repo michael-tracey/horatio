@@ -483,6 +483,7 @@ def send_due_now() -> int:
         free_changes,
         item_expiry,
         lasting_conditions,
+        letters,
         notification_emails,
         posts,
         web_push,
@@ -492,6 +493,8 @@ def send_due_now() -> int:
 
     # Scheduled posts first, so their Discord deliveries go in the same round.
     posts.publish_due_now()
+    # Letters next, so the bell and its emails and pushes go in the same round.
+    letters.deliver_due_now()
     blog_bell.tell_due_now()
     with get_sessionmaker()() as db:
         sent = send_due(db) + notification_emails.send_due(db) + web_push.send_due(db)

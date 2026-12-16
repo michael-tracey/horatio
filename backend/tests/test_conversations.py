@@ -175,6 +175,13 @@ class Talk(Court):
         assert response.status_code == 200, response.text
         return response.json()
 
+    def between(self, person: Person | None = None) -> dict[str, Any]:
+        response = (person or self.troupe.storyteller).client.get(
+            f"/troupes/{self.troupe.id}/between-characters"
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
     def bell_of(self, person: Person) -> list[str]:
         return [n["summary"] for n in person.client.get("/notifications").json()["items"]]
 
@@ -395,20 +402,20 @@ def test_off_hides_it_but_staff_still_ask_on_behalf(talk: Talk) -> None:
 
 
 def test_storytellers_stop_one_player_asking(talk: Talk) -> None:
-    url = f"/troupes/{talk.troupe.id}/conversations/stopped/{talk.bram.id}"
+    url = f"/troupes/{talk.troupe.id}/between-characters/stopped/{talk.bram.id}"
     assert talk.troupe.assistant.client.put(url, json={"reason": "x"}).status_code == 403
     assert talk.troupe.storyteller.client.put(url, json={"reason": "Spamming."}).status_code == 204
 
     refused = talk.ask(talk.bram, talk.marcus, [talk.agnes])
     assert refused.status_code == 403
-    assert "turned asking for conversations off for you" in refused.json()["detail"]
+    assert "turned asking for conversations and sending letters off" in refused.json()["detail"]
     [there] = talk.bram.client.get(f"/characters/{talk.marcus}/conversations").json()["troupes"]
-    assert "turned asking for conversations off for you" in there["why_not"]
+    assert "turned asking for conversations and sending letters off for you" in there["why_not"]
     # The reason is for staff alone.
     assert "Spamming" not in json.dumps(there)
     # Others still include Marcus.
     assert talk.asked()["conversation"]["state"] == "queued"
-    [stopped] = talk.staff()["stopped"]
+    [stopped] = talk.between()["stopped"]
     assert (stopped["name"], stopped["reason"], stopped["by"]) == (
         "bram",
         "Spamming.",
@@ -419,9 +426,12 @@ def test_storytellers_stop_one_player_asking(talk: Talk) -> None:
     assert talk.ask(talk.bram, talk.marcus, [talk.cora]).status_code == 200
     log = talk.log()
     assert any(
-        "stopped bram asking for private Discord conversations (Spamming.)" in m for m in log
+        "stopped bram asking for private Discord conversations and sending letters (Spamming.)" in m
+        for m in log
     )
-    assert any("let bram ask for private Discord conversations again" in m for m in log)
+    assert any(
+        "let bram ask for private Discord conversations and send letters again" in m for m in log
+    )
 
 
 def test_the_troupes_limits(talk: Talk) -> None:
@@ -731,7 +741,7 @@ def test_a_request_not_made_closes_at_once(talk: Talk) -> None:
 
 def test_disconnecting_keeps_who_can_ask(talk: Talk) -> None:
     assert talk.settings_put(mode="approval", most_open=3).status_code == 204
-    url = f"/troupes/{talk.troupe.id}/conversations/stopped/{talk.bram.id}"
+    url = f"/troupes/{talk.troupe.id}/between-characters/stopped/{talk.bram.id}"
     assert talk.troupe.storyteller.client.put(url, json={"reason": "x"}).status_code == 204
 
     gone = talk.troupe.storyteller.client.delete(f"/troupes/{talk.troupe.id}/discord")
@@ -739,5 +749,5 @@ def test_disconnecting_keeps_who_can_ask(talk: Talk) -> None:
     assert gone.status_code == 204
     staff = talk.staff()
     assert (staff["settings"]["mode"], staff["settings"]["most_open"]) == ("approval", 3)
-    assert [s["name"] for s in staff["stopped"]] == ["bram"]
+    assert [s["name"] for s in talk.between()["stopped"]] == ["bram"]
     assert staff["unavailable"] == "Lords of the Night has no Discord server connected."

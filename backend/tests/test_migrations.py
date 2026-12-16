@@ -1319,3 +1319,87 @@ def test_the_former_names_migration_reads_the_renames_in_the_log(
             )
             connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
             connection.execute(text("delete from users where id = :id"), {"id": user})
+
+
+def test_the_letters_migration_moves_conversation_settings_to_the_troupe(
+    engine: Engine, alembic_config: Config
+) -> None:
+    """Migration 0330 (#1473): who can ask for conversations, the limits and the players
+    stopped move from the Discord connector's settings to the troupe, leaving the
+    categories; downgrading puts them back."""
+    command.downgrade(alembic_config, "0329")
+    user, troupe = uuid.uuid4(), uuid.uuid4()
+    stopped = {str(user): {"reason": "Spam.", "by": str(user), "at": "2026-12-01T00:00:00+00:00"}}
+    before = {
+        "guild_id": "111",
+        "conversations": {
+            "mode": "approval",
+            "most_open": 3,
+            "stopped": stopped,
+            "categories": {"111": ["900"]},
+            "full_told": False,
+        },
+    }
+
+    def found(connection: Connection) -> tuple[object, ...]:
+        row = connection.execute(
+            text(
+                "select t.conversation_rules, t.contact_stopped, c.settings from troupes t"
+                " join troupe_connectors c on c.troupe_id = t.id where t.id = :id"
+            ),
+            {"id": troupe},
+        ).one()
+        return tuple(row)
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "insert into users (id, email, display_name, handle)"
+                    " values (:id, 'quill@example.com', 'Quill', 'quill')"
+                ),
+                {"id": user},
+            )
+            connection.execute(
+                text(
+                    "insert into troupes (id, name, lead_user_id)"
+                    " values (:id, 'Court of Quills', :lead)"
+                ),
+                {"id": troupe, "lead": user},
+            )
+            connection.execute(
+                text(
+                    "insert into troupe_connectors (troupe_id, kind, settings)"
+                    " values (:id, 'discord', :settings)"
+                ),
+                {"id": troupe, "settings": json.dumps(before)},
+            )
+
+        command.upgrade(alembic_config, "head")
+
+        with engine.connect() as connection:
+            assert found(connection) == (
+                {"mode": "approval", "most_open": 3},
+                stopped,
+                {
+                    "guild_id": "111",
+                    "conversations": {"categories": {"111": ["900"]}, "full_told": False},
+                },
+            )
+
+        command.downgrade(alembic_config, "0329")
+
+        with engine.connect() as connection:
+            settings = connection.execute(
+                text("select settings from troupe_connectors where troupe_id = :id"),
+                {"id": troupe},
+            ).scalar_one()
+        assert settings == before
+    finally:
+        command.upgrade(alembic_config, "head")
+        with engine.begin() as connection:
+            connection.execute(
+                text("delete from troupe_connectors where troupe_id = :id"), {"id": troupe}
+            )
+            connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
+            connection.execute(text("delete from users where id = :id"), {"id": user})

@@ -70,8 +70,8 @@ FOR_CLOSING = (
 )
 
 
-def idle_days(settings: Mapping[str, Any]) -> int:
-    return int(conversations.settings_of(settings).get("idle_days") or IDLE_DAYS)
+def idle_days(troupe: Troupe) -> int:
+    return int(conversations.rules_of(troupe).get("idle_days") or IDLE_DAYS)
 
 
 # --- the idle rule, at the daily check -----------------------------------------------------
@@ -126,7 +126,7 @@ def check_idle(
     servers' channel lists (`looked`) and their active threads; warn of those idle
     for the troupe's idle days, and lift the warning from those written in since.
     Commits nothing; raises SendError when Discord asks Horatio to wait."""
-    days = idle_days(row.settings)
+    days = idle_days(db.get_one(Troupe, row.troupe_id))
     idle = timedelta(days=days)
     made = list(
         db.scalars(
