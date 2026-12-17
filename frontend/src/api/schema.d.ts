@@ -14836,9 +14836,9 @@ export interface paths {
         /**
          * Staff Letters
          * @description The troupe's letters, for its running staff, by one character (from it or to
-         *     it) if asked: waiting for approval, waiting to go out (and when they do),
-         *     delivered, and refused, stopped or returned; the latest first, but for those
-         *     waiting, oldest first.
+         *     it) if asked: waiting for approval (oldest first), waiting to go out (each with
+         *     when it goes, soonest first, #1483), delivered, and refused, stopped or returned
+         *     (the latest first).
          */
         get: operations["staff_letters_api_troupes__troupe_id__letters_get"];
         put?: never;
@@ -32205,6 +32205,7 @@ export interface components {
             /** Reply As */
             reply_as: components["schemas"]["ConversationChoiceOut"][];
             reply_to: components["schemas"]["LetterReplyToOut"] | null;
+            seal: components["schemas"]["Seal"];
             /** Seal Broken */
             seal_broken: boolean;
             /** Seal Description */
@@ -41359,6 +41360,25 @@ export interface components {
              */
             starts_at: string;
         };
+        /**
+         * Seal
+         * @description A letter's seal as those it came to see it (#1477): an initial (None for a plain
+         *     seal), its style and its wax.
+         */
+        Seal: {
+            /** Initial */
+            initial: string | null;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "decorative" | "gothic" | "roman";
+            /**
+             * Wax
+             * @enum {string}
+             */
+            wax: "red" | "black" | "green" | "navy" | "gold" | "purple";
+        };
         /** SearchOut */
         SearchOut: {
             /**
@@ -42900,6 +42920,76 @@ export interface components {
              */
             user_id: string;
         };
+        /**
+         * StaffLetterOut
+         * @description A letter not yet out, for its troupe's staff, with when it goes (#1483).
+         */
+        StaffLetterOut: {
+            /** Courier Name */
+            courier_name: string | null;
+            /** Delivered At */
+            delivered_at: string | null;
+            /**
+             * Goes Out
+             * @enum {string}
+             */
+            goes_out: "at" | "batch" | "by_hand" | "held" | "late" | "approval";
+            /** Goes Out At */
+            goes_out_at: string | null;
+            /** Held */
+            held: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string | null;
+            /** Note */
+            note: string | null;
+            /** On Behalf */
+            on_behalf: boolean;
+            /** Queued At */
+            queued_at: string | null;
+            /** Recipients */
+            recipients: components["schemas"]["LetterRecipientOut"][];
+            /** Seal Description */
+            seal_description: string | null;
+            /** Sealed */
+            sealed: boolean;
+            /** Sender Id */
+            sender_id: string | null;
+            /** Sender Name */
+            sender_name: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Signed As */
+            signed_as: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
+            /** Subject */
+            subject: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Unread */
+            unread: boolean;
+            /** Unreadable */
+            unreadable: boolean;
+            /** Unsigned */
+            unsigned: boolean;
+            /** Waylaid */
+            waylaid: ("lost" | "late") | null;
+            /** Written By */
+            written_by: string | null;
+        };
         /** StaffLettersOut */
         StaffLettersOut: {
             /** Can Decide */
@@ -42914,12 +43004,12 @@ export interface components {
             grants: components["schemas"]["LetterGrantOut"][];
             next_delivery: components["schemas"]["NextDeliveryOut"];
             /** Queued */
-            queued: components["schemas"]["LetterSummaryOut"][];
+            queued: components["schemas"]["StaffLetterOut"][];
             settings: components["schemas"]["LetterSettingsOut"];
             /** Unavailable */
             unavailable: string | null;
             /** Waiting */
-            waiting: components["schemas"]["LetterSummaryOut"][];
+            waiting: components["schemas"]["StaffLetterOut"][];
         };
         /** StaffMember */
         StaffMember: {

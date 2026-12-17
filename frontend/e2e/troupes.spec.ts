@@ -3777,7 +3777,7 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
 });
 
-test("characters write letters: one waits to be delivered, the allowance runs out, the lead delivers it and the other reads and answers it (#1473)", async ({ browser }) => {
+test("characters write letters: one waits to be delivered, the allowance runs out, the lead sends it from the queue, and the other opens it, its seal cracking, reads and answers it (#1473, #1477, #1483)", async ({ browser }) => {
   const custodian = await person(browser, "letter-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "letter-lead");
@@ -3846,17 +3846,34 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await v.goto(`/characters/${tobiah}/letters`);
   await expect(v.getByText("No letters have come for Tobiah Crane yet.")).toBeVisible();
 
-  // The lead delivers it under Game night › Letters.
+  // The lead writes on Tobiah's behalf too. Under Game night › Letters the two wait, a
+  // line each, with who to whom, when sent and when they go (#1483); the lead sends
+  // Ysolde's alone, then the rest with Deliver now.
+  await send(l, "POST", `/api/characters/${tobiah}/letters`, { troupe_id: troupeId, to: [ysolde], subject: "A reply in kind", body: "Midnight, then.", send: true });
   await l.goto(`/troupes/${troupeId}/letters`);
-  await expect(l.getByRole("list", { name: "Waiting to be delivered" }).getByText("The masked ball")).toBeVisible();
+  const queue = l.getByRole("list", { name: "Waiting to be delivered" });
+  const ball = queue.getByRole("listitem", { name: "Ysolde Barrow's letter “The masked ball”" });
+  await expect(ball).toContainText("Ysolde Barrow → Tobiah Crane");
+  await expect(ball).toContainText("queued");
+  await expect(ball).toContainText("goes out when a storyteller delivers it");
+  await expect(queue.getByRole("listitem")).toHaveCount(2);
+  await ball.getByRole("button", { name: "Send now" }).click();
+  await expect(l.getByRole("list", { name: "Delivered" }).getByText("The masked ball")).toBeVisible();
+  await expect(queue.getByRole("listitem")).toHaveCount(1);
+  await expect(queue.getByText("A reply in kind")).toBeVisible();
   await l.getByRole("button", { name: "Deliver now" }).click();
   await expect(l.getByText("No letters are waiting to go out.")).toBeVisible();
-  await expect(l.getByRole("list", { name: "Delivered" }).getByText("The masked ball")).toBeVisible();
 
   // Tobiah's player sees it unread on the Play View, reads it, and answers it.
   await v.goto(`/play/characters/${tobiah}?tab=tracker`);
   await v.getByRole("region", { name: "Letters" }).getByRole("link", { name: "1 unread" }).click();
   await v.getByRole("list", { name: "Received" }).getByRole("link", { name: "The masked ball" }).click();
+  // Opened for the first time, Ysolde's seal cracks and the letter unfolds (#1477): skipped.
+  const opening = v.getByRole("dialog", { name: "Opening the letter" });
+  await expect(opening.locator(".opening-half svg[data-initial='Y']")).toHaveCount(2);
+  await expect(opening).toHaveAttribute("data-broken", "false");
+  await v.keyboard.press("Escape");
+  await expect(opening).toHaveCount(0);
   await expect(v.getByText("Wear the silver mask, and come before midnight.")).toBeVisible();
   await v.getByRole("link", { name: "Reply" }).click();
   const reply = v.getByRole("form", { name: "Write a letter" });

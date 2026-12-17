@@ -1428,6 +1428,49 @@ def next_delivery(db: Session, troupe: Troupe) -> NextDelivery:
     return NextDelivery(batch, "Letters go out together, before downtimes are due.")
 
 
+GoesOutKind = Literal["at", "batch", "by_hand", "held", "late", "approval"]
+
+
+@dataclass(frozen=True)
+class GoesOut:
+    """When one letter waiting goes out, for its staff (#1483): `at` a time of its own
+    (at once, after a delay, or a late courier's time come); with the `batch` (at its
+    time, or with the next cycle's where `at` is None); `by_hand`; `held`; `late` (its
+    courier waylaid until `at`, or until the next batch where `at` is None); or once
+    a storyteller approves it (`approval`)."""
+
+    kind: GoesOutKind
+    at: datetime | None = None
+
+
+def goes_out(
+    letter: Letter, found: LetterSettings, batch: datetime | None, at: datetime
+) -> GoesOut:
+    """When `letter` goes out, as `due_in` would find it due: `batch` is the troupe's
+    open cycle's batch time (`batch_at`), worked out once for all its letters."""
+    if letter.state == WAITING:
+        return GoesOut("approval")
+    if letter.held_at is not None:
+        return GoesOut("held")
+    if letter.late_until is not None:
+        # A late courier's time: it goes at the next round once that has come.
+        return (
+            GoesOut("late", letter.late_until)
+            if letter.late_until > at
+            else GoesOut("at", letter.late_until)
+        )
+    queued = letter.queued_at or letter.sent_at or at
+    if found.delivery == DELAY:
+        return GoesOut("at", queued + timedelta(hours=found.delay_hours))
+    if found.delivery == BY_HAND:
+        return GoesOut("late" if letter.waylaid == LATE else "by_hand")
+    if found.delivery == BEFORE_DUE:
+        # Sent after this cycle's batch (or made late past it), it waits for the next.
+        this_one = batch if batch is not None and queued <= batch else None
+        return GoesOut("late" if letter.waylaid == LATE else "batch", this_one)
+    return GoesOut("at", queued)
+
+
 # --- reading -------------------------------------------------------------------------------
 
 
