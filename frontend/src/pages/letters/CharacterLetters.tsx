@@ -6,6 +6,7 @@ import { LinkButton } from "../../components/LinkButton";
 import { Badge, Empty, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
 import { quoted, replySubject, stateLabel, toLine, writingTroupes } from "./letters";
+import { SignetEditor } from "./SignetEditor";
 import { WriteLetter } from "./WriteLetter";
 
 /** A character's letters, and whether it can write another where. */
@@ -69,7 +70,8 @@ function LetterList({ label, letters, received = false, state = true, empty }: {
 /**
  * A character's Letters tab (#1473): Write a letter where it can, the letters left this period,
  * then those received (the unread marked), sent, waiting to be delivered, and the viewer's
- * drafts. Its sender never learns whether a letter was read.
+ * drafts. Its sender never learns whether a letter was read. Where its troupe uses letters, its
+ * signet (#1475), the seal on its letters, last.
  */
 export function CharacterLetters({ characterId, characterName }: { characterId: string; characterName: string }) {
   const found = useCharacterLetters(characterId);
@@ -89,6 +91,7 @@ export function CharacterLetters({ characterId, characterName }: { characterId: 
       <LetterList label="Waiting to be delivered" letters={data.waiting} empty="None waiting." />
       <LetterList label="Sent" letters={data.sent} empty={`${characterName} hasn't sent any yet.`} />
       {data.drafts.length > 0 && <LetterList label="Drafts" letters={data.drafts} state={false} empty="" />}
+      {data.can_change_signet && <SignetEditor characterId={characterId} characterName={characterName} signet={data.signet} />}
     </section>
   );
 }
@@ -121,6 +124,8 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
           characterId={characterId}
           characterName={characterName}
           troupes={troupes}
+          signet={found.data.signet}
+          computer={found.data.computer}
           replyTo={answering?.id}
           aliasTo={answering && !answering.sender_id && !answering.unsigned ? answering.sender_name : undefined}
           start={
