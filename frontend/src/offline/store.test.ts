@@ -30,11 +30,14 @@ import {
 /** The server, for refresh: each path answers with a little data, but those in `failing`, which answer with
  * that status (a 500 unless said), or never answer at all. */
 const failing = new Map<string, number | "no answer">();
+/** Paths whose answer waits until its promise settles. */
+const held = new Map<string, Promise<void>>();
 vi.mock(import("../api/client"), async (original) => ({
   ...(await original()),
   api: {
     GET: async (path: string, options?: { params?: { query?: { kind?: string } } }) => {
       const asked = options?.params?.query?.kind ? `${path}?kind=${options.params.query.kind}` : path;
+      await held.get(asked);
       const status = failing.get(asked);
       if (status === "no answer") throw new TypeError("Failed to fetch");
       if (status) return { error: { detail: "Down." }, response: new Response(null, { status }) };
@@ -63,6 +66,7 @@ function signedIn(id = ME) {
 beforeEach(() => {
   localStorage.clear();
   failing.clear();
+  held.clear();
 });
 
 describe("keeping a person's answers", () => {
@@ -509,6 +513,20 @@ describe("removing and signing out", () => {
     go();
     expect(await refreshing).toBeNull();
     expect(shelf.items.has(recordKey(ME))).toBe(false);
+  });
+
+  it("who they are, asked by a refresh before signing out and answered after it, doesn't sign them back in (#1489)", async () => {
+    let answer = () => {};
+    held.set("/api/auth/me", new Promise<void>((resolve) => (answer = resolve)));
+    const shelf = memoryShelf();
+    const client = signedIn();
+    const refreshing = refresh(client, ME, shelf);
+    await vi.waitFor(() => expect(client.isFetching({ queryKey: ["me"] })).toBe(1));
+    await forget(client, ME, shelf);
+    answer();
+    await refreshing.catch(() => undefined);
+    expect(client.getQueryData(["me"])).toBeNull();
+    expect(client.getQueryState(["me"])?.fetchStatus).toBe("idle");
   });
 
   it("a troupe's scenes being saved when the person signs out are not written after it (#799)", async () => {
