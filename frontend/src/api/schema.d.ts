@@ -32029,6 +32029,7 @@ export interface components {
             /** Reply As */
             reply_as: components["schemas"]["ConversationChoiceOut"][];
             reply_to: components["schemas"]["LetterReplyToOut"] | null;
+            seal: components["schemas"]["Seal"];
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
@@ -41073,6 +41074,25 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /**
+         * Seal
+         * @description A letter's seal as those it came to see it (#1477): an initial (None for a plain
+         *     seal), its style and its wax.
+         */
+        Seal: {
+            /** Initial */
+            initial: string | null;
+            /**
+             * Style
+             * @enum {string}
+             */
+            style: "decorative" | "gothic" | "roman";
+            /**
+             * Wax
+             * @enum {string}
+             */
+            wax: "red" | "black" | "green" | "navy" | "gold" | "purple";
         };
         /** SearchOut */
         SearchOut: {

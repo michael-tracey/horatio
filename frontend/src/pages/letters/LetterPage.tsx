@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterOut } from "../../api/types";
@@ -8,9 +8,12 @@ import { LinkButton } from "../../components/LinkButton";
 import { Markdown } from "../../components/Markdown";
 import { Badge, Button, Card, ErrorText, Field, Loading, PageTitle, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { useCharacterLetters } from "./CharacterLetters";
+import { OpenAnimation } from "./OpenAnimation";
+import { openedHere, openingFor } from "./opening";
 import { returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
 import { WriteLetter } from "./WriteLetter";
 
@@ -57,6 +60,12 @@ function Draft({ letter }: { letter: LetterOut }) {
 
 function Letter({ letter: l }: { letter: LetterOut }) {
   const dates = useDates();
+  const reduced = useReducedMotion();
+  // Decided once, as it is first shown: opening it marks it read (#1477).
+  const [opening, setOpening] = useState(() => openingFor(l, reduced, openedHere));
+  useEffect(() => {
+    if (l.unread) openedHere.add(l.id);
+  }, [l.id, l.unread]);
   const sent = l.state !== "draft";
   const back = l.sender_id && !l.reply_as.length ? `/characters/${l.sender_id}/letters` : l.reply_as[0] ? `/characters/${l.reply_as[0].id}/letters` : `/troupes/${l.troupe_id}`;
   const returned = returnedLine(l);
@@ -127,6 +136,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         </Card>
       )}
       {staffActs && <StaffActions letter={l} />}
+      {opening.kind === "open" && <OpenAnimation opening={opening} letter={{ subject: l.subject, body: l.body, seal: l.seal }} onDone={() => setOpening({ kind: "none" })} />}
     </div>
   );
 }

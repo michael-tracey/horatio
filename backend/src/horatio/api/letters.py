@@ -79,6 +79,8 @@ class LetterReplyToOut(BaseModel):
 
 class LetterOut(LetterSummaryOut):
     body: str
+    # Its seal, as those it came to see it (#1477).
+    seal: signets.Seal
     reply_to: LetterReplyToOut | None
     # The characters the viewer can answer it as: those it came to whom they speak for.
     reply_as: list[ConversationChoiceOut]
@@ -275,6 +277,7 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
         {
             **summary_fields(db, user, letter, staff),
             "body": letter.body,
+            "seal": signets.seal_of(db, letter),
             "reply_to": LetterReplyToOut(
                 id=reply_to.id,
                 subject=reply_to.subject,

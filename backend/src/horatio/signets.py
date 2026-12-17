@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from horatio import audit, letters
-from horatio.models import Character, Troupe, User
+from horatio.models import Character, Letter, Troupe, User
 
 Style = Literal["decorative", "gothic", "roman"]
 Wax = Literal["red", "black", "green", "navy", "gold", "purple"]
@@ -67,6 +67,25 @@ def of(character: Character) -> Signet:
         wax=chosen.wax or WAXES[0],
         default=chosen == SignetChoice(),
     )
+
+
+class Seal(BaseModel):
+    """A letter's seal as those it came to see it (#1477): an initial (None for a plain
+    seal), its style and its wax."""
+
+    initial: str | None
+    style: Style
+    wax: Wax
+
+
+def seal_of(db: Session, letter: Letter) -> Seal:
+    """The seal on a letter, as anyone who may read it sees it: its sender's signet as it
+    stands, or, where the sender is gone, the default from the name it was sent under."""
+    character = db.get(Character, letter.sender_id) if letter.sender_id else None
+    if character is None:
+        return Seal(initial=default_initial(letter.sender_name), style=STYLES[0], wax=WAXES[0])
+    found = of(character)
+    return Seal(initial=found.initial, style=found.style, wax=found.wax)
 
 
 def troupes_using_letters(troupes: list[Troupe]) -> list[Troupe]:

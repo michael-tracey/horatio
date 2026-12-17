@@ -36787,6 +36787,9 @@
               }
             ]
           },
+          "seal": {
+            "$ref": "#/components/schemas/Seal"
+          },
           "sender_id": {
             "anyOf": [
               {
@@ -36874,6 +36877,7 @@
           "written_by",
           "on_behalf",
           "body",
+          "seal",
           "reply_to",
           "reply_as",
           "can_edit",
@@ -59398,6 +59402,50 @@
           "ends_at"
         ],
         "title": "ScheduledGameOut",
+        "type": "object"
+      },
+      "Seal": {
+        "description": "A letter's seal as those it came to see it (#1477): an initial (None for a plain\nseal), its style and its wax.",
+        "properties": {
+          "initial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial"
+          },
+          "style": {
+            "enum": [
+              "decorative",
+              "gothic",
+              "roman"
+            ],
+            "title": "Style",
+            "type": "string"
+          },
+          "wax": {
+            "enum": [
+              "red",
+              "black",
+              "green",
+              "navy",
+              "gold",
+              "purple"
+            ],
+            "title": "Wax",
+            "type": "string"
+          }
+        },
+        "required": [
+          "initial",
+          "style",
+          "wax"
+        ],
+        "title": "Seal",
         "type": "object"
       },
       "SearchOut": {
