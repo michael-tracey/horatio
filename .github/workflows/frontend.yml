@@ -47,7 +47,10 @@ jobs:
         shard: [1, 2, 3, 4]
     services:
       postgres:
-        image: postgres:18
+        # Docker Hub's postgres:18 through Google's mirror of it, which has no limit on
+        # anonymous pulls: Docker Hub's stopped every shard at "Initialize containers"
+        # on busy days (#1480). The same image, digest for digest.
+        image: mirror.gcr.io/library/postgres:18
         env:
           POSTGRES_USER: horatio
           POSTGRES_PASSWORD: horatio
