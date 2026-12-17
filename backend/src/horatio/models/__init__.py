@@ -84,6 +84,7 @@ from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
 from horatio.models.notifications import (
+    DiscordNotice,
     EmailDigest,
     EmailNotice,
     Notification,
@@ -254,6 +255,7 @@ __all__ = [
     "PasskeySignIn",
     "PushDevice",
     "PushNotice",
+    "DiscordNotice",
     "OwedAction",
     "Project",
     "ProjectCycle",

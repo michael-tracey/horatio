@@ -614,6 +614,10 @@ def deliver_cycle(
                 f"/characters/{character.id}/results",
                 troupe_id=troupe.id,
                 character_id=character.id,
+                # The results themselves, on Discord for those who chose that (#1484),
+                # unless the troupe's Discord posts them to the character's channel.
+                content=lambda _person, message=message: message,
+                channel_post=True,
             )
             done.delivered += 1
             done.updated += last is not None

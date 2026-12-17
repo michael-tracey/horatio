@@ -193,12 +193,17 @@ def ok_(response: Any) -> Any:
 def test_the_locked_ones_say_so(client_for: Callable[[], TestClient]) -> None:
     person = sign_up(client_for, "locked")
     topics = shown(person)
-    assert routes(topics["security"]) == {"bell": (True, True)}
+    # Each topic with a bell can come to Discord, off until chosen (#1484).
+    assert routes(topics["security"]) == {"bell": (True, True), "discord": (False, False)}
     assert routes(topics["account_emails"]) == {"email": (True, True)}
     # New blog articles: in the bell unless turned off, and never by email or push (#1165).
     assert routes(topics["blog_new"]) == {"bell": (True, False)}
     # Teaching asked of your character: always in the bell; pushed if you tick it (#1097).
-    assert routes(topics["teaching"]) == {"bell": (True, True), "push": (False, False)}
+    assert routes(topics["teaching"]) == {
+        "bell": (True, True),
+        "push": (False, False),
+        "discord": (False, False),
+    }
     assert topics["teaching"]["task"] is True
     for way in ("bell", "email", "push"):
         refused = person.client.put(
@@ -314,7 +319,8 @@ def choosable() -> list[tuple[Topic, Way]]:
         (topic, way)
         for topic in TOPICS
         for way in topic.routes
-        if topic.choosable(way) and topic.kinds
+        # Discord's choices are honoured in tests/test_discord_dms.py, with a fake Discord.
+        if topic.choosable(way) and topic.kinds and way != "discord"
     ]
 
 
@@ -356,7 +362,7 @@ def test_each_choice_is_honoured(
         assert ((mailed if way == "email" else pushed) is not None) == (not default)
         return
     bell, mailed = sent(session, user, kind)
-    came = {"bell": bell, "email": mailed, "push": pushed_to(session, kind)}
+    came = {"bell": bell, "email": mailed, "push": pushed_to(session, kind), "discord": False}
     assert came[way] == (not default)
     # The other ways are as they were.
     for other, route in topic.routes.items():

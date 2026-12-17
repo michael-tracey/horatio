@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, func
+from sqlalchemy import DateTime, ForeignKey, Index, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from horatio.models.base import Record
@@ -117,4 +117,32 @@ class PushNotice(Record):
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     # Held for the end of the person's quiet hours (#1196): when they end. Those held
     # together go as one push.
+    held_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DiscordNotice(Record):
+    """A notification waiting to go to one person as a Discord message from Horatio's
+    bot (#1484, horatio.discord_dms): the line and link the bell shows, and, where they
+    chose it, what it says. Gone once sent, or once it can't be."""
+
+    __tablename__ = "discord_notices"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # Which topic it comes under (horatio.notification_choices), e.g. "letters".
+    topic: Mapped[str]
+    troupe: Mapped[str | None]
+    summary: Mapped[str]
+    link: Mapped[str]
+    # What it says, as Markdown, for a topic whose message carries it, as the person
+    # could read it in Horatio as it was sent; None for a line and a link.
+    content: Mapped[str | None] = mapped_column(Text)
+    # When it may go: at once, at the end of the person's quiet hours, or after a
+    # failure worth trying again.
+    due_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    # Held for the end of the person's quiet hours (#1196): when they end.
     held_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

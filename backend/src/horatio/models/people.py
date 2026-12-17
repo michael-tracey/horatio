@@ -80,6 +80,9 @@ class User(Imported, Record):
     # it did.
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     merged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why Discord last refused a message from Horatio's bot to them (#1484,
+    # horatio.discord_dms), told once in the bell; cleared once one goes.
+    discord_refused: Mapped[str | None]
 
 
 class FormerHandle(Record):
