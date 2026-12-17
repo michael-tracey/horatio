@@ -639,6 +639,8 @@ MESSAGES: dict[str, str] = {
     "letter.delivered_by_hand": "{actor} delivered {letter}.",
     "letter.delivered_now": "{actor} delivered the {count} letters waiting to go out.",
     "letter.extra": "{actor} gave {character} {count} extra letters{because}.",
+    "letter.signet": "{actor} changed {character_name}'s signet to {initial}, {style}, in {wax}"
+    " wax.",
     # Letters' in-world touches (#1474).
     "letter.seal_broken": "{actor} broke the seal of {letter}{because}.",
     "letter.waylaid": "{actor} waylaid the courier of {letter}: {fate}.",

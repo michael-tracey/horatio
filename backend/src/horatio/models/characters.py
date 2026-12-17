@@ -163,6 +163,10 @@ class Character(Imported, Record):
     # A first acceptance puts it on that troupe's list of locations and clears it;
     # None for none.
     haven_draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The seal pressed into its letters' wax (horatio.signets, #1475): {"initial",
+    # "style", "wax"}, each only where its player or staff chose one; empty for the
+    # default, from its name.
+    signet: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
 
 
 class CharacterTrait(Record):
