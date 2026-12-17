@@ -548,6 +548,7 @@ export type LetterOut = Schemas["LetterOut"];
 export type LetterSummaryOut = Schemas["LetterSummaryOut"];
 export type LetterTroupeOut = Schemas["LetterTroupeOut"];
 export type CharacterLettersOut = Schemas["CharacterLettersOut"];
+export type StaffLetterOut = Schemas["StaffLetterOut"];
 export type StaffLettersOut = Schemas["StaffLettersOut"];
 export type LetterSettingsOut = Schemas["LetterSettingsOut"];
 export type Signet = Schemas["Signet"];

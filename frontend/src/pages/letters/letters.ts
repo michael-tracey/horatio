@@ -3,7 +3,7 @@
  * and a reply's quoting.
  */
 import { api, unwrap } from "../../api/client";
-import type { LetterSettingsOut, LetterSummaryOut, LetterTroupeOut } from "../../api/types";
+import type { LetterSettingsOut, LetterSummaryOut, LetterTroupeOut, StaffLetterOut } from "../../api/types";
 import { listed } from "../conversations/conversations";
 
 /** Whether a troupe's characters write letters, as its settings offer it. */
@@ -84,6 +84,37 @@ export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held">): string 
     default:
       return "Couldn't be delivered";
   }
+}
+
+/**
+ * When a letter waiting goes out, for its staff's queue (#1483), as the server works it out:
+ * "goes out Fri 18 Dec, 7:00 pm", "goes out with the next cycle's batch", "held". `when`
+ * writes a time; one already come goes "on the next round" of the delivery worker.
+ */
+export function goesOutWords(l: Pick<StaffLetterOut, "goes_out" | "goes_out_at">, delivery: LetterSettingsOut["delivery"], when: (at: string) => string, now: number = Date.now()): string {
+  const at = l.goes_out_at;
+  const timed = at ? (Date.parse(at) <= now ? "goes out on the next round" : `goes out ${when(at)}`) : null;
+  const unTimed = delivery === "by_hand" ? "goes out when a storyteller delivers it" : "goes out with the next cycle's batch";
+  switch (l.goes_out) {
+    case "approval":
+      return "goes out once approved";
+    case "held":
+      return "held";
+    case "by_hand":
+      return "goes out when a storyteller delivers it";
+    case "late":
+      return `late: ${timed ?? unTimed}`;
+    case "batch":
+      return timed ? `${timed}, with the batch` : unTimed;
+    default:
+      return timed ?? "goes out on the next round";
+  }
+}
+
+/** Those a letter is to, the first `shown` by name: the rest are counted. */
+export function shortTo(l: Pick<LetterSummaryOut, "recipients">, shown = 3): { names: string; more: number } {
+  const names = l.recipients.map((r) => r.name);
+  return { names: names.slice(0, shown).join(", "), more: Math.max(0, names.length - shown) };
 }
 
 /** Who a letter is to, as a sentence: "Cora Lind and Marcus Vale". */

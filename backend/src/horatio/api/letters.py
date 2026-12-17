@@ -6,7 +6,7 @@ Between characters (horatio.between_characters): conversations, letters and the
 players stopped from both."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import HTTPException, status
@@ -239,13 +239,28 @@ class NextDeliveryOut(BaseModel):
     words: str
 
 
+class StaffLetterOut(LetterSummaryOut):
+    """A letter not yet out, for its troupe's staff, with when it goes (#1483)."""
+
+    # When it goes out: at a time of its own ("at"), with the troupe's batch, when a
+    # storyteller delivers it ("by_hand"), held, late (its courier waylaid), or once
+    # approved. `goes_out_at` is that time, where there is one: for "batch" and "late"
+    # with none, the next cycle's batch.
+    goes_out: Literal["at", "batch", "by_hand", "held", "late", "approval"]
+    goes_out_at: datetime | None
+    # When it was sent, to wait for delivery or approval.
+    queued_at: datetime | None
+
+
 class StaffLettersOut(BaseModel):
     settings: LetterSettingsOut
     # Whether the viewer approves and refuses letters.
     can_decide: bool
     unavailable: str | None
-    waiting: list[LetterSummaryOut]
-    queued: list[LetterSummaryOut]
+    # Oldest first.
+    waiting: list[StaffLetterOut]
+    # Soonest to go out first; those with no time of their own after, then held ones.
+    queued: list[StaffLetterOut]
     delivered: list[LetterSummaryOut]
     # Refused, stopped or returned.
     ended: list[LetterSummaryOut]
@@ -727,9 +742,9 @@ def staff_letters(
     character_id: uuid.UUID | None = None,
 ) -> StaffLettersOut:
     """The troupe's letters, for its running staff, by one character (from it or to
-    it) if asked: waiting for approval, waiting to go out (and when they do),
-    delivered, and refused, stopped or returned; the latest first, but for those
-    waiting, oldest first."""
+    it) if asked: waiting for approval (oldest first), waiting to go out (each with
+    when it goes, soonest first, #1483), delivered, and refused, stopped or returned
+    (the latest first)."""
     troupe = staff_of(db, user, troupe_id)
     query = select(Letter).where(Letter.troupe_id == troupe.id, Letter.state != letters.DRAFT)
     if character_id is not None:
@@ -743,17 +758,49 @@ def staff_letters(
         )
     found = list(db.scalars(query.order_by(Letter.sent_at.desc(), Letter.id)))
 
-    def out(state: tuple[str, ...], oldest: bool = False) -> list[LetterSummaryOut]:
-        chosen = [lt for lt in found if lt.state in state]
-        if oldest:
-            chosen.reverse()
-        else:
-            chosen = sorted(
-                chosen,
-                key=lambda lt: lt.delivered_at or lt.ended_at or lt.sent_at or lt.created_at,
-                reverse=True,
-            )[:SHOWN]
+    def out(state: tuple[str, ...]) -> list[LetterSummaryOut]:
+        chosen = sorted(
+            (lt for lt in found if lt.state in state),
+            key=lambda lt: lt.delivered_at or lt.ended_at or lt.sent_at or lt.created_at,
+            reverse=True,
+        )[:SHOWN]
         return [summary_out(db, user, lt) for lt in chosen]
+
+    found_settings = letters.settings_of(troupe)
+    batch = (
+        letters.batch_at(db, troupe, found_settings)
+        if found_settings.delivery == letters.BEFORE_DUE
+        else None
+    )
+    at = letters.now()
+
+    def unsent(state: str) -> list[StaffLetterOut]:
+        chosen = [
+            (lt, letters.goes_out(lt, found_settings, batch, at))
+            for lt in found
+            if lt.state == state
+        ]
+        # Soonest first: a time of its own, then those waiting for something with none
+        # (the next batch, a storyteller's hand), held ones last; oldest sent first within.
+        last = datetime.max.replace(tzinfo=UTC)
+
+        def order(pair: tuple[Letter, letters.GoesOut]) -> tuple[int, datetime, datetime, str]:
+            letter, going = pair
+            rank = 2 if going.kind == "held" else 0 if going.at is not None else 1
+            sent = letter.queued_at or letter.sent_at or letter.created_at
+            return (rank, going.at or last, sent, str(letter.id))
+
+        return [
+            StaffLetterOut.model_validate(
+                {
+                    **summary_fields(db, user, lt, letters.staff_reads(db, user, lt)),
+                    "goes_out": going.kind,
+                    "goes_out_at": going.at,
+                    "queued_at": lt.queued_at or lt.sent_at,
+                }
+            )
+            for lt, going in sorted(chosen, key=order)
+        ]
 
     characters = conversations.choices(db, troupe, as_staff=True)
     grants = letters.grants_in(db, troupe)
@@ -767,8 +814,8 @@ def staff_letters(
         settings=LetterSettingsOut.model_validate(letters.settings_of(troupe).model_dump()),
         can_decide=letters.deciding(db, user, troupe),
         unavailable=letters.unavailable(troupe),
-        waiting=out((letters.WAITING,), oldest=True),
-        queued=out((letters.QUEUED,), oldest=True),
+        waiting=unsent(letters.WAITING),
+        queued=unsent(letters.QUEUED),
         delivered=out((letters.DELIVERED,)),
         ended=out((letters.REFUSED, letters.STOPPED, letters.RETURNED, letters.LOST)),
         next_delivery=NextDeliveryOut(at=next_one.at, words=next_one.words),
