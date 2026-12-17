@@ -51,21 +51,23 @@
   transform-style: preserve-3d;
 }
 .opening-page,
-.opening-fold {
-  background: linear-gradient(160deg, #f4ead2, #e2d3ae);
-}
-.opening-page {
-  position: relative;
-  z-index: 1;
-  min-height: 5.5rem;
+.opening-face-in {
   padding: 0.6rem 1rem;
   color: #3a2a1a;
   font-family: "Crimson Pro", Georgia, serif;
   font-size: 0.8rem;
   line-height: 1.35;
+  background: linear-gradient(160deg, #f4ead2, #e2d3ae);
+}
+.opening-page {
+  position: relative;
+  z-index: 1;
+  height: 5.5rem;
+  overflow: hidden;
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
 }
-.opening-page p {
+.opening-page p,
+.opening-face-in p {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -81,22 +83,36 @@
   left: 0;
   right: 0;
   height: 5.5rem;
-  backface-visibility: visible;
+  transform-style: preserve-3d;
+}
+/* Each fold has two faces: the inner one written on, the outer one blank, never seen through. */
+.opening-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.opening-face-out {
+  transform: rotateX(180deg);
 }
 /* Folded over the middle, they open out once the seal gives. */
 .opening-fold-top {
   bottom: 100%;
   transform-origin: 50% 100%;
   transform: rotateX(-178deg);
-  background: linear-gradient(0deg, #e8dbb9, #d9c79d);
   animation: opening-unfold-top 320ms ease-out 380ms forwards;
+}
+.opening-fold-top .opening-face-out {
+  background: linear-gradient(180deg, #e8dbb9, #d9c79d);
 }
 .opening-fold-bottom {
   top: 100%;
   transform-origin: 50% 0;
   transform: rotateX(178deg);
-  background: linear-gradient(180deg, #e8dbb9, #d9c79d);
   animation: opening-unfold-bottom 320ms ease-out 520ms forwards;
+}
+.opening-fold-bottom .opening-face-out {
+  background: linear-gradient(0deg, #e8dbb9, #d9c79d);
 }
 
 /* --- the seal, cracking in two ------------------------------------------------------------ */

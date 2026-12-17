@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../../components/ui";
 import { OPENING_MS, type Opening } from "./opening";
@@ -39,7 +39,10 @@ export function OpenAnimation({ opening, letter, onDone }: { opening: Exclude<Op
     };
     // Once, as it opens.
   }, []);
-  const lines = plainLines(letter.body, 4, 34);
+  // Written from the top of the sheet down: the subject and the first lines on the top fold,
+  // more in the middle, and the rest on the bottom fold.
+  const lines = plainLines(letter.body, 9, 40);
+  const [top, middle, bottom] = [lines.slice(0, 2), lines.slice(2, 6), lines.slice(6)];
   return createPortal(
     <div
       role="dialog"
@@ -52,14 +55,16 @@ export function OpenAnimation({ opening, letter, onDone }: { opening: Exclude<Op
     >
       <div className="opening-stage" aria-hidden="true">
         <div className="opening-paper">
-          <div className="opening-fold opening-fold-top" />
-          <div className="opening-page">
+          <Fold at="top">
             {letter.subject && <p className="opening-subject">{letter.subject}</p>}
-            {lines.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
+            <Lines lines={top} />
+          </Fold>
+          <div className="opening-page">
+            <Lines lines={middle} />
           </div>
-          <div className="opening-fold opening-fold-bottom" />
+          <Fold at="bottom">
+            <Lines lines={bottom} />
+          </Fold>
         </div>
         <div className="opening-seal">
           <div className="opening-half opening-half-left">
@@ -77,4 +82,21 @@ export function OpenAnimation({ opening, letter, onDone }: { opening: Exclude<Op
     </div>,
     document.body,
   );
+}
+
+/**
+ * One of the letter's folds: its inner face, written on, shows once it opens out; its outer face,
+ * blank paper, while it is folded over the middle.
+ */
+function Fold({ at, children }: { at: "top" | "bottom"; children: ReactNode }) {
+  return (
+    <div className={`opening-fold opening-fold-${at}`}>
+      <div className="opening-face opening-face-in">{children}</div>
+      <div className="opening-face opening-face-out" />
+    </div>
+  );
+}
+
+function Lines({ lines }: { lines: string[] }) {
+  return lines.map((line, i) => <p key={i}>{line}</p>);
 }
