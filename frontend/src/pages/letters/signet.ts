@@ -96,32 +96,6 @@ export type SealLook = {
   wax: SignetWax;
 };
 
-/**
- * The seal a letter goes out under. The sender's own signet; or, for #1474, a letter signed
- * with an alias carries the alias's initial in the default style and wax, and an unsigned one a
- * plain seal: what a recipient sees never shows the real character's signet.
- */
-export function sealFor(signet: Pick<Signet, "initial" | "style" | "wax">, as?: { alias?: string | null; unsigned?: boolean }): SealLook {
-  if (as?.unsigned) return { initial: null, style: DECORATIVE.value, wax: DEEP_RED.value };
-  if (as?.alias)
-    return {
-      initial: firstLetter(as.alias),
-      style: DECORATIVE.value,
-      wax: DEEP_RED.value,
-    };
-  return {
-    initial: signet.initial ?? null,
-    style: signet.style,
-    wax: signet.wax,
-  };
-}
-
-/** A name's first letter, as a capital; null for a name with none. */
-export function firstLetter(name: string): string | null {
-  const found = [...name].find((ch) => /\p{L}/u.test(ch));
-  return found ? found.toUpperCase() : null;
-}
-
 let fontsAsked = false;
 
 /**

@@ -5,6 +5,7 @@ animation."""
 
 import uuid
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -137,6 +138,46 @@ def test_a_letter_comes_sealed_with_its_senders_signet_and_opens_unread_once(
     assert signets.seal_of(session, gone) == signets.Seal(
         initial="D", style="decorative", wax="red"
     )
+
+
+def test_a_letter_keeps_the_seal_it_was_sent_with(post: Post, session: Session) -> None:
+    """#1491: a change to the signet reaches the letters sent after it, never those
+    before, for its recipient, staff and its sender alike; a letter waiting for its
+    courier was sealed as it was sent, not as it is delivered."""
+    post.turn_on(delivery="delay", delay_hours=1)
+    choose(post, initial="W", style="gothic", wax="navy")
+    sent = post.wrote()
+    assert sent["state"] == "queued"
+    old = {"initial": "W", "style": "gothic", "wax": "navy"}
+    choose(post, initial="R", style="roman", wax="purple")
+    assert post.deliver_due(timedelta(hours=2)) == 1
+
+    for person in (post.bram, post.troupe.storyteller, post.troupe.player):
+        assert person.client.get(f"/letters/{sent['id']}").json()["seal"] == old
+    later = post.wrote()
+    assert later["seal"] == {"initial": "R", "style": "roman", "wax": "purple"}
+
+
+def test_an_alias_or_unsigned_letter_keeps_nothing_of_the_real_signet(
+    post: Post, session: Session
+) -> None:
+    """#1491: the alias and unsigned rules apply as the seal is pressed, so what is kept
+    on the letter is the alias's or a plain seal, never the character's."""
+    post.turn_on(aliases=True)
+    choose(post, initial="W", style="gothic", wax="navy")
+    alias(post, post.agnes, "Lady Ashcombe")
+    masked = post.wrote(signature="alias", alias="Lady Ashcombe")
+    unsigned = post.wrote(signature="unsigned")
+    draft = post.wrote(send=False)
+
+    def kept(found: dict[str, Any]) -> Any:
+        letter = session.get(Letter, uuid.UUID(found["id"]))
+        assert letter is not None
+        return letter.seal
+
+    assert kept(masked) == {"initial": "L", "style": "decorative", "wax": "red"}
+    assert kept(unsigned) == {"initial": None, "style": "decorative", "wax": "red"}
+    assert kept(draft) is None
 
 
 def test_the_signet_goes_with_the_character_in_its_export(post: Post) -> None:

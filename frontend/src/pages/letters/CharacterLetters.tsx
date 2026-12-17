@@ -124,7 +124,6 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
           characterId={characterId}
           characterName={characterName}
           troupes={troupes}
-          signet={found.data.signet}
           computer={found.data.computer}
           replyTo={answering?.id}
           aliasTo={answering && !answering.sender_id && !answering.unsigned ? answering.sender_name : undefined}

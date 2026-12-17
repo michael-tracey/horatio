@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { ConversationChoiceOut, LetterOut, LetterTroupeOut, Signet } from "../../api/types";
+import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../api/types";
 import { CharacterPicker } from "../../components/CharacterPicker";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
@@ -11,7 +11,6 @@ import { listed } from "../conversations/conversations";
 import { LetterTouches, touchesBody, touchesOf, type Touches } from "./LetterTouches";
 import { SendAnimation, type Outgoing } from "./SendAnimation";
 import { endingFor, sendingFor, type Sending } from "./sending";
-import { sealFor } from "./signet";
 
 const RichEditor = lazy(() => import("../character/RichEditor"));
 
@@ -27,8 +26,8 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * under an alias goes to the alias (`aliasTo`), whose writer the server adds and never names; the
  * troupe's in-world touches (#1474) are chosen in `LetterTouches`.
  *
- * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the
- * character's signet, or, with Computer 3 or more (`computer`), sent from a terminal.
+ * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
+ * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
  */
 export function WriteLetter({
   characterId,
@@ -39,13 +38,11 @@ export function WriteLetter({
   aliasTo,
   draft,
   onDone,
-  signet,
   computer = 0,
 }: {
   characterId: string;
   characterName: string;
   troupes: LetterTroupeOut[];
-  signet: Signet;
   computer?: number;
   start?: Partial<LetterFields>;
   replyTo?: string;
@@ -123,8 +120,9 @@ export function WriteLetter({
         body: letter.body,
         // As the writer named them: an alias stays an alias.
         to: toNames,
-        // Under an alias, its initial; unsigned, a plain seal: never the signet (#1474).
-        seal: sealFor(signet, { alias: letter.signed_as, unsigned: letter.unsigned }),
+        // The seal it was sent with, as the server kept it (#1491): under an alias, its
+        // initial; unsigned, a plain seal; never the signet behind them (#1474).
+        seal: letter.seal,
         sealDescription: letter.sealed ? letter.seal_description : null,
         ending: endingFor(letter, troupe.delivery, letter.courier_name),
         courier: letter.courier_name,

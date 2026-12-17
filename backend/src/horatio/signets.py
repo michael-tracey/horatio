@@ -8,7 +8,9 @@ changed by those who write its letters: its player (or those an NPC is assigned 
 the troupe's running staff.
 
 What a recipient may see of a letter's seal is the letter's business, not the signet's:
-a letter under an alias or unsigned (#1474) never shows the real character's signet."""
+a letter under an alias or unsigned (#1474) never shows the real character's signet.
+Each letter keeps the seal it was sent with (#1491, `Letter.seal`): changing the signet
+changes the letters sent after, never those before."""
 
 from typing import Literal
 
@@ -79,10 +81,19 @@ class Seal(BaseModel):
 
 
 def seal_of(db: Session, letter: Letter) -> Seal:
-    """The seal on a letter, as anyone who may read it sees it. Under an alias (#1474),
-    the alias's initial in the default style and wax; unsigned, a plain seal: never the
-    real character's signet. Otherwise its sender's signet as it stands, or, where the
-    sender is gone, the default from the name it went under."""
+    """The seal on a letter, as anyone who may read it sees it: the one pressed into it
+    as it was sent (#1491), whatever its sender's signet is now. One not yet sent shows
+    the seal it would go out under."""
+    if letter.seal is not None:
+        return Seal.model_validate(letter.seal)
+    return sealing(db, letter)
+
+
+def sealing(db: Session, letter: Letter) -> Seal:
+    """The seal a letter goes out under. Under an alias (#1474), the alias's initial in
+    the default style and wax; unsigned, a plain seal: never the real character's
+    signet. Otherwise its sender's signet as it stands, or, where the sender is gone,
+    the default from the name it went under."""
     if letter.signature == letters.UNSIGNED:
         return Seal(initial=None, style=STYLES[0], wax=WAXES[0])
     if letter.signature == letters.ALIAS:
@@ -92,6 +103,12 @@ def seal_of(db: Session, letter: Letter) -> Seal:
         return Seal(initial=default_initial(letter.sender_name), style=STYLES[0], wax=WAXES[0])
     found = of(character)
     return Seal(initial=found.initial, style=found.style, wax=found.wax)
+
+
+def press(db: Session, letter: Letter) -> None:
+    """Keep the seal on a letter as it is sent (#1491), its alias or unsigned already
+    chosen, so a later change to its sender's signet doesn't reach it."""
+    letter.seal = sealing(db, letter).model_dump()
 
 
 def troupes_using_letters(troupes: list[Troupe]) -> list[Troupe]:

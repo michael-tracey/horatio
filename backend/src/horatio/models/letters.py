@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from horatio.models.base import Record
@@ -82,6 +83,10 @@ class Letter(Record):
     alias: Mapped[str | None]
     sealed: Mapped[bool] = mapped_column(default=False, server_default="false")
     seal_description: Mapped[str | None]
+    # The seal pressed into it as it was sent (#1491, horatio.signets): {"initial",
+    # "style", "wax"}, the alias and unsigned rules already applied, so a later change to
+    # the sender's signet leaves it as it was. None until sent.
+    seal: Mapped[dict[str, str | None] | None] = mapped_column(JSONB)
     # The Retainer carrying it, with its name kept.
     courier_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("retainers.id", ondelete="SET NULL")

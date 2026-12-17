@@ -815,8 +815,10 @@ def discard(db: Session, actor: User, letter: Letter) -> None:
 
 def send(db: Session, actor: User, letter: Letter) -> None:
     """Send a draft: checked as it is now, against the troupe's settings, the sender's
-    allowance and the players stopped. It waits for approval, or for delivery, or (at
-    once) is delivered now."""
+    allowance and the players stopped. It is sealed now, with the seal it keeps (#1491),
+    and waits for approval, or for delivery, or (at once) is delivered now."""
+    from horatio import signets  # imports this module
+
     if letter.state != DRAFT or letter.written_by_id != actor.id:
         raise conflict("This letter has been sent already.")
     troupe = db.get_one(Troupe, letter.troupe_id)
@@ -847,6 +849,7 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     at = now()
     letter.sent_at = at
     letter.counts = counts
+    signets.press(db, letter)
     wait = found.mode == APPROVAL and not how.on_behalf
     if how.on_behalf:
         audit.record(
