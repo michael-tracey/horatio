@@ -2,7 +2,7 @@
 each person, and why Discord last refused one to them.
 
 Revision ID: 0333
-Revises: 0331
+Revises: 0332
 Create Date: 2026-12-17 04:00:00.000000
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0333"
-down_revision: str | None = "0331"
+down_revision: str | None = "0332"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
