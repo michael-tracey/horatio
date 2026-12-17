@@ -3777,7 +3777,7 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
 });
 
-test("characters write letters: one waits to be delivered, the allowance runs out, the lead sends it from the queue and the other reads and answers it (#1473, #1483)", async ({ browser }) => {
+test("characters write letters: one waits to be delivered, the allowance runs out, the lead sends it from the queue, and the other opens it, its seal cracking, reads and answers it (#1473, #1477, #1483)", async ({ browser }) => {
   const custodian = await person(browser, "letter-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "letter-lead");
@@ -3829,6 +3829,9 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await form.getByRole("textbox", { name: "The letter", exact: true }).click();
   await p.keyboard.type("Wear the silver mask, and come before midnight.");
   await form.getByRole("button", { name: "Send to Tobiah Crane" }).click();
+  // It goes out sealed with Ysolde's signet, into the post sack to wait for the lead (#1475): skipped.
+  await expect(p.getByRole("dialog", { name: "Sending the letter" })).toHaveAttribute("data-ending", "sack");
+  await p.keyboard.press("Escape");
   await expect(p.getByRole("heading", { name: "The masked ball" })).toBeVisible();
   await expect(p.getByText("Waiting to be delivered")).toBeVisible();
 
@@ -3865,6 +3868,12 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await v.goto(`/play/characters/${tobiah}?tab=tracker`);
   await v.getByRole("region", { name: "Letters" }).getByRole("link", { name: "1 unread" }).click();
   await v.getByRole("list", { name: "Received" }).getByRole("link", { name: "The masked ball" }).click();
+  // Opened for the first time, Ysolde's seal cracks and the letter unfolds (#1477): skipped.
+  const opening = v.getByRole("dialog", { name: "Opening the letter" });
+  await expect(opening.locator(".opening-half svg[data-initial='Y']")).toHaveCount(2);
+  await expect(opening).toHaveAttribute("data-broken", "false");
+  await v.keyboard.press("Escape");
+  await expect(opening).toHaveCount(0);
   await expect(v.getByText("Wear the silver mask, and come before midnight.")).toBeVisible();
   await v.getByRole("link", { name: "Reply" }).click();
   const reply = v.getByRole("form", { name: "Write a letter" });
@@ -3937,6 +3946,11 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await form.getByRole("checkbox", { name: "Sealed" }).check();
   await form.getByLabel("The seal").fill("a swan in black wax");
   await form.getByRole("button", { name: "Send to Caspar Thorne" }).click();
+  // It goes out under Lady Ashcombe's initial, never Odile's signet (#1475), into the sack to wait: skipped.
+  const sending = o.getByRole("dialog", { name: "Sending the letter" });
+  await expect(sending).toHaveAttribute("data-ending", "sack");
+  await expect(sending.locator("svg[data-initial]")).toHaveAttribute("data-initial", "L");
+  await o.keyboard.press("Escape");
   await expect(o.getByRole("heading", { name: "Midnight at the chapel" })).toBeVisible();
   await expect(o.getByText("Odile Fenwick, as Lady Ashcombe")).toBeVisible();
   // And a second, carried by Maria.
@@ -3949,6 +3963,10 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await o.keyboard.type("Under the third stone.");
   await second.getByLabel("Carried by").selectOption("Maria");
   await second.getByRole("button", { name: "Send to Caspar Thorne" }).click();
+  // Maria's hand carries it off (#1475): skipped.
+  await expect(sending).toHaveAttribute("data-ending", "courier");
+  await expect(sending).toContainText("Maria");
+  await o.keyboard.press("Escape");
   await expect(o.getByRole("heading", { name: "The ledger's key" })).toBeVisible();
 
   // The lead waylays Maria on the way: the letter is lost, and Odile told in story.
@@ -3981,6 +3999,8 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await reply.getByRole("textbox", { name: "The letter", exact: true }).click();
   await c.keyboard.type("I will come.");
   await reply.getByRole("button", { name: "Send to Lady Ashcombe" }).click();
+  await expect(c.getByRole("dialog", { name: "Sending the letter" })).toContainText("Lady Ashcombe");
+  await c.keyboard.press("Escape");
   await expect(c.getByRole("heading", { name: "Who are you?" })).toBeVisible();
   await expect(c.getByText("Odile")).toHaveCount(0);
 
@@ -3993,6 +4013,67 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await o.getByRole("list", { name: "Sent" }).getByRole("link", { name: "The ledger's key" }).click();
   await expect(o.getByText("Maria never came back from the docks.")).toBeVisible();
   await expect(o.getByText("Lost on the way")).toBeVisible();
+});
+
+test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {
+  const custodian = await person(browser, "signet-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "signet-lead");
+  const writer = await person(browser, "signet-writer");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.status() === 204 ? null : response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Pressed Signet ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (name: string, skills: [string, number][]) => {
+    const id = await builtVampire(writer.page, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      skills,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(writer.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const hacker = [["Computer", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Medicine", 1], ["Melee", 1]] as [string, number][];
+  const perpetua = await member("Perpetua Lisle", hacker);
+  await member("Ambrose Quill", ATTRIBUTES_AND_FOCUSES.skills!);
+
+  // Letters on, delivered at once; the signet is on the Letters tab, the first letter of her name.
+  await send(lead.page, "PUT", `/api/troupes/${troupeId}/letters/settings`, { mode: "open" });
+  const p = writer.page;
+  await p.goto(`/characters/${perpetua}/letters`);
+  const signet = p.getByRole("region", { name: "Signet" });
+  await expect(signet.getByRole("img", { name: "Perpetua Lisle's signet: P, decorative, in deep red wax" })).toBeVisible();
+  await signet.getByLabel("Initial").fill("L");
+  await expect(signet.getByRole("img", { name: /: L, decorative, in deep red wax$/ })).toBeVisible();
+  await signet.getByRole("radiogroup", { name: "Style" }).getByRole("radio", { name: "Gothic" }).click();
+  await expect(signet.getByRole("img", { name: /: L, gothic, in deep red wax$/ })).toBeVisible();
+  await signet.getByRole("radiogroup", { name: "Wax" }).getByRole("radio", { name: "Navy" }).click();
+  await expect(signet.getByRole("img", { name: /: L, gothic, in navy wax$/ })).toBeVisible();
+
+  // Perpetua has Computer 4: the letter is typed in a terminal, encrypted and sent at once.
+  await p.getByRole("region", { name: "Letters" }).getByRole("link", { name: "Write a letter" }).click();
+  const form = p.getByRole("form", { name: "Write a letter" });
+  await form.getByRole("combobox", { name: "To" }).fill("Ambr");
+  await p.getByRole("option", { name: /Ambrose Quill/ }).click();
+  await form.getByLabel("Subject").fill("The ledger");
+  await form.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await p.keyboard.type("Burn the second copy.");
+  await form.getByRole("button", { name: "Send to Ambrose Quill" }).click();
+  const sending = p.getByRole("dialog", { name: "Sending the letter" });
+  await expect(sending).toHaveAttribute("data-kind", "terminal");
+  await expect(sending).toHaveAttribute("data-level", "4");
+  await expect(sending).toHaveAttribute("data-ending", "fly");
+  await expect(sending).toContainText('$ send --to "Ambrose Quill" letter.txt.sealed');
+  await sending.getByRole("button", { name: "Skip" }).click();
+  await expect(sending).toHaveCount(0);
+  await expect(p.getByRole("heading", { name: "The ledger" })).toBeVisible();
 });
 
 test("staff read a closed conversation's history a part at a time, search it, print it and reopen it, and see the closed ones and the servers (#1466)", async ({ browser }) => {

@@ -124,10 +124,24 @@ def test_a_letter_in_a_language_is_read_only_by_those_who_know_it(post: Post) ->
 # --- aliases and unsigned letters -------------------------------------------------------------
 
 
+def signets_in(found: Any) -> list[dict[str, Any]]:
+    """Every signet-shaped part of an answer: its initial, style and wax."""
+    if isinstance(found, dict):
+        own = [{k: found.get(k) for k in ("initial", "style", "wax")}] if "wax" in found else []
+        return own + [s for v in found.values() for s in signets_in(v)]
+    if isinstance(found, list):
+        return [s for v in found for s in signets_in(v)]
+    return []
+
+
 def test_an_alias_s_recipient_never_learns_who_wrote_it_even_answering(post: Post) -> None:
-    """The guard: nothing Marcus's player can reach names Agnes, nor holds her id."""
+    """The guard: nothing Marcus's player can reach names Agnes, nor holds her id, nor
+    her signet (#1475)."""
     post.turn_on(aliases=True)
     alias(post, post.agnes, "Lady Ashcombe")
+    signet = {"initial": "Q", "style": "gothic", "wax": "purple"}
+    response = post.troupe.player.client.put(f"/characters/{post.agnes}/signet", json=signet)
+    assert response.status_code == 200, response.text
     assert (
         post.write(signature="alias", alias="Mrs Smith").json()["detail"]
         == "Mrs Smith isn't one of Agnes Wren's Alternate Identities."
@@ -178,11 +192,15 @@ def test_an_alias_s_recipient_never_learns_who_wrote_it_even_answering(post: Pos
         bram.get("/notifications").json(),
         export(post, post.bram, post.marcus),
     ]
+    unsigned = post.wrote(signature="unsigned", subject="Unsigned")
+    reachable.append(bram.get(f"/letters/{unsigned['id']}").json())
     for found in reachable:
         dumped = json.dumps(found)
         assert "Agnes" not in dumped, dumped
         assert post.agnes not in dumped, dumped
-    document = reachable[-1]
+        assert not any(seal == signet for seal in signets_in(found)), dumped
+        assert "purple" not in dumped and "gothic" not in dumped, dumped
+    document = reachable[4]
     assert [(lt["sent"], lt["sender"], lt["recipients"]) for lt in document["letters"]] == [
         (False, "Lady Ashcombe", ["Marcus Vale"]),
         (True, "Marcus Vale", ["Lady Ashcombe"]),

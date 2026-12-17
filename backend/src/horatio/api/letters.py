@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import between_characters, conversations, letters
+from horatio import between_characters, conversations, letters, locations, signets
 from horatio.api.conversations import (
     ConversationChoiceOut,
     ConversationPlayerOut,
@@ -96,6 +96,8 @@ class LetterReplyToOut(BaseModel):
 
 class LetterOut(LetterSummaryOut):
     body: str
+    # Its seal, as those it came to see it (#1477).
+    seal: signets.Seal
     # #1474. Its seal broken by staff, for its recipients and staff; who opened it,
     # for staff alone.
     seal_broken: bool
@@ -128,6 +130,8 @@ class LetterTroupeOut(BaseModel):
     why_not: str | None
     mode: Literal["off", "open", "approval"]
     most_recipients: int
+    # How its letters go out, for the sending animation (#1475).
+    delivery: Literal["at_once", "delay", "before_due", "by_hand"]
     as_player: bool
     on_behalf: bool
     # "2 of 3 letters left this cycle", where the troupe limits them and they count.
@@ -150,6 +154,12 @@ class CharacterLettersOut(BaseModel):
     waiting: list[LetterSummaryOut]
     drafts: list[LetterSummaryOut]
     unread: int
+    # Its signet (#1475), for those who write as it; and whether the viewer may change
+    # it, which they may only where one of its troupes uses letters.
+    signet: signets.Signet
+    can_change_signet: bool
+    # Its Computer rating, for the sending animation.
+    computer: int
 
 
 class LetterIn(BaseModel):
@@ -378,6 +388,7 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
         {
             **summary_fields(db, user, letter, staff),
             "body": letter.body if readable else "",
+            "seal": signets.seal_of(db, letter),
             "seal_broken": letter.seal_broken_at is not None and (staff or bool(mine)),
             "seal_note": letter.seal_note if staff else None,
             "waylaid_message": letter.waylaid_message if sender_side or staff else None,
@@ -430,6 +441,7 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
         why_not=letters.why_not_writing(db, user, character, troupe),
         mode=found.mode,
         most_recipients=found.most_recipients,
+        delivery=found.delivery,
         as_player=how.as_player,
         on_behalf=how.on_behalf,
         allowance=left.words() if left is not None and counts else None,
@@ -451,7 +463,8 @@ def character_letters(
     they went through: received, sent, waiting to go out, and the viewer's drafts; and
     whether they can write another in each of its troupes."""
     character = playable_character(db, user, character_id)
-    troupes = [troupe_out(db, user, character, t) for t in troupes_of(db, character)]
+    its_troupes = troupes_of(db, character)
+    troupes = [troupe_out(db, user, character, t) for t in its_troupes]
     found = [lt for lt in letters.of_character(db, character) if letters.may_read(db, user, lt)]
     received = [
         lt
@@ -472,7 +485,29 @@ def character_letters(
             outs[lt.id] for lt in own if lt.state == letters.DRAFT and lt.written_by_id == user.id
         ],
         unread=sum(1 for out in shown_received if out.unread),
+        signet=signets.of(character),
+        can_change_signet=signets.may_change(db, user, character, its_troupes),
+        computer=locations.rating_of(db, character, "skills", "Computer"),
     )
+
+
+@router.put("/characters/{character_id}/signet")
+def change_signet(
+    character_id: uuid.UUID, body: signets.SignetChoice, db: DbSession, user: CurrentUser
+) -> signets.Signet:
+    """Choose the character's signet, the seal on its letters: its initial, style and
+    wax, each left out for the default. Only where one of its troupes uses letters, by
+    its player or that troupe's running staff."""
+    character = playable_character(db, user, character_id)
+    if not signets.may_change(db, user, character, troupes_of(db, character)):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "A signet is chosen only where the character's troupe uses letters, by its"
+            " player or the troupe's staff.",
+        )
+    signets.change(db, user, character, body)
+    db.commit()
+    return signets.of(character)
 
 
 def writing_troupe(db: Session, user: User, character: Character, troupe_id: uuid.UUID) -> Troupe:

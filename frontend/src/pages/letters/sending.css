@@ -1,0 +1,411 @@
+/*
+ * A letter going out (#1475, SendAnimation.tsx). Only transforms and opacity move, so it stays
+ * smooth on a phone. The whole runs for --sending-ms; each part starts at a set delay.
+ */
+
+.sending {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(8 6 10 / 0.78);
+  cursor: pointer;
+  animation:
+    sending-in 200ms ease-out both,
+    sending-out 250ms ease-in calc(var(--sending-ms) - 250ms) forwards;
+}
+
+.sending-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(92vw, 34rem);
+  height: min(80vh, 26rem);
+}
+
+.sending-skip {
+  position: absolute;
+  right: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8rem;
+  color: rgb(255 255 255 / 0.75);
+  background: rgb(0 0 0 / 0.35);
+}
+.sending-skip:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.8);
+  outline-offset: 2px;
+}
+
+/* --- the envelope -------------------------------------------------------------------------- */
+
+.sending-leaving {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.sending-leaving-fly {
+  animation: sending-fly 700ms cubic-bezier(0.5, 0, 0.75, 0) 1750ms forwards;
+}
+.sending-leaving-sack {
+  animation: sending-drop 650ms cubic-bezier(0.55, 0, 1, 0.45) 1800ms forwards;
+}
+.sending-leaving-courier {
+  animation: sending-carried 650ms ease-in 1900ms forwards;
+}
+
+.sending-paper {
+  position: absolute;
+  z-index: 2;
+  width: min(62vw, 13rem);
+  min-height: min(60vw, 12.5rem);
+  padding: 0.9rem 1rem;
+  border-radius: 2px;
+  background: linear-gradient(160deg, #f4ead2, #e2d3ae);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  color: #3a2a1a;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  transform-origin: 50% 0;
+  animation:
+    sending-in 200ms ease-out both,
+    sending-fold 650ms ease-in-out 350ms forwards;
+}
+.sending-paper p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sending-paper-subject {
+  margin-bottom: 0.4rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+}
+
+.sending-envelope {
+  position: relative;
+  width: min(70vw, 15rem);
+  aspect-ratio: 8 / 5;
+  transform-style: preserve-3d;
+  animation: sending-envelope-in 350ms ease-out 450ms both;
+}
+.sending-envelope-back,
+.sending-envelope-front,
+.sending-envelope-flap {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+}
+.sending-envelope-back {
+  background: #c9b48a;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.5);
+}
+.sending-envelope-front {
+  z-index: 3;
+  background: linear-gradient(180deg, #e9dbb8, #dccaa0);
+  clip-path: polygon(0 0, 50% 52%, 100% 0, 100% 100%, 0 100%);
+}
+.sending-envelope-flap {
+  z-index: 4;
+  background: linear-gradient(180deg, #d8c597, #cdb784);
+  clip-path: polygon(0 0, 100% 0, 50% 58%);
+  transform-origin: 50% 0;
+  transform: perspective(600px) rotateX(180deg);
+  backface-visibility: visible;
+  animation: sending-flap 350ms ease-in-out 1000ms forwards;
+}
+.sending-seal {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 58%;
+  translate: -50% -50%;
+  opacity: 0;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+  animation: sending-press 300ms cubic-bezier(0.3, 1.6, 0.6, 1) 1350ms forwards;
+}
+.sending-envelope-to {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0.6rem;
+  overflow: hidden;
+  padding: 0 1rem;
+  color: #4a3826;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-style: italic;
+  font-size: 0.8rem;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* What the writer said the seal looks like (#1474), under the envelope once it is pressed. */
+.sending-seal-words {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  width: min(80vw, 18rem);
+  color: #e9dbb8;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-style: italic;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0;
+  animation: sending-show 300ms ease-out 1550ms forwards;
+}
+
+/* The post sack it drops into, to wait. */
+.sending-sack {
+  position: absolute;
+  bottom: 0;
+  width: min(40vw, 9rem);
+  height: min(30vw, 6.5rem);
+  border-radius: 40% 40% 18% 18% / 30% 30% 22% 22%;
+  background: radial-gradient(ellipse at 50% 15%, #2a1d12 0 30%, transparent 31%), linear-gradient(180deg, #7a5a3a, #5a4129);
+  box-shadow: inset 0 -10px 18px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  animation: sending-sack-in 350ms ease-out 1450ms forwards;
+}
+
+/* The courier's hand that takes it, and the Retainer's name on a tag. */
+.sending-courier {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+  translate: 0 -50%;
+  transform: translateX(120%);
+  animation:
+    sending-courier-in 350ms ease-out 1500ms forwards,
+    sending-courier-out 650ms ease-in 1900ms forwards;
+}
+.sending-hand {
+  width: 5.5rem;
+  height: 2.6rem;
+  border-radius: 1.3rem 0.4rem 0.4rem 1.3rem;
+  background: linear-gradient(180deg, #3b2f2a, #241c18);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.45);
+}
+.sending-tag {
+  max-width: 10rem;
+  overflow: hidden;
+  border: 1px solid #a68a5b;
+  border-radius: 2px;
+  padding: 0.1rem 0.5rem;
+  background: #efe3c4;
+  color: #3a2a1a;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* --- the terminal (Computer 3+) ------------------------------------------------------------ */
+
+.sending-terminal {
+  width: min(94vw, 36rem);
+  overflow: hidden;
+  border: 1px solid #1f5f2f;
+  border-radius: 8px;
+  background: #030803;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    0 20px 60px rgb(0 0 0 / 0.6),
+    0 0 40px rgb(51 255 102 / 0.08);
+  transform-origin: 18% 30%;
+  animation: sending-zoom 900ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.sending-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #12361b;
+  background: #071207;
+}
+.sending-terminal-bar span {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 9999px;
+  background: #1f5f2f;
+}
+.sending-terminal-bar em {
+  margin-left: auto;
+  color: #2fae55;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.7rem;
+  font-style: normal;
+}
+.sending-screen {
+  margin: 0;
+  min-height: 15rem;
+  padding: 0.8rem 0.9rem 1rem;
+  overflow: hidden;
+  color: #33ff66;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: clamp(0.62rem, 2.6vw, 0.8rem);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-shadow: 0 0 6px rgb(51 255 102 / 0.45);
+}
+.sending-dim {
+  color: #1f9e45;
+}
+.sending-line {
+  opacity: 0;
+  animation: sending-show 1ms linear var(--at) forwards;
+}
+.sending-typed {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  width: 0;
+  vertical-align: bottom;
+  white-space: pre;
+  animation:
+    sending-show 1ms linear var(--at) forwards,
+    sending-type 420ms steps(var(--chars), end) var(--at) forwards;
+}
+.sending-cipher {
+  color: #1fcf55;
+}
+.sending-art {
+  display: block;
+  white-space: pre;
+  line-height: 1.05;
+}
+.sending-sent {
+  font-weight: 700;
+}
+.sending-cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: #33ff66;
+  opacity: 0;
+  animation: sending-blink 600ms steps(1, end) var(--at) infinite;
+}
+
+/* --- keyframes ----------------------------------------------------------------------------- */
+
+@keyframes sending-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sending-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sending-show {
+  to {
+    opacity: 1;
+  }
+}
+/* The letter folds in three and slides down into the envelope. */
+@keyframes sending-fold {
+  40% {
+    transform: scaleY(0.34) translateY(10%);
+  }
+  to {
+    transform: scale(0.55, 0.2) translateY(150%);
+    opacity: 0;
+  }
+}
+@keyframes sending-envelope-in {
+  from {
+    opacity: 0;
+    transform: translateY(18%) scale(0.9);
+  }
+}
+@keyframes sending-flap {
+  to {
+    transform: perspective(600px) rotateX(0deg);
+  }
+}
+@keyframes sending-press {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sending-fly {
+  20% {
+    transform: translate(-4%, 6%) rotate(3deg);
+  }
+  to {
+    transform: translate(70vw, -60vh) rotate(-24deg) scale(0.35);
+    opacity: 0;
+  }
+}
+@keyframes sending-drop {
+  to {
+    transform: translateY(min(30vh, 10rem)) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes sending-sack-in {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sending-courier-in {
+  to {
+    transform: translateX(10%);
+  }
+}
+@keyframes sending-courier-out {
+  from {
+    transform: translateX(10%);
+  }
+  to {
+    transform: translateX(110vw);
+  }
+}
+@keyframes sending-carried {
+  to {
+    transform: translateX(110vw);
+  }
+}
+@keyframes sending-zoom {
+  from {
+    transform: scale(2.6);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes sending-type {
+  to {
+    width: calc(var(--chars) * 1ch);
+  }
+}
+@keyframes sending-blink {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}

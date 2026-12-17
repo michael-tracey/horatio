@@ -72,6 +72,7 @@ describe("letters (#1473)", () => {
       why_not: null,
       mode: "open",
       most_recipients: 8,
+      delivery: "at_once",
       as_player: true,
       on_behalf: false,
       allowance: null,
