@@ -316,6 +316,59 @@ test("phone notifications: turned on on this device, which kinds come, and turne
   expect(await page.evaluate(() => localStorage.getItem("e2e.push"))).toBeNull();
 });
 
+/**
+ * Discord messages (#1484). This suite's server has no Discord bot, and nobody here has a
+ * linked Discord account, so the page is shown with the bot set up and the account linked,
+ * and turning Discord on is kept by the test; the kinds ticked for Discord, and whether a
+ * letter's message carries it, are saved for real. Sending to Discord is covered by
+ * tests/test_discord_dms.py, with a fake Discord.
+ */
+test("Discord messages: turned on with a linked account, kinds ticked, and a letter's words on Discord (#1484)", async ({ browser }) => {
+  const { page } = await person(browser, "discord-dmer");
+  let on = false;
+  const shown = (json: Record<string, unknown>) => ({ ...json, discord: { available: true, linked: true, on, refused: null } });
+  await page.route("**/api/notification-settings", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: shown(await response.json()) });
+  });
+  await page.route("**/api/notification-settings/discord-content", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: shown(await response.json()) });
+  });
+  await page.route("**/api/notification-settings/discord", async (route) => {
+    on = (route.request().postDataJSON() as { on: boolean }).on;
+    const response = await route.fetch({ url: route.request().url().replace(/\/discord$/, ""), method: "GET" });
+    await route.fulfill({ response, json: shown(await response.json()) });
+  });
+  await page.goto("/account/notifications");
+
+  const card = page.getByRole("region", { name: "Discord messages" });
+  const discord = card.getByRole("switch", { name: "Send me notifications on Discord" });
+  await expect(discord).not.toBeChecked();
+  const letters = page.getByRole("checkbox", { name: "Letters: discord" });
+  await expect(letters).toHaveCount(0);
+
+  await discord.click();
+  await expect(page.getByText("Discord messages are on. Tick the kinds you want under Discord.")).toBeVisible();
+  await expect(discord).toBeChecked();
+  // Off until ticked, every kind.
+  await expect(letters).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Downtime results: discord" })).not.toBeChecked();
+  await letters.check();
+  await expect(page.getByText("Letters, discord: on. Saved.")).toBeVisible();
+  // A letter can carry what it says; staff work never does.
+  const words = page.getByRole("switch", { name: "On Discord, include what it says" });
+  await expect(words).toHaveCount(1);
+  await words.click();
+  await expect(page.getByText("Letters on Discord: with what they say. Saved.")).toBeVisible();
+  await page.screenshot(shots("settings-discord-messages"), { fullPage: true });
+
+  await page.reload();
+  await expect(discord).toBeChecked();
+  await expect(letters).toBeChecked();
+  await expect(words).toBeChecked();
+});
+
 test("a handle to be found by, and to sign in with", async ({ browser }) => {
   const { page } = await person(browser, "handle-player");
   // On Sign-in and email, with the email it signs in beside.

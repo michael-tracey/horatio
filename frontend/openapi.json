@@ -22499,6 +22499,19 @@
         "title": "DiscordAccount",
         "type": "object"
       },
+      "DiscordChoiceIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "DiscordChoiceIn",
+        "type": "object"
+      },
       "DiscordConfirmStart": {
         "properties": {
           "next": {
@@ -22514,6 +22527,60 @@
           }
         },
         "title": "DiscordConfirmStart",
+        "type": "object"
+      },
+      "DiscordContentChoiceIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "on"
+        ],
+        "title": "DiscordContentChoiceIn",
+        "type": "object"
+      },
+      "DiscordMessagesOut": {
+        "description": "Notifications as Discord messages from Horatio's bot (#1484).",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refused"
+          }
+        },
+        "required": [
+          "available",
+          "linked",
+          "on",
+          "refused"
+        ],
+        "title": "DiscordMessagesOut",
         "type": "object"
       },
       "DiscordOut": {
@@ -43575,7 +43642,8 @@
             "enum": [
               "bell",
               "email",
-              "push"
+              "push",
+              "discord"
             ],
             "title": "Way",
             "type": "string"
@@ -43816,7 +43884,8 @@
             "enum": [
               "bell",
               "email",
-              "push"
+              "push",
+              "discord"
             ],
             "title": "Way",
             "type": "string"
@@ -43838,6 +43907,9 @@
             },
             "title": "Devices",
             "type": "array"
+          },
+          "discord": {
+            "$ref": "#/components/schemas/DiscordMessagesOut"
           },
           "email": {
             "title": "Email",
@@ -43879,13 +43951,25 @@
           "push_key",
           "devices",
           "groups",
-          "quiet_exempt"
+          "quiet_exempt",
+          "discord"
         ],
         "title": "NotificationSettingsOut",
         "type": "object"
       },
       "NotificationTopicOut": {
         "properties": {
+          "discord_content": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discord Content"
+          },
           "hint": {
             "title": "Hint",
             "type": "string"
@@ -100440,7 +100524,7 @@
         ]
       },
       "put": {
-        "description": "Choose whether one kind of notification comes to you one way: in the bell, by\nemail, or by push to your devices. Some always come, and can't be turned off.",
+        "description": "Choose whether one kind of notification comes to you one way: in the bell, by\nemail, by push to your devices, or as a Discord message. Some always come, and\ncan't be turned off.",
         "operationId": "choose_notification_api_notification_settings_put",
         "requestBody": {
           "content": {
@@ -100561,6 +100645,90 @@
           }
         },
         "summary": "Turn Off Push",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
+    "/api/notification-settings/discord": {
+      "put": {
+        "description": "Turn Discord messages from Horatio's bot on or off: each kind ticked under\nDiscord comes to you there. Needs your Discord account linked. Turned off, what\nis waiting to go is dropped; turned on again, Horatio tries again even if Discord\nrefused one before.",
+        "operationId": "choose_discord_api_notification_settings_discord_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscordChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Discord",
+        "tags": [
+          "preferences"
+        ]
+      }
+    },
+    "/api/notification-settings/discord-content": {
+      "put": {
+        "description": "Choose whether a Discord message of one kind carries what it says, such as a\nletter or a downtime's results, or only a line and a link to Horatio. Discord\nkeeps what it is sent: deleting it in Horatio doesn't take it back.",
+        "operationId": "choose_discord_content_api_notification_settings_discord_content_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscordContentChoiceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose Discord Content",
         "tags": [
           "preferences"
         ]

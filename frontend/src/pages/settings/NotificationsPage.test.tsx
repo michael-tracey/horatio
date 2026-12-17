@@ -30,6 +30,7 @@ const PAGE: NotificationSettingsOut = {
   push_key: KEY,
   devices: [],
   quiet_exempt: ["Powers used in play", "Teaching to confirm"],
+  discord: { available: false, linked: false, on: false, refused: null },
   groups: [
     {
       name: "account",
@@ -180,6 +181,54 @@ describe("Account › Notifications", () => {
 
     fireEvent.click(own);
     await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/api/notification-settings/own-channel", { body: { character_id: "c1", on: false } }));
+  });
+
+  describe("Discord messages (#1484)", () => {
+    const DISCORD_ON: NotificationSettingsOut = {
+      ...PAGE,
+      discord: { available: true, linked: true, on: true, refused: null },
+      groups: PAGE.groups.map((g) =>
+        g.name !== "downtimes"
+          ? g
+          : { ...g, topics: g.topics.map((t) => ({ ...t, routes: [...t.routes, { way: "discord" as const, on: true, always: false }], discord_content: false })) },
+      ),
+    };
+
+    it("asks for a linked Discord account first, and leaves Discord out of the ticks", async () => {
+      show({ ...PAGE, discord: { available: true, linked: false, on: false, refused: null } });
+      const card = await screen.findByRole("region", { name: "Discord messages" });
+      expect(within(card).getByRole("link", { name: "Account › Sign-in and email" }).getAttribute("href")).toBe("/account/sign-in");
+      expect(within(card).queryByRole("switch")).toBeNull();
+      expect(screen.queryByRole("checkbox", { name: "Downtime results: discord" })).toBeNull();
+    });
+
+    it("is left out where the server's bot isn't set up", async () => {
+      show();
+      await screen.findByRole("region", { name: "Downtimes" });
+      expect(screen.queryByRole("region", { name: "Discord messages" })).toBeNull();
+    });
+
+    it("turns on, once the account is linked", async () => {
+      const put = show({ ...DISCORD_ON, discord: { ...DISCORD_ON.discord, on: false } });
+      const card = await screen.findByRole("region", { name: "Discord messages" });
+      fireEvent.click(within(card).getByRole("switch", { name: "Send me notifications on Discord" }));
+      await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/api/notification-settings/discord", { body: { on: true } }));
+    });
+
+    it("offers what it says for a kind with something to say, and says where the troupe posts it already", async () => {
+      const put = show(DISCORD_ON);
+      const downtimes = await screen.findByRole("region", { name: "Downtimes" });
+      expect(within(downtimes).getByRole("checkbox", { name: "Downtime results: discord" })).toHaveProperty("checked", true);
+      expect(within(downtimes).getByText(/No Discord message where Lords of the Night's Discord already posts them/)).toBeTruthy();
+      fireEvent.click(within(downtimes).getByRole("switch", { name: "On Discord, include what it says" }));
+      await vi.waitFor(() => expect(put).toHaveBeenCalledWith("/api/notification-settings/discord-content", { body: { topic: "downtime", on: true } }));
+    });
+
+    it("says why Discord refused a message", async () => {
+      show({ ...DISCORD_ON, discord: { ...DISCORD_ON.discord, refused: "Discord won't let Horatio's bot message you." } });
+      const card = await screen.findByRole("region", { name: "Discord messages" });
+      expect(within(card).getByText(/Horatio couldn't send you a Discord message. Discord won't let/)).toBeTruthy();
+    });
   });
 
   it("shows the ones that always come as locked, with nothing to tick", async () => {

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { NotificationSettingsOut, NotificationTopicOut, Preferences } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
@@ -18,7 +19,7 @@ export const NOTIFICATION_SETTINGS = ["notification-settings"];
 
 type Way = NotificationTopicOut["routes"][number]["way"];
 
-const WAYS: Record<Way, string> = { bell: "Bell", email: "Email", push: "Phone" };
+const WAYS: Record<Way, string> = { bell: "Bell", email: "Email", push: "Phone", discord: "Discord" };
 
 /**
  * Account › Notifications (#1053): every kind of notification Horatio sends you, grouped,
@@ -28,7 +29,10 @@ const WAYS: Record<Way, string> = { bell: "Bell", email: "Email", push: "Phone" 
  * boons go with a role: each troupe's switch is the one beside
  * the role (#1018), shown here too. What a troupe also sends to Discord or by its own email
  * is the troupe's choice, and is said, not chosen, but for each character's own channel on
- * its Discord, which its player can turn off (#1077). A way not listed never carries it.
+ * its Discord, which its player can turn off (#1077). Discord messages from Horatio's bot are
+ * the person's own choice (#1484): on once their Discord account is linked, then ticked kind by
+ * kind, and for a letter, results or a story, with what it says if they choose. A way not listed
+ * never carries it.
  */
 export function NotificationsPage() {
   useScrollToHash();
@@ -38,13 +42,14 @@ export function NotificationsPage() {
   });
   if (settings.isPending) return <Loading />;
   if (settings.error) return <ErrorText error={settings.error} />;
-  const { email, push, groups } = settings.data;
-  const ways = [email && "email", push && "push"].filter((w): w is Way => !!w);
+  const { email, push, groups, discord } = settings.data;
+  const ways = [email && "email", push && "push", discord.on && "discord"].filter((w): w is Way => !!w);
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <p className="text-sm text-mist">
         Choose where each kind of notification comes: to the bell{email && ", by email"}
-        {push && ", to your phone"}, or nowhere. Work waiting on you stays in the bell until it's done, and word about your account always comes.
+        {push && ", to your phone"}
+        {discord.on && ", to Discord"}, or nowhere. Work waiting on you stays in the bell until it's done, and word about your account always comes.
       </p>
       {!email && <Notice>Email isn't set up on this server, so notifications don't come by email.</Notice>}
       {push ? (
@@ -55,12 +60,16 @@ export function NotificationsPage() {
       ) : (
         <Notice>Phone notifications aren't set up on this server, so none come to your phone.</Notice>
       )}
+      {discord.available && <DiscordCard settings={settings.data} />}
       {groups.map((group) => (
         <SettingCard key={group.name} title={group.title}>
           <div id={group.name} className="scroll-mt-4">
-            {group.topics.map((topic) => (
-              <TopicRow key={topic.name} topic={topic} ways={ways} />
-            ))}
+            {group.topics
+              // Word of Discord refusing a message only matters where the bot can send one.
+              .filter((topic) => discord.available || topic.name !== "discord_messages")
+              .map((topic) => (
+                <TopicRow key={topic.name} topic={topic} ways={ways} />
+              ))}
           </div>
         </SettingCard>
       ))}
@@ -133,6 +142,100 @@ function TopicRow({ topic, ways }: { topic: NotificationTopicOut; ways: Way[] })
       <ErrorText error={choose.error} />
       {topic.roles && <Roles topic={topic} />}
       <OwnChannels topic={topic} />
+      {ways.includes("discord") && <DiscordContent topic={topic} />}
+    </div>
+  );
+}
+
+/**
+ * Discord messages from Horatio's bot (#1484): on or off, once the person's Discord account is
+ * linked. Each kind ticked under Discord then comes as a direct message, with a link here.
+ */
+function DiscordCard({ settings }: { settings: NotificationSettingsOut }) {
+  const toast = useToast();
+  const client = useQueryClient();
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const turn = useAction(
+    async (on: boolean) => {
+      const done = await unwrap(api.PUT("/api/notification-settings/discord", { body: { on } }));
+      client.setQueryData<NotificationSettingsOut>(NOTIFICATION_SETTINGS, done);
+      toast({ message: on ? "Discord messages are on. Tick the kinds you want under Discord." : "Discord messages are off." });
+    },
+    [],
+    { answered: [NOTIFICATION_SETTINGS] },
+  );
+  const { linked, on, refused } = settings.discord;
+  return (
+    <SettingCard title="Discord messages">
+      <div id="discord" className="scroll-mt-4">
+        {linked ? (
+          <SettingRow
+            label="Send me notifications on Discord"
+            hint="Direct messages from Horatio's bot, for each kind you tick under Discord below, each with a link to it here. You need to be on a Discord server with the bot, such as your troupe's, and allow direct messages from its members."
+            checked={chosen ?? on}
+            disabled={turn.isPending}
+            onChange={(next) => {
+              setChosen(next);
+              turn.mutate(next, { onSettled: () => setChosen(null) });
+            }}
+          />
+        ) : (
+          <p className="py-3 text-sm text-mist">
+            Link your Discord account under{" "}
+            <Link to="/account/sign-in" className="underline hover:text-parchment">
+              Account › Sign-in and email
+            </Link>
+            , and Horatio's bot can send your notifications to you on Discord.
+          </p>
+        )}
+        {refused && on && <Notice>Horatio couldn't send you a Discord message. {refused}</Notice>}
+        <ErrorText error={turn.error} />
+      </div>
+    </SettingCard>
+  );
+}
+
+/**
+ * For a kind with something to say, a letter, results or a story (#1484): whether its Discord
+ * message carries it, or only a line and a link. Shown once Discord is ticked for it. Where a
+ * troupe's Discord already posts it to the character's own channel, no message comes as well.
+ */
+function DiscordContent({ topic }: { topic: NotificationTopicOut }) {
+  const toast = useToast();
+  const client = useQueryClient();
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const save = useAction(
+    async (on: boolean) => {
+      const done = await unwrap(api.PUT("/api/notification-settings/discord-content", { body: { topic: topic.name, on } }));
+      client.setQueryData<NotificationSettingsOut>(NOTIFICATION_SETTINGS, done);
+      toast({ message: `${topic.title} on Discord: ${on ? "with what they say" : "a line and a link"}. Saved.` });
+    },
+    [],
+    { answered: [NOTIFICATION_SETTINGS] },
+  );
+  const ticked = topic.routes.some((r) => r.way === "discord" && r.on);
+  const posting = topic.troupes_send.filter((t) => t.connectors.includes("Discord"));
+  if (!ticked || (topic.discord_content == null && !posting.length)) return null;
+  return (
+    <div className="pb-2 pl-4 text-sm">
+      {topic.discord_content != null && (
+        <Toggle
+          label="On Discord, include what it says"
+          hint="Not only a line and a link. Discord keeps what it's sent: deleting it here doesn't take it back."
+          checked={chosen ?? topic.discord_content}
+          disabled={save.isPending}
+          onChange={(on) => {
+            setChosen(on);
+            save.mutate(on, { onSettled: () => setChosen(null) });
+          }}
+        />
+      )}
+      {posting.map((t) => (
+        <p key={t.troupe_id} className="py-1 text-xs text-mist">
+          No Discord message where {t.troupe_name}'s Discord already posts them to your character's own channel, while that's on.
+        </p>
+      ))}
+      <ErrorText error={save.error} />
     </div>
   );
 }
