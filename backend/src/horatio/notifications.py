@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from horatio import clan_names, notification_choices, notification_emails, web_push
+from horatio import clan_names, discord_dms, notification_choices, notification_emails, web_push
 from horatio.announcement_emails import ANNOUNCEMENT_LINK
 from horatio.models import (
     Approval,
@@ -388,6 +388,7 @@ def approval_waiting(db: Session, approval: Approval) -> None:
     people = [p for p in approvers(db, troupe) if p != approval.requested_by]
     notification_emails.queue(db, people, item.kind, item.summary, item.link, troupe_id=troupe.id)
     web_push.queue(db, people, item.kind, item.summary, item.link, troupe_id=troupe.id)
+    discord_dms.queue(db, people, item.kind, item.summary, item.link, troupe_id=troupe.id)
 
 
 def teaching_asked(db: Session, asked: Teaching, asker: User) -> None:
@@ -403,6 +404,9 @@ def teaching_asked(db: Session, asked: Teaching, asker: User) -> None:
     web_push.queue(
         db, [teacher.player_id], item.kind, item.summary, item.link, troupe_id=asked.troupe_id
     )
+    discord_dms.queue(
+        db, [teacher.player_id], item.kind, item.summary, item.link, troupe_id=asked.troupe_id
+    )
 
 
 def troupe_request_waiting(db: Session, request: TroupeRequest, requester: User) -> None:
@@ -413,6 +417,7 @@ def troupe_request_waiting(db: Session, request: TroupeRequest, requester: User)
     link = "/custodian/troupe-management#requests"
     notification_emails.queue(db, custodians, "troupe_request", summary, link)
     web_push.queue(db, custodians, "troupe_request", summary, link)
+    discord_dms.queue(db, custodians, "troupe_request", summary, link)
 
 
 def blog_article_waiting(db: Session, article: BlogPost, author: User) -> None:
@@ -422,6 +427,7 @@ def blog_article_waiting(db: Session, article: BlogPost, author: User) -> None:
     item = blog_article_item(article, author.display_name)
     notification_emails.queue(db, custodians, "blog_article", item.summary, item.link)
     web_push.queue(db, custodians, "blog_article", item.summary, item.link)
+    discord_dms.queue(db, custodians, "blog_article", item.summary, item.link)
 
 
 def signed_up(db: Session, user: User) -> None:
@@ -538,12 +544,17 @@ def notify(
     troupe_id: uuid.UUID | None = None,
     character_id: uuid.UUID | None = None,
     email: bool = True,
+    content: discord_dms.Content | None = None,
+    channel_post: bool = False,
 ) -> None:
     """Leave a message for each of `user_ids` who has this kind come to the bell, in
     the same transaction as the event, an email for those who want it by email
     (horatio.notification_choices; unless `email` is False: the caller emails apart
-    from the bell, as horatio.posts does), and a push to the devices of those who
-    want it by push (horatio.web_push). A kind no topic there covers is refused.
+    from the bell, as horatio.posts does), a push to the devices of those who
+    want it by push (horatio.web_push), and a Discord message for those who want it
+    there (horatio.discord_dms), carrying `content` for each who chose that, and none
+    where the troupe's Discord posts it to the character's own channel too
+    (`channel_post`). A kind no topic there covers is refused.
     The clan stored as Assamite is named as the troupe calls it then, and stays so
     (horatio.clan_names)."""
     topic = notification_choices.topic_for(kind)
@@ -569,6 +580,17 @@ def notify(
     if email:
         notification_emails.queue(db, user_ids, kind, summary, link, troupe_id=troupe_id)
     web_push.queue(db, user_ids, kind, summary, link, troupe_id=troupe_id)
+    discord_dms.queue(
+        db,
+        user_ids,
+        kind,
+        summary,
+        link,
+        troupe_id=troupe_id,
+        character_id=character_id,
+        content=content,
+        channel_post=channel_post,
+    )
 
 
 def mark_read(db: Session, user: User, ids: Iterable[uuid.UUID] | None = None) -> None:

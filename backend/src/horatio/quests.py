@@ -908,6 +908,10 @@ def tell(
             f"/characters/{character.id}/quests/{quest.id}",
             troupe_id=quest.troupe_id,
             character_id=character.id,
+            # What the connectors post, on Discord for those who chose that (#1484),
+            # unless the troupe's Discord posts it to the character's channel.
+            content=(lambda _person: full_text) if full_text else None,
+            channel_post=subject is not None and staff is not None,
         )
         if subject is not None and staff is not None:
             delivery.queue_quest(

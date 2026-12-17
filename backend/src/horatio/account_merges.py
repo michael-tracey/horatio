@@ -65,6 +65,7 @@ from horatio.models import (
     BlogAuthor,
     BlogPost,
     Character,
+    DiscordNotice,
     EmailChange,
     EmailNotice,
     FormerHandle,
@@ -567,6 +568,9 @@ def merge(db: Session, actor: User, keep: User, other: User, reason: str) -> Pre
     # Its devices' pushes stop with its sign-ins: turned on again there, as the staying
     # account, they go to it (horatio.web_push).
     db.execute(delete(PushDevice).where(PushDevice.user_id == other.id))
+    # Its Discord messages waiting go with its Discord account, linked to the staying
+    # account now (horatio.discord_dms).
+    db.execute(delete(DiscordNotice).where(DiscordNotice.user_id == other.id))
     db.execute(update(Scene).where(Scene.created_by_id == other.id).values(created_by_id=keep.id))
     db.execute(
         update(Response)

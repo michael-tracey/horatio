@@ -1272,7 +1272,34 @@ def tell_recipient(
         link,
         troupe_id=troupe_id,
         character_id=character.id,
+        content=lambda person: discord_text(db, person, found),
     )
+
+
+def discord_text(db: Session, user: User, found: Sequence[Letter]) -> str:
+    """The letters as a Discord message tells `user` of them (#1484): each as the
+    letter's page shows it them (`api.letters.letter_out`), so never more: an alias or
+    "Unsigned" for its sender, and for one in a language their character doesn't
+    know, that and no words."""
+    from horatio.api.letters import letter_out  # imports this module
+
+    parts: list[str] = []
+    for letter in found:
+        seen = letter_out(db, user, letter)
+        lines = [f"**From:** {seen.sender_name}"]
+        if seen.subject:
+            lines.append(f"**Subject:** {seen.subject}")
+        if seen.sealed:
+            seal = f"Sealed: {seen.seal_description}" if seen.seal_description else "Sealed"
+            lines.append(f"*{seal}{'. The seal was broken.' if seen.seal_broken else '.'}*")
+        if seen.courier_name:
+            lines.append(f"*Brought by {seen.courier_name}.*")
+        if seen.unreadable:
+            lines.append(f"\nA letter in {seen.language}, which can't be read.")
+        elif seen.body.strip():
+            lines.append(f"\n{seen.body.strip()}")
+        parts.append("\n".join(lines))
+    return "\n\n———\n\n".join(parts)
 
 
 def batch_at(db: Session, troupe: Troupe, found: LetterSettings) -> datetime | None:

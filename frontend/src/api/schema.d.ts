@@ -8282,7 +8282,8 @@ export interface paths {
         /**
          * Choose Notification
          * @description Choose whether one kind of notification comes to you one way: in the bell, by
-         *     email, or by push to your devices. Some always come, and can't be turned off.
+         *     email, by push to your devices, or as a Discord message. Some always come, and
+         *     can't be turned off.
          */
         put: operations["choose_notification_api_notification_settings_put"];
         post?: never;
@@ -8328,6 +8329,51 @@ export interface paths {
          * @description Turn off push notifications on one of your devices: nothing more goes to it.
          */
         delete: operations["turn_off_push_api_notification_settings_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notification-settings/discord": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Discord
+         * @description Turn Discord messages from Horatio's bot on or off: each kind ticked under
+         *     Discord comes to you there. Needs your Discord account linked. Turned off, what
+         *     is waiting to go is dropped; turned on again, Horatio tries again even if Discord
+         *     refused one before.
+         */
+        put: operations["choose_discord_api_notification_settings_discord_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notification-settings/discord-content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose Discord Content
+         * @description Choose whether a Discord message of one kind carries what it says, such as a
+         *     letter or a downtime's results, or only a line and a link to Horatio. Discord
+         *     keeps what it is sent: deleting it in Horatio doesn't take it back.
+         */
+        put: operations["choose_discord_content_api_notification_settings_discord_content_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -26457,10 +26503,36 @@ export interface components {
             /** Linked */
             linked: boolean;
         };
+        /** DiscordChoiceIn */
+        DiscordChoiceIn: {
+            /** On */
+            on: boolean;
+        };
         /** DiscordConfirmStart */
         DiscordConfirmStart: {
             /** Next */
             next?: string | null;
+        };
+        /** DiscordContentChoiceIn */
+        DiscordContentChoiceIn: {
+            /** On */
+            on: boolean;
+            /** Topic */
+            topic: string;
+        };
+        /**
+         * DiscordMessagesOut
+         * @description Notifications as Discord messages from Horatio's bot (#1484).
+         */
+        DiscordMessagesOut: {
+            /** Available */
+            available: boolean;
+            /** Linked */
+            linked: boolean;
+            /** On */
+            on: boolean;
+            /** Refused */
+            refused: string | null;
         };
         /**
          * DiscordOut
@@ -34844,7 +34916,7 @@ export interface components {
              * Way
              * @enum {string}
              */
-            way: "bell" | "email" | "push";
+            way: "bell" | "email" | "push" | "discord";
         };
         /** NotificationGroupOut */
         NotificationGroupOut: {
@@ -34937,12 +35009,13 @@ export interface components {
              * Way
              * @enum {string}
              */
-            way: "bell" | "email" | "push";
+            way: "bell" | "email" | "push" | "discord";
         };
         /** NotificationSettingsOut */
         NotificationSettingsOut: {
             /** Devices */
             devices: components["schemas"]["PushDeviceOut"][];
+            discord: components["schemas"]["DiscordMessagesOut"];
             /** Email */
             email: boolean;
             /** Groups */
@@ -34956,6 +35029,8 @@ export interface components {
         };
         /** NotificationTopicOut */
         NotificationTopicOut: {
+            /** Discord Content */
+            discord_content?: boolean | null;
             /** Hint */
             hint: string;
             /** Name */
@@ -63480,6 +63555,72 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_discord_api_notification_settings_discord_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscordChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_discord_content_api_notification_settings_discord_content_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscordContentChoiceIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

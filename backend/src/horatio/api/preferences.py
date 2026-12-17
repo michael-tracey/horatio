@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 
-from horatio import audit, notification_emails, preferences, web_push
+from horatio import audit, discord_dms, notification_emails, preferences, web_push
 from horatio.api.routing import APIRouter
 from horatio.api.throw_images import may_choose
 from horatio.auth import attempts
@@ -44,6 +44,7 @@ def change_preferences(changes: dict[str, Any], db: DbSession, user: CurrentUser
         notification_emails.retime(db, user)
     if web_push.QUIET_SETTINGS & changes.keys():
         web_push.retime(db, user)
+        discord_dms.retime(db, user)
     db.commit()
     return kept
 

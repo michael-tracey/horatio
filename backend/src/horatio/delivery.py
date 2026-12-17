@@ -479,6 +479,7 @@ def send_due_now() -> int:
         blog_bell,
         conversations,
         discord_channels,
+        discord_dms,
         discord_emoji,
         free_changes,
         item_expiry,
@@ -498,6 +499,7 @@ def send_due_now() -> int:
     blog_bell.tell_due_now()
     with get_sessionmaker()() as db:
         sent = send_due(db) + notification_emails.send_due(db) + web_push.send_due(db)
+        sent += discord_dms.send_due(db)
     suspensions.end_due_now()
     free_changes.close_due_now()
     item_expiry.check_due_now()

@@ -554,6 +554,19 @@ def publish(db: Session, post: Post, by: User | None, note: str = "") -> None:
         audit.record(db, actor, "post.important", troupe_id=troupe.id, **described(db, post))
 
 
+def discord_text(post: Post) -> str:
+    """The post as a Discord message carries it to someone who chose that (#1484): its
+    headline, dateline or byline, and its words."""
+    lines = [f"**{post.title}**"]
+    if post.dateline:
+        lines.append(f"*{post.dateline}*")
+    elif post.byline:
+        lines.append(f"*{post.byline}*")
+    if post.body.strip():
+        lines.append(f"\n{post.body.strip()}")
+    return "\n".join(lines)
+
+
 def tell_everyone(db: Session, troupe: Troupe, post: Post, publisher: uuid.UUID) -> None:
     """The bell for everyone in the troupe who keeps it on for this kind, and an
     email for those who want one (everyone, for an important announcement); never
@@ -563,7 +576,16 @@ def tell_everyone(db: Session, troupe: Troupe, post: Post, publisher: uuid.UUID)
         return
     kind = f"{post.kind}.published"
     words = summary(db, post)
-    notify(db, people, kind, words, link(post), troupe_id=troupe.id, email=False)
+    notify(
+        db,
+        people,
+        kind,
+        words,
+        link(post),
+        troupe_id=troupe.id,
+        email=False,
+        content=lambda _person: discord_text(post),
+    )
     notification_emails.queue(
         db, people, kind, words, link(post), troupe_id=troupe.id, forced=post.important
     )

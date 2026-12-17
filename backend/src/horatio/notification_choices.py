@@ -21,6 +21,13 @@ it differs from the default), named `<way>_<topic>`: `email_downtime`,
 (by topic name), still hold. Push came later (#1054): `push_downtime`. Which devices
 it goes to is kept apart, a row for each (horatio.web_push).
 
+Discord came after that (#1484): a direct message from Horatio's bot, for a person who
+linked their Discord account and turned it on (`discord_on`). Every topic with a bell
+can come that way, off until chosen (`discord_<topic>`), but those that stay in
+Horatio by design (`discord=False`). A topic with `content`, such as a letter or a
+downtime's results, can carry what it says as well, off until chosen
+(`discord_full_<topic>`); the rest are a line and a link (horatio.discord_dms).
+
 Two things the person doesn't choose here, and the page says so:
 - Whether they're told at all, for a notification that goes with a role: reported
   boons, chosen as staff or as the Harpy or a Lesser Harpy (horatio.boon_reports_told,
@@ -41,8 +48,9 @@ from horatio.models import User
 
 # The ways a notification can come to a person. The bell is Horatio's own; push is
 # to the phones and computers where they turned it on (#1054, horatio.web_push).
-Way = Literal["bell", "email", "push"]
-WAYS: tuple[Way, ...] = ("bell", "email", "push")
+# Discord is a direct message from Horatio's bot (#1484, horatio.discord_dms).
+Way = Literal["bell", "email", "push", "discord"]
+WAYS: tuple[Way, ...] = ("bell", "email", "push", "discord")
 
 # Who a topic is for: anyone, the staff of a troupe, or the custodian.
 Audience = Literal["everyone", "staff", "custodian"]
@@ -91,9 +99,23 @@ class Topic:
     # What only matters while a game is on, such as a power used on the character:
     # pushed through quiet hours, as it would be stale after them (#1196).
     at_game: bool = False
+    # Whether it can come as a Discord message (#1484): every topic with a bell can,
+    # off until chosen, but those that stay in Horatio by design.
+    discord: bool = True
+    # Whether a Discord message of it can carry what it says, not only a line and a
+    # link (#1484): a letter, a downtime's results, a story. Never staff work.
+    content: bool = False
+
+    def __post_init__(self) -> None:
+        if self.discord and "bell" in self.routes and "discord" not in self.routes:
+            object.__setattr__(self, "routes", {**self.routes, "discord": OFF})
 
     def setting(self, way: Way) -> str:
         return f"{way}_{self.name}"
+
+    def content_setting(self) -> str:
+        """The choice to have a Discord message of it carry what it says (#1484)."""
+        return f"discord_full_{self.name}"
 
     def choosable(self, way: Way) -> bool:
         route = self.routes.get(way)
@@ -157,6 +179,15 @@ GROUPS = (
                 " troupe people ask for.",
                 ("troupe_request", "troupe_request.approved", "troupe_request.declined"),
                 {"bell": ALWAYS, "email": OFF, "push": OFF},
+            ),
+            Topic(
+                "discord_messages",
+                "Discord messages that couldn't go",
+                "Discord refusing the messages Horatio's bot sends you, with why: once, until"
+                " one goes again. Always in the bell.",
+                ("discord.dm_refused",),
+                {"bell": ALWAYS},
+                discord=False,
             ),
         ),
     ),
@@ -260,6 +291,7 @@ GROUPS = (
                     "quest.answered",
                 ),
                 connectors=True,
+                content=True,
             ),
             Topic(
                 "projects",
@@ -319,6 +351,7 @@ GROUPS = (
                     "letter.returned",
                     "letter.waylaid",
                 ),
+                content=True,
             ),
         ),
     ),
@@ -335,6 +368,7 @@ GROUPS = (
                 PUSHED,
                 connectors=True,
                 own_channels=True,
+                content=True,
             ),
             Topic(
                 "downtime_reminders",
@@ -392,6 +426,7 @@ GROUPS = (
                 " too unless you turn it off; one they mark important is emailed anyway.",
                 ("announcement.published",),
                 {"bell": ON, "email": ON, "push": ON},
+                content=True,
             ),
             Topic(
                 "content_warnings",
@@ -409,6 +444,7 @@ GROUPS = (
                 "Each new story from your troupes' news agencies. Not by email unless you turn"
                 " it on, so a busy week doesn't fill your inbox.",
                 ("news.published",),
+                content=True,
             ),
             Topic(
                 "proposals",
@@ -427,6 +463,8 @@ GROUPS = (
                 "Staff changing a troupe's setting, gathered into one notice while they work.",
                 ("setting.changed",),
                 {"bell": ON},
+                # Gathered into one notice as staff work, which a message can't be.
+                discord=False,
             ),
             Topic(
                 "troupe_status",
@@ -448,6 +486,7 @@ GROUPS = (
                 " bell.",
                 ("blog.new",),
                 {"bell": ON},
+                discord=False,
             ),
         ),
     ),
@@ -557,6 +596,7 @@ GROUPS = (
                 " Always in the bell, and never by email.",
                 ("troupe.custodian_access",),
                 {"bell": ALWAYS},
+                discord=False,
             ),
             Topic(
                 "discord_problems",
@@ -615,12 +655,19 @@ GROUPS = (
 TOPICS = tuple(topic for group in GROUPS for topic in group.topics)
 BY_NAME = {topic.name: topic for topic in TOPICS}
 GROUP_OF = {topic.name: group for group in GROUPS for topic in group.topics}
+# Whether notifications come as Discord messages at all (#1484): off until the person
+# turns it on, which needs their Discord account linked.
+DISCORD_ON = "discord_on"
 # Every setting a person can change here, with its default.
 SETTINGS: dict[str, bool] = {
-    topic.setting(way): route.default
-    for topic in TOPICS
-    for way, route in topic.routes.items()
-    if not route.always
+    DISCORD_ON: False,
+    **{
+        topic.setting(way): route.default
+        for topic in TOPICS
+        for way, route in topic.routes.items()
+        if not route.always
+    },
+    **{topic.content_setting(): False for topic in TOPICS if topic.content and topic.discord},
 }
 
 
@@ -647,6 +694,19 @@ def chosen(user: User, topic: Topic, way: Way) -> bool:
         return True
     value: Any = (user.preferences or {}).get(topic.setting(way), route.default)
     return value if isinstance(value, bool) else route.default
+
+
+def discord_on(user: User) -> bool:
+    """Whether the person has notifications come as Discord messages at all: turned on,
+    with their Discord account linked (#1484)."""
+    return user.discord_user_id is not None and (user.preferences or {}).get(DISCORD_ON) is True
+
+
+def with_content(user: User, topic: Topic) -> bool:
+    """Whether a Discord message of `topic` carries what it says, as the person chose."""
+    if not topic.content or not topic.discord:
+        return False
+    return (user.preferences or {}).get(topic.content_setting()) is True
 
 
 def kept(changes: dict[str, Any]) -> dict[str, bool]:

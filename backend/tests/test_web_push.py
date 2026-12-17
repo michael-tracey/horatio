@@ -188,8 +188,9 @@ def test_each_kind_pushes_as_the_person_chose(
             "/notification-settings", json={"topic": "renames", "way": "push", "on": True}
         )
     )
+    # Discord's own column (#1484) is tested in tests/test_discord_dms.py.
     shown = {
-        t["name"]: {r["way"]: r["on"] for r in t["routes"]}
+        t["name"]: {r["way"]: r["on"] for r in t["routes"] if r["way"] != "discord"}
         for g in ok(person.client.get("/notification-settings"))["groups"]
         for t in g["topics"]
     }

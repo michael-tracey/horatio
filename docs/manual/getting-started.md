@@ -226,6 +226,8 @@ The **Notifications** tab of your account lists every kind of notification Horat
 - **Email**: by email as well. Every kind is off until you tick it, but troupe announcements, which are on because they're often practical. One the staff mark **Important** is emailed to everyone in the troupe even so.
 - **Phone**: as a notification on your phone, on each device where you turn them on (see [Notifications on your phone](#notifications-on-your-phone)). Downtime results, your boons (one you reported accepted or not), powers used on your character, blood bonds and troupe announcements are ticked to begin with; the rest are off until you tick them. Tick it for **Teaching to confirm** to hear on your phone, as it's asked, when another player asks your character to teach theirs: it says who would learn what, and the Willpower it costs, and a tap opens your character's Play View to confirm or refuse.
 
+- **Discord**: as a direct message from Horatio's bot on Discord, once you turn Discord messages on (see [Notifications on Discord](#notifications-on-discord)). Every kind is off until you tick it.
+
 Untick them all and that kind doesn't come at all. Some always come, and show **Bell, always** or **Email, always** with a lock instead of a tick: work waiting on you, such as an approval to decide or teaching to confirm, stays in the bell until it's done; word that the custodian viewed Horatio as you, merged your accounts, moved a character to or from you or reset your two-step sign-in, that a recovery code signed you in, or that a troupe you run now asks its staff for two-step sign-in, always comes to the bell; and emails to set a new password, confirm a new email, say your account is suspended or let back in, or say your two-step sign-in was reset or a recovery code used, always come, at once.
 
 **New blog articles**, under **The blog**, tells you in the bell of each article the custodian publishes on Horatio's blog, once, when it first goes up; choose it to read the article. It comes only to the bell, never by email or to your phone, and not for an article you wrote: you hear that yours is published instead.
@@ -256,6 +258,21 @@ Turn **On this device** off to stop them there. Signing out on a device stops th
 #### Quiet hours
 
 Under **Quiet hours**, below **Phone notifications**, you can keep your phone quiet, such as overnight. Turn **Quiet hours** on and choose **From** and **Until** (10 pm to 8 am to begin with), in your time zone. Notifications that come in them wait, and when they end they come to your phone together, as one: *3 notifications in your quiet hours*, with each line. The bell has them as they happen. Two kinds still come at once, as they matter at a game that runs late: **Powers used in play** and **Teaching to confirm**. Quiet hours are kept on your account, so they're the same on each of your devices.
+
+### Notifications on Discord
+
+Horatio's bot can send your notifications to you on Discord, as direct messages. It needs your Discord account linked to Horatio: link it under **Your account › Sign-in and email** first. Then, under **Discord messages** on the **Notifications** tab:
+
+1. Turn on **Send me notifications on Discord**. A **Discord** tick appears beside each kind of notification.
+2. Tick **Discord** for each kind you want there. They're all off until you tick them.
+
+Each message is the bell's line and a link to the page in Horatio. For a letter, downtime results, quest news, troupe announcements and troupe news, you can also turn on **On Discord, include what it says**, under that kind: the message then carries the letter, the results or the story too. A long one is split over a few messages, and cut after four with a link to read the rest in Horatio. Staff work, such as letters to approve, is always just a line and a link.
+
+A message never says more than you could read in Horatio: a letter sent under an alias shows the alias, an unsigned one says *Unsigned*, and a letter in a language your character doesn't know says so, without its words. Discord keeps what it's sent, so deleting something in Horatio doesn't take it back from Discord.
+
+Where your troupe's Discord already posts your downtime results or quest news to your character's own channel, no message comes as well, while you keep that channel on. Quiet hours apply to Discord messages as they do to your phone: they wait, and come when quiet hours end.
+
+Discord lets the bot message you only if you're on a Discord server with it, such as your troupe's, and allow direct messages from that server's members (in the server's **Privacy Settings**). If Discord refuses a message, the bell tells you once, with why, and the **Discord messages** card says so until one goes again. If the server's bot isn't set up, the card doesn't show.
 
 ## The calendar link
 
