@@ -34,9 +34,12 @@ export function LetterRow({ letter, received = false, state = true }: { letter: 
   return (
     <li className="flex flex-col gap-1 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
       <Link to={`/letters/${letter.id}`} className={`break-words underline-offset-2 hover:underline ${letter.unread ? "font-semibold text-parchment" : "text-parchment"}`}>
-        {letter.subject || "(No subject)"}
+        {letter.unreadable ? `A letter in ${letter.language}` : letter.subject || "(No subject)"}
       </Link>
-      <span className="min-w-0 text-mist sm:flex-1">{received ? `From ${letter.sender_name}` : `To ${toLine(letter) || "nobody yet"}`}</span>
+      <span className="min-w-0 text-mist sm:flex-1">
+        {received ? `From ${letter.sender_name}` : `To ${toLine(letter) || "nobody yet"}`}
+        {!received && letter.signed_as ? `, as ${letter.signed_as}` : !received && letter.unsigned ? ", unsigned" : ""}
+      </span>
       {at && <span className="text-xs text-mist">{dates.date(at)}</span>}
       <span className="flex flex-wrap items-center gap-2">
         {letter.unread && <Badge tone="gold">Unread</Badge>}
@@ -119,13 +122,14 @@ export function CharacterWriteLetter({ characterId, characterName }: { character
           characterName={characterName}
           troupes={troupes}
           replyTo={answering?.id}
+          aliasTo={answering && !answering.sender_id && !answering.unsigned ? answering.sender_name : undefined}
           start={
-            answering && answering.sender_id
+            answering && (answering.sender_id || !answering.unsigned)
               ? {
                   troupeId: answering.troupe_id,
-                  to: [{ id: answering.sender_id, name: answering.sender_name, kind: "pc", title: "" }],
-                  subject: replySubject(answering.subject),
-                  body: quoted(answering.sender_name, answering.body),
+                  to: answering.sender_id ? [{ id: answering.sender_id, name: answering.sender_name, kind: "pc", title: "" }] : [],
+                  subject: answering.unreadable ? "" : replySubject(answering.subject),
+                  body: answering.unreadable ? "" : quoted(answering.sender_name, answering.body),
                 }
               : undefined
           }
