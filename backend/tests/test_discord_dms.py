@@ -106,7 +106,9 @@ def turn_on(person: Person, *topics: str, content: tuple[str, ...] = ()) -> dict
 
 
 def waiting(session: Session) -> list[DiscordNotice]:
-    return list(session.scalars(select(DiscordNotice).order_by(DiscordNotice.created_at)))
+    return list(
+        session.scalars(select(DiscordNotice).order_by(DiscordNotice.created_at, DiscordNotice.id))
+    )
 
 
 def topic(shown: dict[str, Any], name: str) -> dict[str, Any]:
