@@ -12,9 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio import signets
-from horatio.models import Character
+from horatio.models import Character, Letter
 from tests.test_api_character_backup import imported
 from tests.test_api_sect_status import logged, put_trait
+from tests.test_letter_touches import alias
 from tests.test_letters import Post
 
 
@@ -95,6 +96,47 @@ def test_an_initial_is_one_letter_and_the_style_and_wax_from_the_lists(post: Pos
     assert choose(post, initial="7").status_code == 422
     assert choose(post, style="comic").status_code == 422
     assert choose(post, wax="orange").status_code == 422
+
+
+def test_a_letter_comes_sealed_with_its_senders_signet_and_opens_unread_once(
+    post: Post, session: Session
+) -> None:
+    """#1477: the seal those it came to see, and `unread` true only the first time one it
+    came to opens it, so the opening plays once and never for the troupe's staff."""
+    post.turn_on()
+    choose(post, initial="W", style="gothic", wax="navy")
+    sent = post.wrote()
+    seal = {"initial": "W", "style": "gothic", "wax": "navy"}
+    assert sent["seal"] == seal
+
+    staff = post.troupe.storyteller.client.get(f"/letters/{sent['id']}").json()
+    assert (staff["seal"], staff["unread"]) == (seal, False)
+    first = post.bram.client.get(f"/letters/{sent['id']}").json()
+    assert (first["seal"], first["unread"]) == (seal, True)
+    assert post.bram.client.get(f"/letters/{sent['id']}").json()["unread"] is False
+
+    # Under an alias (#1474), the alias's initial in the default style and wax; unsigned, a
+    # plain seal: never her own.
+    post.turn_on(aliases=True)
+    alias(post, post.agnes, "Lady Ashcombe")
+    masked = post.wrote(signature="alias", alias="Lady Ashcombe")
+    assert post.bram.client.get(f"/letters/{masked['id']}").json()["seal"] == {
+        "initial": "L",
+        "style": "decorative",
+        "wax": "red",
+    }
+    unsigned = post.wrote(signature="unsigned")
+    assert post.bram.client.get(f"/letters/{unsigned['id']}").json()["seal"] == {
+        "initial": None,
+        "style": "decorative",
+        "wax": "red",
+    }
+
+    # A sender since gone: the default seal of the name it went under.
+    gone = Letter(sender_id=None, sender_name="“Doc” Holloway")
+    assert signets.seal_of(session, gone) == signets.Seal(
+        initial="D", style="decorative", wax="red"
+    )
 
 
 def test_the_signet_goes_with_the_character_in_its_export(post: Post) -> None:

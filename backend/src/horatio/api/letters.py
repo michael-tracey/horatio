@@ -96,6 +96,8 @@ class LetterReplyToOut(BaseModel):
 
 class LetterOut(LetterSummaryOut):
     body: str
+    # Its seal, as those it came to see it (#1477).
+    seal: signets.Seal
     # #1474. Its seal broken by staff, for its recipients and staff; who opened it,
     # for staff alone.
     seal_broken: bool
@@ -371,6 +373,7 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
         {
             **summary_fields(db, user, letter, staff),
             "body": letter.body if readable else "",
+            "seal": signets.seal_of(db, letter),
             "seal_broken": letter.seal_broken_at is not None and (staff or bool(mine)),
             "seal_note": letter.seal_note if staff else None,
             "waylaid_message": letter.waylaid_message if sender_side or staff else None,

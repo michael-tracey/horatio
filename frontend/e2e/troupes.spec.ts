@@ -3777,7 +3777,7 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
 });
 
-test("characters write letters: one waits to be delivered, the allowance runs out, the lead delivers it and the other reads and answers it (#1473)", async ({ browser }) => {
+test("characters write letters: one waits to be delivered, the allowance runs out, the lead delivers it, and the other opens it, its seal cracking, reads and answers it (#1473, #1477)", async ({ browser }) => {
   const custodian = await person(browser, "letter-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "letter-lead");
@@ -3857,6 +3857,12 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await v.goto(`/play/characters/${tobiah}?tab=tracker`);
   await v.getByRole("region", { name: "Letters" }).getByRole("link", { name: "1 unread" }).click();
   await v.getByRole("list", { name: "Received" }).getByRole("link", { name: "The masked ball" }).click();
+  // Opened for the first time, Ysolde's seal cracks and the letter unfolds (#1477): skipped.
+  const opening = v.getByRole("dialog", { name: "Opening the letter" });
+  await expect(opening.locator(".opening-half svg[data-initial='Y']")).toHaveCount(2);
+  await expect(opening).toHaveAttribute("data-broken", "false");
+  await v.keyboard.press("Escape");
+  await expect(opening).toHaveCount(0);
   await expect(v.getByText("Wear the silver mask, and come before midnight.")).toBeVisible();
   await v.getByRole("link", { name: "Reply" }).click();
   const reply = v.getByRole("form", { name: "Write a letter" });

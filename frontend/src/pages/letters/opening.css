@@ -1,0 +1,223 @@
+/*
+ * A letter opened for the first time (#1477, OpenAnimation.tsx). Only transforms and opacity
+ * move. The whole runs for --opening-ms (about a second): the seal cracks, its halves fall
+ * away, the folds open out, and it fades to the page beneath.
+ */
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: rgb(8 6 10 / 0.72);
+  cursor: pointer;
+  animation:
+    opening-in 120ms ease-out both,
+    opening-out 180ms ease-in calc(var(--opening-ms) - 180ms) forwards;
+}
+
+.opening-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(92vw, 30rem);
+  height: min(80vh, 24rem);
+  perspective: 700px;
+}
+
+.opening-skip {
+  position: absolute;
+  right: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8rem;
+  color: rgb(255 255 255 / 0.75);
+  background: rgb(0 0 0 / 0.35);
+}
+.opening-skip:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.8);
+  outline-offset: 2px;
+}
+
+/* --- the letter, folded in three ------------------------------------------------------------ */
+
+.opening-paper {
+  position: relative;
+  width: min(66vw, 14rem);
+  transform-style: preserve-3d;
+}
+.opening-page,
+.opening-face-in {
+  padding: 0.6rem 1rem;
+  color: #3a2a1a;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  background: linear-gradient(160deg, #f4ead2, #e2d3ae);
+}
+.opening-page {
+  position: relative;
+  z-index: 1;
+  height: 5.5rem;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+}
+.opening-page p,
+.opening-face-in p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.opening-subject {
+  margin-bottom: 0.3rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+}
+.opening-fold {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: 5.5rem;
+  transform-style: preserve-3d;
+}
+/* Each fold has two faces: the inner one written on, the outer one blank, never seen through. */
+.opening-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.opening-face-out {
+  transform: rotateX(180deg);
+}
+/* Folded over the middle, they open out once the seal gives. */
+.opening-fold-top {
+  bottom: 100%;
+  transform-origin: 50% 100%;
+  transform: rotateX(-178deg);
+  animation: opening-unfold-top 320ms ease-out 380ms forwards;
+}
+.opening-fold-top .opening-face-out {
+  background: linear-gradient(180deg, #e8dbb9, #d9c79d);
+}
+.opening-fold-bottom {
+  top: 100%;
+  transform-origin: 50% 0;
+  transform: rotateX(178deg);
+  animation: opening-unfold-bottom 320ms ease-out 520ms forwards;
+}
+.opening-fold-bottom .opening-face-out {
+  background: linear-gradient(0deg, #e8dbb9, #d9c79d);
+}
+
+/* --- the seal, cracking in two ------------------------------------------------------------ */
+
+.opening-seal {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  translate: -50% -50%;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+}
+.opening-half {
+  position: absolute;
+  inset: 0;
+}
+.opening-half svg {
+  display: block;
+}
+.opening-half-left {
+  clip-path: polygon(0 0, 54% 0, 46% 28%, 56% 50%, 45% 74%, 52% 100%, 0 100%);
+  animation: opening-crack-left 380ms cubic-bezier(0.4, 0, 0.9, 0.6) 180ms forwards;
+}
+.opening-half-right {
+  clip-path: polygon(54% 0, 100% 0, 100% 100%, 52% 100%, 45% 74%, 56% 50%, 46% 28%);
+  animation: opening-crack-right 380ms cubic-bezier(0.4, 0, 0.9, 0.6) 180ms forwards;
+}
+
+/* Broken before it came: already in two, and it only falls away as the letter opens. */
+.opening[data-broken="true"] .opening-half-left {
+  transform: translate(-5px, 2px) rotate(-8deg);
+  animation: opening-fall-left 300ms ease-in 250ms forwards;
+}
+.opening[data-broken="true"] .opening-half-right {
+  transform: translate(5px, -1px) rotate(7deg);
+  animation: opening-fall-right 300ms ease-in 250ms forwards;
+}
+.opening-broken {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.8rem;
+  color: rgb(244 234 210 / 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opening {
+    display: none;
+  }
+}
+
+/* --- keyframes ----------------------------------------------------------------------------- */
+
+@keyframes opening-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes opening-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes opening-crack-left {
+  30% {
+    transform: translate(-2px, 0) rotate(-3deg);
+  }
+  to {
+    transform: translate(-26px, 30px) rotate(-28deg);
+    opacity: 0;
+  }
+}
+@keyframes opening-crack-right {
+  30% {
+    transform: translate(2px, 0) rotate(3deg);
+  }
+  to {
+    transform: translate(26px, 34px) rotate(30deg);
+    opacity: 0;
+  }
+}
+@keyframes opening-fall-left {
+  to {
+    transform: translate(-26px, 30px) rotate(-28deg);
+    opacity: 0;
+  }
+}
+@keyframes opening-fall-right {
+  to {
+    transform: translate(26px, 34px) rotate(30deg);
+    opacity: 0;
+  }
+}
+@keyframes opening-unfold-top {
+  to {
+    transform: rotateX(0deg);
+  }
+}
+@keyframes opening-unfold-bottom {
+  to {
+    transform: rotateX(0deg);
+  }
+}
