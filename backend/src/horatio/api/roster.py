@@ -629,7 +629,7 @@ MESSAGES: dict[str, str] = {
     " send letters again.",
     # Letters between characters (#1473).
     "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
-    " {delivery}, to at most {most_recipients} characters each.",
+    " {delivery}, to at most {most_recipients} characters each. In-world touches: {touches}.",
     "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
     "letter.approved": "{actor} approved {letter}.",
     "letter.refused": "{actor} refused {letter}{because}.",
@@ -641,6 +641,9 @@ MESSAGES: dict[str, str] = {
     "letter.extra": "{actor} gave {character} {count} extra letters{because}.",
     "letter.signet": "{actor} changed {character_name}'s signet to {initial}, {style}, in {wax}"
     " wax.",
+    # Letters' in-world touches (#1474).
+    "letter.seal_broken": "{actor} broke the seal of {letter}{because}.",
+    "letter.waylaid": "{actor} waylaid the courier of {letter}: {fate}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"

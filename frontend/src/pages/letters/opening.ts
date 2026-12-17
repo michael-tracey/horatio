@@ -10,7 +10,7 @@ export type Opening = { kind: "none" } | { kind: "open"; broken: boolean };
 /** How long it runs, in milliseconds. */
 export const OPENING_MS = 1000;
 
-type Opened = Pick<LetterOut, "id" | "unread"> & { seal_broken?: boolean | null };
+type Opened = Pick<LetterOut, "id" | "unread" | "seal_broken">;
 
 /**
  * It plays only where the letter came unread to the viewer (so never for staff reading the

@@ -32,7 +32,8 @@ from horatio.permissions import playable_character
 
 router = APIRouter(tags=["letters"])
 
-State = Literal["draft", "waiting", "refused", "queued", "delivered", "stopped", "returned"]
+State = Literal["draft", "waiting", "refused", "queued", "delivered", "stopped", "returned", "lost"]
+Signature = Literal["character", "alias", "unsigned"]
 
 
 class LetterSettingsOut(letters.LetterSettings):
@@ -40,6 +41,7 @@ class LetterSettingsOut(letters.LetterSettings):
 
 
 class LetterRecipientOut(BaseModel):
+    # None where the viewer doesn't know who it is: a reply to an alias, for its writer.
     character_id: uuid.UUID | None
     name: str
     # Returned to the sender unread, as it had died or retired by then: "final_death"
@@ -67,6 +69,21 @@ class LetterSummaryOut(BaseModel):
     # For staff: who wrote it, where it isn't the character's player.
     written_by: str | None
     on_behalf: bool
+    # #1474. The language it is written in (None: the troupe's everyday tongue), and
+    # whether the viewer can't read it: then its subject and words are empty.
+    language: str | None
+    unreadable: bool
+    # Signed by nobody: its sender shows as "Unsigned". A letter under an alias shows
+    # the alias as its sender, to its recipients, with no id.
+    unsigned: bool
+    # The alias it went under, for its sender's side and staff.
+    signed_as: str | None
+    sealed: bool
+    seal_description: str | None
+    # The Retainer carrying it.
+    courier_name: str | None
+    # Its courier waylaid: "lost" or "late", for its sender's side and staff.
+    waylaid: Literal["lost", "late"] | None
 
 
 class LetterReplyToOut(BaseModel):
@@ -81,6 +98,14 @@ class LetterOut(LetterSummaryOut):
     body: str
     # Its seal, as those it came to see it (#1477).
     seal: signets.Seal
+    # #1474. Its seal broken by staff, for its recipients and staff; who opened it,
+    # for staff alone.
+    seal_broken: bool
+    seal_note: str | None
+    # For its sender's side and staff: what the sender was told of a waylaid courier;
+    # for staff, until when a late one waits.
+    waylaid_message: str | None
+    late_until: datetime | None
     reply_to: LetterReplyToOut | None
     # The characters the viewer can answer it as: those it came to whom they speak for.
     reply_as: list[ConversationChoiceOut]
@@ -92,6 +117,8 @@ class LetterOut(LetterSummaryOut):
     can_release: bool
     can_stop: bool
     can_deliver: bool
+    can_break_seal: bool
+    can_waylay: bool
 
 
 class LetterTroupeOut(BaseModel):
@@ -110,6 +137,13 @@ class LetterTroupeOut(BaseModel):
     # "2 of 3 letters left this cycle", where the troupe limits them and they count.
     allowance: str | None
     left: int | None
+    # #1474: what the writer can choose where the troupe turned each on, else None
+    # (or false): the character's languages, its Alternate Identities (and so signing
+    # it unsigned), a seal, and its Retainers who can carry it.
+    languages: list[str] | None
+    aliases: list[str] | None
+    seals: bool
+    couriers: list[str] | None
 
 
 class CharacterLettersOut(BaseModel):
@@ -132,6 +166,24 @@ class LetterIn(BaseModel):
     to: list[uuid.UUID] = Field(default=[], max_length=50)
     subject: str = Field(default="", max_length=letters.SUBJECT_LIMIT + 100)
     body: str = Field(default="", max_length=letters.BODY_LIMIT + 1000)
+    # #1474, where the troupe turned each on.
+    language: str | None = Field(default=None, max_length=200)
+    signature: Signature = "character"
+    alias: str | None = Field(default=None, max_length=200)
+    sealed: bool = False
+    seal_description: str = Field(default="", max_length=letters.SEAL_LIMIT + 100)
+    # One of the character's Retainers, by name.
+    courier: str | None = Field(default=None, max_length=200)
+
+    def touches(self) -> letters.Touches:
+        return letters.Touches(
+            language=self.language,
+            signature=self.signature,
+            alias=self.alias,
+            sealed=self.sealed,
+            seal_description=self.seal_description,
+            courier=self.courier,
+        )
 
 
 class LetterNew(LetterIn):
@@ -143,6 +195,19 @@ class LetterNew(LetterIn):
 
 class LetterNote(BaseModel):
     note: str = Field(default="", max_length=1000)
+
+
+class LetterSealIn(BaseModel):
+    # Who opened it, for staff alone.
+    note: str = Field(default="", max_length=letters.NOTE_LIMIT)
+
+
+class LetterWaylayIn(BaseModel):
+    fate: Literal["lost", "late"]
+    # A late letter: until when. None: the troupe's next batch.
+    until: datetime | None = None
+    # What its sender is told, in story; empty for "Your courier Maria didn't return".
+    message: str = Field(default="", max_length=letters.NOTE_LIMIT)
 
 
 class LetterGrantIn(BaseModel):
@@ -219,11 +284,36 @@ class BetweenCharactersOut(BaseModel):
 # --- reading -------------------------------------------------------------------------------
 
 
+def recipients_out(
+    db: Session, user: User, letter: Letter, staff: bool
+) -> list[LetterRecipientOut]:
+    """Who it is to. One written to as an alias (a reply to one) shows as the alias,
+    with no id, to all but staff and those who speak for its character."""
+    rows = letters.recipients(db, letter)
+    hidden = [r.character_id for r in rows if r.shown_as and r.character_id]
+    speaking = letters.voices(db, hidden, letter.troupe_id) if hidden and not staff else {}
+
+    def seen(row: LetterRecipient) -> bool:
+        if not row.shown_as or staff:
+            return True
+        return row.character_id is not None and user.id in speaking.get(row.character_id, set())
+
+    return [
+        LetterRecipientOut(
+            character_id=r.character_id if seen(r) else None,
+            name=r.character_name if seen(r) else letters.shown_recipient(r),
+            returned_why=r.returned_why,
+        )
+        for r in rows
+    ]
+
+
 def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict[str, object]:
     troupe = db.get_one(Troupe, letter.troupe_id)
-    rows = letters.recipients(db, letter)
     mine = letters.reading_as(db, user, letter)
     sender_side = letters.on_sender_side(db, user, letter)
+    knows = staff or sender_side or letter.signature == letters.CHARACTER
+    readable = letters.can_read(db, user, letter)
     writer = (
         db.get(User, letter.written_by_id)
         if staff and (letter.on_behalf or letter.sender_id is None)
@@ -233,15 +323,10 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "id": letter.id,
         "troupe_id": troupe.id,
         "troupe_name": troupe.name,
-        "sender_id": letter.sender_id,
-        "sender_name": letter.sender_name,
-        "recipients": [
-            LetterRecipientOut(
-                character_id=r.character_id, name=r.character_name, returned_why=r.returned_why
-            )
-            for r in rows
-        ],
-        "subject": letter.subject,
+        "sender_id": letter.sender_id if knows else None,
+        "sender_name": letter.sender_name if knows else letters.shown_sender(letter),
+        "recipients": recipients_out(db, user, letter, staff),
+        "subject": letter.subject if readable else "",
         "state": letter.state,
         "sent_at": letter.sent_at,
         "delivered_at": letter.delivered_at,
@@ -250,6 +335,14 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "note": letter.note if sender_side or staff else None,
         "written_by": writer.display_name if writer else None,
         "on_behalf": letter.on_behalf and (sender_side or staff),
+        "language": letter.language,
+        "unreadable": not readable,
+        "unsigned": letter.signature == letters.UNSIGNED,
+        "signed_as": letter.alias if letter.signature == letters.ALIAS and knows else None,
+        "sealed": letter.sealed,
+        "seal_description": letter.seal_description if letter.sealed else None,
+        "courier_name": letter.courier_name,
+        "waylaid": letter.waylaid if sender_side or staff else None,
     }
 
 
@@ -263,6 +356,9 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
     staff = letters.staff_reads(db, user, letter)
     reply_to = db.get(Letter, letter.reply_to_id) if letter.reply_to_id else None
     mine = letters.reading_as(db, user, letter)
+    sender_side = letters.on_sender_side(db, user, letter)
+    readable = letters.can_read(db, user, letter)
+    reply_readable = reply_to is not None and letters.may_read(db, user, reply_to)
     answering = [
         c
         for c in db.scalars(
@@ -276,18 +372,27 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
     return LetterOut.model_validate(
         {
             **summary_fields(db, user, letter, staff),
-            "body": letter.body,
+            "body": letter.body if readable else "",
             "seal": signets.seal_of(db, letter),
+            "seal_broken": letter.seal_broken_at is not None and (staff or bool(mine)),
+            "seal_note": letter.seal_note if staff else None,
+            "waylaid_message": letter.waylaid_message if sender_side or staff else None,
+            "late_until": letter.late_until if staff else None,
             "reply_to": LetterReplyToOut(
                 id=reply_to.id,
-                subject=reply_to.subject,
-                sender_name=reply_to.sender_name,
-                readable=letters.may_read(db, user, reply_to),
+                subject=reply_to.subject if letters.can_read(db, user, reply_to) else "",
+                sender_name=reply_to.sender_name
+                if letters.knows_sender(db, user, reply_to)
+                else letters.shown_sender(reply_to),
+                readable=reply_readable,
             )
             if reply_to
             else None,
             "reply_as": choice_list(db, troupe, answering)
-            if letter.state == letters.DELIVERED and letter.sender_id and troupe.archived_at is None
+            if letter.state == letters.DELIVERED
+            and letter.sender_id
+            and letter.signature != letters.UNSIGNED
+            and troupe.archived_at is None
             else [],
             "can_edit": letter.state == letters.DRAFT and letter.written_by_id == user.id,
             "can_decide": letter.state == letters.WAITING and letters.deciding(db, user, troupe),
@@ -295,6 +400,8 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "can_release": staff and unsent and letter.held_at is not None,
             "can_stop": staff and unsent,
             "can_deliver": staff and letter.state == letters.QUEUED and letter.held_at is None,
+            "can_break_seal": staff and unsent and letter.sealed and letter.seal_broken_at is None,
+            "can_waylay": staff and letter.state == letters.QUEUED and bool(letter.courier_name),
         }
     )
 
@@ -311,6 +418,7 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
     how = letters.writing(db, user, character, troupe)
     left = letters.allowance(db, troupe, character) if how.as_player else None
     counts = character.kind == "pc" and how.as_player
+    writes = how.as_player or how.on_behalf
     return LetterTroupeOut(
         troupe_id=troupe.id,
         troupe_name=troupe.name,
@@ -323,6 +431,12 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
         on_behalf=how.on_behalf,
         allowance=left.words() if left is not None and counts else None,
         left=left.left if left is not None and counts else None,
+        languages=letters.languages_of(db, character) if writes and found.languages else None,
+        aliases=letters.aliases_of(db, character) if writes and found.aliases else None,
+        seals=writes and found.seals,
+        couriers=[c.name for c in letters.couriers_of(db, character)]
+        if writes and found.couriers
+        else None,
     )
 
 
@@ -434,6 +548,7 @@ def write_letter(
         body.body,
         reply_to=reply_to,
         send_now=body.send,
+        touches=body.touches(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -457,7 +572,9 @@ def edit_letter(
 ) -> LetterOut:
     """Change a draft."""
     letter = seen_letter(db, user, letter_id, lock=True)
-    letters.edit(db, user, letter, characters_by_id(db, body.to), body.subject, body.body)
+    letters.edit(
+        db, user, letter, characters_by_id(db, body.to), body.subject, body.body, body.touches()
+    )
     db.commit()
     return letter_out(db, user, letter)
 
@@ -557,6 +674,29 @@ def deliver_letter(letter_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Le
     return letter_out(db, user, letter)
 
 
+@router.post("/letters/{letter_id}/break-seal")
+def break_letter_seal(
+    letter_id: uuid.UUID, body: LetterSealIn, db: DbSession, user: CurrentUser
+) -> LetterOut:
+    """Break a sealed letter's seal before delivery, as story (#1474): it is still
+    delivered, its recipients see the seal was broken, and the note is for staff."""
+    letter = staff_letter(db, user, letter_id)
+    letters.break_seal(db, user, letter, body.note)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
+@router.post("/letters/{letter_id}/waylay")
+def waylay_letter(
+    letter_id: uuid.UUID, body: LetterWaylayIn, db: DbSession, user: CurrentUser
+) -> LetterOut:
+    """Waylay a letter's courier on the way, as story (#1474): lost, or late."""
+    letter = staff_letter(db, user, letter_id)
+    letters.waylay(db, user, letter, body.fate, body.until, body.message)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
 # --- the staff's side ------------------------------------------------------------------------
 
 
@@ -630,7 +770,7 @@ def staff_letters(
         waiting=out((letters.WAITING,), oldest=True),
         queued=out((letters.QUEUED,), oldest=True),
         delivered=out((letters.DELIVERED,)),
-        ended=out((letters.REFUSED, letters.STOPPED, letters.RETURNED)),
+        ended=out((letters.REFUSED, letters.STOPPED, letters.RETURNED, letters.LOST)),
         next_delivery=NextDeliveryOut(at=next_one.at, words=next_one.words),
         characters=[
             LetterCharacterOut(

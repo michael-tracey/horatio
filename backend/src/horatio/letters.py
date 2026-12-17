@@ -44,8 +44,22 @@ and release it later, or stop it: it is returned with the note, and its letter g
 back. Staff never edit a letter. Every staff action, and each change to the settings,
 is in the troupe's log.
 
-Room is kept for #1474's touches in the settings (`LetterSettings`) and on a letter:
-languages, aliases and unsigned letters, seals and couriers.
+**In-world touches (#1474)**, each turned on apart in the settings, off by default.
+A letter can be written in one of its sender's languages (`languages_of`): a
+recipient whose character doesn't know it sees who sent it, the seal and "A letter in
+Arabic", never its subject or words. That is decided as it is read, so a character
+who learns the language later can read it; and it is done here, so the words never
+reach a player who can't read them. It can be signed as one of the sender's Alternate
+Identities, or left unsigned: its recipients see the alias, or "Unsigned", never the
+character, in every answer, notification and export (`knows_sender`). A reply to an
+alias reaches the real sender, written to the alias (`LetterRecipient.shown_as`), and
+its writer never learns who it was; an unsigned letter can't be answered. It can be
+sealed, with a description, and sent by one of the sender's Retainers. Before
+delivery staff can, as story and not as a hold, break its seal (it is still
+delivered, its recipients see "The seal was broken", and staff can note who opened
+it, for staff alone), or waylay its courier: the letter lost (never delivered, and its
+letter not given back) or late (until a time staff choose, or the next batch), and
+the sender told in story. Staff always read everything, and see the real sender.
 """
 
 import uuid
@@ -56,10 +70,17 @@ from typing import Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
+from sqlalchemy import false, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, between_characters, conversations, troupe_zones
+from horatio import (
+    audit,
+    between_characters,
+    conversations,
+    identities,
+    retainers,
+    troupe_zones,
+)
 from horatio.models import (
     Character,
     DowntimeCycle,
@@ -72,6 +93,8 @@ from horatio.models import (
 )
 from horatio.notifications import notify, staff_for
 from horatio.permissions import TroupeAction
+from horatio.rules.languages import CATEGORY as LANGUAGES
+from horatio.sheets import sheet_rows
 
 # Whether the troupe's characters write letters: not at all, freely, or each one
 # approved by a storyteller first.
@@ -83,11 +106,20 @@ AT_ONCE, DELAY, BEFORE_DUE, BY_HAND = "at_once", "delay", "before_due", "by_hand
 # Where a letter stands.
 DRAFT, WAITING, REFUSED, QUEUED = "draft", "waiting", "refused", "queued"
 DELIVERED, STOPPED, RETURNED = "delivered", "stopped", "returned"
+# Its courier waylaid, and the letter never delivered (#1474).
+LOST = "lost"
 # Sent, and not yet out.
 UNSENT = (WAITING, QUEUED)
 # Out of its sender's hands for good.
-ENDED = (DELIVERED, REFUSED, STOPPED, RETURNED)
+ENDED = (DELIVERED, REFUSED, STOPPED, RETURNED, LOST)
 SUBJECT_LIMIT, BODY_LIMIT = 120, 20_000
+# How a letter is signed (#1474): by its character, as an alias, or not at all.
+CHARACTER, ALIAS, UNSIGNED = "character", "alias", "unsigned"
+# What its recipients see of an unsigned letter's sender.
+UNSIGNED_WORDS = "Unsigned"
+# A waylaid courier: the letter lost, or late.
+LATE = "late"
+SEAL_LIMIT, NOTE_LIMIT = 200, 1000
 # The most letters the worker delivers in one round.
 PER_ROUND = 500
 # Before any cycle or the letters being turned on: the allowance counts from here.
@@ -120,7 +152,8 @@ listed = conversations.listed
 class LetterSettings(BaseModel):
     """How a troupe's characters write letters, as Settings › Between characters sets
     it. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's
-    toggles (languages, aliases, seals, couriers) go here too, each off by default."""
+    touches are each off by default: written in a language, signed as an alias or
+    unsigned, sealed, and sent by a courier."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -131,6 +164,10 @@ class LetterSettings(BaseModel):
     delivery: Literal["at_once", "delay", "before_due", "by_hand"] = AT_ONCE
     delay_hours: int = Field(default=24, ge=1, le=168)
     days_before: int = Field(default=3, ge=0, le=14)
+    languages: bool = False
+    aliases: bool = False
+    seals: bool = False
+    couriers: bool = False
 
 
 def settings_of(troupe: Troupe) -> LetterSettings:
@@ -164,6 +201,20 @@ def delivery_words(found: LetterSettings) -> str:
     return "by hand, by a storyteller"
 
 
+TOUCH_WORDS = {
+    "languages": "in a language",
+    "aliases": "under an alias or unsigned",
+    "seals": "sealed",
+    "couriers": "by courier",
+}
+
+
+def touches_words(found: LetterSettings) -> str:
+    """The touches turned on, in words: "in a language, sealed", or "none"."""
+    on = [words for key, words in TOUCH_WORDS.items() if getattr(found, key)]
+    return ", ".join(on) if on else "none"
+
+
 def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSettings) -> None:
     """Change the troupe's letters. Turned on, the allowance of a troupe that never
     opened a cycle counts from now. Turned off, letters sent stay as they are and
@@ -183,6 +234,7 @@ def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSett
         allowance=allowance_words(wanted),
         delivery=delivery_words(wanted),
         most_recipients=wanted.most_recipients,
+        touches=touches_words(wanted),
     )
 
 
@@ -273,6 +325,173 @@ def may_read(db: Session, user: User, letter: Letter) -> bool:
         or staff_reads(db, user, letter)
         or bool(reading_as(db, user, letter))
     )
+
+
+# --- who sees what of its touches (#1474) --------------------------------------------------
+
+
+def knows_sender(db: Session, user: User, letter: Letter) -> bool:
+    """Whether `user` sees who really sent it: anyone, for one its character signed;
+    for one under an alias or unsigned, its sender's side and the troupe's staff."""
+    return (
+        letter.signature == CHARACTER
+        or on_sender_side(db, user, letter)
+        or staff_reads(db, user, letter)
+    )
+
+
+def shown_sender(letter: Letter) -> str:
+    """Who it is from as its recipients see it: the alias it went under, "Unsigned",
+    or its character."""
+    if letter.signature == ALIAS:
+        return letter.alias or UNSIGNED_WORDS
+    if letter.signature == UNSIGNED:
+        return UNSIGNED_WORDS
+    return letter.sender_name
+
+
+def shown_recipient(row: LetterRecipient) -> str:
+    """A recipient as its writer named it: an alias, for a reply to one."""
+    return row.shown_as or row.character_name
+
+
+def languages_of(db: Session, character: Character) -> list[str]:
+    """The languages on the character's sheet (its Languages, the specialisations of
+    Linguistics, as horatio.rules.languages counts them), in order of name."""
+    found: dict[str, str] = {}
+    for row in sheet_rows(db, character):
+        if row.category.key != LANGUAGES or row.trait.rating == 0:
+            continue
+        name = (row.trait.detail or "").strip() or row.definition.name
+        if name and name != "Custom":
+            found.setdefault(name.casefold(), name)
+    return sorted(found.values(), key=str.casefold)
+
+
+def knows_language(db: Session, character: Character, language: str) -> bool:
+    return language.casefold() in {n.casefold() for n in languages_of(db, character)}
+
+
+def can_read(db: Session, user: User, letter: Letter) -> bool:
+    """Whether `user` reads its words: always, for one in the everyday tongue, its
+    sender's side and staff; otherwise only as a recipient whose character knows its
+    language now. Decided as it is read, not as it was sent."""
+    if letter.language is None or on_sender_side(db, user, letter):
+        return True
+    if staff_reads(db, user, letter):
+        return True
+    ids = {r.character_id for r in reading_as(db, user, letter) if r.character_id}
+    if not ids:
+        return False
+    return any(
+        knows_language(db, c, letter.language)
+        for c in db.scalars(select(Character).where(Character.id.in_(ids)))
+    )
+
+
+def aliases_of(db: Session, character: Character) -> list[str]:
+    """The character's Alternate Identities, by the names on its sheet."""
+    seen: dict[str, str] = {}
+    for found in identities.read(db, character):
+        if found.name.strip():
+            seen.setdefault(found.name.strip().casefold(), found.name.strip())
+    return list(seen.values())
+
+
+@dataclass(frozen=True)
+class Courier:
+    """One of a character's Retainers who can carry a letter: by its name, with its
+    row where one is kept (one bought on the sheet may have none yet)."""
+
+    name: str
+    retainer_id: uuid.UUID | None
+
+
+def couriers_of(db: Session, character: Character) -> list[Courier]:
+    """The character's named Retainers who are not lost, in the sheet's order."""
+    seen: dict[str, Courier] = {}
+    for found in retainers.read(db, character):
+        name = (found.row.name if found.row else found.name).strip()
+        if not name or (found.row is not None and found.row.lost):
+            continue
+        seen.setdefault(name.casefold(), Courier(name, found.row.id if found.row else None))
+    return list(seen.values())
+
+
+@dataclass(frozen=True)
+class Touches:
+    """A letter's in-world touches as its writer chose them (#1474)."""
+
+    language: str | None = None
+    signature: str = CHARACTER
+    alias: str | None = None
+    sealed: bool = False
+    seal_description: str = ""
+    courier: str | None = None
+
+
+def touches_of(letter: Letter) -> Touches:
+    return Touches(
+        language=letter.language,
+        signature=letter.signature,
+        alias=letter.alias,
+        sealed=letter.sealed,
+        seal_description=letter.seal_description or "",
+        courier=letter.courier_name,
+    )
+
+
+def apply_touches(
+    db: Session, troupe: Troupe, sender: Character, letter: Letter, touches: Touches
+) -> None:
+    """Check the touches against the troupe's settings and the sender's sheet now, and
+    keep them on the letter: a language it knows, one of its Alternate Identities, a
+    seal, one of its Retainers not lost."""
+    found = settings_of(troupe)
+    language = (touches.language or "").strip() or None
+    if language is not None:
+        if not found.languages:
+            raise unprocessable(f"{troupe.name} doesn't write letters in other languages.")
+        known = {n.casefold(): n for n in languages_of(db, sender)}
+        if language.casefold() not in known:
+            raise unprocessable(f"{sender.name} doesn't know {language}.")
+        language = known[language.casefold()]
+    alias = None
+    if touches.signature not in (CHARACTER, ALIAS, UNSIGNED):
+        raise unprocessable("Sign it as the character, as an alias, or not at all.")
+    if touches.signature != CHARACTER and not found.aliases:
+        raise unprocessable(f"{troupe.name} doesn't use aliases or unsigned letters.")
+    if touches.signature == ALIAS:
+        wanted = (touches.alias or "").strip()
+        names = {n.casefold(): n for n in aliases_of(db, sender)}
+        if wanted.casefold() not in names:
+            raise unprocessable(
+                f"{wanted or 'That'} isn't one of {sender.name}'s Alternate Identities."
+            )
+        alias = names[wanted.casefold()]
+    description = touches.seal_description.strip()
+    if touches.sealed and not found.seals:
+        raise unprocessable(f"{troupe.name} doesn't seal letters.")
+    if len(description) > SEAL_LIMIT:
+        raise unprocessable(f"A seal is described in at most {SEAL_LIMIT} characters.")
+    courier = None
+    wanted_courier = (touches.courier or "").strip()
+    if wanted_courier:
+        if not found.couriers:
+            raise unprocessable(f"{troupe.name} doesn't send letters by courier.")
+        courier = next(
+            (c for c in couriers_of(db, sender) if c.name.casefold() == wanted_courier.casefold()),
+            None,
+        )
+        if courier is None:
+            raise unprocessable(f"That isn't one of {sender.name}'s Retainers who can carry it.")
+    letter.language = language
+    letter.signature = touches.signature
+    letter.alias = alias
+    letter.sealed = touches.sealed
+    letter.seal_description = description if touches.sealed and description else None
+    letter.courier_id = courier.retainer_id if courier else None
+    letter.courier_name = courier.name if courier else None
 
 
 # --- the allowance -------------------------------------------------------------------------
@@ -455,14 +674,16 @@ def checked_recipients(
     as_staff: bool,
     *,
     sending: bool,
+    hidden: int = 0,
 ) -> list[Character]:
+    """The characters it is to, checked; `hidden` more are written to by an alias."""
     found = sorted({c.id: c for c in to}.values(), key=lambda c: (c.name.casefold(), str(c.id)))
     if any(c.id == sender.id for c in found):
         raise unprocessable(f"{sender.name} can't write to themselves.")
     most = settings_of(troupe).most_recipients
-    if len(found) > most:
+    if len(found) + hidden > most:
         raise unprocessable(f"{troupe.name} allows at most {most} recipients for one letter.")
-    if sending and not found:
+    if sending and not found and not hidden:
         raise unprocessable("Choose who the letter is to.")
     can = {c.id for c in choices(db, troupe, as_staff)}
     outside = [c.name for c in found if c.id not in can]
@@ -471,7 +692,20 @@ def checked_recipients(
     return found
 
 
+def answered_alias(db: Session, letter: Letter) -> tuple[uuid.UUID, str, str] | None:
+    """For a reply to a letter under an alias: its real sender (id and name) and the
+    alias, whom the reply goes to. None for any other letter."""
+    if letter.reply_to_id is None:
+        return None
+    answered = db.get(Letter, letter.reply_to_id)
+    if answered is None or answered.signature != ALIAS or answered.sender_id is None:
+        return None
+    return answered.sender_id, answered.sender_name, answered.alias or UNSIGNED_WORDS
+
+
 def set_recipients(db: Session, letter: Letter, to: Sequence[Character]) -> None:
+    """Its recipients: those chosen, and for a reply to an alias, the alias's real
+    sender, written to as the alias."""
     for row in recipients(db, letter):
         db.delete(row)
     db.flush()
@@ -479,6 +713,16 @@ def set_recipients(db: Session, letter: Letter, to: Sequence[Character]) -> None
         db.add(
             LetterRecipient(
                 letter_id=letter.id, character_id=character.id, character_name=character.name
+            )
+        )
+    alias = answered_alias(db, letter)
+    if alias is not None:
+        db.add(
+            LetterRecipient(
+                letter_id=letter.id,
+                character_id=alias[0],
+                character_name=alias[1],
+                shown_as=alias[2],
             )
         )
     db.flush()
@@ -495,13 +739,19 @@ def write(
     *,
     reply_to: Letter | None = None,
     send_now: bool = False,
+    touches: Touches | None = None,
 ) -> Letter:
     """A new letter from `sender`, kept as a draft, or sent at once with `send_now`.
-    A reply names the letter it answers, which the sender must have received."""
+    A reply names the letter it answers, which the sender must have received; an
+    unsigned one can't be answered."""
     how = writing(db, actor, sender, troupe)
     if not how.as_player and not how.on_behalf:
         raise forbidden("Only its player, or the troupe's staff, write its letters.")
+    hidden = 0
     if reply_to is not None:
+        if reply_to.signature == UNSIGNED:
+            raise unprocessable("An unsigned letter can't be answered.")
+        hidden = 1 if reply_to.signature == ALIAS and reply_to.sender_id else 0
         received = any(
             r.character_id == sender.id and r.delivered_at for r in recipients(db, reply_to)
         )
@@ -509,7 +759,7 @@ def write(
         if reply_to.troupe_id != troupe.id or not received or not readable:
             raise unprocessable(f"{sender.name} didn't receive the letter it answers.")
     subject, body = checked_text(subject, body, sending=False)
-    to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=False)
+    to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=False, hidden=hidden)
     letter = Letter(
         troupe_id=troupe.id,
         sender_id=sender.id,
@@ -521,6 +771,7 @@ def write(
         state=DRAFT,
         reply_to_id=reply_to.id if reply_to else None,
     )
+    apply_touches(db, troupe, sender, letter, touches or Touches())
     db.add(letter)
     db.flush()
     set_recipients(db, letter, to)
@@ -536,6 +787,7 @@ def edit(
     to: Sequence[Character],
     subject: str,
     body: str,
+    touches: Touches | None = None,
 ) -> None:
     """Change a draft: only its writer, and only while it is a draft."""
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -545,8 +797,12 @@ def edit(
     if sender is None:
         raise conflict("The character it is from is gone.")
     letter.subject, letter.body = checked_text(subject, body, sending=False)
+    apply_touches(db, troupe, sender, letter, touches or Touches())
+    hidden = 1 if answered_alias(db, letter) else 0
     set_recipients(
-        db, letter, checked_recipients(db, troupe, sender, to, letter.on_behalf, sending=False)
+        db,
+        letter,
+        checked_recipients(db, troupe, sender, to, letter.on_behalf, sending=False, hidden=hidden),
     )
 
 
@@ -574,9 +830,13 @@ def send(db: Session, actor: User, letter: Letter) -> None:
         raise forbidden(why) if stopped or not how.as_player else conflict(why)
     letter.on_behalf = how.on_behalf
     letter.subject, letter.body = checked_text(letter.subject, letter.body, sending=True)
-    to_ids = [r.character_id for r in recipients(db, letter) if r.character_id]
+    apply_touches(db, troupe, sender, letter, touches_of(letter))
+    to_ids = [
+        r.character_id for r in recipients(db, letter) if r.character_id and r.shown_as is None
+    ]
     to = list(db.scalars(select(Character).where(Character.id.in_(to_ids)))) if to_ids else []
-    to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=True)
+    hidden = 1 if answered_alias(db, letter) else 0
+    to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=True, hidden=hidden)
     set_recipients(db, letter, to)
     found = settings_of(troupe)
     counts = sender.kind == "pc" and not how.on_behalf
@@ -625,8 +885,13 @@ def queue(db: Session, letter: Letter, at: datetime) -> None:
     letter.queued_at = at
     db.flush()
     troupe = db.get_one(Troupe, letter.troupe_id)
-    if settings_of(troupe).delivery == AT_ONCE and letter.held_at is None:
+    if settings_of(troupe).delivery == AT_ONCE and letter.held_at is None and not late(letter, at):
         deliver(db, [letter], at)
+
+
+def late(letter: Letter, at: datetime) -> bool:
+    """Its courier waylaid, and held until a time not yet come."""
+    return letter.late_until is not None and letter.late_until > at
 
 
 # --- staff -----------------------------------------------------------------------------------
@@ -756,8 +1021,9 @@ def release(db: Session, actor: User, letter: Letter) -> None:
         f"The storytellers released {letter.sender_name}'s letter “{letter.subject}”.",
     )
     troupe = db.get_one(Troupe, letter.troupe_id)
-    if letter.state == QUEUED and settings_of(troupe).delivery == AT_ONCE:
-        deliver(db, [letter], now())
+    at = now()
+    if letter.state == QUEUED and settings_of(troupe).delivery == AT_ONCE and not late(letter, at):
+        deliver(db, [letter], at)
 
 
 def stop(db: Session, actor: User, letter: Letter, note: str) -> None:
@@ -809,6 +1075,7 @@ def waiting_to_go(db: Session, troupe: Troupe) -> list[Letter]:
                 Letter.troupe_id == troupe.id,
                 Letter.state == QUEUED,
                 Letter.held_at.is_(None),
+                Letter.late_until.is_(None) | (Letter.late_until <= now()),
             )
             .order_by(Letter.queued_at, Letter.id)
             .with_for_update(of=Letter)
@@ -823,6 +1090,95 @@ def deliver_now(db: Session, actor: User, troupe: Troupe) -> int:
         audit.record(db, actor, "letter.delivered_now", troupe_id=troupe.id, count=len(found))
         deliver(db, found, now())
     return len(found)
+
+
+# --- staff, as story (#1474) ----------------------------------------------------------------
+
+
+def break_seal(db: Session, actor: User, letter: Letter, note: str) -> None:
+    """Break a sealed letter's seal before delivery, as a story event: it is still
+    delivered, and its recipients see the seal was broken. The note (who opened it)
+    is for staff alone; its sender isn't told."""
+    if letter.state not in UNSENT:
+        raise conflict("Only a letter not yet delivered can have its seal broken.")
+    if not letter.sealed:
+        raise conflict("This letter isn't sealed.")
+    if letter.seal_broken_at is not None:
+        raise conflict("Its seal is broken already.")
+    note = note.strip()
+    letter.seal_broken_at = now()
+    letter.seal_broken_by_id = actor.id
+    letter.seal_note = note or None
+    audit.record(
+        db,
+        actor,
+        "letter.seal_broken",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        reason=note,
+    )
+
+
+def waylay(
+    db: Session,
+    actor: User,
+    letter: Letter,
+    fate: Literal["lost", "late"],
+    until: datetime | None,
+    message: str,
+) -> None:
+    """Waylay a letter's courier on the way, as a story event: the letter lost (never
+    delivered, and its letter not given back), or late, until `until` or, with none,
+    the troupe's next batch. Its sender is told in story, in staff's words or "Your
+    courier Maria didn't return". Nothing marks the Retainer lost: staff do that on
+    its page if they want."""
+    if letter.state != QUEUED:
+        raise conflict("Only a letter on its way can have its courier waylaid.")
+    if not letter.courier_name:
+        raise conflict("This letter has no courier.")
+    at = now()
+    troupe = db.get_one(Troupe, letter.troupe_id)
+    courier = letter.courier_name
+    if fate == LOST:
+        words = message.strip() or f"Your courier {courier} didn't return."
+        letter.state = LOST
+        letter.held_at = None
+        letter.held_by_id = None
+        letter.ended_at = at
+        letter.ended_by_id = actor.id
+        fate_words = "the letter was lost"
+    else:
+        found = settings_of(troupe)
+        if until is not None:
+            if until <= at:
+                raise unprocessable("Choose a time still to come.")
+            letter.late_until = until
+            fate_words = f"the letter is late, until {until.astimezone(UTC):%-d %b %Y %H:%M} UTC"
+        elif found.delivery in (BEFORE_DUE, BY_HAND):
+            batch = batch_at(db, troupe, found) if found.delivery == BEFORE_DUE else None
+            # Past this cycle's batch, so it goes with the next one's.
+            letter.queued_at = batch + timedelta(microseconds=1) if batch and batch > at else at
+            fate_words = "the letter is late, until the next batch"
+        else:
+            raise unprocessable(
+                f"{troupe.name} delivers letters {delivery_words(found)}: choose when it arrives."
+            )
+        words = message.strip() or f"Your courier {courier} is delayed."
+    letter.waylaid = fate
+    letter.waylaid_at = at
+    letter.waylaid_by_id = actor.id
+    letter.waylaid_message = words
+    audit.record(
+        db,
+        actor,
+        "letter.waylaid",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        fate=fate_words,
+    )
+    tell(db, letter, "letter.waylaid", f"{letter.sender_name}'s letter “{letter.subject}”: {words}")
 
 
 # --- delivering --------------------------------------------------------------------------
@@ -858,12 +1214,14 @@ def deliver(db: Session, letters: Sequence[Letter], at: datetime) -> None:
             if why:
                 row.returned_at = at
                 row.returned_why = why
-                returned.append((row.character_name, why))
+                returned.append((shown_recipient(row), why))
                 continue
             assert character is not None
             row.delivered_at = at
             delivered = True
-            arrived.setdefault(character.id, []).append(letter)
+            arriving = arrived.setdefault(character.id, [])
+            if letter not in arriving:
+                arriving.append(letter)
             troupes[character.id] = letter.troupe_id
         letter.delivered_at = at
         if delivered:
@@ -897,8 +1255,11 @@ def tell_recipient(
         people = set(
             staff_for(db, db.get_one(Troupe, troupe_id), TroupeAction.MANAGE_CONVERSATIONS)
         )
-    if len(found) == 1:
-        summary = f"A letter arrived for {character.name} from {found[0].sender_name}."
+    if len(found) == 1 and found[0].signature == UNSIGNED:
+        summary = f"An unsigned letter arrived for {character.name}."
+        link = f"/letters/{found[0].id}"
+    elif len(found) == 1:
+        summary = f"A letter arrived for {character.name} from {shown_sender(found[0])}."
         link = f"/letters/{found[0].id}"
     else:
         summary = f"{len(found)} letters arrived for {character.name}."
@@ -934,15 +1295,24 @@ def due_in(db: Session, troupe: Troupe, at: datetime) -> list[Letter]:
     query = select(Letter).where(
         Letter.troupe_id == troupe.id, Letter.state == QUEUED, Letter.held_at.is_(None)
     )
+    # A letter whose courier was made late waits for its time, then goes whatever
+    # the troupe's delivery (#1474).
+    on_time = Letter.late_until.is_(None)
+    arrived_late = Letter.late_until.is_not(None) & (Letter.late_until <= at)
     if found.delivery == BY_HAND:
-        return []
-    if found.delivery == DELAY:
-        query = query.where(Letter.queued_at <= at - timedelta(hours=found.delay_hours))
+        query = query.where(arrived_late)
+    elif found.delivery == DELAY:
+        query = query.where(
+            (on_time & (Letter.queued_at <= at - timedelta(hours=found.delay_hours))) | arrived_late
+        )
     elif found.delivery == BEFORE_DUE:
         batch = batch_at(db, troupe, found)
-        if batch is None or at < batch:
-            return []
-        query = query.where(Letter.queued_at <= batch)
+        batch_due = (
+            on_time & (Letter.queued_at <= batch) if batch is not None and at >= batch else false()
+        )
+        query = query.where(batch_due | arrived_late)
+    else:
+        query = query.where(on_time | arrived_late)
     return list(
         db.scalars(
             query.order_by(Letter.queued_at, Letter.id)

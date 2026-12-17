@@ -7886,6 +7886,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}/break-seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Break Letter Seal
+         * @description Break a sealed letter's seal before delivery, as story (#1474): it is still
+         *     delivered, its recipients see the seal was broken, and the note is for staff.
+         */
+        post: operations["break_letter_seal_api_letters__letter_id__break_seal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}/deliver": {
         parameters: {
             query?: never;
@@ -7994,6 +8015,26 @@ export interface paths {
          * @description Stop a letter before delivery: it goes back to its sender with the note.
          */
         post: operations["stop_letter_api_letters__letter_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/waylay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Waylay Letter
+         * @description Waylay a letter's courier on the way, as story (#1474): lost, or late.
+         */
+        post: operations["waylay_letter_api_letters__letter_id__waylay_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19813,6 +19854,8 @@ export interface components {
             body: string;
             /** Delivered At */
             delivered_at?: string | null;
+            /** Language */
+            language?: string | null;
             /**
              * Recipients
              * @default []
@@ -19824,11 +19867,18 @@ export interface components {
             sent: boolean;
             /** Sent At */
             sent_at?: string | null;
+            /** Signed As */
+            signed_as?: string | null;
             /**
              * Subject
              * @default
              */
             subject: string;
+            /**
+             * Unreadable
+             * @default false
+             */
+            unreadable: boolean;
         };
         /** BackupOut */
         BackupOut: {
@@ -31941,11 +31991,33 @@ export interface components {
         };
         /** LetterIn */
         LetterIn: {
+            /** Alias */
+            alias?: string | null;
             /**
              * Body
              * @default
              */
             body: string;
+            /** Courier */
+            courier?: string | null;
+            /** Language */
+            language?: string | null;
+            /**
+             * Seal Description
+             * @default
+             */
+            seal_description: string;
+            /**
+             * Sealed
+             * @default false
+             */
+            sealed: boolean;
+            /**
+             * Signature
+             * @default character
+             * @enum {string}
+             */
+            signature: "character" | "alias" | "unsigned";
             /**
              * Subject
              * @default
@@ -31959,18 +32031,40 @@ export interface components {
         };
         /** LetterNew */
         LetterNew: {
+            /** Alias */
+            alias?: string | null;
             /**
              * Body
              * @default
              */
             body: string;
+            /** Courier */
+            courier?: string | null;
+            /** Language */
+            language?: string | null;
             /** Reply To Id */
             reply_to_id?: string | null;
+            /**
+             * Seal Description
+             * @default
+             */
+            seal_description: string;
+            /**
+             * Sealed
+             * @default false
+             */
+            sealed: boolean;
             /**
              * Send
              * @default false
              */
             send: boolean;
+            /**
+             * Signature
+             * @default character
+             * @enum {string}
+             */
+            signature: "character" | "alias" | "unsigned";
             /**
              * Subject
              * @default
@@ -31999,6 +32093,8 @@ export interface components {
         LetterOut: {
             /** Body */
             body: string;
+            /** Can Break Seal */
+            can_break_seal: boolean;
             /** Can Decide */
             can_decide: boolean;
             /** Can Deliver */
@@ -32011,6 +32107,10 @@ export interface components {
             can_release: boolean;
             /** Can Stop */
             can_stop: boolean;
+            /** Can Waylay */
+            can_waylay: boolean;
+            /** Courier Name */
+            courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
             /** Held */
@@ -32020,6 +32120,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Language */
+            language: string | null;
+            /** Late Until */
+            late_until: string | null;
             /** Note */
             note: string | null;
             /** On Behalf */
@@ -32030,17 +32134,27 @@ export interface components {
             reply_as: components["schemas"]["ConversationChoiceOut"][];
             reply_to: components["schemas"]["LetterReplyToOut"] | null;
             seal: components["schemas"]["Seal"];
+            /** Seal Broken */
+            seal_broken: boolean;
+            /** Seal Description */
+            seal_description: string | null;
+            /** Seal Note */
+            seal_note: string | null;
+            /** Sealed */
+            sealed: boolean;
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
             sender_name: string;
             /** Sent At */
             sent_at: string | null;
+            /** Signed As */
+            signed_as: string | null;
             /**
              * State
              * @enum {string}
              */
-            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned";
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
             /** Subject */
             subject: string;
             /**
@@ -32052,6 +32166,14 @@ export interface components {
             troupe_name: string;
             /** Unread */
             unread: boolean;
+            /** Unreadable */
+            unreadable: boolean;
+            /** Unsigned */
+            unsigned: boolean;
+            /** Waylaid */
+            waylaid: ("lost" | "late") | null;
+            /** Waylaid Message */
+            waylaid_message: string | null;
             /** Written By */
             written_by: string | null;
         };
@@ -32078,13 +32200,27 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /** LetterSealIn */
+        LetterSealIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /**
          * LetterSettings
          * @description How a troupe's characters write letters, as Settings › Between characters sets
          *     it. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's
-         *     toggles (languages, aliases, seals, couriers) go here too, each off by default.
+         *     touches are each off by default: written in a language, signed as an alias or
+         *     unsigned, sealed, and sent by a courier.
          */
         LetterSettings: {
+            /**
+             * Aliases
+             * @default false
+             */
+            aliases: boolean;
             /**
              * Allowance
              * @default none
@@ -32096,6 +32232,11 @@ export interface components {
              * @default 3
              */
             allowance_count: number;
+            /**
+             * Couriers
+             * @default false
+             */
+            couriers: boolean;
             /**
              * Days Before
              * @default 3
@@ -32113,6 +32254,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Languages
+             * @default false
+             */
+            languages: boolean;
+            /**
              * Mode
              * @default off
              * @enum {string}
@@ -32123,10 +32269,20 @@ export interface components {
              * @default 8
              */
             most_recipients: number;
+            /**
+             * Seals
+             * @default false
+             */
+            seals: boolean;
         };
         /** LetterSettingsOut */
         LetterSettingsOut: {
             /**
+             * Aliases
+             * @default false
+             */
+            aliases: boolean;
+            /**
              * Allowance
              * @default none
              * @enum {string}
@@ -32137,6 +32293,11 @@ export interface components {
              * @default 3
              */
             allowance_count: number;
+            /**
+             * Couriers
+             * @default false
+             */
+            couriers: boolean;
             /**
              * Days Before
              * @default 3
@@ -32154,6 +32315,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Languages
+             * @default false
+             */
+            languages: boolean;
+            /**
              * Mode
              * @default off
              * @enum {string}
@@ -32164,9 +32330,16 @@ export interface components {
              * @default 8
              */
             most_recipients: number;
+            /**
+             * Seals
+             * @default false
+             */
+            seals: boolean;
         };
         /** LetterSummaryOut */
         LetterSummaryOut: {
+            /** Courier Name */
+            courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
             /** Held */
@@ -32176,23 +32349,31 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Language */
+            language: string | null;
             /** Note */
             note: string | null;
             /** On Behalf */
             on_behalf: boolean;
             /** Recipients */
             recipients: components["schemas"]["LetterRecipientOut"][];
+            /** Seal Description */
+            seal_description: string | null;
+            /** Sealed */
+            sealed: boolean;
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
             sender_name: string;
             /** Sent At */
             sent_at: string | null;
+            /** Signed As */
+            signed_as: string | null;
             /**
              * State
              * @enum {string}
              */
-            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned";
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
             /** Subject */
             subject: string;
             /**
@@ -32204,20 +32385,32 @@ export interface components {
             troupe_name: string;
             /** Unread */
             unread: boolean;
+            /** Unreadable */
+            unreadable: boolean;
+            /** Unsigned */
+            unsigned: boolean;
+            /** Waylaid */
+            waylaid: ("lost" | "late") | null;
             /** Written By */
             written_by: string | null;
         };
         /** LetterTroupeOut */
         LetterTroupeOut: {
+            /** Aliases */
+            aliases: string[] | null;
             /** Allowance */
             allowance: string | null;
             /** As Player */
             as_player: boolean;
+            /** Couriers */
+            couriers: string[] | null;
             /**
              * Delivery
              * @enum {string}
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
+            /** Languages */
+            languages: string[] | null;
             /** Left */
             left: number | null;
             /**
@@ -32229,6 +32422,8 @@ export interface components {
             most_recipients: number;
             /** On Behalf */
             on_behalf: boolean;
+            /** Seals */
+            seals: boolean;
             /**
              * Troupe Id
              * Format: uuid
@@ -32240,6 +32435,21 @@ export interface components {
             unavailable: string | null;
             /** Why Not */
             why_not: string | null;
+        };
+        /** LetterWaylayIn */
+        LetterWaylayIn: {
+            /**
+             * Fate
+             * @enum {string}
+             */
+            fate: "lost" | "late";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Until */
+            until?: string | null;
         };
         /** LiftIn */
         LiftIn: {
@@ -62401,6 +62611,41 @@ export interface operations {
             };
         };
     };
+    break_letter_seal_api_letters__letter_id__break_seal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterSealIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deliver_letter_api_letters__letter_id__deliver_post: {
         parameters: {
             query?: never;
@@ -62576,6 +62821,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LetterNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waylay_letter_api_letters__letter_id__waylay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterWaylayIn"];
             };
         };
         responses: {

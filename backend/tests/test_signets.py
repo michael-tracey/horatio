@@ -15,6 +15,7 @@ from horatio import signets
 from horatio.models import Character, Letter
 from tests.test_api_character_backup import imported
 from tests.test_api_sect_status import logged, put_trait
+from tests.test_letter_touches import alias
 from tests.test_letters import Post
 
 
@@ -113,6 +114,23 @@ def test_a_letter_comes_sealed_with_its_senders_signet_and_opens_unread_once(
     first = post.bram.client.get(f"/letters/{sent['id']}").json()
     assert (first["seal"], first["unread"]) == (seal, True)
     assert post.bram.client.get(f"/letters/{sent['id']}").json()["unread"] is False
+
+    # Under an alias (#1474), the alias's initial in the default style and wax; unsigned, a
+    # plain seal: never her own.
+    post.turn_on(aliases=True)
+    alias(post, post.agnes, "Lady Ashcombe")
+    masked = post.wrote(signature="alias", alias="Lady Ashcombe")
+    assert post.bram.client.get(f"/letters/{masked['id']}").json()["seal"] == {
+        "initial": "L",
+        "style": "decorative",
+        "wax": "red",
+    }
+    unsigned = post.wrote(signature="unsigned")
+    assert post.bram.client.get(f"/letters/{unsigned['id']}").json()["seal"] == {
+        "initial": None,
+        "style": "decorative",
+        "wax": "red",
+    }
 
     # A sender since gone: the default seal of the name it went under.
     gone = Letter(sender_id=None, sender_name="“Doc” Holloway")

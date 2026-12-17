@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from horatio.models.base import Record
@@ -19,15 +19,24 @@ class Letter(Record):
     recipients could have it. Staff can hold one not yet delivered (`held_at`), with a
     note to its sender, and release it later. A letter sent by a player character's
     player `counts` against the troupe's allowance; one refused, stopped or returned
-    gives its letter back."""
+    gives its letter back.
+
+    #1474's touches: written in one of its sender's `language`s (read only by
+    characters who know it), signed as one of its Alternate Identities (`alias`) or
+    unsigned, `sealed` (with a description), and sent by one of its Retainers
+    (`courier_id`). Before delivery staff can, as story, break its seal, or waylay its
+    courier: the letter `lost` (never delivered, and not given back) or late (held
+    until `late_until`, or the next batch)."""
 
     __tablename__ = "letters"
     __table_args__ = (
         CheckConstraint(
             "state in ('draft', 'waiting', 'refused', 'queued', 'delivered', 'stopped',"
-            " 'returned')",
+            " 'returned', 'lost')",
             name="state",
         ),
+        CheckConstraint("signature in ('character', 'alias', 'unsigned')", name="signature"),
+        CheckConstraint("waylaid is null or waylaid in ('lost', 'late')", name="waylaid"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -65,17 +74,51 @@ class Letter(Record):
     # Refused, stopped or returned: when, and by whom (None for Horatio).
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # #1474. The language it is written in; None for the troupe's everyday tongue.
+    language: Mapped[str | None]
+    # Signed by the character, as one of its Alternate Identities (`alias`, by the
+    # name on its sheet), or not at all.
+    signature: Mapped[str] = mapped_column(default="character", server_default="character")
+    alias: Mapped[str | None]
+    sealed: Mapped[bool] = mapped_column(default=False, server_default="false")
+    seal_description: Mapped[str | None]
+    # The Retainer carrying it, with its name kept.
+    courier_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("retainers.id", ondelete="SET NULL")
+    )
+    courier_name: Mapped[str | None]
+    # Its seal broken by staff before delivery, with a note only staff read.
+    seal_broken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    seal_broken_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    seal_note: Mapped[str | None]
+    # Its courier waylaid: `lost` or `late`, and what its sender was told.
+    waylaid: Mapped[str | None]
+    waylaid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    waylaid_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    waylaid_message: Mapped[str | None]
+    # Late: not delivered before this time.
+    late_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LetterRecipient(Record):
     """A character a letter is to. Its name is kept, as the sender's is. Delivered,
     and once its player (or those its NPC is assigned to) opened it, read; or returned
     to the sender unread, the character having met Final Death or retired before the
-    letter went out."""
+    letter went out.
+
+    A reply to a letter under an alias (#1474) goes to its real sender, written to the
+    alias (`shown_as`): its writer sees only the alias. A character can be a letter's
+    recipient twice, once by its name and once by an alias."""
 
     __tablename__ = "letter_recipients"
     __table_args__ = (
-        UniqueConstraint("letter_id", "character_id"),
+        Index(
+            "uq_letter_recipients_letter_id",
+            "letter_id",
+            "character_id",
+            text("coalesce(shown_as, '')"),
+            unique=True,
+        ),
         CheckConstraint("returned_why in ('final_death', 'retired')", name="returned_why"),
     )
 
@@ -90,6 +133,7 @@ class LetterRecipient(Record):
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_why: Mapped[str | None]
+    shown_as: Mapped[str | None]
 
 
 class LetterGrant(Record):

@@ -851,6 +851,7 @@ Characters write letters to each other in Horatio (see [Writing letters](players
 - **Most recipients for one letter** (8 unless you change it).
 - **How many each character sends**: **No limit**, **So many each downtime cycle**, or **So many each week** (3 unless you change it). Each letter sent counts once, whatever its recipients, and only a player's own player character's: letters from NPCs never count. A cycle's renew as a cycle opens: everything sent since the latest cycle opened counts, so a letter sent after a cycle closes counts towards it until the next opens; a troupe that has never opened a cycle counts from when letters were turned on. A week's renew at midnight on Monday, in the troupe's time zone. A letter refused, stopped or returned undelivered gives its letter back.
 - **When they arrive**: **At once**; **After a delay** of 1 to 168 hours (24 unless you change it); **Before downtimes are due**, all together a set number of days (0 to 14, 3 unless you change it) before the open cycle is due, so characters can act on them in their downtimes (if a cycle opens later than that, they go as it opens; letters sent after a batch wait for the next cycle's); or **By hand**, held until a storyteller presses **Deliver**.
+- **In-world touches**, each off unless you tick it, each the writer's choice on a letter (see [In-world touches](players.md#in-world-touches)): **Written in a language** (one of the character's languages; a recipient whose character doesn't know it sees who sent it, not its words, until they learn it); **Under an alias, or unsigned** (as one of the character's Alternate Identities: its recipients never learn who wrote it, and can answer the alias; an unsigned letter can't be answered); **Sealed**, with a description; **Sent by courier**, one of the character's Retainers not lost. Staff always read every letter, and see who really sent it.
 
 When letters arrive, each recipient's player hears once for all of a character's letters ("4 letters arrived for Agnes Wren"), in their notifications, and by email and push as they chose. A letter to an NPC goes to the people it is assigned to, or with nobody assigned, to the storytellers; any of the running staff can answer as it.
 
@@ -1664,6 +1665,13 @@ Once a conversation has closed, its page has its **History**, for the players of
 - **Extra letters**, where letters have an allowance: each character's letters left this period, and **Give them** extra for this cycle or week, with a reason for the troupe's log.
 
 Before a letter is delivered, any of the running staff can **Hold…** it, with a note its sender reads, and **Release** it later; or **Stop…** it, with a note: it comes back to its sender, and its letter is given back. Staff never edit a letter. Each of these, and each change to the settings, is in the troupe's log.
+
+Where the troupe uses seals and couriers, staff can also act on a letter before it is delivered as story, not as a hold, from the letter's page:
+
+- **Break the seal**: the letter is still delivered, and its recipients see "The seal was broken". **Who opened it** is a note for staff alone; its sender isn't told.
+- **Waylay the courier**: the letter is **lost** (never delivered, and its letter not given back) or **late**, until a time you choose, or with none, the troupe's next batch (where letters go out before downtimes are due, or by hand). Its sender is told in story, in your words, or "Your courier Maria didn't return" ("is delayed" for a late one). Nothing marks the Retainer lost: do that on the sender's sheet if you want. **Deliver now** leaves a late letter until its time.
+
+Staff can't deliver a copy of a letter to another character: interception stays in your own scenes.
 
 A recipient who has met Final Death or retired (not one Inactive) by the time a letter goes out doesn't get it: it comes back to its sender, unread, and its letter is given back, while its other recipients still get it. A sender who dies or retires still has their letters delivered. A character that moves to another troupe keeps its letters, which its player still reads, but the new troupe's staff don't see the old troupe's.
 

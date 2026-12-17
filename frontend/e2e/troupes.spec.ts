@@ -3871,6 +3871,139 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
 });
 
+test("letters' in-world touches: one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474)", async ({ browser }) => {
+  const custodian = await person(browser, "touch-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "touch-lead");
+  const odileP = await person(browser, "touch-odile");
+  const casparP = await person(browser, "touch-caspar");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Black Wax ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const join = async (p: Page, id: string) => {
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+  };
+  // Odile speaks Arabic, has a cover identity, Lady Ashcombe, and a Retainer, Maria.
+  const o = odileP.page;
+  const { id: odile } = await send(o, "POST", "/api/characters", { splat: "vampire", name: "Odile Fenwick" });
+  await send(o, "PUT", `/api/characters/${odile}/traits`, { category: "clan", name: "Toreador", detail: "", rating: null });
+  const picks: Record<string, [string, number, string?][]> = {
+    ...ATTRIBUTES_AND_FOCUSES,
+    skills: [["Brawl", 4], ["Dodge", 3], ["Athletics", 3], ["Awareness", 2], ["Empathy", 2], ["Firearms", 2], ["Investigation", 1], ["Leadership", 1], ["Linguistics", 1], ["Melee", 1]],
+    backgrounds: [["Retainers", 3, "Maria"], ["Alternate Identity", 2, "Lady Ashcombe"], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  };
+  for (const [category, list] of Object.entries(picks))
+    await send(o, "PUT", `/api/characters/${odile}/creation/categories/${category}`, { picks: list.map(([n, rating, detail]) => ({ name: n, rating, detail: detail ?? "" })) });
+  await send(o, "POST", `/api/characters/${odile}/creation/complete`);
+  await send(o, "PUT", `/api/characters/${odile}/traits`, { category: "linguistics_specializations", name: "Custom", detail: "Arabic", rating: 1 });
+  await join(o, odile);
+  const caspar = await builtVampire(casparP.page, "Caspar Thorne", "Toreador", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  await join(casparP.page, caspar);
+
+  // The lead turns letters on, delivered by hand, with every touch.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  await settings.getByRole("radio", { name: "By hand" }).check();
+  for (const touch of ["Written in a language", "Under an alias, or unsigned", "Sealed", "Sent by courier"]) await settings.getByRole("checkbox", { name: touch }).check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Odile writes in Arabic, as Lady Ashcombe, sealed.
+  await o.goto(`/characters/${odile}/letters/write`);
+  const form = o.getByRole("form", { name: "Write a letter" });
+  await form.getByRole("combobox", { name: "To" }).fill("Casp");
+  await o.getByRole("option", { name: /Caspar Thorne/ }).click();
+  await form.getByLabel("Subject").fill("Midnight at the chapel");
+  await form.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await o.keyboard.type("Bring the ledger, and come alone.");
+  await form.getByLabel("Written in").selectOption("Arabic");
+  await form.getByLabel("Signed").selectOption({ label: "As Lady Ashcombe" });
+  await form.getByRole("checkbox", { name: "Sealed" }).check();
+  await form.getByLabel("The seal").fill("a swan in black wax");
+  await form.getByRole("button", { name: "Send to Caspar Thorne" }).click();
+  // It goes out under Lady Ashcombe's initial, never Odile's signet (#1475), into the sack to wait: skipped.
+  const sending = o.getByRole("dialog", { name: "Sending the letter" });
+  await expect(sending).toHaveAttribute("data-ending", "sack");
+  await expect(sending.locator("svg[data-initial]")).toHaveAttribute("data-initial", "L");
+  await o.keyboard.press("Escape");
+  await expect(o.getByRole("heading", { name: "Midnight at the chapel" })).toBeVisible();
+  await expect(o.getByText("Odile Fenwick, as Lady Ashcombe")).toBeVisible();
+  // And a second, carried by Maria.
+  await o.goto(`/characters/${odile}/letters/write`);
+  const second = o.getByRole("form", { name: "Write a letter" });
+  await second.getByRole("combobox", { name: "To" }).fill("Casp");
+  await o.getByRole("option", { name: /Caspar Thorne/ }).click();
+  await second.getByLabel("Subject").fill("The ledger's key");
+  await second.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await o.keyboard.type("Under the third stone.");
+  await second.getByLabel("Carried by").selectOption("Maria");
+  await second.getByRole("button", { name: "Send to Caspar Thorne" }).click();
+  // Maria's hand carries it off (#1475): skipped.
+  await expect(sending).toHaveAttribute("data-ending", "courier");
+  await expect(sending).toContainText("Maria");
+  await o.keyboard.press("Escape");
+  await expect(o.getByRole("heading", { name: "The ledger's key" })).toBeVisible();
+
+  // The lead waylays Maria on the way: the letter is lost, and Odile told in story.
+  await l.goto(`/troupes/${troupeId}/letters`);
+  await l.getByRole("list", { name: "Waiting to be delivered" }).getByRole("link", { name: "The ledger's key" }).click();
+  await expect(l.getByText("Carried by")).toBeVisible();
+  await l.getByLabel("What its sender is told").fill("Maria never came back from the docks.");
+  await l.getByRole("button", { name: "Waylay the courier" }).click();
+  await expect(l.getByText("Lost on the way")).toBeVisible();
+  await l.goto(`/troupes/${troupeId}/letters`);
+  await l.getByRole("button", { name: "Deliver now" }).click();
+  await expect(l.getByText("No letters are waiting to go out.")).toBeVisible();
+
+  // Caspar knows no Arabic: he sees Lady Ashcombe and the seal, never Odile nor the words.
+  const c = casparP.page;
+  await c.goto(`/characters/${caspar}/letters`);
+  const received = c.getByRole("list", { name: "Received" });
+  await expect(received.getByRole("link")).toHaveCount(1);
+  await received.getByRole("link", { name: "A letter in Arabic" }).click();
+  await expect(c.getByText("Lady Ashcombe", { exact: true })).toBeVisible();
+  await expect(c.getByText("a swan in black wax")).toBeVisible();
+  await expect(c.getByText("which Caspar Thorne can't read.")).toBeVisible();
+  await expect(c.getByText("Bring the ledger")).toHaveCount(0);
+  await expect(c.getByText("Odile")).toHaveCount(0);
+  // He answers the alias, and still never learns who it was.
+  await c.getByRole("link", { name: "Reply" }).click();
+  const reply = c.getByRole("form", { name: "Write a letter" });
+  await expect(reply.getByRole("list", { name: "To" })).toContainText("Lady Ashcombe");
+  await reply.getByLabel("Subject").fill("Who are you?");
+  await reply.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await c.keyboard.type("I will come.");
+  await reply.getByRole("button", { name: "Send to Lady Ashcombe" }).click();
+  await expect(c.getByRole("dialog", { name: "Sending the letter" })).toContainText("Lady Ashcombe");
+  await c.keyboard.press("Escape");
+  await expect(c.getByRole("heading", { name: "Who are you?" })).toBeVisible();
+  await expect(c.getByText("Odile")).toHaveCount(0);
+
+  // Delivered, it reaches Odile; her lost letter says what she was told.
+  await l.goto(`/troupes/${troupeId}/letters`);
+  await l.getByRole("button", { name: "Deliver now" }).click();
+  await expect(l.getByText("No letters are waiting to go out.")).toBeVisible();
+  await o.goto(`/characters/${odile}/letters`);
+  await expect(o.getByRole("list", { name: "Received" }).getByRole("link", { name: "Who are you?" })).toBeVisible();
+  await o.getByRole("list", { name: "Sent" }).getByRole("link", { name: "The ledger's key" }).click();
+  await expect(o.getByText("Maria never came back from the docks.")).toBeVisible();
+  await expect(o.getByText("Lost on the way")).toBeVisible();
+});
+
 test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {
   const custodian = await person(browser, "signet-custodian");
   makeCustodian(custodian.email);
@@ -3883,7 +4016,7 @@ test("a character's signet seals its letters, and with Computer 4 a letter goes 
     return response.status() === 204 ? null : response.json();
   };
   await custodian.page.reload();
-  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Black Wax ${run}`, lead_handle: lead.handle });
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Pressed Signet ${run}`, lead_handle: lead.handle });
   await backstoryOptional(custodian.page, troupeId);
   const member = async (name: string, skills: [string, number][]) => {
     const id = await builtVampire(writer.page, name, "Toreador", {

@@ -3,7 +3,7 @@ initial, style and wax colour, kept only where its player or staff chose one; em
 for the default, from its name.
 
 Revision ID: 0332
-Revises: 0330
+Revises: 0331
 Create Date: 2026-12-16 21:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0332"
-down_revision: str | None = "0330"
+down_revision: str | None = "0331"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
