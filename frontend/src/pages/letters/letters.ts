@@ -13,6 +13,35 @@ export const LETTER_MODES = [
   { value: "off", label: "No", hint: "Nobody but staff writes one. Letters already sent stay, and still go out." },
 ] as const;
 
+/** The in-world touches a troupe turns on for its letters (#1474), each off by default. */
+export const LETTER_TOUCHES = [
+  {
+    key: "languages",
+    label: "Written in a language",
+    words: "in a language",
+    hint: "One of the character's languages. A recipient whose character doesn't know it sees who sent it, and not its words, until they learn it.",
+  },
+  {
+    key: "aliases",
+    label: "Under an alias, or unsigned",
+    words: "under an alias or unsigned",
+    hint: "Signed as one of the character's Alternate Identities, or not at all. Its recipients never learn who wrote it; an alias can be answered, an unsigned letter can't.",
+  },
+  { key: "seals", label: "Sealed", words: "sealed", hint: "With a description of the seal. Before delivery, staff can break it as a story event." },
+  {
+    key: "couriers",
+    label: "Sent by courier",
+    words: "by courier",
+    hint: "One of the character's Retainers carries it. Before delivery, staff can waylay the courier: the letter lost, or late.",
+  },
+] as const;
+
+/** The touches turned on, in words: "in a language, sealed", or "none". */
+export function touchesWords(s: Pick<LetterSettingsOut, "languages" | "aliases" | "seals" | "couriers">): string {
+  const on = LETTER_TOUCHES.filter((t) => s[t.key]).map((t) => t.words);
+  return on.length ? on.join(", ") : "none";
+}
+
 /** The allowance, in words: "3 letters each downtime cycle". */
 export function allowanceWords(s: Pick<LetterSettingsOut, "allowance" | "allowance_count">): string {
   if (s.allowance === "none") return "No limit";
@@ -50,6 +79,8 @@ export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held">): string 
       return "Refused";
     case "stopped":
       return "Stopped by the storytellers";
+    case "lost":
+      return "Lost on the way";
     default:
       return "Couldn't be delivered";
   }

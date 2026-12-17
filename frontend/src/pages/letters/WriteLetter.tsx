@@ -8,6 +8,7 @@ import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction, useLeaveWarning } from "../../hooks";
 import { listed } from "../conversations/conversations";
+import { LetterTouches, touchesBody, touchesOf, type Touches } from "./LetterTouches";
 import { SendAnimation, type Outgoing } from "./SendAnimation";
 import { endingFor, sendingFor, type Sending } from "./sending";
 import { sealFor } from "./signet";
@@ -22,7 +23,9 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * one at a time with the troupe's character picker (no archived NPCs), a subject and a body of
  * formatted text, as posts have. Save as a draft, which counts for nothing, or Send. A draft
  * comes back here (`draft`); a reply starts with its recipient, subject and the letter it
- * answers quoted (`start`, `replyTo`). The allowance left shows above Send.
+ * answers quoted (`start`, `replyTo`). The allowance left shows above Send. A reply to a letter
+ * under an alias goes to the alias (`aliasTo`), whose writer the server adds and never names; the
+ * troupe's in-world touches (#1474) are chosen in `LetterTouches`.
  *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the
  * character's signet, or, with Computer 3 or more (`computer`), sent from a terminal.
@@ -33,6 +36,7 @@ export function WriteLetter({
   troupes,
   start,
   replyTo,
+  aliasTo,
   draft,
   onDone,
   signet,
@@ -45,6 +49,7 @@ export function WriteLetter({
   computer?: number;
   start?: Partial<LetterFields>;
   replyTo?: string;
+  aliasTo?: string;
   draft?: LetterOut;
   onDone?: () => void;
 }) {
@@ -57,6 +62,9 @@ export function WriteLetter({
     subject: draft?.subject ?? start?.subject ?? "",
     body: draft?.body ?? start?.body ?? "",
   });
+  const [touches, setTouches] = useState<Touches>(() => touchesOf(draft));
+  // Those it goes to by an alias: a reply to a letter under one.
+  const fixedTo = draft ? draft.recipients.filter((r) => !r.character_id).map((r) => r.name) : aliasTo ? [aliasTo] : [];
   const [touched, setTouched] = useState(false);
   const set = (change: Partial<LetterFields>) => {
     setTouched(true);
@@ -73,7 +81,7 @@ export function WriteLetter({
       ),
     enabled: !!fields.troupeId,
   });
-  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send });
+  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send, ...touchesBody(touches) });
   const save = useAction((send: boolean) =>
     draft
       ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
@@ -97,7 +105,8 @@ export function WriteLetter({
   const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })));
   if (!troupe) return null;
   const left = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
-  const full = fields.to.length >= troupe.most_recipients;
+  const full = fields.to.length + fixedTo.length >= troupe.most_recipients;
+  const toNames = [...fixedTo, ...fields.to.map((c) => c.name)];
   const out = troupe.left === 0 && !troupe.on_behalf;
   const finish = (letter: LetterOut, sent: boolean) => {
     toast({ message: !sent ? "Saved as a draft." : letter.state === "waiting" ? "Sent: the storytellers approve it first." : letter.state === "delivered" ? "Sent and delivered." : "Sent: it goes out as the troupe delivers letters." });
@@ -112,9 +121,13 @@ export function WriteLetter({
       letter: {
         subject: letter.subject,
         body: letter.body,
-        to: letter.recipients.map((r) => r.name),
-        seal: sealFor(signet),
-        ending: endingFor(letter, troupe.delivery),
+        // As the writer named them: an alias stays an alias.
+        to: toNames,
+        // Under an alias, its initial; unsigned, a plain seal: never the signet (#1474).
+        seal: sealFor(signet, { alias: letter.signed_as, unsigned: letter.unsigned }),
+        sealDescription: letter.sealed ? letter.seal_description : null,
+        ending: endingFor(letter, troupe.delivery, letter.courier_name),
+        courier: letter.courier_name,
       },
       then: () => {
         setGoing(null);
@@ -148,8 +161,13 @@ export function WriteLetter({
           </Select>
         </Field>
       )}
-      {fields.to.length > 0 && (
+      {toNames.length > 0 && (
         <ul aria-label="To" className="flex flex-wrap gap-2">
+          {fixedTo.map((name) => (
+            <li key={`alias-${name}`} className="flex items-center gap-1 rounded-full border border-ash px-3 py-1">
+              <span className="text-parchment">{name}</span>
+            </li>
+          ))}
           {fields.to.map((c) => (
             <li key={c.id} className="flex items-center gap-1 rounded-full border border-ash px-3 py-1">
               <span className="text-parchment">{c.name}</span>
@@ -167,7 +185,7 @@ export function WriteLetter({
       ) : (
         <CharacterPicker
           key={fields.to.length}
-          label={fields.to.length ? "And to" : "To"}
+          label={toNames.length ? "And to" : "To"}
           listLabel="Characters"
           choices={left}
           picked={null}
@@ -184,11 +202,20 @@ export function WriteLetter({
       <p id={bodyHint} className="text-xs text-mist">
         Up to 20,000 characters. A heading, bold, italics, lists and links show as written.
       </p>
+      <LetterTouches
+        troupe={troupe}
+        characterName={characterName}
+        value={touches}
+        onChange={(change) => {
+          setTouched(true);
+          setTouches((t) => ({ ...t, ...change }));
+        }}
+      />
       {troupe.allowance && <p className={out ? "text-blood-bright" : "text-mist"}>{troupe.allowance}.</p>}
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!fields.to.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending || !!going}>
-          {fields.to.length ? `Send to ${listed(fields.to.map((c) => c.name))}` : "Send"}
+        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending || !!going}>
+          {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
         </Button>
         <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>
           Save as a draft

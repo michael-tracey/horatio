@@ -12,6 +12,8 @@ export type Outgoing = {
   body: string;
   to: string[];
   seal: SealLook;
+  // What the writer said the seal looks like (#1474), shown under it.
+  sealDescription?: string | null;
   ending: Ending;
   // The Retainer carrying it (#1474), named on the courier's tag.
   courier?: string | null;
@@ -90,6 +92,7 @@ function Envelope({ letter }: { letter: Outgoing }) {
           <Seal look={letter.seal} size={56} className="sending-seal" />
           {letter.to.length > 0 && <p className="sending-envelope-to">{letter.to.length > 2 ? `${letter.to[0]} and ${letter.to.length - 1} others` : letter.to.join(" and ")}</p>}
         </div>
+        {letter.sealDescription && <p className="sending-seal-words">{letter.sealDescription}</p>}
       </div>
       {letter.ending === "sack" && <div className="sending-sack" />}
       {letter.ending === "courier" && (

@@ -73,6 +73,13 @@ describe("the letter going out (#1475)", () => {
     expect(dialog().textContent).toContain("[ Y ]");
   });
 
+  it("shows what the writer said the seal looks like, and a courier's name on the hand (#1474)", () => {
+    render(<SendAnimation sending={{ kind: "envelope" }} letter={{ ...letter, sealDescription: "a swan in black wax", ending: "courier", courier: "Maria" }} onDone={() => {}} />);
+    expect(dialog().dataset.ending).toBe("courier");
+    expect(dialog().textContent).toContain("a swan in black wax");
+    expect(dialog().textContent).toContain("Maria");
+  });
+
   it("says it was sent, for a screen reader", () => {
     render(<SendAnimation sending={{ kind: "envelope" }} letter={letter} onDone={() => {}} />);
     expect(screen.getByText("“The masked ball” sent.").textContent).toBe("“The masked ball” sent.");

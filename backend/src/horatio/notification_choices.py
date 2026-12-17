@@ -307,7 +307,8 @@ GROUPS = (
                 "letters",
                 "Letters",
                 "A letter arriving for your character (or an NPC assigned to you), and one"
-                " it sent approved, refused, held, released, stopped or returned undelivered.",
+                " it sent approved, refused, held, released, stopped or returned undelivered,"
+                " and news of its courier.",
                 (
                     "letter.arrived",
                     "letter.approved",
@@ -316,6 +317,7 @@ GROUPS = (
                     "letter.released",
                     "letter.stopped",
                     "letter.returned",
+                    "letter.waylaid",
                 ),
             ),
         ),

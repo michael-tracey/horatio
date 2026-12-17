@@ -146,6 +146,20 @@
   text-overflow: ellipsis;
 }
 
+/* What the writer said the seal looks like (#1474), under the envelope once it is pressed. */
+.sending-seal-words {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  width: min(80vw, 18rem);
+  color: #e9dbb8;
+  font-family: "Crimson Pro", Georgia, serif;
+  font-style: italic;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0;
+  animation: sending-show 300ms ease-out 1550ms forwards;
+}
+
 /* The post sack it drops into, to wait. */
 .sending-sack {
   position: absolute;

@@ -4798,6 +4798,18 @@
             ],
             "title": "Delivered At"
           },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
           "recipients": {
             "default": [],
             "items": {
@@ -4829,11 +4841,28 @@
             ],
             "title": "Sent At"
           },
+          "signed_as": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed As"
+          },
           "subject": {
             "default": "",
             "maxLength": 200,
             "title": "Subject",
             "type": "string"
+          },
+          "unreadable": {
+            "default": false,
+            "title": "Unreadable",
+            "type": "boolean"
           }
         },
         "required": [
@@ -36606,10 +36635,67 @@
       },
       "LetterIn": {
         "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
           "body": {
             "default": "",
             "maxLength": 21000,
             "title": "Body",
+            "type": "string"
+          },
+          "courier": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "seal_description": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Seal Description",
+            "type": "string"
+          },
+          "sealed": {
+            "default": false,
+            "title": "Sealed",
+            "type": "boolean"
+          },
+          "signature": {
+            "default": "character",
+            "enum": [
+              "character",
+              "alias",
+              "unsigned"
+            ],
+            "title": "Signature",
             "type": "string"
           },
           "subject": {
@@ -36634,11 +36720,47 @@
       },
       "LetterNew": {
         "properties": {
+          "alias": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
           "body": {
             "default": "",
             "maxLength": 21000,
             "title": "Body",
             "type": "string"
+          },
+          "courier": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "reply_to_id": {
             "anyOf": [
@@ -36652,10 +36774,31 @@
             ],
             "title": "Reply To Id"
           },
+          "seal_description": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Seal Description",
+            "type": "string"
+          },
+          "sealed": {
+            "default": false,
+            "title": "Sealed",
+            "type": "boolean"
+          },
           "send": {
             "default": false,
             "title": "Send",
             "type": "boolean"
+          },
+          "signature": {
+            "default": "character",
+            "enum": [
+              "character",
+              "alias",
+              "unsigned"
+            ],
+            "title": "Signature",
+            "type": "string"
           },
           "subject": {
             "default": "",
@@ -36703,6 +36846,10 @@
             "title": "Body",
             "type": "string"
           },
+          "can_break_seal": {
+            "title": "Can Break Seal",
+            "type": "boolean"
+          },
           "can_decide": {
             "title": "Can Decide",
             "type": "boolean"
@@ -36727,6 +36874,21 @@
             "title": "Can Stop",
             "type": "boolean"
           },
+          "can_waylay": {
+            "title": "Can Waylay",
+            "type": "boolean"
+          },
+          "courier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          },
           "delivered_at": {
             "anyOf": [
               {
@@ -36747,6 +36909,29 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "late_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Until"
           },
           "note": {
             "anyOf": [
@@ -36787,6 +36972,36 @@
               }
             ]
           },
+          "seal_broken": {
+            "title": "Seal Broken",
+            "type": "boolean"
+          },
+          "seal_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seal Description"
+          },
+          "seal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seal Note"
+          },
+          "sealed": {
+            "title": "Sealed",
+            "type": "boolean"
+          },
           "sender_id": {
             "anyOf": [
               {
@@ -36815,6 +37030,17 @@
             ],
             "title": "Sent At"
           },
+          "signed_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed As"
+          },
           "state": {
             "enum": [
               "draft",
@@ -36823,7 +37049,8 @@
               "queued",
               "delivered",
               "stopped",
-              "returned"
+              "returned",
+              "lost"
             ],
             "title": "State",
             "type": "string"
@@ -36844,6 +37071,40 @@
           "unread": {
             "title": "Unread",
             "type": "boolean"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "boolean"
+          },
+          "unsigned": {
+            "title": "Unsigned",
+            "type": "boolean"
+          },
+          "waylaid": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "late"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waylaid"
+          },
+          "waylaid_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waylaid Message"
           },
           "written_by": {
             "anyOf": [
@@ -36873,7 +37134,19 @@
           "note",
           "written_by",
           "on_behalf",
+          "language",
+          "unreadable",
+          "unsigned",
+          "signed_as",
+          "sealed",
+          "seal_description",
+          "courier_name",
+          "waylaid",
           "body",
+          "seal_broken",
+          "seal_note",
+          "waylaid_message",
+          "late_until",
           "reply_to",
           "reply_as",
           "can_edit",
@@ -36881,7 +37154,9 @@
           "can_hold",
           "can_release",
           "can_stop",
-          "can_deliver"
+          "can_deliver",
+          "can_break_seal",
+          "can_waylay"
         ],
         "title": "LetterOut",
         "type": "object"
@@ -36953,10 +37228,27 @@
         "title": "LetterReplyToOut",
         "type": "object"
       },
+      "LetterSealIn": {
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "LetterSealIn",
+        "type": "object"
+      },
       "LetterSettings": {
         "additionalProperties": false,
-        "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntoggles (languages, aliases, seals, couriers) go here too, each off by default.",
+        "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntouches are each off by default: written in a language, signed as an alias or\nunsigned, sealed, and sent by a courier.",
         "properties": {
+          "aliases": {
+            "default": false,
+            "title": "Aliases",
+            "type": "boolean"
+          },
           "allowance": {
             "default": "none",
             "enum": [
@@ -36973,6 +37265,11 @@
             "minimum": 1.0,
             "title": "Allowance Count",
             "type": "integer"
+          },
+          "couriers": {
+            "default": false,
+            "title": "Couriers",
+            "type": "boolean"
           },
           "days_before": {
             "default": 3,
@@ -36999,6 +37296,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "languages": {
+            "default": false,
+            "title": "Languages",
+            "type": "boolean"
+          },
           "mode": {
             "default": "off",
             "enum": [
@@ -37015,6 +37317,11 @@
             "minimum": 1.0,
             "title": "Most Recipients",
             "type": "integer"
+          },
+          "seals": {
+            "default": false,
+            "title": "Seals",
+            "type": "boolean"
           }
         },
         "title": "LetterSettings",
@@ -37023,6 +37330,11 @@
       "LetterSettingsOut": {
         "additionalProperties": false,
         "properties": {
+          "aliases": {
+            "default": false,
+            "title": "Aliases",
+            "type": "boolean"
+          },
           "allowance": {
             "default": "none",
             "enum": [
@@ -37039,6 +37351,11 @@
             "minimum": 1.0,
             "title": "Allowance Count",
             "type": "integer"
+          },
+          "couriers": {
+            "default": false,
+            "title": "Couriers",
+            "type": "boolean"
           },
           "days_before": {
             "default": 3,
@@ -37065,6 +37382,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "languages": {
+            "default": false,
+            "title": "Languages",
+            "type": "boolean"
+          },
           "mode": {
             "default": "off",
             "enum": [
@@ -37081,6 +37403,11 @@
             "minimum": 1.0,
             "title": "Most Recipients",
             "type": "integer"
+          },
+          "seals": {
+            "default": false,
+            "title": "Seals",
+            "type": "boolean"
           }
         },
         "title": "LetterSettingsOut",
@@ -37088,6 +37415,17 @@
       },
       "LetterSummaryOut": {
         "properties": {
+          "courier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          },
           "delivered_at": {
             "anyOf": [
               {
@@ -37108,6 +37446,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
           },
           "note": {
             "anyOf": [
@@ -37130,6 +37479,21 @@
             },
             "title": "Recipients",
             "type": "array"
+          },
+          "seal_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seal Description"
+          },
+          "sealed": {
+            "title": "Sealed",
+            "type": "boolean"
           },
           "sender_id": {
             "anyOf": [
@@ -37159,6 +37523,17 @@
             ],
             "title": "Sent At"
           },
+          "signed_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed As"
+          },
           "state": {
             "enum": [
               "draft",
@@ -37167,7 +37542,8 @@
               "queued",
               "delivered",
               "stopped",
-              "returned"
+              "returned",
+              "lost"
             ],
             "title": "State",
             "type": "string"
@@ -37188,6 +37564,29 @@
           "unread": {
             "title": "Unread",
             "type": "boolean"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "boolean"
+          },
+          "unsigned": {
+            "title": "Unsigned",
+            "type": "boolean"
+          },
+          "waylaid": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "late"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waylaid"
           },
           "written_by": {
             "anyOf": [
@@ -37216,13 +37615,35 @@
           "unread",
           "note",
           "written_by",
-          "on_behalf"
+          "on_behalf",
+          "language",
+          "unreadable",
+          "unsigned",
+          "signed_as",
+          "sealed",
+          "seal_description",
+          "courier_name",
+          "waylaid"
         ],
         "title": "LetterSummaryOut",
         "type": "object"
       },
       "LetterTroupeOut": {
         "properties": {
+          "aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases"
+          },
           "allowance": {
             "anyOf": [
               {
@@ -37238,6 +37659,20 @@
             "title": "As Player",
             "type": "boolean"
           },
+          "couriers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Couriers"
+          },
           "delivery": {
             "enum": [
               "at_once",
@@ -37247,6 +37682,20 @@
             ],
             "title": "Delivery",
             "type": "string"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
           },
           "left": {
             "anyOf": [
@@ -37274,6 +37723,10 @@
           },
           "on_behalf": {
             "title": "On Behalf",
+            "type": "boolean"
+          },
+          "seals": {
+            "title": "Seals",
             "type": "boolean"
           },
           "troupe_id": {
@@ -37319,9 +37772,48 @@
           "as_player",
           "on_behalf",
           "allowance",
-          "left"
+          "left",
+          "languages",
+          "aliases",
+          "seals",
+          "couriers"
         ],
         "title": "LetterTroupeOut",
+        "type": "object"
+      },
+      "LetterWaylayIn": {
+        "properties": {
+          "fate": {
+            "enum": [
+              "lost",
+              "late"
+            ],
+            "title": "Fate",
+            "type": "string"
+          },
+          "message": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Message",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "fate"
+        ],
+        "title": "LetterWaylayIn",
         "type": "object"
       },
       "LiftIn": {
@@ -99116,6 +99608,60 @@
         ]
       }
     },
+    "/api/letters/{letter_id}/break-seal": {
+      "post": {
+        "description": "Break a sealed letter's seal before delivery, as story (#1474): it is still\ndelivered, its recipients see the seal was broken, and the note is for staff.",
+        "operationId": "break_letter_seal_api_letters__letter_id__break_seal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterSealIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Break Letter Seal",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
     "/api/letters/{letter_id}/deliver": {
       "post": {
         "description": "Deliver one letter waiting to go out, now.",
@@ -99403,6 +99949,60 @@
           }
         },
         "summary": "Stop Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/waylay": {
+      "post": {
+        "description": "Waylay a letter's courier on the way, as story (#1474): lost, or late.",
+        "operationId": "waylay_letter_api_letters__letter_id__waylay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterWaylayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Waylay Letter",
         "tags": [
           "letters"
         ]

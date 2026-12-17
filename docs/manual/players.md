@@ -635,6 +635,17 @@ The **Letters** tab lists what your character has **Received** (the unread marke
 
 Your character's letters go out sealed with its **signet**: the first letter of its name, pressed into deep red wax. To change it, open **Signet** at the bottom of the **Letters** tab and choose another initial, one of three styles (**Decorative**, **Gothic** or **Roman**) and a wax colour. It saves as you choose. **Back to the default** puts the name's first letter back. The signet shows only while your troupe uses letters, and it goes with your character's export.
 
+#### In-world touches
+
+Your troupe may turn on any of these. Each is your choice on a letter, under **In-world touches** as you write it:
+
+- **Written in**: one of your character's languages, from its sheet. A recipient whose character doesn't know it sees who sent it and the seal, and "A letter in Arabic", but not the subject or words. If their character learns the language later, they can read it.
+- **Signed**: as one of your character's Alternate Identities, or **Unsigned**. Its recipients see the alias, or "Unsigned", and never learn who wrote it, in Horatio, in notifications or in their character's export. They can answer an alias: the reply reaches you, written to the alias. An unsigned letter can't be answered. Your **Sent** list shows the alias it went under.
+- **Sealed**, with what the seal looks like if you like ("a swan in black wax").
+- **Carried by** one of your Retainers. Its recipients see who brought it.
+
+As story, the storytellers may break a letter's seal before it arrives (its recipients see the seal was broken), or waylay its courier: the letter is lost, or arrives late, and they tell you what happened in story. A lost letter still counts. The storytellers always read every letter, and see who really sent it.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

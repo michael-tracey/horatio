@@ -4,9 +4,11 @@ import { Link, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterOut } from "../../api/types";
 import { BackLink } from "../../components/BackLink";
+import { DateInput } from "../../components/DateInput";
 import { LinkButton } from "../../components/LinkButton";
 import { Markdown } from "../../components/Markdown";
-import { Badge, Button, Card, ErrorText, Field, Loading, PageTitle, Textarea } from "../../components/ui";
+import { RadioList } from "../../components/RadioList";
+import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
@@ -20,6 +22,11 @@ import { WriteLetter } from "./WriteLetter";
  * came to that the viewer speaks for. Its sender sees where it stands, and what the storytellers
  * said of it. Staff approve or refuse it, hold, release or stop it, and deliver it, but never
  * edit it. A draft opens in the form, for its writer to finish.
+ *
+ * Its in-world touches (#1474): the language it is in (a recipient who can't read it sees who
+ * sent it and the seal, never its words), the alias it went under or "Unsigned" (its recipients
+ * never see who wrote it), its seal, broken or not, and its courier. Staff break a seal or waylay
+ * a courier as story.
  */
 export function LetterPage() {
   const { letterId = "" } = useParams();
@@ -27,7 +34,7 @@ export function LetterPage() {
     queryKey: ["letters", "letter", letterId],
     queryFn: () => unwrap(api.GET("/api/letters/{letter_id}", { params: { path: { letter_id: letterId } } })),
   });
-  useTitle(found.data ? found.data.subject || "Letter" : "Letter");
+  useTitle(found.data ? (found.data.unreadable ? `A letter in ${found.data.language}` : found.data.subject) || "Letter" : "Letter");
   if (found.isPending) return <Loading />;
   if (found.error) return <ErrorText error={found.error} />;
   return found.data.can_edit ? <Draft letter={found.data} /> : <Letter letter={found.data} />;
@@ -60,20 +67,44 @@ function Letter({ letter: l }: { letter: LetterOut }) {
   const sent = l.state !== "draft";
   const back = l.sender_id && !l.reply_as.length ? `/characters/${l.sender_id}/letters` : l.reply_as[0] ? `/characters/${l.reply_as[0].id}/letters` : `/troupes/${l.troupe_id}`;
   const returned = returnedLine(l);
-  const staffActs = l.can_decide || l.can_hold || l.can_release || l.can_stop || l.can_deliver;
+  const staffActs = l.can_decide || l.can_hold || l.can_release || l.can_stop || l.can_deliver || l.can_break_seal || l.can_waylay;
+  const title = l.unreadable ? `A letter in ${l.language}` : l.subject || "(No subject)";
   return (
     <div className="flex flex-col gap-4">
       <BackLink to={back} label={l.reply_as[0] ? `${l.reply_as[0].name}'s letters` : l.sender_id ? `${l.sender_name}'s letters` : l.troupe_name} />
-      <PageTitle subtitle={`A letter in ${l.troupe_name}`}>{l.subject || "(No subject)"}</PageTitle>
+      <PageTitle subtitle={`A letter in ${l.troupe_name}`}>{title}</PageTitle>
       <article aria-label="The letter" className="flex flex-col gap-3 rounded-lg border border-ash bg-dusk p-4 sm:p-5">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-mist">From</dt>
           <dd className="text-parchment">
             {l.sender_name}
+            {l.signed_as && <span className="text-mist">, as {l.signed_as}</span>}
+            {l.unsigned && l.sender_id && <span className="text-mist">, unsigned</span>}
             {l.on_behalf && <span className="text-mist"> (written by staff on their behalf{l.written_by ? `: ${l.written_by}` : ""})</span>}
           </dd>
           <dt className="text-mist">To</dt>
           <dd className="text-parchment">{toLine(l)}</dd>
+          {l.language && (
+            <>
+              <dt className="text-mist">Written in</dt>
+              <dd>{l.language}</dd>
+            </>
+          )}
+          {l.sealed && (
+            <>
+              <dt className="text-mist">Seal</dt>
+              <dd>
+                {l.seal_description || "Sealed"}
+                {l.seal_broken && <span className="text-blood-bright"> · The seal was broken</span>}
+              </dd>
+            </>
+          )}
+          {l.courier_name && (
+            <>
+              <dt className="text-mist">Carried by</dt>
+              <dd>{l.courier_name}</dd>
+            </>
+          )}
           {sent && (
             <>
               <dt className="text-mist">{l.delivered_at ? "Delivered" : "Sent"}</dt>
@@ -95,7 +126,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
           </p>
         )}
         <div className="border-t border-ash/60 pt-3">
-          <Markdown text={l.body} />
+          {l.unreadable ? <p className="text-sm italic text-mist">A letter in {l.language}, which {(l.reply_as.length === 1 && l.reply_as[0]?.name) || "your character"} can't read.</p> : <Markdown text={l.body} />}
         </div>
         {l.reply_as.length > 0 && (
           <div className="flex flex-wrap gap-2 border-t border-ash/60 pt-3">
@@ -107,7 +138,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
           </div>
         )}
       </article>
-      {(l.state !== "delivered" || returned || l.note) && (
+      {(l.state !== "delivered" || returned || l.note || l.waylaid_message || l.seal_note) && (
         <Card title="Where it stands">
           <div className="flex flex-col gap-2 text-sm">
             <div>
@@ -117,6 +148,14 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             {l.state === "queued" && !l.held && <p>It goes out as the troupe delivers letters.</p>}
             {l.state === "refused" && <p>The storytellers refused it, so it doesn't count.</p>}
             {l.state === "stopped" && <p>The storytellers stopped it before it was delivered: it came back to its sender, and doesn't count.</p>}
+            {l.waylaid_message && <p>{l.waylaid_message}</p>}
+            {l.state === "lost" && <p>It never arrived, and still counts.</p>}
+            {l.late_until && <p className="text-mist">Late: it goes out from {dates.dateTime(l.late_until)}.</p>}
+            {l.seal_note && (
+              <p>
+                <span className="text-mist">Who broke the seal (staff only):</span> {l.seal_note}
+              </p>
+            )}
             {returned && <p>{returned}</p>}
             {l.note && (
               <p>
@@ -178,7 +217,86 @@ function StaffActions({ letter: l }: { letter: LetterOut }) {
           )}
         </div>
         <ErrorText error={act.error} />
+        {(l.can_break_seal || l.can_waylay) && <StoryActions letter={l} />}
       </div>
     </Card>
+  );
+}
+
+/**
+ * Story events on a letter before delivery (#1474), not out-of-character holds: break its seal
+ * (it is still delivered, and its recipients see the seal was broken; the note of who opened it is
+ * for staff), or waylay its courier, the letter lost (not given back) or late, its sender told in
+ * story. Nothing marks the Retainer lost: that is on the sender's sheet.
+ */
+function StoryActions({ letter: l }: { letter: LetterOut }) {
+  const dates = useDates();
+  const [sealNote, setSealNote] = useState("");
+  const [fate, setFate] = useState<"lost" | "late">("lost");
+  const [until, setUntil] = useState("");
+  const [message, setMessage] = useState("");
+  const path = { params: { path: { letter_id: l.id } } };
+  const breakSeal = useAction(() => unwrap(api.POST("/api/letters/{letter_id}/break-seal", { ...path, body: { note: sealNote } })));
+  const waylay = useAction(() =>
+    unwrap(
+      api.POST("/api/letters/{letter_id}/waylay", {
+        ...path,
+        body: { fate, until: fate === "late" && until ? dates.fromInput(until).toISOString() : null, message },
+      }),
+    ),
+  );
+  return (
+    <div className="flex flex-col gap-3 border-t border-ash/60 pt-3">
+      <p className="text-mist">As story, not a hold.</p>
+      {l.can_break_seal && (
+        <div className="flex flex-col gap-2">
+          <Field label="Who opened it" hint="For staff alone. The letter is still delivered, and its recipients see the seal was broken.">
+            <Input value={sealNote} maxLength={1000} onChange={(e) => setSealNote(e.target.value)} />
+          </Field>
+          <div>
+            <Button type="button" variant="secondary" disabled={breakSeal.isPending} onClick={() => breakSeal.mutate(undefined, { onSuccess: () => setSealNote("") })}>
+              Break the seal
+            </Button>
+          </div>
+          <ErrorText error={breakSeal.error} />
+        </div>
+      )}
+      {l.can_waylay && (
+        <div className="flex flex-col gap-2">
+          <RadioList
+            label={`Waylay the courier, ${l.courier_name}`}
+            value={fate}
+            onChange={setFate}
+            options={[
+              { value: "lost", label: "The letter is lost", hint: "Never delivered, and it still counts." },
+              { value: "late", label: "The letter is late", hint: "Until the time chosen, or with none, the troupe's next batch." },
+            ]}
+          />
+          {fate === "late" && (
+            <Field label="Late until">
+              <DateInput type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
+            </Field>
+          )}
+          <Field label="What its sender is told" hint={fate === "lost" ? `Left empty: “Your courier ${l.courier_name} didn't return.”` : `Left empty: “Your courier ${l.courier_name} is delayed.”`}>
+            <Textarea value={message} rows={2} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />
+          </Field>
+          <div>
+            <Button type="button" variant="secondary" disabled={waylay.isPending} onClick={() => waylay.mutate(undefined, { onSuccess: () => setMessage("") })}>
+              Waylay the courier
+            </Button>
+          </div>
+          <ErrorText error={waylay.error} />
+        </div>
+      )}
+      {l.sender_id && l.courier_name && (
+        <p className="text-xs text-mist">
+          To mark {l.courier_name} lost, open{" "}
+          <Link to={`/characters/${l.sender_id}`} className="underline hover:text-parchment">
+            {l.sender_name}'s sheet
+          </Link>
+          .
+        </p>
+      )}
+    </div>
   );
 }

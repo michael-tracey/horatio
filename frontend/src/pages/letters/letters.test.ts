@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
-import { allowanceWords, deliveryWords, quoted, replySubject, returnedLine, stateLabel, writingTroupes } from "./letters";
+import { allowanceWords, deliveryWords, quoted, replySubject, returnedLine, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
   it("says the allowance and the delivery in words", () => {
@@ -34,6 +34,11 @@ describe("letters (#1473)", () => {
     expect(quoted("Agnes Wren", "Meet me.\n\nCome alone.")).toBe("Agnes Wren wrote:\n\n> Meet me.\n>\n> Come alone.\n\n");
   });
 
+  it("names the in-world touches a troupe turned on", () => {
+    expect(touchesWords({ languages: false, aliases: false, seals: false, couriers: false })).toBe("none");
+    expect(touchesWords({ languages: true, aliases: false, seals: true, couriers: true })).toBe("in a language, sealed, by courier");
+  });
+
   it("offers the troupes the viewer writes in, or the one reason they can't", () => {
     const base: LetterTroupeOut = {
       troupe_id: "t1",
@@ -47,6 +52,10 @@ describe("letters (#1473)", () => {
       on_behalf: false,
       allowance: null,
       left: null,
+      languages: null,
+      aliases: null,
+      seals: false,
+      couriers: null,
     };
     expect(writingTroupes([base]).can).toHaveLength(1);
     const stopped = { ...base, why_not: "Court's storytellers have turned asking for conversations and sending letters off for you." };
