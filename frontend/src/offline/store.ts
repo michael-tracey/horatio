@@ -430,6 +430,10 @@ export async function forget(client: QueryClient, userId: string, shelf: Shelf =
   await removeAllScenes(userId, shelf, storage);
   restored = null;
   index = null;
+  // Answers on their way were asked for while still signed in: a refresh of what's kept
+  // asks who they are, and the server may have answered before the sign-out ended the
+  // session. Landing now, that would sign them back in on screen (#1489).
+  await client.cancelQueries();
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
   client.setQueryData(["me"], null);
   told(null);
