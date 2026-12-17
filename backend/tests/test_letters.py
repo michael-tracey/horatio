@@ -371,6 +371,95 @@ def test_by_hand_they_wait_for_a_storyteller_to_deliver_them(post: Post) -> None
     )
 
 
+def when(row: dict[str, Any]) -> tuple[str, datetime | None]:
+    at = row["goes_out_at"]
+    return row["goes_out"], datetime.fromisoformat(at) if at else None
+
+
+def test_staff_see_when_each_letter_goes_out_soonest_first(post: Post) -> None:
+    """#1483: each letter waiting has its own time, worked out on the server, whatever
+    the troupe's delivery, and the queue is in the order they go."""
+    post.turn_on(delivery="delay", delay_hours=24)
+    first = post.wrote(subject="First")
+    second = post.wrote(to=[post.cora], subject="Second")
+    held = post.wrote(subject="Held")
+    late = post.wrote(subject="Late")
+    assert post.act(held, "hold", note="Not yet.").status_code == 200
+    # The courier made late, until two days from now.
+    row = post.session.get_one(Letter, uuid.UUID(late["id"]))
+    row.waylaid = "late"
+    row.late_until = letters.now() + timedelta(days=2)
+    # The second sent an hour before the first.
+    earlier = post.session.get_one(Letter, uuid.UUID(second["id"]))
+    assert earlier.queued_at is not None
+    second_at = earlier.queued_at - timedelta(hours=1)
+    earlier.queued_at = second_at
+    post.session.flush()
+
+    queued = post.staff()["queued"]
+    assert [r["subject"] for r in queued] == ["Second", "First", "Late", "Held"]
+    kinds = [when(r) for r in queued]
+    assert kinds[0] == ("at", second_at + timedelta(hours=24))
+    by_id = {r["id"]: r for r in queued}
+    sent = datetime.fromisoformat(by_id[first["id"]]["queued_at"])
+    assert when(by_id[first["id"]]) == ("at", sent + timedelta(hours=24))
+    assert when(by_id[late["id"]]) == ("late", row.late_until)
+    assert when(by_id[held["id"]]) == ("held", None)
+    # Players never see when: it's for staff.
+    assert "goes_out" not in post.mine()["waiting"][0]
+
+
+def test_goes_out_by_hand_with_the_batch_and_once_approved(post: Post) -> None:
+    post.turn_on(delivery="by_hand")
+    post.wrote(subject="By hand")
+    assert when(post.staff()["queued"][0]) == ("by_hand", None)
+
+    # Before downtimes are due: with no cycle open, with the next batch; once one opens,
+    # at its batch's time; sent after that time, with the next cycle's.
+    post.turn_on(delivery="before_due", days_before=3)
+    assert when(post.staff()["queued"][0]) == ("batch", None)
+    open_cycle(post.troupe, new_cycle(post.troupe, closes_in=timedelta(days=10)))
+    troupe = post.session.get_one(letters.Troupe, uuid.UUID(post.troupe.id))
+    batch = letters.batch_at(post.session, troupe, letters.settings_of(troupe))
+    assert batch is not None
+    assert when(post.staff()["queued"][0]) == ("batch", batch)
+    after = post.wrote(subject="After the batch")
+    row = post.session.get_one(Letter, uuid.UUID(after["id"]))
+    row.queued_at = batch + timedelta(hours=1)
+    post.session.flush()
+    queued = post.staff()["queued"]
+    assert [(r["subject"], when(r)) for r in queued] == [
+        ("By hand", ("batch", batch)),
+        ("After the batch", ("batch", None)),
+    ]
+
+    # Waiting for approval: once approved, oldest first.
+    post.turn_on(mode="approval", delivery="at_once")
+    post.wrote(subject="Ask one")
+    post.wrote(subject="Ask two")
+    waiting = post.staff()["waiting"]
+    assert [(r["subject"], when(r)) for r in waiting] == [
+        ("Ask one", ("approval", None)),
+        ("Ask two", ("approval", None)),
+    ]
+
+
+def test_a_late_courier_whose_time_has_come_goes_at_the_next_round() -> None:
+    found = letters.LetterSettings(delivery="by_hand")
+    at = datetime(2026, 12, 17, 12, tzinfo=UTC)
+    letter = Letter(state=letters.QUEUED, queued_at=at - timedelta(days=1))
+    letter.late_until = at - timedelta(minutes=5)
+    assert letters.goes_out(letter, found, None, at) == letters.GoesOut("at", letter.late_until)
+    # Late until the next batch, by hand: when a storyteller delivers it.
+    letter.late_until = None
+    letter.waylaid = "late"
+    assert letters.goes_out(letter, found, None, at) == letters.GoesOut("late")
+    # At once: now.
+    letter.waylaid = None
+    now_found = letters.LetterSettings(delivery="at_once")
+    assert letters.goes_out(letter, now_found, None, at) == letters.GoesOut("at", letter.queued_at)
+
+
 # --- holding and stopping ------------------------------------------------------------------
 
 

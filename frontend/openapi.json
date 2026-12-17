@@ -63843,6 +63843,261 @@
         "title": "StaffIn",
         "type": "object"
       },
+      "StaffLetterOut": {
+        "description": "A letter not yet out, for its troupe's staff, with when it goes (#1483).",
+        "properties": {
+          "courier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Name"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "goes_out": {
+            "enum": [
+              "at",
+              "batch",
+              "by_hand",
+              "held",
+              "late",
+              "approval"
+            ],
+            "title": "Goes Out",
+            "type": "string"
+          },
+          "goes_out_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goes Out At"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "on_behalf": {
+            "title": "On Behalf",
+            "type": "boolean"
+          },
+          "queued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queued At"
+          },
+          "recipients": {
+            "items": {
+              "$ref": "#/components/schemas/LetterRecipientOut"
+            },
+            "title": "Recipients",
+            "type": "array"
+          },
+          "seal_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seal Description"
+          },
+          "sealed": {
+            "title": "Sealed",
+            "type": "boolean"
+          },
+          "sender_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Id"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "signed_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed As"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "waiting",
+              "refused",
+              "queued",
+              "delivered",
+              "stopped",
+              "returned",
+              "lost"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "unreadable": {
+            "title": "Unreadable",
+            "type": "boolean"
+          },
+          "unsigned": {
+            "title": "Unsigned",
+            "type": "boolean"
+          },
+          "waylaid": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "late"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waylaid"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "sender_id",
+          "sender_name",
+          "recipients",
+          "subject",
+          "state",
+          "sent_at",
+          "delivered_at",
+          "held",
+          "unread",
+          "note",
+          "written_by",
+          "on_behalf",
+          "language",
+          "unreadable",
+          "unsigned",
+          "signed_as",
+          "sealed",
+          "seal_description",
+          "courier_name",
+          "waylaid",
+          "goes_out",
+          "goes_out_at",
+          "queued_at"
+        ],
+        "title": "StaffLetterOut",
+        "type": "object"
+      },
       "StaffLettersOut": {
         "properties": {
           "can_decide": {
@@ -63882,7 +64137,7 @@
           },
           "queued": {
             "items": {
-              "$ref": "#/components/schemas/LetterSummaryOut"
+              "$ref": "#/components/schemas/StaffLetterOut"
             },
             "title": "Queued",
             "type": "array"
@@ -63903,7 +64158,7 @@
           },
           "waiting": {
             "items": {
-              "$ref": "#/components/schemas/LetterSummaryOut"
+              "$ref": "#/components/schemas/StaffLetterOut"
             },
             "title": "Waiting",
             "type": "array"
@@ -120408,7 +120663,7 @@
     },
     "/api/troupes/{troupe_id}/letters": {
       "get": {
-        "description": "The troupe's letters, for its running staff, by one character (from it or to\nit) if asked: waiting for approval, waiting to go out (and when they do),\ndelivered, and refused, stopped or returned; the latest first, but for those\nwaiting, oldest first.",
+        "description": "The troupe's letters, for its running staff, by one character (from it or to\nit) if asked: waiting for approval (oldest first), waiting to go out (each with\nwhen it goes, soonest first, #1483), delivered, and refused, stopped or returned\n(the latest first).",
         "operationId": "staff_letters_api_troupes__troupe_id__letters_get",
         "parameters": [
           {

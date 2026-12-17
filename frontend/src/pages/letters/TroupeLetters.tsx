@@ -2,17 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { LetterSummaryOut, StaffLettersOut } from "../../api/types";
+import type { LetterSettingsOut, LetterSummaryOut, StaffLetterOut, StaffLettersOut } from "../../api/types";
+import { ActionMenu, MenuItem } from "../../components/ActionMenu";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { allowanceWords, deliveryWords, LETTER_MODES, returnedLine, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
+import { allowanceWords, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
 
 /**
  * The troupe's letters (#1473), under Game night, for its running staff: every letter sent,
  * by one character if chosen. Those waiting for a storyteller's approval, each approved or
  * refused with a reason its sender reads; those waiting to be delivered, and when they go,
- * each held, released, stopped or delivered, with Deliver now for them all; those delivered;
+ * each held, released, stopped or sent now, a line each with when it goes (#1483), with
+ * Deliver now for them all; those delivered;
  * and those refused, stopped or returned. And extra letters for a character this period.
  * The settings are under Settings › Between characters.
  */
@@ -58,7 +60,7 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
         </div>
       </Card>
       <Card title="Waiting for approval">
-        <Letters label="Waiting for approval" letters={data.waiting} empty="No letters are waiting." canDecide={data.can_decide} />
+        <Queue label="Waiting for approval" letters={data.waiting} empty="No letters are waiting." canDecide={data.can_decide} delivery={s.delivery} />
       </Card>
       <Card title="Waiting to be delivered">
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -73,7 +75,7 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
           )}
         </div>
         <ErrorText error={deliver.error} />
-        <Letters label="Waiting to be delivered" letters={data.queued} empty="No letters are waiting to go out." />
+        <Queue label="Waiting to be delivered" letters={data.queued} empty="No letters are waiting to go out." canDecide={false} delivery={s.delivery} />
       </Card>
       <Card title="Delivered">
         <Letters label="Delivered" letters={data.delivered} empty="None delivered yet." />
@@ -88,18 +90,36 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
   );
 }
 
-function Letters({ label, letters, empty, canDecide = false }: { label: string; letters: LetterSummaryOut[]; empty: string; canDecide?: boolean }) {
+/** Letters not yet out, a line each (#1483): who to whom, when sent and when each goes, and what staff can do. */
+function Queue({ label, letters, empty, canDecide, delivery }: { label: string; letters: StaffLetterOut[]; empty: string; canDecide: boolean; delivery: LetterSettingsOut["delivery"] }) {
   if (!letters.length) return <Empty>{empty}</Empty>;
   return (
     <ul aria-label={label} className="flex flex-col divide-y divide-ash text-sm">
       {letters.map((l) => (
-        <StaffRow key={l.id} letter={l} canDecide={canDecide} />
+        <QueueRow key={l.id} letter={l} canDecide={canDecide} delivery={delivery} />
       ))}
     </ul>
   );
 }
 
-function StaffRow({ letter: l, canDecide }: { letter: LetterSummaryOut; canDecide: boolean }) {
+/** Its sender and the first three it's to (the rest counted, and listed when opened), and who wrote it where that wasn't the character's player. */
+function FromTo({ letter: l }: { letter: LetterSummaryOut }) {
+  const to = shortTo(l);
+  return (
+    <span className="break-words">
+      <span className="font-semibold text-parchment">{l.sender_name}</span> → <span className="text-parchment">{to.names}</span>
+      {to.more > 0 && (
+        <details className="inline">
+          <summary className="inline cursor-pointer text-mist underline-offset-2 hover:underline"> and {to.more} more</summary>
+          <span className="block text-xs text-mist">To {toLine(l)}</span>
+        </details>
+      )}
+      {l.on_behalf && <span className="text-xs text-mist"> (by {l.written_by ?? "staff"}, on their behalf)</span>}
+    </span>
+  );
+}
+
+function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; canDecide: boolean; delivery: LetterSettingsOut["delivery"] }) {
   const dates = useDates();
   const [note, setNote] = useState("");
   const [noting, setNoting] = useState<StaffAction | null>(null);
@@ -114,42 +134,47 @@ function StaffRow({ letter: l, canDecide }: { letter: LetterSummaryOut; canDecid
         },
       },
     );
-  const unsent = l.state === "waiting" || l.state === "queued";
-  const at = l.delivered_at ?? l.sent_at;
-  const returned = returnedLine(l);
-  const button = (action: StaffAction, label: string, variant: "secondary" | "ghost" = "ghost", withNote = false) => (
-    <Button type="button" variant={variant} className="min-h-8 px-3" disabled={act.isPending} onClick={() => (withNote ? setNoting(action) : run(action))}>
+  const named = `${l.sender_name}'s letter “${l.subject || "(No subject)"}”`;
+  const going = goesOutWords(l, delivery, (at) => dates.dateTime(at));
+  const button = (action: StaffAction, label: string) => (
+    <Button type="button" variant="secondary" className="min-h-8 px-3" disabled={act.isPending} onClick={() => run(action)}>
       {label}
     </Button>
   );
   return (
-    <li className="flex flex-col gap-2 py-3" aria-label={`${l.sender_name}'s letter “${l.subject}”`}>
-      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-        <Link to={`/letters/${l.id}`} className="font-semibold break-words text-parchment underline-offset-2 hover:underline">
-          {l.subject || "(No subject)"}
-        </Link>
-        <span className="min-w-0 text-mist sm:flex-1">
-          {l.sender_name} to {toLine(l)}
-          {l.on_behalf ? ` (by ${l.written_by ?? "staff"}, on their behalf)` : ""}
-        </span>
-        {at && <span className="text-xs text-mist">{dates.dateTime(at)}</span>}
-        <Badge tone={l.held || l.state === "stopped" || l.state === "refused" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>
+    <li className="flex flex-col gap-2 py-3" aria-label={named}>
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-x-3">
+        <div className="flex min-w-0 flex-col sm:flex-1">
+          <FromTo letter={l} />
+          <Link to={`/letters/${l.id}`} className="text-xs break-words text-mist underline-offset-2 hover:text-parchment hover:underline">
+            {l.subject || "(No subject)"}
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-xs text-mist">
+            {l.queued_at && <>queued {dates.dateTime(l.queued_at)} · </>}
+            <span className={l.held ? "text-blood-bright" : "text-parchment"}>{going}</span>
+          </span>
+          <div className="flex items-center gap-2">
+            {l.state === "waiting" && canDecide && (
+              <>
+                {button("approve", "Approve")}
+                <Button type="button" variant="ghost" className="min-h-8 px-3" disabled={act.isPending} onClick={() => setNoting("refuse")}>
+                  Refuse…
+                </Button>
+              </>
+            )}
+            {l.state === "queued" && (l.held ? button("release", "Release") : button("deliver", "Send now"))}
+            <ActionMenu label={`More for ${named}`} trigger="More" variant="ghost" menuClassName="w-48" disabled={act.isPending}>
+              {l.held ? l.state === "waiting" && <MenuItem onSelect={() => run("release")}>Release</MenuItem> : <MenuItem onSelect={() => setNoting("hold")}>Hold…</MenuItem>}
+              <MenuItem danger onSelect={() => setNoting("stop")}>
+                Stop…
+              </MenuItem>
+            </ActionMenu>
+          </div>
+        </div>
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
-      {returned && <p className="text-xs text-mist">{returned}</p>}
-      {unsent && (
-        <div className="flex flex-wrap gap-2">
-          {l.state === "waiting" && canDecide && (
-            <>
-              {button("approve", "Approve", "secondary")}
-              {button("refuse", "Refuse…", "ghost", true)}
-            </>
-          )}
-          {l.state === "queued" && !l.held && button("deliver", "Deliver", "secondary")}
-          {l.held ? button("release", "Release") : button("hold", "Hold…", "ghost", true)}
-          {button("stop", "Stop…", "ghost", true)}
-        </div>
-      )}
       {noting && (
         <form
           aria-label={`A note to ${l.sender_name}`}
@@ -173,6 +198,41 @@ function StaffRow({ letter: l, canDecide }: { letter: LetterSummaryOut; canDecid
         </form>
       )}
       <ErrorText error={act.error} />
+    </li>
+  );
+}
+
+/** Letters out of staff's hands: delivered, refused, stopped, returned or lost. */
+function Letters({ label, letters, empty }: { label: string; letters: LetterSummaryOut[]; empty: string }) {
+  if (!letters.length) return <Empty>{empty}</Empty>;
+  return (
+    <ul aria-label={label} className="flex flex-col divide-y divide-ash text-sm">
+      {letters.map((l) => (
+        <DoneRow key={l.id} letter={l} />
+      ))}
+    </ul>
+  );
+}
+
+function DoneRow({ letter: l }: { letter: LetterSummaryOut }) {
+  const dates = useDates();
+  const at = l.delivered_at ?? l.sent_at;
+  const returned = returnedLine(l);
+  return (
+    <li className="flex flex-col gap-1 py-3" aria-label={`${l.sender_name}'s letter “${l.subject}”`}>
+      <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+        <Link to={`/letters/${l.id}`} className="font-semibold break-words text-parchment underline-offset-2 hover:underline">
+          {l.subject || "(No subject)"}
+        </Link>
+        <span className="min-w-0 text-mist sm:flex-1">
+          {l.sender_name} to {toLine(l)}
+          {l.on_behalf ? ` (by ${l.written_by ?? "staff"}, on their behalf)` : ""}
+        </span>
+        {at && <span className="text-xs text-mist">{dates.dateTime(at)}</span>}
+        <Badge tone={l.state === "stopped" || l.state === "refused" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>
+      </div>
+      {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
+      {returned && <p className="text-xs text-mist">{returned}</p>}
     </li>
   );
 }

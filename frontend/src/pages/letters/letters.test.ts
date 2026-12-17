@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
-import { allowanceWords, deliveryWords, quoted, replySubject, returnedLine, stateLabel, touchesWords, writingTroupes } from "./letters";
+import { allowanceWords, deliveryWords, goesOutWords, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
   it("says the allowance and the delivery in words", () => {
@@ -17,6 +17,31 @@ describe("letters (#1473)", () => {
     expect(stateLabel({ state: "queued", held: true })).toBe("Held by the storytellers");
     expect(stateLabel({ state: "queued", held: false })).toBe("Waiting to be delivered");
     expect(stateLabel({ state: "returned", held: false })).toBe("Couldn't be delivered");
+  });
+
+  it("says when a letter waiting goes out, as the server worked it out (#1483)", () => {
+    const now = Date.parse("2026-12-17T12:00:00Z");
+    const when = (at: string) => `[${at.slice(0, 16)}]`;
+    const later = "2026-12-18T19:00:00Z";
+    const past = "2026-12-17T11:00:00Z";
+    type Going = Parameters<typeof goesOutWords>[0]["goes_out"];
+    const go = (goesOut: Going, at: string | null, delivery: Parameters<typeof goesOutWords>[1] = "delay") => goesOutWords({ goes_out: goesOut, goes_out_at: at }, delivery, when, now);
+    expect(go("at", later)).toBe("goes out [2026-12-18T19:00]");
+    expect(go("at", past)).toBe("goes out on the next round");
+    expect(go("batch", later, "before_due")).toBe("goes out [2026-12-18T19:00], with the batch");
+    expect(go("batch", null, "before_due")).toBe("goes out with the next cycle's batch");
+    expect(go("by_hand", null, "by_hand")).toBe("goes out when a storyteller delivers it");
+    expect(go("held", null)).toBe("held");
+    expect(go("late", later)).toBe("late: goes out [2026-12-18T19:00]");
+    expect(go("late", null, "by_hand")).toBe("late: goes out when a storyteller delivers it");
+    expect(go("late", null, "before_due")).toBe("late: goes out with the next cycle's batch");
+    expect(go("approval", null)).toBe("goes out once approved");
+  });
+
+  it("names the first three it's to, and counts the rest", () => {
+    const recipients = ["Cora Lind", "Marcus Vale", "Rosa Kim", "Ines Dar", "Tobiah Crane"].map((name, i) => ({ character_id: String(i), name, returned_why: null }));
+    expect(shortTo({ recipients })).toEqual({ names: "Cora Lind, Marcus Vale, Rosa Kim", more: 2 });
+    expect(shortTo({ recipients: recipients.slice(0, 2) })).toEqual({ names: "Cora Lind, Marcus Vale", more: 0 });
   });
 
   it("names those it couldn't reach", () => {
