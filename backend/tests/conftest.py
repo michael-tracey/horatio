@@ -71,10 +71,15 @@ def no_outside_services(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "totp_key", TOTP_KEY)
 
 
+# Postgres 18 from Docker Hub; CI names the same image on a mirror instead, as Docker
+# Hub refuses anonymous pulls past a limit on the runners' shared addresses (#1480).
+POSTGRES_IMAGE = os.environ.get("HORATIO_TEST_POSTGRES_IMAGE") or "postgres:18"
+
+
 @pytest.fixture(scope="session")
 def database_url() -> Iterator[str]:
     """A throwaway Postgres 18 for the whole test run."""
-    with PostgresContainer("postgres:18") as postgres:
+    with PostgresContainer(POSTGRES_IMAGE) as postgres:
         yield postgres.get_connection_url(driver="psycopg")
 
 

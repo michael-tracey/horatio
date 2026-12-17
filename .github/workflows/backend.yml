@@ -19,4 +19,21 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       # Tests start their own Postgres container; Docker is available on the runner.
+      # Its image and testcontainers' own (ryuk) come from Google's mirror of Docker
+      # Hub, which has no limit on anonymous pulls: Docker Hub's turned every test
+      # into an error on busy days (#1480). They're pulled here, where the log shows
+      # where from, with a few tries; the tests then find them already on the runner.
+      - name: Pull the tests' images from mirror.gcr.io
+        run: |
+          for image in "$HORATIO_TEST_POSTGRES_IMAGE" "$RYUK_CONTAINER_IMAGE"; do
+            for try in 1 2 3; do
+              docker pull "$image" && break
+              [ "$try" = 3 ] && exit 1
+              sleep $((try * 10))
+            done
+          done
       - run: uv run pytest
+    env:
+      HORATIO_TEST_POSTGRES_IMAGE: mirror.gcr.io/library/postgres:18
+      # testcontainers' default, on the mirror; check it when testcontainers is upgraded.
+      RYUK_CONTAINER_IMAGE: mirror.gcr.io/testcontainers/ryuk:0.8.1
