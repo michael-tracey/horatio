@@ -46,12 +46,13 @@ export function waitingTotal(lines: WaitingLine[] | undefined): number {
 /**
  * When something is due: its moment, written with its time (Dates.due), then the
  * calendar days between today and its day in the viewer's zone, each as
- * "2026-11-07": "Due Sat 7 Nov, 6:00 pm (in 7 days)", "(tomorrow)", "(today)",
- * "(yesterday)" or "(3 days ago)".
+ * "2026-11-07": "Due Sat 7 Nov, 6:00 pm" and "(in 7 days)", "(tomorrow)", "(today)",
+ * "(yesterday)" or "(3 days ago)". In two halves, each kept on one line, so a narrow
+ * phone breaks the line between them and never runs past the screen's edge (#1481).
  */
-export function dueText(today: string, due: string, when: string): string {
+export function dueParts(today: string, due: string, when: string): { at: string; away: string } {
   const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
   const away =
     days > 1 ? `in ${days} days` : days === 1 ? "tomorrow" : days === 0 ? "today" : days === -1 ? "yesterday" : `${-days} days ago`;
-  return `Due ${when} (${away})`;
+  return { at: `Due ${when}`, away: `(${away})` };
 }
