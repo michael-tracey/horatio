@@ -40,6 +40,7 @@ export function LetterRow({ letter, received = false, state = true }: { letter: 
       <span className="min-w-0 text-mist sm:flex-1">
         {received ? `From ${letter.sender_name}` : `To ${toLine(letter) || "nobody yet"}`}
         {!received && letter.signed_as ? `, as ${letter.signed_as}` : !received && letter.unsigned ? ", unsigned" : ""}
+        {!received && letter.forged_as ? `, forged as ${letter.forged_as}` : ""}
       </span>
       {at && <span className="text-xs text-mist">{dates.date(at)}</span>}
       <span className="flex flex-wrap items-center gap-2">

@@ -26,6 +26,8 @@ const DATA: BetweenCharactersOut = {
     couriers: false,
     burning: true,
     hidden: false,
+    secret_writing: false,
+    forgery: false,
     packages: false,
     package_downtime: true,
   },
@@ -82,6 +84,8 @@ describe("the letters options under Between characters (#1493)", () => {
       "Sent by courier: No",
       "Characters may destroy letters: Yes",
       "Hidden letters: No",
+      "Secret writing: No",
+      "Forged letters: No",
       "Packages: No",
       "Sending a package takes a downtime action: Yes",
     ]);

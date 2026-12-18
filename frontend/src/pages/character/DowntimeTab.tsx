@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
-import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, PackageChoicesOut, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
+import type { AllowanceLineOut, AnswerIn, FeedingIn, HeldLetterOut, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, PackageChoicesOut, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
@@ -337,6 +337,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
               offered={q.id in offeredBy ? offered(q) : null}
               keywords={keywords}
               territories={d.feeding?.territories ?? []}
+              letters={d.letters ?? []}
               package={d.package ?? null}
               learning={readyIn(learnKey) === q.id ? unconfirmed : []}
               required={requiredMissing
@@ -460,6 +461,7 @@ function QuestionCard({
   offered,
   keywords,
   territories,
+  letters,
   package: packing,
   learning,
   required,
@@ -487,6 +489,8 @@ function QuestionCard({
   /** Every keyword the form knows. */
   keywords: KeywordChoiceOut[];
   territories: TerritoryOut[];
+  /** The letters the character holds, for Examine a letter (#1495). */
+  letters: HeldLetterOut[];
   /** Whom a package can go to and what it can enclose, for Send a package (#1497). */
   package: PackageChoicesOut | null;
   /** Ready-made Learn actions to confirm here. */
@@ -541,7 +545,7 @@ function QuestionCard({
                 />
               )}
               {keyword && (
-                <KeywordFields keyword={keyword} fields={a.structured} territories={territories} package={packing} onChange={(structured) => set(i, { ...a, structured })} />
+                <KeywordFields keyword={keyword} fields={a.structured} territories={territories} letters={letters} package={packing} onChange={(structured) => set(i, { ...a, structured })} />
               )}
               {describing && (
                 <AnswerInput

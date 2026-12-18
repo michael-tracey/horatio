@@ -38,6 +38,7 @@ DEFAULT_ORDER = [
     "Rhetorical",
     "Observe",
     "Cancel",
+    "Examine a letter",
     "Send a package",
 ]
 

@@ -5,7 +5,7 @@ a character passed it on (`passed_at`). A character can then hold a letter twice
 its own row and by one it was passed, so the unique index counts the package too.
 
 Revision ID: 0339
-Revises: 0335
+Revises: 0337
 Create Date: 2026-12-18 09:00:00.000000
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0339"
-down_revision: str | None = "0335"
+down_revision: str | None = "0337"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -27,8 +27,9 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * answers quoted (`start`, `replyTo`). The allowance left shows above Send. A reply to a letter
  * under an alias goes to the alias (`aliasTo`), whose writer the server adds and never names; the
  * troupe's in-world touches (#1474) are chosen in `LetterTouches`, and what the character's letter
- * awards do (#1494: hide it away) in `LetterAwards`. Where the troupe sends packages with letters
- * (#1497), it can enclose an item or a letter the character holds, for one recipient.
+ * awards do (#1494: hide it away; #1496: secret writing; #1495: forge it as someone else) in
+ * `LetterAwards`. Where the troupe sends packages with letters (#1497), it can enclose an item
+ * or a letter the character holds, for one recipient.
  *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
  * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
@@ -85,7 +86,8 @@ export function WriteLetter({
       ),
     enabled: !!fields.troupeId,
   });
-  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates), enclose: enclose || null });
+  const toIds = fields.to.map((c) => c.id);
+  const body = (send: boolean) => ({ to: toIds, subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates, toIds), enclose: enclose || null });
   const save = useAction((send: boolean) =>
     draft
       ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
@@ -108,7 +110,9 @@ export function WriteLetter({
   }, [goTo, navigate]);
   const discard = useAction(() => unwrap(api.DELETE("/api/letters/{letter_id}", { params: { path: { letter_id: draft!.id } } })));
   if (!troupe) return null;
-  const left = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
+  const notTo = (choices.data ?? []).filter((c) => !fields.to.some((p) => p.id === c.id));
+  // Not the character it's forged as (#1495), who never sees it.
+  const left = notTo.filter((c) => !(awards.forged && c.id === awards.forgedAs));
   const full = fields.to.length + fixedTo.length >= troupe.most_recipients;
   const toNames = [...fixedTo, ...fields.to.map((c) => c.name)];
   const out = troupe.left === 0 && !troupe.on_behalf;
@@ -232,6 +236,8 @@ export function WriteLetter({
       <LetterAwards
         troupe={troupe}
         characterName={characterName}
+        to={fields.to}
+        characters={notTo}
         value={awards}
         onChange={(change) => {
           setTouched(true);
@@ -267,9 +273,10 @@ export function WriteLetter({
       )}
       {packageTo && <p className="text-blood-bright">A package goes to one character.</p>}
       {troupe.allowance && <p className={out ? "text-blood-bright" : "text-mist"}>{troupe.allowance}.</p>}
+      {awards.forged && awardsMissing(awards, touches.signature) && <p className="text-mist">{awardsMissing(awards, touches.signature)}</p>}
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards) || save.isPending || !!going}>
+        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || packageTo || !!awardsMissing(awards, touches.signature) || save.isPending || !!going}>
           {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
         </Button>
         <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>

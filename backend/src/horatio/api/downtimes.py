@@ -16,7 +16,9 @@ from horatio import (
     flaw_upkeep,
     influence,
     keywords,
+    letter_examinations,
     letter_packages,
+    letters,
     pictures,
     production,
     quest_actions,
@@ -498,6 +500,16 @@ class KeywordChoiceOut(BaseModel):
     effect: str | None
 
 
+class HeldLetterOut(BaseModel):
+    """A letter the character holds, which an Examine a letter action can name (#1495):
+    as its character reads it."""
+
+    id: uuid.UUID
+    subject: str
+    sender_name: str
+    delivered_at: datetime | None
+
+
 class LearningOut(BaseModel):
     """Something the character is learning, whose action came off this cycle: a
     ready-made Learn action to confirm."""
@@ -573,6 +585,9 @@ class MyDowntime(BaseModel):
     question_keywords: dict[str, list[str]] = {}
     learning: list[LearningOut] = []
     required_keywords: list[str] = []
+    # The letters it holds, for a keyword asking for one: Examine a letter, while the
+    # troupe has letter forgery on (#1495).
+    letters: list[HeldLetterOut] = []
     # The troupe uses Player Nominations, so the form has its section
     # (horatio.api.nominations).
     player_nominations: bool = False
@@ -1195,6 +1210,23 @@ def my_participation(
     return character, found[0], found[1]
 
 
+def held_letters(db: DbSession, character: Character, troupe: Troupe) -> list[HeldLetterOut]:
+    """The letters delivered to the character in the troupe, newest first, as it reads
+    them: who it is from as it sees it, and no subject in a language it doesn't know."""
+    found: list[HeldLetterOut] = []
+    for letter in letter_examinations.held(db, troupe.id, character.id):
+        readable = letter.language is None or letters.knows_language(db, character, letter.language)
+        found.append(
+            HeldLetterOut(
+                id=letter.id,
+                subject=letter.subject if readable else f"A letter in {letter.language}",
+                sender_name=letters.shown_sender(letter),
+                delivered_at=letter.delivered_at,
+            )
+        )
+    return found
+
+
 def my_downtime_out(
     db: DbSession, character: Character, cycle: DowntimeCycle, participant: CycleParticipant
 ) -> MyDowntime:
@@ -1291,6 +1323,9 @@ def my_downtime_out(
             for k in keywords.required_now(keyword_list, ctx)
             if any(k.key in keys for keys in offered.values())
         ],
+        letters=held_letters(db, character, troupe)
+        if any("letter" in keywords.asked_fields(k, ctx) for k in keyword_list if k.key in used)
+        else [],
         # Nominations and remembrances are a player's, about their own character's
         # troupe: not made for an NPC.
         player_nominations=troupe.player_nominations and character.kind == "pc",

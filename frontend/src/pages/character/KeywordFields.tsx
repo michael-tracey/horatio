@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import type { KeywordChoiceOut, LearningOut, PackageChoicesOut, TerritoryOut } from "../../api/types";
+import type { HeldLetterOut, KeywordChoiceOut, LearningOut, PackageChoicesOut, TerritoryOut } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Field, Input, Select } from "../../components/ui";
 import { manualLink } from "../../manualLink";
@@ -116,6 +116,7 @@ export function KeywordFields({
   keyword,
   fields,
   territories,
+  letters = [],
   package: packing = null,
   onChange,
 }: {
@@ -123,6 +124,8 @@ export function KeywordFields({
   fields: Fields;
   /** The domain's feeding territories, while they are played. */
   territories: TerritoryOut[];
+  /** The letters the character holds, for Examine a letter (#1495). */
+  letters?: HeldLetterOut[];
   /** Whom a package can go to and what it can enclose, for Send a package (#1497). */
   package?: PackageChoicesOut | null;
   onChange: (fields: Record<string, unknown>) => void;
@@ -174,6 +177,18 @@ export function KeywordFields({
       {asks("teacher") && (
         <Field label="Teacher" hint="If any.">
           <Input value={textOf(fields, "teacher")} onChange={(e) => set("teacher", e.target.value)} />
+        </Field>
+      )}
+      {asks("letter") && (
+        <Field label="The letter" hint="One your character holds. The storytellers examine it, and say what they find.">
+          <Select value={textOf(fields, "letter_id")} onChange={(e) => set("letter_id", e.target.value)}>
+            <option value="">{letters.length ? "Choose…" : "No letters held"}</option>
+            {letters.map((l) => (
+              <option key={l.id} value={l.id}>
+                “{l.subject}”, from {l.sender_name}
+              </option>
+            ))}
+          </Select>
         </Field>
       )}
       {asks("item") && (

@@ -47,10 +47,20 @@ export const LETTER_AWARDS = [
     label: "Hidden letters",
     words: "may hide a letter",
   },
+  {
+    key: "secret_writing",
+    label: "Secret writing",
+    words: "may use secret writing",
+  },
+  {
+    key: "forgery",
+    label: "Forged letters",
+    words: "may forge a letter",
+  },
 ] as const;
 
 /** The letter awards turned on, in words: "may hide a letter", or "none". */
-export function awardsWords(s: Pick<LetterSettingsOut, "hidden">): string {
+export function awardsWords(s: Partial<Pick<LetterSettingsOut, (typeof LETTER_AWARDS)[number]["key"]>>): string {
   const on = LETTER_AWARDS.filter((a) => s[a.key]).map((a) => a.words);
   return on.length ? on.join(", ") : "none";
 }

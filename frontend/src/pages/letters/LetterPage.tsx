@@ -15,10 +15,12 @@ import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { useCharacterLetters } from "./CharacterLetters";
+import { Examined, ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
 import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
+import { SecretLines, SecretReaders } from "./SecretWriting";
 import { WriteLetter } from "./WriteLetter";
 
 /**
@@ -38,6 +40,13 @@ import { WriteLetter } from "./WriteLetter";
  *
  * A hidden letter (#1494) says, to its sender's side and staff alone, when it goes and how it's
  * hidden. Staff deliver it, change when it goes, or end it.
+ *
+ * Secret writing (#1496) shows set apart beneath the letter, to those who read it: its sender's
+ * side, staff, and the recipients staff say read it. Staff say who does.
+ *
+ * A forged one (#1495) shows its recipients the forged name and seal; its sender's side and staff
+ * see whom it's forged as, and how. What examining it found shows to the character who had it
+ * examined, and to staff.
  *
  * A package (#1497) says what it encloses: to its recipient once it arrived, with the letter
  * passed on to open; to its sender's side and staff, where it stands. Waylaying its courier,
@@ -102,6 +111,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             {l.sender_name}
             {l.signed_as && <span className="text-mist">, as {l.signed_as}</span>}
             {l.unsigned && l.sender_id && <span className="text-mist">, unsigned</span>}
+            {l.forged_as && <span className="text-mist">, forged as {l.forged_as}</span>}
             {l.on_behalf && <span className="text-mist"> (written by staff on their behalf{l.written_by ? `: ${l.written_by}` : ""})</span>}
           </dd>
           <dt className="text-mist">To</dt>
@@ -167,6 +177,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         <div className="border-t border-ash/60 pt-3">
           {l.unreadable ? <p className="text-sm italic text-mist">A letter in {l.language}, which {(l.reply_as.length === 1 && l.reply_as[0]?.name) || "your character"} can't read.</p> : <Markdown text={l.body} />}
         </div>
+        <SecretLines letter={l} />
         {l.reply_as.length > 0 && (
           <div className="flex flex-wrap gap-2 border-t border-ash/60 pt-3">
             {l.reply_as.map((c) => (
@@ -178,7 +189,8 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         )}
         {l.burn_as.length > 0 && <Burn letter={l} />}
       </article>
-      {(l.state !== "delivered" || returned || burned.length > 0 || l.note || l.waylaid_message || l.seal_note) && (
+      <Examined found={l.examined} />
+      {(l.state !== "delivered" || returned || burned.length > 0 || l.note || l.waylaid_message || l.seal_note || l.forged_as) && (
         <Card title="Where it stands">
           <div className="flex flex-col gap-2 text-sm">
             <div>
@@ -187,6 +199,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             {l.state === "waiting" && !l.held && <p>The troupe's storytellers approve it before it goes out.</p>}
             {l.state === "queued" && !l.held && !l.hidden && <p>It goes out as the troupe delivers letters.</p>}
             {(l.state === "queued" || l.state === "waiting") && <HiddenLines letter={l} />}
+            <ForgedLines letter={l} />
             {l.state === "ended" && <p>The storytellers ended it before it was delivered: it never will be, and still counts.</p>}
             {l.state === "refused" && <p>The storytellers refused it, so it doesn't count.</p>}
             {l.state === "stopped" && <p>The storytellers stopped it before it was delivered: it came back to its sender, and doesn't count.</p>}
@@ -211,6 +224,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         </Card>
       )}
       {staffActs && <StaffActions letter={l} />}
+      {l.can_let_read && <SecretReaders letter={l} />}
       {opening.kind === "open" && <OpenAnimation opening={opening} letter={{ subject: title, body: l.unreadable ? "" : l.body, seal: l.seal }} onDone={() => setOpening({ kind: "none" })} />}
     </div>
   );

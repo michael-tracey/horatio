@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -33,7 +33,17 @@ class Letter(Record):
     be delivered on a date (`hidden_until`) or when staff say (`hidden_trigger`), with
     how it is hidden (`hidden_how`). Until then nothing of it reaches its recipients;
     staff can deliver it, change its trigger, or end it (`ended`: found and destroyed,
-    say)."""
+    say).
+
+    #1496: secret writing with a letter award, a part in cipher or invisible ink
+    (`secret`) beneath what anyone can read, and how it is hidden (`secret_method`).
+    Only those staff say read it (`LetterSecretReader`); staff and its sender's side
+    always do.
+
+    #1495: forged, with a letter award, as another character of the troupe
+    (`forged_as_id`, with its name kept in `forged_as_name`), and how it was forged
+    (`forged_how`). Its recipients see the forged name and seal; `sender_id` stays the
+    character who really wrote it, for its sender's side and staff."""
 
     __tablename__ = "letters"
     __table_args__ = (
@@ -119,6 +129,18 @@ class Letter(Record):
     hidden_trigger: Mapped[str | None]
     hidden_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_how: Mapped[str | None]
+    # #1496. Secret writing: its words (None: there is none; empty, a draft not yet
+    # written), and how it is hidden (a cipher, invisible ink), for its sender's side
+    # and staff.
+    secret: Mapped[str | None]
+    secret_method: Mapped[str | None]
+    # #1495. Forged as another character, with its name kept, and how it was forged
+    # (a sample of handwriting, a copied seal, a scribe), for its sender's side and staff.
+    forged_as_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    forged_as_name: Mapped[str | None]
+    forged_how: Mapped[str | None]
 
 
 class LetterRecipient(Record):
@@ -176,6 +198,30 @@ class LetterRecipient(Record):
     passed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LetterSecretReader(Record):
+    """One of a letter's recipients and its secret writing (#1496): given the key by
+    its writer (`named`), and able to read it once staff say so (`allowed_at`), `how`:
+    holding the key, having found it, or having broken it."""
+
+    __tablename__ = "letter_secret_readers"
+    __table_args__ = (
+        UniqueConstraint("letter_id", "character_id"),
+        CheckConstraint("how is null or how in ('key', 'found', 'broke')", name="how"),
+        CheckConstraint("(allowed_at is null) = (how is null)", name="allowed"),
+    )
+
+    letter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("letters.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    named: Mapped[bool] = mapped_column(default=False, server_default="false")
+    how: Mapped[str | None]
+    allowed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    allowed_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
 class LetterGrant(Record):
     """Extra letters a storyteller gave one character for one period of the troupe's
     allowance (the cycle or week that began at `period_start`), with a reason, as
@@ -196,8 +242,8 @@ class LetterGrant(Record):
 class LetterAward(Record):
     """A power over letters a storyteller awarded a character from its downtime
     (#1494, horatio.letter_awards), as a downtime effect. `kind` says which: "hide", to
-    hide a letter away. Good for one letter, until the troupe's next cycle opens;
-    `letter_id` is the letter it went on, once sent."""
+    hide a letter away; "secret", secret writing (#1496). Good for one letter, until
+    the troupe's next cycle opens; `letter_id` is the letter it went on, once sent."""
 
     __tablename__ = "letter_awards"
 
@@ -215,3 +261,30 @@ class LetterAward(Record):
     letter_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("letters.id", ondelete="SET NULL"), index=True
     )
+
+
+class LetterExamination(Record):
+    """What staff found when a character examined a letter it holds, as a downtime
+    action (#1495, horatio.letter_examinations), recorded from that action's response:
+    `nothing`, a `forgery`, or its true `writer` (with the name found kept). It shows
+    on the letter for that character alone."""
+
+    __tablename__ = "letter_examinations"
+    __table_args__ = (
+        CheckConstraint("finding in ('nothing', 'forgery', 'writer')", name="finding"),
+    )
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    letter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("letters.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    # The response it was found from: one finding each; undoing it there removes it.
+    response_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("responses.id", ondelete="CASCADE"), unique=True
+    )
+    finding: Mapped[str]
+    writer_name: Mapped[str | None]
+    found_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

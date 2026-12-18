@@ -27,6 +27,9 @@ end.
   the one action a cycle the skill gives.
 - **Quest** is the form's Quest action (horatio.quest_actions), never chosen on another
   question.
+- **Examine a letter** (#1495) names a letter the character holds, which staff examine
+  for forgery from its response (horatio.letter_examinations). It is offered only
+  while the troupe has letter forgery on.
 - **Send a package** (#1497) is a letter with something enclosed: who it goes to, its
   subject and what is enclosed, its description being the letter. Staff accept or
   refuse it from its response (horatio.letter_packages). It is offered only while the
@@ -67,6 +70,7 @@ FIELDS: dict[str, str] = {
     "trait": "What to learn",
     "teacher": "The teacher, if any",
     "item": "The item wanted",
+    "letter": "A letter the character holds",
     "package": "A package: who it goes to, its subject and what is enclosed",
 }
 SUBJECT = "subject"
@@ -75,6 +79,7 @@ LEARN = "learn"
 TEACHER = "teacher"
 ITEM = "item"
 OWED = "owed_action_id"
+LETTER = "letter_id"
 # A package (#1497): the character it goes to, its subject, and what is enclosed, as
 # horatio.letter_packages keys it ("item:<id>" or "letter:<id>").
 PACKAGE_TO = "package_to"
@@ -88,6 +93,7 @@ FIELD_KEYS: dict[str, tuple[str, ...]] = {
     "trait": (LEARN, OWED),
     "teacher": (TEACHER,),
     "item": (ITEM,),
+    "letter": (LETTER,),
     "package": (PACKAGE_TO, PACKAGE_SUBJECT, ENCLOSE),
 }
 
@@ -114,6 +120,7 @@ CANCEL = "cancel"
 BEYOND = "beyond_your_means"
 CRAFT = "craft"
 PERFORM = "perform"
+EXAMINE = "examine_letter"
 SEND_PACKAGE = "send_package"
 # Owed actions that a Learn action stands for: learning a dot, or gaining a merit.
 LEARNING_REASONS = ("Learning ", "Gaining ")
@@ -231,6 +238,13 @@ DEFAULTS: tuple[Keyword, ...] = tuple(
                 step=4,
             ),
             Keyword(
+                EXAMINE,
+                "Examine a letter",
+                "Have a letter your character holds examined: is it what it seems, and who"
+                " really wrote it? Choose the letter.",
+                fields=("letter",),
+            ),
+            Keyword(
                 SEND_PACKAGE,
                 "Send a package",
                 "Send a letter with something enclosed: an item or a letter your character"
@@ -311,6 +325,10 @@ class Context:
     territories: bool = False
     # Its social age, for keywords required each cycle.
     age: str = ""
+    # Letter forgery is on (#1495), so it can examine a letter: one of those it holds,
+    # by id.
+    forgery: bool = False
+    letters: frozenset[str] = frozenset()
     # The troupe sends packages as a downtime action (#1497): whom one can go to and
     # what it can enclose, by id and key (horatio.letter_packages).
     packages: bool = False
@@ -319,14 +337,21 @@ class Context:
 
 
 def context(db: Session, character: Character, troupe: Troupe, feeds: bool) -> Context:
-    from horatio import letter_packages, targets, territories
+    from horatio import letter_examinations, letter_packages, targets, territories
 
+    forgery = letter_examinations.on(troupe)
     packages = letter_packages.by_downtime(troupe)
     return Context(
         computer=targets.has_computer(db, character),
         feeds=feeds,
         territories=territories.on(troupe),
         age=social_age.standings(db, [character.id])[character.id].age,
+        forgery=forgery,
+        letters=frozenset(
+            str(lt.id) for lt in letter_examinations.held(db, troupe.id, character.id)
+        )
+        if forgery
+        else frozenset(),
         packages=packages,
         package_to=frozenset(str(c.id) for c in letter_packages.recipients(db, troupe, character))
         if packages
@@ -349,6 +374,8 @@ def fits(keyword: Keyword, question: Question, ctx: Context) -> bool:
         return False
     if keyword.effect == PATROL and not ctx.territories:
         return False
+    if keyword.effect == EXAMINE and not ctx.forgery:
+        return False
     if keyword.effect == SEND_PACKAGE and not ctx.packages:
         return False
     return keyword.effect != QUEST
@@ -368,11 +395,14 @@ def takes_keywords(keywords: Sequence[Keyword], question: Question) -> bool:
 
 def asked_fields(keyword: Keyword, ctx: Context) -> tuple[str, ...]:
     """The keyword's fields as the character is asked them: a territory only while
-    territories are played, a package only while packages are sent in downtime."""
+    territories are played, a letter only while letter forgery is on, a package only while
+    packages are sent in downtime."""
     return tuple(
         f
         for f in keyword.fields
-        if (f != "territory" or ctx.territories) and (f != "package" or ctx.packages)
+        if (f != "territory" or ctx.territories)
+        and (f != "letter" or ctx.forgery)
+        and (f != "package" or ctx.packages)
     )
 
 
@@ -464,6 +494,11 @@ def check_answer(
         except ValueError:
             raise unprocessable(f"{question.prompt!r}: choose a feeding territory.") from None
         kept[TERRITORY] = str(kept[TERRITORY])
+    if LETTER in kept:
+        kept_before = before is not None and before.structured.get(LETTER) == kept[LETTER]
+        if str(kept[LETTER]) not in ctx.letters and not kept_before:
+            raise unprocessable(f"{question.prompt!r}: choose a letter your character holds.")
+        kept[LETTER] = str(kept[LETTER])
     check_package(question, kept, ctx, before)
     if keyword.asks("character") and targets.aim_count(kept) > 1:
         raise unprocessable(f"{question.prompt!r}: {keyword.name} is aimed at one character.")
@@ -535,6 +570,8 @@ def missing(keyword: Keyword, structured: Mapping[str, Any], ctx: Context) -> li
             gaps.append("what to learn")
         elif name == "item" and not text(structured, ITEM):
             gaps.append("the item wanted")
+        elif name == "letter" and not structured.get(LETTER):
+            gaps.append("which letter")
         elif name == "package":
             gaps += [
                 words
@@ -555,8 +592,10 @@ def required_now(keywords: Sequence[Keyword], ctx: Context) -> list[Keyword]:
 
 def details(db: Session, structured: Mapping[str, Any]) -> list[str]:
     """What the answer's keyword fields say, in words, for staff: never who it is aimed
-    at, which only some staff see (horatio.targets)."""
-    from horatio.models import FeedingTerritory
+    at, which only some staff see (horatio.targets). A letter to examine shows as its
+    reader sees it: its subject and who it is from."""
+    from horatio import letters
+    from horatio.models import FeedingTerritory, Letter
 
     found: list[str] = []
     territory = structured.get(TERRITORY)
@@ -576,6 +615,16 @@ def details(db: Session, structured: Mapping[str, Any]) -> list[str]:
             found.append(f"{label}: {text(structured, key)}")
     if structured.get(OWED):
         found.append("Already taken from the allowance, as learning owes")
+    if structured.get(LETTER):
+        try:
+            letter = db.get(Letter, uuid.UUID(str(structured[LETTER])))
+        except ValueError:
+            letter = None
+        found.append(
+            f"Letter: “{letter.subject}”, from {letters.shown_sender(letter)}"
+            if letter
+            else "Letter: one no longer kept"
+        )
     return found
 
 

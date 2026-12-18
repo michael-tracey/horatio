@@ -33,11 +33,22 @@ from horatio.models import (
     User,
 )
 from horatio.models import Troupe as TroupeRecord
-from tests.api_helpers import Person
-from tests.test_api_downtimes import my_downtime, new_cycle, open_cycle, question_id, save
+from tests.api_helpers import Person, sign_up
+from tests.test_api_downtimes import (
+    member_character,
+    my_downtime,
+    new_cycle,
+    open_cycle,
+    question_id,
+    save,
+)
 from tests.test_api_equipment_passing import discard, history, names
 from tests.test_api_feeding import submit
 from tests.test_api_troupe_equipment import DAGGER, given
+from tests.test_letter_awards import Awarded
+from tests.test_letter_forgery import BODY as FORGED_BODY
+from tests.test_letter_forgery import LILY, Forged, examine
+from tests.test_letter_secrets import SECRET, let_read, write_award, wrote_secret
 from tests.test_letter_touches import retainer
 from tests.test_letters import Post
 
@@ -654,3 +665,87 @@ def clean(engine: Any, ids: dict[str, uuid.UUID]) -> None:
         db.execute(delete(TroupeRecord).where(TroupeRecord.id == ids["troupe"]))
         db.execute(delete(User).where(User.id == ids["user"]))
         db.commit()
+
+
+# --- with forgery and secret writing ------------------------------------------------------------
+
+
+def opened(person: Person, letter_id: str) -> Any:
+    return person.client.get(f"/letters/{letter_id}")
+
+
+def test_a_letter_passed_on_is_examined_by_its_new_holder_not_the_old(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    """Examine a letter (#1495) lists the letters a character holds: one passed on to it,
+    and not one it passed on."""
+    forged = Forged(client_for, session)
+    forged.turn_on(forgery=True, packages=True, package_downtime=False)
+    sent = forged.wrote(subject="The ledger")
+    assert opened(forged.bram, sent["id"]).status_code == 200
+    forged.wrote(forged.bram, forged.marcus, to=[forged.cora], enclose=f"letter:{sent['id']}")
+
+    def held(person: Person, character: str) -> list[str]:
+        return [lt["id"] for lt in my_downtime(person, character).json()["letters"]]
+
+    assert sent["id"] in held(forged.cass, forged.cora)
+    assert sent["id"] not in held(forged.bram, forged.marcus)
+    assert examine(forged, sent["id"]).status_code == 422
+    general = question_id(my_downtime(forged.cass, forged.cora).json(), "Downtime action")
+    answer = {
+        "question_id": general,
+        "slot": 1,
+        "body": "Whose hand is this?",
+        "structured": {"keyword": "examine_letter", "letter_id": sent["id"]},
+    }
+    saved = save(forged.cass, forged.cora, [answer])
+    assert saved.status_code == 200, saved.text
+
+
+def test_a_forged_letter_passed_on_still_shows_the_forged_name_and_seal(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    """Its new holder reads it as its recipient did: from the character it was forged
+    as, under that seal; and the forged character still learns nothing of it."""
+    forged = Forged(client_for, session)
+    forged.ready(packages=True, package_downtime=False)
+    dora_player = sign_up(client_for, "dora")
+    dora = member_character(forged.troupe, dora_player, "Dora Quill")
+    sent = forged.forged()
+    assert forged.act(sent, "approve").status_code == 200
+    package = forged.wrote(
+        forged.bram, forged.marcus, to=[dora], subject="Look", enclose=f"letter:{sent['id']}"
+    )
+    assert package["state"] == "delivered"
+
+    theirs = forged.letter(sent, dora_player).json()
+    assert (theirs["sender_name"], theirs["sender_id"]) == ("Cora Lind", forged.cora)
+    assert theirs["seal"] == LILY
+    assert (theirs["forged_as"], theirs["forged_how"]) == (None, None)
+    assert theirs["body"] == FORGED_BODY
+    # Marcus holds it no more; Cora's player still never sees it.
+    assert forged.letter(sent, forged.bram).status_code == 404
+    assert forged.letter(sent, forged.cass).status_code == 404
+    cora = forged.mine(forged.cass, forged.cora)
+    assert (cora["received"], cora["sent"], cora["waiting"]) == ([], [], [])
+
+
+def test_secret_writing_passed_on_stays_hidden_until_staff_say_its_new_holder_reads_it(
+    client_for: Callable[[], TestClient], session: Session
+) -> None:
+    awarded = Awarded(client_for, session)
+    awarded.turn_on(secret_writing=True, packages=True, package_downtime=False)
+    write_award(awarded)
+    sent = wrote_secret(awarded, to=[awarded.marcus], secret_keys=[awarded.marcus])
+    assert let_read(awarded, sent, awarded.marcus, "key").status_code == 200
+    assert opened(awarded.bram, sent["id"]).json()["secret"] == SECRET
+
+    awarded.wrote(awarded.bram, awarded.marcus, to=[awarded.cora], enclose=f"letter:{sent['id']}")
+    passed = opened(awarded.cass, sent["id"])
+    assert passed.status_code == 200, passed.text
+    assert (passed.json()["secret"], passed.json()["secret_writing"]) == (None, False)
+    assert SECRET not in passed.text
+
+    # Staff say Cora found it: now she reads it.
+    assert let_read(awarded, sent, awarded.cora, "found").status_code == 200
+    assert opened(awarded.cass, sent["id"]).json()["secret"] == SECRET

@@ -151,22 +151,13 @@ def items_held(db: Session, troupe: Troupe, character: Character) -> list[Equipm
 
 
 def letters_held(db: Session, troupe: Troupe, character: Character) -> list[Letter]:
-    """The troupe's letters delivered to the character and still its own: not burned
-    (#1498), nor passed on, newest first. A hidden letter not yet gone (#1494) was
-    delivered to nobody, so it is never here."""
-    rows = select(LetterRecipient.letter_id).where(
-        LetterRecipient.character_id == character.id,
-        LetterRecipient.delivered_at.is_not(None),
-        LetterRecipient.burned_at.is_(None),
-        LetterRecipient.passed_at.is_(None),
-    )
-    return list(
-        db.scalars(
-            select(Letter)
-            .where(Letter.troupe_id == troupe.id, Letter.id.in_(rows))
-            .order_by(Letter.delivered_at.desc(), Letter.id)
-        )
-    )
+    """The troupe's letters the character holds, newest first: delivered or passed on
+    to it, and neither burned (#1498) nor passed on since, as Examine a letter lists
+    them (#1495). A hidden letter not yet gone (#1494) was delivered to nobody, so it
+    is never here."""
+    from horatio import letter_examinations  # imports horatio.letters, which imports this
+
+    return letter_examinations.held(db, troupe.id, character.id)
 
 
 def letter_name(db: Session, character: Character, letter: Letter) -> str:
