@@ -7,6 +7,7 @@ import { ActionMenu, MenuItem } from "../../components/ActionMenu";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { allowanceWords, burnedLines, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
 
 /**
@@ -14,7 +15,8 @@ import { allowanceWords, burnedLines, deliveryWords, goesOutWords, LETTER_MODES,
  * by one character if chosen. Those waiting for a storyteller's approval, each approved or
  * refused with a reason its sender reads; those waiting to be delivered, and when they go,
  * each held, released, stopped or sent now, a line each with when it goes (#1483), with
- * Deliver now for them all; those delivered;
+ * Deliver now for them all; hidden ones (#1494) among them, with their trigger and how they're
+ * hidden, each delivered by hand, its trigger changed, or ended; those delivered;
  * and those refused, stopped or returned. And extra letters for a character this period.
  * The settings are under Settings › Between characters.
  */
@@ -68,7 +70,7 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
             {data.next_delivery.words}
             {data.next_delivery.at ? ` Next: ${dates.dateTime(data.next_delivery.at)}.` : ""}
           </span>
-          {data.queued.some((l) => !l.held) && (
+          {data.queued.some((l) => !l.held && l.goes_out !== "hidden") && (
             <Button type="button" variant="secondary" disabled={deliver.isPending} onClick={() => deliver.mutate(undefined)}>
               Deliver now
             </Button>
@@ -81,8 +83,8 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
         <Letters label="Delivered" letters={data.delivered} empty="None delivered yet." />
       </Card>
       {data.ended.length > 0 && (
-        <Card title="Refused, stopped or returned">
-          <Letters label="Refused, stopped or returned" letters={data.ended} empty="" />
+        <Card title="Refused, stopped, ended or returned">
+          <Letters label="Refused, stopped, ended or returned" letters={data.ended} empty="" />
         </Card>
       )}
       {s.allowance !== "none" && <ExtraLetters troupeId={troupeId} data={data} />}
@@ -123,6 +125,8 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
   const dates = useDates();
   const [note, setNote] = useState("");
   const [noting, setNoting] = useState<StaffAction | null>(null);
+  const [changing, setChanging] = useState(false);
+  const hidden = !!l.hidden;
   const act = useAction(({ action, withNote }: { action: StaffAction; withNote: boolean }) => staffAct(l.id, action, withNote ? note : ""));
   const run = (action: StaffAction, withNote = false) =>
     act.mutate(
@@ -164,17 +168,25 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
                 </Button>
               </>
             )}
-            {l.state === "queued" && (l.held ? button("release", "Release") : button("deliver", "Send now"))}
+            {l.state === "queued" && (l.held ? button("release", "Release") : button("deliver", hidden ? "Deliver now" : "Send now"))}
             <ActionMenu label={`More for ${named}`} trigger="More" variant="ghost" menuClassName="w-48" disabled={act.isPending}>
               {l.held ? l.state === "waiting" && <MenuItem onSelect={() => run("release")}>Release</MenuItem> : <MenuItem onSelect={() => setNoting("hold")}>Hold…</MenuItem>}
+              {hidden && <MenuItem onSelect={() => setChanging(true)}>Change when it goes…</MenuItem>}
               <MenuItem danger onSelect={() => setNoting("stop")}>
                 Stop…
               </MenuItem>
+              {hidden && (
+                <MenuItem danger onSelect={() => setNoting("end")}>
+                  End it…
+                </MenuItem>
+              )}
             </ActionMenu>
           </div>
         </div>
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
+      <HiddenLines letter={l} />
+      {changing && <ChangeHidden letter={l} onDone={() => setChanging(false)} />}
       {noting && (
         <form
           aria-label={`A note to ${l.sender_name}`}
@@ -184,12 +196,15 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
             run(noting, true);
           }}
         >
-          <Field label="A note to its sender" hint={noting === "stop" ? "It comes back to them with this, and doesn't count." : "Read by its sender."}>
+          <Field
+            label="A note to its sender"
+            hint={noting === "stop" ? "It comes back to them with this, and doesn't count." : noting === "end" ? "It's never delivered, and still counts: found and destroyed, say." : "Read by its sender."}
+          >
             <Textarea value={note} rows={2} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="secondary" disabled={act.isPending}>
-              {noting === "refuse" ? "Refuse it" : noting === "hold" ? "Hold it" : "Stop it"}
+              {noting === "refuse" ? "Refuse it" : noting === "hold" ? "Hold it" : noting === "end" ? "End it" : "Stop it"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setNoting(null)}>
               Cancel
@@ -230,7 +245,7 @@ function DoneRow({ letter: l }: { letter: LetterSummaryOut }) {
           {l.on_behalf ? ` (by ${l.written_by ?? "staff"}, on their behalf)` : ""}
         </span>
         {at && <span className="text-xs text-mist">{dates.dateTime(at)}</span>}
-        <Badge tone={l.state === "stopped" || l.state === "refused" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>
+        <Badge tone={l.state === "stopped" || l.state === "refused" || l.state === "ended" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
       {returned && <p className="text-xs text-mist">{returned}</p>}

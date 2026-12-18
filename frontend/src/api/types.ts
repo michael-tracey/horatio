@@ -479,6 +479,7 @@ export type AgencyOut = Schemas["AgencyOut"];
 export type ChannelsOut = Schemas["ChannelsOut"];
 export type PostGlance = Schemas["Glance"];
 export type ResponseEffectsOut = Schemas["ResponseEffectsOut"];
+export type EffectIn = Schemas["EffectIn"];
 export type BackgroundNowOut = Schemas["BackgroundNowOut"];
 export type LowerIn = Schemas["LowerIn"];
 export type LowerChoiceOut = Schemas["LowerChoiceOut"];

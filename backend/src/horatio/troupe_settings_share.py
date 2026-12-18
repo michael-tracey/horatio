@@ -621,6 +621,7 @@ def letters_words(value: Any) -> str:
         f"{letters.MODE_WORDS[found.mode].capitalize()}; {letters.allowance_words(found)};"
         f" delivered {letters.delivery_words(found)}; at most {found.most_recipients}"
         f" recipients; in-world touches: {letters.touches_words(found)}"
+        f"; awarded from a downtime: {letters.awards_words(found)}"
     )
 
 
@@ -1115,6 +1116,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "conversation_exports": "its staff's downloads of its closed conversations",
     "letters": "letters between its characters, their own words",
     "letter_grants": "extra letters given are play",
+    "letter_awards": "letter awards from downtimes are play",
     "calendar_feeds": "people's own calendar links",
     "character_conditions": PLAY,
     "character_titles": PLAY,

@@ -15,6 +15,7 @@ import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { useCharacterLetters } from "./CharacterLetters";
+import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
 import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
@@ -34,6 +35,9 @@ import { WriteLetter } from "./WriteLetter";
  *
  * Where the troupe lets characters destroy letters (#1498), one it came to can burn it: gone for
  * that character, kept for staff, who see it marked burned.
+ *
+ * A hidden letter (#1494) says, to its sender's side and staff alone, when it goes and how it's
+ * hidden. Staff deliver it, change when it goes, or end it.
  */
 export function LetterPage() {
   const { letterId = "" } = useParams();
@@ -81,7 +85,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
   const back = l.sender_id && !l.reply_as.length ? `/characters/${l.sender_id}/letters` : l.reply_as[0] ? `/characters/${l.reply_as[0].id}/letters` : `/troupes/${l.troupe_id}`;
   const returned = returnedLine(l);
   const burned = burnedLines(l, dates.dateTime);
-  const staffActs = l.can_decide || l.can_hold || l.can_release || l.can_stop || l.can_deliver || l.can_break_seal || l.can_waylay;
+  const staffActs = l.can_decide || l.can_hold || l.can_release || l.can_stop || l.can_deliver || l.can_break_seal || l.can_waylay || l.can_end;
   const title = l.unreadable ? `A letter in ${l.language}` : l.subject || "(No subject)";
   return (
     <div className="flex flex-col gap-4">
@@ -160,7 +164,9 @@ function Letter({ letter: l }: { letter: LetterOut }) {
               <Badge tone={l.state === "delivered" ? "gold" : l.state === "queued" || l.state === "waiting" ? "mist" : "blood"}>{stateLabel(l)}</Badge>
             </div>
             {l.state === "waiting" && !l.held && <p>The troupe's storytellers approve it before it goes out.</p>}
-            {l.state === "queued" && !l.held && <p>It goes out as the troupe delivers letters.</p>}
+            {l.state === "queued" && !l.held && !l.hidden && <p>It goes out as the troupe delivers letters.</p>}
+            {(l.state === "queued" || l.state === "waiting") && <HiddenLines letter={l} />}
+            {l.state === "ended" && <p>The storytellers ended it before it was delivered: it never will be, and still counts.</p>}
             {l.state === "refused" && <p>The storytellers refused it, so it doesn't count.</p>}
             {l.state === "stopped" && <p>The storytellers stopped it before it was delivered: it came back to its sender, and doesn't count.</p>}
             {l.waylaid_message && <p>{l.waylaid_message}</p>}
@@ -235,12 +241,13 @@ function StaffActions({ letter: l }: { letter: LetterOut }) {
   const [note, setNote] = useState("");
   const act = useAction(({ action, withNote }: { action: StaffAction; withNote?: boolean }) => staffAct(l.id, action, withNote ? note : ""));
   const run = (action: StaffAction, withNote = false) => act.mutate({ action, withNote }, { onSuccess: () => setNote("") });
-  const noted = l.can_decide || l.can_hold || l.can_stop;
+  const [changing, setChanging] = useState(false);
+  const noted = l.can_decide || l.can_hold || l.can_stop || l.can_end;
   return (
     <Card title="For the storytellers">
       <div className="flex flex-col gap-3 text-sm">
         {noted && (
-          <Field label="A note to its sender" hint="Read by its sender, with a refusal, a hold or a stop.">
+          <Field label="A note to its sender" hint={`Read by its sender, with a refusal, a hold${l.can_end ? ", a stop or an end" : " or a stop"}.`}>
             <Textarea value={note} rows={2} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
           </Field>
         )}
@@ -275,8 +282,19 @@ function StaffActions({ letter: l }: { letter: LetterOut }) {
               Stop it
             </Button>
           )}
+          {l.can_change_hidden && !changing && (
+            <Button type="button" variant="ghost" onClick={() => setChanging(true)}>
+              Change when it goes
+            </Button>
+          )}
+          {l.can_end && (
+            <Button type="button" variant="ghost" disabled={act.isPending} onClick={() => run("end", true)}>
+              End it
+            </Button>
+          )}
         </div>
         <ErrorText error={act.error} />
+        {changing && <ChangeHidden letter={l} onDone={() => setChanging(false)} />}
         {(l.can_break_seal || l.can_waylay) && <StoryActions letter={l} />}
       </div>
     </Card>

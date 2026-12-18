@@ -27,14 +27,25 @@ class Letter(Record):
     unsigned, `sealed` (with a description), and sent by one of its Retainers
     (`courier_id`). Before delivery staff can, as story, break its seal, or waylay its
     courier: the letter `lost` (never delivered, and not given back) or late (held
-    until `late_until`, or the next batch)."""
+    until `late_until`, or the next batch).
+
+    #1494: hidden away by its sender with a letter award (horatio.letter_awards), to
+    be delivered on a date (`hidden_until`) or when staff say (`hidden_trigger`), with
+    how it is hidden (`hidden_how`). Until then nothing of it reaches its recipients;
+    staff can deliver it, change its trigger, or end it (`ended`: found and destroyed,
+    say)."""
 
     __tablename__ = "letters"
     __table_args__ = (
         CheckConstraint(
             "state in ('draft', 'waiting', 'refused', 'queued', 'delivered', 'stopped',"
-            " 'returned', 'lost')",
+            " 'returned', 'lost', 'ended')",
             name="state",
+        ),
+        CheckConstraint(
+            "hidden_trigger is null or hidden_trigger = 'staff'"
+            " or (hidden_trigger = 'date' and hidden_until is not null)",
+            name="hidden",
         ),
         CheckConstraint("signature in ('character', 'alias', 'unsigned')", name="signature"),
         CheckConstraint("waylaid is null or waylaid in ('lost', 'late')", name="waylaid"),
@@ -103,6 +114,11 @@ class Letter(Record):
     waylaid_message: Mapped[str | None]
     # Late: not delivered before this time.
     late_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #1494. Hidden: delivered on `hidden_until` ("date") or when staff say ("staff");
+    # and how it is hidden (where, who holds it), for its sender's side and staff.
+    hidden_trigger: Mapped[str | None]
+    hidden_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_how: Mapped[str | None]
 
 
 class LetterRecipient(Record):
@@ -162,3 +178,27 @@ class LetterGrant(Record):
     count: Mapped[int]
     reason: Mapped[str]
     granted_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class LetterAward(Record):
+    """A power over letters a storyteller awarded a character from its downtime
+    (#1494, horatio.letter_awards), as a downtime effect. `kind` says which: "hide", to
+    hide a letter away. Good for one letter, until the troupe's next cycle opens;
+    `letter_id` is the letter it went on, once sent."""
+
+    __tablename__ = "letter_awards"
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str]
+    # The response staff awarded it from; undoing it there removes it.
+    response_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("responses.id", ondelete="CASCADE"), index=True
+    )
+    awarded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    awarded_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    letter_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("letters.id", ondelete="SET NULL"), index=True
+    )

@@ -6,8 +6,10 @@ import type { ConversationChoiceOut, LetterOut, LetterTroupeOut } from "../../ap
 import { CharacterPicker } from "../../components/CharacterPicker";
 import { useToast } from "../../components/Toast";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
+import { useDates } from "../../dates";
 import { useAction, useLeaveWarning } from "../../hooks";
 import { listed } from "../conversations/conversations";
+import { awardsBody, awardsMissing, awardsOf, LetterAwards, type Awards } from "./LetterAwards";
 import { LetterTouches, touchesBody, touchesOf, type Touches } from "./LetterTouches";
 import { SendAnimation, type Outgoing } from "./SendAnimation";
 import { endingFor, sendingFor, type Sending } from "./sending";
@@ -24,7 +26,8 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * comes back here (`draft`); a reply starts with its recipient, subject and the letter it
  * answers quoted (`start`, `replyTo`). The allowance left shows above Send. A reply to a letter
  * under an alias goes to the alias (`aliasTo`), whose writer the server adds and never names; the
- * troupe's in-world touches (#1474) are chosen in `LetterTouches`.
+ * troupe's in-world touches (#1474) are chosen in `LetterTouches`, and what the character's letter
+ * awards do (#1494: hide it away) in `LetterAwards`.
  *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
  * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
@@ -59,7 +62,9 @@ export function WriteLetter({
     subject: draft?.subject ?? start?.subject ?? "",
     body: draft?.body ?? start?.body ?? "",
   });
+  const dates = useDates();
   const [touches, setTouches] = useState<Touches>(() => touchesOf(draft));
+  const [awards, setAwards] = useState<Awards>(() => awardsOf(draft, dates));
   // Those it goes to by an alias: a reply to a letter under one.
   const fixedTo = draft ? draft.recipients.filter((r) => !r.character_id).map((r) => r.name) : aliasTo ? [aliasTo] : [];
   const [touched, setTouched] = useState(false);
@@ -78,7 +83,7 @@ export function WriteLetter({
       ),
     enabled: !!fields.troupeId,
   });
-  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send, ...touchesBody(touches) });
+  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates) });
   const save = useAction((send: boolean) =>
     draft
       ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
@@ -106,7 +111,17 @@ export function WriteLetter({
   const toNames = [...fixedTo, ...fields.to.map((c) => c.name)];
   const out = troupe.left === 0 && !troupe.on_behalf;
   const finish = (letter: LetterOut, sent: boolean) => {
-    toast({ message: !sent ? "Saved as a draft." : letter.state === "waiting" ? "Sent: the storytellers approve it first." : letter.state === "delivered" ? "Sent and delivered." : "Sent: it goes out as the troupe delivers letters." });
+    toast({
+      message: !sent
+        ? "Saved as a draft."
+        : letter.state === "waiting"
+          ? "Sent: the storytellers approve it first."
+          : letter.state === "delivered"
+            ? "Sent and delivered."
+            : letter.hidden
+              ? "Hidden: it waits until its time comes."
+              : "Sent: it goes out as the troupe delivers letters.",
+    });
     onDone?.();
     setGoTo(sent || !draft ? `/letters/${letter.id}` : `/characters/${characterId}/letters`);
   };
@@ -209,10 +224,19 @@ export function WriteLetter({
           setTouches((t) => ({ ...t, ...change }));
         }}
       />
+      <LetterAwards
+        troupe={troupe}
+        characterName={characterName}
+        value={awards}
+        onChange={(change) => {
+          setTouched(true);
+          setAwards((a) => ({ ...a, ...change }));
+        }}
+      />
       {troupe.allowance && <p className={out ? "text-blood-bright" : "text-mist"}>{troupe.allowance}.</p>}
       <ErrorText error={save.error ?? discard.error} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || save.isPending || !!going}>
+        <Button type="submit" disabled={!toNames.length || !fields.subject.trim() || !fields.body.trim() || out || !!awardsMissing(awards) || save.isPending || !!going}>
           {toNames.length ? `Send to ${listed(toNames)}` : "Send"}
         </Button>
         <Button type="button" variant="secondary" disabled={save.isPending} onClick={() => save.mutate(false, { onSuccess: (letter) => done(letter, false) })}>

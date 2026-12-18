@@ -4094,6 +4094,112 @@ test("a character burns a letter it received: gone from its letters, and staff s
   await expect(l.getByText(/^Osric Pell burned it on /)).toBeVisible();
 });
 
+test("a hidden letter: staff award it from a downtime, the player hides one, and staff deliver it when they say (#1494)", async ({ browser }) => {
+  const custodian = await person(browser, "hidden-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "hidden-lead");
+  const foxP = await person(browser, "hidden-fox");
+  const ashP = await person(browser, "hidden-ashdown");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Lantern Vault ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const fox = await member(foxP.page, "Wilhelmina Fox");
+  const corin = await member(ashP.page, "Corin Ashdown");
+
+  // The lead turns letters on, and hidden letters, which say what they do in their (i).
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  await settings.getByRole("button", { name: "About hidden letters" }).click();
+  await expect(settings.getByText(/award a character “May hide a letter” from its downtime response/)).toBeVisible();
+  await settings.getByRole("checkbox", { name: "Hidden letters" }).check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Wilhelmina asks for it in her downtime.
+  const cycle = await send(l, "POST", `/api/troupes/${troupeId}/cycles`, {
+    name: "Lantern month",
+    closes_at: new Date(Date.now() + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(Date.now() + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+  const p = foxP.page;
+  await p.goto(`/characters/${fox}/downtime`);
+  const actions = p.locator("section").filter({ has: p.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Narrative/ }).click();
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Leave a letter for Corin with the sexton, in case I vanish");
+  await p.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // The lead awards it from the response.
+  await l.goto(`/troupes/${troupeId}/downtimes/${cycle.id}/responses`);
+  await l.getByRole("button", { name: "Effects on allowances and backgrounds…" }).click();
+  const effects = l.getByRole("region", { name: "Effects of Wilhelmina Fox's action" });
+  await effects.getByLabel("Effect").selectOption("letter_award:hide");
+  await effects.getByRole("button", { name: "Apply" }).click();
+  await expect(effects.getByRole("button", { name: "Take back May hide a letter: Wilhelmina Fox, until the next cycle opens" })).toBeVisible();
+
+  // She hides a letter, to go when the storytellers say, saying how it's hidden.
+  await p.goto(`/characters/${fox}/letters/write`);
+  const form = p.getByRole("form", { name: "Write a letter" });
+  await form.getByRole("combobox", { name: "To" }).fill("Corin");
+  await p.getByRole("option", { name: /Corin Ashdown/ }).click();
+  await form.getByLabel("Subject").fill("If I am gone");
+  await form.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await p.keyboard.type("The key to the crypt is under the third pew.");
+  await form.getByRole("checkbox", { name: "Hide this letter" }).check();
+  await form.getByRole("radio", { name: "When the storytellers say" }).check();
+  await expect(form.getByRole("button", { name: "Send to Corin Ashdown" })).toBeDisabled();
+  await form.getByLabel("How it's hidden").fill("Sealed in the sexton's strongbox at St Jude's.");
+  await form.getByRole("button", { name: "Send to Corin Ashdown" }).click();
+  // Hidden, it drops into the post sack, whatever the troupe's delivery: skipped.
+  await expect(p.getByRole("dialog", { name: "Sending the letter" })).toHaveAttribute("data-ending", "sack");
+  await p.keyboard.press("Escape");
+  await expect(p.getByRole("heading", { name: "If I am gone" })).toBeVisible();
+  await expect(p.getByText("Hidden: delivered when the storytellers say.")).toBeVisible();
+
+  // Letters go out at once here, but Corin has nothing.
+  const a = ashP.page;
+  await a.goto(`/characters/${corin}/letters`);
+  await expect(a.getByText("No letters have come for Corin Ashdown yet.")).toBeVisible();
+
+  // The lead finds it in the queue, with its trigger and how it's hidden, and delivers it.
+  await l.goto(`/troupes/${troupeId}/letters`);
+  const queue = l.getByRole("list", { name: "Waiting to be delivered" });
+  const hidden = queue.getByRole("listitem", { name: "Wilhelmina Fox's letter “If I am gone”" });
+  await expect(hidden).toContainText("hidden: goes out when staff deliver it");
+  await expect(hidden).toContainText("How it's hidden: Sealed in the sexton's strongbox at St Jude's.");
+  // Deliver now for every letter leaves it be.
+  await expect(l.getByRole("button", { name: "Deliver now" })).toHaveCount(1);
+  await hidden.getByRole("button", { name: "Deliver now" }).click();
+  await expect(l.getByRole("list", { name: "Delivered" }).getByText("If I am gone")).toBeVisible();
+
+  // Now Corin reads it, and nothing says how it was hidden.
+  await a.goto(`/characters/${corin}/letters`);
+  await a.getByRole("list", { name: "Received" }).getByRole("link", { name: "If I am gone" }).click();
+  await a.keyboard.press("Escape");
+  await expect(a.getByText("The key to the crypt is under the third pew.")).toBeVisible();
+  await expect(a.getByText(/strongbox/)).toHaveCount(0);
+});
+
 test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {
   const custodian = await person(browser, "signet-custodian");
   makeCustodian(custodian.email);

@@ -1,7 +1,8 @@
 """Letters between characters (#1473, horatio.letters): a character's letters and
 writing one, from its page and the Play View; a letter's own page; and the staff's
 side under Game night › Letters: those waiting for approval, waiting to go out and
-delivered, holding, stopping, delivering and extra letters. And the troupe's settings
+delivered, holding, stopping, delivering and extra letters, and hidden letters (#1494).
+And the troupe's settings
 Between characters (horatio.between_characters): conversations, letters and the
 players stopped from both."""
 
@@ -14,7 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import between_characters, conversations, letters, locations, signets
+from horatio import between_characters, conversations, letter_awards, letters, locations, signets
 from horatio.api.conversations import (
     ConversationChoiceOut,
     ConversationPlayerOut,
@@ -27,13 +28,17 @@ from horatio.api.conversations import (
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.conversation_storage import NOT_SET_UP, storage
+from horatio.letter_awards import AwardKind
 from horatio.models import Character, Letter, LetterRecipient, Troupe, User
 from horatio.permissions import playable_character
 
 router = APIRouter(tags=["letters"])
 
-State = Literal["draft", "waiting", "refused", "queued", "delivered", "stopped", "returned", "lost"]
+State = Literal[
+    "draft", "waiting", "refused", "queued", "delivered", "stopped", "returned", "lost", "ended"
+]
 Signature = Literal["character", "alias", "unsigned"]
+Trigger = Literal["date", "staff"]
 
 
 class LetterSettingsOut(letters.LetterSettings):
@@ -87,6 +92,11 @@ class LetterSummaryOut(BaseModel):
     courier_name: str | None
     # Its courier waylaid: "lost" or "late", for its sender's side and staff.
     waylaid: Literal["lost", "late"] | None
+    # #1494. Hidden away, for its sender's side and staff alone: delivered on
+    # `hidden_until` ("date") or when staff say ("staff"), and how it is hidden.
+    hidden: Trigger | None
+    hidden_until: datetime | None
+    hidden_how: str | None
 
 
 class LetterReplyToOut(BaseModel):
@@ -125,6 +135,9 @@ class LetterOut(LetterSummaryOut):
     can_deliver: bool
     can_break_seal: bool
     can_waylay: bool
+    # A hidden letter not yet delivered (#1494): change when it goes, or end it.
+    can_change_hidden: bool
+    can_end: bool
 
 
 class LetterTroupeOut(BaseModel):
@@ -150,6 +163,9 @@ class LetterTroupeOut(BaseModel):
     aliases: list[str] | None
     seals: bool
     couriers: list[str] | None
+    # #1494: the letter awards the character holds now, good until the troupe's next
+    # cycle opens, for those who write as it: "hide", to hide a letter away.
+    awards: list[AwardKind]
 
 
 class CharacterLettersOut(BaseModel):
@@ -180,6 +196,16 @@ class LetterIn(BaseModel):
     seal_description: str = Field(default="", max_length=letters.SEAL_LIMIT + 100)
     # One of the character's Retainers, by name.
     courier: str | None = Field(default=None, max_length=200)
+    # #1494, with the award: hidden away, delivered on `hidden_until` ("date") or when
+    # staff say ("staff"), and how it is hidden.
+    hidden: Trigger | None = None
+    hidden_until: datetime | None = None
+    hidden_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
+
+    def hiding(self) -> letters.Hiding | None:
+        if self.hidden is None:
+            return None
+        return letters.Hiding(trigger=self.hidden, until=self.hidden_until, how=self.hidden_how)
 
     def touches(self) -> letters.Touches:
         return letters.Touches(
@@ -221,6 +247,13 @@ class LetterWaylayIn(BaseModel):
     message: str = Field(default="", max_length=letters.NOTE_LIMIT)
 
 
+class LetterHiddenIn(BaseModel):
+    """When a hidden letter goes out: on `until` ("date"), or when staff say."""
+
+    trigger: Trigger
+    until: datetime | None = None
+
+
 class LetterGrantIn(BaseModel):
     character_id: uuid.UUID
     count: int = Field(ge=1, le=20)
@@ -257,7 +290,8 @@ class StaffLetterOut(LetterSummaryOut):
     # storyteller delivers it ("by_hand"), held, late (its courier waylaid), or once
     # approved. `goes_out_at` is that time, where there is one: for "batch" and "late"
     # with none, the next cycle's batch.
-    goes_out: Literal["at", "batch", "by_hand", "held", "late", "approval"]
+    # Hidden (#1494): till its date, or with none, till staff deliver it.
+    goes_out: Literal["at", "batch", "by_hand", "held", "late", "approval", "hidden"]
     goes_out_at: datetime | None
     # When it was sent, to wait for delivery or approval.
     queued_at: datetime | None
@@ -377,6 +411,9 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "seal_description": letter.seal_description if letter.sealed else None,
         "courier_name": letter.courier_name,
         "waylaid": letter.waylaid if sender_side or staff else None,
+        "hidden": letter.hidden_trigger if sender_side or staff else None,
+        "hidden_until": letter.hidden_until if sender_side or staff else None,
+        "hidden_how": letter.hidden_how if sender_side or staff else None,
     }
 
 
@@ -438,6 +475,8 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "can_deliver": staff and letter.state == letters.QUEUED and letter.held_at is None,
             "can_break_seal": staff and unsent and letter.sealed and letter.seal_broken_at is None,
             "can_waylay": staff and letter.state == letters.QUEUED and bool(letter.courier_name),
+            "can_change_hidden": staff and unsent and letter.hidden_trigger is not None,
+            "can_end": staff and unsent and letter.hidden_trigger is not None,
         }
     )
 
@@ -473,6 +512,7 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
         couriers=[c.name for c in letters.couriers_of(db, character)]
         if writes and found.couriers
         else None,
+        awards=letter_awards.kinds_held(db, troupe, character) if writes else [],
     )
 
 
@@ -586,6 +626,7 @@ def write_letter(
         reply_to=reply_to,
         send_now=body.send,
         touches=body.touches(),
+        hiding=body.hiding(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -610,7 +651,14 @@ def edit_letter(
     """Change a draft."""
     letter = seen_letter(db, user, letter_id, lock=True)
     letters.edit(
-        db, user, letter, characters_by_id(db, body.to), body.subject, body.body, body.touches()
+        db,
+        user,
+        letter,
+        characters_by_id(db, body.to),
+        body.subject,
+        body.body,
+        body.touches(),
+        body.hiding(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -743,6 +791,29 @@ def waylay_letter(
     return letter_out(db, user, letter)
 
 
+@router.put("/letters/{letter_id}/hidden")
+def change_hidden_letter(
+    letter_id: uuid.UUID, body: LetterHiddenIn, db: DbSession, user: CurrentUser
+) -> LetterOut:
+    """Change when a hidden letter goes out: on a date, or when staff say (#1494)."""
+    letter = staff_letter(db, user, letter_id)
+    letters.change_hidden(db, user, letter, body.trigger, body.until)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
+@router.post("/letters/{letter_id}/end")
+def end_hidden_letter(
+    letter_id: uuid.UUID, body: LetterNote, db: DbSession, user: CurrentUser
+) -> LetterOut:
+    """End a hidden letter before delivery, as story (found and destroyed, say): never
+    delivered, with a note its sender reads (#1494)."""
+    letter = staff_letter(db, user, letter_id)
+    letters.end_hidden(db, user, letter, body.note)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
 # --- the staff's side ------------------------------------------------------------------------
 
 
@@ -848,7 +919,15 @@ def staff_letters(
         waiting=unsent(letters.WAITING),
         queued=unsent(letters.QUEUED),
         delivered=out((letters.DELIVERED,)),
-        ended=out((letters.REFUSED, letters.STOPPED, letters.RETURNED, letters.LOST)),
+        ended=out(
+            (
+                letters.REFUSED,
+                letters.STOPPED,
+                letters.RETURNED,
+                letters.LOST,
+                letters.ENDED_BY_STAFF,
+            )
+        ),
         next_delivery=NextDeliveryOut(at=next_one.at, words=next_one.words),
         characters=[
             LetterCharacterOut(
