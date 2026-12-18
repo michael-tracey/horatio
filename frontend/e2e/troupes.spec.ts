@@ -3885,7 +3885,7 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
 });
 
-test("letters' in-world touches: one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474)", async ({ browser }) => {
+test("letters' in-world touches, each with an (i): one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474, #1493)", async ({ browser }) => {
   const custodian = await person(browser, "touch-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "touch-lead");
@@ -3933,6 +3933,19 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("radio", { name: "By hand" }).check();
   for (const touch of ["Written in a language", "Under an alias, or unsigned", "Sealed", "Sent by courier"]) await settings.getByRole("checkbox", { name: touch }).check();
+  // Each option has an (i) saying what turning it on does (#1493): it opens on the screen, phone or desktop, and leaves the tick as it was.
+  const about = settings.getByRole("button", { name: "About sealed" });
+  await about.click();
+  const words = l.getByText("On, the writer can seal a letter and describe the seal");
+  await expect(words).toBeVisible();
+  const box = (await words.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(l.viewportSize()!.width);
+  await words.click();
+  await expect(settings.getByRole("checkbox", { name: "Sealed" })).toBeChecked();
+  await l.keyboard.press("Escape");
+  await expect(words).toHaveCount(0);
+  await expect(about).toBeFocused();
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings.getByText("Not saved yet")).toHaveCount(0);
 
@@ -4198,6 +4211,113 @@ test("a hidden letter: staff award it from a downtime, the player hides one, and
   await a.keyboard.press("Escape");
   await expect(a.getByText("The key to the crypt is under the third pew.")).toBeVisible();
   await expect(a.getByText(/strongbox/)).toHaveCount(0);
+});
+
+test("secret writing: staff offer it from a downtime, the player writes it giving the key, and once staff confirm the key the recipient reads both parts (#1496)", async ({ browser }) => {
+  const custodian = await person(browser, "cipher-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "cipher-lead");
+  const writerP = await person(browser, "cipher-writer");
+  const readerP = await person(browser, "cipher-reader");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Lemon Ink ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const wilhelmina = await member(writerP.page, "Wilhelmina Sorrel");
+  const jago = await member(readerP.page, "Jago Merrow");
+
+  // The lead turns letters on, with secret writing to award from a downtime.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  await settings.getByRole("checkbox", { name: "Secret writing" }).check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Wilhelmina asks for it in her downtime, and the lead awards it from the response.
+  const now = Date.now();
+  const cycle = await send(l, "POST", `/api/troupes/${troupeId}/cycles`, {
+    name: "Ink month",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+  const w = writerP.page;
+  await w.goto(`/characters/${wilhelmina}/downtime`);
+  const actions = w.locator("section").filter({ has: w.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Narrative/ }).click();
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Learn the Prince's cipher from an old courier");
+  await w.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(w.getByText("Submitted", { exact: true })).toBeVisible();
+  await l.goto(`/troupes/${troupeId}/downtimes/${cycle.id}/responses`);
+  await l.getByRole("button", { name: "Effects on allowances and backgrounds…" }).click();
+  const effects = l.getByRole("region", { name: "Effects of Wilhelmina Sorrel's action" });
+  await effects.getByLabel("Effect").selectOption("letter_award:secret");
+  await effects.getByRole("button", { name: "Apply" }).click();
+  await expect(effects.getByRole("button", { name: "Take back May use secret writing: Wilhelmina Sorrel, until the next cycle opens" })).toBeVisible();
+
+  // She writes to Jago, with secret writing beneath, and gives him the key.
+  await w.goto(`/characters/${wilhelmina}/letters/write`);
+  const form = w.getByRole("form", { name: "Write a letter" });
+  await form.getByRole("combobox", { name: "To" }).fill("Jago");
+  await w.getByRole("option", { name: /Jago Merrow/ }).click();
+  await form.getByLabel("Subject").fill("The weather in Lisbon");
+  await form.getByRole("textbox", { name: "The letter", exact: true }).click();
+  await w.keyboard.type("The rains have come early this year.");
+  await form.getByRole("checkbox", { name: "Secret writing" }).check();
+  await form.getByLabel("The secret writing").fill("The Prince sails on the ninth.");
+  await form.getByLabel("The method").fill("Lemon juice between the lines.");
+  await form.getByRole("group", { name: "Given the key" }).getByRole("checkbox", { name: "Jago Merrow" }).check();
+  await form.getByRole("button", { name: "Send to Jago Merrow" }).click();
+  await expect(w.getByRole("dialog", { name: "Sending the letter" })).toBeVisible();
+  await w.keyboard.press("Escape");
+  await expect(w.getByRole("heading", { name: "The weather in Lisbon" })).toBeVisible();
+  const letterUrl = new URL(w.url()).pathname;
+  const mine = w.getByRole("region", { name: "Secret writing" });
+  await expect(mine.getByText("The Prince sails on the ninth.")).toBeVisible();
+  await expect(mine.getByText("Given the key: Jago Merrow.")).toBeVisible();
+
+  // Jago reads the plain letter alone: staff haven't confirmed his key.
+  const r = readerP.page;
+  await r.goto(letterUrl);
+  await r.getByRole("dialog", { name: "Opening the letter" }).waitFor();
+  await r.keyboard.press("Escape");
+  await expect(r.getByText("The rains have come early this year.")).toBeVisible();
+  await expect(r.getByRole("region", { name: "Secret writing" })).toHaveCount(0);
+  await expect(r.getByText("The Prince sails")).toHaveCount(0);
+
+  // The lead reads both parts and the method, and confirms Jago's key.
+  await l.goto(letterUrl);
+  await expect(l.getByText("How it's hidden: Lemon juice between the lines.")).toBeVisible();
+  const readers = l.getByRole("list", { name: "Who reads the secret writing" });
+  const his = readers.getByRole("listitem", { name: "Jago Merrow" });
+  await expect(his).toContainText("given the key by the writer: not yet confirmed");
+  await his.getByRole("button", { name: "Confirm the key" }).click();
+  await expect(his).toContainText("reads it, holding the key");
+
+  // Now Jago reads both parts, set apart, but not how it was hidden.
+  await r.reload();
+  await expect(r.getByText("The rains have come early this year.")).toBeVisible();
+  const theirs = r.getByRole("region", { name: "Secret writing" });
+  await expect(theirs.getByText("The Prince sails on the ninth.")).toBeVisible();
+  await expect(r.getByText("Lemon juice")).toHaveCount(0);
 });
 
 test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {

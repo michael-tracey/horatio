@@ -4,6 +4,7 @@ import { DateInput } from "../../components/DateInput";
 import { RadioList } from "../../components/RadioList";
 import { Field, Select, Textarea } from "../../components/ui";
 import type { Dates } from "../../dates";
+import { NO_SECRET, secretBody, secretMissing, secretOf, SecretWritingField, type Secret } from "./SecretWriting";
 
 /**
  * What a letter does with the letter awards its character holds (#1494), as the form keeps them.
@@ -16,28 +17,32 @@ export type Awards = {
   until: string;
   /** How it's hidden: where it is, who holds it. */
   how: string;
+  /** Secret writing (#1496). */
+  secret: Secret;
   /** #1495: forged as another character of the troupe (`forgedAs`, its id), and how. */
   forged: boolean;
   forgedAs: string;
   forgedHow: string;
 };
 
-export const NO_AWARDS: Awards = { hidden: false, trigger: "staff", until: "", how: "", forged: false, forgedAs: "", forgedHow: "" };
+export const NO_AWARDS: Awards = { hidden: false, trigger: "staff", until: "", how: "", secret: NO_SECRET, forged: false, forgedAs: "", forgedHow: "" };
 
 /** A draft's awards, to finish it. */
 export function awardsOf(draft: LetterOut | undefined, dates: Pick<Dates, "toInput">): Awards {
-  if (!draft) return NO_AWARDS;
+  const secret = secretOf(draft);
+  if (!draft) return { ...NO_AWARDS, secret };
   const hiding = draft.hidden ? { hidden: true, trigger: draft.hidden, until: draft.hidden_until ? dates.toInput(draft.hidden_until) : "", how: draft.hidden_how ?? "" } : {};
   const forging = draft.forged_as_id ? { forged: true, forgedAs: draft.forged_as_id, forgedHow: draft.forged_how ?? "" } : {};
-  return { ...NO_AWARDS, ...hiding, ...forging };
+  return { ...NO_AWARDS, ...hiding, ...forging, secret };
 }
 
-/** The awards as the API takes them. */
-export function awardsBody(a: Awards, dates: Pick<Dates, "fromInput">) {
+/** The awards as the API takes them; `to` is whom the letter is to, by id. */
+export function awardsBody(a: Awards, dates: Pick<Dates, "fromInput">, to: string[] = []) {
   return {
     hidden: a.hidden ? a.trigger : null,
     hidden_until: a.hidden && a.trigger === "date" && a.until ? dates.fromInput(a.until).toISOString() : null,
     hidden_how: a.hidden ? a.how : "",
+    ...secretBody(a.secret, to),
     forged_as: a.forged && a.forgedAs ? a.forgedAs : null,
     forged_how: a.forged ? a.forgedHow : "",
   };
@@ -50,18 +55,19 @@ export function awardsMissing(a: Awards, signature = "character"): string | null
   if (a.forged && !a.forgedAs) return "Choose who it's from.";
   if (a.forged && !a.forgedHow.trim()) return "Say how it's forged.";
   if (a.forged && signature !== "character") return "A forged letter is signed as the character it's from: not under an alias, nor unsigned.";
-  return null;
+  return secretMissing(a.secret);
 }
 
 /** Whether the writer has any award to use on this letter, or one in use already on a draft. */
 export function offersAwards(troupe: LetterTroupeOut, value: Awards): boolean {
-  return troupe.awards.length > 0 || value.hidden || value.forged;
+  return troupe.awards.length > 0 || value.hidden || value.secret.on || value.forged;
 }
 
 /**
  * The letter awards the character holds, for the letter being written (#1494): "Hide this
  * letter", to be delivered on a date or when the storytellers say, saying how it's hidden. Nobody
- * but the writer and the troupe's staff learns of it.
+ * but the writer and the troupe's staff learns of it. And secret writing (#1496), with the
+ * recipients (`to`) the writer can give the key to.
  *
  * #1495: "Write as someone else", one of the troupe's `characters`, saying how it's forged. Its
  * recipients see that character's name and seal; that character never sees it.
@@ -69,12 +75,14 @@ export function offersAwards(troupe: LetterTroupeOut, value: Awards): boolean {
 export function LetterAwards({
   troupe,
   characterName,
+  to = [],
   characters,
   value,
   onChange,
 }: {
   troupe: LetterTroupeOut;
   characterName: string;
+  to?: { id: string; name: string }[];
   /** Whom it can be forged as: the troupe's characters, but those it goes to. */
   characters: ConversationChoiceOut[];
   value: Awards;
@@ -82,6 +90,7 @@ export function LetterAwards({
 }) {
   if (!offersAwards(troupe, value)) return null;
   const canHide = troupe.awards.includes("hide") || value.hidden;
+  const canWriteSecretly = troupe.awards.includes("secret") || value.secret.on;
   const canForge = troupe.awards.includes("forge") || value.forged;
   return (
     <fieldset aria-label="Awarded from a downtime" className="flex flex-col gap-3 rounded-md border border-ash/60 p-3">
@@ -116,6 +125,7 @@ export function LetterAwards({
           )}
         </Checkbox>
       )}
+      {canWriteSecretly && <SecretWritingField value={value.secret} to={to} onChange={(change) => onChange({ secret: { ...value.secret, ...change } })} />}
       {canForge && (
         <Checkbox
           label="Write as someone else"

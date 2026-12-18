@@ -20,6 +20,7 @@ import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
 import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
+import { SecretLines, SecretReaders } from "./SecretWriting";
 import { WriteLetter } from "./WriteLetter";
 
 /**
@@ -39,6 +40,9 @@ import { WriteLetter } from "./WriteLetter";
  *
  * A hidden letter (#1494) says, to its sender's side and staff alone, when it goes and how it's
  * hidden. Staff deliver it, change when it goes, or end it.
+ *
+ * Secret writing (#1496) shows set apart beneath the letter, to those who read it: its sender's
+ * side, staff, and the recipients staff say read it. Staff say who does.
  *
  * A forged one (#1495) shows its recipients the forged name and seal; its sender's side and staff
  * see whom it's forged as, and how. What examining it found shows to the character who had it
@@ -152,6 +156,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         <div className="border-t border-ash/60 pt-3">
           {l.unreadable ? <p className="text-sm italic text-mist">A letter in {l.language}, which {(l.reply_as.length === 1 && l.reply_as[0]?.name) || "your character"} can't read.</p> : <Markdown text={l.body} />}
         </div>
+        <SecretLines letter={l} />
         {l.reply_as.length > 0 && (
           <div className="flex flex-wrap gap-2 border-t border-ash/60 pt-3">
             {l.reply_as.map((c) => (
@@ -198,6 +203,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
         </Card>
       )}
       {staffActs && <StaffActions letter={l} />}
+      {l.can_let_read && <SecretReaders letter={l} />}
       {opening.kind === "open" && <OpenAnimation opening={opening} letter={{ subject: title, body: l.unreadable ? "" : l.body, seal: l.seal }} onDone={() => setOpening({ kind: "none" })} />}
     </div>
   );

@@ -38,37 +38,36 @@ export const LETTER_TOUCHES = [
 
 /**
  * The letter awards a troupe lets storytellers make from a downtime (#1494, backend:
- * horatio.letter_awards), each off by default, with what its (i) says.
+ * horatio.letter_awards), each off by default. Each is a setting of its own, so its (i) is in
+ * `LETTER_INFO` (letterInfo.ts) under its key, and its checkbox gets it from the `.map` in `LettersCard`.
  */
 export const LETTER_AWARDS = [
   {
     key: "hidden",
     label: "Hidden letters",
     words: "may hide a letter",
-    info: "On, a storyteller can award a character “May hide a letter” from its downtime response, for one letter until the next cycle opens. The character hides it away, to be delivered on a date or when staff say, and says how it's hidden. Its recipients learn nothing of it until then; staff see it under Game night › Letters. Off by default.",
+  },
+  {
+    key: "secret_writing",
+    label: "Secret writing",
+    words: "may use secret writing",
   },
   {
     key: "forgery",
     label: "Forged letters",
     words: "may forge a letter",
-    info: "On, a storyteller can award a character “May forge a letter” from its downtime response, for one letter until the next cycle opens. The character writes as another character of the troupe, under that character's seal, and says how it's forged. Every forgery waits for a storyteller's approval, whatever the troupe's setting, and staff always see who really wrote it. The forged character never sees it. While it's on, a character can spend a downtime action to have a letter it holds examined, and staff say what was found. Off by default.",
   },
 ] as const;
 
 /** The letter awards turned on, in words: "may hide a letter", or "none". */
-export function awardsWords(s: Pick<LetterSettingsOut, (typeof LETTER_AWARDS)[number]["key"]>): string {
+export function awardsWords(s: Partial<Pick<LetterSettingsOut, (typeof LETTER_AWARDS)[number]["key"]>>): string {
   const on = LETTER_AWARDS.filter((a) => s[a.key]).map((a) => a.words);
   return on.length ? on.join(", ") : "none";
 }
 
-/**
- * Letting a character burn a letter it received (#1498), off by default: the setting, the (i)
- * beside it, and the line the read-only settings add while it is on.
- */
+/** Letting a character burn a letter it received (#1498), off by default: the setting's label. Its (i) is in `LETTER_INFO`. */
 export const LETTER_BURNING = {
   label: "Characters may destroy letters",
-  info: "With it on, a character a letter came to can burn it from the letter's page. It is gone for that character, from its letters and notifications; its sender and other recipients keep theirs and aren't told. Staff still read it, marked burned, with when and by whom. The player can't undo it. Off by default.",
-  words: "Characters may destroy the letters they receive.",
 } as const;
 
 /** The touches turned on, in words: "in a language, sealed", or "none". */

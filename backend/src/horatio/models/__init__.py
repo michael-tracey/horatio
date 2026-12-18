@@ -85,6 +85,7 @@ from horatio.models.letters import (
     LetterExamination,
     LetterGrant,
     LetterRecipient,
+    LetterSecretReader,
 )
 from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.motif_tags import MotifTag
@@ -246,6 +247,7 @@ __all__ = [
     "LetterExamination",
     "LetterGrant",
     "LetterRecipient",
+    "LetterSecretReader",
     "Location",
     "MotifTag",
     "TroupeLocationQuality",

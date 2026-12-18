@@ -22,6 +22,8 @@ export type ChoiceProps = {
   className?: string;
   /** Under the label and hint, outside the tap target: links, a button, a field. */
   children?: ReactNode;
+  /** An `InfoButton` for it, set after its words, outside the tap target and its name. */
+  info?: ReactNode;
 };
 
 /**
@@ -50,7 +52,7 @@ export function ChoiceRow({
   indent: string;
 }) {
   const id = useId();
-  const { label, hint, hideLabel, disabled, className, children } = props;
+  const { label, hint, hideLabel, disabled, className, children, info } = props;
   const labelId = `${id}-label`;
   const hintId = `${id}-hint`;
   const input = control({
@@ -69,7 +71,16 @@ export function ChoiceRow({
     </span>
   );
   const row = (
-    <label className={cx("flex min-h-10 items-start gap-3 text-sm", pad, end && "justify-between", disabled ? "cursor-not-allowed" : "cursor-pointer", !children && className)}>
+    <label
+      className={cx(
+        "flex min-h-10 items-start gap-3 text-sm",
+        pad,
+        end && "justify-between",
+        !!info && end && "flex-1",
+        disabled ? "cursor-not-allowed" : "cursor-pointer",
+        !children && !info && className,
+      )}
+    >
       {end ? (
         <>
           {words}
@@ -83,10 +94,19 @@ export function ChoiceRow({
       )}
     </label>
   );
-  if (!children) return row;
+  // Outside the label: pressing the (i), or the words it opens, never ticks the box.
+  const line = info ? (
+    <div className={cx("flex items-start gap-1", !children && className)}>
+      {row}
+      <span className={cx("flex shrink-0", pad)}>{info}</span>
+    </div>
+  ) : (
+    row
+  );
+  if (!children) return line;
   return (
     <div className={className}>
-      {row}
+      {line}
       <div className={end ? undefined : indent}>{children}</div>
     </div>
   );

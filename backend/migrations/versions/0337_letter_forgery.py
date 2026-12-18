@@ -4,7 +4,7 @@ letter_examinations, what staff found when a character examined a letter it hold
 as a downtime action.
 
 Revision ID: 0337
-Revises: 0335
+Revises: 0338
 Create Date: 2026-12-17 18:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0337"
-down_revision: str | None = "0335"
+down_revision: str | None = "0338"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

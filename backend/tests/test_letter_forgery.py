@@ -13,8 +13,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from horatio import letters
 from horatio.config import get_settings
-from horatio.models import Letter
+from horatio.models import Character, Letter
 from tests.test_api_downtimes import my_downtime, question_id, save
 from tests.test_api_feeding import submit
 from tests.test_discord_dms import link, turn_on, waiting
@@ -352,3 +353,44 @@ def test_a_forged_letter_burns_like_any_other_and_tells_nobody(forged: Forged) -
     assert forged.letter(sent, forged.cass).status_code == 404
     staff_view = forged.letter(sent, forged.troupe.storyteller).json()
     assert (staff_view["sender_name"], staff_view["forged_as"]) == ("Agnes Wren", "Cora Lind")
+
+
+# --- with secret writing (#1496) -----------------------------------------------------------
+
+
+def test_a_forgery_s_secret_writing_is_read_by_its_real_writer_never_the_forged(
+    forged: Forged,
+) -> None:
+    secret = "The ledger is under the third stone."
+    forged.ready(secret_writing=True)
+    assert forged.award(award="secret").status_code == 200
+    sent = forged.forged(
+        secret=secret, secret_method="Lemon juice between the lines.", secret_keys=[forged.marcus]
+    )
+    forged.act(sent, "approve")
+
+    # The sender's side that always reads it is Agnes, who really wrote it.
+    agnes = forged.letter(sent, forged.troupe.player).json()
+    assert (agnes["secret"], agnes["secret_writing"]) == (secret, True)
+    row = forged.session.get_one(Letter, uuid.UUID(sent["id"]))
+    assert letters.secret_read_by(
+        forged.session, row, forged.session.get_one(Character, uuid.UUID(forged.agnes))
+    )
+    assert not letters.secret_read_by(
+        forged.session, row, forged.session.get_one(Character, uuid.UUID(forged.cora))
+    )
+    # Cora's player gets nothing of it, nor does Marcus until staff say.
+    assert forged.letter(sent, forged.cass).status_code == 404
+    marcus = forged.letter(sent, forged.bram).json()
+    assert (marcus["secret"], marcus["secret_writing"]) == (None, False)
+
+    let = forged.troupe.storyteller.client.put(
+        f"/letters/{sent['id']}/secret-readers/{forged.marcus}", json={"how": "key"}
+    )
+    assert let.status_code == 200, let.text
+    marcus = forged.letter(sent, forged.bram).json()
+    assert (marcus["secret"], marcus["sender_name"]) == (secret, "Cora Lind")
+    assert "Marcus Vale can read the secret writing in the letter from Cora Lind." in forged.bell(
+        forged.bram
+    )
+    assert forged.bell(forged.cass) == []

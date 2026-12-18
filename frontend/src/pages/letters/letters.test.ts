@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
+import { LETTER_INFO } from "./letterInfo";
 import { allowanceWords, awardsWords, burnedLines, deliveryWords, goesOutWords, LETTER_AWARDS, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
@@ -42,10 +43,10 @@ describe("letters (#1473)", () => {
   });
 
   it("names the letter awards a troupe turned on, each with its (i) (#1494)", () => {
-    expect(awardsWords({ hidden: false, forgery: false })).toBe("none");
-    expect(awardsWords({ hidden: true, forgery: false })).toBe("may hide a letter");
+    expect(awardsWords({ hidden: false })).toBe("none");
+    expect(awardsWords({ hidden: true })).toBe("may hide a letter");
     expect(awardsWords({ hidden: true, forgery: true })).toBe("may hide a letter, may forge a letter");
-    expect(LETTER_AWARDS.filter((a) => !a.info.trim())).toEqual([]);
+    expect(LETTER_AWARDS.filter((a) => !LETTER_INFO[a.key])).toEqual([]);
   });
 
   it("says a hidden letter is hidden, and one staff ended (#1494)", () => {

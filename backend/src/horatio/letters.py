@@ -88,6 +88,15 @@ its letters, its export, the bell of those who speak for it and any Discord mess
 still waiting to go (one Discord already has can't be unsent). Its other recipients and
 its sender keep theirs, and never learn of it. Staff still read it, marked burned, with
 when and by whom. Nobody can undo it.
+
+**Secret writing (#1496).** A character awarded "May use secret writing" can add a
+part in cipher or invisible ink beneath what anyone can read, saying how it is hidden
+and naming those of its recipients it gave the key to. Only those staff say read it
+(`reads_secret`): the key holders once staff confirm them, and any recipient staff
+later say found or broke it. Everyone else gets nothing of it, not even a sign that it
+is there, in any answer, notification, Discord message or export; a letter waylaid
+late still carries it, still hidden. Its sender's side reads it and the key holders
+it named, never who else reads it; staff read it all, with how it is hidden.
 """
 
 import uuid
@@ -118,6 +127,7 @@ from horatio.models import (
     Letter,
     LetterGrant,
     LetterRecipient,
+    LetterSecretReader,
     Notification,
     NpcAssignment,
     PushDevice,
@@ -159,6 +169,15 @@ SEAL_LIMIT, NOTE_LIMIT = 200, 1000
 # A hidden letter goes out on a date, or when staff say (#1494).
 ON_DATE, WHEN_STAFF_SAY = "date", "staff"
 HOW_LIMIT = 2000
+# Secret writing (#1496): its words, and how it is hidden.
+SECRET_LIMIT, METHOD_LIMIT = 5000, 1000
+# How a recipient reads it: given the key, or found or broke it.
+SECRET_HOW = ("key", "found", "broke")
+SECRET_HOW_WORDS = {
+    "key": "holding the key",
+    "found": "having found it",
+    "broke": "having broken it",
+}
 # The most letters the worker delivers in one round.
 PER_ROUND = 500
 # Before any cycle or the letters being turned on: the allowance counts from here.
@@ -209,8 +228,9 @@ class LetterSettings(BaseModel):
     seals: bool = False
     couriers: bool = False
     # Letter awards staff can make from a downtime (horatio.letter_awards), each off by
-    # default: hiding a letter (#1494).
+    # default: hiding a letter (#1494), and secret writing (#1496).
     hidden: bool = False
+    secret_writing: bool = False
     burning: bool = False
     # Forging a letter as another character (#1495); and while it is on, examining a
     # letter as a downtime action.
@@ -707,6 +727,193 @@ def forged_to(letter: Letter, to: Sequence[Character]) -> None:
         raise unprocessable(f"A letter forged as {letter.forged_as_name} can't go to them.")
 
 
+# --- secret writing (#1496) -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Secret:
+    """A letter's secret writing, as its writer chose: its words, how it is hidden, and
+    those of its recipients given the key."""
+
+    text: str = ""
+    method: str = ""
+    keys: tuple[uuid.UUID, ...] = ()
+
+
+def apply_secret(
+    db: Session,
+    troupe: Troupe,
+    sender: Character,
+    letter: Letter,
+    secret: Secret | None,
+    *,
+    sending: bool,
+) -> None:
+    """Check secret writing against the troupe's settings and the sender's award now,
+    and keep it on the letter. Sending, it must be written and say how it is hidden."""
+    if secret is None:
+        letter.secret = letter.secret_method = None
+        return
+    if letter_awards.SECRET not in letter_awards.offered(troupe):
+        raise unprocessable(f"{troupe.name} doesn't use secret writing.")
+    if not letter_awards.held(db, troupe, sender, letter_awards.SECRET):
+        raise letter_awards.missing(sender, letter_awards.SECRET)
+    text, method = secret.text.strip(), secret.method.strip()
+    if len(text) > SECRET_LIMIT:
+        raise unprocessable(f"Secret writing is at most {SECRET_LIMIT:,} characters.")
+    if len(method) > METHOD_LIMIT:
+        raise unprocessable(f"How it is hidden is said in at most {METHOD_LIMIT:,} characters.")
+    if "\x00" in text or "\x00" in method:
+        raise unprocessable("That text has a character Horatio can't keep.")
+    if sending and not text:
+        raise unprocessable("Write the secret writing, or leave it out.")
+    if sending and not method:
+        raise unprocessable("Say how the writing is hidden: a cipher, invisible ink, a code.")
+    letter.secret = text
+    letter.secret_method = method or None
+
+
+def secret_of(letter: Letter, keys: Sequence[uuid.UUID] = ()) -> Secret | None:
+    if letter.secret is None:
+        return None
+    return Secret(text=letter.secret, method=letter.secret_method or "", keys=tuple(keys))
+
+
+def secret_readers(db: Session, letter: Letter) -> list[LetterSecretReader]:
+    return list(
+        db.scalars(
+            select(LetterSecretReader)
+            .where(LetterSecretReader.letter_id == letter.id)
+            .order_by(LetterSecretReader.created_at, LetterSecretReader.id)
+        )
+    )
+
+
+def set_secret_keys(
+    db: Session, letter: Letter, keys: Sequence[uuid.UUID], to: Sequence[Character]
+) -> None:
+    """Those of its recipients its writer gave the key to, on a letter not yet sent:
+    none without secret writing."""
+    for row in secret_readers(db, letter):
+        db.delete(row)
+    db.flush()
+    if letter.secret is None:
+        return
+    ids = {c.id for c in to}
+    wanted = list(dict.fromkeys(keys))
+    if any(k not in ids for k in wanted):
+        raise unprocessable("Only those the letter is to can be given the key.")
+    for character_id in wanted:
+        db.add(LetterSecretReader(letter_id=letter.id, character_id=character_id, named=True))
+    db.flush()
+
+
+def secret_keys(db: Session, letter: Letter) -> list[uuid.UUID]:
+    """The recipients its writer gave the key to."""
+    return [r.character_id for r in secret_readers(db, letter) if r.named]
+
+
+def reads_secret(db: Session, user: User, letter: Letter) -> bool:
+    """Whether `user` reads its secret writing: its sender's side and staff always; a
+    recipient only as a character staff said reads it, and only if it reads the
+    letter's language."""
+    if letter.secret is None:
+        return False
+    if on_sender_side(db, user, letter) or staff_reads(db, user, letter):
+        return True
+    ids = {r.character_id for r in reading_as(db, user, letter) if r.character_id}
+    if not ids or not can_read(db, user, letter):
+        return False
+    return any(r.allowed_at and r.character_id in ids for r in secret_readers(db, letter))
+
+
+def secret_read_by(db: Session, letter: Letter, character: Character) -> bool:
+    """Whether the character reads its secret writing, as its export shows it."""
+    if letter.secret is None:
+        return False
+    if letter.sender_id == character.id:
+        return True
+    return any(r.allowed_at and r.character_id == character.id for r in secret_readers(db, letter))
+
+
+def secret_recipient(db: Session, letter: Letter, character_id: uuid.UUID) -> LetterRecipient:
+    if letter.secret is None or letter.state == DRAFT:
+        raise conflict("This letter has no secret writing.")
+    if letter.state not in (*UNSENT, DELIVERED):
+        raise conflict("Only a letter on its way or delivered can have its secret writing read.")
+    found = next((r for r in recipients(db, letter) if r.character_id == character_id), None)
+    if found is None:
+        raise unprocessable("Only those the letter is to can read its secret writing.")
+    return found
+
+
+def let_read_secret(
+    db: Session, actor: User, letter: Letter, character_id: uuid.UUID, how: str
+) -> None:
+    """Staff say one of its recipients reads its secret writing: holding the key its
+    writer gave, or having found or broken it. Delivered to it already, its player
+    hears, unless it burned the letter; its sender never does."""
+    recipient = secret_recipient(db, letter, character_id)
+    if how not in SECRET_HOW:
+        raise unprocessable("Say how they read it: holding the key, or found or broke it.")
+    row = next((r for r in secret_readers(db, letter) if r.character_id == character_id), None)
+    if row is None:
+        row = LetterSecretReader(letter_id=letter.id, character_id=character_id, named=False)
+        db.add(row)
+    row.how = how
+    row.allowed_at = now()
+    row.allowed_by_id = actor.id
+    db.flush()
+    audit.record(
+        db,
+        actor,
+        "letter.secret_read",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        reader=recipient.character_name,
+        how=SECRET_HOW_WORDS[how],
+    )
+    # Not delivered yet, it shows as it arrives; burned (#1498), it's gone for them.
+    if recipient.delivered_at is None or recipient.burned_at is not None:
+        return
+    people = voices(db, [character_id], letter.troupe_id)[character_id]
+    sender = shown_sender(letter)
+    which = "an unsigned letter" if sender == UNSIGNED_WORDS else f"the letter from {sender}"
+    notify(
+        db,
+        people,
+        "letter.secret",
+        f"{recipient.character_name} can read the secret writing in {which}.",
+        f"/letters/{letter.id}",
+        troupe_id=letter.troupe_id,
+        character_id=character_id,
+    )
+
+
+def stop_reading_secret(db: Session, actor: User, letter: Letter, character_id: uuid.UUID) -> None:
+    """Staff take back one recipient's reading of its secret writing. One its writer
+    gave the key to stays named, for staff to confirm again."""
+    recipient = secret_recipient(db, letter, character_id)
+    row = next((r for r in secret_readers(db, letter) if r.character_id == character_id), None)
+    if row is None or row.allowed_at is None:
+        raise conflict(f"{recipient.character_name} doesn't read its secret writing.")
+    if row.named:
+        row.how = row.allowed_at = row.allowed_by_id = None
+    else:
+        db.delete(row)
+    db.flush()
+    audit.record(
+        db,
+        actor,
+        "letter.secret_unread",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        reader=recipient.character_name,
+    )
+
+
 # --- the allowance -------------------------------------------------------------------------
 
 
@@ -954,6 +1161,7 @@ def write(
     send_now: bool = False,
     touches: Touches | None = None,
     hiding: Hiding | None = None,
+    secret: Secret | None = None,
     forging: Forging | None = None,
 ) -> Letter:
     """A new letter from `sender`, kept as a draft, or sent at once with `send_now`.
@@ -988,11 +1196,13 @@ def write(
     )
     apply_touches(db, troupe, sender, letter, touches or Touches())
     apply_hiding(db, troupe, sender, letter, hiding, sending=False)
+    apply_secret(db, troupe, sender, letter, secret, sending=False)
     apply_forging(db, troupe, sender, letter, forging, as_staff=how.on_behalf, sending=False)
     forged_to(letter, to)
     db.add(letter)
     db.flush()
     set_recipients(db, letter, to)
+    set_secret_keys(db, letter, secret.keys if secret else (), to)
     if send_now:
         send(db, actor, letter)
     return letter
@@ -1007,6 +1217,7 @@ def edit(
     body: str,
     touches: Touches | None = None,
     hiding: Hiding | None = None,
+    secret: Secret | None = None,
     forging: Forging | None = None,
 ) -> None:
     """Change a draft: only its writer, and only while it is a draft."""
@@ -1019,11 +1230,13 @@ def edit(
     letter.subject, letter.body = checked_text(subject, body, sending=False)
     apply_touches(db, troupe, sender, letter, touches or Touches())
     apply_hiding(db, troupe, sender, letter, hiding, sending=False)
+    apply_secret(db, troupe, sender, letter, secret, sending=False)
     apply_forging(db, troupe, sender, letter, forging, as_staff=letter.on_behalf, sending=False)
     hidden = 1 if answered_alias(db, letter) else 0
     to = checked_recipients(db, troupe, sender, to, letter.on_behalf, sending=False, hidden=hidden)
     forged_to(letter, to)
     set_recipients(db, letter, to)
+    set_secret_keys(db, letter, secret.keys if secret else (), to)
 
 
 def discard(db: Session, actor: User, letter: Letter) -> None:
@@ -1037,8 +1250,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     """Send a draft: checked as it is now, against the troupe's settings, the sender's
     allowance and the players stopped. It is sealed now, with the seal it keeps (#1491),
     and waits for approval, or for delivery, or (at once) is delivered now. A hidden
-    one takes its sender's award now (#1494), as does a forged one, which always waits
-    for approval (#1495)."""
+    one takes its sender's award now (#1494), as does one with secret writing (#1496),
+    and a forged one, which always waits for approval (#1495)."""
     from horatio import signets  # imports this module
 
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -1056,6 +1269,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     letter.subject, letter.body = checked_text(letter.subject, letter.body, sending=True)
     apply_touches(db, troupe, sender, letter, touches_of(letter))
     apply_hiding(db, troupe, sender, letter, hiding_of(letter), sending=True)
+    keys = secret_keys(db, letter)
+    apply_secret(db, troupe, sender, letter, secret_of(letter, keys), sending=True)
     if forged(letter) and letter.forged_as_id is None:
         # Never sent as its writer's own once the character it was forged as is gone.
         raise conflict(f"{letter.forged_as_name}, whom it is forged as, is gone.")
@@ -1070,6 +1285,7 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=True, hidden=hidden)
     forged_to(letter, to)
     set_recipients(db, letter, to)
+    set_secret_keys(db, letter, keys, to)
     found = settings_of(troupe)
     counts = sender.kind == "pc" and not how.on_behalf
     if counts:
@@ -1078,6 +1294,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
             raise conflict(f"{sender.name} has no letters left {left.period}.")
     if letter.hidden_trigger is not None:
         letter_awards.use(db, troupe, sender, letter_awards.HIDE, letter)
+    if letter.secret is not None:
+        letter_awards.use(db, troupe, sender, letter_awards.SECRET, letter)
     if forged(letter):
         letter_awards.use(db, troupe, sender, letter_awards.FORGE, letter)
     at = now()
@@ -1603,8 +1821,8 @@ def tell_recipient(
 def discord_text(db: Session, user: User, found: Sequence[Letter]) -> str:
     """The letters as a Discord message tells `user` of them (#1484): each as the
     letter's page shows it them (`api.letters.letter_out`), so never more: an alias or
-    "Unsigned" for its sender, and for one in a language their character doesn't
-    know, that and no words."""
+    "Unsigned" for its sender, for one in a language their character doesn't know,
+    that and no words, and its secret writing (#1496) only where they read it."""
     from horatio.api.letters import letter_out  # imports this module
 
     parts: list[str] = []
@@ -1622,6 +1840,8 @@ def discord_text(db: Session, user: User, found: Sequence[Letter]) -> str:
             lines.append(f"\nA letter in {seen.language}, which can't be read.")
         elif seen.body.strip():
             lines.append(f"\n{seen.body.strip()}")
+        if seen.secret:
+            lines.append(f"\n*Secret writing:* {seen.secret.strip()}")
         parts.append("\n".join(lines))
     return "\n\n———\n\n".join(parts)
 

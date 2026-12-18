@@ -12,6 +12,8 @@ key in `AwardKind` and an `Offer` in `OFFERS`, naming it and its option.
   (horatio.letters: hidden letters).
 - **forge** (#1495): write a letter as another character of the troupe, under its seal
   (horatio.letters: forged letters).
+- **secret**: secret writing (#1496), a part in cipher or invisible ink beneath what
+  anyone can read, read only by those staff say (horatio.letters: secret writing).
 """
 
 import uuid
@@ -26,9 +28,10 @@ from sqlalchemy.orm import Session
 from horatio import audit
 from horatio.models import Character, DowntimeCycle, Letter, LetterAward, Troupe, User
 
-AwardKind = Literal["hide", "forge"]
+AwardKind = Literal["hide", "secret", "forge"]
 KINDS: tuple[AwardKind, ...] = get_args(AwardKind)
 HIDE: AwardKind = "hide"
+SECRET: AwardKind = "secret"
 FORGE: AwardKind = "forge"
 
 
@@ -43,6 +46,7 @@ class Offer:
 
 OFFERS: dict[AwardKind, Offer] = {
     HIDE: Offer("May hide a letter", "hidden"),
+    SECRET: Offer("May use secret writing", "secret_writing"),
     FORGE: Offer("May forge a letter", "forgery"),
 }
 
