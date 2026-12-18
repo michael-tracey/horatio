@@ -9,7 +9,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
-import { allowanceWords, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
+import { allowanceWords, burnedLines, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
 
 /**
  * The troupe's letters (#1473), under Game night, for its running staff: every letter sent,
@@ -235,6 +235,7 @@ function DoneRow({ letter: l }: { letter: LetterSummaryOut }) {
   const dates = useDates();
   const at = l.delivered_at ?? l.sent_at;
   const returned = returnedLine(l);
+  const burned = burnedLines(l, dates.dateTime);
   return (
     <li className="flex flex-col gap-1 py-3" aria-label={`${l.sender_name}'s letter “${l.subject}”`}>
       <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
@@ -251,6 +252,11 @@ function DoneRow({ letter: l }: { letter: LetterSummaryOut }) {
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
       {returned && <p className="text-xs text-mist">{returned}</p>}
+      {burned.map((line) => (
+        <p key={line} className="text-xs text-mist">
+          {line}
+        </p>
+      ))}
     </li>
   );
 }

@@ -61,6 +61,9 @@ class LetterRecipientOut(BaseModel):
     # Returned to the sender unread, as it had died or retired by then: "final_death"
     # or "retired".
     returned_why: str | None
+    # For staff: burned by its character (#1498), when and by whom.
+    burned_at: datetime | None
+    burned_by: str | None
 
 
 class LetterSummaryOut(BaseModel):
@@ -143,6 +146,9 @@ class LetterOut(LetterSummaryOut):
     reply_to: LetterReplyToOut | None
     # The characters the viewer can answer it as: those it came to whom they speak for.
     reply_as: list[ConversationChoiceOut]
+    # Those it came to that the viewer can burn it as, where the troupe lets characters
+    # destroy letters (#1498).
+    burn_as: list[ConversationChoiceOut]
     # A draft its writer is working on.
     can_edit: bool
     # For the troupe's staff.
@@ -256,6 +262,11 @@ class LetterNew(LetterIn):
 
 class LetterNote(BaseModel):
     note: str = Field(default="", max_length=1000)
+
+
+class LetterBurnIn(BaseModel):
+    # The character it came to, burning it.
+    character_id: uuid.UUID
 
 
 class LetterSealIn(BaseModel):
@@ -382,11 +393,19 @@ def recipients_out(
             return True
         return row.character_id is not None and user.id in speaking.get(row.character_id, set())
 
+    burners = {r.burned_by_id for r in rows if r.burned_by_id} if staff else set()
+    named = (
+        {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_(burners)))}
+        if burners
+        else {}
+    )
     return [
         LetterRecipientOut(
             character_id=r.character_id if seen(r) else None,
             name=r.character_name if seen(r) else letters.shown_recipient(r),
             returned_why=r.returned_why,
+            burned_at=r.burned_at if staff else None,
+            burned_by=named.get(r.burned_by_id) if staff and r.burned_by_id else None,
         )
         for r in rows
     ]
@@ -454,15 +473,14 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
     sender_side = letters.on_sender_side(db, user, letter)
     readable = letters.can_read(db, user, letter)
     reply_readable = reply_to is not None and letters.may_read(db, user, reply_to)
-    answering = [
-        c
-        for c in db.scalars(
+    theirs = list(
+        db.scalars(
             select(Character).where(
                 Character.id.in_([r.character_id for r in mine if r.character_id])
             )
         )
-        if c.status == "active"
-    ]
+    )
+    answering = [c for c in theirs if c.status == "active"]
     unsent = letter.state in letters.UNSENT
     return LetterOut.model_validate(
         {
@@ -488,6 +506,9 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             and letter.sender_id
             and letter.signature != letters.UNSIGNED
             and troupe.archived_at is None
+            else [],
+            "burn_as": choice_list(db, troupe, theirs)
+            if letters.settings_of(troupe).burning
             else [],
             "can_edit": letter.state == letters.DRAFT and letter.written_by_id == user.id,
             "can_decide": letter.state == letters.WAITING and letters.deciding(db, user, troupe),
@@ -565,7 +586,8 @@ def character_letters(
         lt
         for lt in found
         if any(
-            r.character_id == character.id and r.delivered_at for r in letters.recipients(db, lt)
+            r.character_id == character.id and r.delivered_at and r.burned_at is None
+            for r in letters.recipients(db, lt)
         )
     ]
     own = [lt for lt in found if lt.sender_id == character.id]
@@ -714,6 +736,15 @@ def send_letter(letter_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Lette
     letters.send(db, user, letter)
     db.commit()
     return letter_out(db, user, letter)
+
+
+@router.post("/letters/{letter_id}/burn", status_code=status.HTTP_204_NO_CONTENT)
+def burn_letter(letter_id: uuid.UUID, body: LetterBurnIn, db: DbSession, user: CurrentUser) -> None:
+    """Burn a letter as a character it came to, where the troupe lets characters destroy
+    letters (#1498): gone for that character, kept for staff. It can't be undone."""
+    letter = seen_letter(db, user, letter_id, lock=True)
+    letters.burn(db, user, letter, body.character_id)
+    db.commit()
 
 
 # --- staff on one letter -------------------------------------------------------------------

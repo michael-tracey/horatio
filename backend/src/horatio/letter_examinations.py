@@ -38,10 +38,13 @@ def on(troupe: Troupe) -> bool:
 
 
 def held(db: Session, troupe_id: uuid.UUID, character_id: uuid.UUID) -> list[Letter]:
-    """The letters delivered to the character in the troupe, newest first: those it
-    can have examined."""
+    """The letters delivered to the character in the troupe and not burned, newest
+    first: those it can have examined."""
     received = select(LetterRecipient.letter_id).where(
-        LetterRecipient.character_id == character_id, LetterRecipient.delivered_at.is_not(None)
+        LetterRecipient.character_id == character_id,
+        LetterRecipient.delivered_at.is_not(None),
+        # One it burned is gone for it (#1498).
+        LetterRecipient.burned_at.is_(None),
     )
     return list(
         db.scalars(

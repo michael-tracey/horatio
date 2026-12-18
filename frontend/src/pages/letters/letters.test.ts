@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
-import { allowanceWords, awardsWords, deliveryWords, goesOutWords, LETTER_AWARDS, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
+import { allowanceWords, awardsWords, burnedLines, deliveryWords, goesOutWords, LETTER_AWARDS, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
   it("says the allowance and the delivery in words", () => {
@@ -55,18 +55,27 @@ describe("letters (#1473)", () => {
   });
 
   it("names the first three it's to, and counts the rest", () => {
-    const recipients = ["Cora Lind", "Marcus Vale", "Rosa Kim", "Ines Dar", "Tobiah Crane"].map((name, i) => ({ character_id: String(i), name, returned_why: null }));
+    const recipients = ["Cora Lind", "Marcus Vale", "Rosa Kim", "Ines Dar", "Tobiah Crane"].map((name, i) => ({ character_id: String(i), name, returned_why: null, burned_at: null, burned_by: null }));
     expect(shortTo({ recipients })).toEqual({ names: "Cora Lind, Marcus Vale, Rosa Kim", more: 2 });
     expect(shortTo({ recipients: recipients.slice(0, 2) })).toEqual({ names: "Cora Lind, Marcus Vale", more: 0 });
   });
 
   it("names those it couldn't reach", () => {
     const recipients = [
-      { character_id: "a", name: "Cora Lind", returned_why: null },
-      { character_id: "b", name: "Marcus Vale", returned_why: "final_death" },
+      { character_id: "a", name: "Cora Lind", returned_why: null, burned_at: null, burned_by: null },
+      { character_id: "b", name: "Marcus Vale", returned_why: "final_death", burned_at: null, burned_by: null },
     ];
     expect(returnedLine({ recipients })).toBe("It couldn't be delivered to Marcus Vale, who has left the story, and doesn't count.");
     expect(returnedLine({ recipients: [recipients[0]!] })).toBeNull();
+  });
+
+  it("tells staff who burned it, when and by whom (#1498)", () => {
+    const recipients = [
+      { character_id: "a", name: "Cora Lind", returned_why: null, burned_at: null, burned_by: null },
+      { character_id: "b", name: "Marcus Vale", returned_why: null, burned_at: "2026-12-17T18:00:00Z", burned_by: "bram" },
+    ];
+    expect(burnedLines({ recipients }, (at) => `[${at.slice(0, 10)}]`)).toEqual(["Marcus Vale burned it on [2026-12-17], by bram."]);
+    expect(burnedLines({ recipients: [recipients[0]!] }, String)).toEqual([]);
   });
 
   it("starts a reply with Re: once, and the letter it answers quoted", () => {

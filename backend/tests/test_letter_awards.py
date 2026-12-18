@@ -314,3 +314,28 @@ def test_staff_end_a_hidden_letter_and_it_is_never_delivered(awarded: Awarded) -
     assert awarded.deliver_due(timedelta(days=400)) == 0
     assert awarded.mine(awarded.bram, awarded.marcus)["received"] == []
     assert awarded.act(sent, "deliver").status_code == 409
+
+
+def test_a_hidden_letter_can_be_burned_only_once_delivered(awarded: Awarded) -> None:
+    """Burning (#1498) treats a hidden letter as any other, once it is out: before, its
+    recipient has nothing to burn."""
+    awarded.turn_on(hidden=True, burning=True)
+    awarded.awarded()
+    sent = awarded.hid()
+
+    burn = f"/letters/{sent['id']}/burn"
+    early = awarded.bram.client.post(burn, json={"character_id": awarded.marcus})
+    assert early.status_code == 404
+    assert awarded.act(sent, "deliver").status_code == 200
+    seen = awarded.bram.client.get(f"/letters/{sent['id']}").json()
+    assert [c["name"] for c in seen["burn_as"]] == ["Marcus Vale"]
+
+    burned = awarded.bram.client.post(burn, json={"character_id": awarded.marcus})
+
+    assert burned.status_code == 204, burned.text
+    assert awarded.mine(awarded.bram, awarded.marcus)["received"] == []
+    assert awarded.bell(awarded.bram) == []
+    # Staff still read it, burned, and how it was hidden.
+    staff = awarded.troupe.storyteller.client.get(f"/letters/{sent['id']}").json()
+    assert staff["hidden_how"] == HOW
+    assert [r["burned_at"] is not None for r in staff["recipients"]] == [True]

@@ -4,7 +4,7 @@ cycle opens; the first is to hide a letter away. A hidden letter is delivered on
 date or when staff say, with how it is hidden; staff can end one (state `ended`).
 
 Revision ID: 0335
-Revises: 0334
+Revises: 0336
 Create Date: 2026-12-17 15:00:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0335"
-down_revision: str | None = "0334"
+down_revision: str | None = "0336"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

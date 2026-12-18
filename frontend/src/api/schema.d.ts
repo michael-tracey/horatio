@@ -7907,6 +7907,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}/burn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Burn Letter
+         * @description Burn a letter as a character it came to, where the troupe lets characters destroy
+         *     letters (#1498): gone for that character, kept for staff. It can't be undone.
+         */
+        post: operations["burn_letter_api_letters__letter_id__burn_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}/deliver": {
         parameters: {
             query?: never;
@@ -32104,6 +32125,14 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** LetterBurnIn */
+        LetterBurnIn: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+        };
         /** LetterCharacterOut */
         LetterCharacterOut: {
             /** Allowance */
@@ -32324,6 +32353,8 @@ export interface components {
         LetterOut: {
             /** Body */
             body: string;
+            /** Burn As */
+            burn_as: components["schemas"]["ConversationChoiceOut"][];
             /** Can Break Seal */
             can_break_seal: boolean;
             /** Can Change Hidden */
@@ -32428,6 +32459,10 @@ export interface components {
         };
         /** LetterRecipientOut */
         LetterRecipientOut: {
+            /** Burned At */
+            burned_at: string | null;
+            /** Burned By */
+            burned_by: string | null;
             /** Character Id */
             character_id: string | null;
             /** Name */
@@ -32462,7 +32497,8 @@ export interface components {
          * @description How a troupe's characters write letters, as Settings › Between characters sets
          *     it. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's
          *     touches are each off by default: written in a language, signed as an alias or
-         *     unsigned, sealed, and sent by a courier.
+         *     unsigned, sealed, and sent by a courier. So is letting characters burn the letters
+         *     they receive (#1498).
          */
         LetterSettings: {
             /**
@@ -32481,6 +32517,11 @@ export interface components {
              * @default 3
              */
             allowance_count: number;
+            /**
+             * Burning
+             * @default false
+             */
+            burning: boolean;
             /**
              * Couriers
              * @default false
@@ -32552,6 +32593,11 @@ export interface components {
              * @default 3
              */
             allowance_count: number;
+            /**
+             * Burning
+             * @default false
+             */
+            burning: boolean;
             /**
              * Couriers
              * @default false
@@ -63010,6 +63056,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LetterOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    burn_letter_api_letters__letter_id__burn_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterBurnIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
