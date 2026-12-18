@@ -186,9 +186,8 @@ def test_the_challenge_is_kept_on_the_server_and_works_once(
     # And for 5 minutes.
     late = client_for()
     asked = options(late)
-    session.scalars(select(PasskeySignIn)).one().expires_at = datetime.now(UTC) - timedelta(
-        seconds=1
-    )
+    # A day gone, not a second: the server's now() is when the test's transaction began.
+    session.scalars(select(PasskeySignIn)).one().expires_at = datetime.now(UTC) - timedelta(days=1)
     session.flush()
     timed_out = answer(late, device.get(asked))
     assert timed_out.status_code == 410
@@ -498,6 +497,6 @@ def test_one_place_can_keep_only_so_many_challenges_waiting(
     assert at("203.0.113.9").post("/auth/passkey/options").status_code == 200
     # Those timed out make room again.
     for waiting in session.scalars(select(PasskeySignIn)):
-        waiting.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        waiting.expires_at = datetime.now(UTC) - timedelta(days=1)
     session.flush()
     assert venue.post("/auth/passkey/options").status_code == 200
