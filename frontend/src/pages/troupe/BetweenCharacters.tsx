@@ -10,7 +10,8 @@ import { SettingCard, SettingForm, useSettingForm } from "../../components/Setti
 import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { allowanceWords, awardsWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
+import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
+import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -109,6 +110,19 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
 
 type LetterFields = { [K in keyof LetterSettingsOut]: LetterSettingsOut[K] extends number ? string : LetterSettingsOut[K] };
 
+/** What the letters options are called, beside their controls and in the read-only card; the touches' are in `LETTER_TOUCHES`. */
+const LETTER_LABELS = {
+  mode: "Characters write letters",
+  most_recipients: "Most recipients for one letter",
+  allowance: "How many each character sends",
+  delivery: "When they arrive",
+} as const;
+
+/** A letters option's (i) (#1493): what turning it on or off does, from `LETTER_INFO`. */
+function LetterInfo({ option, label }: { option: LetterOption; label: string }) {
+  return <InfoButton label={`About ${label.charAt(0).toLowerCase()}${label.slice(1)}`}>{LETTER_INFO[option]}</InfoButton>;
+}
+
 function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
   const l = data.letters;
   const saved: LetterFields = {
@@ -137,15 +151,29 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       The troupe's letters
     </Link>
   );
-  if (!canEdit)
+  if (!canEdit) {
+    const delivered = deliveryWords(l);
+    const lines: [LetterOption, string, string][] = [
+      ["mode", LETTER_LABELS.mode, LETTER_MODES.find((m) => m.value === l.mode)?.label ?? ""],
+      ["most_recipients", LETTER_LABELS.most_recipients, String(l.most_recipients)],
+      ["allowance", LETTER_LABELS.allowance, allowanceWords(l)],
+      ["delivery", LETTER_LABELS.delivery, delivered.charAt(0).toUpperCase() + delivered.slice(1)],
+      ...LETTER_TOUCHES.map((t): [LetterOption, string, string] => [t.key, t.label, l[t.key] ? "Yes" : "No"]),
+      ["burning", LETTER_BURNING.label, l.burning ? "Yes" : "No"],
+      ...LETTER_AWARDS.map((a): [LetterOption, string, string] => [a.key, a.label, l[a.key] ? "Yes" : "No"]),
+    ];
     return (
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
-        <p className="text-sm">
-          <span className="text-mist">Characters write letters:</span> {LETTER_MODES.find((m) => m.value === l.mode)?.label}. {allowanceWords(l)}; delivered {deliveryWords(l)}; at most{" "}
-          {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}.{l.burning && ` ${LETTER_BURNING.words}`} Awarded from a downtime: {awardsWords(l)}.
-        </p>
+        <ul aria-label="The letters options" className="flex flex-col gap-1 text-sm">
+          {lines.map(([option, label, value]) => (
+            <li key={option}>
+              <span className="text-mist">{label}:</span> {value} <LetterInfo option={option} label={label} />
+            </li>
+          ))}
+        </ul>
       </SettingCard>
     );
+  }
   const v = form.value;
   const number = (key: "allowance_count" | "delay_hours" | "days_before", label: string, min: number, max: number) => (
     <Field label={label}>
@@ -155,12 +183,19 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
   return (
     <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link}>
       <SettingForm form={form}>
-        <RadioList label="Characters write letters" value={v.mode} onChange={(mode) => form.set({ mode })} options={[...LETTER_MODES]} />
-        <Field label="Most recipients for one letter">
+        <RadioList
+          label={LETTER_LABELS.mode}
+          info={<LetterInfo option="mode" label={LETTER_LABELS.mode} />}
+          value={v.mode}
+          onChange={(mode) => form.set({ mode })}
+          options={[...LETTER_MODES]}
+        />
+        <Field label={LETTER_LABELS.most_recipients} info={<LetterInfo option="most_recipients" label={LETTER_LABELS.most_recipients} />}>
           <Input type="number" min={1} max={50} value={v.most_recipients} onChange={(e) => form.set({ most_recipients: e.target.value })} className="w-24" />
         </Field>
         <RadioList
-          label="How many each character sends"
+          label={LETTER_LABELS.allowance}
+          info={<LetterInfo option="allowance" label={LETTER_LABELS.allowance} />}
           hint="Each letter sent counts once, whatever its recipients. A letter refused, stopped or returned undelivered gives its letter back, and staff can give extra letters."
           value={v.allowance}
           onChange={(allowance) => form.set({ allowance })}
@@ -172,7 +207,8 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
         />
         {v.allowance !== "none" && number("allowance_count", v.allowance === "cycle" ? "Letters each cycle" : "Letters each week", 1, 100)}
         <RadioList
-          label="When they arrive"
+          label={LETTER_LABELS.delivery}
+          info={<LetterInfo option="delivery" label={LETTER_LABELS.delivery} />}
           value={v.delivery}
           onChange={(delivery) => form.set({ delivery })}
           options={[
@@ -192,26 +228,21 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           <legend className="text-sm text-parchment">In-world touches</legend>
           <p className="text-xs text-mist">Each is the writer's choice on a letter. Staff always read every letter, and see who really sent it.</p>
           {LETTER_TOUCHES.map((t) => (
-            <Checkbox key={t.key} label={t.label} hint={t.hint} checked={v[t.key]} onChange={(on) => form.set({ [t.key]: on })} />
+            <Checkbox key={t.key} label={t.label} hint={t.hint} info={<LetterInfo option={t.key} label={t.label} />} checked={v[t.key]} onChange={(on) => form.set({ [t.key]: on })} />
           ))}
         </fieldset>
-        <div className="flex items-start gap-2">
-          <Checkbox label={LETTER_BURNING.label} checked={v.burning} onChange={(burning) => form.set({ burning })} />
-          <InfoButton label={`About ${LETTER_BURNING.label.toLowerCase()}`} className="mt-2.5">
-            {LETTER_BURNING.info}
-          </InfoButton>
-        </div>
+        <Checkbox
+          label={LETTER_BURNING.label}
+          info={<LetterInfo option="burning" label={LETTER_BURNING.label} />}
+          checked={v.burning}
+          onChange={(burning) => form.set({ burning })}
+        />
         {/* Letter awards (#1494): powers a storyteller awards from a downtime, not the writer's choice. */}
         <fieldset className="flex flex-col">
           <legend className="text-sm text-parchment">Awarded from a downtime</legend>
           <p className="text-xs text-mist">Players ask for these in a downtime, and a storyteller awards one from its response, for one letter until the next cycle opens.</p>
           {LETTER_AWARDS.map((a) => (
-            <div key={a.key} className="flex items-start gap-2">
-              <Checkbox label={a.label} checked={v[a.key]} onChange={(on) => form.set({ [a.key]: on })} />
-              <InfoButton label={`About ${a.label.toLowerCase()}`} className="mt-2.5">
-                {a.info}
-              </InfoButton>
-            </div>
+            <Checkbox key={a.key} label={a.label} info={<LetterInfo option={a.key} label={a.label} />} checked={v[a.key]} onChange={(on) => form.set({ [a.key]: on })} />
           ))}
         </fieldset>
       </SettingForm>
