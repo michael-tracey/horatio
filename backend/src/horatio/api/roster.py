@@ -629,8 +629,8 @@ MESSAGES: dict[str, str] = {
     " send letters again.",
     # Letters between characters (#1473).
     "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
-    " {delivery}, to at most {most_recipients} characters each. In-world touches: {touches}."
-    " Awarded from a downtime: {awards}.",
+    " {delivery}, to at most {most_recipients} characters each. In-world touches:"
+    " {touches}.{may_burn} Awarded from a downtime: {awards}.",
     "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
     "letter.approved": "{actor} approved {letter}.",
     "letter.refused": "{actor} refused {letter}{because}.",
@@ -648,6 +648,8 @@ MESSAGES: dict[str, str] = {
     # Hidden letters (#1494).
     "letter.hidden_changed": "{actor} set {letter}, hidden, to go {trigger}.",
     "letter.hidden_ended": "{actor} ended {letter}, hidden: it will never be delivered{because}.",
+    # Burning letters (#1498).
+    "letter.burned": "{actor} burned {letter}, as {character}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"
@@ -1557,6 +1559,10 @@ def message(
         f", closing one nobody writes in for {data['idle_days']} days"
         if data.get("idle_days")
         else ""
+    )
+    # Letters their characters may burn (#1498); entries from before say nothing.
+    values["may_burn"] = (
+        " Characters may destroy the letters they receive." if data.get("burning") else ""
     )
     # Given at a Play View game: " at game 3".
     values["at_game"] = f" at game {data['game']}" if data.get("game") else ""

@@ -70,6 +70,13 @@ after, on its own; "when staff say", when a storyteller delivers it. Until then
 nothing of it reaches its recipients, nor any notification. Staff see it in the queue,
 with its trigger and how it is hidden, and can deliver it, change its trigger, or end
 it (found and destroyed, say: never delivered, and its award not given back).
+
+**Burning (#1498).** Where the troupe lets characters destroy letters, off by default,
+a character a letter came to can burn it (`burn`): it is gone for that character, from
+its letters, its export, the bell of those who speak for it and any Discord message
+still waiting to go (one Discord already has can't be unsent). Its other recipients and
+its sender keep theirs, and never learn of it. Staff still read it, marked burned, with
+when and by whom. Nobody can undo it.
 """
 
 import uuid
@@ -80,7 +87,7 @@ from typing import Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import ColumnElement, false, func, select
+from sqlalchemy import ColumnElement, delete, false, func, select, update
 from sqlalchemy.orm import Session
 
 from horatio import (
@@ -94,11 +101,16 @@ from horatio import (
 )
 from horatio.models import (
     Character,
+    DiscordNotice,
     DowntimeCycle,
+    EmailNotice,
     Letter,
     LetterGrant,
     LetterRecipient,
+    Notification,
     NpcAssignment,
+    PushDevice,
+    PushNotice,
     Troupe,
     User,
 )
@@ -169,7 +181,8 @@ class LetterSettings(BaseModel):
     """How a troupe's characters write letters, as Settings › Between characters sets
     it. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's
     touches are each off by default: written in a language, signed as an alias or
-    unsigned, sealed, and sent by a courier."""
+    unsigned, sealed, and sent by a courier. So is letting characters burn the letters
+    they receive (#1498)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -187,6 +200,7 @@ class LetterSettings(BaseModel):
     # Letter awards staff can make from a downtime (horatio.letter_awards), each off by
     # default: hiding a letter (#1494).
     hidden: bool = False
+    burning: bool = False
 
 
 def settings_of(troupe: Troupe) -> LetterSettings:
@@ -266,6 +280,7 @@ def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSett
         most_recipients=wanted.most_recipients,
         touches=touches_words(wanted),
         awards=awards_words(wanted),
+        burning=wanted.burning,
     )
 
 
@@ -335,8 +350,12 @@ def on_sender_side(db: Session, user: User, letter: Letter) -> bool:
 
 def reading_as(db: Session, user: User, letter: Letter) -> list[LetterRecipient]:
     """The recipients `user` reads it as: those it was delivered to whom they speak
-    for."""
-    found = [r for r in recipients(db, letter) if r.delivered_at and r.character_id]
+    for, and who haven't burned it."""
+    found = [
+        r
+        for r in recipients(db, letter)
+        if r.delivered_at and r.character_id and r.burned_at is None
+    ]
     if not found:
         return []
     speaking = voices(db, [r.character_id for r in found if r.character_id], letter.troupe_id)
@@ -1689,9 +1708,12 @@ def mark_read(db: Session, user: User, letter: Letter) -> None:
 
 
 def of_character(db: Session, character: Character) -> list[Letter]:
-    """Every letter from the character, and every one delivered to it, newest first."""
+    """Every letter from the character, and every one delivered to it and not burned,
+    newest first."""
     received = select(LetterRecipient.letter_id).where(
-        LetterRecipient.character_id == character.id, LetterRecipient.delivered_at.is_not(None)
+        LetterRecipient.character_id == character.id,
+        LetterRecipient.delivered_at.is_not(None),
+        LetterRecipient.burned_at.is_(None),
     )
     return list(
         db.scalars(
@@ -1702,6 +1724,77 @@ def of_character(db: Session, character: Character) -> list[Letter]:
                 Letter.id,
             )
         )
+    )
+
+
+# --- burning (#1498) ------------------------------------------------------------------------
+
+
+def burn(db: Session, actor: User, letter: Letter, character_id: uuid.UUID) -> None:
+    """A character a letter came to burns it, by its player or one its NPC is assigned
+    to, where the troupe lets characters destroy letters: gone for that character, and
+    from the notifications of those who speak for it (`forget`). Its other recipients
+    and its sender keep theirs. Staff still read it, marked burned. It can't be undone."""
+    troupe = db.get_one(Troupe, letter.troupe_id)
+    if not settings_of(troupe).burning:
+        raise conflict(f"{troupe.name} doesn't let characters destroy letters.")
+    rows = [r for r in reading_as(db, actor, letter) if r.character_id == character_id]
+    if not rows:
+        raise forbidden("Only a character the letter came to can burn it.")
+    at = now()
+    for row in rows:
+        row.burned_at = at
+        row.burned_by_id = actor.id
+    db.flush()
+    forget(db, letter, character_id)
+    audit.record(
+        db,
+        actor,
+        "letter.burned",
+        troupe_id=troupe.id,
+        character_id=character_id,
+        letter=described(letter, names_of(db, letter)),
+    )
+
+
+def forget(db: Session, letter: Letter, character_id: uuid.UUID) -> None:
+    """Take a burned letter out of the notifications of those who speak for the
+    character: the bell's line that it arrived, and what still waits to go by email,
+    push or Discord. A Discord message for a batch of letters goes as a line and a
+    link, without their words. One already sent can't be taken back."""
+    people = voices(db, [character_id], letter.troupe_id)[character_id]
+    if not people:
+        return
+    link = f"/letters/{letter.id}"
+    db.execute(
+        delete(Notification).where(
+            Notification.user_id.in_(people),
+            Notification.character_id == character_id,
+            Notification.link == link,
+        )
+    )
+    # Someone who still reads it as another character it came to keeps its messages.
+    gone = {p for p in people if not reading_as(db, db.get_one(User, p), letter)}
+    if gone:
+        db.execute(
+            delete(DiscordNotice).where(DiscordNotice.user_id.in_(gone), DiscordNotice.link == link)
+        )
+        db.execute(
+            delete(EmailNotice).where(EmailNotice.user_id.in_(gone), EmailNotice.link == link)
+        )
+        db.execute(
+            delete(PushNotice).where(
+                PushNotice.device_id.in_(select(PushDevice.id).where(PushDevice.user_id.in_(gone))),
+                PushNotice.link == link,
+            )
+        )
+    db.execute(
+        update(DiscordNotice)
+        .where(
+            DiscordNotice.user_id.in_(people),
+            DiscordNotice.link == f"/characters/{character_id}/letters",
+        )
+        .values(content=None)
     )
 
 
