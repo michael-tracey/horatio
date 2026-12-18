@@ -38,6 +38,14 @@ describe("downtime keywords", () => {
     expect(withKeyword(fields, observe).aimed_at).toEqual(["a"]);
   });
 
+  it("drops the letter to examine when the keyword no longer asks for one (#1495)", () => {
+    const examine = kw("examine_letter", ["letter"]);
+    const fields = { keyword: "examine_letter", letter_id: "l1" };
+    expect(dropped(fields, examine)).toEqual([]);
+    expect(dropped(fields, narrative)).toEqual(["the letter"]);
+    expect(withKeyword(fields, narrative)).toEqual({ keyword: "narrative" });
+  });
+
   it("costs nothing more for something already being learned, or feeding in a territory", () => {
     expect(baseCost({ keyword: "learn", owed_action_id: "x" }, keywords)).toBe(0);
     expect(baseCost({ keyword: "learn" }, keywords)).toBe(1);

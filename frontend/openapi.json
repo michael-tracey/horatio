@@ -23638,7 +23638,10 @@
           "award": {
             "anyOf": [
               {
-                "const": "hide",
+                "enum": [
+                  "hide",
+                  "forge"
+                ],
                 "type": "string"
               },
               {
@@ -23659,6 +23662,22 @@
             ],
             "title": "Character Id"
           },
+          "finding": {
+            "anyOf": [
+              {
+                "enum": [
+                  "nothing",
+                  "forgery",
+                  "writer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding"
+          },
           "kind": {
             "enum": [
               "hungry_dead",
@@ -23668,7 +23687,8 @@
               "overtaxed",
               "recovery",
               "lowered",
-              "letter_award"
+              "letter_award",
+              "letter_examined"
             ],
             "title": "Kind",
             "type": "string"
@@ -26864,6 +26884,53 @@
           "response_id"
         ],
         "title": "EventDowntimeOut",
+        "type": "object"
+      },
+      "ExaminingOut": {
+        "description": "The letter an Examine a letter action names (#1495), for staff to say what was\nfound: as its examiner sees it, and the truth.",
+        "properties": {
+          "forged_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "letter_id": {
+            "format": "uuid",
+            "title": "Letter Id",
+            "type": "string"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "shown_sender": {
+            "title": "Shown Sender",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter_id",
+          "subject",
+          "shown_sender",
+          "sender_name",
+          "forged_as",
+          "found"
+        ],
+        "title": "ExaminingOut",
         "type": "object"
       },
       "ExceptionAskOut": {
@@ -31044,6 +31111,44 @@
           "held_back"
         ],
         "title": "HeldBack",
+        "type": "object"
+      },
+      "HeldLetterOut": {
+        "description": "A letter the character holds, which an Examine a letter action can name (#1495):\nas its character reads it.",
+        "properties": {
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "sender_name": {
+            "title": "Sender Name",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "sender_name",
+          "delivered_at"
+        ],
+        "title": "HeldLetterOut",
         "type": "object"
       },
       "HeldLocationNameOut": {
@@ -36608,7 +36713,10 @@
         "description": "A letter award staff can make from the response (#1494): \"May hide a letter\".",
         "properties": {
           "kind": {
-            "const": "hide",
+            "enum": [
+              "hide",
+              "forge"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -36658,6 +36766,35 @@
           "allowance"
         ],
         "title": "LetterCharacterOut",
+        "type": "object"
+      },
+      "LetterFindingOut": {
+        "description": "What examining a letter found (#1495), for the character who had it examined\nand staff.",
+        "properties": {
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "finding": {
+            "enum": [
+              "nothing",
+              "forgery",
+              "writer"
+            ],
+            "title": "Finding",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_name",
+          "finding",
+          "words"
+        ],
+        "title": "LetterFindingOut",
         "type": "object"
       },
       "LetterGrantIn": {
@@ -36795,6 +36932,24 @@
             ],
             "title": "Courier"
           },
+          "forged_as": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "forged_how": {
+            "default": "",
+            "maxLength": 2100,
+            "title": "Forged How",
+            "type": "string"
+          },
           "hidden": {
             "anyOf": [
               {
@@ -36912,6 +37067,24 @@
               }
             ],
             "title": "Courier"
+          },
+          "forged_as": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "forged_how": {
+            "default": "",
+            "maxLength": 2100,
+            "title": "Forged How",
+            "type": "string"
           },
           "hidden": {
             "anyOf": [
@@ -37104,6 +37277,47 @@
               }
             ],
             "title": "Delivered At"
+          },
+          "examined": {
+            "items": {
+              "$ref": "#/components/schemas/LetterFindingOut"
+            },
+            "title": "Examined",
+            "type": "array"
+          },
+          "forged_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "forged_as_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As Id"
+          },
+          "forged_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged How"
           },
           "held": {
             "title": "Held",
@@ -37391,6 +37605,9 @@
           "hidden",
           "hidden_until",
           "hidden_how",
+          "forged_as",
+          "forged_as_id",
+          "forged_how",
           "body",
           "seal",
           "seal_broken",
@@ -37408,7 +37625,8 @@
           "can_break_seal",
           "can_waylay",
           "can_change_hidden",
-          "can_end"
+          "can_end",
+          "examined"
         ],
         "title": "LetterOut",
         "type": "object"
@@ -37548,6 +37766,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "forgery": {
+            "default": false,
+            "title": "Forgery",
+            "type": "boolean"
+          },
           "hidden": {
             "default": false,
             "title": "Hidden",
@@ -37639,6 +37862,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "forgery": {
+            "default": false,
+            "title": "Forgery",
+            "type": "boolean"
+          },
           "hidden": {
             "default": false,
             "title": "Hidden",
@@ -37699,6 +37927,40 @@
               }
             ],
             "title": "Delivered At"
+          },
+          "forged_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "forged_as_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As Id"
+          },
+          "forged_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged How"
           },
           "held": {
             "title": "Held",
@@ -37927,7 +38189,10 @@
           "waylaid",
           "hidden",
           "hidden_until",
-          "hidden_how"
+          "hidden_how",
+          "forged_as",
+          "forged_as_id",
+          "forged_how"
         ],
         "title": "LetterSummaryOut",
         "type": "object"
@@ -37965,7 +38230,10 @@
           },
           "awards": {
             "items": {
-              "const": "hide",
+              "enum": [
+                "hide",
+                "forge"
+              ],
               "type": "string"
             },
             "title": "Awards",
@@ -42424,6 +42692,14 @@
               "$ref": "#/components/schemas/LearningOut"
             },
             "title": "Learning",
+            "type": "array"
+          },
+          "letters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HeldLetterOut"
+            },
+            "title": "Letters",
             "type": "array"
           },
           "player_nominations": {
@@ -57556,6 +57832,16 @@
             "title": "Applied",
             "type": "array"
           },
+          "examining": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExaminingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "halved": {
             "title": "Halved",
             "type": "boolean"
@@ -64445,6 +64731,40 @@
             ],
             "title": "Delivered At"
           },
+          "forged_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As"
+          },
+          "forged_as_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged As Id"
+          },
+          "forged_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forged How"
+          },
           "goes_out": {
             "enum": [
               "at",
@@ -64710,6 +65030,9 @@
           "hidden",
           "hidden_until",
           "hidden_how",
+          "forged_as",
+          "forged_as_id",
+          "forged_how",
           "goes_out",
           "goes_out_at",
           "queued_at"

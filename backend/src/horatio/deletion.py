@@ -78,6 +78,7 @@ from horatio.models import (
     InfluenceEntry,
     Letter,
     LetterAward,
+    LetterExamination,
     LetterGrant,
     LetterRecipient,
     Location,
@@ -686,6 +687,9 @@ LINKS: tuple[Link, ...] = (
     Link(Conversation.asked_as_id, "unlinked", "private conversations asked for as it"),
     # Its letters stay with the characters they went between, with its name (#1473).
     Link(Letter.sender_id, "kept", "letters it sent", name=Letter.subject),
+    # Forged in its name (#1495): counted with those it sent, as the world sees them,
+    # and never named, so the dialog doesn't tell its player of a forgery.
+    Link(Letter.forged_as_id, "kept", "letters it sent"),
     Link(
         LetterRecipient.character_id,
         "kept",
@@ -695,6 +699,7 @@ LINKS: tuple[Link, ...] = (
     ),
     Link(LetterGrant.character_id, "removed", "extra letters it was given"),
     Link(LetterAward.character_id, "removed", "letter awards it was given"),
+    Link(LetterExamination.character_id, "removed", "what examining its letters found"),
     Link(NpcClaim.character_id, "removed", "its claim links"),
     Link(StockNpc.character_id, "removed", "its Stock NPC rating and specializations"),
     Link(Notification.character_id, "kept", "notifications about it"),

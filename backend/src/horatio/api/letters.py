@@ -2,7 +2,8 @@
 writing one, from its page and the Play View; a letter's own page; and the staff's
 side under Game night › Letters: those waiting for approval, waiting to go out and
 delivered, holding, stopping, delivering and extra letters, and hidden letters (#1494).
-And the troupe's settings
+Forged letters (#1495) show their recipients the forged name, and what examining one
+found to the character who had it examined. And the troupe's settings
 Between characters (horatio.between_characters): conversations, letters and the
 players stopped from both."""
 
@@ -15,7 +16,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import between_characters, conversations, letter_awards, letters, locations, signets
+from horatio import (
+    between_characters,
+    conversations,
+    letter_awards,
+    letter_examinations,
+    letters,
+    locations,
+    signets,
+)
 from horatio.api.conversations import (
     ConversationChoiceOut,
     ConversationPlayerOut,
@@ -94,6 +103,21 @@ class LetterSummaryOut(BaseModel):
     hidden: Trigger | None
     hidden_until: datetime | None
     hidden_how: str | None
+    # #1495. Forged as another character, and how, for its sender's side and staff.
+    # Its recipients see the forged character as its sender.
+    forged_as: str | None
+    forged_as_id: uuid.UUID | None
+    forged_how: str | None
+
+
+class LetterFindingOut(BaseModel):
+    """What examining a letter found (#1495), for the character who had it examined
+    and staff."""
+
+    character_name: str
+    finding: letter_examinations.Finding
+    # "It's a forgery, written by Marcus Vale."
+    words: str
 
 
 class LetterReplyToOut(BaseModel):
@@ -132,6 +156,9 @@ class LetterOut(LetterSummaryOut):
     # A hidden letter not yet delivered (#1494): change when it goes, or end it.
     can_change_hidden: bool
     can_end: bool
+    # #1495. What examining it found: for those who read as the character who had it
+    # examined, theirs; for staff, all.
+    examined: list[LetterFindingOut]
 
 
 class LetterTroupeOut(BaseModel):
@@ -195,6 +222,14 @@ class LetterIn(BaseModel):
     hidden: Trigger | None = None
     hidden_until: datetime | None = None
     hidden_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
+    # #1495, with the award: forged as another character of the troupe, and how.
+    forged_as: uuid.UUID | None = None
+    forged_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
+
+    def forging(self) -> letters.Forging | None:
+        if self.forged_as is None:
+            return None
+        return letters.Forging(as_id=self.forged_as, how=self.forged_how)
 
     def hiding(self) -> letters.Hiding | None:
         if self.hidden is None:
@@ -361,7 +396,11 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
     troupe = db.get_one(Troupe, letter.troupe_id)
     mine = letters.reading_as(db, user, letter)
     sender_side = letters.on_sender_side(db, user, letter)
-    knows = staff or sender_side or letter.signature == letters.CHARACTER
+    knows = (
+        staff
+        or sender_side
+        or (letter.signature == letters.CHARACTER and not letters.forged(letter))
+    )
     readable = letters.can_read(db, user, letter)
     writer = (
         db.get(User, letter.written_by_id)
@@ -372,7 +411,8 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "id": letter.id,
         "troupe_id": troupe.id,
         "troupe_name": troupe.name,
-        "sender_id": letter.sender_id if knows else None,
+        # A forged letter's recipients see the character it was forged as (#1495).
+        "sender_id": letter.sender_id if knows else letter.forged_as_id,
         "sender_name": letter.sender_name if knows else letters.shown_sender(letter),
         "recipients": recipients_out(db, user, letter, staff),
         "subject": letter.subject if readable else "",
@@ -395,6 +435,9 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "hidden": letter.hidden_trigger if sender_side or staff else None,
         "hidden_until": letter.hidden_until if sender_side or staff else None,
         "hidden_how": letter.hidden_how if sender_side or staff else None,
+        "forged_as": letter.forged_as_name if sender_side or staff else None,
+        "forged_as_id": letter.forged_as_id if sender_side or staff else None,
+        "forged_how": letter.forged_how if sender_side or staff else None,
     }
 
 
@@ -456,6 +499,18 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "can_waylay": staff and letter.state == letters.QUEUED and bool(letter.courier_name),
             "can_change_hidden": staff and unsent and letter.hidden_trigger is not None,
             "can_end": staff and unsent and letter.hidden_trigger is not None,
+            "examined": [
+                LetterFindingOut(
+                    character_name=name,
+                    finding=row.finding,  # type: ignore[arg-type]
+                    words=letter_examinations.words(row, letter),
+                )
+                for row, name in letter_examinations.of_letter(
+                    db,
+                    letter,
+                    None if staff else {r.character_id for r in mine if r.character_id},
+                )
+            ],
         }
     )
 
@@ -605,6 +660,7 @@ def write_letter(
         send_now=body.send,
         touches=body.touches(),
         hiding=body.hiding(),
+        forging=body.forging(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -637,6 +693,7 @@ def edit_letter(
         body.body,
         body.touches(),
         body.hiding(),
+        forging=body.forging(),
     )
     db.commit()
     return letter_out(db, user, letter)

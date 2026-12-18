@@ -79,7 +79,13 @@ from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
 from horatio.models.investigations import IdentityInvestigation, IdentityTest
-from horatio.models.letters import Letter, LetterAward, LetterGrant, LetterRecipient
+from horatio.models.letters import (
+    Letter,
+    LetterAward,
+    LetterExamination,
+    LetterGrant,
+    LetterRecipient,
+)
 from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
@@ -237,6 +243,7 @@ __all__ = [
     "InfluenceEffect",
     "Letter",
     "LetterAward",
+    "LetterExamination",
     "LetterGrant",
     "LetterRecipient",
     "Location",

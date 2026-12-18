@@ -147,6 +147,7 @@ def test_letters_are_off_until_the_storytellers_turn_them_on(post: Post) -> None
         "seals": False,
         "couriers": False,
         "hidden": False,
+        "forgery": False,
     }
     assert any(
         "set the troupe's letters to open, with 2 letters each downtime cycle, delivered 12"

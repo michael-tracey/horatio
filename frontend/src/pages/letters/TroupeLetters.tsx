@@ -7,6 +7,7 @@ import { ActionMenu, MenuItem } from "../../components/ActionMenu";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
+import { ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { allowanceWords, deliveryWords, goesOutWords, LETTER_MODES, returnedLine, shortTo, staffAct, stateLabel, toLine, type StaffAction } from "./letters";
 
@@ -186,6 +187,7 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
       <HiddenLines letter={l} />
+      <ForgedLines letter={l} />
       {changing && <ChangeHidden letter={l} onDone={() => setChanging(false)} />}
       {noting && (
         <form
@@ -242,6 +244,7 @@ function DoneRow({ letter: l }: { letter: LetterSummaryOut }) {
         <span className="min-w-0 text-mist sm:flex-1">
           {l.sender_name} to {toLine(l)}
           {l.on_behalf ? ` (by ${l.written_by ?? "staff"}, on their behalf)` : ""}
+          {l.forged_as ? `, forged as ${l.forged_as}` : ""}
         </span>
         {at && <span className="text-xs text-mist">{dates.dateTime(at)}</span>}
         <Badge tone={l.state === "stopped" || l.state === "refused" || l.state === "ended" ? "blood" : l.state === "delivered" ? "gold" : "mist"}>{stateLabel(l)}</Badge>

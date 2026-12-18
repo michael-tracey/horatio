@@ -8,19 +8,32 @@ import { Button, ErrorText, Field, Select } from "./ui";
 
 type Kind = EffectIn["kind"];
 type AwardKind = NonNullable<EffectIn["award"]>;
+type Finding = NonNullable<EffectIn["finding"]>;
 
-/** One effect staff can choose: `key` tells apart the letter awards, all of kind "letter_award". */
-export type EffectChoice = { key: string; kind: Kind; award?: AwardKind; label: string; aimed: boolean };
+/** One effect staff can choose: `key` tells apart the letter awards, all of kind "letter_award", and the findings. */
+export type EffectChoice = { key: string; kind: Kind; award?: AwardKind; finding?: Finding; label: string; aimed: boolean };
+
+/**
+ * What examining a letter can find (#1495), for an Examine a letter action not yet resolved:
+ * nothing, a forgery (only of a letter that is one), or who really wrote it.
+ */
+function findingChoices(effects: ResponseEffectsOut): EffectChoice[] {
+  const e = effects.examining;
+  if (!e || e.found) return [];
+  const choice = (finding: Finding, words: string): EffectChoice => ({ key: `letter_examined:${finding}`, kind: "letter_examined", finding, label: `Examining “${e.subject}”: ${words}`, aimed: false });
+  return [choice("nothing", "nothing found"), ...(e.forged_as ? [choice("forgery", "it's a forgery")] : []), choice("writer", `written by ${e.sender_name}`)];
+}
 
 /**
  * The effects staff can apply, as the list offers them; effects on another character need one
- * chosen. Then the letter awards the troupe turned on (#1494), each for the response's character
- * until the troupe's next cycle opens.
+ * chosen. An Examine a letter action's findings come first (#1495). Then the letter awards the
+ * troupe turned on (#1494), each for the response's character until the troupe's next cycle opens.
  */
 export function effectChoices(effects: ResponseEffectsOut): EffectChoice[] {
   const cost = effects.indirect_cost;
   const plain = (kind: Kind, label: string, aimed: boolean): EffectChoice => ({ key: kind, kind, label, aimed });
   return [
+    ...findingChoices(effects),
     plain("hungry_dead", "Call of the Hungry Dead: another character loses 1 action, once (p. 181)", true),
     ...(cost ? [plain("indirect_attack", `Indirect influence attack: another character loses ${cost} ${cost === 1 ? "action" : "actions"} (p. 512)`, true)] : []),
     plain("crafts", "Crafts: Resources +1 this month (p. 93)", false),
@@ -40,6 +53,8 @@ export function effectChoices(effects: ResponseEffectsOut): EffectChoice[] {
  * (#1494). Folded away until staff open it, and only for storytellers and assistants.
  */
 export function ResponseEffects({ item }: { item: WorkItemOut }) {
+  // An Examine a letter action (#1495) is resolved here, with what was found.
+  const examining = item.keyword_key === "examine_letter";
   const [open, setOpen] = useState(false);
   // A Craft or Perform action (#509) comes with its boost ready to apply.
   const boost: Kind | "" = item.keyword_key === "craft" ? "crafts" : item.keyword_key === "perform" ? "performance" : "";
@@ -53,7 +68,7 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
   const apply = useAction(
     async ({ choice, lowered }: { choice: EffectChoice; lowered?: LowerIn }) => {
       const found = await unwrap(
-        api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: choice.kind, award: choice.award ?? null, character_id: target || null, lowered: lowered ?? null } }),
+        api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: choice.kind, award: choice.award ?? null, finding: choice.finding ?? null, character_id: target || null, lowered: lowered ?? null } }),
       );
       client.setQueryData(key, found);
       setKind("");
@@ -71,7 +86,7 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
   if (!open)
     return (
       <Button variant="ghost" className="self-start px-0" aria-expanded={false} onClick={() => setOpen(true)}>
-        Effects on allowances and backgrounds…
+        {examining ? "What examining the letter found, and other effects…" : "Effects on allowances and backgrounds…"}
       </Button>
     );
   const data = effects.data;
@@ -80,9 +95,16 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
   return (
     <section className="flex flex-col gap-2 border-t border-ash pt-2" aria-label={`Effects of ${item.character_name}'s action`}>
       <Button variant="ghost" className="self-start px-0" aria-expanded onClick={() => setOpen(false)}>
-        Effects on allowances and backgrounds
+        {examining ? "What examining the letter found, and other effects" : "Effects on allowances and backgrounds"}
       </Button>
       <ErrorText error={effects.error} />
+      {data?.examining && (
+        <p className="text-sm text-mist">
+          {item.character_name} reads “{data.examining.subject}” as from {data.examining.shown_sender}.{" "}
+          {data.examining.forged_as ? `${data.examining.sender_name} forged it, as ${data.examining.forged_as}.` : `${data.examining.sender_name} wrote it.`} What you find shows on the letter for{" "}
+          {item.character_name} alone.
+        </p>
+      )}
       {data && data.applied.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {data.applied.map((a) => (

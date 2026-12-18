@@ -33,7 +33,12 @@ class Letter(Record):
     be delivered on a date (`hidden_until`) or when staff say (`hidden_trigger`), with
     how it is hidden (`hidden_how`). Until then nothing of it reaches its recipients;
     staff can deliver it, change its trigger, or end it (`ended`: found and destroyed,
-    say)."""
+    say).
+
+    #1495: forged, with a letter award, as another character of the troupe
+    (`forged_as_id`, with its name kept in `forged_as_name`), and how it was forged
+    (`forged_how`). Its recipients see the forged name and seal; `sender_id` stays the
+    character who really wrote it, for its sender's side and staff."""
 
     __tablename__ = "letters"
     __table_args__ = (
@@ -119,6 +124,13 @@ class Letter(Record):
     hidden_trigger: Mapped[str | None]
     hidden_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_how: Mapped[str | None]
+    # #1495. Forged as another character, with its name kept, and how it was forged
+    # (a sample of handwriting, a copied seal, a scribe), for its sender's side and staff.
+    forged_as_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    forged_as_name: Mapped[str | None]
+    forged_how: Mapped[str | None]
 
 
 class LetterRecipient(Record):
@@ -196,3 +208,30 @@ class LetterAward(Record):
     letter_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("letters.id", ondelete="SET NULL"), index=True
     )
+
+
+class LetterExamination(Record):
+    """What staff found when a character examined a letter it holds, as a downtime
+    action (#1495, horatio.letter_examinations), recorded from that action's response:
+    `nothing`, a `forgery`, or its true `writer` (with the name found kept). It shows
+    on the letter for that character alone."""
+
+    __tablename__ = "letter_examinations"
+    __table_args__ = (
+        CheckConstraint("finding in ('nothing', 'forgery', 'writer')", name="finding"),
+    )
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    letter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("letters.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    # The response it was found from: one finding each; undoing it there removes it.
+    response_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("responses.id", ondelete="CASCADE"), unique=True
+    )
+    finding: Mapped[str]
+    writer_name: Mapped[str | None]
+    found_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))

@@ -20,6 +20,20 @@ describe("effectChoices", () => {
     expect(new Set(offered.map((c) => c.key)).size).toBe(offered.length);
   });
 
+  it("offers what examining a letter found, a forgery only of one that is, once (#1495)", () => {
+    const examining = { letter_id: "l", subject: "A favour", shown_sender: "Cora Lind", sender_name: "Agnes Wren", forged_as: "Cora Lind", found: false };
+    const offered = effectChoices({ ...none, examining });
+    expect(offered.slice(0, 3).map((c) => [c.finding, c.label])).toEqual([
+      ["nothing", "Examining “A favour”: nothing found"],
+      ["forgery", "Examining “A favour”: it's a forgery"],
+      ["writer", "Examining “A favour”: written by Agnes Wren"],
+    ]);
+    expect(offered[0]).toMatchObject({ kind: "letter_examined", aimed: false });
+    const genuine = effectChoices({ ...none, examining: { ...examining, forged_as: null } });
+    expect(genuine.filter((c) => c.kind === "letter_examined").map((c) => c.finding)).toEqual(["nothing", "writer"]);
+    expect(effectChoices({ ...none, examining: { ...examining, found: true } }).some((c) => c.kind === "letter_examined")).toBe(false);
+  });
+
   it("offers halving the wait only while Resources recover, once", () => {
     expect(effectChoices({ ...none, recovering: true }).map((c) => c.kind)).toContain("recovery");
     expect(effectChoices({ ...none, recovering: true, halved: true }).map((c) => c.kind)).not.toContain("recovery");

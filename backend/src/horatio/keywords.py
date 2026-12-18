@@ -27,6 +27,9 @@ end.
   the one action a cycle the skill gives.
 - **Quest** is the form's Quest action (horatio.quest_actions), never chosen on another
   question.
+- **Examine a letter** (#1495) names a letter the character holds, which staff examine
+  for forgery from its response (horatio.letter_examinations). It is offered only
+  while the troupe has letter forgery on.
 
 Influence answers take no keyword: their influence action says what they are, and
 places them in the resolution order.
@@ -63,6 +66,7 @@ FIELDS: dict[str, str] = {
     "trait": "What to learn",
     "teacher": "The teacher, if any",
     "item": "The item wanted",
+    "letter": "A letter the character holds",
 }
 SUBJECT = "subject"
 TERRITORY = "territory"
@@ -70,6 +74,7 @@ LEARN = "learn"
 TEACHER = "teacher"
 ITEM = "item"
 OWED = "owed_action_id"
+LETTER = "letter_id"
 # Keys of `structured` that belong to a keyword's fields, dropped when it no longer
 # asks for them.
 FIELD_KEYS: dict[str, tuple[str, ...]] = {
@@ -78,6 +83,7 @@ FIELD_KEYS: dict[str, tuple[str, ...]] = {
     "trait": (LEARN, OWED),
     "teacher": (TEACHER,),
     "item": (ITEM,),
+    "letter": (LETTER,),
 }
 
 # The resolution order, after Land of the Sky's: influence first, then Computer's
@@ -103,6 +109,7 @@ CANCEL = "cancel"
 BEYOND = "beyond_your_means"
 CRAFT = "craft"
 PERFORM = "perform"
+EXAMINE = "examine_letter"
 # Owed actions that a Learn action stands for: learning a dot, or gaining a merit.
 LEARNING_REASONS = ("Learning ", "Gaining ")
 
@@ -218,6 +225,13 @@ DEFAULTS: tuple[Keyword, ...] = tuple(
                 computers_only=True,
                 step=4,
             ),
+            Keyword(
+                EXAMINE,
+                "Examine a letter",
+                "Have a letter your character holds examined: is it what it seems, and who"
+                " really wrote it? Choose the letter.",
+                fields=("letter",),
+            ),
         )
     )
 )
@@ -292,16 +306,27 @@ class Context:
     territories: bool = False
     # Its social age, for keywords required each cycle.
     age: str = ""
+    # Letter forgery is on (#1495), so it can examine a letter: one of those it holds,
+    # by id.
+    forgery: bool = False
+    letters: frozenset[str] = frozenset()
 
 
 def context(db: Session, character: Character, troupe: Troupe, feeds: bool) -> Context:
-    from horatio import targets, territories
+    from horatio import letter_examinations, targets, territories
 
+    forgery = letter_examinations.on(troupe)
     return Context(
         computer=targets.has_computer(db, character),
         feeds=feeds,
         territories=territories.on(troupe),
         age=social_age.standings(db, [character.id])[character.id].age,
+        forgery=forgery,
+        letters=frozenset(
+            str(lt.id) for lt in letter_examinations.held(db, troupe.id, character.id)
+        )
+        if forgery
+        else frozenset(),
     )
 
 
@@ -316,6 +341,8 @@ def fits(keyword: Keyword, question: Question, ctx: Context) -> bool:
     if keyword.effect == FEED and not ctx.feeds:
         return False
     if keyword.effect == PATROL and not ctx.territories:
+        return False
+    if keyword.effect == EXAMINE and not ctx.forgery:
         return False
     return keyword.effect != QUEST
 
@@ -334,8 +361,12 @@ def takes_keywords(keywords: Sequence[Keyword], question: Question) -> bool:
 
 def asked_fields(keyword: Keyword, ctx: Context) -> tuple[str, ...]:
     """The keyword's fields as the character is asked them: a territory only while
-    territories are played."""
-    return tuple(f for f in keyword.fields if f != "territory" or ctx.territories)
+    territories are played, a letter only while letter forgery is on."""
+    return tuple(
+        f
+        for f in keyword.fields
+        if (f != "territory" or ctx.territories) and (f != "letter" or ctx.forgery)
+    )
 
 
 # --- an answer ----------------------------------------------------------------------------
@@ -426,6 +457,11 @@ def check_answer(
         except ValueError:
             raise unprocessable(f"{question.prompt!r}: choose a feeding territory.") from None
         kept[TERRITORY] = str(kept[TERRITORY])
+    if LETTER in kept:
+        kept_before = before is not None and before.structured.get(LETTER) == kept[LETTER]
+        if str(kept[LETTER]) not in ctx.letters and not kept_before:
+            raise unprocessable(f"{question.prompt!r}: choose a letter your character holds.")
+        kept[LETTER] = str(kept[LETTER])
     if keyword.asks("character") and targets.aim_count(kept) > 1:
         raise unprocessable(f"{question.prompt!r}: {keyword.name} is aimed at one character.")
     # Computer's Cancel and Observe are marked by their keyword, once it is aimed.
@@ -468,6 +504,8 @@ def missing(keyword: Keyword, structured: Mapping[str, Any], ctx: Context) -> li
             gaps.append("what to learn")
         elif name == "item" and not text(structured, ITEM):
             gaps.append("the item wanted")
+        elif name == "letter" and not structured.get(LETTER):
+            gaps.append("which letter")
     return gaps
 
 
@@ -478,8 +516,10 @@ def required_now(keywords: Sequence[Keyword], ctx: Context) -> list[Keyword]:
 
 def details(db: Session, structured: Mapping[str, Any]) -> list[str]:
     """What the answer's keyword fields say, in words, for staff: never who it is aimed
-    at, which only some staff see (horatio.targets)."""
-    from horatio.models import FeedingTerritory
+    at, which only some staff see (horatio.targets). A letter to examine shows as its
+    reader sees it: its subject and who it is from."""
+    from horatio import letters
+    from horatio.models import FeedingTerritory, Letter
 
     found: list[str] = []
     territory = structured.get(TERRITORY)
@@ -499,6 +539,16 @@ def details(db: Session, structured: Mapping[str, Any]) -> list[str]:
             found.append(f"{label}: {text(structured, key)}")
     if structured.get(OWED):
         found.append("Already taken from the allowance, as learning owes")
+    if structured.get(LETTER):
+        try:
+            letter = db.get(Letter, uuid.UUID(str(structured[LETTER])))
+        except ValueError:
+            letter = None
+        found.append(
+            f"Letter: “{letter.subject}”, from {letters.shown_sender(letter)}"
+            if letter
+            else "Letter: one no longer kept"
+        )
     return found
 
 

@@ -14,6 +14,7 @@ import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { useCharacterLetters } from "./CharacterLetters";
+import { Examined, ForgedLines } from "./ForgedLetter";
 import { ChangeHidden, HiddenLines } from "./HiddenLetter";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
@@ -34,6 +35,10 @@ import { WriteLetter } from "./WriteLetter";
  *
  * A hidden letter (#1494) says, to its sender's side and staff alone, when it goes and how it's
  * hidden. Staff deliver it, change when it goes, or end it.
+ *
+ * A forged one (#1495) shows its recipients the forged name and seal; its sender's side and staff
+ * see whom it's forged as, and how. What examining it found shows to the character who had it
+ * examined, and to staff.
  */
 export function LetterPage() {
   const { letterId = "" } = useParams();
@@ -93,6 +98,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             {l.sender_name}
             {l.signed_as && <span className="text-mist">, as {l.signed_as}</span>}
             {l.unsigned && l.sender_id && <span className="text-mist">, unsigned</span>}
+            {l.forged_as && <span className="text-mist">, forged as {l.forged_as}</span>}
             {l.on_behalf && <span className="text-mist"> (written by staff on their behalf{l.written_by ? `: ${l.written_by}` : ""})</span>}
           </dd>
           <dt className="text-mist">To</dt>
@@ -151,7 +157,8 @@ function Letter({ letter: l }: { letter: LetterOut }) {
           </div>
         )}
       </article>
-      {(l.state !== "delivered" || returned || l.note || l.waylaid_message || l.seal_note) && (
+      <Examined found={l.examined} />
+      {(l.state !== "delivered" || returned || l.note || l.waylaid_message || l.seal_note || l.forged_as) && (
         <Card title="Where it stands">
           <div className="flex flex-col gap-2 text-sm">
             <div>
@@ -160,6 +167,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             {l.state === "waiting" && !l.held && <p>The troupe's storytellers approve it before it goes out.</p>}
             {l.state === "queued" && !l.held && !l.hidden && <p>It goes out as the troupe delivers letters.</p>}
             {(l.state === "queued" || l.state === "waiting") && <HiddenLines letter={l} />}
+            <ForgedLines letter={l} />
             {l.state === "ended" && <p>The storytellers ended it before it was delivered: it never will be, and still counts.</p>}
             {l.state === "refused" && <p>The storytellers refused it, so it doesn't count.</p>}
             {l.state === "stopped" && <p>The storytellers stopped it before it was delivered: it came back to its sender, and doesn't count.</p>}
