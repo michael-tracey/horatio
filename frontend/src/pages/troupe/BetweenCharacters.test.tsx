@@ -24,6 +24,7 @@ const DATA: BetweenCharactersOut = {
     aliases: true,
     seals: false,
     couriers: false,
+    burning: true,
   },
   players: [],
   stopped: [],
@@ -76,6 +77,7 @@ describe("the letters options under Between characters (#1493)", () => {
       "Under an alias, or unsigned: Yes",
       "Sealed: No",
       "Sent by courier: No",
+      "Characters may destroy letters: Yes",
     ]);
   });
 

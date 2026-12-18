@@ -25,4 +25,5 @@ export const LETTER_INFO: Record<LetterOption, string> = {
   aliases: "On, the writer can sign a letter as one of their character's Alternate Identities, or leave it unsigned. Its recipients never learn who wrote it; staff always see the real sender. Off by default.",
   seals: "On, the writer can seal a letter and describe the seal, which its recipients see. Before it's delivered, staff can break the seal as a story event, and its recipients see it was broken. Off by default.",
   couriers: "On, the writer can send a letter by one of their character's Retainers. Before it's delivered, staff can waylay the courier, and the letter is lost or late. Off by default.",
+  burning: "With it on, a character a letter came to can burn it from the letter's page. It is gone for that character, from its letters and notifications; its sender and other recipients keep theirs and aren't told. Staff still read it, marked burned, with when and by whom. The player can't undo it. Off by default.",
 };

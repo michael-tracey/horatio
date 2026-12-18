@@ -11,7 +11,7 @@ import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textar
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
-import { allowanceWords, deliveryWords, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
+import { allowanceWords, deliveryWords, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -159,6 +159,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       ["allowance", LETTER_LABELS.allowance, allowanceWords(l)],
       ["delivery", LETTER_LABELS.delivery, delivered.charAt(0).toUpperCase() + delivered.slice(1)],
       ...LETTER_TOUCHES.map((t): [LetterOption, string, string] => [t.key, t.label, l[t.key] ? "Yes" : "No"]),
+      ["burning", LETTER_BURNING.label, l.burning ? "Yes" : "No"],
     ];
     return (
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
@@ -229,6 +230,12 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
             <Checkbox key={t.key} label={t.label} hint={t.hint} info={<LetterInfo option={t.key} label={t.label} />} checked={v[t.key]} onChange={(on) => form.set({ [t.key]: on })} />
           ))}
         </fieldset>
+        <Checkbox
+          label={LETTER_BURNING.label}
+          info={<LetterInfo option="burning" label={LETTER_BURNING.label} />}
+          checked={v.burning}
+          onChange={(burning) => form.set({ burning })}
+        />
       </SettingForm>
     </SettingCard>
   );
