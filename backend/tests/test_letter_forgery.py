@@ -327,3 +327,28 @@ def test_a_genuine_letter_can_t_be_found_a_forgery(forged: Forged) -> None:
     assert right.status_code == 200, right.text
     words = forged.letter(genuine, forged.bram).json()["examined"][0]["words"]
     assert words == "Nothing out of the ordinary was found."
+
+
+def test_a_forged_letter_burns_like_any_other_and_tells_nobody(forged: Forged) -> None:
+    forged.ready(burning=True)
+    sent = forged.forged()
+    forged.act(sent, "approve")
+    agnes_bell, cass_bell = forged.bell(forged.troupe.player), forged.bell(forged.cass)
+    assert [lt["id"] for lt in my_downtime(forged.bram, forged.marcus).json()["letters"]] == [
+        sent["id"]
+    ]
+
+    burned = forged.bram.client.post(
+        f"/letters/{sent['id']}/burn", json={"character_id": forged.marcus}
+    )
+    assert burned.status_code == 204, burned.text
+
+    # Gone for Marcus, and from what he can have examined.
+    assert forged.letter(sent, forged.bram).status_code == 404
+    assert my_downtime(forged.bram, forged.marcus).json()["letters"] == []
+    # Neither Agnes nor Cora hears of it; staff still see the truth.
+    assert forged.bell(forged.troupe.player) == agnes_bell
+    assert forged.bell(forged.cass) == cass_bell
+    assert forged.letter(sent, forged.cass).status_code == 404
+    staff_view = forged.letter(sent, forged.troupe.storyteller).json()
+    assert (staff_view["sender_name"], staff_view["forged_as"]) == ("Agnes Wren", "Cora Lind")
