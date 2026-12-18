@@ -104,14 +104,35 @@ export function Card({
  * A labelled control. The label is tied to the control by id, so the control's
  * accessible name is the label alone, and a hint is read as its description.
  */
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactElement<{ id?: string; "aria-describedby"?: string }> }) {
+export function Field({
+  label,
+  hint,
+  info,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  /** An `InfoButton` for it, set beside the label but not part of it. */
+  info?: ReactNode;
+  children: ReactElement<{ id?: string; "aria-describedby"?: string }>;
+}) {
   const id = useId();
   const hintId = `${id}-hint`;
+  const labelled = (
+    <label htmlFor={id} className="text-mist">
+      {label}
+    </label>
+  );
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <label htmlFor={id} className="text-mist">
-        {label}
-      </label>
+      {info ? (
+        <span className="flex items-center gap-1">
+          {labelled}
+          {info}
+        </span>
+      ) : (
+        labelled
+      )}
       {cloneElement(children, { id, "aria-describedby": hint ? hintId : undefined })}
       {hint && (
         <span id={hintId} className="text-xs text-mist">

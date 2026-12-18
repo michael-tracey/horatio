@@ -32,6 +32,7 @@ export function RadioList<T extends ChoiceValue>({
   hideLabel = false,
   labelClassName = "mb-1 text-sm text-mist",
   hint,
+  info,
   value,
   options,
   onChange,
@@ -47,6 +48,8 @@ export function RadioList<T extends ChoiceValue>({
   labelClassName?: string;
   /** A line under the question, before the options, read as the group's description. */
   hint?: ReactNode;
+  /** An `InfoButton` for the question, set beside it but not part of its name. */
+  info?: ReactNode;
   value: T | null | undefined;
   options: RadioOption<T>[];
   onChange: (value: T) => void;
@@ -58,9 +61,24 @@ export function RadioList<T extends ChoiceValue>({
 }) {
   const name = useId();
   const hintId = `${name}-hint`;
+  const labelId = `${name}-label`;
   return (
-    <fieldset role="radiogroup" aria-describedby={hint ? hintId : undefined} disabled={disabled} className={cx("flex min-w-0 flex-col", className)}>
-      <legend className={hideLabel ? "sr-only" : labelClassName}>{label}</legend>
+    <fieldset
+      role="radiogroup"
+      aria-labelledby={info ? labelId : undefined}
+      aria-describedby={hint ? hintId : undefined}
+      disabled={disabled}
+      className={cx("flex min-w-0 flex-col", className)}
+    >
+      <legend className={hideLabel ? "sr-only" : labelClassName}>
+        {info ? (
+          <>
+            <span id={labelId}>{label}</span> {info}
+          </>
+        ) : (
+          label
+        )}
+      </legend>
       {hint && (
         <p id={hintId} className="mb-1 text-xs text-mist">
           {hint}
