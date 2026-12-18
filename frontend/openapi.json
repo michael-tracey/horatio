@@ -36642,6 +36642,20 @@
         "title": "LetterAwardChoiceOut",
         "type": "object"
       },
+      "LetterBurnIn": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id"
+        ],
+        "title": "LetterBurnIn",
+        "type": "object"
+      },
       "LetterCharacterOut": {
         "properties": {
           "allowance": {
@@ -37116,6 +37130,13 @@
             "title": "Body",
             "type": "string"
           },
+          "burn_as": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationChoiceOut"
+            },
+            "title": "Burn As",
+            "type": "array"
+          },
           "can_break_seal": {
             "title": "Can Break Seal",
             "type": "boolean"
@@ -37519,6 +37540,7 @@
           "late_until",
           "reply_to",
           "reply_as",
+          "burn_as",
           "can_edit",
           "can_decide",
           "can_hold",
@@ -37540,6 +37562,29 @@
       },
       "LetterRecipientOut": {
         "properties": {
+          "burned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Burned At"
+          },
+          "burned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Burned By"
+          },
           "character_id": {
             "anyOf": [
               {
@@ -37571,7 +37616,9 @@
         "required": [
           "character_id",
           "name",
-          "returned_why"
+          "returned_why",
+          "burned_at",
+          "burned_by"
         ],
         "title": "LetterRecipientOut",
         "type": "object"
@@ -37680,7 +37727,7 @@
       },
       "LetterSettings": {
         "additionalProperties": false,
-        "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntouches are each off by default: written in a language, signed as an alias or\nunsigned, sealed, and sent by a courier.",
+        "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntouches are each off by default: written in a language, signed as an alias or\nunsigned, sealed, and sent by a courier. So is letting characters burn the letters\nthey receive (#1498).",
         "properties": {
           "aliases": {
             "default": false,
@@ -37703,6 +37750,11 @@
             "minimum": 1.0,
             "title": "Allowance Count",
             "type": "integer"
+          },
+          "burning": {
+            "default": false,
+            "title": "Burning",
+            "type": "boolean"
           },
           "couriers": {
             "default": false,
@@ -37799,6 +37851,11 @@
             "minimum": 1.0,
             "title": "Allowance Count",
             "type": "integer"
+          },
+          "burning": {
+            "default": false,
+            "title": "Burning",
+            "type": "boolean"
           },
           "couriers": {
             "default": false,
@@ -100546,6 +100603,53 @@
           }
         },
         "summary": "Break Letter Seal",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/burn": {
+      "post": {
+        "description": "Burn a letter as a character it came to, where the troupe lets characters destroy\nletters (#1498): gone for that character, kept for staff. It can't be undone.",
+        "operationId": "burn_letter_api_letters__letter_id__burn_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterBurnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Burn Letter",
         "tags": [
           "letters"
         ]

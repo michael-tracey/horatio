@@ -674,8 +674,11 @@ def letters_of(
     from horatio import letters
     from horatio.models import Letter, LetterRecipient
 
+    # Not one it burned (#1498).
     received = select(LetterRecipient.letter_id).where(
-        LetterRecipient.character_id == character.id, LetterRecipient.delivered_at.is_not(None)
+        LetterRecipient.character_id == character.id,
+        LetterRecipient.delivered_at.is_not(None),
+        LetterRecipient.burned_at.is_(None),
     )
     query = select(Letter).where(
         Letter.state != "draft",

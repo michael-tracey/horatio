@@ -139,7 +139,11 @@ class LetterRecipient(Record):
 
     A reply to a letter under an alias (#1474) goes to its real sender, written to the
     alias (`shown_as`): its writer sees only the alias. A character can be a letter's
-    recipient twice, once by its name and once by an alias."""
+    recipient twice, once by its name and once by an alias.
+
+    Burned by its character (#1498), where the troupe lets characters destroy letters:
+    gone for that character and those who speak for it, and kept for staff, with when
+    and by whom. Its other recipients and its sender keep theirs."""
 
     __tablename__ = "letter_recipients"
     __table_args__ = (
@@ -165,6 +169,8 @@ class LetterRecipient(Record):
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     returned_why: Mapped[str | None]
     shown_as: Mapped[str | None]
+    burned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    burned_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class LetterSecretReader(Record):
