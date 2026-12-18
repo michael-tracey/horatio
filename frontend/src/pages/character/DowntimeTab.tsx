@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
-import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
+import type { AllowanceLineOut, AnswerIn, FeedingIn, InfluenceStandingOut, KeywordChoiceOut, LearningOut, MyDowntime, PackageChoicesOut, ProjectOut, QuestChoiceOut, QuestionOut, QuickHandsOut, RecipeChoiceOut, TargetChoiceOut, TerritoryOut, UpkeepIn } from "../../api/types";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { feedingActionsSpent } from "../../feeding";
@@ -337,6 +337,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
               offered={q.id in offeredBy ? offered(q) : null}
               keywords={keywords}
               territories={d.feeding?.territories ?? []}
+              package={d.package ?? null}
               learning={readyIn(learnKey) === q.id ? unconfirmed : []}
               required={requiredMissing
                 .filter((k) => readyIn(k) === q.id)
@@ -459,6 +460,7 @@ function QuestionCard({
   offered,
   keywords,
   territories,
+  package: packing,
   learning,
   required,
   onChange,
@@ -485,6 +487,8 @@ function QuestionCard({
   /** Every keyword the form knows. */
   keywords: KeywordChoiceOut[];
   territories: TerritoryOut[];
+  /** Whom a package can go to and what it can enclose, for Send a package (#1497). */
+  package: PackageChoicesOut | null;
   /** Ready-made Learn actions to confirm here. */
   learning: LearningOut[];
   /** Keywords the character takes each cycle, ready to add here. */
@@ -537,13 +541,15 @@ function QuestionCard({
                 />
               )}
               {keyword && (
-                <KeywordFields keyword={keyword} fields={a.structured} territories={territories} onChange={(structured) => set(i, { ...a, structured })} />
+                <KeywordFields keyword={keyword} fields={a.structured} territories={territories} package={packing} onChange={(structured) => set(i, { ...a, structured })} />
               )}
               {describing && (
                 <AnswerInput
                   question={question}
                   value={a.body}
-                  placeholder={offered ? "Describe it in a sentence or two: what, where and how." : undefined}
+                  placeholder={
+                    keyword?.effect === "send_package" ? "Write the letter here: it is what they read." : offered ? "Describe it in a sentence or two: what, where and how." : undefined
+                  }
                   onChange={(body) => set(i, { ...a, body })}
                 />
               )}

@@ -16,6 +16,7 @@ from horatio import (
     flaw_upkeep,
     influence,
     keywords,
+    letter_packages,
     pictures,
     production,
     quest_actions,
@@ -507,6 +508,24 @@ class LearningOut(BaseModel):
     teacher: str
 
 
+class EnclosableChoiceOut(BaseModel):
+    """Something a package can enclose (#1497): `key` is "item:<id>" or "letter:<id>"."""
+
+    key: str
+    kind: Literal["item", "letter"]
+    name: str
+
+
+class PackageCharacterOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class PackageChoicesOut(BaseModel):
+    to: list[PackageCharacterOut]
+    enclosable: list[EnclosableChoiceOut]
+
+
 class MyDowntime(BaseModel):
     cycle_id: uuid.UUID
     cycle_name: str
@@ -560,6 +579,9 @@ class MyDowntime(BaseModel):
     # The troupe uses Remembrances and this cycle asks for some, so the form has its
     # Remembrances section (horatio.api.remembrances).
     remembrances: bool = False
+    # Whom a Send a package action can go to, and what it can enclose, while the troupe
+    # sends packages as a downtime action (#1497).
+    package: PackageChoicesOut | None = None
 
 
 # --- helpers ----------------------------------------------------------------------------
@@ -1275,6 +1297,22 @@ def my_downtime_out(
         remembrances=character.kind == "pc"
         and remembrances.on(db.get_one(Troupe, cycle.troupe_id))
         and bool(remembrances.in_cycle(db, cycle)),
+        package=package_choices(db, character, troupe)
+        if ctx.packages and keywords.SEND_PACKAGE in used
+        else None,
+    )
+
+
+def package_choices(db: DbSession, character: Character, troupe: Troupe) -> PackageChoicesOut:
+    return PackageChoicesOut(
+        to=[
+            PackageCharacterOut(id=c.id, name=c.name)
+            for c in letter_packages.recipients(db, troupe, character)
+        ],
+        enclosable=[
+            EnclosableChoiceOut(key=c.key, kind=c.kind, name=c.name)
+            for c in letter_packages.choices(db, troupe, character)
+        ],
     )
 
 

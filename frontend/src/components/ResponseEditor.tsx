@@ -12,6 +12,7 @@ import { CombinedAnswers, DiscoveryBlock, LookupFill, type Combined } from "./In
 import { PutConditionButton } from "./Conditions";
 import { IdentityInvestigation } from "./IdentityInvestigation";
 import { NamedLink } from "./NamedLink";
+import { PackageDecision } from "./PackageDecision";
 import { ProductionDecision } from "./ProductionDecision";
 import { ResponseEffects } from "./ResponseEffects";
 import { ResponseItems } from "./ResponseItems";
@@ -81,6 +82,7 @@ export function ResponseEditor({
       <p className="text-sm whitespace-pre-line">{item.answer}</p>
       {item.quest && <QuestAction item={item} quest={item.quest} troupeId={troupeId} link={canLog} />}
       {item.production && <ProductionDecision item={item} production={item.production} />}
+      {item.package && <PackageDecision item={item} package={item.package} />}
       {(item.aim || !!item.countered_by?.length) && <AimNote item={item} />}
       {item.influence_blocks.length > 0 && (
         <p className="text-sm text-gold" role="note">

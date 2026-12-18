@@ -4200,6 +4200,100 @@ test("a hidden letter: staff award it from a downtime, the player hides one, and
   await expect(a.getByText(/strongbox/)).toHaveCount(0);
 });
 
+test("a package: a character sends an item in a downtime, staff accept it, and it reaches the other with the letter as it's delivered (#1497)", async ({ browser }) => {
+  const custodian = await person(browser, "parcel-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "parcel-lead");
+  const wexP = await person(browser, "parcel-wexley");
+  const strandP = await person(browser, "parcel-strand");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, ...(method === "GET" ? {} : { data }) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Parcel Post ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const agatha = await member(wexP.page, "Agatha Wexley");
+  const ivo = await member(strandP.page, "Ivo Strand");
+  const l = lead.page;
+  await send(l, "POST", `/api/troupes/${troupeId}/equipment`, { character_id: agatha, name: "Pearl-handled Razor", kind: "melee", grade: "standard", qualities: [] });
+  const items = async (p: Page, id: string) => ((await send(p, "GET", `/api/characters/${id}/equipment`)).items as { name: string }[]).map((i) => i.name);
+
+  // The lead turns letters on, delivered by hand, and packages, each saying what it does in its (i).
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  await settings.getByRole("radio", { name: "By hand" }).check();
+  await expect(settings.getByRole("checkbox", { name: "Sending a package takes a downtime action" })).toBeDisabled();
+  await settings.getByRole("button", { name: "About packages" }).click();
+  await expect(settings.getByText(/what it encloses moves to them when the letter is delivered, never before/)).toBeVisible();
+  await settings.getByRole("checkbox", { name: "Packages" }).check();
+  await expect(settings.getByRole("checkbox", { name: "Sending a package takes a downtime action" })).toBeChecked();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Agatha sends Ivo the razor as a downtime action: whom, a subject, what is enclosed, and the letter.
+  const cycle = await send(l, "POST", `/api/troupes/${troupeId}/cycles`, {
+    name: "Parcel month",
+    closes_at: new Date(Date.now() + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(Date.now() + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+  const p = wexP.page;
+  await p.goto(`/characters/${agatha}/downtime`);
+  const actions = p.locator("section").filter({ has: p.getByRole("heading", { name: "Downtime action" }) });
+  await actions.getByRole("button", { name: /^Add an action/ }).click();
+  await actions.getByRole("radio", { name: /^Send a package/ }).click();
+  await actions.getByLabel("Who it goes to").selectOption({ label: "Ivo Strand" });
+  await actions.getByLabel("Its subject").fill("A keepsake");
+  await actions.getByLabel("What is enclosed").selectOption({ label: "Pearl-handled Razor" });
+  await actions.getByRole("textbox", { name: "Downtime action" }).fill("Keep this close, and tell no one whose it was.");
+  await p.getByRole("button", { name: "Submit downtime" }).click();
+  await expect(p.getByText("Submitted", { exact: true })).toBeVisible();
+
+  // The lead accepts it from the response: the letter waits to be delivered, and the razor stays.
+  await l.goto(`/troupes/${troupeId}/downtimes/${cycle.id}/responses`);
+  const decision = l.getByRole("region", { name: "Send a package: A keepsake" });
+  await expect(decision).toContainText("A package to Ivo Strand");
+  await expect(decision).toContainText("Enclosed: Pearl-handled Razor.");
+  await decision.getByRole("button", { name: "Accept the package" }).click();
+  await expect(decision.getByText("Accepted", { exact: true })).toBeVisible();
+  await expect(decision).toContainText("With Agatha Wexley until the letter is delivered.");
+  expect(await items(p, agatha)).toEqual(["Pearl-handled Razor"]);
+  expect(await items(strandP.page, ivo)).toEqual([]);
+
+  // It goes out from the queue, and the razor with it.
+  await l.goto(`/troupes/${troupeId}/letters`);
+  const row = l.getByRole("list", { name: "Waiting to be delivered" }).getByRole("listitem", { name: "Agatha Wexley's letter “A keepsake”" });
+  await expect(row).toContainText("Encloses Pearl-handled Razor");
+  await row.getByRole("button", { name: "Send now" }).click();
+  await expect(l.getByRole("list", { name: "Delivered" }).getByText("A keepsake")).toBeVisible();
+
+  // Ivo reads the letter, sees what came with it, and holds the razor now.
+  const s = strandP.page;
+  await s.goto(`/characters/${ivo}/letters`);
+  await s.getByRole("list", { name: "Received" }).getByRole("link", { name: "A keepsake" }).click();
+  await s.keyboard.press("Escape");
+  const letter = s.getByRole("article", { name: "The letter" });
+  await expect(letter.getByText("Keep this close, and tell no one whose it was.")).toBeVisible();
+  await expect(letter).toContainText("EnclosedPearl-handled Razor");
+  await s.goto(`/characters/${ivo}/equipment`);
+  await expect(s.getByText("Pearl-handled Razor").first()).toBeVisible();
+  expect(await items(p, agatha)).toEqual([]);
+});
+
 test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {
   const custodian = await person(browser, "signet-custodian");
   makeCustodian(custodian.email);

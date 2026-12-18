@@ -25146,6 +25146,141 @@
         "title": "EmojiSymbolOut",
         "type": "object"
       },
+      "EnclosableChoiceOut": {
+        "description": "Something a package can enclose (#1497): `key` is \"item:<id>\" or \"letter:<id>\".",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "letter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "name"
+        ],
+        "title": "EnclosableChoiceOut",
+        "type": "object"
+      },
+      "EnclosableOut": {
+        "description": "Something the character can enclose: `key` is \"item:<id>\" or \"letter:<id>\".",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "letter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "name"
+        ],
+        "title": "EnclosableOut",
+        "type": "object"
+      },
+      "EnclosureOut": {
+        "description": "What a package encloses (#1497), as the viewer sees it.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "kind": {
+            "enum": [
+              "item",
+              "letter"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "letter_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "waiting",
+                  "arrived",
+                  "stayed",
+                  "taken",
+                  "gone",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "letter_id",
+          "state",
+          "where"
+        ],
+        "title": "EnclosureOut",
+        "type": "object"
+      },
       "EndingOut": {
         "properties": {
           "boonbreaker": {
@@ -36809,6 +36944,18 @@
             ],
             "title": "Courier"
           },
+          "enclose": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclose"
+          },
           "hidden": {
             "anyOf": [
               {
@@ -36926,6 +37073,18 @@
               }
             ],
             "title": "Courier"
+          },
+          "enclose": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclose"
           },
           "hidden": {
             "anyOf": [
@@ -37125,6 +37284,27 @@
               }
             ],
             "title": "Delivered At"
+          },
+          "enclosed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclosed"
+          },
+          "enclosure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnclosureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "title": "Held",
@@ -37326,6 +37506,14 @@
             "title": "Subject",
             "type": "string"
           },
+          "takers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConversationChoiceOut"
+            },
+            "title": "Takers",
+            "type": "array"
+          },
           "troupe_id": {
             "format": "uuid",
             "title": "Troupe Id",
@@ -37472,9 +37660,26 @@
             ],
             "title": "Character Id"
           },
+          "in_package": {
+            "default": false,
+            "title": "In Package",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "passed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed At"
           },
           "returned_why": {
             "anyOf": [
@@ -37627,6 +37832,16 @@
             "title": "Most Recipients",
             "type": "integer"
           },
+          "package_downtime": {
+            "default": true,
+            "title": "Package Downtime",
+            "type": "boolean"
+          },
+          "packages": {
+            "default": false,
+            "title": "Packages",
+            "type": "boolean"
+          },
           "seals": {
             "default": false,
             "title": "Seals",
@@ -37723,6 +37938,16 @@
             "title": "Most Recipients",
             "type": "integer"
           },
+          "package_downtime": {
+            "default": true,
+            "title": "Package Downtime",
+            "type": "boolean"
+          },
+          "packages": {
+            "default": false,
+            "title": "Packages",
+            "type": "boolean"
+          },
           "seals": {
             "default": false,
             "title": "Seals",
@@ -37756,6 +37981,17 @@
               }
             ],
             "title": "Delivered At"
+          },
+          "enclosed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclosed"
           },
           "held": {
             "title": "Held",
@@ -38052,6 +38288,20 @@
             "title": "Delivery",
             "type": "string"
           },
+          "enclosable": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EnclosableOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclosable"
+          },
           "languages": {
             "anyOf": [
               {
@@ -38153,6 +38403,11 @@
       },
       "LetterWaylayIn": {
         "properties": {
+          "enclosure_taken": {
+            "default": false,
+            "title": "Enclosure Taken",
+            "type": "boolean"
+          },
           "fate": {
             "enum": [
               "lost",
@@ -38166,6 +38421,18 @@
             "maxLength": 1000,
             "title": "Message",
             "type": "string"
+          },
+          "taken_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken By"
           },
           "until": {
             "anyOf": [
@@ -42483,6 +42750,16 @@
             "title": "Learning",
             "type": "array"
           },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackageChoicesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "player_nominations": {
             "default": false,
             "title": "Player Nominations",
@@ -46771,6 +47048,163 @@
           "handle"
         ],
         "title": "Owner",
+        "type": "object"
+      },
+      "PackageCharacterOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PackageCharacterOut",
+        "type": "object"
+      },
+      "PackageChoicesOut": {
+        "properties": {
+          "enclosable": {
+            "items": {
+              "$ref": "#/components/schemas/EnclosableChoiceOut"
+            },
+            "title": "Enclosable",
+            "type": "array"
+          },
+          "to": {
+            "items": {
+              "$ref": "#/components/schemas/PackageCharacterOut"
+            },
+            "title": "To",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to",
+          "enclosable"
+        ],
+        "title": "PackageChoicesOut",
+        "type": "object"
+      },
+      "PackageIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "accepted",
+              "refused"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "PackageIn",
+        "type": "object"
+      },
+      "PackageOut": {
+        "description": "A Send a package action (#1497, horatio.letter_packages), as staff decide it: who\nit goes to, its subject, and what it encloses, the letter being the answer.",
+        "properties": {
+          "can_decide": {
+            "title": "Can Decide",
+            "type": "boolean"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "refused"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "enclosed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclosed"
+          },
+          "letter_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letter Id"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "to_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Id"
+          },
+          "to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Name"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          }
+        },
+        "required": [
+          "to_id",
+          "to_name",
+          "subject",
+          "enclosed",
+          "decision",
+          "letter_id",
+          "where",
+          "can_decide"
+        ],
+        "title": "PackageOut",
         "type": "object"
       },
       "PageOut": {
@@ -64502,6 +64936,17 @@
             ],
             "title": "Delivered At"
           },
+          "enclosed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enclosed"
+          },
           "goes_out": {
             "enum": [
               "at",
@@ -75818,6 +76263,16 @@
               }
             ],
             "title": "Npc Played By"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "production": {
             "anyOf": [
@@ -106569,6 +107024,60 @@
         "summary": "Set Not Against",
         "tags": [
           "targets"
+        ]
+      }
+    },
+    "/api/responses/{response_id}/package": {
+      "post": {
+        "description": "Accept a Send a package action (#1497), sending its letter now to go out as the\ntroupe delivers letters, what it encloses moving as it is delivered; or refuse it,\nsending nothing. Once, by the troupe's storytellers and assistant storytellers.",
+        "operationId": "decide_package_api_responses__response_id__package_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "response_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Response Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Package",
+        "tags": [
+          "responses"
         ]
       }
     },

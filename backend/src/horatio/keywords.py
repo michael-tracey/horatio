@@ -27,6 +27,10 @@ end.
   the one action a cycle the skill gives.
 - **Quest** is the form's Quest action (horatio.quest_actions), never chosen on another
   question.
+- **Send a package** (#1497) is a letter with something enclosed: who it goes to, its
+  subject and what is enclosed, its description being the letter. Staff accept or
+  refuse it from its response (horatio.letter_packages). It is offered only while the
+  troupe sends packages as a downtime action.
 
 Influence answers take no keyword: their influence action says what they are, and
 places them in the resolution order.
@@ -63,6 +67,7 @@ FIELDS: dict[str, str] = {
     "trait": "What to learn",
     "teacher": "The teacher, if any",
     "item": "The item wanted",
+    "package": "A package: who it goes to, its subject and what is enclosed",
 }
 SUBJECT = "subject"
 TERRITORY = "territory"
@@ -70,6 +75,11 @@ LEARN = "learn"
 TEACHER = "teacher"
 ITEM = "item"
 OWED = "owed_action_id"
+# A package (#1497): the character it goes to, its subject, and what is enclosed, as
+# horatio.letter_packages keys it ("item:<id>" or "letter:<id>").
+PACKAGE_TO = "package_to"
+PACKAGE_SUBJECT = "package_subject"
+ENCLOSE = "enclose"
 # Keys of `structured` that belong to a keyword's fields, dropped when it no longer
 # asks for them.
 FIELD_KEYS: dict[str, tuple[str, ...]] = {
@@ -78,6 +88,7 @@ FIELD_KEYS: dict[str, tuple[str, ...]] = {
     "trait": (LEARN, OWED),
     "teacher": (TEACHER,),
     "item": (ITEM,),
+    "package": (PACKAGE_TO, PACKAGE_SUBJECT, ENCLOSE),
 }
 
 # The resolution order, after Land of the Sky's: influence first, then Computer's
@@ -103,6 +114,7 @@ CANCEL = "cancel"
 BEYOND = "beyond_your_means"
 CRAFT = "craft"
 PERFORM = "perform"
+SEND_PACKAGE = "send_package"
 # Owed actions that a Learn action stands for: learning a dot, or gaining a merit.
 LEARNING_REASONS = ("Learning ", "Gaining ")
 
@@ -218,6 +230,13 @@ DEFAULTS: tuple[Keyword, ...] = tuple(
                 computers_only=True,
                 step=4,
             ),
+            Keyword(
+                SEND_PACKAGE,
+                "Send a package",
+                "Send a letter with something enclosed: an item or a letter your character"
+                " holds. Write the letter as the description.",
+                fields=("package",),
+            ),
         )
     )
 )
@@ -292,16 +311,29 @@ class Context:
     territories: bool = False
     # Its social age, for keywords required each cycle.
     age: str = ""
+    # The troupe sends packages as a downtime action (#1497): whom one can go to and
+    # what it can enclose, by id and key (horatio.letter_packages).
+    packages: bool = False
+    package_to: frozenset[str] = frozenset()
+    enclosable: frozenset[str] = frozenset()
 
 
 def context(db: Session, character: Character, troupe: Troupe, feeds: bool) -> Context:
-    from horatio import targets, territories
+    from horatio import letter_packages, targets, territories
 
+    packages = letter_packages.by_downtime(troupe)
     return Context(
         computer=targets.has_computer(db, character),
         feeds=feeds,
         territories=territories.on(troupe),
         age=social_age.standings(db, [character.id])[character.id].age,
+        packages=packages,
+        package_to=frozenset(str(c.id) for c in letter_packages.recipients(db, troupe, character))
+        if packages
+        else frozenset(),
+        enclosable=frozenset(c.key for c in letter_packages.choices(db, troupe, character))
+        if packages
+        else frozenset(),
     )
 
 
@@ -316,6 +348,8 @@ def fits(keyword: Keyword, question: Question, ctx: Context) -> bool:
     if keyword.effect == FEED and not ctx.feeds:
         return False
     if keyword.effect == PATROL and not ctx.territories:
+        return False
+    if keyword.effect == SEND_PACKAGE and not ctx.packages:
         return False
     return keyword.effect != QUEST
 
@@ -334,8 +368,12 @@ def takes_keywords(keywords: Sequence[Keyword], question: Question) -> bool:
 
 def asked_fields(keyword: Keyword, ctx: Context) -> tuple[str, ...]:
     """The keyword's fields as the character is asked them: a territory only while
-    territories are played."""
-    return tuple(f for f in keyword.fields if f != "territory" or ctx.territories)
+    territories are played, a package only while packages are sent in downtime."""
+    return tuple(
+        f
+        for f in keyword.fields
+        if (f != "territory" or ctx.territories) and (f != "package" or ctx.packages)
+    )
 
 
 # --- an answer ----------------------------------------------------------------------------
@@ -426,6 +464,7 @@ def check_answer(
         except ValueError:
             raise unprocessable(f"{question.prompt!r}: choose a feeding territory.") from None
         kept[TERRITORY] = str(kept[TERRITORY])
+    check_package(question, kept, ctx, before)
     if keyword.asks("character") and targets.aim_count(kept) > 1:
         raise unprocessable(f"{question.prompt!r}: {keyword.name} is aimed at one character.")
     # Computer's Cancel and Observe are marked by their keyword, once it is aimed.
@@ -451,6 +490,34 @@ def check_answer(
     return kept, Checked(keyword, cost)
 
 
+def check_package(
+    question: Question, kept: dict[str, Any], ctx: Context, before: Answer | None
+) -> None:
+    """A package's fields, as they are given: one of the characters it can go to, a
+    subject of a letter's length, and something the character holds to enclose. One
+    kept from before stands, as what it named may have moved since it was saved."""
+    from horatio import letters
+
+    had = before.structured if before is not None else {}
+    for key in (PACKAGE_TO, PACKAGE_SUBJECT, ENCLOSE):
+        if key not in kept:
+            continue
+        if not isinstance(kept[key], str):
+            raise unprocessable(f"{question.prompt!r}: {key} is a line of text.")
+        kept[key] = kept[key].strip()
+        if not kept[key]:
+            del kept[key]
+    if len(text(kept, PACKAGE_SUBJECT)) > letters.SUBJECT_LIMIT:
+        raise unprocessable(f"A subject is at most {letters.SUBJECT_LIMIT} characters.")
+    for key, allowed, words in (
+        (PACKAGE_TO, ctx.package_to, "choose a character the package can go to"),
+        (ENCLOSE, ctx.enclosable, "choose something your character holds to enclose"),
+    ):
+        value = text(kept, key)
+        if value and value not in allowed and had.get(key) != value:
+            raise unprocessable(f"{question.prompt!r}: {words}.")
+
+
 def missing(keyword: Keyword, structured: Mapping[str, Any], ctx: Context) -> list[str]:
     """What the keyword asks for that the answer doesn't give yet, in words."""
     from horatio import targets
@@ -468,6 +535,16 @@ def missing(keyword: Keyword, structured: Mapping[str, Any], ctx: Context) -> li
             gaps.append("what to learn")
         elif name == "item" and not text(structured, ITEM):
             gaps.append("the item wanted")
+        elif name == "package":
+            gaps += [
+                words
+                for key, words in (
+                    (PACKAGE_TO, "who the package goes to"),
+                    (PACKAGE_SUBJECT, "its subject"),
+                    (ENCLOSE, "what is enclosed"),
+                )
+                if not text(structured, key)
+            ]
     return gaps
 
 

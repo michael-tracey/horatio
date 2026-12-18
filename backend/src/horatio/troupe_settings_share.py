@@ -622,6 +622,7 @@ def letters_words(value: Any) -> str:
         f" delivered {letters.delivery_words(found)}; at most {found.most_recipients}"
         f" recipients; in-world touches: {letters.touches_words(found)}"
         f"; awarded from a downtime: {letters.awards_words(found)}"
+        f"; packages: {letters.packages_words(found)}"
     )
 
 
@@ -1117,6 +1118,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "letters": "letters between its characters, their own words",
     "letter_grants": "extra letters given are play",
     "letter_awards": "letter awards from downtimes are play",
+    "letter_enclosures": "what packages enclosed is play",
     "calendar_feeds": "people's own calendar links",
     "character_conditions": PLAY,
     "character_titles": PLAY,

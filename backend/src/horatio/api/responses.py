@@ -20,6 +20,7 @@ from horatio import (
     influence,
     influence_log,
     keywords,
+    letter_packages,
     production,
     quest_actions,
     quest_requirements,
@@ -324,6 +325,29 @@ class ResponseItemOut(BaseModel):
     quality: ResponseQualityOut | None = None
 
 
+class PackageOut(BaseModel):
+    """A Send a package action (#1497, horatio.letter_packages), as staff decide it: who
+    it goes to, its subject, and what it encloses, the letter being the answer."""
+
+    to_id: uuid.UUID | None
+    to_name: str | None
+    subject: str
+    # What it encloses, as its sender reads it; None when the answer says nothing, or
+    # names something no longer held.
+    enclosed: str | None
+    decision: Literal["accepted", "refused"] | None
+    # Once accepted, the letter it went in, and where what it encloses stands.
+    letter_id: uuid.UUID | None
+    where: str | None
+    # The reader accepts or refuses it: the troupe's storytellers and assistant
+    # storytellers, while it is undecided.
+    can_decide: bool
+
+
+class PackageIn(BaseModel):
+    decision: Literal["accepted", "refused"]
+
+
 class WorkItemOut(BaseModel):
     """What a staff member needs to write a response. No character sheet: narrators
     never see sheets, and this is what narrators are shown."""
@@ -381,6 +405,8 @@ class WorkItemOut(BaseModel):
     # The reader gives equipment from it: the character's home troupe's storytellers
     # and assistant storytellers.
     can_give: bool = False
+    # A Send a package action (#1497), and staff's decision on it.
+    package: PackageOut | None = None
 
 
 class QuestResultIn(BaseModel):
@@ -652,6 +678,39 @@ def production_out(db: DbSession, item: responses.WorkItem) -> ProductionOut | N
     )
 
 
+def package_out(db: DbSession, item: responses.WorkItem, running: bool) -> PackageOut | None:
+    found = letter_packages.asked(db, item)
+    if found is None:
+        return None
+    troupe = db.get_one(Troupe, item.cycle.troupe_id)
+    to = db.get(Character, found.to_id) if found.to_id else None
+    row = letter_packages.decided(db, item.response.id)
+    enclosed = row.name if row is not None else None
+    if row is None and found.key:
+        enclosed = next(
+            (
+                c.name
+                for c in letter_packages.choices(db, troupe, item.character)
+                if c.key == found.key
+            ),
+            None,
+        )
+    return PackageOut(
+        to_id=to.id if to else None,
+        to_name=to.name if to else None,
+        subject=found.subject,
+        enclosed=enclosed,
+        decision=None
+        if row is None
+        else "refused"
+        if row.state == letter_packages.REFUSED
+        else "accepted",
+        letter_id=row.letter_id if row else None,
+        where=letter_packages.where_words(row) if row and row.letter_id else None,
+        can_decide=running and row is None and letter_packages.by_downtime(troupe),
+    )
+
+
 def pair_out(item: responses.WorkItem) -> PairOut:
     return PairOut(
         response_id=item.response.id,
@@ -868,6 +927,7 @@ def item_out(
         body=item.response.body,
         items=[response_item_out(r, gives) for r in given],
         can_give=gives and equipment.home_of(item.character) == item.cycle.troupe_id,
+        package=package_out(db, item, running),
     )
 
 
@@ -1209,6 +1269,26 @@ def decide_production(
             raise refusal(error) from None
     else:
         production.refuse(db, user, item, troupe)
+    db.commit()
+    return given_out(db, user, item, troupe)
+
+
+@router.post("/responses/{response_id}/package")
+def decide_package(
+    response_id: uuid.UUID, body: PackageIn, db: DbSession, user: CurrentUser
+) -> WorkItemOut:
+    """Accept a Send a package action (#1497), sending its letter now to go out as the
+    troupe delivers letters, what it encloses moving as it is delivered; or refuse it,
+    sending nothing. Once, by the troupe's storytellers and assistant storytellers."""
+    item, troupe = response_item(db, user, response_id)
+    if not responses.is_running(db, user, troupe):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the troupe's storytellers decide a package."
+        )
+    if body.decision == "accepted":
+        letter_packages.accept(db, user, item)
+    else:
+        letter_packages.refuse(db, user, item)
     db.commit()
     return given_out(db, user, item, troupe)
 

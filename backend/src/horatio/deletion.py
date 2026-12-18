@@ -78,6 +78,7 @@ from horatio.models import (
     InfluenceEntry,
     Letter,
     LetterAward,
+    LetterEnclosure,
     LetterGrant,
     LetterRecipient,
     Location,
@@ -695,6 +696,9 @@ LINKS: tuple[Link, ...] = (
     ),
     Link(LetterGrant.character_id, "removed", "extra letters it was given"),
     Link(LetterAward.character_id, "removed", "letter awards it was given"),
+    # What its packages enclosed stays on record, with its name (#1497).
+    Link(LetterEnclosure.from_character_id, "kept", "what its packages enclosed"),
+    Link(LetterEnclosure.to_character_id, "kept", "what packages brought it"),
     Link(NpcClaim.character_id, "removed", "its claim links"),
     Link(StockNpc.character_id, "removed", "its Stock NPC rating and specializations"),
     Link(Notification.character_id, "kept", "notifications about it"),

@@ -10,7 +10,7 @@ import { SettingCard, SettingForm, useSettingForm } from "../../components/Setti
 import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { allowanceWords, awardsWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
+import { allowanceWords, awardsWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_PACKAGES, LETTER_TOUCHES, packagesWords, touchesWords } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -143,6 +143,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
         <p className="text-sm">
           <span className="text-mist">Characters write letters:</span> {LETTER_MODES.find((m) => m.value === l.mode)?.label}. {allowanceWords(l)}; delivered {deliveryWords(l)}; at most{" "}
           {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}.{l.burning && ` ${LETTER_BURNING.words}`} Awarded from a downtime: {awardsWords(l)}.
+          {l.packages && ` ${packagesWords(l)}`}
         </p>
       </SettingCard>
     );
@@ -200,6 +201,17 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           <InfoButton label={`About ${LETTER_BURNING.label.toLowerCase()}`} className="mt-2.5">
             {LETTER_BURNING.info}
           </InfoButton>
+        </div>
+        {/* Packages (#1497): an item or a letter enclosed, sent as a downtime action unless the second is off. */}
+        <div className="flex flex-col">
+          {(["packages", "package_downtime"] as const).map((key) => (
+            <div key={key} className={`flex items-start gap-2${key === "package_downtime" ? " pl-8" : ""}`}>
+              <Checkbox label={LETTER_PACKAGES[key].label} checked={v[key]} disabled={key === "package_downtime" && !v.packages} onChange={(on) => form.set({ [key]: on })} />
+              <InfoButton label={`About ${LETTER_PACKAGES[key].label.toLowerCase()}`} className="mt-2.5">
+                {LETTER_PACKAGES[key].info}
+              </InfoButton>
+            </div>
+          ))}
         </div>
         {/* Letter awards (#1494): powers a storyteller awards from a downtime, not the writer's choice. */}
         <fieldset className="flex flex-col">

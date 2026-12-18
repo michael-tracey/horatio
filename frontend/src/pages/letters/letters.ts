@@ -65,6 +65,28 @@ export const LETTER_BURNING = {
   words: "Characters may destroy the letters they receive.",
 } as const;
 
+/**
+ * Packages (#1497, backend: horatio.letter_packages): a letter with an item or a letter
+ * enclosed, off by default, and whether sending one takes a downtime action, on by default.
+ * Each with what its (i) says.
+ */
+export const LETTER_PACKAGES = {
+  packages: {
+    label: "Packages",
+    info: "On, a character can send a letter with something enclosed: an item it holds, or a letter it was sent. It goes to one character, and what it encloses moves to them when the letter is delivered, never before. Refused or stopped, nothing moves. A letter passed on is gone from the character who sent it. Off by default.",
+  },
+  package_downtime: {
+    label: "Sending a package takes a downtime action",
+    info: "On, the downtime form offers “Send a package”: the player writes the letter and chooses what to enclose, and it uses one of the character's actions. Staff accept or refuse it from its response; accepted, it goes out as letters do. Off, the write-letter page offers “Enclose something” instead, and the package waits for approval as letters do. On by default.",
+  },
+} as const;
+
+/** Packages, in words: "" while off, else a sentence for the read-only settings. */
+export function packagesWords(s: Pick<LetterSettingsOut, "packages" | "package_downtime">): string {
+  if (!s.packages) return "";
+  return s.package_downtime ? "Characters send packages, each a downtime action." : "Characters send packages with their letters.";
+}
+
 /** The touches turned on, in words: "in a language, sealed", or "none". */
 export function touchesWords(s: Pick<LetterSettingsOut, "languages" | "aliases" | "seals" | "couriers">): string {
   const on = LETTER_TOUCHES.filter((t) => s[t.key]).map((t) => t.words);

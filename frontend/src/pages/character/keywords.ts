@@ -11,6 +11,7 @@ export const FIELD_KEYS: Record<string, string[]> = {
   trait: ["learn", "owed_action_id"],
   teacher: ["teacher"],
   item: ["item"],
+  package: ["package_to", "package_subject", "enclose"],
 };
 
 /** What each field is called where a player is warned it will go. */
@@ -21,6 +22,9 @@ const FIELD_WORDS: Record<string, string> = {
   owed_action_id: "what to learn",
   teacher: "the teacher",
   item: "the item wanted",
+  package_to: "who the package goes to",
+  package_subject: "the package's subject",
+  enclose: "what is enclosed",
 };
 
 export function keywordOf(fields: Fields): string | null {
