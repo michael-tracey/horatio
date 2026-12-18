@@ -51,7 +51,6 @@ export const LETTER_AWARDS = [
     key: "secret_writing",
     label: "Secret writing",
     words: "may use secret writing",
-    info: "On, a storyteller can award a character “May use secret writing” from its downtime response, for one letter until the next cycle opens. The letter carries a part in cipher or invisible ink beneath what anyone can read; the writer says how it's hidden and whom they gave the key to. Only those the storytellers say read it, from the letter's page: the key holders once confirmed, and anyone who found or broke it. Everyone else sees the plain letter alone. Off by default.",
   },
 ] as const;
 
