@@ -630,7 +630,7 @@ MESSAGES: dict[str, str] = {
     # Letters between characters (#1473).
     "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
     " {delivery}, to at most {most_recipients} characters each. In-world touches: {touches}."
-    " Awarded from downtimes: {awards}.",
+    " Awarded from a downtime: {awards}.",
     "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
     "letter.approved": "{actor} approved {letter}.",
     "letter.refused": "{actor} refused {letter}{because}.",
