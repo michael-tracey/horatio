@@ -4093,7 +4093,7 @@ test("a forged letter: staff award forgery from a downtime, the player writes as
     return response.status() === 204 ? null : response.json();
   };
   await custodian.page.reload();
-  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Forged Hand ${run}`, lead_handle: lead.handle });
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Quill and Seal ${run}`, lead_handle: lead.handle });
   await backstoryOptional(custodian.page, troupeId);
   const member = async (p: Page, name: string) => {
     const id = await builtVampire(p, name, "Toreador", {
