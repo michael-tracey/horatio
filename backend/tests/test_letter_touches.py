@@ -83,7 +83,7 @@ def test_each_touch_is_off_until_the_storytellers_turn_it_on(post: Post) -> None
     assert (
         "storyteller set the troupe's letters to open, with no limit, delivered at once, to at"
         " most 8 characters each. In-world touches: in a language, under an alias or unsigned,"
-        " sealed, by courier." in post.log()
+        " sealed, by courier. Awarded from downtimes: none." in post.log()
     )
 
 

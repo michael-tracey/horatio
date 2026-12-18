@@ -23635,6 +23635,18 @@
       },
       "EffectIn": {
         "properties": {
+          "award": {
+            "anyOf": [
+              {
+                "const": "hide",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Award"
+          },
           "character_id": {
             "anyOf": [
               {
@@ -23655,7 +23667,8 @@
               "performance",
               "overtaxed",
               "recovery",
-              "lowered"
+              "lowered",
+              "letter_award"
             ],
             "title": "Kind",
             "type": "string"
@@ -36591,6 +36604,26 @@
         "title": "LedTroupe",
         "type": "object"
       },
+      "LetterAwardChoiceOut": {
+        "description": "A letter award staff can make from the response (#1494): \"May hide a letter\".",
+        "properties": {
+          "kind": {
+            "const": "hide",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "LetterAwardChoiceOut",
+        "type": "object"
+      },
       "LetterCharacterOut": {
         "properties": {
           "allowance": {
@@ -36700,6 +36733,36 @@
         "title": "LetterGrantOut",
         "type": "object"
       },
+      "LetterHiddenIn": {
+        "description": "When a hidden letter goes out: on `until` (\"date\"), or when staff say.",
+        "properties": {
+          "trigger": {
+            "enum": [
+              "date",
+              "staff"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "trigger"
+        ],
+        "title": "LetterHiddenIn",
+        "type": "object"
+      },
       "LetterIn": {
         "properties": {
           "alias": {
@@ -36731,6 +36794,39 @@
               }
             ],
             "title": "Courier"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "hidden_how": {
+            "default": "",
+            "maxLength": 2100,
+            "title": "Hidden How",
+            "type": "string"
+          },
+          "hidden_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Until"
           },
           "language": {
             "anyOf": [
@@ -36816,6 +36912,39 @@
               }
             ],
             "title": "Courier"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "hidden_how": {
+            "default": "",
+            "maxLength": 2100,
+            "title": "Hidden How",
+            "type": "string"
+          },
+          "hidden_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Until"
           },
           "language": {
             "anyOf": [
@@ -36917,6 +37046,10 @@
             "title": "Can Break Seal",
             "type": "boolean"
           },
+          "can_change_hidden": {
+            "title": "Can Change Hidden",
+            "type": "boolean"
+          },
           "can_decide": {
             "title": "Can Decide",
             "type": "boolean"
@@ -36927,6 +37060,10 @@
           },
           "can_edit": {
             "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_end": {
+            "title": "Can End",
             "type": "boolean"
           },
           "can_hold": {
@@ -36971,6 +37108,44 @@
           "held": {
             "title": "Held",
             "type": "boolean"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "hidden_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden How"
+          },
+          "hidden_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Until"
           },
           "id": {
             "format": "uuid",
@@ -37120,7 +37295,8 @@
               "delivered",
               "stopped",
               "returned",
-              "lost"
+              "lost",
+              "ended"
             ],
             "title": "State",
             "type": "string"
@@ -37212,6 +37388,9 @@
           "seal_description",
           "courier_name",
           "waylaid",
+          "hidden",
+          "hidden_until",
+          "hidden_how",
           "body",
           "seal",
           "seal_broken",
@@ -37227,7 +37406,9 @@
           "can_stop",
           "can_deliver",
           "can_break_seal",
-          "can_waylay"
+          "can_waylay",
+          "can_change_hidden",
+          "can_end"
         ],
         "title": "LetterOut",
         "type": "object"
@@ -37367,6 +37548,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
           "languages": {
             "default": false,
             "title": "Languages",
@@ -37453,6 +37639,11 @@
             "title": "Delivery",
             "type": "string"
           },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
           "languages": {
             "default": false,
             "title": "Languages",
@@ -37512,6 +37703,44 @@
           "held": {
             "title": "Held",
             "type": "boolean"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "hidden_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden How"
+          },
+          "hidden_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Until"
           },
           "id": {
             "format": "uuid",
@@ -37614,7 +37843,8 @@
               "delivered",
               "stopped",
               "returned",
-              "lost"
+              "lost",
+              "ended"
             ],
             "title": "State",
             "type": "string"
@@ -37694,7 +37924,10 @@
           "sealed",
           "seal_description",
           "courier_name",
-          "waylaid"
+          "waylaid",
+          "hidden",
+          "hidden_until",
+          "hidden_how"
         ],
         "title": "LetterSummaryOut",
         "type": "object"
@@ -37729,6 +37962,14 @@
           "as_player": {
             "title": "As Player",
             "type": "boolean"
+          },
+          "awards": {
+            "items": {
+              "const": "hide",
+              "type": "string"
+            },
+            "title": "Awards",
+            "type": "array"
           },
           "couriers": {
             "anyOf": [
@@ -37847,7 +38088,8 @@
           "languages",
           "aliases",
           "seals",
-          "couriers"
+          "couriers",
+          "awards"
         ],
         "title": "LetterTroupeOut",
         "type": "object"
@@ -57329,6 +57571,13 @@
             ],
             "title": "Indirect Cost"
           },
+          "letter_awards": {
+            "items": {
+              "$ref": "#/components/schemas/LetterAwardChoiceOut"
+            },
+            "title": "Letter Awards",
+            "type": "array"
+          },
           "recovering": {
             "title": "Recovering",
             "type": "boolean"
@@ -57346,7 +57595,8 @@
           "targets",
           "indirect_cost",
           "recovering",
-          "halved"
+          "halved",
+          "letter_awards"
         ],
         "title": "ResponseEffectsOut",
         "type": "object"
@@ -64202,7 +64452,8 @@
               "by_hand",
               "held",
               "late",
-              "approval"
+              "approval",
+              "hidden"
             ],
             "title": "Goes Out",
             "type": "string"
@@ -64222,6 +64473,44 @@
           "held": {
             "title": "Held",
             "type": "boolean"
+          },
+          "hidden": {
+            "anyOf": [
+              {
+                "enum": [
+                  "date",
+                  "staff"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "hidden_how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden How"
+          },
+          "hidden_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Until"
           },
           "id": {
             "format": "uuid",
@@ -64336,7 +64625,8 @@
               "delivered",
               "stopped",
               "returned",
-              "lost"
+              "lost",
+              "ended"
             ],
             "title": "State",
             "type": "string"
@@ -64417,6 +64707,9 @@
           "seal_description",
           "courier_name",
           "waylaid",
+          "hidden",
+          "hidden_until",
+          "hidden_how",
           "goes_out",
           "goes_out_at",
           "queued_at"
@@ -100088,6 +100381,114 @@
           }
         },
         "summary": "Deliver Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/end": {
+      "post": {
+        "description": "End a hidden letter before delivery, as story (found and destroyed, say): never\ndelivered, with a note its sender reads (#1494).",
+        "operationId": "end_hidden_letter_api_letters__letter_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Hidden Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/hidden": {
+      "put": {
+        "description": "Change when a hidden letter goes out: on a date, or when staff say (#1494).",
+        "operationId": "change_hidden_letter_api_letters__letter_id__hidden_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterHiddenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Hidden Letter",
         "tags": [
           "letters"
         ]

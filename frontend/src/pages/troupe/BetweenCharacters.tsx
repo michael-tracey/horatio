@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BetweenCharactersOut, LetterSettingsOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
+import { InfoButton } from "../../components/InfoButton";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { allowanceWords, deliveryWords, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
+import { allowanceWords, awardsWords, deliveryWords, LETTER_AWARDS, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -141,7 +142,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
         <p className="text-sm">
           <span className="text-mist">Characters write letters:</span> {LETTER_MODES.find((m) => m.value === l.mode)?.label}. {allowanceWords(l)}; delivered {deliveryWords(l)}; at most{" "}
-          {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}.
+          {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}. Awarded from a downtime: {awardsWords(l)}.
         </p>
       </SettingCard>
     );
@@ -192,6 +193,19 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           <p className="text-xs text-mist">Each is the writer's choice on a letter. Staff always read every letter, and see who really sent it.</p>
           {LETTER_TOUCHES.map((t) => (
             <Checkbox key={t.key} label={t.label} hint={t.hint} checked={v[t.key]} onChange={(on) => form.set({ [t.key]: on })} />
+          ))}
+        </fieldset>
+        {/* Letter awards (#1494): powers a storyteller awards from a downtime, not the writer's choice. */}
+        <fieldset className="flex flex-col">
+          <legend className="text-sm text-parchment">Awarded from a downtime</legend>
+          <p className="text-xs text-mist">Players ask for these in a downtime, and a storyteller awards one from its response, for one letter until the next cycle opens.</p>
+          {LETTER_AWARDS.map((a) => (
+            <div key={a.key} className="flex items-start gap-2">
+              <Checkbox label={a.label} checked={v[a.key]} onChange={(on) => form.set({ [a.key]: on })} />
+              <InfoButton label={`About ${a.label.toLowerCase()}`} className="mt-2.5">
+                {a.info}
+              </InfoButton>
+            </div>
           ))}
         </fieldset>
       </SettingForm>

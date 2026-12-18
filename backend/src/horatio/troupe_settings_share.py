@@ -1115,6 +1115,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "conversation_exports": "its staff's downloads of its closed conversations",
     "letters": "letters between its characters, their own words",
     "letter_grants": "extra letters given are play",
+    "letter_awards": "letter awards from downtimes are play",
     "calendar_feeds": "people's own calendar links",
     "character_conditions": PLAY,
     "character_titles": PLAY,
