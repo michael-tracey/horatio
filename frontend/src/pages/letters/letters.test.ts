@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
-import { allowanceWords, awardsWords, burnedLines, deliveryWords, goesOutWords, LETTER_AWARDS, LETTER_PACKAGES, packagesWords, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
+import { LETTER_INFO } from "./letterInfo";
+import { allowanceWords, awardsWords, burnedLines, deliveryWords, goesOutWords, LETTER_AWARDS, LETTER_PACKAGES, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
   it("says the allowance and the delivery in words", () => {
@@ -44,15 +45,13 @@ describe("letters (#1473)", () => {
   it("names the letter awards a troupe turned on, each with its (i) (#1494)", () => {
     expect(awardsWords({ hidden: false })).toBe("none");
     expect(awardsWords({ hidden: true })).toBe("may hide a letter");
-    expect(LETTER_AWARDS.filter((a) => !a.info.trim())).toEqual([]);
+    expect(LETTER_AWARDS.filter((a) => !LETTER_INFO[a.key])).toEqual([]);
   });
 
-  it("says how a troupe sends packages, each option with its (i) (#1497)", () => {
-    expect(packagesWords({ packages: false, package_downtime: true })).toBe("");
-    expect(packagesWords({ packages: true, package_downtime: true })).toBe("Characters send packages, each a downtime action.");
-    expect(packagesWords({ packages: true, package_downtime: false })).toBe("Characters send packages with their letters.");
-    expect(LETTER_PACKAGES.packages.info).toMatch(/Off by default\.$/);
-    expect(LETTER_PACKAGES.package_downtime.info).toMatch(/On by default\.$/);
+  it("names the package options, each with its (i) (#1497)", () => {
+    expect(Object.keys(LETTER_PACKAGES)).toEqual(["packages", "package_downtime"]);
+    expect(LETTER_INFO.packages).toMatch(/Off by default\.$/);
+    expect(LETTER_INFO.package_downtime).toMatch(/On by default\.$/);
   });
 
   it("says a hidden letter is hidden, and one staff ended (#1494)", () => {

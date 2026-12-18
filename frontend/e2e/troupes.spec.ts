@@ -3885,7 +3885,7 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
   await expect(reply.getByText("Ysolde Barrow wrote:")).toBeVisible();
 });
 
-test("letters' in-world touches: one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474)", async ({ browser }) => {
+test("letters' in-world touches, each with an (i): one in a language the recipient lacks, under an alias he answers, and a courier waylaid (#1474, #1493)", async ({ browser }) => {
   const custodian = await person(browser, "touch-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "touch-lead");
@@ -3933,6 +3933,19 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("radio", { name: "By hand" }).check();
   for (const touch of ["Written in a language", "Under an alias, or unsigned", "Sealed", "Sent by courier"]) await settings.getByRole("checkbox", { name: touch }).check();
+  // Each option has an (i) saying what turning it on does (#1493): it opens on the screen, phone or desktop, and leaves the tick as it was.
+  const about = settings.getByRole("button", { name: "About sealed" });
+  await about.click();
+  const words = l.getByText("On, the writer can seal a letter and describe the seal");
+  await expect(words).toBeVisible();
+  const box = (await words.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(l.viewportSize()!.width);
+  await words.click();
+  await expect(settings.getByRole("checkbox", { name: "Sealed" })).toBeChecked();
+  await l.keyboard.press("Escape");
+  await expect(words).toHaveCount(0);
+  await expect(about).toBeFocused();
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings.getByText("Not saved yet")).toHaveCount(0);
 

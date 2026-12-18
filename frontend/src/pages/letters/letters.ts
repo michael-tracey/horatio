@@ -38,14 +38,14 @@ export const LETTER_TOUCHES = [
 
 /**
  * The letter awards a troupe lets storytellers make from a downtime (#1494, backend:
- * horatio.letter_awards), each off by default, with what its (i) says.
+ * horatio.letter_awards), each off by default. Each is a setting of its own, so its (i) is in
+ * `LETTER_INFO` (letterInfo.ts) under its key, and its checkbox gets it from the `.map` in `LettersCard`.
  */
 export const LETTER_AWARDS = [
   {
     key: "hidden",
     label: "Hidden letters",
     words: "may hide a letter",
-    info: "On, a storyteller can award a character “May hide a letter” from its downtime response, for one letter until the next cycle opens. The character hides it away, to be delivered on a date or when staff say, and says how it's hidden. Its recipients learn nothing of it until then; staff see it under Game night › Letters. Off by default.",
   },
 ] as const;
 
@@ -55,37 +55,20 @@ export function awardsWords(s: Pick<LetterSettingsOut, "hidden">): string {
   return on.length ? on.join(", ") : "none";
 }
 
-/**
- * Letting a character burn a letter it received (#1498), off by default: the setting, the (i)
- * beside it, and the line the read-only settings add while it is on.
- */
+/** Letting a character burn a letter it received (#1498), off by default: the setting's label. Its (i) is in `LETTER_INFO`. */
 export const LETTER_BURNING = {
   label: "Characters may destroy letters",
-  info: "With it on, a character a letter came to can burn it from the letter's page. It is gone for that character, from its letters and notifications; its sender and other recipients keep theirs and aren't told. Staff still read it, marked burned, with when and by whom. The player can't undo it. Off by default.",
-  words: "Characters may destroy the letters they receive.",
 } as const;
 
 /**
  * Packages (#1497, backend: horatio.letter_packages): a letter with an item or a letter
  * enclosed, off by default, and whether sending one takes a downtime action, on by default.
- * Each with what its (i) says.
+ * What each does is its (i), in `LETTER_INFO`.
  */
 export const LETTER_PACKAGES = {
-  packages: {
-    label: "Packages",
-    info: "On, a character can send a letter with something enclosed: an item it holds, or a letter it was sent. It goes to one character, and what it encloses moves to them when the letter is delivered, never before. Refused or stopped, nothing moves. A letter passed on is gone from the character who sent it. Off by default.",
-  },
-  package_downtime: {
-    label: "Sending a package takes a downtime action",
-    info: "On, the downtime form offers “Send a package”: the player writes the letter and chooses what to enclose, and it uses one of the character's actions. Staff accept or refuse it from its response; accepted, it goes out as letters do. Off, the write-letter page offers “Enclose something” instead, and the package waits for approval as letters do. On by default.",
-  },
+  packages: { label: "Packages" },
+  package_downtime: { label: "Sending a package takes a downtime action" },
 } as const;
-
-/** Packages, in words: "" while off, else a sentence for the read-only settings. */
-export function packagesWords(s: Pick<LetterSettingsOut, "packages" | "package_downtime">): string {
-  if (!s.packages) return "";
-  return s.package_downtime ? "Characters send packages, each a downtime action." : "Characters send packages with their letters.";
-}
 
 /** The touches turned on, in words: "in a language, sealed", or "none". */
 export function touchesWords(s: Pick<LetterSettingsOut, "languages" | "aliases" | "seals" | "couriers">): string {
