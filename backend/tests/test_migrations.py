@@ -1403,3 +1403,92 @@ def test_the_letters_migration_moves_conversation_settings_to_the_troupe(
             )
             connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
             connection.execute(text("delete from users where id = :id"), {"id": user})
+
+
+def test_the_letter_seals_migration_seals_letters_already_sent(
+    engine: Engine, alembic_config: Config
+) -> None:
+    """Migration 0334 (#1491): each letter already sent gets the seal it showed: its
+    sender's signet as it stands, the alias's initial, a plain seal for an unsigned one,
+    or the default of the name it went under for a sender gone. A draft gets none."""
+    command.downgrade(alembic_config, "0333")
+    user, troupe, agnes = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    letters = {
+        "signet": (agnes, "Agnes Wren", "character", None, True),
+        "alias": (agnes, "Agnes Wren", "alias", "Lady Ashcombe", True),
+        "unsigned": (agnes, "Agnes Wren", "unsigned", None, True),
+        "gone": (None, "“Doc” Holloway", "character", None, True),
+        "draft": (agnes, "Agnes Wren", "character", None, False),
+    }
+    ids = {key: uuid.uuid4() for key in letters}
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "insert into users (id, email, display_name, handle)"
+                    " values (:id, 'wax@example.com', 'Wax', 'wax')"
+                ),
+                {"id": user},
+            )
+            connection.execute(
+                text(
+                    "insert into troupes (id, name, lead_user_id)"
+                    " values (:id, 'Court of Wax', :lead)"
+                ),
+                {"id": troupe, "lead": user},
+            )
+            connection.execute(
+                text(
+                    "insert into characters (id, player_id, splat, name, home_troupe_id, signet)"
+                    " values (:id, :player, 'vampire', 'Agnes Wren', :troupe, :signet)"
+                ),
+                {
+                    "id": agnes,
+                    "player": user,
+                    "troupe": troupe,
+                    "signet": json.dumps({"initial": "W", "wax": "navy"}),
+                },
+            )
+            for key, (sender, name, signature, alias, sent) in letters.items():
+                connection.execute(
+                    text(
+                        "insert into letters (id, troupe_id, sender_id, sender_name,"
+                        " written_by_id, state, signature, alias, sent_at)"
+                        " values (:id, :troupe, :sender, :name, :user, :state, :signature,"
+                        " :alias, :sent_at)"
+                    ),
+                    {
+                        "id": ids[key],
+                        "troupe": troupe,
+                        "sender": sender,
+                        "name": name,
+                        "user": user,
+                        "state": "delivered" if sent else "draft",
+                        "signature": signature,
+                        "alias": alias,
+                        "sent_at": "2026-12-01" if sent else None,
+                    },
+                )
+
+        command.upgrade(alembic_config, "head")
+
+        with engine.connect() as connection:
+            seals = dict(
+                connection.execute(
+                    text("select id, seal from letters where troupe_id = :id"), {"id": troupe}
+                ).all()
+            )
+        assert {key: seals[ids[key]] for key in letters} == {
+            "signet": {"initial": "W", "style": "decorative", "wax": "navy"},
+            "alias": {"initial": "L", "style": "decorative", "wax": "red"},
+            "unsigned": {"initial": None, "style": "decorative", "wax": "red"},
+            "gone": {"initial": "D", "style": "decorative", "wax": "red"},
+            "draft": None,
+        }
+    finally:
+        command.upgrade(alembic_config, "head")
+        with engine.begin() as connection:
+            connection.execute(text("delete from letters where troupe_id = :id"), {"id": troupe})
+            connection.execute(text("delete from characters where id = :id"), {"id": agnes})
+            connection.execute(text("delete from troupes where id = :id"), {"id": troupe})
+            connection.execute(text("delete from users where id = :id"), {"id": user})

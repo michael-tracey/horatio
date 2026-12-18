@@ -56,7 +56,7 @@ function Draft({ letter }: { letter: LetterOut }) {
       <PageTitle subtitle={`A draft from ${letter.sender_name}`}>{letter.subject || "A letter"}</PageTitle>
       <Card title="Draft">
         {troupes.length ? (
-          <WriteLetter characterId={sender} characterName={letter.sender_name} troupes={troupes} draft={letter} signet={found.data.signet} computer={found.data.computer} />
+          <WriteLetter characterId={sender} characterName={letter.sender_name} troupes={troupes} draft={letter} computer={found.data.computer} />
         ) : (
           <p className="text-sm text-mist">{troupe?.why_not ?? `${letter.sender_name} can't send letters now.`}</p>
         )}

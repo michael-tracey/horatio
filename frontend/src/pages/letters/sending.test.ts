@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { ciphertext, durationOf, endingFor, plainLines, sendingFor, shellQuoted } from "./sending";
-import { firstLetter, sealFor } from "./signet";
 
 describe("the animation as a letter is sent (#1475)", () => {
   it("is the envelope below Computer 3, the terminal from 3, fancier to 5, and none with less motion", () => {
@@ -52,24 +51,5 @@ describe("the animation as a letter is sent (#1475)", () => {
   it("scrambles ciphertext of the length asked", () => {
     expect(ciphertext(12, () => 0)).toBe("AAAAAAAAAAAA");
     expect(ciphertext(30)).toHaveLength(30);
-  });
-});
-
-describe("the seal a letter goes out under", () => {
-  const signet = { initial: "A", style: "gothic" as const, wax: "navy" as const };
-
-  it("is the character's signet", () => {
-    expect(sealFor(signet)).toEqual({ initial: "A", style: "gothic", wax: "navy" });
-  });
-
-  it("is never the real signet under an alias or unsigned (#1474)", () => {
-    expect(sealFor(signet, { alias: "the Raven" })).toEqual({ initial: "T", style: "decorative", wax: "red" });
-    expect(sealFor(signet, { unsigned: true })).toEqual({ initial: null, style: "decorative", wax: "red" });
-  });
-
-  it("takes a name's first letter", () => {
-    expect(firstLetter("“Doc” Holloway")).toBe("D");
-    expect(firstLetter("élodie")).toBe("É");
-    expect(firstLetter("1999")).toBeNull();
   });
 });
