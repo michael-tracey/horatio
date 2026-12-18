@@ -4018,6 +4018,82 @@ test("letters' in-world touches: one in a language the recipient lacks, under an
   await expect(o.getByText("Lost on the way")).toBeVisible();
 });
 
+test("a character burns a letter it received: gone from its letters, and staff see it marked burned (#1498)", async ({ browser }) => {
+  const custodian = await person(browser, "burn-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "burn-lead");
+  const hesterP = await person(browser, "burn-hester");
+  const osricP = await person(browser, "burn-osric");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, ...(method === "GET" ? {} : { data }) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Burnt Offerings ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const hester = await member(hesterP.page, "Hester Quill");
+  const osric = await member(osricP.page, "Osric Pell");
+
+  // The lead turns letters on, and lets characters destroy them, reading its (i) first.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Letters" });
+  await settings.getByRole("radio", { name: "Yes", exact: true }).check();
+  const burning = settings.getByRole("checkbox", { name: "Characters may destroy letters" });
+  await expect(burning).not.toBeChecked();
+  await settings.getByRole("button", { name: "About characters may destroy letters" }).click();
+  await expect(settings.getByText("The player can't undo it. Off by default.")).toBeVisible();
+  await burning.check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByText("Not saved yet")).toHaveCount(0);
+
+  // Hester writes to Osric, and it arrives at once; he has opened it already.
+  const letter = await send(hesterP.page, "POST", `/api/characters/${hester}/letters`, {
+    troupe_id: troupeId,
+    to: [osric],
+    subject: "Ashes at dawn",
+    body: "Burn this once you have read it.",
+    send: true,
+  });
+  await send(osricP.page, "GET", `/api/letters/${letter.id}`);
+
+  // Osric burns it, warned that Discord can't unsend a copy, and it is gone from his letters.
+  const o = osricP.page;
+  await o.goto(`/letters/${letter.id}`);
+  await expect(o.getByText("Burn this once you have read it.")).toBeVisible();
+  await o.getByRole("button", { name: "Burn this letter" }).click();
+  const dialog = o.getByRole("dialog", { name: "Burn this letter?" });
+  await expect(dialog).toContainText("A copy Discord already has can't be taken back.");
+  await dialog.getByRole("button", { name: "Burn it" }).click();
+  await expect(o).toHaveURL(new RegExp(`/characters/${osric}/letters$`));
+  await expect(o.getByText("No letters have come for Osric Pell yet.")).toBeVisible();
+  await o.goto(`/letters/${letter.id}`);
+  await expect(o.getByText("Burn this once you have read it.")).toHaveCount(0);
+
+  // Hester keeps hers, and the lead sees it marked burned, with when and by whom.
+  await hesterP.page.goto(`/letters/${letter.id}`);
+  await expect(hesterP.page.getByText("Burn this once you have read it.")).toBeVisible();
+  await expect(hesterP.page.getByText(/burned it/)).toHaveCount(0);
+  await l.goto(`/troupes/${troupeId}/letters`);
+  const delivered = l.getByRole("list", { name: "Delivered" });
+  await expect(delivered.getByText(/^Osric Pell burned it on .*, by burn-osric\.$/)).toBeVisible();
+  await delivered.getByRole("link", { name: "Ashes at dawn" }).click();
+  await expect(l.getByText("Burn this once you have read it.")).toBeVisible();
+  await expect(l.getByText(/^Osric Pell burned it on /)).toBeVisible();
+});
+
 test("a character's signet seals its letters, and with Computer 4 a letter goes out encrypted from a terminal (#1475)", async ({ browser }) => {
   const custodian = await person(browser, "signet-custodian");
   makeCustodian(custodian.email);

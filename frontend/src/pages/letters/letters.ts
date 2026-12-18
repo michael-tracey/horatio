@@ -36,6 +36,16 @@ export const LETTER_TOUCHES = [
   },
 ] as const;
 
+/**
+ * Letting a character burn a letter it received (#1498), off by default: the setting, the (i)
+ * beside it, and the line the read-only settings add while it is on.
+ */
+export const LETTER_BURNING = {
+  label: "Characters may destroy letters",
+  info: "With it on, a character a letter came to can burn it from the letter's page. It is gone for that character, from its letters and notifications; its sender and other recipients keep theirs and aren't told. Staff still read it, marked burned, with when and by whom. The player can't undo it. Off by default.",
+  words: "Characters may destroy the letters they receive.",
+} as const;
+
 /** The touches turned on, in words: "in a language, sealed", or "none". */
 export function touchesWords(s: Pick<LetterSettingsOut, "languages" | "aliases" | "seals" | "couriers">): string {
   const on = LETTER_TOUCHES.filter((t) => s[t.key]).map((t) => t.words);
@@ -127,6 +137,11 @@ export function returnedLine(l: Pick<LetterSummaryOut, "recipients">): string | 
   const gone = l.recipients.filter((r) => r.returned_why);
   if (!gone.length) return null;
   return `It couldn't be delivered to ${listed(gone.map((r) => r.name))}, who ${gone.length === 1 ? "has" : "have"} left the story, and doesn't count.`;
+}
+
+/** For staff (#1498): each recipient who burned it, when and by whom, as a sentence. */
+export function burnedLines(l: Pick<LetterSummaryOut, "recipients">, when: (at: string) => string): string[] {
+  return l.recipients.flatMap((r) => (r.burned_at ? [`${r.name} burned it on ${when(r.burned_at)}${r.burned_by ? `, by ${r.burned_by}` : ""}.`] : []));
 }
 
 /** A reply's subject: "Re: " once, before the one it answers. */
