@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { LetterOut } from "../../api/types";
 import { BackLink } from "../../components/BackLink";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { DateInput } from "../../components/DateInput";
 import { LinkButton } from "../../components/LinkButton";
 import { Markdown } from "../../components/Markdown";
@@ -16,7 +17,7 @@ import { useTitle } from "../../title";
 import { useCharacterLetters } from "./CharacterLetters";
 import { OpenAnimation } from "./OpenAnimation";
 import { openedHere, openingFor } from "./opening";
-import { returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
+import { burnedLines, returnedLine, staffAct, stateLabel, toLine, writingTroupes, type StaffAction } from "./letters";
 import { WriteLetter } from "./WriteLetter";
 
 /**
@@ -30,6 +31,9 @@ import { WriteLetter } from "./WriteLetter";
  * sent it and the seal, never its words), the alias it went under or "Unsigned" (its recipients
  * never see who wrote it), its seal, broken or not, and its courier. Staff break a seal or waylay
  * a courier as story.
+ *
+ * Where the troupe lets characters destroy letters (#1498), one it came to can burn it: gone for
+ * that character, kept for staff, who see it marked burned.
  */
 export function LetterPage() {
   const { letterId = "" } = useParams();
@@ -76,6 +80,7 @@ function Letter({ letter: l }: { letter: LetterOut }) {
   const sent = l.state !== "draft";
   const back = l.sender_id && !l.reply_as.length ? `/characters/${l.sender_id}/letters` : l.reply_as[0] ? `/characters/${l.reply_as[0].id}/letters` : `/troupes/${l.troupe_id}`;
   const returned = returnedLine(l);
+  const burned = burnedLines(l, dates.dateTime);
   const staffActs = l.can_decide || l.can_hold || l.can_release || l.can_stop || l.can_deliver || l.can_break_seal || l.can_waylay;
   const title = l.unreadable ? `A letter in ${l.language}` : l.subject || "(No subject)";
   return (
@@ -146,8 +151,9 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             ))}
           </div>
         )}
+        {l.burn_as.length > 0 && <Burn letter={l} />}
       </article>
-      {(l.state !== "delivered" || returned || l.note || l.waylaid_message || l.seal_note) && (
+      {(l.state !== "delivered" || returned || burned.length > 0 || l.note || l.waylaid_message || l.seal_note) && (
         <Card title="Where it stands">
           <div className="flex flex-col gap-2 text-sm">
             <div>
@@ -166,6 +172,9 @@ function Letter({ letter: l }: { letter: LetterOut }) {
               </p>
             )}
             {returned && <p>{returned}</p>}
+            {burned.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
             {l.note && (
               <p>
                 <span className="text-mist">The storytellers said:</span> {l.note}
@@ -176,6 +185,47 @@ function Letter({ letter: l }: { letter: LetterOut }) {
       )}
       {staffActs && <StaffActions letter={l} />}
       {opening.kind === "open" && <OpenAnimation opening={opening} letter={{ subject: title, body: l.unreadable ? "" : l.body, seal: l.seal }} onDone={() => setOpening({ kind: "none" })} />}
+    </div>
+  );
+}
+
+/**
+ * Burn this letter, as each character it came to that the viewer speaks for (#1498), once they
+ * confirm: gone for that character, and back to its letters. A Discord message already sent
+ * stays.
+ */
+function Burn({ letter: l }: { letter: LetterOut }) {
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [confirmed, confirming] = useConfirm();
+  const key = ["letters", "letter", l.id];
+  // Not asked again: once burned, it is no longer theirs to read.
+  const burn = useAction((characterId: string) => unwrap(api.POST("/api/letters/{letter_id}/burn", { params: { path: { letter_id: l.id } }, body: { character_id: characterId } })), [], { answered: [key] });
+  const ask = async (c: LetterOut["burn_as"][number]) => {
+    const yes = await confirmed({
+      title: "Burn this letter?",
+      body: `It's gone for ${c.name} for good, from their letters and notifications. Its sender and other recipients keep theirs, and the storytellers can still read it. A copy Discord already has can't be taken back.`,
+      action: "Burn it",
+    });
+    if (!yes) return;
+    burn.mutate(c.id, {
+      onSuccess: () => {
+        client.removeQueries({ queryKey: key });
+        navigate(`/characters/${c.id}/letters`);
+      },
+    });
+  };
+  return (
+    <div className="flex flex-col gap-2 border-t border-ash/60 pt-3">
+      <div className="flex flex-wrap gap-2">
+        {l.burn_as.map((c) => (
+          <Button key={c.id} type="button" variant="ghost" disabled={burn.isPending} onClick={() => void ask(c)}>
+            {l.burn_as.length > 1 ? `Burn ${c.name}'s copy` : "Burn this letter"}
+          </Button>
+        ))}
+      </div>
+      <ErrorText error={burn.error} />
+      {confirming}
     </div>
   );
 }

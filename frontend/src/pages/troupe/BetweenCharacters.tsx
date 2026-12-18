@@ -4,12 +4,13 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BetweenCharactersOut, LetterSettingsOut } from "../../api/types";
 import { Checkbox } from "../../components/Checkbox";
+import { InfoButton } from "../../components/InfoButton";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { allowanceWords, deliveryWords, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
+import { allowanceWords, deliveryWords, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES, touchesWords } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -141,7 +142,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
         <p className="text-sm">
           <span className="text-mist">Characters write letters:</span> {LETTER_MODES.find((m) => m.value === l.mode)?.label}. {allowanceWords(l)}; delivered {deliveryWords(l)}; at most{" "}
-          {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}.
+          {l.most_recipients} recipients for one letter. In-world touches: {touchesWords(l)}.{l.burning && ` ${LETTER_BURNING.words}`}
         </p>
       </SettingCard>
     );
@@ -194,6 +195,12 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
             <Checkbox key={t.key} label={t.label} hint={t.hint} checked={v[t.key]} onChange={(on) => form.set({ [t.key]: on })} />
           ))}
         </fieldset>
+        <div className="flex items-start gap-2">
+          <Checkbox label={LETTER_BURNING.label} checked={v.burning} onChange={(burning) => form.set({ burning })} />
+          <InfoButton label={`About ${LETTER_BURNING.label.toLowerCase()}`} className="mt-2.5">
+            {LETTER_BURNING.info}
+          </InfoButton>
+        </div>
       </SettingForm>
     </SettingCard>
   );
