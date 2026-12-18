@@ -36,6 +36,25 @@ export const LETTER_TOUCHES = [
   },
 ] as const;
 
+/**
+ * The letter awards a troupe lets storytellers make from a downtime (#1494, backend:
+ * horatio.letter_awards), each off by default. Each is a setting of its own, so its (i) is in
+ * `LETTER_INFO` (letterInfo.ts) under its key, and its checkbox gets it from the `.map` in `LettersCard`.
+ */
+export const LETTER_AWARDS = [
+  {
+    key: "hidden",
+    label: "Hidden letters",
+    words: "may hide a letter",
+  },
+] as const;
+
+/** The letter awards turned on, in words: "may hide a letter", or "none". */
+export function awardsWords(s: Pick<LetterSettingsOut, "hidden">): string {
+  const on = LETTER_AWARDS.filter((a) => s[a.key]).map((a) => a.words);
+  return on.length ? on.join(", ") : "none";
+}
+
 /** Letting a character burn a letter it received (#1498), off by default: the setting's label. Its (i) is in `LETTER_INFO`. */
 export const LETTER_BURNING = {
   label: "Characters may destroy letters",
@@ -69,8 +88,9 @@ export function deliveryWords(s: Pick<LetterSettingsOut, "delivery" | "delay_hou
 }
 
 /** Where a letter stands, as its sender's side and staff read it. */
-export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held">): string {
+export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held"> & Partial<Pick<LetterSummaryOut, "hidden">>): string {
   if (l.held && (l.state === "waiting" || l.state === "queued")) return "Held by the storytellers";
+  if (l.hidden && l.state === "queued") return "Hidden";
   switch (l.state) {
     case "draft":
       return "Draft";
@@ -86,6 +106,8 @@ export function stateLabel(l: Pick<LetterSummaryOut, "state" | "held">): string 
       return "Stopped by the storytellers";
     case "lost":
       return "Lost on the way";
+    case "ended":
+      return "Ended by the storytellers";
     default:
       return "Couldn't be delivered";
   }
@@ -105,6 +127,8 @@ export function goesOutWords(l: Pick<StaffLetterOut, "goes_out" | "goes_out_at">
       return "goes out once approved";
     case "held":
       return "held";
+    case "hidden":
+      return at ? `hidden: ${timed}` : "hidden: goes out when staff deliver it";
     case "by_hand":
       return "goes out when a storyteller delivers it";
     case "late":
@@ -158,7 +182,7 @@ export function writingTroupes(troupes: LetterTroupeOut[]): { can: LetterTroupeO
   return { can, why: can.length ? null : (offered.find((t) => t.why_not)?.why_not ?? null) };
 }
 
-export type StaffAction = "approve" | "refuse" | "hold" | "release" | "stop" | "deliver";
+export type StaffAction = "approve" | "refuse" | "hold" | "release" | "stop" | "deliver" | "end";
 
 /** A staff action on a letter, with the note its sender reads where it takes one. */
 export function staffAct(letterId: string, action: StaffAction, note = "") {
@@ -174,6 +198,8 @@ export function staffAct(letterId: string, action: StaffAction, note = "") {
       return unwrap(api.POST("/api/letters/{letter_id}/release", path));
     case "stop":
       return unwrap(api.POST("/api/letters/{letter_id}/stop", { ...path, body: { note } }));
+    case "end":
+      return unwrap(api.POST("/api/letters/{letter_id}/end", { ...path, body: { note } }));
     default:
       return unwrap(api.POST("/api/letters/{letter_id}/deliver", path));
   }

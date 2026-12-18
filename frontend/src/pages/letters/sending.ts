@@ -27,9 +27,11 @@ export function sendingFor(computer: number, reducedMotion: boolean): Sending {
  */
 export type Ending = "fly" | "sack" | "courier";
 
-export function endingFor(letter: Pick<LetterOut, "state">, delivery: LetterTroupeOut["delivery"], courier?: string | null): Ending {
+export function endingFor(letter: Pick<LetterOut, "state"> & Partial<Pick<LetterOut, "hidden">>, delivery: LetterTroupeOut["delivery"], courier?: string | null): Ending {
   if (courier) return "courier";
   if (letter.state === "delivered") return "fly";
+  // Hidden away (#1494): it waits, whatever the troupe's delivery.
+  if (letter.hidden) return "sack";
   if (letter.state === "waiting") return "sack";
   return delivery === "at_once" || delivery === "delay" ? "fly" : "sack";
 }

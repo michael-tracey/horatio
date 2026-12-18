@@ -7948,6 +7948,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Hidden Letter
+         * @description End a hidden letter before delivery, as story (found and destroyed, say): never
+         *     delivered, with a note its sender reads (#1494).
+         */
+        post: operations["end_hidden_letter_api_letters__letter_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/letters/{letter_id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Hidden Letter
+         * @description Change when a hidden letter goes out: on a date, or when staff say (#1494).
+         */
+        put: operations["change_hidden_letter_api_letters__letter_id__hidden_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}/hold": {
         parameters: {
             query?: never;
@@ -26937,13 +26978,15 @@ export interface components {
         };
         /** EffectIn */
         EffectIn: {
+            /** Award */
+            award?: "hide" | null;
             /** Character Id */
             character_id?: string | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered";
+            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered" | "letter_award";
             lowered?: components["schemas"]["LowerIn"] | null;
         };
         /**
@@ -32027,6 +32070,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * LetterAwardChoiceOut
+         * @description A letter award staff can make from the response (#1494): "May hide a letter".
+         */
+        LetterAwardChoiceOut: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "hide";
+            /** Name */
+            name: string;
+        };
         /** LetterBurnIn */
         LetterBurnIn: {
             /**
@@ -32090,6 +32146,19 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * LetterHiddenIn
+         * @description When a hidden letter goes out: on `until` ("date"), or when staff say.
+         */
+        LetterHiddenIn: {
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "date" | "staff";
+            /** Until */
+            until?: string | null;
+        };
         /** LetterIn */
         LetterIn: {
             /** Alias */
@@ -32101,6 +32170,15 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Hidden */
+            hidden?: ("date" | "staff") | null;
+            /**
+             * Hidden How
+             * @default
+             */
+            hidden_how: string;
+            /** Hidden Until */
+            hidden_until?: string | null;
             /** Language */
             language?: string | null;
             /**
@@ -32141,6 +32219,15 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Hidden */
+            hidden?: ("date" | "staff") | null;
+            /**
+             * Hidden How
+             * @default
+             */
+            hidden_how: string;
+            /** Hidden Until */
+            hidden_until?: string | null;
             /** Language */
             language?: string | null;
             /** Reply To Id */
@@ -32198,12 +32285,16 @@ export interface components {
             burn_as: components["schemas"]["ConversationChoiceOut"][];
             /** Can Break Seal */
             can_break_seal: boolean;
+            /** Can Change Hidden */
+            can_change_hidden: boolean;
             /** Can Decide */
             can_decide: boolean;
             /** Can Deliver */
             can_deliver: boolean;
             /** Can Edit */
             can_edit: boolean;
+            /** Can End */
+            can_end: boolean;
             /** Can Hold */
             can_hold: boolean;
             /** Can Release */
@@ -32218,6 +32309,12 @@ export interface components {
             delivered_at: string | null;
             /** Held */
             held: boolean;
+            /** Hidden */
+            hidden: ("date" | "staff") | null;
+            /** Hidden How */
+            hidden_how: string | null;
+            /** Hidden Until */
+            hidden_until: string | null;
             /**
              * Id
              * Format: uuid
@@ -32257,7 +32354,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost" | "ended";
             /** Subject */
             subject: string;
             /**
@@ -32367,6 +32464,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
              * Languages
              * @default false
              */
@@ -32433,6 +32535,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
+            /**
              * Languages
              * @default false
              */
@@ -32462,6 +32569,12 @@ export interface components {
             delivered_at: string | null;
             /** Held */
             held: boolean;
+            /** Hidden */
+            hidden: ("date" | "staff") | null;
+            /** Hidden How */
+            hidden_how: string | null;
+            /** Hidden Until */
+            hidden_until: string | null;
             /**
              * Id
              * Format: uuid
@@ -32491,7 +32604,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost" | "ended";
             /** Subject */
             subject: string;
             /**
@@ -32520,6 +32633,8 @@ export interface components {
             allowance: string | null;
             /** As Player */
             as_player: boolean;
+            /** Awards */
+            awards: "hide"[];
             /** Couriers */
             couriers: string[] | null;
             /**
@@ -40358,6 +40473,8 @@ export interface components {
             halved: boolean;
             /** Indirect Cost */
             indirect_cost: number | null;
+            /** Letter Awards */
+            letter_awards: components["schemas"]["LetterAwardChoiceOut"][];
             /** Recovering */
             recovering: boolean;
             /** Targets */
@@ -42979,11 +43096,17 @@ export interface components {
              * Goes Out
              * @enum {string}
              */
-            goes_out: "at" | "batch" | "by_hand" | "held" | "late" | "approval";
+            goes_out: "at" | "batch" | "by_hand" | "held" | "late" | "approval" | "hidden";
             /** Goes Out At */
             goes_out_at: string | null;
             /** Held */
             held: boolean;
+            /** Hidden */
+            hidden: ("date" | "staff") | null;
+            /** Hidden How */
+            hidden_how: string | null;
+            /** Hidden Until */
+            hidden_until: string | null;
             /**
              * Id
              * Format: uuid
@@ -43015,7 +43138,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost";
+            state: "draft" | "waiting" | "refused" | "queued" | "delivered" | "stopped" | "returned" | "lost" | "ended";
             /** Subject */
             subject: string;
             /**
@@ -62880,6 +63003,76 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_hidden_letter_api_letters__letter_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterNote"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_hidden_letter_api_letters__letter_id__hidden_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterHiddenIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

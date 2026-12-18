@@ -630,7 +630,7 @@ MESSAGES: dict[str, str] = {
     # Letters between characters (#1473).
     "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
     " {delivery}, to at most {most_recipients} characters each. In-world touches:"
-    " {touches}.{may_burn}",
+    " {touches}.{may_burn} Awarded from a downtime: {awards}.",
     "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
     "letter.approved": "{actor} approved {letter}.",
     "letter.refused": "{actor} refused {letter}{because}.",
@@ -645,6 +645,9 @@ MESSAGES: dict[str, str] = {
     # Letters' in-world touches (#1474).
     "letter.seal_broken": "{actor} broke the seal of {letter}{because}.",
     "letter.waylaid": "{actor} waylaid the courier of {letter}: {fate}.",
+    # Hidden letters (#1494).
+    "letter.hidden_changed": "{actor} set {letter}, hidden, to go {trigger}.",
+    "letter.hidden_ended": "{actor} ended {letter}, hidden: it will never be delivered{because}.",
     # Burning letters (#1498).
     "letter.burned": "{actor} burned {letter}, as {character}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
@@ -1523,6 +1526,8 @@ def message(
     values.setdefault("weakness", "")
     # Entries from before the troupe's name was kept with them.
     values.setdefault("troupe", "this troupe")
+    # Letter settings from before letter awards (#1494).
+    values.setdefault("awards", "none")
     # Entries from before the character it was done as was kept with them (#987).
     values.setdefault("acting", "")
     # Which limit turned a sign-in away (#1074); before it was kept, a limit on failed ones.

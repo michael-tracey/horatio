@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LetterTroupeOut } from "../../api/types";
-import { allowanceWords, burnedLines, deliveryWords, goesOutWords, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
+import { LETTER_INFO } from "./letterInfo";
+import { allowanceWords, awardsWords, burnedLines, deliveryWords, goesOutWords, LETTER_AWARDS, quoted, replySubject, returnedLine, shortTo, stateLabel, touchesWords, writingTroupes } from "./letters";
 
 describe("letters (#1473)", () => {
   it("says the allowance and the delivery in words", () => {
@@ -36,6 +37,21 @@ describe("letters (#1473)", () => {
     expect(go("late", null, "by_hand")).toBe("late: goes out when a storyteller delivers it");
     expect(go("late", null, "before_due")).toBe("late: goes out with the next cycle's batch");
     expect(go("approval", null)).toBe("goes out once approved");
+    // Hidden away (#1494): till its date, or till staff deliver it.
+    expect(go("hidden", later, "at_once")).toBe("hidden: goes out [2026-12-18T19:00]");
+    expect(go("hidden", null, "at_once")).toBe("hidden: goes out when staff deliver it");
+  });
+
+  it("names the letter awards a troupe turned on, each with its (i) (#1494)", () => {
+    expect(awardsWords({ hidden: false })).toBe("none");
+    expect(awardsWords({ hidden: true })).toBe("may hide a letter");
+    expect(LETTER_AWARDS.filter((a) => !LETTER_INFO[a.key])).toEqual([]);
+  });
+
+  it("says a hidden letter is hidden, and one staff ended (#1494)", () => {
+    expect(stateLabel({ state: "queued", held: false, hidden: "staff" })).toBe("Hidden");
+    expect(stateLabel({ state: "queued", held: true, hidden: "staff" })).toBe("Held by the storytellers");
+    expect(stateLabel({ state: "ended", held: false, hidden: "staff" })).toBe("Ended by the storytellers");
   });
 
   it("names the first three it's to, and counts the rest", () => {
@@ -90,6 +106,7 @@ describe("letters (#1473)", () => {
       aliases: null,
       seals: false,
       couriers: null,
+      awards: [],
     };
     expect(writingTroupes([base]).can).toHaveLength(1);
     const stopped = { ...base, why_not: "Court's storytellers have turned asking for conversations and sending letters off for you." };

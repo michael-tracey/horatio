@@ -1,45 +1,60 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../api/client";
-import type { LowerIn, ResponseEffectsOut, WorkItemOut } from "../api/types";
+import type { EffectIn, LowerIn, ResponseEffectsOut, WorkItemOut } from "../api/types";
 import { useAction } from "../hooks";
 import { LowerBackgroundForm } from "./LowerBackground";
 import { Button, ErrorText, Field, Select } from "./ui";
 
-type Kind = "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered";
+type Kind = EffectIn["kind"];
+type AwardKind = NonNullable<EffectIn["award"]>;
 
-/** The effects staff can apply, as the list offers them; effects on another character need one chosen. */
-export function effectChoices(effects: ResponseEffectsOut): { kind: Kind; label: string; aimed: boolean }[] {
+/** One effect staff can choose: `key` tells apart the letter awards, all of kind "letter_award". */
+export type EffectChoice = { key: string; kind: Kind; award?: AwardKind; label: string; aimed: boolean };
+
+/**
+ * The effects staff can apply, as the list offers them; effects on another character need one
+ * chosen. Then the letter awards the troupe turned on (#1494), each for the response's character
+ * until the troupe's next cycle opens.
+ */
+export function effectChoices(effects: ResponseEffectsOut): EffectChoice[] {
   const cost = effects.indirect_cost;
+  const plain = (kind: Kind, label: string, aimed: boolean): EffectChoice => ({ key: kind, kind, label, aimed });
   return [
-    { kind: "hungry_dead", label: "Call of the Hungry Dead: another character loses 1 action, once (p. 181)", aimed: true },
-    ...(cost ? [{ kind: "indirect_attack" as const, label: `Indirect influence attack: another character loses ${cost} ${cost === 1 ? "action" : "actions"} (p. 512)`, aimed: true }] : []),
-    { kind: "crafts", label: "Crafts: Resources +1 this month (p. 93)", aimed: false },
-    { kind: "performance", label: "Performance: Fame +1 this month (p. 96)", aimed: false },
-    { kind: "overtaxed", label: "Overtaxed Resources: −2 for six games or three months (p. 103)", aimed: false },
-    ...(effects.recovering && !effects.halved ? [{ kind: "recovery" as const, label: "Recovering from overtaxing: halve the wait (p. 103)", aimed: false }] : []),
-    { kind: "lowered", label: "Lower a background: any character's, for a while (p. 98)", aimed: true },
+    plain("hungry_dead", "Call of the Hungry Dead: another character loses 1 action, once (p. 181)", true),
+    ...(cost ? [plain("indirect_attack", `Indirect influence attack: another character loses ${cost} ${cost === 1 ? "action" : "actions"} (p. 512)`, true)] : []),
+    plain("crafts", "Crafts: Resources +1 this month (p. 93)", false),
+    plain("performance", "Performance: Fame +1 this month (p. 96)", false),
+    plain("overtaxed", "Overtaxed Resources: −2 for six games or three months (p. 103)", false),
+    ...(effects.recovering && !effects.halved ? [plain("recovery", "Recovering from overtaxing: halve the wait (p. 103)", false)] : []),
+    plain("lowered", "Lower a background: any character's, for a while (p. 98)", true),
+    ...effects.letter_awards.map(
+      (a): EffectChoice => ({ key: `letter_award:${a.kind}`, kind: "letter_award", award: a.kind, label: `${a.name}: one letter, until the next cycle opens`, aimed: false }),
+    ),
   ];
 }
 
 /**
  * What a response does besides its words (backend: horatio.downtime_effects): actions
- * another character loses, a background raised or lowered for a while. Folded away
- * until staff open it, and only for storytellers and assistants.
+ * another character loses, a background raised or lowered for a while, a letter award
+ * (#1494). Folded away until staff open it, and only for storytellers and assistants.
  */
 export function ResponseEffects({ item }: { item: WorkItemOut }) {
   const [open, setOpen] = useState(false);
   // A Craft or Perform action (#509) comes with its boost ready to apply.
   const boost: Kind | "" = item.keyword_key === "craft" ? "crafts" : item.keyword_key === "perform" ? "performance" : "";
-  const [kind, setKind] = useState<Kind | "">(boost);
+  // The chosen effect's key.
+  const [kind, setKind] = useState<string>(boost);
   const [target, setTarget] = useState("");
   const client = useQueryClient();
   const key = ["response-effects", item.id];
   const path = { params: { path: { response_id: item.id } } };
   const effects = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/responses/{response_id}/effects", path)), enabled: open });
   const apply = useAction(
-    async (lowered?: LowerIn) => {
-      const found = await unwrap(api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: kind as Kind, character_id: target || null, lowered: lowered ?? null } }));
+    async ({ choice, lowered }: { choice: EffectChoice; lowered?: LowerIn }) => {
+      const found = await unwrap(
+        api.POST("/api/responses/{response_id}/effects", { ...path, body: { kind: choice.kind, award: choice.award ?? null, character_id: target || null, lowered: lowered ?? null } }),
+      );
       client.setQueryData(key, found);
       setKind("");
       setTarget("");
@@ -61,7 +76,7 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
     );
   const data = effects.data;
   const choices = data ? effectChoices(data) : [];
-  const chosen = choices.find((c) => c.kind === kind);
+  const chosen = choices.find((c) => c.key === kind);
   return (
     <section className="flex flex-col gap-2 border-t border-ash pt-2" aria-label={`Effects of ${item.character_name}'s action`}>
       <Button variant="ghost" className="self-start px-0" aria-expanded onClick={() => setOpen(false)}>
@@ -85,14 +100,14 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
           className="grid gap-2 sm:grid-cols-[2fr_1fr_auto] sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();
-            if (kind !== "lowered") apply.mutate(undefined);
+            if (chosen && kind !== "lowered") apply.mutate({ choice: chosen });
           }}
         >
           <Field label="Effect">
-            <Select value={kind} onChange={(e) => setKind(e.target.value as Kind | "")}>
+            <Select value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="">Choose…</option>
               {choices.map((c) => (
-                <option key={c.kind} value={c.kind}>
+                <option key={c.key} value={c.key}>
                   {c.label}
                 </option>
               ))}
@@ -120,13 +135,13 @@ export function ResponseEffects({ item }: { item: WorkItemOut }) {
         </form>
       )}
       {/* Lowering a background asks which, by how much, how it comes back and why. */}
-      {data && kind === "lowered" && target && (
+      {data && chosen && kind === "lowered" && target && (
         <LowerBackgroundForm
           key={target}
           characterId={target}
           characterName={data.targets.find((t) => t.id === target)?.name ?? ""}
           pending={apply.isPending}
-          onLower={(lowered) => apply.mutate(lowered)}
+          onLower={(lowered) => apply.mutate({ choice: chosen, lowered })}
         />
       )}
       {boost && (

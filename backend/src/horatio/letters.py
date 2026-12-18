@@ -61,6 +61,16 @@ it, for staff alone), or waylay its courier: the letter lost (never delivered, a
 letter not given back) or late (until a time staff choose, or the next batch), and
 the sender told in story. Staff always read everything, and see the real sender.
 
+**Hidden letters (#1494).** A character awarded "May hide a letter" from its downtime
+(horatio.letter_awards, where the troupe turned it on) can hide one away, to be
+delivered on a date or when staff say, explaining how it is hidden: where it is, who
+holds it. It is sent as any letter (approved first where the troupe asks), then waits,
+whatever the troupe's delivery: on a date it goes out at the worker's first round
+after, on its own; "when staff say", when a storyteller delivers it. Until then
+nothing of it reaches its recipients, nor any notification. Staff see it in the queue,
+with its trigger and how it is hidden, and can deliver it, change its trigger, or end
+it (found and destroyed, say: never delivered, and its award not given back).
+
 **Burning (#1498).** Where the troupe lets characters destroy letters, off by default,
 a character a letter came to can burn it (`burn`): it is gone for that character, from
 its letters, its export, the bell of those who speak for it and any Discord message
@@ -77,7 +87,7 @@ from typing import Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, false, func, select, update
+from sqlalchemy import ColumnElement, delete, false, func, select, update
 from sqlalchemy.orm import Session
 
 from horatio import (
@@ -85,6 +95,7 @@ from horatio import (
     between_characters,
     conversations,
     identities,
+    letter_awards,
     retainers,
     troupe_zones,
 )
@@ -120,10 +131,12 @@ DRAFT, WAITING, REFUSED, QUEUED = "draft", "waiting", "refused", "queued"
 DELIVERED, STOPPED, RETURNED = "delivered", "stopped", "returned"
 # Its courier waylaid, and the letter never delivered (#1474).
 LOST = "lost"
+# A hidden letter staff ended, never delivered (#1494).
+ENDED_BY_STAFF = "ended"
 # Sent, and not yet out.
 UNSENT = (WAITING, QUEUED)
 # Out of its sender's hands for good.
-ENDED = (DELIVERED, REFUSED, STOPPED, RETURNED, LOST)
+ENDED = (DELIVERED, REFUSED, STOPPED, RETURNED, LOST, ENDED_BY_STAFF)
 SUBJECT_LIMIT, BODY_LIMIT = 120, 20_000
 # How a letter is signed (#1474): by its character, as an alias, or not at all.
 CHARACTER, ALIAS, UNSIGNED = "character", "alias", "unsigned"
@@ -132,6 +145,9 @@ UNSIGNED_WORDS = "Unsigned"
 # A waylaid courier: the letter lost, or late.
 LATE = "late"
 SEAL_LIMIT, NOTE_LIMIT = 200, 1000
+# A hidden letter goes out on a date, or when staff say (#1494).
+ON_DATE, WHEN_STAFF_SAY = "date", "staff"
+HOW_LIMIT = 2000
 # The most letters the worker delivers in one round.
 PER_ROUND = 500
 # Before any cycle or the letters being turned on: the allowance counts from here.
@@ -181,6 +197,9 @@ class LetterSettings(BaseModel):
     aliases: bool = False
     seals: bool = False
     couriers: bool = False
+    # Letter awards staff can make from a downtime (horatio.letter_awards), each off by
+    # default: hiding a letter (#1494).
+    hidden: bool = False
     burning: bool = False
 
 
@@ -229,6 +248,17 @@ def touches_words(found: LetterSettings) -> str:
     return ", ".join(on) if on else "none"
 
 
+def awards_words(found: LetterSettings) -> str:
+    """The letter awards staff can make from a downtime, in words: "may hide a
+    letter", or "none"."""
+    on = [
+        offer.name[0].lower() + offer.name[1:]
+        for offer in letter_awards.OFFERS.values()
+        if getattr(found, offer.option)
+    ]
+    return ", ".join(on) if on else "none"
+
+
 def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSettings) -> None:
     """Change the troupe's letters. Turned on, the allowance of a troupe that never
     opened a cycle counts from now. Turned off, letters sent stay as they are and
@@ -249,6 +279,7 @@ def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSett
         delivery=delivery_words(wanted),
         most_recipients=wanted.most_recipients,
         touches=touches_words(wanted),
+        awards=awards_words(wanted),
         burning=wanted.burning,
     )
 
@@ -513,6 +544,80 @@ def apply_touches(
     letter.courier_name = courier.name if courier else None
 
 
+# --- hidden letters (#1494) ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Hiding:
+    """A letter hidden away, as its writer chose: delivered on `until` ("date") or when
+    staff say ("staff"), and how it is hidden."""
+
+    trigger: Literal["date", "staff"]
+    until: datetime | None = None
+    how: str = ""
+
+
+def hiding_of(letter: Letter) -> Hiding | None:
+    if letter.hidden_trigger is None:
+        return None
+    return Hiding(
+        trigger=ON_DATE if letter.hidden_trigger == ON_DATE else WHEN_STAFF_SAY,
+        until=letter.hidden_until,
+        how=letter.hidden_how or "",
+    )
+
+
+def checked_trigger(trigger: str, until: datetime | None) -> datetime | None:
+    """The date a hidden letter goes out on, checked: one still to come, for a date."""
+    if trigger not in (ON_DATE, WHEN_STAFF_SAY):
+        raise unprocessable("Choose a date, or when staff say.")
+    if trigger == WHEN_STAFF_SAY:
+        return None
+    if until is None or until <= now():
+        raise unprocessable("Choose a date still to come.")
+    return until
+
+
+def apply_hiding(
+    db: Session,
+    troupe: Troupe,
+    sender: Character,
+    letter: Letter,
+    hiding: Hiding | None,
+    *,
+    sending: bool,
+) -> None:
+    """Check a hidden letter against the troupe's settings and the sender's award now,
+    and keep it on the letter. Sending, it must say how it is hidden."""
+    if hiding is None:
+        letter.hidden_trigger = letter.hidden_until = letter.hidden_how = None
+        return
+    if letter_awards.HIDE not in letter_awards.offered(troupe):
+        raise unprocessable(f"{troupe.name} doesn't hide letters.")
+    if not letter_awards.held(db, troupe, sender, letter_awards.HIDE):
+        raise letter_awards.missing(sender, letter_awards.HIDE)
+    until = checked_trigger(hiding.trigger, hiding.until)
+    how = hiding.how.strip()
+    if len(how) > HOW_LIMIT:
+        raise unprocessable(f"How it is hidden is said in at most {HOW_LIMIT:,} characters.")
+    if "\x00" in how:
+        raise unprocessable("That text has a character Horatio can't keep.")
+    if sending and not how:
+        raise unprocessable("Say how the letter is hidden: where it is, who holds it.")
+    letter.hidden_trigger = hiding.trigger
+    letter.hidden_until = until
+    letter.hidden_how = how or None
+
+
+def hidden_waits(letter: Letter, at: datetime) -> bool:
+    """Hidden, and not yet to go: for staff to say, or its date not yet come."""
+    if letter.hidden_trigger == WHEN_STAFF_SAY:
+        return True
+    return letter.hidden_trigger == ON_DATE and (
+        letter.hidden_until is None or letter.hidden_until > at
+    )
+
+
 # --- the allowance -------------------------------------------------------------------------
 
 
@@ -759,6 +864,7 @@ def write(
     reply_to: Letter | None = None,
     send_now: bool = False,
     touches: Touches | None = None,
+    hiding: Hiding | None = None,
 ) -> Letter:
     """A new letter from `sender`, kept as a draft, or sent at once with `send_now`.
     A reply names the letter it answers, which the sender must have received; an
@@ -791,6 +897,7 @@ def write(
         reply_to_id=reply_to.id if reply_to else None,
     )
     apply_touches(db, troupe, sender, letter, touches or Touches())
+    apply_hiding(db, troupe, sender, letter, hiding, sending=False)
     db.add(letter)
     db.flush()
     set_recipients(db, letter, to)
@@ -807,6 +914,7 @@ def edit(
     subject: str,
     body: str,
     touches: Touches | None = None,
+    hiding: Hiding | None = None,
 ) -> None:
     """Change a draft: only its writer, and only while it is a draft."""
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -817,6 +925,7 @@ def edit(
         raise conflict("The character it is from is gone.")
     letter.subject, letter.body = checked_text(subject, body, sending=False)
     apply_touches(db, troupe, sender, letter, touches or Touches())
+    apply_hiding(db, troupe, sender, letter, hiding, sending=False)
     hidden = 1 if answered_alias(db, letter) else 0
     set_recipients(
         db,
@@ -835,7 +944,8 @@ def discard(db: Session, actor: User, letter: Letter) -> None:
 def send(db: Session, actor: User, letter: Letter) -> None:
     """Send a draft: checked as it is now, against the troupe's settings, the sender's
     allowance and the players stopped. It is sealed now, with the seal it keeps (#1491),
-    and waits for approval, or for delivery, or (at once) is delivered now."""
+    and waits for approval, or for delivery, or (at once) is delivered now. A hidden
+    one takes its sender's award now (#1494)."""
     from horatio import signets  # imports this module
 
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -852,6 +962,7 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     letter.on_behalf = how.on_behalf
     letter.subject, letter.body = checked_text(letter.subject, letter.body, sending=True)
     apply_touches(db, troupe, sender, letter, touches_of(letter))
+    apply_hiding(db, troupe, sender, letter, hiding_of(letter), sending=True)
     to_ids = [
         r.character_id for r in recipients(db, letter) if r.character_id and r.shown_as is None
     ]
@@ -865,6 +976,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
         left = allowance(db, troupe, sender)
         if left is not None and left.left <= 0:
             raise conflict(f"{sender.name} has no letters left {left.period}.")
+    if letter.hidden_trigger is not None:
+        letter_awards.use(db, troupe, sender, letter_awards.HIDE, letter)
     at = now()
     letter.sent_at = at
     letter.counts = counts
@@ -902,13 +1015,18 @@ def described(letter: Letter, names: Sequence[str]) -> str:
 
 def queue(db: Session, letter: Letter, at: datetime) -> None:
     """Ready to go out: delivered now where the troupe delivers at once and it isn't
-    held, otherwise when the worker finds it due."""
+    held or hidden, otherwise when the worker finds it due."""
     letter.state = QUEUED
     letter.queued_at = at
     db.flush()
     troupe = db.get_one(Troupe, letter.troupe_id)
-    if settings_of(troupe).delivery == AT_ONCE and letter.held_at is None and not late(letter, at):
+    if settings_of(troupe).delivery == AT_ONCE and goes_at_once(letter, at):
         deliver(db, [letter], at)
+
+
+def goes_at_once(letter: Letter, at: datetime) -> bool:
+    """Not held, late or hidden: where the troupe delivers at once, it goes now."""
+    return letter.held_at is None and not late(letter, at) and not hidden_waits(letter, at)
 
 
 def late(letter: Letter, at: datetime) -> bool:
@@ -966,6 +1084,7 @@ def refuse(db: Session, actor: User, letter: Letter, reason: str) -> None:
         raise conflict("This letter isn't waiting for approval.")
     reason = reason.strip()
     end(letter, REFUSED, actor, reason)
+    letter_awards.give_back(db, letter)
     audit.record(
         db,
         actor,
@@ -1044,7 +1163,8 @@ def release(db: Session, actor: User, letter: Letter) -> None:
     )
     troupe = db.get_one(Troupe, letter.troupe_id)
     at = now()
-    if letter.state == QUEUED and settings_of(troupe).delivery == AT_ONCE and not late(letter, at):
+    at_once = settings_of(troupe).delivery == AT_ONCE
+    if letter.state == QUEUED and at_once and goes_at_once(letter, at):
         deliver(db, [letter], at)
 
 
@@ -1055,6 +1175,7 @@ def stop(db: Session, actor: User, letter: Letter, note: str) -> None:
         raise conflict("Only a letter not yet delivered can be stopped.")
     note = note.strip()
     end(letter, STOPPED, actor, note)
+    letter_awards.give_back(db, letter)
     audit.record(
         db,
         actor,
@@ -1088,8 +1209,16 @@ def deliver_one(db: Session, actor: User, letter: Letter) -> None:
     deliver(db, [letter], now())
 
 
+def hidden_due(at: datetime) -> ColumnElement[bool]:
+    """Not hidden, or hidden till a date come by `at`: a hidden letter waits for its
+    date, or for staff to deliver it by hand."""
+    return Letter.hidden_trigger.is_(None) | (
+        (Letter.hidden_trigger == ON_DATE) & (Letter.hidden_until <= at)
+    )
+
+
 def waiting_to_go(db: Session, troupe: Troupe) -> list[Letter]:
-    """The letters waiting to be delivered and not held, oldest first."""
+    """The letters waiting to be delivered and not held or hidden, oldest first."""
     return list(
         db.scalars(
             select(Letter)
@@ -1098,6 +1227,7 @@ def waiting_to_go(db: Session, troupe: Troupe) -> list[Letter]:
                 Letter.state == QUEUED,
                 Letter.held_at.is_(None),
                 Letter.late_until.is_(None) | (Letter.late_until <= now()),
+                hidden_due(now()),
             )
             .order_by(Letter.queued_at, Letter.id)
             .with_for_update(of=Letter)
@@ -1201,6 +1331,65 @@ def waylay(
         fate=fate_words,
     )
     tell(db, letter, "letter.waylaid", f"{letter.sender_name}'s letter “{letter.subject}”: {words}")
+
+
+def change_hidden(
+    db: Session, actor: User, letter: Letter, trigger: str, until: datetime | None
+) -> None:
+    """Change when a hidden letter not yet delivered goes out: on a date, or when staff
+    say (#1494). Its sender isn't told."""
+    if letter.hidden_trigger is None:
+        raise conflict("This letter isn't hidden.")
+    if letter.state not in UNSENT:
+        raise conflict("Only a hidden letter not yet delivered can change when it goes.")
+    letter.hidden_until = checked_trigger(trigger, until)
+    letter.hidden_trigger = trigger
+    audit.record(
+        db,
+        actor,
+        "letter.hidden_changed",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        trigger=trigger_words(letter),
+    )
+
+
+def trigger_words(letter: Letter) -> str:
+    """When a hidden letter goes, in words: "on 1 Jan 2027 20:00 UTC", "when staff say"."""
+    if letter.hidden_trigger == ON_DATE and letter.hidden_until is not None:
+        return f"on {letter.hidden_until.astimezone(UTC):%-d %b %Y %H:%M} UTC"
+    return "when staff say"
+
+
+def end_hidden(db: Session, actor: User, letter: Letter, note: str) -> None:
+    """End a hidden letter not yet delivered, as story (found and destroyed, say): it
+    is never delivered, and its letter and award aren't given back. Its sender is
+    told, with the note (#1494)."""
+    if letter.hidden_trigger is None:
+        raise conflict("This letter isn't hidden: stop it instead.")
+    if letter.state not in UNSENT:
+        raise conflict("Only a hidden letter not yet delivered can be ended.")
+    note = note.strip()
+    counts = letter.counts
+    end(letter, ENDED_BY_STAFF, actor, note)
+    letter.counts = counts
+    audit.record(
+        db,
+        actor,
+        "letter.hidden_ended",
+        troupe_id=letter.troupe_id,
+        character_id=letter.sender_id,
+        letter=described(letter, names_of(db, letter)),
+        reason=note,
+    )
+    tell(
+        db,
+        letter,
+        "letter.ended",
+        f"{letter.sender_name}'s hidden letter “{letter.subject}” will never be delivered."
+        + (f" The storytellers said: {note}" if note else ""),
+    )
 
 
 # --- delivering --------------------------------------------------------------------------
@@ -1339,29 +1528,34 @@ def batch_at(db: Session, troupe: Troupe, found: LetterSettings) -> datetime | N
 
 
 def due_in(db: Session, troupe: Troupe, at: datetime) -> list[Letter]:
-    """The troupe's letters due to go out at `at`, as its delivery setting says."""
+    """The troupe's letters due to go out at `at`, as its delivery setting says. A
+    hidden one goes on its date, whatever the delivery, or when staff deliver it
+    (#1494)."""
     found = settings_of(troupe)
     query = select(Letter).where(
         Letter.troupe_id == troupe.id, Letter.state == QUEUED, Letter.held_at.is_(None)
     )
+    plain = Letter.hidden_trigger.is_(None)
     # A letter whose courier was made late waits for its time, then goes whatever
     # the troupe's delivery (#1474).
     on_time = Letter.late_until.is_(None)
     arrived_late = Letter.late_until.is_not(None) & (Letter.late_until <= at)
+    date_come = (
+        (Letter.hidden_trigger == ON_DATE) & (Letter.hidden_until <= at) & (on_time | arrived_late)
+    )
     if found.delivery == BY_HAND:
-        query = query.where(arrived_late)
+        query = query.where((plain & arrived_late) | date_come)
     elif found.delivery == DELAY:
-        query = query.where(
-            (on_time & (Letter.queued_at <= at - timedelta(hours=found.delay_hours))) | arrived_late
-        )
+        delayed = on_time & (Letter.queued_at <= at - timedelta(hours=found.delay_hours))
+        query = query.where((plain & (delayed | arrived_late)) | date_come)
     elif found.delivery == BEFORE_DUE:
         batch = batch_at(db, troupe, found)
         batch_due = (
             on_time & (Letter.queued_at <= batch) if batch is not None and at >= batch else false()
         )
-        query = query.where(batch_due | arrived_late)
+        query = query.where((plain & (batch_due | arrived_late)) | date_come)
     else:
-        query = query.where(on_time | arrived_late)
+        query = query.where((plain & (on_time | arrived_late)) | date_come)
     return list(
         db.scalars(
             query.order_by(Letter.queued_at, Letter.id)
@@ -1424,7 +1618,10 @@ def next_delivery(db: Session, troupe: Troupe) -> NextDelivery:
     if found.delivery == DELAY:
         first = db.scalar(
             select(func.min(Letter.queued_at)).where(
-                Letter.troupe_id == troupe.id, Letter.state == QUEUED, Letter.held_at.is_(None)
+                Letter.troupe_id == troupe.id,
+                Letter.state == QUEUED,
+                Letter.held_at.is_(None),
+                Letter.hidden_trigger.is_(None),
             )
         )
         hours = found.delay_hours
@@ -1450,7 +1647,7 @@ def next_delivery(db: Session, troupe: Troupe) -> NextDelivery:
     return NextDelivery(batch, "Letters go out together, before downtimes are due.")
 
 
-GoesOutKind = Literal["at", "batch", "by_hand", "held", "late", "approval"]
+GoesOutKind = Literal["at", "batch", "by_hand", "held", "late", "approval", "hidden"]
 
 
 @dataclass(frozen=True)
@@ -1458,8 +1655,9 @@ class GoesOut:
     """When one letter waiting goes out, for its staff (#1483): `at` a time of its own
     (at once, after a delay, or a late courier's time come); with the `batch` (at its
     time, or with the next cycle's where `at` is None); `by_hand`; `held`; `late` (its
-    courier waylaid until `at`, or until the next batch where `at` is None); or once
-    a storyteller approves it (`approval`)."""
+    courier waylaid until `at`, or until the next batch where `at` is None); once a
+    storyteller approves it (`approval`); or `hidden` (#1494), till its date `at`, or
+    till staff deliver it where `at` is None."""
 
     kind: GoesOutKind
     at: datetime | None = None
@@ -1474,6 +1672,11 @@ def goes_out(
         return GoesOut("approval")
     if letter.held_at is not None:
         return GoesOut("held")
+    if hidden_waits(letter, at):
+        return GoesOut("hidden", letter.hidden_until)
+    if letter.hidden_trigger == ON_DATE:
+        # Its date come: it goes at the next round, whatever the troupe's delivery.
+        return GoesOut("at", letter.hidden_until)
     if letter.late_until is not None:
         # A late courier's time: it goes at the next round once that has come.
         return (

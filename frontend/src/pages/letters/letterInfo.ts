@@ -4,9 +4,14 @@
  *
  * Keyed by the troupe's letters settings (`LetterSettingsOut`), so a new option has to
  * add its line here: the typecheck fails until it does, and `letterInfo.test.ts` checks
- * the keys against `openapi.json`. Its (i) goes beside its control in `LettersCard`, as
- * `<LetterInfo option="..." label="..." />`, and `BetweenCharacters.test.tsx` checks that
- * every option here has one, editable and read-only. End each with its default.
+ * the keys against `openapi.json`. Its (i) goes beside its control in `LettersCard`
+ * (BetweenCharacters.tsx), as `info={<LetterInfo option="..." label="..." />}`, and on its
+ * line of the read-only list there; `BetweenCharacters.test.tsx` checks that every option
+ * here has one, editable and read-only. End each with its default.
+ *
+ * A new in-world touch (`LETTER_TOUCHES`) or letter award (`LETTER_AWARDS`, such as
+ * hidden letters) needs only its line here: its checkbox and its read-only line take the
+ * (i) from those lists' `.map`s already. Keep the words out of those lists.
  */
 import type { LetterSettingsOut } from "../../api/types";
 
@@ -25,5 +30,6 @@ export const LETTER_INFO: Record<LetterOption, string> = {
   aliases: "On, the writer can sign a letter as one of their character's Alternate Identities, or leave it unsigned. Its recipients never learn who wrote it; staff always see the real sender. Off by default.",
   seals: "On, the writer can seal a letter and describe the seal, which its recipients see. Before it's delivered, staff can break the seal as a story event, and its recipients see it was broken. Off by default.",
   couriers: "On, the writer can send a letter by one of their character's Retainers. Before it's delivered, staff can waylay the courier, and the letter is lost or late. Off by default.",
+  hidden: "On, a storyteller can award a character “May hide a letter” from its downtime response, for one letter until the next cycle opens. The character hides it away, to be delivered on a date or when staff say, and says how it's hidden. Its recipients learn nothing of it until then; staff see it under Game night › Letters. Off by default.",
   burning: "With it on, a character a letter came to can burn it from the letter's page. It is gone for that character, from its letters and notifications; its sender and other recipients keep theirs and aren't told. Staff still read it, marked burned, with when and by whom. The player can't undo it. Off by default.",
 };

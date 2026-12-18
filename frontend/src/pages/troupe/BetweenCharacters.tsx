@@ -11,7 +11,7 @@ import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textar
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
-import { allowanceWords, deliveryWords, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
+import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -160,6 +160,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       ["delivery", LETTER_LABELS.delivery, delivered.charAt(0).toUpperCase() + delivered.slice(1)],
       ...LETTER_TOUCHES.map((t): [LetterOption, string, string] => [t.key, t.label, l[t.key] ? "Yes" : "No"]),
       ["burning", LETTER_BURNING.label, l.burning ? "Yes" : "No"],
+      ...LETTER_AWARDS.map((a): [LetterOption, string, string] => [a.key, a.label, l[a.key] ? "Yes" : "No"]),
     ];
     return (
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
@@ -236,6 +237,14 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           checked={v.burning}
           onChange={(burning) => form.set({ burning })}
         />
+        {/* Letter awards (#1494): powers a storyteller awards from a downtime, not the writer's choice. */}
+        <fieldset className="flex flex-col">
+          <legend className="text-sm text-parchment">Awarded from a downtime</legend>
+          <p className="text-xs text-mist">Players ask for these in a downtime, and a storyteller awards one from its response, for one letter until the next cycle opens.</p>
+          {LETTER_AWARDS.map((a) => (
+            <Checkbox key={a.key} label={a.label} info={<LetterInfo option={a.key} label={a.label} />} checked={v[a.key]} onChange={(on) => form.set({ [a.key]: on })} />
+          ))}
+        </fieldset>
       </SettingForm>
     </SettingCard>
   );

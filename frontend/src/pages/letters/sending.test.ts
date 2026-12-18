@@ -28,6 +28,8 @@ describe("the animation as a letter is sent (#1475)", () => {
     expect(endingFor({ state: "queued" }, "by_hand")).toBe("sack");
     expect(endingFor({ state: "waiting" }, "at_once")).toBe("sack");
     expect(endingFor({ state: "queued" }, "delay", "Maria")).toBe("courier");
+    // Hidden away (#1494), it waits whatever the delivery.
+    expect(endingFor({ state: "queued", hidden: "staff" }, "at_once")).toBe("sack");
   });
 
   it("types the letter's opening lines without their formatting", () => {

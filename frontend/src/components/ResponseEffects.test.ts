@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { effectChoices } from "./ResponseEffects";
 
-const none = { applied: [], targets: [], indirect_cost: null, recovering: false, halved: false };
+const none = { applied: [], targets: [], indirect_cost: null, recovering: false, halved: false, letter_awards: [] };
 
 describe("effectChoices", () => {
   it("offers an indirect attack only on a general influence action, at its cost", () => {
@@ -12,6 +12,12 @@ describe("effectChoices", () => {
 
   it("offers lowering any character's background, aimed at one (#1373)", () => {
     expect(effectChoices(none).find((c) => c.kind === "lowered")).toMatchObject({ aimed: true, label: "Lower a background: any character's, for a while (p. 98)" });
+  });
+
+  it("offers each letter award the troupe turned on, on the response's own character (#1494)", () => {
+    const offered = effectChoices({ ...none, letter_awards: [{ kind: "hide", name: "May hide a letter" }] });
+    expect(offered.at(-1)).toEqual({ key: "letter_award:hide", kind: "letter_award", award: "hide", label: "May hide a letter: one letter, until the next cycle opens", aimed: false });
+    expect(new Set(offered.map((c) => c.key)).size).toBe(offered.length);
   });
 
   it("offers halving the wait only while Resources recover, once", () => {

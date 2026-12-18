@@ -18,7 +18,10 @@ back.
   halve both, once;
 - **a background lowered** (p. 98, #1373): any background but Generation and the
   influences, on any character of the troupe, by the dots staff choose, back a dot at a
-  time by the book's clock, on a date, or when staff say (horatio.lowered_backgrounds).
+  time by the book's clock, on a date, or when staff say (horatio.lowered_backgrounds);
+- **a letter award** (#1494): a power over letters for the response's character, such
+  as hiding a letter away, good for one letter until the troupe's next cycle opens
+  (horatio.letter_awards). Only the kinds the troupe turned on are offered.
 
 A raised or lowered background (BackgroundChange) shows on the sheet and the Play View
 as "Resources 3 (+1 this month, Crafts)". It does not change the sheet, nor a
@@ -34,8 +37,16 @@ from typing import Literal, get_args
 from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, downtimes, influence, lowered_backgrounds, troupe_zones
+from horatio import (
+    audit,
+    downtimes,
+    influence,
+    letter_awards,
+    lowered_backgrounds,
+    troupe_zones,
+)
 from horatio.influence_effects import a_month_on, games_since, zone_of
+from horatio.letter_awards import AwardKind
 from horatio.lowered_backgrounds import LOWERED, Recovery
 from horatio.models import (
     AllowanceAdjustment,
@@ -43,6 +54,7 @@ from horatio.models import (
     Character,
     CycleParticipant,
     DowntimeCycle,
+    LetterAward,
     OwedAction,
     Troupe,
     User,
@@ -51,7 +63,14 @@ from horatio.responses import WorkItem
 from horatio.sheets import conflict, rules_for, sheet_rows, unprocessable
 
 Kind = Literal[
-    "hungry_dead", "indirect_attack", "crafts", "performance", "overtaxed", "recovery", "lowered"
+    "hungry_dead",
+    "indirect_attack",
+    "crafts",
+    "performance",
+    "overtaxed",
+    "recovery",
+    "lowered",
+    "letter_award",
 ]
 KINDS: tuple[Kind, ...] = get_args(Kind)
 # Effects on another character, chosen by staff; the rest are on the response's own.
@@ -65,7 +84,9 @@ NAMES: dict[str, str] = {
     "overtaxed": "Overtaxed",
     "recovery": "Recovering from overtaxing",
     "lowered": "Background lowered",
+    "letter_award": "Letter award",
 }
+LETTER_AWARD = "letter_award"
 # What each raises or lowers, by how much, for the month or for a while.
 BOOSTS = {"crafts": ("Resources", 1), "performance": ("Fame", 1)}
 OVERTAXED = ("Resources", -2)
@@ -294,9 +315,16 @@ def apply(
     kind: Kind,
     target_id: uuid.UUID | None = None,
     lowering: Lowering | None = None,
+    award: AwardKind | None = None,
 ) -> None:
     character = item.character
     response_id = item.response.id
+    if kind == LETTER_AWARD:
+        if award is None:
+            raise unprocessable("Choose which letter award.")
+        # It records itself in the log.
+        letter_awards.award(db, actor, troupe, character, award, response_id)
+        return
     if kind in AIMED:
         target = db.get(Character, target_id) if target_id else None
         if target is None or target not in target_choices(db, troupe):
@@ -427,13 +455,21 @@ def applied(db: Session, item: WorkItem) -> list[Applied]:
         else:
             text = f"{NAMES[change.source]}: {change.trait} +{change.delta} this month"
             found.append(Applied(change.id, change.source, name, text))
+    for row, name in letter_awards.from_response(db, response_id):
+        found.append(Applied(row.id, LETTER_AWARD, name, letter_awards.text(db, row, name)))
     return found
 
 
 def remove(db: Session, actor: User, troupe: Troupe, item: WorkItem, effect_id: uuid.UUID) -> None:
     """Take back an effect applied from this response: owed actions given back, a
-    background put back, or the recovery's wait no longer halved."""
+    background put back, the recovery's wait no longer halved, or a letter award not
+    yet used undone."""
     response_id = item.response.id
+    award = db.get(LetterAward, effect_id)
+    if award is not None and award.response_id == response_id:
+        # It records itself in the log.
+        letter_awards.take_back(db, actor, award)
+        return
     debt = db.get(OwedAction, effect_id)
     if debt is not None and debt.response_id == response_id:
         for adjustment in db.scalars(

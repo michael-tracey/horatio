@@ -1,17 +1,19 @@
 """What a downtime response does besides its words (horatio.downtime_effects): owed
-actions on another character, and backgrounds raised or lowered for a while; and any
-background staff lower from the character's page (horatio.lowered_backgrounds)."""
+actions on another character, backgrounds raised or lowered for a while, and letter
+awards (horatio.letter_awards); and any background staff lower from the character's
+page (horatio.lowered_backgrounds)."""
 
 import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from horatio import downtime_effects, lowered_backgrounds
+from horatio import downtime_effects, letter_awards, lowered_backgrounds
 from horatio.api.responses import response_item
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.downtime_effects import Kind, Lowering
+from horatio.letter_awards import AwardKind
 from horatio.lowered_backgrounds import Recovery
 from horatio.models import BackgroundChange, Character, Troupe, User
 from horatio.permissions import (
@@ -40,6 +42,13 @@ class EffectTargetOut(BaseModel):
     name: str
 
 
+class LetterAwardChoiceOut(BaseModel):
+    """A letter award staff can make from the response (#1494): "May hide a letter"."""
+
+    kind: AwardKind
+    name: str
+
+
 class ResponseEffectsOut(BaseModel):
     applied: list[AppliedOut]
     # Who an effect on another character can be aimed at.
@@ -51,6 +60,8 @@ class ResponseEffectsOut(BaseModel):
     # can halve the wait; and whether that is done already.
     recovering: bool
     halved: bool
+    # The letter awards the troupe turned on, for the response's character.
+    letter_awards: list[LetterAwardChoiceOut]
 
 
 class LowerIn(BaseModel):
@@ -75,6 +86,8 @@ class EffectIn(BaseModel):
     character_id: uuid.UUID | None = None
     # A background lowered: which, by how much, why and how it comes back.
     lowered: LowerIn | None = None
+    # A letter award: which kind.
+    award: AwardKind | None = None
 
 
 class BackgroundChangeOut(BaseModel):
@@ -171,6 +184,10 @@ def effects_out(db: DbSession, item: WorkItem, troupe: Troupe) -> ResponseEffect
         indirect_cost=downtime_effects.indirect_cost(db, item),
         recovering=overtaxed is not None,
         halved=overtaxed is not None and overtaxed.halved_by_response_id is not None,
+        letter_awards=[
+            LetterAwardChoiceOut(kind=k, name=letter_awards.OFFERS[k].name)
+            for k in letter_awards.offered(troupe)
+        ],
     )
 
 
@@ -194,7 +211,9 @@ def apply_effect(
 ) -> ResponseEffectsOut:
     item, troupe = staff_item(db, user, response_id)
     lowering = Lowering(**body.lowered.model_dump()) if body.lowered else None
-    downtime_effects.apply(db, user, troupe, item, body.kind, body.character_id, lowering)
+    downtime_effects.apply(
+        db, user, troupe, item, body.kind, body.character_id, lowering, body.award
+    )
     db.commit()
     return effects_out(db, item, troupe)
 

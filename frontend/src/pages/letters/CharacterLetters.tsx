@@ -44,7 +44,7 @@ export function LetterRow({ letter, received = false, state = true }: { letter: 
       {at && <span className="text-xs text-mist">{dates.date(at)}</span>}
       <span className="flex flex-wrap items-center gap-2">
         {letter.unread && <Badge tone="gold">Unread</Badge>}
-        {state && <Badge tone={letter.state === "stopped" || letter.state === "refused" || letter.held ? "blood" : "mist"}>{stateLabel(letter)}</Badge>}
+        {state && <Badge tone={letter.state === "stopped" || letter.state === "refused" || letter.state === "ended" || letter.held ? "blood" : "mist"}>{stateLabel(letter)}</Badge>}
       </span>
     </li>
   );
