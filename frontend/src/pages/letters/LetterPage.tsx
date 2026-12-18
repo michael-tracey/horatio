@@ -9,7 +9,7 @@ import { DateInput } from "../../components/DateInput";
 import { LinkButton } from "../../components/LinkButton";
 import { Markdown } from "../../components/Markdown";
 import { RadioList } from "../../components/RadioList";
-import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Textarea } from "../../components/ui";
+import { Badge, Button, Card, ErrorText, Field, Input, Loading, PageTitle, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useReducedMotion } from "../../charts/hooks";
 import { useAction } from "../../hooks";
@@ -47,6 +47,10 @@ import { WriteLetter } from "./WriteLetter";
  * A forged one (#1495) shows its recipients the forged name and seal; its sender's side and staff
  * see whom it's forged as, and how. What examining it found shows to the character who had it
  * examined, and to staff.
+ *
+ * A package (#1497) says what it encloses: to its recipient once it arrived, with the letter
+ * passed on to open; to its sender's side and staff, where it stands. Waylaying its courier,
+ * staff choose whether what it encloses is taken, and by whom.
  */
 export function LetterPage() {
   const { letterId = "" } = useParams();
@@ -131,6 +135,23 @@ function Letter({ letter: l }: { letter: LetterOut }) {
             <>
               <dt className="text-mist">Carried by</dt>
               <dd>{l.courier_name}</dd>
+            </>
+          )}
+          {l.enclosure && (
+            <>
+              <dt className="text-mist">Enclosed</dt>
+              <dd>
+                {l.enclosure.letter_id ? (
+                  <Link to={`/letters/${l.enclosure.letter_id}`} className="underline hover:text-parchment">
+                    {l.enclosure.kind === "letter" ? `A letter: ${l.enclosure.name}` : l.enclosure.name}
+                  </Link>
+                ) : l.enclosure.kind === "letter" ? (
+                  `A letter: ${l.enclosure.name}`
+                ) : (
+                  l.enclosure.name
+                )}
+                {l.enclosure.where && <span className="text-mist"> · {l.enclosure.where}</span>}
+              </dd>
             </>
           )}
           {sent && (
@@ -327,13 +348,22 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
   const [fate, setFate] = useState<"lost" | "late">("lost");
   const [until, setUntil] = useState("");
   const [message, setMessage] = useState("");
+  // A package's enclosure (#1497): kept with the letter, or taken, by a character or nobody named.
+  const [taken, setTaken] = useState<"kept" | "taken">("kept");
+  const [takenBy, setTakenBy] = useState("");
   const path = { params: { path: { letter_id: l.id } } };
   const breakSeal = useAction(() => unwrap(api.POST("/api/letters/{letter_id}/break-seal", { ...path, body: { note: sealNote } })));
   const waylay = useAction(() =>
     unwrap(
       api.POST("/api/letters/{letter_id}/waylay", {
         ...path,
-        body: { fate, until: fate === "late" && until ? dates.fromInput(until).toISOString() : null, message },
+        body: {
+          fate,
+          until: fate === "late" && until ? dates.fromInput(until).toISOString() : null,
+          message,
+          enclosure_taken: taken === "taken",
+          taken_by: taken === "taken" && takenBy ? takenBy : null,
+        },
       }),
     ),
   );
@@ -368,6 +398,31 @@ function StoryActions({ letter: l }: { letter: LetterOut }) {
             <Field label="Late until">
               <DateInput type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
             </Field>
+          )}
+          {l.takers.length > 0 && l.enclosure && (
+            <>
+              <RadioList
+                label={`What it encloses: ${l.enclosure.name}`}
+                value={taken}
+                onChange={setTaken}
+                options={[
+                  { value: "kept", label: fate === "lost" ? "Stays with its sender" : "Arrives with the letter" },
+                  { value: "taken", label: "Taken from the courier" },
+                ]}
+              />
+              {taken === "taken" && (
+                <Field label="Taken by" hint="Nobody named takes it out of the story.">
+                  <Select value={takenBy} onChange={(e) => setTakenBy(e.target.value)}>
+                    <option value="">Nobody named</option>
+                    {l.takers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </>
           )}
           <Field label="What its sender is told" hint={fate === "lost" ? `Left empty: “Your courier ${l.courier_name} didn't return.”` : `Left empty: “Your courier ${l.courier_name} is delayed.”`}>
             <Textarea value={message} rows={2} maxLength={1000} onChange={(e) => setMessage(e.target.value)} />

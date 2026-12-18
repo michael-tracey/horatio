@@ -630,7 +630,7 @@ MESSAGES: dict[str, str] = {
     # Letters between characters (#1473).
     "letter.settings": "{actor} set the troupe's letters to {mode}, with {allowance}, delivered"
     " {delivery}, to at most {most_recipients} characters each. In-world touches:"
-    " {touches}.{may_burn} Awarded from a downtime: {awards}.",
+    " {touches}.{may_burn} Awarded from a downtime: {awards}.{packages_words}",
     "letter.sent_on_behalf": "{actor} sent {letter} on the character's behalf.",
     "letter.approved": "{actor} approved {letter}.",
     "letter.refused": "{actor} refused {letter}{because}.",
@@ -654,6 +654,10 @@ MESSAGES: dict[str, str] = {
     " {letter}.",
     # Burning letters (#1498).
     "letter.burned": "{actor} burned {letter}, as {character}.",
+    # Packages (#1497).
+    "letter.package_accepted": "{actor} accepted the package {letter}, enclosing {enclosed}.",
+    "letter.package_refused": "{actor} refused the package “{subject}”, enclosing {enclosed},"
+    " from {character}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"
@@ -1567,6 +1571,11 @@ def message(
     # Letters their characters may burn (#1498); entries from before say nothing.
     values["may_burn"] = (
         " Characters may destroy the letters they receive." if data.get("burning") else ""
+    )
+    # Packages (#1497); entries from before, or with them off, say nothing.
+    packages = data.get("packages")
+    values["packages_words"] = (
+        f" Packages: {packages}." if isinstance(packages, str) and packages != "off" else ""
     )
     # Given at a Play View game: " at game 3".
     values["at_game"] = f" at game {data['game']}" if data.get("game") else ""

@@ -155,7 +155,13 @@ class LetterRecipient(Record):
 
     Burned by its character (#1498), where the troupe lets characters destroy letters:
     gone for that character and those who speak for it, and kept for staff, with when
-    and by whom. Its other recipients and its sender keep theirs."""
+    and by whom. Its other recipients and its sender keep theirs.
+
+    Passed on in a package (#1497, horatio.letter_packages): a character it came to
+    encloses it in a letter of its own, and once that arrives the letter is gone from it
+    (`passed_at`), and its package's recipient holds it by a row of its own, which names
+    the package it came in (`via_letter_id`). Its sender and other recipients never
+    see that row; staff do."""
 
     __tablename__ = "letter_recipients"
     __table_args__ = (
@@ -164,6 +170,7 @@ class LetterRecipient(Record):
             "letter_id",
             "character_id",
             text("coalesce(shown_as, '')"),
+            text("coalesce(via_letter_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
             unique=True,
         ),
         CheckConstraint("returned_why in ('final_death', 'retired')", name="returned_why"),
@@ -183,6 +190,12 @@ class LetterRecipient(Record):
     shown_as: Mapped[str | None]
     burned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     burned_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # #1497: the package it came in, for one passed on; and when this character passed
+    # it on in a package of its own, once that arrived.
+    via_letter_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("letters.id", ondelete="SET NULL"), index=True
+    )
+    passed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class LetterSecretReader(Record):

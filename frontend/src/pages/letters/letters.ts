@@ -70,6 +70,16 @@ export const LETTER_BURNING = {
   label: "Characters may destroy letters",
 } as const;
 
+/**
+ * Packages (#1497, backend: horatio.letter_packages): a letter with an item or a letter
+ * enclosed, off by default, and whether sending one takes a downtime action, on by default.
+ * What each does is its (i), in `LETTER_INFO`.
+ */
+export const LETTER_PACKAGES = {
+  packages: { label: "Packages" },
+  package_downtime: { label: "Sending a package takes a downtime action" },
+} as const;
+
 /** The touches turned on, in words: "in a language, sealed", or "none". */
 export function touchesWords(s: Pick<LetterSettingsOut, "languages" | "aliases" | "seals" | "couriers">): string {
   const on = LETTER_TOUCHES.filter((t) => s[t.key]).map((t) => t.words);

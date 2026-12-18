@@ -11,7 +11,7 @@ import { Button, Empty, ErrorText, Field, Input, Loading, Notice, Select, Textar
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
-import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_TOUCHES } from "../letters/letters";
+import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_PACKAGES, LETTER_TOUCHES } from "../letters/letters";
 import { SETTINGS } from "./settingsIndex";
 
 export function useBetweenCharacters(troupeId: string) {
@@ -161,6 +161,7 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
       ...LETTER_TOUCHES.map((t): [LetterOption, string, string] => [t.key, t.label, l[t.key] ? "Yes" : "No"]),
       ["burning", LETTER_BURNING.label, l.burning ? "Yes" : "No"],
       ...LETTER_AWARDS.map((a): [LetterOption, string, string] => [a.key, a.label, l[a.key] ? "Yes" : "No"]),
+      ...(["packages", "package_downtime"] as const).map((key): [LetterOption, string, string] => [key, LETTER_PACKAGES[key].label, l[key] ? "Yes" : "No"]),
     ];
     return (
       <SettingCard setting={SETTINGS.letters} state={l.mode === "off" ? "Off" : "On"} actions={link} readOnly>
@@ -237,6 +238,18 @@ function LettersCard({ troupeId, data, canEdit }: { troupeId: string; data: Betw
           checked={v.burning}
           onChange={(burning) => form.set({ burning })}
         />
+        {/* Packages (#1497): an item or a letter enclosed, sent as a downtime action unless the second is off. */}
+        {(["packages", "package_downtime"] as const).map((key) => (
+          <div key={key} className={key === "package_downtime" ? "pl-8" : undefined}>
+            <Checkbox
+              label={LETTER_PACKAGES[key].label}
+              info={<LetterInfo option={key} label={LETTER_PACKAGES[key].label} />}
+              checked={v[key]}
+              disabled={key === "package_downtime" && !v.packages}
+              onChange={(on) => form.set({ [key]: on })}
+            />
+          </div>
+        ))}
         {/* Letter awards (#1494): powers a storyteller awards from a downtime, not the writer's choice. */}
         <fieldset className="flex flex-col">
           <legend className="text-sm text-parchment">Awarded from a downtime</legend>

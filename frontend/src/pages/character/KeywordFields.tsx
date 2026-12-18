@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import type { HeldLetterOut, KeywordChoiceOut, LearningOut, TerritoryOut } from "../../api/types";
+import type { HeldLetterOut, KeywordChoiceOut, LearningOut, PackageChoicesOut, TerritoryOut } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Field, Input, Select } from "../../components/ui";
 import { manualLink } from "../../manualLink";
@@ -117,6 +117,7 @@ export function KeywordFields({
   fields,
   territories,
   letters = [],
+  package: packing = null,
   onChange,
 }: {
   keyword: KeywordChoiceOut;
@@ -125,6 +126,8 @@ export function KeywordFields({
   territories: TerritoryOut[];
   /** The letters the character holds, for Examine a letter (#1495). */
   letters?: HeldLetterOut[];
+  /** Whom a package can go to and what it can enclose, for Send a package (#1497). */
+  package?: PackageChoicesOut | null;
   onChange: (fields: Record<string, unknown>) => void;
 }) {
   const owed = !!textOf(fields, "owed_action_id");
@@ -192,6 +195,33 @@ export function KeywordFields({
         <Field label="The item wanted" hint="One item, with one quality.">
           <Input value={textOf(fields, "item")} onChange={(e) => set("item", e.target.value)} />
         </Field>
+      )}
+      {asks("package") && (
+        <>
+          <Field label="Who it goes to">
+            <Select value={textOf(fields, "package_to")} onChange={(e) => set("package_to", e.target.value)}>
+              <option value="">Choose…</option>
+              {(packing?.to ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Its subject">
+            <Input value={textOf(fields, "package_subject")} maxLength={120} onChange={(e) => set("package_subject", e.target.value)} />
+          </Field>
+          <Field label="What is enclosed" hint="An item or a letter your character holds. It moves when the letter is delivered, and stays if the storytellers refuse it.">
+            <Select value={textOf(fields, "enclose")} onChange={(e) => set("enclose", e.target.value)}>
+              <option value="">{packing?.enclosable.length ? "Choose…" : "Nothing held to enclose"}</option>
+              {(packing?.enclosable ?? []).map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.kind === "letter" ? `A letter: ${c.name}` : c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
       )}
     </div>
   );

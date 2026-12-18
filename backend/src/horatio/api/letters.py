@@ -22,6 +22,7 @@ from horatio import (
     conversations,
     letter_awards,
     letter_examinations,
+    letter_packages,
     letters,
     locations,
     signets,
@@ -66,6 +67,10 @@ class LetterRecipientOut(BaseModel):
     # For staff: burned by its character (#1498), when and by whom.
     burned_at: datetime | None
     burned_by: str | None
+    # Passed on to it in a package (#1497): shown only to staff and those who speak for
+    # it, never to its sender or other recipients. For staff, when it passed it on.
+    in_package: bool = False
+    passed_at: datetime | None = None
 
 
 class LetterSummaryOut(BaseModel):
@@ -103,6 +108,9 @@ class LetterSummaryOut(BaseModel):
     courier_name: str | None
     # Its courier waylaid: "lost" or "late", for its sender's side and staff.
     waylaid: Literal["lost", "late"] | None
+    # What it encloses (#1497): for its sender's side and staff, and once it arrived,
+    # for its recipient. "Silver dagger", or a letter: “A favour”, from Agnes Wren.
+    enclosed: str | None = None
     # #1494. Hidden away, for its sender's side and staff alone: delivered on
     # `hidden_until` ("date") or when staff say ("staff"), and how it is hidden.
     hidden: Trigger | None
@@ -147,8 +155,25 @@ class LetterReplyToOut(BaseModel):
     readable: bool
 
 
+class EnclosureOut(BaseModel):
+    """What a package encloses (#1497), as the viewer sees it."""
+
+    kind: Literal["item", "letter"]
+    name: str
+    # The letter enclosed, where the viewer may open it.
+    letter_id: uuid.UUID | None
+    # For its sender's side and staff: where it stands, in words.
+    state: Literal["waiting", "arrived", "stayed", "taken", "gone", "refused"] | None
+    where: str | None
+    # For its sender's side and staff: what it is, as `EnclosableOut.key` names it.
+    key: str | None = None
+
+
 class LetterOut(LetterSummaryOut):
     body: str
+    enclosure: EnclosureOut | None = None
+    # Waylaying its courier, staff can have its enclosure taken by one of these (#1497).
+    takers: list[ConversationChoiceOut] = []
     # Its seal, as those it came to see it (#1477).
     seal: signets.Seal
     # #1474. Its seal broken by staff, for its recipients and staff; who opened it,
@@ -191,6 +216,14 @@ class LetterOut(LetterSummaryOut):
     can_let_read: bool
 
 
+class EnclosableOut(BaseModel):
+    """Something the character can enclose: `key` is "item:<id>" or "letter:<id>"."""
+
+    key: str
+    kind: Literal["item", "letter"]
+    name: str
+
+
 class LetterTroupeOut(BaseModel):
     troupe_id: uuid.UUID
     troupe_name: str
@@ -218,6 +251,9 @@ class LetterTroupeOut(BaseModel):
     # cycle opens, for those who write as it: "hide", to hide a letter away; "secret",
     # secret writing (#1496).
     awards: list[AwardKind]
+    # #1497: what a letter can enclose, where the troupe sends packages with letters
+    # (not as a downtime action); else None.
+    enclosable: list[EnclosableOut] | None = None
 
 
 class CharacterLettersOut(BaseModel):
@@ -253,6 +289,9 @@ class LetterIn(BaseModel):
     hidden: Trigger | None = None
     hidden_until: datetime | None = None
     hidden_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
+    # #1497, where the troupe sends packages with letters: what it encloses, as
+    # `EnclosableOut.key` names it; None for nothing.
+    enclose: str | None = Field(default=None, max_length=200)
     # #1495, with the award: forged as another character of the troupe, and how.
     forged_as: uuid.UUID | None = None
     forged_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
@@ -318,6 +357,9 @@ class LetterWaylayIn(BaseModel):
     until: datetime | None = None
     # What its sender is told, in story; empty for "Your courier Maria didn't return".
     message: str = Field(default="", max_length=letters.NOTE_LIMIT)
+    # A package's enclosure taken (#1497), by `taken_by` or with none, by nobody named.
+    enclosure_taken: bool = False
+    taken_by: uuid.UUID | None = None
 
 
 class LetterHiddenIn(BaseModel):
@@ -438,6 +480,15 @@ def recipients_out(
             return True
         return row.character_id is not None and user.id in speaking.get(row.character_id, set())
 
+    passed = [r.character_id for r in rows if r.via_letter_id and r.character_id]
+    holding = letters.voices(db, passed, letter.troupe_id) if passed and not staff else {}
+
+    def listed(row: LetterRecipient) -> bool:
+        """One passed it in a package, only for staff and those who speak for it."""
+        if row.via_letter_id is None or staff:
+            return True
+        return row.character_id is not None and user.id in holding.get(row.character_id, set())
+
     burners = {r.burned_by_id for r in rows if r.burned_by_id} if staff else set()
     named = (
         {u.id: u.display_name for u in db.scalars(select(User).where(User.id.in_(burners)))}
@@ -451,8 +502,11 @@ def recipients_out(
             returned_why=r.returned_why,
             burned_at=r.burned_at if staff else None,
             burned_by=named.get(r.burned_by_id) if staff and r.burned_by_id else None,
+            in_package=r.via_letter_id is not None,
+            passed_at=r.passed_at if staff else None,
         )
         for r in rows
+        if listed(r)
     ]
 
 
@@ -503,7 +557,38 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "forged_as_id": letter.forged_as_id if sender_side or staff else None,
         "forged_how": letter.forged_how if sender_side or staff else None,
         "secret_writing": letters.reads_secret(db, user, letter),
+        "enclosed": enclosed_words(db, letter, sender_side or staff, bool(mine)),
     }
+
+
+def enclosed_words(db: Session, letter: Letter, knows: bool, received: bool) -> str | None:
+    """What it encloses (#1497), for its sender's side and staff; for those it came to,
+    once it arrived with them."""
+    found = letter_packages.of_letter(db, letter)
+    if found is None or not (knows or (received and found.state == letter_packages.ARRIVED)):
+        return None
+    return found.name
+
+
+def enclosure_out(
+    db: Session, user: User, letter: Letter, knows: bool, received: bool
+) -> EnclosureOut | None:
+    found = letter_packages.of_letter(db, letter)
+    if found is None or not (knows or (received and found.state == letter_packages.ARRIVED)):
+        return None
+    enclosed = (
+        db.get(Letter, found.enclosed_letter_id) if found.enclosed_letter_id is not None else None
+    )
+    return EnclosureOut(
+        kind="letter" if found.kind == letter_packages.LETTER else "item",
+        name=found.name,
+        letter_id=enclosed.id if enclosed and letters.may_read(db, user, enclosed) else None,
+        state=found.state if knows else None,  # type: ignore[arg-type]
+        where=letter_packages.where_words(found) if knows else None,
+        key=letter_packages.key_of(found.kind, found_id)
+        if knows and (found_id := found.item_id or found.enclosed_letter_id)
+        else None,
+    )
 
 
 def summary_out(db: Session, user: User, letter: Letter) -> LetterSummaryOut:
@@ -587,6 +672,17 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "can_let_read": staff
             and letter.secret is not None
             and letter.state in (*letters.UNSENT, letters.DELIVERED),
+            "enclosure": enclosure_out(db, user, letter, sender_side or staff, bool(mine)),
+            "takers": choice_list(
+                db,
+                troupe,
+                [c for c in letters.choices(db, troupe, as_staff=True) if c.id != letter.sender_id],
+            )
+            if staff
+            and letter.state == letters.QUEUED
+            and letter.courier_name
+            and letter_packages.of_letter(db, letter) is not None
+            else [],
         }
     )
 
@@ -644,6 +740,12 @@ def troupe_out(db: Session, user: User, character: Character, troupe: Troupe) ->
         if writes and found.couriers
         else None,
         awards=letter_awards.kinds_held(db, troupe, character) if writes else [],
+        enclosable=[
+            EnclosableOut(key=c.key, kind=c.kind, name=c.name)
+            for c in letter_packages.choices(db, troupe, character)
+        ]
+        if writes and letter_packages.with_letters(troupe)
+        else None,
     )
 
 
@@ -662,7 +764,10 @@ def character_letters(
         lt
         for lt in found
         if any(
-            r.character_id == character.id and r.delivered_at and r.burned_at is None
+            r.character_id == character.id
+            and r.delivered_at
+            and r.burned_at is None
+            and r.passed_at is None
             for r in letters.recipients(db, lt)
         )
     ]
@@ -755,12 +860,18 @@ def write_letter(
         body.subject,
         body.body,
         reply_to=reply_to,
-        send_now=body.send,
+        send_now=body.send and not body.enclose,
         touches=body.touches(),
         hiding=body.hiding(),
         forging=body.forging(),
         secret=body.secret_writing(),
     )
+    if body.enclose:
+        # A package (#1497): enclosed in the draft, then sent.
+        letter_packages.enclose(db, letter, body.enclose)
+        if body.send:
+            letter_packages.check_sending(db, letter)
+            letters.send(db, user, letter)
     db.commit()
     return letter_out(db, user, letter)
 
@@ -795,6 +906,7 @@ def edit_letter(
         body.secret_writing(),
         forging=body.forging(),
     )
+    letter_packages.enclose(db, letter, body.enclose)
     db.commit()
     return letter_out(db, user, letter)
 
@@ -811,6 +923,7 @@ def discard_letter(letter_id: uuid.UUID, db: DbSession, user: CurrentUser) -> No
 def send_letter(letter_id: uuid.UUID, db: DbSession, user: CurrentUser) -> LetterOut:
     """Send a draft."""
     letter = seen_letter(db, user, letter_id, lock=True)
+    letter_packages.check_sending(db, letter)
     letters.send(db, user, letter)
     db.commit()
     return letter_out(db, user, letter)
@@ -921,7 +1034,32 @@ def waylay_letter(
 ) -> LetterOut:
     """Waylay a letter's courier on the way, as story (#1474): lost, or late."""
     letter = staff_letter(db, user, letter_id)
-    letters.waylay(db, user, letter, body.fate, body.until, body.message)
+    taker = None
+    if body.enclosure_taken and body.taken_by is not None:
+        troupe = db.get_one(Troupe, letter.troupe_id)
+        taker = next(
+            (
+                c
+                for c in letters.choices(db, troupe, as_staff=True)
+                if c.id == body.taken_by and c.id != letter.sender_id
+            ),
+            None,
+        )
+        if taker is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"That isn't one of {troupe.name}'s characters.",
+            )
+    letters.waylay(
+        db,
+        user,
+        letter,
+        body.fate,
+        body.until,
+        body.message,
+        taken=body.enclosure_taken,
+        taker=taker,
+    )
     db.commit()
     return letter_out(db, user, letter)
 

@@ -39,6 +39,7 @@ DEFAULT_ORDER = [
     "Observe",
     "Cancel",
     "Examine a letter",
+    "Send a package",
 ]
 
 

@@ -79,6 +79,7 @@ from horatio.models.influence import InfluenceEntry
 from horatio.models.influence_blocks import InfluenceBlock
 from horatio.models.influence_effects import InfluenceEffect
 from horatio.models.investigations import IdentityInvestigation, IdentityTest
+from horatio.models.letter_packages import LetterEnclosure
 from horatio.models.letters import (
     Letter,
     LetterAward,
@@ -244,6 +245,7 @@ __all__ = [
     "InfluenceEffect",
     "Letter",
     "LetterAward",
+    "LetterEnclosure",
     "LetterExamination",
     "LetterGrant",
     "LetterRecipient",

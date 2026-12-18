@@ -154,6 +154,8 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
           <Link to={`/letters/${l.id}`} className="text-xs break-words text-mist underline-offset-2 hover:text-parchment hover:underline">
             {l.subject || "(No subject)"}
           </Link>
+          {/* A package (#1497): what it encloses. */}
+          {l.enclosed && <span className="text-xs break-words text-mist">Encloses {l.enclosed}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-xs text-mist">

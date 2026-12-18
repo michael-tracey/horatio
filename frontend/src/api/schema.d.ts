@@ -10122,6 +10122,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/responses/{response_id}/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Package
+         * @description Accept a Send a package action (#1497), sending its letter now to go out as the
+         *     troupe delivers letters, what it encloses moving as it is delivered; or refuse it,
+         *     sending nothing. Once, by the troupe's storytellers and assistant storytellers.
+         */
+        post: operations["decide_package_api_responses__response_id__package_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/responses/{response_id}/pairing": {
         parameters: {
             query?: never;
@@ -27538,6 +27560,57 @@ export interface components {
             /** Status */
             status: string | null;
         };
+        /**
+         * EnclosableChoiceOut
+         * @description Something a package can enclose (#1497): `key` is "item:<id>" or "letter:<id>".
+         */
+        EnclosableChoiceOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "letter";
+            /** Name */
+            name: string;
+        };
+        /**
+         * EnclosableOut
+         * @description Something the character can enclose: `key` is "item:<id>" or "letter:<id>".
+         */
+        EnclosableOut: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "letter";
+            /** Name */
+            name: string;
+        };
+        /**
+         * EnclosureOut
+         * @description What a package encloses (#1497), as the viewer sees it.
+         */
+        EnclosureOut: {
+            /** Key */
+            key?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "item" | "letter";
+            /** Letter Id */
+            letter_id: string | null;
+            /** Name */
+            name: string;
+            /** State */
+            state: ("waiting" | "arrived" | "stayed" | "taken" | "gone" | "refused") | null;
+            /** Where */
+            where: string | null;
+        };
         /** EndingOut */
         EndingOut: {
             /**
@@ -32255,6 +32328,8 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Enclose */
+            enclose?: string | null;
             /** Forged As */
             forged_as?: string | null;
             /**
@@ -32323,6 +32398,8 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Enclose */
+            enclose?: string | null;
             /** Forged As */
             forged_as?: string | null;
             /**
@@ -32432,6 +32509,9 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Enclosed */
+            enclosed?: string | null;
+            enclosure?: components["schemas"]["EnclosureOut"] | null;
             /** Examined */
             examined: components["schemas"]["LetterFindingOut"][];
             /** Forged As */
@@ -32501,6 +32581,11 @@ export interface components {
             /** Subject */
             subject: string;
             /**
+             * Takers
+             * @default []
+             */
+            takers: components["schemas"]["ConversationChoiceOut"][];
+            /**
              * Troupe Id
              * Format: uuid
              */
@@ -32528,8 +32613,15 @@ export interface components {
             burned_by: string | null;
             /** Character Id */
             character_id: string | null;
+            /**
+             * In Package
+             * @default false
+             */
+            in_package: boolean;
             /** Name */
             name: string;
+            /** Passed At */
+            passed_at?: string | null;
             /** Returned Why */
             returned_why: string | null;
         };
@@ -32662,6 +32754,16 @@ export interface components {
              */
             most_recipients: number;
             /**
+             * Package Downtime
+             * @default true
+             */
+            package_downtime: boolean;
+            /**
+             * Packages
+             * @default false
+             */
+            packages: boolean;
+            /**
              * Seals
              * @default false
              */
@@ -32743,6 +32845,16 @@ export interface components {
              */
             most_recipients: number;
             /**
+             * Package Downtime
+             * @default true
+             */
+            package_downtime: boolean;
+            /**
+             * Packages
+             * @default false
+             */
+            packages: boolean;
+            /**
              * Seals
              * @default false
              */
@@ -32759,6 +32871,8 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Enclosed */
+            enclosed?: string | null;
             /** Forged As */
             forged_as: string | null;
             /** Forged As Id */
@@ -32842,6 +32956,8 @@ export interface components {
              * @enum {string}
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
+            /** Enclosable */
+            enclosable?: components["schemas"]["EnclosableOut"][] | null;
             /** Languages */
             languages: string[] | null;
             /** Left */
@@ -32872,6 +32988,11 @@ export interface components {
         /** LetterWaylayIn */
         LetterWaylayIn: {
             /**
+             * Enclosure Taken
+             * @default false
+             */
+            enclosure_taken: boolean;
+            /**
              * Fate
              * @enum {string}
              */
@@ -32881,6 +33002,8 @@ export interface components {
              * @default
              */
             message: string;
+            /** Taken By */
+            taken_by?: string | null;
             /** Until */
             until?: string | null;
         };
@@ -34632,6 +34755,7 @@ export interface components {
              * @default []
              */
             letters: components["schemas"]["HeldLetterOut"][];
+            package?: components["schemas"]["PackageChoicesOut"] | null;
             /**
              * Player Nominations
              * @default false
@@ -36301,6 +36425,54 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** PackageCharacterOut */
+        PackageCharacterOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PackageChoicesOut */
+        PackageChoicesOut: {
+            /** Enclosable */
+            enclosable: components["schemas"]["EnclosableChoiceOut"][];
+            /** To */
+            to: components["schemas"]["PackageCharacterOut"][];
+        };
+        /** PackageIn */
+        PackageIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "refused";
+        };
+        /**
+         * PackageOut
+         * @description A Send a package action (#1497, horatio.letter_packages), as staff decide it: who
+         *     it goes to, its subject, and what it encloses, the letter being the answer.
+         */
+        PackageOut: {
+            /** Can Decide */
+            can_decide: boolean;
+            /** Decision */
+            decision: ("accepted" | "refused") | null;
+            /** Enclosed */
+            enclosed: string | null;
+            /** Letter Id */
+            letter_id: string | null;
+            /** Subject */
+            subject: string;
+            /** To Id */
+            to_id: string | null;
+            /** To Name */
+            to_name: string | null;
+            /** Where */
+            where: string | null;
         };
         /** PageOut */
         PageOut: {
@@ -43298,6 +43470,8 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Enclosed */
+            enclosed?: string | null;
             /** Forged As */
             forged_as: string | null;
             /** Forged As Id */
@@ -47711,6 +47885,7 @@ export interface components {
             keyword_key?: string | null;
             /** Npc Played By */
             npc_played_by?: string[] | null;
+            package?: components["schemas"]["PackageOut"] | null;
             production?: components["schemas"]["ProductionOut"] | null;
             /**
              * Progress Kind
@@ -67361,6 +67536,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NotAgainstIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_package_api_responses__response_id__package_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                response_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageIn"];
             };
         };
         responses: {

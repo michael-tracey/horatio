@@ -115,6 +115,8 @@ def test_narrators_see_only_their_work_and_never_the_sheet(scene: Scene) -> None
         "quest",
         # A Produce action's numbers, from the sheet: always empty for a narrator.
         "production",
+        # A Send a package action's own fields (#1497): who, its subject, what it encloses.
+        "package",
         # Who an action is aimed at: always empty for a narrator.
         "aim",
         "countered_by",

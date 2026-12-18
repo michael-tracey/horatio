@@ -555,6 +555,12 @@ export type CharacterLettersOut = Schemas["CharacterLettersOut"];
 export type StaffLetterOut = Schemas["StaffLetterOut"];
 export type StaffLettersOut = Schemas["StaffLettersOut"];
 export type LetterSettingsOut = Schemas["LetterSettingsOut"];
+// Packages (#1497).
+export type EnclosableOut = Schemas["EnclosableOut"];
+export type EnclosureOut = Schemas["EnclosureOut"];
+export type EnclosableChoiceOut = Schemas["EnclosableChoiceOut"];
+export type PackageChoicesOut = Schemas["PackageChoicesOut"];
+export type PackageOut = Schemas["PackageOut"];
 export type Signet = Schemas["Signet"];
 export type BetweenCharactersOut = Schemas["BetweenCharactersOut"];
 export type HistoryOut = Schemas["HistoryOut"];

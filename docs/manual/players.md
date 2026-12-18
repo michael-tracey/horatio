@@ -646,6 +646,15 @@ Your troupe may turn on any of these. Each is your choice on a letter, under **I
 
 As story, the storytellers may break a letter's seal before it arrives (its recipients see the seal was broken), or waylay its courier: the letter is lost, or arrives late, and they tell you what happened in story. A lost letter still counts. The storytellers always read every letter, and see who really sent it.
 
+#### Packages
+
+Your troupe may let your character send a **package**: a letter to one character with something enclosed, either an item it holds or a letter it was sent. What it encloses stays with your character until the letter is delivered, then moves to the recipient, who sees it on the letter. A letter passed on is theirs to read from then on, and it's gone from your character's letters. If the storytellers refuse or stop the package, nothing moves.
+
+- Where sending one **takes a downtime action** (the usual way), add an action on your downtime form and choose **Send a package**: who it goes to, its subject, what is enclosed, and the letter itself as the description. The storytellers accept or refuse it with your downtime; accepted, it goes out as the troupe delivers letters, and doesn't count against your letters.
+- Otherwise, the **Write a letter** form has **Enclose something**, and the package goes out as any letter does.
+
+If the courier carrying a package is waylaid, what it encloses may be taken.
+
 ### Others at this game
 
 On the Play View's **Status** tab, **Others at this game** lets you find any of the troupe's characters by name. For one of the character's own sect, it shows the status they carry into the game, and their negative status, which is public. Leadership lets the character learn where a fleeting status came from, one a game for each dot. For a character of another sect, it shows only the name and sect.

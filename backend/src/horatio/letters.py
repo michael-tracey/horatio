@@ -97,6 +97,14 @@ later say found or broke it. Everyone else gets nothing of it, not even a sign t
 is there, in any answer, notification, Discord message or export; a letter waylaid
 late still carries it, still hidden. Its sender's side reads it and the key holders
 it named, never who else reads it; staff read it all, with how it is hidden.
+**Packages (#1497).** Where the troupe turns them on, off by default, a letter can
+enclose an item or a letter its sender holds (horatio.letter_packages), going to one
+character. Sending one takes a downtime action unless the troupe says otherwise: staff
+accept or refuse it from its response, and once accepted it goes out as any letter.
+Otherwise the write-letter page encloses it, and it waits for approval as letters do.
+What it encloses moves to its recipient as it is delivered, once, and never if it is
+refused, stopped or returned; waylaying its courier, staff choose whether it is taken,
+and by whom. A letter passed on is gone from the character that passed it.
 """
 
 import uuid
@@ -116,6 +124,7 @@ from horatio import (
     conversations,
     identities,
     letter_awards,
+    letter_packages,
     retainers,
     troupe_zones,
 )
@@ -235,6 +244,9 @@ class LetterSettings(BaseModel):
     # Forging a letter as another character (#1495); and while it is on, examining a
     # letter as a downtime action.
     forgery: bool = False
+    # Packages (#1497), off by default: sent as a downtime action, unless this is off.
+    packages: bool = False
+    package_downtime: bool = True
 
 
 def settings_of(troupe: Troupe) -> LetterSettings:
@@ -315,7 +327,15 @@ def change_settings(db: Session, actor: User, troupe: Troupe, wanted: LetterSett
         touches=touches_words(wanted),
         awards=awards_words(wanted),
         burning=wanted.burning,
+        packages=packages_words(wanted),
     )
+
+
+def packages_words(found: LetterSettings) -> str:
+    """Packages, in words (#1497): "off", "each a downtime action", "with letters"."""
+    if not found.packages:
+        return "off"
+    return "each a downtime action" if found.package_downtime else "with letters"
 
 
 def unavailable(troupe: Troupe) -> str | None:
@@ -384,11 +404,11 @@ def on_sender_side(db: Session, user: User, letter: Letter) -> bool:
 
 def reading_as(db: Session, user: User, letter: Letter) -> list[LetterRecipient]:
     """The recipients `user` reads it as: those it was delivered to whom they speak
-    for, and who haven't burned it."""
+    for, and who haven't burned it, nor passed it on in a package (#1497)."""
     found = [
         r
         for r in recipients(db, letter)
-        if r.delivered_at and r.character_id and r.burned_at is None
+        if r.delivered_at and r.character_id and r.burned_at is None and r.passed_at is None
     ]
     if not found:
         return []
@@ -1416,6 +1436,7 @@ def refuse(db: Session, actor: User, letter: Letter, reason: str) -> None:
     reason = reason.strip()
     end(letter, REFUSED, actor, reason)
     letter_awards.give_back(db, letter)
+    letter_packages.stays(db, letter)
     audit.record(
         db,
         actor,
@@ -1507,6 +1528,7 @@ def stop(db: Session, actor: User, letter: Letter, note: str) -> None:
     note = note.strip()
     end(letter, STOPPED, actor, note)
     letter_awards.give_back(db, letter)
+    letter_packages.stays(db, letter)
     audit.record(
         db,
         actor,
@@ -1610,12 +1632,18 @@ def waylay(
     fate: Literal["lost", "late"],
     until: datetime | None,
     message: str,
+    *,
+    taken: bool = False,
+    taker: Character | None = None,
 ) -> None:
     """Waylay a letter's courier on the way, as a story event: the letter lost (never
     delivered, and its letter not given back), or late, until `until` or, with none,
     the troupe's next batch. Its sender is told in story, in staff's words or "Your
     courier Maria didn't return". Nothing marks the Retainer lost: staff do that on
-    its page if they want."""
+    its page if they want.
+
+    A package's enclosure (#1497) is `taken`, by `taker` or by nobody named, or not:
+    then a late letter still brings it, and a lost one leaves it with its sender."""
     if letter.state != QUEUED:
         raise conflict("Only a letter on its way can have its courier waylaid.")
     if not letter.courier_name:
@@ -1648,6 +1676,10 @@ def waylay(
                 f"{troupe.name} delivers letters {delivery_words(found)}: choose when it arrives."
             )
         words = message.strip() or f"Your courier {courier} is delayed."
+    if taken:
+        fate_words += f"; {letter_packages.take(db, actor, letter, taker, at)}"
+    elif fate == LOST:
+        letter_packages.stays(db, letter)
     letter.waylaid = fate
     letter.waylaid_at = at
     letter.waylaid_by_id = actor.id
@@ -1705,6 +1737,7 @@ def end_hidden(db: Session, actor: User, letter: Letter, note: str) -> None:
     counts = letter.counts
     end(letter, ENDED_BY_STAFF, actor, note)
     letter.counts = counts
+    letter_packages.stays(db, letter)
     audit.record(
         db,
         actor,
@@ -1768,8 +1801,10 @@ def deliver(db: Session, letters: Sequence[Letter], at: datetime) -> None:
         letter.delivered_at = at
         if delivered:
             letter.state = DELIVERED
+            letter_packages.arrive(db, letter, at)
         else:
             end(letter, RETURNED, None, None)
+            letter_packages.stays(db, letter)
         if returned:
             letter.counts = False
             tell(
@@ -2047,6 +2082,7 @@ def of_character(db: Session, character: Character) -> list[Letter]:
         LetterRecipient.character_id == character.id,
         LetterRecipient.delivered_at.is_not(None),
         LetterRecipient.burned_at.is_(None),
+        LetterRecipient.passed_at.is_(None),
     )
     return list(
         db.scalars(
@@ -2074,6 +2110,13 @@ def burn(db: Session, actor: User, letter: Letter, character_id: uuid.UUID) -> N
     rows = [r for r in reading_as(db, actor, letter) if r.character_id == character_id]
     if not rows:
         raise forbidden("Only a character the letter came to can burn it.")
+    if any(
+        e.kind == letter_packages.LETTER
+        and e.enclosed_letter_id == letter.id
+        and e.from_character_id == character_id
+        for e in letter_packages.on_their_way(db, troupe.id)
+    ):
+        raise conflict("It's enclosed in a package on its way: it can't be burned now.")
     at = now()
     for row in rows:
         row.burned_at = at

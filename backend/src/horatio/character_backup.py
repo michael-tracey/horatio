@@ -679,6 +679,8 @@ def letters_of(
         LetterRecipient.character_id == character.id,
         LetterRecipient.delivered_at.is_not(None),
         LetterRecipient.burned_at.is_(None),
+        # One passed on in a package is the recipient's now (#1497).
+        LetterRecipient.passed_at.is_(None),
     )
     query = select(Letter).where(
         Letter.state != "draft",

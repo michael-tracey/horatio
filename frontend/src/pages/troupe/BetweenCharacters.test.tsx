@@ -28,6 +28,8 @@ const DATA: BetweenCharactersOut = {
     hidden: false,
     secret_writing: false,
     forgery: false,
+    packages: false,
+    package_downtime: true,
   },
   players: [],
   stopped: [],
@@ -84,6 +86,8 @@ describe("the letters options under Between characters (#1493)", () => {
       "Hidden letters: No",
       "Secret writing: No",
       "Forged letters: No",
+      "Packages: No",
+      "Sending a package takes a downtime action: Yes",
     ]);
   });
 

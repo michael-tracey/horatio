@@ -149,6 +149,8 @@ def test_letters_are_off_until_the_storytellers_turn_them_on(post: Post) -> None
         "hidden": False,
         "secret_writing": False,
         "burning": False,
+        "packages": False,
+        "package_downtime": True,
         "forgery": False,
     }
     assert any(
