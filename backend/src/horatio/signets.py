@@ -8,7 +8,8 @@ changed by those who write its letters: its player (or those an NPC is assigned 
 the troupe's running staff.
 
 What a recipient may see of a letter's seal is the letter's business, not the signet's:
-a letter under an alias or unsigned (#1474) never shows the real character's signet.
+a letter under an alias or unsigned (#1474) never shows the real character's signet,
+and one forged (#1495) shows the forged character's.
 Each letter keeps the seal it was sent with (#1491, `Letter.seal`): changing the signet
 changes the letters sent after, never those before."""
 
@@ -92,8 +93,18 @@ def seal_of(db: Session, letter: Letter) -> Seal:
 def sealing(db: Session, letter: Letter) -> Seal:
     """The seal a letter goes out under. Under an alias (#1474), the alias's initial in
     the default style and wax; unsigned, a plain seal: never the real character's
-    signet. Otherwise its sender's signet as it stands, or, where the sender is gone,
-    the default from the name it went under."""
+    signet. Forged (#1495), the forged character's signet as it stands, as a letter
+    from them would show it, or the default from its name where it is gone. Otherwise
+    its sender's signet as it stands, or, where the sender is gone, the default from
+    the name it went under."""
+    if letter.forged_as_name is not None:
+        forged = db.get(Character, letter.forged_as_id) if letter.forged_as_id else None
+        if forged is None:
+            return Seal(
+                initial=default_initial(letter.forged_as_name), style=STYLES[0], wax=WAXES[0]
+            )
+        found = of(forged)
+        return Seal(initial=found.initial, style=found.style, wax=found.wax)
     if letter.signature == letters.UNSIGNED:
         return Seal(initial=None, style=STYLES[0], wax=WAXES[0])
     if letter.signature == letters.ALIAS:

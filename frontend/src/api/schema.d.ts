@@ -27006,14 +27006,16 @@ export interface components {
         /** EffectIn */
         EffectIn: {
             /** Award */
-            award?: ("hide" | "secret") | null;
+            award?: ("hide" | "secret" | "forge") | null;
             /** Character Id */
             character_id?: string | null;
+            /** Finding */
+            finding?: ("nothing" | "forgery" | "writer") | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered" | "letter_award";
+            kind: "hungry_dead" | "indirect_attack" | "crafts" | "performance" | "overtaxed" | "recovery" | "lowered" | "letter_award" | "letter_examined";
             lowered?: components["schemas"]["LowerIn"] | null;
         };
         /**
@@ -28139,6 +28141,28 @@ export interface components {
              * Format: uuid
              */
             response_id: string;
+        };
+        /**
+         * ExaminingOut
+         * @description The letter an Examine a letter action names (#1495), for staff to say what was
+         *     found: as its examiner sees it, and the truth.
+         */
+        ExaminingOut: {
+            /** Forged As */
+            forged_as: string | null;
+            /** Found */
+            found: boolean;
+            /**
+             * Letter Id
+             * Format: uuid
+             */
+            letter_id: string;
+            /** Sender Name */
+            sender_name: string;
+            /** Shown Sender */
+            shown_sender: string;
+            /** Subject */
+            subject: string;
         };
         /**
          * ExceptionAskOut
@@ -29928,6 +29952,24 @@ export interface components {
             character_name: string;
             /** Held Back */
             held_back: number;
+        };
+        /**
+         * HeldLetterOut
+         * @description A letter the character holds, which an Examine a letter action can name (#1495):
+         *     as its character reads it.
+         */
+        HeldLetterOut: {
+            /** Delivered At */
+            delivered_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sender Name */
+            sender_name: string;
+            /** Subject */
+            subject: string;
         };
         /** HeldLocationNameOut */
         HeldLocationNameOut: {
@@ -32106,7 +32148,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "hide" | "secret";
+            kind: "hide" | "secret" | "forge";
             /** Name */
             name: string;
         };
@@ -32131,6 +32173,22 @@ export interface components {
             kind: string;
             /** Name */
             name: string;
+        };
+        /**
+         * LetterFindingOut
+         * @description What examining a letter found (#1495), for the character who had it examined
+         *     and staff.
+         */
+        LetterFindingOut: {
+            /** Character Name */
+            character_name: string;
+            /**
+             * Finding
+             * @enum {string}
+             */
+            finding: "nothing" | "forgery" | "writer";
+            /** Words */
+            words: string;
         };
         /** LetterGrantIn */
         LetterGrantIn: {
@@ -32197,6 +32255,13 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Forged As */
+            forged_as?: string | null;
+            /**
+             * Forged How
+             * @default
+             */
+            forged_how: string;
             /** Hidden */
             hidden?: ("date" | "staff") | null;
             /**
@@ -32258,6 +32323,13 @@ export interface components {
             body: string;
             /** Courier */
             courier?: string | null;
+            /** Forged As */
+            forged_as?: string | null;
+            /**
+             * Forged How
+             * @default
+             */
+            forged_how: string;
             /** Hidden */
             hidden?: ("date" | "staff") | null;
             /**
@@ -32360,6 +32432,14 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Examined */
+            examined: components["schemas"]["LetterFindingOut"][];
+            /** Forged As */
+            forged_as: string | null;
+            /** Forged As Id */
+            forged_as_id: string | null;
+            /** Forged How */
+            forged_how: string | null;
             /** Held */
             held: boolean;
             /** Hidden */
@@ -32556,6 +32636,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Forgery
+             * @default false
+             */
+            forgery: boolean;
+            /**
              * Hidden
              * @default false
              */
@@ -32632,6 +32717,11 @@ export interface components {
              */
             delivery: "at_once" | "delay" | "before_due" | "by_hand";
             /**
+             * Forgery
+             * @default false
+             */
+            forgery: boolean;
+            /**
              * Hidden
              * @default false
              */
@@ -32669,6 +32759,12 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Forged As */
+            forged_as: string | null;
+            /** Forged As Id */
+            forged_as_id: string | null;
+            /** Forged How */
+            forged_how: string | null;
             /** Held */
             held: boolean;
             /** Hidden */
@@ -32738,7 +32834,7 @@ export interface components {
             /** As Player */
             as_player: boolean;
             /** Awards */
-            awards: ("hide" | "secret")[];
+            awards: ("hide" | "secret" | "forge")[];
             /** Couriers */
             couriers: string[] | null;
             /**
@@ -34531,6 +34627,11 @@ export interface components {
              * @default []
              */
             learning: components["schemas"]["LearningOut"][];
+            /**
+             * Letters
+             * @default []
+             */
+            letters: components["schemas"]["HeldLetterOut"][];
             /**
              * Player Nominations
              * @default false
@@ -40573,6 +40674,7 @@ export interface components {
         ResponseEffectsOut: {
             /** Applied */
             applied: components["schemas"]["horatio__api__downtime_effects__AppliedOut"][];
+            examining?: components["schemas"]["ExaminingOut"] | null;
             /** Halved */
             halved: boolean;
             /** Indirect Cost */
@@ -43196,6 +43298,12 @@ export interface components {
             courier_name: string | null;
             /** Delivered At */
             delivered_at: string | null;
+            /** Forged As */
+            forged_as: string | null;
+            /** Forged As Id */
+            forged_as_id: string | null;
+            /** Forged How */
+            forged_how: string | null;
             /**
              * Goes Out
              * @enum {string}

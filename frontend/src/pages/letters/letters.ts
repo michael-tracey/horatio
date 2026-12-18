@@ -52,6 +52,11 @@ export const LETTER_AWARDS = [
     label: "Secret writing",
     words: "may use secret writing",
   },
+  {
+    key: "forgery",
+    label: "Forged letters",
+    words: "may forge a letter",
+  },
 ] as const;
 
 /** The letter awards turned on, in words: "may hide a letter", or "none". */

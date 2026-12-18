@@ -27,6 +27,7 @@ const DATA: BetweenCharactersOut = {
     burning: true,
     hidden: false,
     secret_writing: false,
+    forgery: false,
   },
   players: [],
   stopped: [],
@@ -82,6 +83,7 @@ describe("the letters options under Between characters (#1493)", () => {
       "Characters may destroy letters: Yes",
       "Hidden letters: No",
       "Secret writing: No",
+      "Forged letters: No",
     ]);
   });
 

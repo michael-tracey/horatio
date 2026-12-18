@@ -71,6 +71,17 @@ nothing of it reaches its recipients, nor any notification. Staff see it in the 
 with its trigger and how it is hidden, and can deliver it, change its trigger, or end
 it (found and destroyed, say: never delivered, and its award not given back).
 
+**Forged letters (#1495).** A character awarded "May forge a letter" from its
+downtime (where the troupe turned forgery on) can write one as another character of
+the troupe, explaining how it is forged: a sample of handwriting, a copied seal, a
+scribe. Its recipients see the forged name and the seal that character would press
+(kept on the letter as it is sent), as a letter from them would look, and answering
+it writes to them. The forged character is never told, never sees it, and hears
+nothing of it, on Discord or anywhere. It always waits for a storyteller's approval,
+whatever the troupe's setting (unless staff wrote it on the character's behalf), and
+staff always see it is forged, who really wrote it and how. A recipient can have a
+letter examined, as a downtime action (horatio.letter_examinations).
+
 **Burning (#1498).** Where the troupe lets characters destroy letters, off by default,
 a character a letter came to can burn it (`burn`): it is gone for that character, from
 its letters, its export, the bell of those who speak for it and any Discord message
@@ -221,6 +232,9 @@ class LetterSettings(BaseModel):
     hidden: bool = False
     secret_writing: bool = False
     burning: bool = False
+    # Forging a letter as another character (#1495); and while it is on, examining a
+    # letter as a downtime action.
+    forgery: bool = False
 
 
 def settings_of(troupe: Troupe) -> LetterSettings:
@@ -400,19 +414,27 @@ def may_read(db: Session, user: User, letter: Letter) -> bool:
 # --- who sees what of its touches (#1474) --------------------------------------------------
 
 
+def forged(letter: Letter) -> bool:
+    """Forged as another character (#1495)."""
+    return letter.forged_as_name is not None
+
+
 def knows_sender(db: Session, user: User, letter: Letter) -> bool:
     """Whether `user` sees who really sent it: anyone, for one its character signed;
-    for one under an alias or unsigned, its sender's side and the troupe's staff."""
+    for one under an alias, unsigned or forged, its sender's side and the troupe's
+    staff."""
     return (
-        letter.signature == CHARACTER
+        (letter.signature == CHARACTER and not forged(letter))
         or on_sender_side(db, user, letter)
         or staff_reads(db, user, letter)
     )
 
 
 def shown_sender(letter: Letter) -> str:
-    """Who it is from as its recipients see it: the alias it went under, "Unsigned",
-    or its character."""
+    """Who it is from as its recipients see it: the character it was forged as, the
+    alias it went under, "Unsigned", or its character."""
+    if letter.forged_as_name is not None:
+        return letter.forged_as_name
     if letter.signature == ALIAS:
         return letter.alias or UNSIGNED_WORDS
     if letter.signature == UNSIGNED:
@@ -636,6 +658,73 @@ def hidden_waits(letter: Letter, at: datetime) -> bool:
     return letter.hidden_trigger == ON_DATE and (
         letter.hidden_until is None or letter.hidden_until > at
     )
+
+
+# --- forged letters (#1495) -----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Forging:
+    """A letter written as another character of the troupe (`as_id`), as its writer
+    chose, and how it is forged."""
+
+    as_id: uuid.UUID
+    how: str = ""
+
+
+def forging_of(letter: Letter) -> Forging | None:
+    if letter.forged_as_id is None:
+        return None
+    return Forging(as_id=letter.forged_as_id, how=letter.forged_how or "")
+
+
+def apply_forging(
+    db: Session,
+    troupe: Troupe,
+    sender: Character,
+    letter: Letter,
+    forging: Forging | None,
+    *,
+    as_staff: bool,
+    sending: bool,
+) -> None:
+    """Check a forged letter against the troupe's settings, the sender's award and its
+    touches now, and keep it on the letter: as a character of the troupe, signed as
+    them. Sending, it must say how it is forged."""
+    if forging is None:
+        letter.forged_as_id = letter.forged_as_name = letter.forged_how = None
+        return
+    if letter_awards.FORGE not in letter_awards.offered(troupe):
+        raise unprocessable(f"{troupe.name} doesn't forge letters.")
+    if not letter_awards.held(db, troupe, sender, letter_awards.FORGE):
+        raise letter_awards.missing(sender, letter_awards.FORGE)
+    if forging.as_id == sender.id:
+        raise unprocessable(f"{sender.name} can't forge a letter as themselves.")
+    character = next((c for c in choices(db, troupe, as_staff) if c.id == forging.as_id), None)
+    if character is None:
+        raise unprocessable(f"Choose a character of {troupe.name} to write as.")
+    if letter.signature != CHARACTER:
+        raise unprocessable(
+            f"A forged letter is signed as {character.name}: not under an alias, nor unsigned."
+        )
+    how = forging.how.strip()
+    if len(how) > HOW_LIMIT:
+        raise unprocessable(f"How it is forged is said in at most {HOW_LIMIT:,} characters.")
+    if "\x00" in how:
+        raise unprocessable("That text has a character Horatio can't keep.")
+    if sending and not how:
+        raise unprocessable(
+            "Say how the letter is forged: a sample of handwriting, a copied seal, a scribe."
+        )
+    letter.forged_as_id = character.id
+    letter.forged_as_name = character.name
+    letter.forged_how = how or None
+
+
+def forged_to(letter: Letter, to: Sequence[Character]) -> None:
+    """A forged letter never goes to the character it is forged as, who never sees it."""
+    if letter.forged_as_id is not None and any(c.id == letter.forged_as_id for c in to):
+        raise unprocessable(f"A letter forged as {letter.forged_as_name} can't go to them.")
 
 
 # --- secret writing (#1496) -----------------------------------------------------------------
@@ -1073,6 +1162,7 @@ def write(
     touches: Touches | None = None,
     hiding: Hiding | None = None,
     secret: Secret | None = None,
+    forging: Forging | None = None,
 ) -> Letter:
     """A new letter from `sender`, kept as a draft, or sent at once with `send_now`.
     A reply names the letter it answers, which the sender must have received; an
@@ -1107,6 +1197,8 @@ def write(
     apply_touches(db, troupe, sender, letter, touches or Touches())
     apply_hiding(db, troupe, sender, letter, hiding, sending=False)
     apply_secret(db, troupe, sender, letter, secret, sending=False)
+    apply_forging(db, troupe, sender, letter, forging, as_staff=how.on_behalf, sending=False)
+    forged_to(letter, to)
     db.add(letter)
     db.flush()
     set_recipients(db, letter, to)
@@ -1126,6 +1218,7 @@ def edit(
     touches: Touches | None = None,
     hiding: Hiding | None = None,
     secret: Secret | None = None,
+    forging: Forging | None = None,
 ) -> None:
     """Change a draft: only its writer, and only while it is a draft."""
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -1138,8 +1231,10 @@ def edit(
     apply_touches(db, troupe, sender, letter, touches or Touches())
     apply_hiding(db, troupe, sender, letter, hiding, sending=False)
     apply_secret(db, troupe, sender, letter, secret, sending=False)
+    apply_forging(db, troupe, sender, letter, forging, as_staff=letter.on_behalf, sending=False)
     hidden = 1 if answered_alias(db, letter) else 0
     to = checked_recipients(db, troupe, sender, to, letter.on_behalf, sending=False, hidden=hidden)
+    forged_to(letter, to)
     set_recipients(db, letter, to)
     set_secret_keys(db, letter, secret.keys if secret else (), to)
 
@@ -1155,7 +1250,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     """Send a draft: checked as it is now, against the troupe's settings, the sender's
     allowance and the players stopped. It is sealed now, with the seal it keeps (#1491),
     and waits for approval, or for delivery, or (at once) is delivered now. A hidden
-    one takes its sender's award now (#1494), as does one with secret writing (#1496)."""
+    one takes its sender's award now (#1494), as does one with secret writing (#1496),
+    and a forged one, which always waits for approval (#1495)."""
     from horatio import signets  # imports this module
 
     if letter.state != DRAFT or letter.written_by_id != actor.id:
@@ -1175,12 +1271,19 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     apply_hiding(db, troupe, sender, letter, hiding_of(letter), sending=True)
     keys = secret_keys(db, letter)
     apply_secret(db, troupe, sender, letter, secret_of(letter, keys), sending=True)
+    if forged(letter) and letter.forged_as_id is None:
+        # Never sent as its writer's own once the character it was forged as is gone.
+        raise conflict(f"{letter.forged_as_name}, whom it is forged as, is gone.")
+    apply_forging(
+        db, troupe, sender, letter, forging_of(letter), as_staff=how.on_behalf, sending=True
+    )
     to_ids = [
         r.character_id for r in recipients(db, letter) if r.character_id and r.shown_as is None
     ]
     to = list(db.scalars(select(Character).where(Character.id.in_(to_ids)))) if to_ids else []
     hidden = 1 if answered_alias(db, letter) else 0
     to = checked_recipients(db, troupe, sender, to, how.on_behalf, sending=True, hidden=hidden)
+    forged_to(letter, to)
     set_recipients(db, letter, to)
     set_secret_keys(db, letter, keys, to)
     found = settings_of(troupe)
@@ -1193,11 +1296,14 @@ def send(db: Session, actor: User, letter: Letter) -> None:
         letter_awards.use(db, troupe, sender, letter_awards.HIDE, letter)
     if letter.secret is not None:
         letter_awards.use(db, troupe, sender, letter_awards.SECRET, letter)
+    if forged(letter):
+        letter_awards.use(db, troupe, sender, letter_awards.FORGE, letter)
     at = now()
     letter.sent_at = at
     letter.counts = counts
     signets.press(db, letter)
-    wait = found.mode == APPROVAL and not how.on_behalf
+    # A forgery always waits for a storyteller to see it first (#1495).
+    wait = (found.mode == APPROVAL or forged(letter)) and not how.on_behalf
     if how.on_behalf:
         audit.record(
             db,
@@ -1213,8 +1319,8 @@ def send(db: Session, actor: User, letter: Letter) -> None:
             db,
             [u for u in staff_for(db, troupe, TroupeAction.MANAGE_CONVERSATIONS) if u != actor.id],
             "letter.waiting",
-            f"{sender.name} wrote a letter to {listed([c.name for c in to])}: it waits for"
-            " your approval.",
+            f"{sender.name} {forged_words(letter)} to {listed([c.name for c in to])}: it"
+            " waits for your approval.",
             f"/troupes/{troupe.id}/letters",
             troupe_id=troupe.id,
         )
@@ -1223,9 +1329,19 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     queue(db, letter, at)
 
 
+def forged_words(letter: Letter) -> str:
+    """What its sender did, for staff: "wrote a letter", or "forged a letter as Agnes
+    Wren"."""
+    if letter.forged_as_name is not None:
+        return f"forged a letter as {letter.forged_as_name}"
+    return "wrote a letter"
+
+
 def described(letter: Letter, names: Sequence[str]) -> str:
-    """A letter as the log names it: Agnes Wren's letter "A favour" to Marcus Vale."""
-    return f"{letter.sender_name}'s letter “{letter.subject}” to {listed(list(names))}"
+    """A letter as the log names it: Agnes Wren's letter "A favour" to Marcus Vale, or
+    one forged, "forged as Agnes Wren"."""
+    forged_as = f", forged as {letter.forged_as_name}," if forged(letter) else ""
+    return f"{letter.sender_name}'s letter “{letter.subject}”{forged_as} to {listed(list(names))}"
 
 
 def queue(db: Session, letter: Letter, at: datetime) -> None:

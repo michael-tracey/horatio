@@ -1,6 +1,7 @@
 """What a downtime response does besides its words (horatio.downtime_effects): owed
 actions on another character, backgrounds raised or lowered for a while, and letter
-awards (horatio.letter_awards); and any background staff lower from the character's
+awards (horatio.letter_awards), and what examining a letter found
+(horatio.letter_examinations); and any background staff lower from the character's
 page (horatio.lowered_backgrounds)."""
 
 import uuid
@@ -8,12 +9,19 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from horatio import downtime_effects, letter_awards, lowered_backgrounds
+from horatio import (
+    downtime_effects,
+    letter_awards,
+    letter_examinations,
+    letters,
+    lowered_backgrounds,
+)
 from horatio.api.responses import response_item
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.downtime_effects import Kind, Lowering
 from horatio.letter_awards import AwardKind
+from horatio.letter_examinations import Finding
 from horatio.lowered_backgrounds import Recovery
 from horatio.models import BackgroundChange, Character, Troupe, User
 from horatio.permissions import (
@@ -49,6 +57,21 @@ class LetterAwardChoiceOut(BaseModel):
     name: str
 
 
+class ExaminingOut(BaseModel):
+    """The letter an Examine a letter action names (#1495), for staff to say what was
+    found: as its examiner sees it, and the truth."""
+
+    letter_id: uuid.UUID
+    subject: str
+    # Who it is from, as the examiner sees it.
+    shown_sender: str
+    # Who really wrote it, and the character it was forged as, if it was.
+    sender_name: str
+    forged_as: str | None
+    # What was found is recorded already, from this response.
+    found: bool
+
+
 class ResponseEffectsOut(BaseModel):
     applied: list[AppliedOut]
     # Who an effect on another character can be aimed at.
@@ -62,6 +85,8 @@ class ResponseEffectsOut(BaseModel):
     halved: bool
     # The letter awards the troupe turned on, for the response's character.
     letter_awards: list[LetterAwardChoiceOut]
+    # The letter its Examine a letter action names, if it is one (#1495).
+    examining: ExaminingOut | None = None
 
 
 class LowerIn(BaseModel):
@@ -88,6 +113,8 @@ class EffectIn(BaseModel):
     lowered: LowerIn | None = None
     # A letter award: which kind.
     award: AwardKind | None = None
+    # What examining a letter found (#1495).
+    finding: Finding | None = None
 
 
 class BackgroundChangeOut(BaseModel):
@@ -173,6 +200,20 @@ def background_changes(db: DbSession, character: Character, user: User) -> list[
     ]
 
 
+def examining_out(db: DbSession, item: WorkItem) -> ExaminingOut | None:
+    letter = letter_examinations.examining(db, item)
+    if letter is None:
+        return None
+    return ExaminingOut(
+        letter_id=letter.id,
+        subject=letter.subject,
+        shown_sender=letters.shown_sender(letter),
+        sender_name=letter.sender_name,
+        forged_as=letter.forged_as_name,
+        found=bool(letter_examinations.from_response(db, item.response.id)),
+    )
+
+
 def effects_out(db: DbSession, item: WorkItem, troupe: Troupe) -> ResponseEffectsOut:
     overtaxed = downtime_effects.overtaxed_now(db, item.character)
     return ResponseEffectsOut(
@@ -188,6 +229,7 @@ def effects_out(db: DbSession, item: WorkItem, troupe: Troupe) -> ResponseEffect
             LetterAwardChoiceOut(kind=k, name=letter_awards.OFFERS[k].name)
             for k in letter_awards.offered(troupe)
         ],
+        examining=examining_out(db, item),
     )
 
 
@@ -212,7 +254,7 @@ def apply_effect(
     item, troupe = staff_item(db, user, response_id)
     lowering = Lowering(**body.lowered.model_dump()) if body.lowered else None
     downtime_effects.apply(
-        db, user, troupe, item, body.kind, body.character_id, lowering, body.award
+        db, user, troupe, item, body.kind, body.character_id, lowering, body.award, body.finding
     )
     db.commit()
     return effects_out(db, item, troupe)

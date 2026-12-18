@@ -82,6 +82,7 @@ from horatio.models.investigations import IdentityInvestigation, IdentityTest
 from horatio.models.letters import (
     Letter,
     LetterAward,
+    LetterExamination,
     LetterGrant,
     LetterRecipient,
     LetterSecretReader,
@@ -243,6 +244,7 @@ __all__ = [
     "InfluenceEffect",
     "Letter",
     "LetterAward",
+    "LetterExamination",
     "LetterGrant",
     "LetterRecipient",
     "LetterSecretReader",

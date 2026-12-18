@@ -45,6 +45,7 @@ describe("letters (#1473)", () => {
   it("names the letter awards a troupe turned on, each with its (i) (#1494)", () => {
     expect(awardsWords({ hidden: false })).toBe("none");
     expect(awardsWords({ hidden: true })).toBe("may hide a letter");
+    expect(awardsWords({ hidden: true, forgery: true })).toBe("may hide a letter, may forge a letter");
     expect(LETTER_AWARDS.filter((a) => !LETTER_INFO[a.key])).toEqual([]);
   });
 
