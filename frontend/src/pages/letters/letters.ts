@@ -47,10 +47,16 @@ export const LETTER_AWARDS = [
     words: "may hide a letter",
     info: "On, a storyteller can award a character “May hide a letter” from its downtime response, for one letter until the next cycle opens. The character hides it away, to be delivered on a date or when staff say, and says how it's hidden. Its recipients learn nothing of it until then; staff see it under Game night › Letters. Off by default.",
   },
+  {
+    key: "secret_writing",
+    label: "Secret writing",
+    words: "may use secret writing",
+    info: "On, a storyteller can award a character “May use secret writing” from its downtime response, for one letter until the next cycle opens. The letter carries a part in cipher or invisible ink beneath what anyone can read; the writer says how it's hidden and whom they gave the key to. Only those the storytellers say read it, from the letter's page: the key holders once confirmed, and anyone who found or broke it. Everyone else sees the plain letter alone. Off by default.",
+  },
 ] as const;
 
 /** The letter awards turned on, in words: "may hide a letter", or "none". */
-export function awardsWords(s: Pick<LetterSettingsOut, "hidden">): string {
+export function awardsWords(s: Partial<Pick<LetterSettingsOut, (typeof LETTER_AWARDS)[number]["key"]>>): string {
   const on = LETTER_AWARDS.filter((a) => s[a.key]).map((a) => a.words);
   return on.length ? on.join(", ") : "none";
 }

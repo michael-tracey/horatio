@@ -648,6 +648,10 @@ MESSAGES: dict[str, str] = {
     # Hidden letters (#1494).
     "letter.hidden_changed": "{actor} set {letter}, hidden, to go {trigger}.",
     "letter.hidden_ended": "{actor} ended {letter}, hidden: it will never be delivered{because}.",
+    # Secret writing (#1496).
+    "letter.secret_read": "{actor} let {reader} read the secret writing in {letter}, {how}.",
+    "letter.secret_unread": "{actor} took back {reader}'s reading of the secret writing in"
+    " {letter}.",
     "conversation.requests_stopped": "{actor} stopped {player} asking for private Discord"
     " conversations{because}.",
     "conversation.requests_allowed": "{actor} let {player} ask for private Discord conversations"

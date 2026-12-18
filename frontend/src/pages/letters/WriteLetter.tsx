@@ -27,7 +27,7 @@ export type LetterFields = { troupeId: string; to: ConversationChoiceOut[]; subj
  * answers quoted (`start`, `replyTo`). The allowance left shows above Send. A reply to a letter
  * under an alias goes to the alias (`aliasTo`), whose writer the server adds and never names; the
  * troupe's in-world touches (#1474) are chosen in `LetterTouches`, and what the character's letter
- * awards do (#1494: hide it away) in `LetterAwards`.
+ * awards do (#1494: hide it away; #1496: secret writing) in `LetterAwards`.
  *
  * Once Send works, the letter is seen going out (#1475): sealed in an envelope with the seal
  * it was sent with (#1491), or, with Computer 3 or more (`computer`), sent from a terminal.
@@ -83,7 +83,8 @@ export function WriteLetter({
       ),
     enabled: !!fields.troupeId,
   });
-  const body = (send: boolean) => ({ to: fields.to.map((c) => c.id), subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates) });
+  const toIds = fields.to.map((c) => c.id);
+  const body = (send: boolean) => ({ to: toIds, subject: fields.subject, body: fields.body, send, ...touchesBody(touches), ...awardsBody(awards, dates, toIds) });
   const save = useAction((send: boolean) =>
     draft
       ? unwrap(api.PUT("/api/letters/{letter_id}", { params: { path: { letter_id: draft.id } }, body: body(send) })).then((saved) =>
@@ -227,6 +228,7 @@ export function WriteLetter({
       <LetterAwards
         troupe={troupe}
         characterName={characterName}
+        to={fields.to}
         value={awards}
         onChange={(change) => {
           setTouched(true);
