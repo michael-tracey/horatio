@@ -1037,6 +1037,9 @@ def send(db: Session, actor: User, letter: Letter) -> None:
     letter.subject, letter.body = checked_text(letter.subject, letter.body, sending=True)
     apply_touches(db, troupe, sender, letter, touches_of(letter))
     apply_hiding(db, troupe, sender, letter, hiding_of(letter), sending=True)
+    if forged(letter) and letter.forged_as_id is None:
+        # Never sent as its writer's own once the character it was forged as is gone.
+        raise conflict(f"{letter.forged_as_name}, whom it is forged as, is gone.")
     apply_forging(
         db, troupe, sender, letter, forging_of(letter), as_staff=how.on_behalf, sending=True
     )

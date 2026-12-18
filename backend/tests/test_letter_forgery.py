@@ -5,6 +5,7 @@ character never sees it, nor hears of it; staff always see the truth, and approv
 every one first. A recipient has a letter examined as a downtime action, and what
 staff find shows on the letter for that character alone."""
 
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio.config import get_settings
+from horatio.models import Letter
 from tests.test_api_downtimes import my_downtime, question_id, save
 from tests.test_api_feeding import submit
 from tests.test_discord_dms import link, turn_on, waiting
@@ -106,6 +108,14 @@ def test_a_forgery_is_checked_as_it_is_written(forged: Forged) -> None:
     draft = forged.forged(how="", send=False)
     assert (draft["forged_as"], draft["state"]) == ("Cora Lind", "draft")
     assert forged.awards() == ["forge"]
+
+    # Cora gone before it's sent, it never goes as Agnes's own.
+    later = forged.forged(send=False)
+    forged.session.get_one(Letter, uuid.UUID(later["id"])).forged_as_id = None
+    forged.session.flush()
+    gone = forged.act(later, "send", forged.troupe.player)
+    assert gone.status_code == 409
+    assert "Cora Lind, whom it is forged as, is gone" in gone.json()["detail"]
 
 
 # --- staff approve every one -------------------------------------------------------------------
