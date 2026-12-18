@@ -186,6 +186,7 @@ function QueueRow({ letter: l, canDecide, delivery }: { letter: StaffLetterOut; 
       </div>
       {l.note && <p className="text-xs text-mist">Said to its sender: {l.note}</p>}
       <HiddenLines letter={l} />
+      {l.secret_writing && <p className="text-xs text-mist">With secret writing: say who reads it from the letter's page.</p>}
       {changing && <ChangeHidden letter={l} onDone={() => setChanging(false)} />}
       {noting && (
         <form

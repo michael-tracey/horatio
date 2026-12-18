@@ -1,14 +1,14 @@
 """Letters between characters (#1473, horatio.letters): a character's letters and
 writing one, from its page and the Play View; a letter's own page; and the staff's
 side under Game night › Letters: those waiting for approval, waiting to go out and
-delivered, holding, stopping, delivering and extra letters, and hidden letters (#1494).
-And the troupe's settings
+delivered, holding, stopping, delivering and extra letters, hidden letters (#1494), and
+who reads a letter's secret writing (#1496). And the troupe's settings
 Between characters (horatio.between_characters): conversations, letters and the
 players stopped from both."""
 
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
@@ -29,7 +29,7 @@ from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.letter_awards import AwardKind
-from horatio.models import Character, Letter, LetterRecipient, Troupe, User
+from horatio.models import Character, Letter, LetterRecipient, LetterSecretReader, Troupe, User
 from horatio.permissions import playable_character
 
 router = APIRouter(tags=["letters"])
@@ -39,6 +39,7 @@ State = Literal[
 ]
 Signature = Literal["character", "alias", "unsigned"]
 Trigger = Literal["date", "staff"]
+SecretHow = Literal["key", "found", "broke"]
 
 
 class LetterSettingsOut(letters.LetterSettings):
@@ -97,6 +98,20 @@ class LetterSummaryOut(BaseModel):
     hidden: Trigger | None
     hidden_until: datetime | None
     hidden_how: str | None
+    # #1496. It has secret writing the viewer reads: its sender's side, staff, and those
+    # staff said read it. False for everyone else, who never learn it is there.
+    secret_writing: bool
+
+
+class LetterSecretReaderOut(BaseModel):
+    """One of a letter's recipients and its secret writing, for staff (#1496)."""
+
+    character_id: uuid.UUID
+    name: str
+    # Its writer gave it the key.
+    named: bool
+    # Staff said it reads it, and how: holding the key, or found or broke it.
+    how: SecretHow | None
 
 
 class LetterReplyToOut(BaseModel):
@@ -138,6 +153,14 @@ class LetterOut(LetterSummaryOut):
     # A hidden letter not yet delivered (#1494): change when it goes, or end it.
     can_change_hidden: bool
     can_end: bool
+    # #1496. Its secret writing, for those who read it (else None); how it is hidden,
+    # and the recipients its writer gave the key to, for its sender's side and staff;
+    # and for staff, each recipient and whether it reads it.
+    secret: str | None
+    secret_method: str | None
+    secret_keys: list[uuid.UUID]
+    secret_readers: list[LetterSecretReaderOut]
+    can_let_read: bool
 
 
 class LetterTroupeOut(BaseModel):
@@ -164,7 +187,8 @@ class LetterTroupeOut(BaseModel):
     seals: bool
     couriers: list[str] | None
     # #1494: the letter awards the character holds now, good until the troupe's next
-    # cycle opens, for those who write as it: "hide", to hide a letter away.
+    # cycle opens, for those who write as it: "hide", to hide a letter away; "secret",
+    # secret writing (#1496).
     awards: list[AwardKind]
 
 
@@ -201,6 +225,18 @@ class LetterIn(BaseModel):
     hidden: Trigger | None = None
     hidden_until: datetime | None = None
     hidden_how: str = Field(default="", max_length=letters.HOW_LIMIT + 100)
+    # #1496, with the award: secret writing (None: none), how it is hidden, and the
+    # recipients given the key.
+    secret: str | None = Field(default=None, max_length=letters.SECRET_LIMIT + 1000)
+    secret_method: str = Field(default="", max_length=letters.METHOD_LIMIT + 100)
+    secret_keys: list[uuid.UUID] = Field(default=[], max_length=50)
+
+    def secret_writing(self) -> letters.Secret | None:
+        if self.secret is None:
+            return None
+        return letters.Secret(
+            text=self.secret, method=self.secret_method, keys=tuple(self.secret_keys)
+        )
 
     def hiding(self) -> letters.Hiding | None:
         if self.hidden is None:
@@ -252,6 +288,13 @@ class LetterHiddenIn(BaseModel):
 
     trigger: Trigger
     until: datetime | None = None
+
+
+class LetterSecretReadIn(BaseModel):
+    """How a recipient reads a letter's secret writing: holding the key its writer
+    gave, or having found or broken it."""
+
+    how: SecretHow
 
 
 class LetterGrantIn(BaseModel):
@@ -414,6 +457,7 @@ def summary_fields(db: Session, user: User, letter: Letter, staff: bool) -> dict
         "hidden": letter.hidden_trigger if sender_side or staff else None,
         "hidden_until": letter.hidden_until if sender_side or staff else None,
         "hidden_how": letter.hidden_how if sender_side or staff else None,
+        "secret_writing": letters.reads_secret(db, user, letter),
     }
 
 
@@ -439,6 +483,8 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
     )
     answering = [c for c in theirs if c.status == "active"]
     unsent = letter.state in letters.UNSENT
+    told = sender_side or staff
+    readers = letters.secret_readers(db, letter) if letter.secret is not None and told else []
     return LetterOut.model_validate(
         {
             **summary_fields(db, user, letter, staff),
@@ -477,8 +523,36 @@ def letter_out(db: Session, user: User, letter: Letter) -> LetterOut:
             "can_waylay": staff and letter.state == letters.QUEUED and bool(letter.courier_name),
             "can_change_hidden": staff and unsent and letter.hidden_trigger is not None,
             "can_end": staff and unsent and letter.hidden_trigger is not None,
+            "secret": letter.secret if letters.reads_secret(db, user, letter) else None,
+            "secret_method": letter.secret_method if told else None,
+            "secret_keys": [r.character_id for r in readers if r.named],
+            "secret_readers": secret_readers_out(db, letter, readers) if staff else [],
+            "can_let_read": staff
+            and letter.secret is not None
+            and letter.state in (*letters.UNSENT, letters.DELIVERED),
         }
     )
+
+
+def secret_readers_out(
+    db: Session, letter: Letter, readers: list[LetterSecretReader]
+) -> list[LetterSecretReaderOut]:
+    """Each of its recipients and its secret writing, for staff (#1496)."""
+    by_id = {r.character_id: r for r in readers}
+    found: list[LetterSecretReaderOut] = []
+    for row in letters.recipients(db, letter):
+        if row.character_id is None or any(f.character_id == row.character_id for f in found):
+            continue
+        reader = by_id.get(row.character_id)
+        found.append(
+            LetterSecretReaderOut(
+                character_id=row.character_id,
+                name=row.character_name,
+                named=bool(reader and reader.named),
+                how=cast(SecretHow, reader.how) if reader and reader.allowed_at else None,
+            )
+        )
+    return found
 
 
 def seen_letter(db: Session, user: User, letter_id: uuid.UUID, *, lock: bool = False) -> Letter:
@@ -627,6 +701,7 @@ def write_letter(
         send_now=body.send,
         touches=body.touches(),
         hiding=body.hiding(),
+        secret=body.secret_writing(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -659,6 +734,7 @@ def edit_letter(
         body.body,
         body.touches(),
         body.hiding(),
+        body.secret_writing(),
     )
     db.commit()
     return letter_out(db, user, letter)
@@ -810,6 +886,33 @@ def end_hidden_letter(
     delivered, with a note its sender reads (#1494)."""
     letter = staff_letter(db, user, letter_id)
     letters.end_hidden(db, user, letter, body.note)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
+@router.put("/letters/{letter_id}/secret-readers/{character_id}")
+def let_read_secret(
+    letter_id: uuid.UUID,
+    character_id: uuid.UUID,
+    body: LetterSecretReadIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> LetterOut:
+    """Say one of its recipients reads its secret writing (#1496): a key holder its
+    writer named, or one who found or broke it."""
+    letter = staff_letter(db, user, letter_id)
+    letters.let_read_secret(db, user, letter, character_id, body.how)
+    db.commit()
+    return letter_out(db, user, letter)
+
+
+@router.delete("/letters/{letter_id}/secret-readers/{character_id}")
+def stop_reading_secret(
+    letter_id: uuid.UUID, character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> LetterOut:
+    """Take back one recipient's reading of its secret writing (#1496)."""
+    letter = staff_letter(db, user, letter_id)
+    letters.stop_reading_secret(db, user, letter, character_id)
     db.commit()
     return letter_out(db, user, letter)
 

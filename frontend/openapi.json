@@ -4820,6 +4820,18 @@
             "title": "Recipients",
             "type": "array"
           },
+          "secret": {
+            "anyOf": [
+              {
+                "maxLength": 10000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
           "sender": {
             "maxLength": 200,
             "title": "Sender",
@@ -23638,7 +23650,10 @@
           "award": {
             "anyOf": [
               {
-                "const": "hide",
+                "enum": [
+                  "hide",
+                  "secret"
+                ],
                 "type": "string"
               },
               {
@@ -36608,7 +36623,10 @@
         "description": "A letter award staff can make from the response (#1494): \"May hide a letter\".",
         "properties": {
           "kind": {
-            "const": "hide",
+            "enum": [
+              "hide",
+              "secret"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -36865,6 +36883,34 @@
             "title": "Sealed",
             "type": "boolean"
           },
+          "secret": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
+          "secret_keys": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Secret Keys",
+            "type": "array"
+          },
+          "secret_method": {
+            "default": "",
+            "maxLength": 1100,
+            "title": "Secret Method",
+            "type": "string"
+          },
           "signature": {
             "default": "character",
             "enum": [
@@ -36995,6 +37041,34 @@
             "title": "Sealed",
             "type": "boolean"
           },
+          "secret": {
+            "anyOf": [
+              {
+                "maxLength": 6000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
+          "secret_keys": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Secret Keys",
+            "type": "array"
+          },
+          "secret_method": {
+            "default": "",
+            "maxLength": 1100,
+            "title": "Secret Method",
+            "type": "string"
+          },
           "send": {
             "default": false,
             "title": "Send",
@@ -37089,6 +37163,10 @@
           },
           "can_hold": {
             "title": "Can Hold",
+            "type": "boolean"
+          },
+          "can_let_read": {
+            "title": "Can Let Read",
             "type": "boolean"
           },
           "can_release": {
@@ -37268,6 +37346,47 @@
             "title": "Sealed",
             "type": "boolean"
           },
+          "secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret"
+          },
+          "secret_keys": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Secret Keys",
+            "type": "array"
+          },
+          "secret_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Method"
+          },
+          "secret_readers": {
+            "items": {
+              "$ref": "#/components/schemas/LetterSecretReaderOut"
+            },
+            "title": "Secret Readers",
+            "type": "array"
+          },
+          "secret_writing": {
+            "title": "Secret Writing",
+            "type": "boolean"
+          },
           "sender_id": {
             "anyOf": [
               {
@@ -37412,6 +37531,7 @@
           "hidden",
           "hidden_until",
           "hidden_how",
+          "secret_writing",
           "body",
           "seal",
           "seal_broken",
@@ -37430,7 +37550,12 @@
           "can_break_seal",
           "can_waylay",
           "can_change_hidden",
-          "can_end"
+          "can_end",
+          "secret",
+          "secret_method",
+          "secret_keys",
+          "secret_readers",
+          "can_let_read"
         ],
         "title": "LetterOut",
         "type": "object"
@@ -37539,6 +37664,67 @@
         "title": "LetterSealIn",
         "type": "object"
       },
+      "LetterSecretReadIn": {
+        "description": "How a recipient reads a letter's secret writing: holding the key its writer\ngave, or having found or broken it.",
+        "properties": {
+          "how": {
+            "enum": [
+              "key",
+              "found",
+              "broke"
+            ],
+            "title": "How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "how"
+        ],
+        "title": "LetterSecretReadIn",
+        "type": "object"
+      },
+      "LetterSecretReaderOut": {
+        "description": "One of a letter's recipients and its secret writing, for staff (#1496).",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "key",
+                  "found",
+                  "broke"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "named": {
+            "title": "Named",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "named",
+          "how"
+        ],
+        "title": "LetterSecretReaderOut",
+        "type": "object"
+      },
       "LetterSettings": {
         "additionalProperties": false,
         "description": "How a troupe's characters write letters, as Settings \u203a Between characters sets\nit. Kept in `Troupe.letters`, only where it differs from these defaults. #1474's\ntouches are each off by default: written in a language, signed as an alias or\nunsigned, sealed, and sent by a courier. So is letting characters burn the letters\nthey receive (#1498).",
@@ -37630,6 +37816,11 @@
           "seals": {
             "default": false,
             "title": "Seals",
+            "type": "boolean"
+          },
+          "secret_writing": {
+            "default": false,
+            "title": "Secret Writing",
             "type": "boolean"
           }
         },
@@ -37726,6 +37917,11 @@
           "seals": {
             "default": false,
             "title": "Seals",
+            "type": "boolean"
+          },
+          "secret_writing": {
+            "default": false,
+            "title": "Secret Writing",
             "type": "boolean"
           }
         },
@@ -37850,6 +38046,10 @@
           },
           "sealed": {
             "title": "Sealed",
+            "type": "boolean"
+          },
+          "secret_writing": {
+            "title": "Secret Writing",
             "type": "boolean"
           },
           "sender_id": {
@@ -37984,7 +38184,8 @@
           "waylaid",
           "hidden",
           "hidden_until",
-          "hidden_how"
+          "hidden_how",
+          "secret_writing"
         ],
         "title": "LetterSummaryOut",
         "type": "object"
@@ -38022,7 +38223,10 @@
           },
           "awards": {
             "items": {
-              "const": "hide",
+              "enum": [
+                "hide",
+                "secret"
+              ],
               "type": "string"
             },
             "title": "Awards",
@@ -64634,6 +64838,10 @@
             "title": "Sealed",
             "type": "boolean"
           },
+          "secret_writing": {
+            "title": "Secret Writing",
+            "type": "boolean"
+          },
           "sender_id": {
             "anyOf": [
               {
@@ -64767,6 +64975,7 @@
           "hidden",
           "hidden_until",
           "hidden_how",
+          "secret_writing",
           "goes_out",
           "goes_out_at",
           "queued_at"
@@ -100743,6 +100952,122 @@
           }
         },
         "summary": "Release Letter",
+        "tags": [
+          "letters"
+        ]
+      }
+    },
+    "/api/letters/{letter_id}/secret-readers/{character_id}": {
+      "delete": {
+        "description": "Take back one recipient's reading of its secret writing (#1496).",
+        "operationId": "stop_reading_secret_api_letters__letter_id__secret_readers__character_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Reading Secret",
+        "tags": [
+          "letters"
+        ]
+      },
+      "put": {
+        "description": "Say one of its recipients reads its secret writing (#1496): a key holder its\nwriter named, or one who found or broke it.",
+        "operationId": "let_read_secret_api_letters__letter_id__secret_readers__character_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letter_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Letter Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetterSecretReadIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LetterOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Let Read Secret",
         "tags": [
           "letters"
         ]

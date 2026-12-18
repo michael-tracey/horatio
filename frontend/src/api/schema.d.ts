@@ -8043,6 +8043,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/letters/{letter_id}/secret-readers/{character_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let Read Secret
+         * @description Say one of its recipients reads its secret writing (#1496): a key holder its
+         *     writer named, or one who found or broke it.
+         */
+        put: operations["let_read_secret_api_letters__letter_id__secret_readers__character_id__put"];
+        post?: never;
+        /**
+         * Stop Reading Secret
+         * @description Take back one recipient's reading of its secret writing (#1496).
+         */
+        delete: operations["stop_reading_secret_api_letters__letter_id__secret_readers__character_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/letters/{letter_id}/send": {
         parameters: {
             query?: never;
@@ -19969,6 +19994,8 @@ export interface components {
              * @default []
              */
             recipients: string[];
+            /** Secret */
+            secret?: string | null;
             /** Sender */
             sender: string;
             /** Sent */
@@ -26979,7 +27006,7 @@ export interface components {
         /** EffectIn */
         EffectIn: {
             /** Award */
-            award?: "hide" | null;
+            award?: ("hide" | "secret") | null;
             /** Character Id */
             character_id?: string | null;
             /**
@@ -32077,9 +32104,9 @@ export interface components {
         LetterAwardChoiceOut: {
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "hide";
+            kind: "hide" | "secret";
             /** Name */
             name: string;
         };
@@ -32191,6 +32218,18 @@ export interface components {
              * @default false
              */
             sealed: boolean;
+            /** Secret */
+            secret?: string | null;
+            /**
+             * Secret Keys
+             * @default []
+             */
+            secret_keys: string[];
+            /**
+             * Secret Method
+             * @default
+             */
+            secret_method: string;
             /**
              * Signature
              * @default character
@@ -32242,6 +32281,18 @@ export interface components {
              * @default false
              */
             sealed: boolean;
+            /** Secret */
+            secret?: string | null;
+            /**
+             * Secret Keys
+             * @default []
+             */
+            secret_keys: string[];
+            /**
+             * Secret Method
+             * @default
+             */
+            secret_method: string;
             /**
              * Send
              * @default false
@@ -32297,6 +32348,8 @@ export interface components {
             can_end: boolean;
             /** Can Hold */
             can_hold: boolean;
+            /** Can Let Read */
+            can_let_read: boolean;
             /** Can Release */
             can_release: boolean;
             /** Can Stop */
@@ -32342,6 +32395,16 @@ export interface components {
             seal_note: string | null;
             /** Sealed */
             sealed: boolean;
+            /** Secret */
+            secret: string | null;
+            /** Secret Keys */
+            secret_keys: string[];
+            /** Secret Method */
+            secret_method: string | null;
+            /** Secret Readers */
+            secret_readers: components["schemas"]["LetterSecretReaderOut"][];
+            /** Secret Writing */
+            secret_writing: boolean;
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
@@ -32411,6 +32474,35 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /**
+         * LetterSecretReadIn
+         * @description How a recipient reads a letter's secret writing: holding the key its writer
+         *     gave, or having found or broken it.
+         */
+        LetterSecretReadIn: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "key" | "found" | "broke";
+        };
+        /**
+         * LetterSecretReaderOut
+         * @description One of a letter's recipients and its secret writing, for staff (#1496).
+         */
+        LetterSecretReaderOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** How */
+            how: ("key" | "found" | "broke") | null;
+            /** Name */
+            name: string;
+            /** Named */
+            named: boolean;
         };
         /**
          * LetterSettings
@@ -32489,6 +32581,11 @@ export interface components {
              * @default false
              */
             seals: boolean;
+            /**
+             * Secret Writing
+             * @default false
+             */
+            secret_writing: boolean;
         };
         /** LetterSettingsOut */
         LetterSettingsOut: {
@@ -32560,6 +32657,11 @@ export interface components {
              * @default false
              */
             seals: boolean;
+            /**
+             * Secret Writing
+             * @default false
+             */
+            secret_writing: boolean;
         };
         /** LetterSummaryOut */
         LetterSummaryOut: {
@@ -32592,6 +32694,8 @@ export interface components {
             seal_description: string | null;
             /** Sealed */
             sealed: boolean;
+            /** Secret Writing */
+            secret_writing: boolean;
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
@@ -32634,7 +32738,7 @@ export interface components {
             /** As Player */
             as_player: boolean;
             /** Awards */
-            awards: "hide"[];
+            awards: ("hide" | "secret")[];
             /** Couriers */
             couriers: string[] | null;
             /**
@@ -43126,6 +43230,8 @@ export interface components {
             seal_description: string | null;
             /** Sealed */
             sealed: boolean;
+            /** Secret Writing */
+            secret_writing: boolean;
             /** Sender Id */
             sender_id: string | null;
             /** Sender Name */
@@ -63170,6 +63276,74 @@ export interface operations {
             header?: never;
             path: {
                 letter_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    let_read_secret_api_letters__letter_id__secret_readers__character_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LetterSecretReadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LetterOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_reading_secret_api_letters__letter_id__secret_readers__character_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                letter_id: string;
+                character_id: string;
             };
             cookie?: never;
         };

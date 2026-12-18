@@ -345,6 +345,9 @@ class BackupLetter(Strict):
     language: Name | None = None
     unreadable: bool = False
     signed_as: Name | None = None
+    # #1496: its secret writing, where the character reads it: one it sent, or one staff
+    # said it reads. Otherwise left out, with no sign it was there.
+    secret: Text | None = None
 
 
 class BackupSignet(Strict):
@@ -666,7 +669,8 @@ def letters_of(
     their own troupe's letters). Each as the character itself reads it (#1474): one
     received under an alias or unsigned names the alias or "Unsigned", never who sent
     it; one in a language it doesn't know has no subject or words; and a recipient
-    written to as an alias is the alias."""
+    written to as an alias is the alias. Its secret writing is there only where the
+    character reads it (#1496)."""
     from horatio import letters
     from horatio.models import Letter, LetterRecipient
 
@@ -710,6 +714,7 @@ def letters_of(
             language=lt.language,
             unreadable=not readable,
             signed_as=lt.alias if sent and lt.signature == letters.ALIAS else None,
+            secret=lt.secret if readable and letters.secret_read_by(db, lt, character) else None,
         )
 
     return [one(lt) for lt in found]

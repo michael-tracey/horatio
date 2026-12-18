@@ -26,6 +26,7 @@ const DATA: BetweenCharactersOut = {
     couriers: false,
     burning: true,
     hidden: false,
+    secret_writing: false,
   },
   players: [],
   stopped: [],
@@ -80,6 +81,7 @@ describe("the letters options under Between characters (#1493)", () => {
       "Sent by courier: No",
       "Characters may destroy letters: Yes",
       "Hidden letters: No",
+      "Secret writing: No",
     ]);
   });
 
