@@ -1162,6 +1162,10 @@ Discord allows 50 channels in a category and 500 in a server, so conversations n
 
 Conversations marked to close for other reasons (a character died or retired, the members chose to archive it, one character left) are closed the same way, history first.
 
+Anyone in a conversation (the player of one of its characters, or whoever one of its NPCs is assigned to) can **end** it when it's done, with **End the conversation** in the channel on Discord or on its page in Horatio. Ending it asks for a short summary of what happened, which is required; nobody else has to agree. It closes at once the same way, history first, and the summary is kept with its history, where its members and the troupe's staff read it; it is in the troupe's log too. Its other members are told who ended it. Staff aren't members, so they close a conversation by hand instead; one a member ended can't be kept open. The button needs Discord's buttons set up (see [Discord's buttons](custodian.md#discords-buttons-optional)); without them, Horatio's message in the channel links to the conversation's page.
+
+**Wait after a conversation ends** (in hours, none unless you change it, up to 720) paces conversations: for that long after one ends, each of its characters, not only the one whose player ended it, can't ask for another, and anyone asking for it is told it's busy, and until when. Staff asking on its behalf are told the same.
+
 A conversation held in Horatio closes the same way, going by its last message, and Horatio says so in the conversation itself. Nobody can write in it once its time to close has come. Its messages and pictures are written into a history in the same form as a Discord channel's, read the same way, and then removed from Horatio's database, so the nightly backups don't grow with old conversations.
 
 Asking for the same characters again reopens a closed conversation, in a new channel that starts with a link to its earlier history. Closed again, it has a second history.

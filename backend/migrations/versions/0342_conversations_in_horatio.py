@@ -4,7 +4,7 @@ held in Horatio until it closes, with each writer's draft; and `conversation_rea
 when each person last read one and was last told of a new message in it.
 
 Revision ID: 0342
-Revises: 0341
+Revises: 0340
 Create Date: 2026-12-19 12:00:00.000000
 """
 
@@ -16,7 +16,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0342"
-down_revision: str | None = "0341"
+down_revision: str | None = "0340"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

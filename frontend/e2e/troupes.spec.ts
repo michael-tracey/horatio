@@ -3803,7 +3803,8 @@ test("storytellers raise one character's limit of open conversations so a second
   const tamsin = await npc("Tamsin Rook");
   const rowan = await npc("Rowan Teague");
   // The troupe allows each character one open conversation; the lead asks on Ilsabet's behalf.
-  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
+  // Held on Discord (#1510), whose channel names the test reads.
+  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { place: "discord", mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
   const ask = (others: string[]) => l.request.fetch(`/api/characters/${ilsabet}/conversations`, { method: "POST", headers, data: { troupe_id: troupeId, others } });
   expect((await ask([osric])).status()).toBe(200);
   const busy = await ask([tamsin]);
@@ -4732,7 +4733,7 @@ test("staff read a closed conversation's history a part at a time, search it, pr
   await expect(l.getByRole("region", { name: "History" })).toBeVisible();
 });
 
-test("in a troupe without Discord, two players' characters hold a conversation in Horatio, staff hide a message, and once it ends both read its history (#1510)", async ({ browser }) => {
+test("in a troupe without Discord, two players' characters hold a conversation in Horatio, staff hide a message, and once one ends it with a summary both read its history (#1510)", async ({ browser }) => {
   test.slow();
   const custodian = await person(browser, "hparl-custodian");
   makeCustodian(custodian.email);
@@ -4820,22 +4821,100 @@ test("in a troupe without Discord, two players' characters hold a conversation i
   await m.reload();
   await expect(m.getByRole("list", { name: "Messages so far" }).getByText("The troupe's staff hid this message.")).toBeVisible();
 
-  // The lead ends it, and the worker's slow round keeps its history.
-  await l.getByRole("button", { name: "Close it now" }).click();
-  await expect(l.getByRole("button", { name: "Close it now" })).toHaveCount(0);
+  // Tobias's player ends it with a summary (#1507): nobody writes in it after, and the
+  // worker's slow round keeps its whole history, the summary beside it.
+  await r.reload();
+  await r.getByRole("button", { name: "End the conversation…" }).click();
+  const ending = r.getByRole("form", { name: "End the conversation" });
+  const summary = "Tobias agreed to meet Isolde by the lantern with the map.";
+  await ending.getByLabel("What happened, in a few sentences").fill(summary);
+  await ending.getByRole("button", { name: "End it" }).click();
+  await expect(r.getByRole("form", { name: "Write a message" })).toHaveCount(0);
   execFileSync("uv", ["run", "python", "-c", "from horatio import conversation_closing; conversation_closing.close_due_now()"], { cwd: "../backend", stdio: "ignore" });
 
-  // Both players read it in its history: the hidden one stays hidden from them.
+  // Both players read it in its history, with the summary: the hidden one stays hidden.
   for (const p of [m, r]) {
     await p.reload();
     await expect(p.getByText("Closed", { exact: true })).toBeVisible();
     const history = p.getByRole("region", { name: "History" });
-    await expect(history.getByText("2 messages, 1 picture")).toBeVisible();
+    await expect(history.getByText(/2 messages, 1 picture/)).toBeVisible();
+    await expect(history.getByRole("group", { name: "Summary" })).toContainText(summary);
     await expect(history.getByRole("article").first()).toContainText("Meet me by the lantern at midnight.");
     await expect(history.getByRole("img", { name: "lantern.png" })).toBeVisible();
     await expect(history.getByText("The troupe's staff hid this message.")).toBeVisible();
     await expect(history.getByText("I will bring the map of the docks.")).toHaveCount(0);
   }
+});
+
+test("a player ends a conversation from Horatio with a summary, and staff read it with its history (#1507)", async ({ browser }) => {
+  const custodian = await person(browser, "quay-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "quay-lead");
+  const player = await person(browser, "quay-player");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Lantern Quay ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+
+  // The lead has characters wait 12 hours after a conversation ends, under Settings ›
+  // Between characters, with an (i) saying what it does.
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Private conversations" });
+  await expect(settings.getByLabel("Wait after a conversation ends (hours)")).toHaveValue("0");
+  await settings.getByRole("button", { name: "About the wait after a conversation ends" }).click();
+  await expect(settings.getByText("It applies to every character in it, not only the one whose player ended it.")).toBeVisible();
+  await settings.getByLabel("Wait after a conversation ends (hours)").fill("12");
+  const saved = l.waitForResponse((r) => r.url().endsWith(`/api/troupes/${troupeId}/conversations/settings`) && r.request().method() === "PUT");
+  await settings.getByRole("button", { name: "Save" }).click();
+  expect((await saved).status()).toBe(204);
+
+  // The player's Selene, and the NPC Tobias, whom the lead asks for a conversation on
+  // behalf of. There's no Discord here: it is made as though on Discord.
+  await backstoryOptional(custodian.page, troupeId);
+  const selene = await builtVampire(player.page, "Selene Marsh", "Toreador", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  const joining = await send(player.page, "POST", `/api/characters/${selene}/home-troupe`, { troupe_id: troupeId });
+  await send(l, "POST", `/api/approvals/${joining.id}/approve`);
+  const tobias = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Tobias Crane" });
+  // Held on Discord (#1510), as the made-up history stands for a Discord channel's.
+  const held = await l.request.fetch(`/api/troupes/${troupeId}/conversations/settings`, { method: "PUT", headers, data: { place: "discord", mode: "open", most_characters: 8, most_open: 20, cooldown_hours: 12 } });
+  expect(held.status(), await held.text()).toBe(204);
+  const asked = await send(l, "POST", `/api/characters/${selene}/conversations`, { troupe_id: troupeId, others: [tobias.id] });
+  const conversationId = asked.conversation.id;
+  execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", "made", conversationId], { cwd: "../backend", stdio: "ignore" });
+
+  // The player ends it from its page, with a summary, after a confirm.
+  const p = player.page;
+  await p.goto(`/conversations/${conversationId}`);
+  await p.getByRole("button", { name: "End the conversation…" }).click();
+  const form = p.getByRole("form", { name: "End the conversation" });
+  await expect(form.getByRole("button", { name: "End it" })).toBeDisabled();
+  const summary = "Selene sold Tobias the ledger. He owes her a boon, and knows it.";
+  await form.getByLabel("What happened, in a few sentences").fill(summary);
+  await form.getByRole("button", { name: "End it" }).click();
+  await expect(p.getByText(/ended it: Horatio keeps its history and their summary, then closes it\./)).toBeVisible();
+  await expect(p.getByRole("button", { name: "End the conversation…" })).toHaveCount(0);
+
+  // Horatio keeps its history, with the summary, and closes it.
+  execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", conversationId, "5"], { cwd: "../backend", stdio: "ignore" });
+
+  // The lead reads the summary with its history.
+  await l.goto(`/conversations/${conversationId}`);
+  await expect(l.getByText("Closed", { exact: true })).toBeVisible();
+  const history = l.getByRole("region", { name: "History" });
+  // Five made-up messages and one in a thread.
+  await expect(history.getByText("(a member ended it): 6 messages, 1 thread, 1 picture.")).toBeVisible();
+  const kept = history.getByRole("group", { name: "Summary" });
+  await expect(kept).toContainText("quay-player ended it, and summed it up:");
+  await expect(kept).toContainText(summary);
 });
 
 test("staff set a tapering game XP chart and award a game by it, with an absentee and an adjustment", async ({ browser }) => {

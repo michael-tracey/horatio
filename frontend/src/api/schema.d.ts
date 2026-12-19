@@ -6626,6 +6626,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Conversation
+         * @description End a conversation, with a summary of what happened (#1507): any member. Horatio
+         *     keeps its history and the summary, then closes it.
+         */
+        post: operations["end_conversation_api_conversations__conversation_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/fix": {
         parameters: {
             query?: never;
@@ -13322,8 +13343,8 @@ export interface paths {
         /**
          * Change Conversation Settings
          * @description Whether players can ask for conversations (off, open, or with approval), the
-         *     limits, the days without a message before one closes, and where they are held
-         *     (#1510): the troupe's storytellers.
+         *     limits, the days without a message before one closes, the hours a character waits
+         *     after one ends, and where they are held (#1510): the troupe's storytellers.
          */
         put: operations["change_conversation_settings_api_troupes__troupe_id__conversations_settings_put"];
         post?: never;
@@ -20663,6 +20684,11 @@ export interface components {
             /** Closing Waits */
             closing_waits: string | null;
             /**
+             * Cooldown Hours
+             * @default 0
+             */
+            cooldown_hours: number;
+            /**
              * Idle Days
              * @default 30
              */
@@ -25272,6 +25298,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ConversationEnd */
+        ConversationEnd: {
+            /** Summary */
+            summary: string;
+        };
         /** ConversationFix */
         ConversationFix: {
             /**
@@ -25372,6 +25403,11 @@ export interface components {
             can_add: boolean;
             /** Can Decide */
             can_decide: boolean;
+            /**
+             * Can End
+             * @default false
+             */
+            can_end: boolean;
             /** Can Fix */
             can_fix: boolean;
             /** Can Rename */
@@ -25384,6 +25420,8 @@ export interface components {
             closing_at: string | null;
             /** Closing Reason */
             closing_reason: string | null;
+            /** Ended By */
+            ended_by?: string | null;
             /**
              * Id
              * Format: uuid
@@ -25497,6 +25535,11 @@ export interface components {
         /** ConversationSettingsIn */
         ConversationSettingsIn: {
             /**
+             * Cooldown Hours
+             * @default 0
+             */
+            cooldown_hours: number;
+            /**
              * Idle Days
              * @default 30
              */
@@ -25515,6 +25558,11 @@ export interface components {
         };
         /** ConversationSettingsOut */
         ConversationSettingsOut: {
+            /**
+             * Cooldown Hours
+             * @default 0
+             */
+            cooldown_hours: number;
             /**
              * Idle Days
              * @default 30
@@ -30637,6 +30685,8 @@ export interface components {
              * Format: date-time
              */
             closed_at: string;
+            /** Ended By */
+            ended_by?: string | null;
             /** First At */
             first_at: string | null;
             /**
@@ -30654,6 +30704,8 @@ export interface components {
             pictures: number;
             /** Reason */
             reason: string | null;
+            /** Summary */
+            summary?: string | null;
             /** Threads */
             threads: number;
         };
@@ -61309,6 +61361,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_conversation_api_conversations__conversation_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
                 };
             };
             /** @description Validation Error */

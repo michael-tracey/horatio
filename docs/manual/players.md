@@ -619,6 +619,8 @@ Your character's **Conversations** tab lists the ones it is in, each with where 
 
 A conversation nobody has written in for a month (or however long the troupe sets) closes: Horatio says so in the channel a week before, and tells you through your notifications. Any message keeps it open. Horatio keeps the history of a conversation before it deletes the channel: its page then has its **History**, every message and thread, a part at a time, to read, search, print or save as a PDF, or download as Markdown. You can read it as long as one of your characters was ever in it, even one that left; so can the troupe's staff, and nobody else. Asking for the same characters again reopens it, with a link to its earlier history.
 
+When a conversation is done, anyone in it can **end** it: in the channel on Discord with **End the conversation**, or on its page in Horatio. Ending it asks for a short summary of what happened, a few sentences; nobody else has to agree. Horatio keeps its history with your summary, closes it, and tells the others in it that you ended it. Your characters are then free for another conversation, though your troupe may have each character in it wait some hours first: until then it can't ask for another, and anyone asking for it is told it's busy, and until when.
+
 When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
 
 #### Conversations in Horatio

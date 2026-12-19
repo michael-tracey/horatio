@@ -9,7 +9,9 @@ when the address is saved. Without the key set, every request is refused, and
 Horatio posts its questions with no buttons: they are answered on Horatio's pages.
 
 It answers Discord's PING, and a button press within Discord's 3 seconds, by editing
-the message (`UPDATE_MESSAGE`) or with a reply only the presser sees. It reads and
+the message (`UPDATE_MESSAGE`) or with a reply only the presser sees. End the
+conversation (#1507) opens a form for its summary instead, and the form sent edits the
+message. It reads and
 writes Horatio's own database only: anything that calls Discord waits for the
 delivery worker. Someone pressing is found by their Discord account
 (`users.discord_user_id`); one Horatio can't match is told to link their account.
@@ -29,7 +31,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Depends, HTTPException, Request, status
 
-from horatio import conversation_departures
+from horatio import conversation_departures, conversation_ending
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import DbSession
 from horatio.auth.two_step import allowed_first
@@ -39,8 +41,8 @@ router = APIRouter(tags=["connectors"])
 
 PATH = "/api/discord/interactions"
 # Discord's interaction types, and the answers to them.
-PING, COMPONENT = 1, 3
-PONG, REPLY, UPDATE = 1, 4, 7
+PING, COMPONENT, FORM_SENT = 1, 3, 5
+PONG, REPLY, UPDATE, FORM = 1, 4, 7, 9
 # A reply only the presser sees.
 EPHEMERAL = 1 << 6
 # How many requests one source may send in a window before it is held back.
@@ -105,7 +107,7 @@ def reply(text: str) -> dict[str, Any]:
 def discord_interactions(
     request: Request, db: DbSession, body: Annotated[bytes, Depends(raw_body)]
 ) -> dict[str, Any]:
-    """Discord's PING, and a press of one of Horatio's buttons."""
+    """Discord's PING, a press of one of Horatio's buttons, and a form of its sent."""
     if held_back(request.client.host if request.client else None):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many requests.")
     if not verified(
@@ -123,11 +125,30 @@ def discord_interactions(
     kind = payload.get("type")
     if kind == PING:
         return {"type": PONG}
+    if kind not in (COMPONENT, FORM_SENT):
+        return reply("Horatio has nothing to do with that.")
+    data = payload.get("data") or {}
+    custom_id = str(data.get("custom_id") or "")
+    presser = ((payload.get("member") or {}).get("user") or payload.get("user") or {}).get("id")
+    by = str(presser) if presser else None
+    if conversation_ending.is_end(custom_id):
+        # End the conversation (#1507): a press opens a form for the summary, and the
+        # form sent ends it.
+        if kind == COMPONENT:
+            answer = conversation_ending.press(db, custom_id, by)
+            db.rollback()
+            if answer.refusal is not None:
+                return reply(answer.refusal)
+            return {"type": FORM, "data": dict(answer.data)}
+        answer = conversation_ending.submit(db, custom_id, by, conversation_ending.summary_of(data))
+        if answer.refusal is not None:
+            db.rollback()
+            return reply(answer.refusal)
+        db.commit()
+        return {"type": UPDATE, "data": dict(answer.data)}
     if kind != COMPONENT:
         return reply("Horatio has nothing to do with that.")
-    custom_id = str((payload.get("data") or {}).get("custom_id") or "")
-    presser = ((payload.get("member") or {}).get("user") or payload.get("user") or {}).get("id")
-    pressed = conversation_departures.press(db, custom_id, str(presser) if presser else None)
+    pressed = conversation_departures.press(db, custom_id, by)
     if pressed.refusal is not None:
         db.rollback()
         return reply(pressed.refusal)

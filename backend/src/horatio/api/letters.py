@@ -439,8 +439,8 @@ class StaffLettersOut(BaseModel):
 
 
 class BetweenConversationsOut(ConversationSettingsOut):
-    # Why conversations can't be had for want of Discord, or None; held in Horatio
-    # (#1510), always None.
+    # Why conversations can't be had on Discord, or None; the page says it only while
+    # they are held there (#1510).
     needs: str | None
     # Why no conversation can close here, its history kept, or None.
     closing_waits: str | None
@@ -1331,9 +1331,7 @@ def between_characters_settings(
         can_decide=letters.deciding(db, user, troupe),
         conversations=BetweenConversationsOut(
             **settings_out(db, troupe, rules).model_dump(),
-            needs=conversations.no_server(db, troupe)
-            if conversations.place_of(db, troupe) == conversations.DISCORD
-            else None,
+            needs=conversations.no_server(db, troupe),
             closing_waits=NOT_SET_UP if storage() is None else None,
         ),
         letters=LetterSettingsOut.model_validate(letters.settings_of(troupe).model_dump()),

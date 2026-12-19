@@ -324,8 +324,8 @@ GROUPS = (
                 "Private conversations",
                 "A private conversation between your character and others being ready,"
                 " approved or refused, your character being taken out of one, one closing"
-                " because its characters have another, or one closing because nobody has"
-                " written in it for a while.",
+                " because its characters have another, one closing because nobody has"
+                " written in it for a while, or someone in one ending it.",
                 (
                     "conversation.ready",
                     "conversation.approved",
@@ -333,6 +333,7 @@ GROUPS = (
                     "conversation.taken_out",
                     "conversation.merged",
                     "conversation.idle",
+                    "conversation.ended",
                 ),
             ),
             Topic(

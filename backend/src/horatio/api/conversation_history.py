@@ -48,6 +48,9 @@ class HistoryOut(BaseModel):
     threads: int
     pictures: int
     parts: int
+    # Ended by a member (#1507): their summary of what happened, and who.
+    summary: str | None = None
+    ended_by: str | None = None
 
 
 class ConversationHistoryOut(BaseModel):
@@ -191,7 +194,8 @@ def unreadable(error: Exception) -> HTTPException:
     )
 
 
-def history_out(closing: ConversationClosing) -> HistoryOut:
+def history_out(db: Session, closing: ConversationClosing) -> HistoryOut:
+    ender = db.get(User, closing.ended_by_id) if closing.ended_by_id else None
     return HistoryOut(
         id=closing.id,
         channel_name=closing.channel_name,
@@ -203,6 +207,8 @@ def history_out(closing: ConversationClosing) -> HistoryOut:
         threads=closing.threads,
         pictures=closing.pictures,
         parts=closing.parts,
+        summary=closing.summary,
+        ended_by=(ender.display_name if ender else "A member") if closing.summary else None,
     )
 
 
@@ -264,9 +270,12 @@ def conversation_history(
     troupe = db.get_one(Troupe, conversation.troupe_id)
     staff = conversations.running(db, user, troupe)
     return ConversationHistoryOut(
-        histories=[history_out(c) for c in conversation_reading.closings_of(db, conversation.id)],
+        histories=[
+            history_out(db, c) for c in conversation_reading.closings_of(db, conversation.id)
+        ],
         can_close=staff
         and conversation.state != conversations.CLOSED
+        and not conversations.ended(conversation)
         and (
             conversation.closing_at is None
             or conversation.closing_reason != conversation_closing.BY_HAND
@@ -274,6 +283,7 @@ def conversation_history(
         can_keep_open=staff
         and conversation.state == conversations.MADE
         and conversation.closing_at is not None
+        and not conversations.ended(conversation)
         and conversation.members_key is not None,
         can_reopen=staff
         and conversation.state == conversations.CLOSED

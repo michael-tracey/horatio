@@ -172,11 +172,7 @@ def close_now(here: Here, conversation_id: str) -> None:
 
 def test_a_troupe_without_discord_holds_them_in_horatio(here: Here) -> None:
     settings = here.between()
-    assert (settings["place"], settings["needs"], settings["open_elsewhere"]) == (
-        "horatio",
-        None,
-        0,
-    )
+    assert (settings["place"], settings["open_elsewhere"]) == ("horatio", 0)
     # The character's page offers them, held in Horatio.
     found = here.troupe.player.client.get(f"/characters/{here.agnes}/conversations").json()
     [there] = found["troupes"]
@@ -331,8 +327,18 @@ def test_a_conversation_in_horatio_from_asking_to_its_history(here: Here, kept: 
         )
     ]
 
-    # Staff close it: nobody can write, and its history is kept, then its messages go.
-    close_now(here, cid)
+    # Staff don't end it as staff; Bram ends it as Marcus, with a summary (#1507). Nobody
+    # can write once it's ended; the worker keeps its whole history, then its messages go.
+    summary = "Marcus agreed to meet Agnès at the river."
+    assert staff.client.post(f"/conversations/{cid}/end", json={"summary": "x"}).status_code == 403
+    ended = bram.client.post(f"/conversations/{cid}/end", json={"summary": summary})
+    assert ended.status_code == 200, ended.text
+    assert here.send(player, cid, "Wait!").status_code == 409
+    assert here.messages(player, cid)["why_not"] is not None
+    assert (
+        conversation_closing.close_due(here.session, conversations.now() + timedelta(minutes=1))
+        == 1
+    )
     assert here.conversation(cid).state == "closed"
     assert here.send(player, cid, "Too late.").status_code == 409
     assert (
@@ -366,6 +372,10 @@ def test_a_conversation_in_horatio_from_asking_to_its_history(here: Here, kept: 
     folder = kept / closing.path
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["place"] == "horatio"
+    # The summary sits beside the whole history, never instead of it.
+    assert (manifest["summary"], manifest["ended_by"]) == (summary, "bram")
+    assert (closing.reason, closing.summary) == ("ended", summary)
+    assert here.conversation(cid).summary is None
     assert [c["name"] for c in manifest["characters"]] == ["Agnès Wren", "Marcus Vale"]
     stored_part = json.loads(gzip.decompress((folder / "part-0001.json.gz").read_bytes()))
     # The whole of it is kept: every message, the hidden one marked so, and its picture.

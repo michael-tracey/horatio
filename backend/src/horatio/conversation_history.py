@@ -20,8 +20,9 @@ own, after the last message before it).
 
 **Where.** Under `conversations/<troupe>/<conversation>/<closing>/`: the messages as
 gzipped JSON in parts of 1,000 (`part-0001.json.gz`…), a `manifest.json` (its
-characters by name and id, its channel's name, its dates, its counts, its threads and
-its parts), and the pictures as `pictures/<id>.webp`. Every file is checked once
+characters by name and id, its channel's name, why it closed, the summary of a member
+who ended it and who they are (#1507), its dates, its counts, its threads and its
+parts), and the pictures as `pictures/<id>.webp`. Every file is checked once
 written; the manifest is written last.
 """
 
@@ -378,11 +379,14 @@ def write(
     reason: str | None,
     closed_at: datetime,
     place: str = "discord",
+    summary: str | None = None,
+    ended_by: str | None = None,
 ) -> Saved:
     """Write a gathered history: its pictures, its parts, then its manifest, each
     checked once written. A conversation held in Horatio (#1510,
     horatio.conversation_messages) is written the same way, with no channel on Discord
-    (`place`). Raises StorageError."""
+    (`place`). One a member ended (#1507) keeps their summary, and who they are, in its
+    manifest. Raises StorageError."""
     path = closing_folder(troupe_id, conversation_id, closing_id)
     size = 0
     for picture in sorted((gathered.folder / "pictures").glob("*.webp")):
@@ -401,6 +405,8 @@ def write(
         "channel": {"id": channel_id, "name": title, "guild_id": guild_id},
         "characters": [{"id": str(c) if c else None, "name": n} for c, n in characters],
         "reason": reason,
+        "summary": summary,
+        "ended_by": ended_by,
         "first_at": first_at.isoformat() if first_at else None,
         "last_at": last_at.isoformat() if last_at else None,
         "closed_at": closed_at.isoformat(),

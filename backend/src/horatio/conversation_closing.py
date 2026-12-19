@@ -28,6 +28,10 @@ saying so.
 **By hand.** The troupe's running staff can close a conversation (`BY_HAND`), lift a
 mark to close, or reopen a closed one; reopened, its new channel starts with a link to
 its earlier history.
+
+**Ended** (#1507, horatio.conversation_ending). One a member ended closes the same way,
+at once, and its history keeps their summary. Staff can't keep it open or close it by
+hand: it is closing already.
 """
 
 import uuid
@@ -39,7 +43,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, conversation_history, conversations, discord_servers
+from horatio import (
+    audit,
+    conversation_ending,
+    conversation_history,
+    conversations,
+    discord_servers,
+)
 from horatio.connectors import SendError, discord
 from horatio.conversation_storage import NOT_SET_UP, StorageError, storage
 from horatio.models import (
@@ -345,6 +355,9 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
         for m in conversations.members(db, conversation, left=True)
     ]
     authors = conversation_history.authors_of(db, conversation, settings)
+    # Ended by a member (#1507): their summary, and who they are, go with the history.
+    summary = conversation.summary if reason == conversations.ENDED else None
+    ended_by = conversation_ending.ended_by(db, conversation)
     warning = warned_at(db, conversation) if reason == IDLE else 0
     closing_id = uuid.uuid4()
     path = conversation_history.closing_folder(troupe_id, conversation_id, closing_id)
@@ -375,6 +388,8 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
             characters=characters,
             reason=reason,
             closed_at=conversations.now(),
+            summary=summary,
+            ended_by=ended_by,
         )
     except SendError as error:
         conversation_history.remove_quietly(store, path)
@@ -424,24 +439,24 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
         db.commit()
         conversation_history.remove_quietly(store, saved.path)
         return False
-    db.add(
-        ConversationClosing(
-            id=saved.closing_id,
-            conversation_id=conversation.id,
-            troupe_id=troupe_id,
-            channel_name=title,
-            reason=reason,
-            path=saved.path,
-            first_at=saved.first_at,
-            last_at=saved.last_at,
-            closed_at=conversations.now(),
-            messages=saved.messages,
-            threads=saved.threads,
-            pictures=saved.pictures,
-            parts=saved.parts,
-            size=saved.size,
-        )
+    closing = ConversationClosing(
+        id=saved.closing_id,
+        conversation_id=conversation.id,
+        troupe_id=troupe_id,
+        channel_name=title,
+        reason=reason,
+        path=saved.path,
+        first_at=saved.first_at,
+        last_at=saved.last_at,
+        closed_at=conversations.now(),
+        messages=saved.messages,
+        threads=saved.threads,
+        pictures=saved.pictures,
+        parts=saved.parts,
+        size=saved.size,
     )
+    conversation_ending.kept_with(conversation, closing)
+    db.add(closing)
     try:
         discord.delete_channel(channel)
     except SendError as error:
@@ -498,6 +513,8 @@ def close_by_hand(db: Session, actor: User, conversation: Conversation) -> None:
         raise conversations.forbidden("Only the troupe's staff close conversations by hand.")
     if conversation.state == conversations.CLOSED:
         raise conversations.conflict("It's closed already.")
+    if conversations.ended(conversation):
+        raise conversations.conflict("A member ended it: it closes as soon as its history is kept.")
     conversations.mark_closing(db, conversation, BY_HAND, conversations.now(), by=actor)
     conversation.closing_try_at = None
 
@@ -509,6 +526,8 @@ def keep_by_hand(db: Session, actor: User, conversation: Conversation) -> None:
         raise conversations.forbidden("Only the troupe's staff keep conversations open.")
     if conversation.state != conversations.MADE or conversation.closing_at is None:
         raise conversations.conflict("It isn't marked to close.")
+    if conversations.ended(conversation):
+        raise conversations.conflict("A member ended it, so it closes.")
     if conversation.members_key is None:
         raise conversations.conflict(
             "It has one character left, or its characters have another conversation, so it closes."

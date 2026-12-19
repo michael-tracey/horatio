@@ -67,6 +67,11 @@ its history first (horatio.conversation_history) and then deleting its channel
 troupe's idle days is marked to close in a week. Asking for it again reopens it
 (`reopen`), in a new channel that starts with a link to its history.
 
+**Ending** (#1507, horatio.conversation_ending). Any member ends one, with a summary,
+and it closes as above. The troupe can have its characters wait a while after one
+ends (`cooling`): until then they can't ask, and count as busy to anyone asking for
+them.
+
 Who can ask and the limits live on the troupe (`Troupe.conversation_rules`), and a
 character's own limits on its membership of the troupe
 (`TroupeMembership.conversation_limits`), so they hold without Discord; what Horatio
@@ -81,6 +86,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -93,6 +99,7 @@ from horatio import (
     discord_channels,
     discord_servers,
     npc_archive,
+    preferences,
     quick_npcs,
 )
 from horatio.connectors import SendError, discord
@@ -124,6 +131,8 @@ LIVE = (WAITING, QUEUED, MADE)
 # Why one is marked to close: idle and by hand are #1466's (horatio.conversation_closing).
 DEPARTED, ARCHIVED, ALONE, DUPLICATE = "departed", "archived", "alone", "duplicate"
 IDLE, BY_HAND = "idle", "by_hand"
+# Ended by a member (#1507, horatio.conversation_ending).
+ENDED = "ended"
 # Why a character left one.
 TAKEN_OUT, FINAL_DEATH, RETIRED = "taken_out", "final_death", "retired"
 # Horatio's categories for conversations: chat-1, chat-2…
@@ -150,6 +159,9 @@ IDLE_DAYS = 30
 # Where a conversation is held (#1510).
 DISCORD, HORATIO = "discord", "horatio"
 PLACES = (DISCORD, HORATIO)
+# Hours a character waits after a conversation it was in ends (#1507), by default, and
+# the most a troupe can set.
+COOLDOWN_HOURS, COOLDOWN_HOURS_MOST = 0, 720
 
 
 def now() -> datetime:
@@ -202,6 +214,8 @@ def rules_of(troupe: Troupe) -> dict[str, Any]:
         "most_open": found.get("most_open", MOST_OPEN),
         # Days without a message before a conversation closes (#1466).
         "idle_days": found.get("idle_days", IDLE_DAYS),
+        # Hours a character waits after a conversation it was in ends (#1507).
+        "cooldown_hours": found.get("cooldown_hours", COOLDOWN_HOURS),
     }
 
 
@@ -647,6 +661,59 @@ def check_set(
         raise at_most_open(troupe, full)
 
 
+def cooling(
+    db: Session, troupe: Troupe, character_ids: Sequence[uuid.UUID], at: datetime | None = None
+) -> dict[uuid.UUID, datetime]:
+    """Of these characters, those waiting after a conversation they were in ended
+    (#1507), each with when its wait is over. None with the troupe's wait at 0."""
+    hours = int(rules_of(troupe)["cooldown_hours"] or 0)
+    if not hours or not character_ids:
+        return {}
+    wait = timedelta(hours=hours)
+    rows = db.execute(
+        select(ConversationMember.character_id, func.max(Conversation.ended_at))
+        .join(Conversation, Conversation.id == ConversationMember.conversation_id)
+        .where(
+            ConversationMember.character_id.in_(character_ids),
+            ConversationMember.left_at.is_(None),
+            Conversation.ended_at > (at or now()) - wait,
+        )
+        .group_by(ConversationMember.character_id)
+    )
+    return {c: last + wait for c, last in rows if c is not None and last is not None}
+
+
+def when(user: User, at: datetime) -> str:
+    """`at` for a sentence to `user`, in their time zone."""
+    zone = preferences.read(user).time_zone or "UTC"
+    local = at.astimezone(ZoneInfo(zone))
+    return f"{local.day} {local:%b %Y, %H:%M} ({zone.replace('_', ' ')})"
+
+
+def busy_words(
+    user: User, characters: Sequence[Character], until: Mapping[uuid.UUID, datetime]
+) -> str:
+    """Why these characters are busy, waiting after a conversation ended, for `user`."""
+    if len(characters) == 1:
+        return (
+            f"{characters[0].name} is busy: in a cooldown after a conversation ended, until"
+            f" {when(user, until[characters[0].id])}."
+        )
+    each = [f"{c.name} (until {when(user, until[c.id])})" for c in characters]
+    return f"{listed(each)} are busy: in a cooldown after a conversation ended."
+
+
+def check_cooling(
+    db: Session, actor: User, troupe: Troupe, characters: Sequence[Character]
+) -> None:
+    """Refuse characters still waiting after a conversation they were in ended
+    (#1507): they can't ask, and are busy to anyone asking for them."""
+    until = cooling(db, troupe, [c.id for c in characters])
+    waiting = [c for c in characters if c.id in until]
+    if waiting:
+        raise conflict(busy_words(actor, waiting, until))
+
+
 def ask(
     db: Session,
     actor: User,
@@ -682,6 +749,7 @@ def ask(
     if found is not None and found.state in LIVE:
         return Asked(found, existing=True)
     check_set(db, troupe, parts, characters, allowed)
+    check_cooling(db, actor, troupe, characters)
     place = place_of(db, troupe)
     chosen = check_name(name, place) if len(characters) > 2 else None
     wait = parts["mode"] == APPROVAL and not as_staff
@@ -929,12 +997,14 @@ def change_settings(
     most_characters: int,
     most_open: int,
     idle_days: int = IDLE_DAYS,
+    cooldown_hours: int = COOLDOWN_HOURS,
     place: str | None = None,
 ) -> None:
     """Change who can ask, the limits, the days without a message before one closes,
-    and where conversations are held (#1510; None leaves it). Turned off, existing
-    conversations stay as they are; requests waiting for approval still wait. Moved,
-    each open conversation stays where it is until it closes."""
+    the hours a character waits after one ends, and where conversations are held
+    (#1510; None leaves it). Turned off, existing conversations stay as they are;
+    requests waiting for approval still wait. Moved, each open conversation stays where
+    it is until it closes."""
     if mode not in MODES:
         raise unprocessable("Choose off, open or needs approval.")
     if place is not None and place not in PLACES:
@@ -949,6 +1019,7 @@ def change_settings(
         "most_characters": most_characters,
         "most_open": most_open,
         "idle_days": idle_days,
+        "cooldown_hours": cooldown_hours,
     }
     changed = was != wanted
     defaults = {
@@ -956,6 +1027,7 @@ def change_settings(
         "most_characters": MOST_CHARACTERS,
         "most_open": MOST_OPEN,
         "idle_days": IDLE_DAYS,
+        "cooldown_hours": COOLDOWN_HOURS,
     }
     # Only what differs from the default is kept, as the settings export reads it. The
     # place is kept once chosen: its default follows whether Discord is connected.
@@ -981,6 +1053,7 @@ def change_settings(
             most_characters=most_characters,
             most_open=most_open,
             idle_days=idle_days,
+            cooldown_hours=cooldown_hours,
         )
 
 
@@ -1059,9 +1132,14 @@ def open_in(db: Session, troupe: Troupe, place: str) -> int:
 # --- changing the set ----------------------------------------------------------------------
 
 
+def ended(conversation: Conversation) -> bool:
+    """Ended by a member (#1507), and closing as it is: nothing changes it now."""
+    return conversation.state == MADE and conversation.closing_reason == ENDED
+
+
 def changing(db: Session, user: User, conversation: Conversation) -> bool:
     """Who can add characters: the people in it, and the troupe's running staff."""
-    if conversation.state == CLOSED:
+    if conversation.state == CLOSED or ended(conversation):
         return False
     troupe = db.get_one(Troupe, conversation.troupe_id)
     return user.id in players_of(db, conversation) or running(db, user, troupe)
@@ -1069,7 +1147,7 @@ def changing(db: Session, user: User, conversation: Conversation) -> bool:
 
 def renaming(db: Session, user: User, conversation: Conversation) -> bool:
     """Who can rename one of three or more: its asker and the troupe's running staff."""
-    if conversation.state == CLOSED or len(members(db, conversation)) < 3:
+    if conversation.state == CLOSED or ended(conversation) or len(members(db, conversation)) < 3:
         return False
     troupe = db.get_one(Troupe, conversation.troupe_id)
     return conversation.asked_by_id == user.id or running(db, user, troupe)
@@ -1077,7 +1155,7 @@ def renaming(db: Session, user: User, conversation: Conversation) -> bool:
 
 def taking_out(db: Session, user: User, conversation: Conversation) -> set[uuid.UUID]:
     """The characters `user` can take out: their own, or as running staff any."""
-    if conversation.state == CLOSED:
+    if conversation.state == CLOSED or ended(conversation):
         return set()
     troupe = db.get_one(Troupe, conversation.troupe_id)
     found = members(db, conversation)
@@ -1131,6 +1209,7 @@ def add(
     most = most_open_for(db, troupe.id, parts, [character.id])[character.id]
     if open_count(db, [character.id]).get(character.id, 0) >= most:
         raise at_most_open(troupe, [(character.name, most)])
+    check_cooling(db, actor, troupe, [character])
     key = key_of(troupe.id, ids)
     other = other_with(db, conversation, key)
     if other is not None:
@@ -1255,7 +1334,10 @@ def mark_closing(
     """Mark a conversation to close at `at`, for `reason`. One not yet made has no
     channel to keep, and closes at once. One left with one character, or the same set
     as another, no longer stands for a set of characters. #1466 closes those due,
-    saving their history, and calls `closed`."""
+    saving their history, and calls `closed`. One a member ended (#1507) closes as it
+    is, whatever else happens to it meanwhile."""
+    if ended(conversation):
+        return
     if reason in (ALONE, DUPLICATE):
         conversation.members_key = None
     conversation.merged_into_id = merged_into.id if merged_into else None
@@ -1282,6 +1364,7 @@ CLOSING_WORDS = {
     DUPLICATE: "its characters have another conversation",
     IDLE: "nobody has written in it for a while",
     BY_HAND: "the troupe's staff closed it",
+    ENDED: "a member ended it",
 }
 
 
@@ -1627,6 +1710,10 @@ def build(db: Session, row: TroupeConnector, conversation: Conversation, at: dat
     from horatio import conversation_closing
 
     conversation_closing.history_said(db, conversation, channel)
+    # And with the End the conversation button (#1507).
+    from horatio import conversation_ending
+
+    conversation_ending.button_said(db, conversation, channel)
     audit.record(
         db,
         None,

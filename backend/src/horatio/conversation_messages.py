@@ -47,7 +47,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, conversation_history, conversations, pictures
+from horatio import audit, conversation_ending, conversation_history, conversations, pictures
 from horatio.connectors import discord
 from horatio.conversation_storage import (
     NOT_SET_UP,
@@ -647,6 +647,10 @@ def close(db: Session, conversation: Conversation, at: datetime) -> bool:
     conversation_id, troupe_id = conversation.id, conversation.troupe_id
     reason = conversation.closing_reason
     title = conversations.title_of(db, conversation)
+    # Ended by a member (#1507): their summary, and who they are, go with the whole
+    # history, never instead of it.
+    summary = conversation.summary if reason == conversations.ENDED else None
+    ended_by = conversation_ending.ended_by(db, conversation)
     characters = [
         (m.character_id, m.character_name)
         for m in conversations.members(db, conversation, left=True)
@@ -669,6 +673,8 @@ def close(db: Session, conversation: Conversation, at: datetime) -> bool:
             reason=reason,
             closed_at=conversations.now(),
             place=conversations.HORATIO,
+            summary=summary,
+            ended_by=ended_by,
         )
     except (StorageError, OSError) as error:
         conversation_history.remove_quietly(store, path)
@@ -681,24 +687,24 @@ def close(db: Session, conversation: Conversation, at: datetime) -> bool:
         return False
     finally:
         conversation_history.cleanup(folder)
-    db.add(
-        ConversationClosing(
-            id=saved.closing_id,
-            conversation_id=conversation_id,
-            troupe_id=troupe_id,
-            channel_name=title,
-            reason=reason,
-            path=saved.path,
-            first_at=saved.first_at,
-            last_at=saved.last_at,
-            closed_at=conversations.now(),
-            messages=saved.messages,
-            threads=saved.threads,
-            pictures=saved.pictures,
-            parts=saved.parts,
-            size=saved.size,
-        )
+    closing = ConversationClosing(
+        id=saved.closing_id,
+        conversation_id=conversation_id,
+        troupe_id=troupe_id,
+        channel_name=title,
+        reason=reason,
+        path=saved.path,
+        first_at=saved.first_at,
+        last_at=saved.last_at,
+        closed_at=conversations.now(),
+        messages=saved.messages,
+        threads=saved.threads,
+        pictures=saved.pictures,
+        parts=saved.parts,
+        size=saved.size,
     )
+    db.add(closing)
+    conversation_ending.kept_with(conversation, closing)
     forget(db, conversation)
     conversation_closing.finish(db, conversation)
     db.commit()

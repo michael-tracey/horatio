@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -32,14 +33,18 @@ class Conversation(Record):
     conversation marked to close (`closing_at`, with `closing_reason`) stays made until
     Horatio closes it (#1466), which saves its history and deletes the channel; until
     then the mark can be lifted. One that no longer stands for a set of characters (left
-    with one, or the same set as another, `merged_into_id`) has no key."""
+    with one, or the same set as another, `merged_into_id`) has no key. One a member
+    ended (#1507, horatio.conversation_ending) keeps their summary here until its
+    history is saved, which takes it; `ended_at` stays, for the troupe's wait after a
+    conversation ends."""
 
     __tablename__ = "conversations"
     __table_args__ = (
         CheckConstraint("state in ('waiting', 'queued', 'made', 'closed')", name="state"),
         CheckConstraint("place in ('discord', 'horatio')", name="place"),
         CheckConstraint(
-            "closing_reason in ('departed', 'archived', 'alone', 'duplicate', 'idle', 'by_hand')",
+            "closing_reason in"
+            " ('departed', 'archived', 'alone', 'duplicate', 'idle', 'by_hand', 'ended')",
             name="closing_reason",
         ),
     )
@@ -100,6 +105,10 @@ class Conversation(Record):
     # When Horatio next tries to save its history and close it, once due: set while it
     # is saving, so no other worker starts too, and after a failure, to try again.
     closing_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When a member last ended it (#1507), and their summary of what happened, until
+    # its history is saved with it (`ConversationClosing.summary`).
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    summary: Mapped[str | None] = mapped_column(Text)
 
 
 class ConversationMember(Record):
@@ -134,8 +143,9 @@ class ConversationPrompt(Record):
     asking with two buttons, Archive this channel and Keep it going, which the
     conversation's page in Horatio offers too (`ask`); or, the characters left having
     another conversation, pointing to it (`merged`). Of one nobody has written in for a
-    while, that it closes in a week unless someone does (`idle`, #1466); and in a
-    reopened one's new channel, where its earlier history is (`history`). `choice` is
+    while, that it closes in a week unless someone does (`idle`, #1466); in a
+    reopened one's new channel, where its earlier history is (`history`); and in every
+    new channel, the End the conversation button (`end`, #1507). `choice` is
     what someone chose,
     and Undo takes an archive back while the channel is still there. A choice made in
     Horatio leaves the message `stale`, for the worker to edit to match."""
@@ -143,7 +153,7 @@ class ConversationPrompt(Record):
     __tablename__ = "conversation_prompts"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('closing', 'back', 'ask', 'merged', 'idle', 'history')", name="kind"
+            "kind in ('closing', 'back', 'ask', 'merged', 'idle', 'history', 'end')", name="kind"
         ),
         CheckConstraint("choice in ('archive', 'keep')", name="choice"),
     )
@@ -168,8 +178,9 @@ class ConversationClosing(Record):
     channel's history, saved before the channel was deleted. The history itself is
     kept outside the database (horatio.conversation_storage), under `path`: its
     messages in parts of 1,000, a manifest, and its pictures. Here are only where it is,
-    its dates, its counts and its size. A conversation closed, reopened and closed again
-    has two, read in order."""
+    its dates, its counts and its size, and, when a member ended it (#1507), who and
+    their summary. A conversation closed, reopened and closed again has two, read in
+    order."""
 
     __tablename__ = "conversation_closings"
 
@@ -192,6 +203,11 @@ class ConversationClosing(Record):
     parts: Mapped[int]
     # Every file of it together, in bytes.
     size: Mapped[int] = mapped_column(BigInteger)
+    # Ended by a member (#1507): who, and their summary of what happened.
+    ended_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    summary: Mapped[str | None] = mapped_column(Text)
 
 
 class ConversationExport(Record):

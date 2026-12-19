@@ -67,6 +67,8 @@ ARCHIVE_AFTER = timedelta(hours=24)
 # (horatio.conversation_closing).
 CLOSING, BACK, ASK, MERGED = "closing", "back", "ask", "merged"
 IDLE, HISTORY = "idle", "history"
+# The End the conversation button's (#1507, horatio.conversation_ending).
+END = "end"
 # The choices, and taking an archive back.
 ARCHIVE, KEEP, UNDO = "archive", "keep", "undo"
 # A button's custom_id: the conversation, the question, and the choice.
@@ -259,6 +261,10 @@ def stamp(at: datetime | None, style: str) -> str:
 
 def message(db: Session, conversation: Conversation, prompt: ConversationPrompt) -> dict[str, Any]:
     """The message for a prompt as it stands now: its words and its buttons."""
+    if prompt.kind == END:
+        from horatio import conversation_ending
+
+        return conversation_ending.message(db, conversation, prompt)
     name = prompt.character_name
     components: list[dict[str, Any]] = []
     if prompt.kind == CLOSING:
