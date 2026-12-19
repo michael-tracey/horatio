@@ -18517,6 +18517,65 @@
         "title": "ConversationHistoryOut",
         "type": "object"
       },
+      "ConversationLimitsIn": {
+        "description": "A character's own limits in a troupe (#1509): each one sent is set, or with null\ngoes back to the troupe's; one left out stays as it is. 0 open: it can't be in a\nconversation.",
+        "properties": {
+          "most_open": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Open"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "troupe_id"
+        ],
+        "title": "ConversationLimitsIn",
+        "type": "object"
+      },
+      "ConversationLimitsOut": {
+        "description": "For the troupe's running staff (#1509): the troupe's limit on open conversations,\nand the character's own over it, None where it has none.",
+        "properties": {
+          "can_change": {
+            "title": "Can Change",
+            "type": "boolean"
+          },
+          "most_open": {
+            "title": "Most Open",
+            "type": "integer"
+          },
+          "own_most_open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Most Open"
+          }
+        },
+        "required": [
+          "most_open",
+          "own_most_open",
+          "can_change"
+        ],
+        "title": "ConversationLimitsOut",
+        "type": "object"
+      },
       "ConversationMemberOut": {
         "properties": {
           "can_take_out": {
@@ -19045,6 +19104,16 @@
           "as_player": {
             "title": "As Player",
             "type": "boolean"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationLimitsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "mode": {
             "enum": [
@@ -85937,6 +86006,53 @@
           }
         },
         "summary": "Conversation Choices",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/conversations/limits": {
+      "put": {
+        "description": "Raise or lower the character's own limits in one of its troupes, over the\ntroupe's, or set one back to the troupe's: its storytellers (#1509).",
+        "operationId": "change_conversation_limits_api_characters__character_id__conversations_limits_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationLimitsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Conversation Limits",
         "tags": [
           "conversations"
         ]

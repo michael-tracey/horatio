@@ -3777,6 +3777,70 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(v.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
 });
 
+test("storytellers raise one character's limit of open conversations so a second opens, and lower it so a third is busy (#1509)", async ({ browser }) => {
+  const custodian = await person(browser, "limits-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "limits-lead");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.status() === 204 ? null : response.json();
+  };
+  await custodian.page.reload();
+  const troupeName = `Switchboard ${run}`;
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  const l = lead.page;
+  const npc = async (name: string): Promise<string> => (await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name, wizard: false })).id;
+  const ilsabet = await npc("Ilsabet Crane");
+  const osric = await npc("Osric Fenn");
+  const tamsin = await npc("Tamsin Rook");
+  const rowan = await npc("Rowan Teague");
+  // The troupe allows each character one open conversation; the lead asks on Ilsabet's behalf.
+  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
+  const ask = (others: string[]) => l.request.fetch(`/api/characters/${ilsabet}/conversations`, { method: "POST", headers, data: { troupe_id: troupeId, others } });
+  expect((await ask([osric])).status()).toBe(200);
+  const busy = await ask([tamsin]);
+  expect(busy.status()).toBe(409);
+  expect((await busy.json()).detail).toBe(`Ilsabet Crane is in as many open conversations as ${troupeName} allows (1).`);
+
+  // On Ilsabet's Conversations tab the lead raises hers to 2, with an (i) saying what it does.
+  await l.goto(`/characters/${ilsabet}/conversations`);
+  const limits = l.getByRole("region", { name: "Ilsabet Crane's limits" });
+  await limits.getByRole("button", { name: "About a character's own limits" }).click();
+  await expect(limits.getByText(/0 keeps the character out of conversations/)).toBeVisible();
+  await expect(limits.getByText("Empty: the troupe's (1).")).toBeVisible();
+  const field = limits.getByLabel("Most open conversations");
+  await expect(field).toHaveValue("");
+  await field.fill("2");
+  await limits.getByRole("button", { name: "Save" }).click();
+  await expect(limits.getByText("Not saved yet")).toHaveCount(0);
+  await l.reload();
+  await expect(l.getByRole("region", { name: "Ilsabet Crane's limits" }).getByLabel("Most open conversations")).toHaveValue("2");
+
+  // A second conversation opens for her.
+  expect((await ask([tamsin])).status()).toBe(200);
+  await l.reload();
+  const listed = l.getByRole("list", { name: "Ilsabet Crane's conversations" });
+  await expect(listed.getByRole("link", { name: "#ilsabet-crane-tamsin-rook" })).toBeVisible();
+  await expect(listed.getByRole("link", { name: "#ilsabet-crane-osric-fenn" })).toBeVisible();
+
+  // Set back to 1, both stay open, and a third finds her busy.
+  const again = l.getByRole("region", { name: "Ilsabet Crane's limits" });
+  await again.getByLabel("Most open conversations").fill("1");
+  await again.getByRole("button", { name: "Save" }).click();
+  await expect(again.getByText("Not saved yet")).toHaveCount(0);
+  await expect(listed.getByRole("link")).toHaveCount(2);
+  const third = await ask([rowan]);
+  expect(third.status()).toBe(409);
+  expect((await third.json()).detail).toBe(`Ilsabet Crane is in as many open conversations as ${troupeName} allows (1).`);
+
+  // The troupe's log has each change.
+  await l.goto(`/troupes/${troupeId}/log`);
+  await expect(l.getByText("limits-lead set Ilsabet Crane's limit of open conversations to 2, where the troupe's is 1.")).toBeVisible();
+  await expect(l.getByText("limits-lead set Ilsabet Crane's limit of open conversations to 1, where the troupe's is 1.")).toBeVisible();
+});
+
 test("characters write letters: one waits to be delivered, the allowance runs out, the lead sends it from the queue, and the other opens it, its seal cracking, reads and answers it (#1473, #1477, #1483, #1491)", async ({ browser }) => {
   const custodian = await person(browser, "letter-custodian");
   makeCustodian(custodian.email);
