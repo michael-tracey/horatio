@@ -597,3 +597,15 @@ def test_nothing_is_removed_unless_the_whole_history_is_kept(
     histories = kept / "conversations" / here.troupe.id / cid
     assert not list(histories.glob("*/manifest.json"))
     assert not list(histories.glob("*/part-*.json.gz"))
+
+
+def test_the_limits_apply_in_horatio_too(here: Here) -> None:
+    assert here.settings_put(most_open=1).status_code == 204
+    here.asked()
+    # Agnès is in as many open conversations as the troupe allows.
+    response = here.troupe.player.client.post(
+        f"/characters/{here.agnes}/conversations",
+        json={"troupe_id": here.troupe.id, "others": [here.cora]},
+    )
+    assert response.status_code == 409, response.text
+    assert "as many open conversations" in response.json()["detail"]
