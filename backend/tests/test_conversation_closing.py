@@ -350,8 +350,9 @@ def test_an_idle_conversation_is_warned_and_closed_with_every_thread_kept(
     assert found.state == "closed"
     assert fake.deleted == [channel]
     [closing] = closings(talk, found)
-    # Two in the channel, one in each of five threads; and Horatio's warning.
-    assert (closing.messages, closing.threads, closing.pictures) == (8, 5, 1)
+    # Two in the channel, one in each of five threads; and Horatio's End the
+    # conversation message (#1507) and its warning.
+    assert (closing.messages, closing.threads, closing.pictures) == (9, 5, 1)
     assert closing.path == f"conversations/{talk.troupe.id}/{found.id}/{closing.id}/"
     manifest = json.loads((kept / closing.path / "manifest.json").read_text())
     assert manifest["channel"]["name"] == "agnes-wren-marcus-vale"
@@ -363,7 +364,9 @@ def test_an_idle_conversation_is_warned_and_closed_with_every_thread_kept(
         "older 0": False,
         "older 1": False,
     }
-    messages = parts_of(kept, closing)
+    # Horatio's End the conversation message first, then the rest.
+    first, *messages = parts_of(kept, closing)
+    assert first["author"]["bot"] is True
     # Each thread straight after the message it hangs under.
     assert [(m["text"], m["thread"]) for m in messages][:5] == [
         ("Meet me at the docks.", None),
@@ -487,18 +490,19 @@ def test_a_large_channel_is_read_and_kept_in_parts(
     assert conversation_closing.close_due(talk.session, start + timedelta(minutes=1)) == 1
 
     [closing] = closings(talk, talk.conversation(str(conversation.id)))
-    assert (closing.messages, closing.parts) == (2345, 3)
+    # And Horatio's End the conversation message (#1507), first.
+    assert (closing.messages, closing.parts) == (2346, 3)
     read = [p for p in fake.pages if p[0] == channel]
     assert len(read) == 24
     assert read[0] == (channel, "0")
-    messages = parts_of(kept, closing)
+    messages = parts_of(kept, closing)[1:]
     assert [m["text"] for m in messages[998:1001]] == [
         "Message 998.",
         "Message 999.",
         "Message 1000.",
     ]
     manifest = json.loads((kept / closing.path / "manifest.json").read_text())
-    assert [p["messages"] for p in manifest["parts"]] == [1000, 1000, 345]
+    assert [p["messages"] for p in manifest["parts"]] == [1000, 1000, 346]
 
 
 def test_a_failed_write_deletes_nothing_and_is_tried_again(
@@ -627,10 +631,13 @@ def test_reopened_its_new_channel_links_to_its_history(
     found = talk.conversation(str(conversation.id))
     assert found.state == "made"
     said = [m.payload["content"] for m in fake.messages.values() if m.channel == found.channel_id]
-    assert said == [
+    assert said[0] == (
         "This conversation was closed before, and Horatio kept its history:"
         f" {get_settings().public_url}/conversations/{conversation.id}"
-    ]
+    )
+    # Then the End the conversation message (#1507).
+    assert said[1].startswith("When this conversation is done")
+    assert len(said) == 2
 
     # Closed again, it has a second history.
     conversations.mark_closing(talk.session, found, "archived", conversations.now())
@@ -688,12 +695,13 @@ def test_unposted_prompts_go_with_the_channel(talk: Talk, fake: FakeHistory, kep
 
     conversation_closing.close_due(talk.session, conversations.now())
 
-    assert (
-        talk.session.scalars(
+    # Only the End the conversation message (#1507), posted when it was made, is left.
+    assert [
+        p.kind
+        for p in talk.session.scalars(
             select(ConversationPrompt).where(ConversationPrompt.conversation_id == conversation.id)
-        ).all()
-        == []
-    )
+        )
+    ] == ["end"]
 
 
 # --- the Cloud Storage bucket -----------------------------------------------------------------

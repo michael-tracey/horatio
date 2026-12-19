@@ -16,6 +16,7 @@ from horatio import (
     between_characters,
     conversation_closing,
     conversation_departures,
+    conversation_ending,
     conversation_reading,
     conversations,
     whos_who,
@@ -115,6 +116,10 @@ class ConversationOut(BaseModel):
     can_decide: bool
     # Horatio's questions still open, once a character in it died or retired.
     prompts: list[ConversationPromptOut] = []
+    # Whether the viewer can end it (#1507): a member, of one under way.
+    can_end: bool = False
+    # Who ended it, while it closes.
+    ended_by: str | None = None
 
 
 class ConversationTroupeOut(BaseModel):
@@ -179,6 +184,11 @@ class ConversationFix(BaseModel):
     how: Literal["fix", "remake"]
 
 
+class ConversationEnd(BaseModel):
+    # What happened, in a few sentences: kept with its history.
+    summary: str = Field(max_length=conversation_ending.SUMMARY_LIMIT)
+
+
 class ConversationSettingsIn(BaseModel):
     mode: Mode
     most_characters: int = Field(ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
@@ -188,6 +198,10 @@ class ConversationSettingsIn(BaseModel):
         default=conversations.IDLE_DAYS,
         ge=conversation_closing.IDLE_DAYS_LEAST,
         le=conversation_closing.IDLE_DAYS_MOST,
+    )
+    # Hours a character waits after a conversation it was in ends (#1507).
+    cooldown_hours: int = Field(
+        default=conversations.COOLDOWN_HOURS, ge=0, le=conversations.COOLDOWN_HOURS_MOST
     )
 
 
@@ -286,6 +300,8 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         can_decide=conversation.state == conversations.WAITING
         and conversations.deciding(db, user, troupe),
         prompts=prompts_out(db, user, conversation),
+        can_end=conversation_ending.can_end(db, user, conversation),
+        ended_by=conversation_ending.ended_by(db, conversation),
     )
 
 
@@ -368,6 +384,11 @@ def troupe_out(
             why_not = between_characters.stopped_words(troupe)
     elif not on_behalf:
         why_not = "Only its player, or the troupe's staff, ask for its conversations."
+    if why_not is None:
+        # Waiting after a conversation it was in ended (#1507).
+        until = conversations.cooling(db, troupe, [character.id])
+        if until:
+            why_not = conversations.busy_words(user, [character], until)
     return ConversationTroupeOut(
         troupe_id=troupe.id,
         troupe_name=troupe.name,
@@ -575,6 +596,18 @@ def choose_on_prompt(
     return conversation_out(db, user, conversation)
 
 
+@router.post("/conversations/{conversation_id}/end")
+def end_conversation(
+    conversation_id: uuid.UUID, body: ConversationEnd, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """End a conversation, with a summary of what happened (#1507): any member. Horatio
+    keeps its history and the summary, then closes it."""
+    conversation = locked_conversation(db, user, conversation_id)
+    conversation_ending.end(db, user, conversation, body.summary)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
 @router.post("/conversations/{conversation_id}/fix")
 def fix_conversation(
     conversation_id: uuid.UUID, body: ConversationFix, db: DbSession, user: CurrentUser
@@ -668,6 +701,7 @@ def staff_conversations(
             most_characters=parts["most_characters"],
             most_open=parts["most_open"],
             idle_days=parts["idle_days"],
+            cooldown_hours=parts["cooldown_hours"],
         ),
         can_decide=conversations.deciding(db, user, troupe),
         unavailable=conversations.unavailable(db, troupe),
@@ -682,10 +716,17 @@ def change_conversation_settings(
     troupe_id: uuid.UUID, body: ConversationSettingsIn, db: DbSession, user: CurrentUser
 ) -> None:
     """Whether players can ask for conversations (off, open, or with approval), the
-    limits, and the days without a message before one closes: the troupe's
-    storytellers."""
+    limits, the days without a message before one closes, and the hours a character
+    waits after one ends: the troupe's storytellers."""
     troupe = staff_of(db, user, troupe_id, deciding=True)
     conversations.change_settings(
-        db, user, troupe, body.mode, body.most_characters, body.most_open, body.idle_days
+        db,
+        user,
+        troupe,
+        body.mode,
+        body.most_characters,
+        body.most_open,
+        body.idle_days,
+        body.cooldown_hours,
     )
     db.commit()

@@ -187,10 +187,16 @@ def markdown(
             f", from {day(closing.first_at)} to {day(closing.last_at)}" if closing.first_at else ""
         )
         count = f"{closing.messages} {'message' if closing.messages == 1 else 'messages'}"
+        # Ended by a member (#1507): who, and their summary.
+        ended = (
+            f"\n{found.get('ended_by') or 'A member'} ended it:\n\n{quoted(closing.summary, 1)}\n"
+            if closing.summary
+            else ""
+        )
         yield (
             f"{'' if n == 0 else chr(10)}# #{closing.channel_name}\n\n"
             f"A private conversation between {names} on {troupe_name}'s Discord{dates}."
-            f" Closed on {day(closing.closed_at)}, when Horatio kept its {count}.\n"
+            f" Closed on {day(closing.closed_at)}, when Horatio kept its {count}.\n{ended}"
         )
         thread: str | None = None
 

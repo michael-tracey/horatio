@@ -597,6 +597,7 @@ class ConversationRulesIn(Strict):
         ge=conversation_closing.IDLE_DAYS_LEAST,
         le=conversation_closing.IDLE_DAYS_MOST,
     )
+    cooldown_hours: int | None = Field(default=None, ge=0, le=conversations.COOLDOWN_HOURS_MOST)
 
 
 def conversation_rules_words(value: Any) -> str:
@@ -606,12 +607,15 @@ def conversation_rules_words(value: Any) -> str:
         "most_characters": conversations.MOST_CHARACTERS,
         "most_open": conversations.MOST_OPEN,
         "idle_days": conversations.IDLE_DAYS,
+        "cooldown_hours": conversations.COOLDOWN_HOURS,
         **found,
     }
+    hours = rules["cooldown_hours"]
     return (
         f"Players ask: {conversations.MODE_WORDS[rules['mode']]}; at most"
         f" {rules['most_characters']} characters in one, {rules['most_open']} open for a"
         f" character; closing after {rules['idle_days']} days without a message"
+        + (f"; {hours} {'hour' if hours == 1 else 'hours'} to wait after one ends" if hours else "")
     )
 
 
@@ -2751,6 +2755,7 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
                 rules["most_characters"],
                 rules["most_open"],
                 rules["idle_days"],
+                rules["cooldown_hours"],
             )
         if touched("letters"):
             letters.change_settings(db, user, troupe, values["letters"])

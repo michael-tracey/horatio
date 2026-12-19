@@ -42,7 +42,16 @@ export function BetweenCharacters({ troupeId, canEdit }: { troupeId: string; can
   );
 }
 
-type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days">;
+type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days" | "cooldown_hours">;
+
+/** The wait after a conversation ends (#1507): what it is called, and its (i). */
+const COOLDOWN_LABEL = "Wait after a conversation ends (hours)";
+const COOLDOWN_INFO =
+  "For this many hours after a conversation ends, each of its characters can't ask for another, and is busy to anyone asking for it. It applies to every character in it, not only the one whose player ended it. 0 means no wait.";
+
+function CooldownInfo() {
+  return <InfoButton label="About the wait after a conversation ends">{COOLDOWN_INFO}</InfoButton>;
+}
 
 const CONVERSATION_MODES = [
   { value: "open", label: "Yes, made at once" },
@@ -52,12 +61,24 @@ const CONVERSATION_MODES = [
 
 function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
   const c = data.conversations;
-  const saved = { mode: c.mode, most_characters: String(c.most_characters), most_open: String(c.most_open), idle_days: String(c.idle_days) };
+  const saved = {
+    mode: c.mode,
+    most_characters: String(c.most_characters),
+    most_open: String(c.most_open),
+    idle_days: String(c.idle_days),
+    cooldown_hours: String(c.cooldown_hours),
+  };
   const form = useSettingForm(saved, (v: typeof saved) =>
     unwrap(
       api.PUT("/api/troupes/{troupe_id}/conversations/settings", {
         params: { path: { troupe_id: troupeId } },
-        body: { mode: v.mode, most_characters: Number(v.most_characters), most_open: Number(v.most_open), idle_days: Number(v.idle_days) } satisfies ConversationRules,
+        body: {
+          mode: v.mode,
+          most_characters: Number(v.most_characters),
+          most_open: Number(v.most_open),
+          idle_days: Number(v.idle_days),
+          cooldown_hours: Number(v.cooldown_hours),
+        } satisfies ConversationRules,
       }),
     ),
   );
@@ -82,6 +103,9 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           <span className="text-mist">Players can ask:</span> {CONVERSATION_MODES.find((m) => m.value === c.mode)?.label}. At most {c.most_characters} characters in one, {c.most_open} open for one character;
           one closes after {c.idle_days} days without a message.
         </p>
+        <p className="text-sm">
+          <span className="text-mist">{COOLDOWN_LABEL}:</span> {c.cooldown_hours === 0 ? "None" : c.cooldown_hours} <CooldownInfo />
+        </p>
         {needs}
       </SettingCard>
     );
@@ -100,6 +124,9 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           </Field>
           <Field label="Days without a message before one closes" hint="Horatio warns in the channel a week before, and keeps its history.">
             <Input type="number" min={7} max={365} value={v.idle_days} onChange={(e) => form.set({ idle_days: e.target.value })} className="w-24" />
+          </Field>
+          <Field label={COOLDOWN_LABEL} hint="0 for none." info={<CooldownInfo />}>
+            <Input type="number" min={0} max={720} value={v.cooldown_hours} onChange={(e) => form.set({ cooldown_hours: e.target.value })} className="w-24" />
           </Field>
         </div>
         {c.closing_waits && <Notice>{c.closing_waits}</Notice>}

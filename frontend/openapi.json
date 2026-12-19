@@ -6100,6 +6100,13 @@
             ],
             "title": "Closing Waits"
           },
+          "cooldown_hours": {
+            "default": 0,
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Cooldown Hours",
+            "type": "integer"
+          },
           "idle_days": {
             "default": 30,
             "maximum": 365.0,
@@ -18469,6 +18476,20 @@
         "title": "ConversationChoiceOut",
         "type": "object"
       },
+      "ConversationEnd": {
+        "properties": {
+          "summary": {
+            "maxLength": 1000,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "ConversationEnd",
+        "type": "object"
+      },
       "ConversationFix": {
         "properties": {
           "how": {
@@ -18618,6 +18639,11 @@
             "title": "Can Decide",
             "type": "boolean"
           },
+          "can_end": {
+            "default": false,
+            "title": "Can End",
+            "type": "boolean"
+          },
           "can_fix": {
             "title": "Can Fix",
             "type": "boolean"
@@ -18664,6 +18690,17 @@
               }
             ],
             "title": "Closing Reason"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
           },
           "id": {
             "format": "uuid",
@@ -18952,6 +18989,13 @@
       },
       "ConversationSettingsIn": {
         "properties": {
+          "cooldown_hours": {
+            "default": 0,
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Cooldown Hours",
+            "type": "integer"
+          },
           "idle_days": {
             "default": 30,
             "maximum": 365.0,
@@ -18991,6 +19035,13 @@
       },
       "ConversationSettingsOut": {
         "properties": {
+          "cooldown_hours": {
+            "default": 0,
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Cooldown Hours",
+            "type": "integer"
+          },
           "idle_days": {
             "default": 30,
             "maximum": 365.0,
@@ -32053,6 +32104,17 @@
             "title": "Closed At",
             "type": "string"
           },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
           "first_at": {
             "anyOf": [
               {
@@ -32104,6 +32166,17 @@
               }
             ],
             "title": "Reason"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "threads": {
             "title": "Threads",
@@ -97416,6 +97489,60 @@
         ]
       }
     },
+    "/api/conversations/{conversation_id}/end": {
+      "post": {
+        "description": "End a conversation, with a summary of what happened (#1507): any member. Horatio\nkeeps its history and the summary, then closes it.",
+        "operationId": "end_conversation_api_conversations__conversation_id__end_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/fix": {
       "post": {
         "description": "Put a conversation's channel right, or make one deleted on Discord again: the\ntroupe's running staff.",
@@ -116516,7 +116643,7 @@
     },
     "/api/troupes/{troupe_id}/conversations/settings": {
       "put": {
-        "description": "Whether players can ask for conversations (off, open, or with approval), the\nlimits, and the days without a message before one closes: the troupe's\nstorytellers.",
+        "description": "Whether players can ask for conversations (off, open, or with approval), the\nlimits, the days without a message before one closes, and the hours a character\nwaits after one ends: the troupe's storytellers.",
         "operationId": "change_conversation_settings_api_troupes__troupe_id__conversations_settings_put",
         "parameters": [
           {

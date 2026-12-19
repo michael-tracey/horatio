@@ -17,7 +17,8 @@ import { AddToConversation } from "./TalkPrivately";
  * who is in it and who left, where it stands, its link on Discord, and what each may
  * change: add a character, take their own out (staff any), rename one of three or more
  * (its asker and staff). Storytellers approve or refuse a request here too, and staff
- * put right what the daily check found. Once closed, its history is read here (#1466).
+ * put right what the daily check found. Any member ends it here, with a summary (#1507).
+ * Once closed, its history is read here (#1466).
  */
 export function ConversationPage() {
   const { conversationId = "" } = useParams();
@@ -67,11 +68,14 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
           {c.waiting_for.map((w) => (
             <p key={w.name}>{waitingLine(w)}</p>
           ))}
-          {c.closing_at && (
-            <p className="text-blood-bright">
-              To close on {dates.dateTime(c.closing_at)}: {closingWhy(c.closing_reason)}. Its history is kept first.
-            </p>
-          )}
+          {c.closing_at &&
+            (c.ended_by ? (
+              <p className="text-blood-bright">{c.ended_by} ended it: Horatio keeps its history and their summary, then closes it.</p>
+            ) : (
+              <p className="text-blood-bright">
+                To close on {dates.dateTime(c.closing_at)}: {closingWhy(c.closing_reason)}. Its history is kept first.
+              </p>
+            ))}
           {c.merged_into_id && (
             <p>
               Its characters have{" "}
@@ -129,6 +133,7 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
         )}
       </Card>
       {c.can_rename && <Rename conversation={c} />}
+      {c.can_end && <End conversation={c} />}
       <ConversationHistory conversation={c} />
       {c.problems.length > 0 && (
         <Card title="Found by the daily check">
@@ -231,6 +236,53 @@ export function Refuse({ conversation, onDone }: { conversation: ConversationOut
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * End it (#1507): any member, when it's done, with a short summary of what happened,
+ * after a confirm. Horatio keeps its history with the summary, then closes it, and its
+ * characters are free for another (after the troupe's wait, if it has one).
+ */
+function End({ conversation }: { conversation: ConversationOut }) {
+  const [open, setOpen] = useState(false);
+  const [summary, setSummary] = useState("");
+  const end = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/end", { params: { path: { conversation_id: conversation.id } }, body: { summary } })));
+  return (
+    <Card title="End the conversation">
+      {!open ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p className="text-mist">When it's done, any of its members can end it. Horatio keeps its history and your summary, then closes it, and its characters are free for another.</p>
+          <div>
+            <Button type="button" variant="danger" onClick={() => setOpen(true)}>
+              End the conversation…
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <form
+          aria-label="End the conversation"
+          className="flex flex-col gap-2 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (summary.trim()) end.mutate(undefined);
+          }}
+        >
+          <Field label="What happened, in a few sentences" hint="Its members and the troupe's staff read it with its history. Nobody else has to agree to end it.">
+            <Textarea value={summary} rows={3} maxLength={1000} required onChange={(e) => setSummary(e.target.value)} />
+          </Field>
+          <ErrorText error={end.error} />
+          <div className="flex gap-2">
+            <Button type="submit" variant="danger" disabled={!summary.trim() || end.isPending}>
+              End it
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
   );
 }
 
