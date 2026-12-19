@@ -69,6 +69,8 @@ CLOSING, BACK, ASK, MERGED = "closing", "back", "ask", "merged"
 IDLE, HISTORY = "idle", "history"
 # The End the conversation button's (#1507, horatio.conversation_ending).
 END = "end"
+# Going on hold and coming off it (#1508, horatio.conversation_holding).
+HELD, UNHELD = "held", "unheld"
 # The choices, and taking an archive back.
 ARCHIVE, KEEP, UNDO = "archive", "keep", "undo"
 # A button's custom_id: the conversation, the question, and the choice.
@@ -267,7 +269,13 @@ def message(db: Session, conversation: Conversation, prompt: ConversationPrompt)
         return conversation_ending.message(db, conversation, prompt)
     name = prompt.character_name
     components: list[dict[str, Any]] = []
-    if prompt.kind == CLOSING:
+    if prompt.kind in (HELD, UNHELD):
+        from horatio import conversation_holding
+
+        content = conversation_holding.words(prompt.kind, name)
+        if prompt.kind == HELD:
+            content += " Horatio keeps its history so far."
+    elif prompt.kind == CLOSING:
         content = (
             f"{name} has {gone_words(prompt.why)}, so this conversation closes"
             f" {stamp(conversation.closing_at, 'D')}. Horatio keeps its history first. If"

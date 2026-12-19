@@ -57,6 +57,8 @@ from horatio.models import (
     Conversation,
     ConversationMember,
     ConversationMessage,
+    ConversationRequest,
+    ConversationRequestAnswer,
     CycleParticipant,
     Delivery,
     Diablerie,
@@ -688,6 +690,10 @@ LINKS: tuple[Link, ...] = (
         joins=((Conversation, Conversation.id == ConversationMember.conversation_id),),
     ),
     Link(Conversation.asked_as_id, "unlinked", "private conversations asked for as it"),
+    # Requests for busy characters (#1508) keep its name, in each one's log.
+    Link(Conversation.held_as_id, "unlinked", "private conversations it put on hold"),
+    Link(ConversationRequest.asked_as_id, "kept", "requests for conversations it made"),
+    Link(ConversationRequestAnswer.character_id, "kept", "requests for conversations made of it"),
     # Its messages in conversations held in Horatio (#1510) keep its name.
     Link(ConversationMessage.character_id, "kept", "its messages in private conversations"),
     # Its letters stay with the characters they went between, with its name (#1473).

@@ -623,6 +623,23 @@ When a conversation is done, anyone in it can **end** it: in the channel on Disc
 
 When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
 
+#### Asking a busy character
+
+A character is **busy** when it's in as many open conversations as the troupe allows, or in the wait after one ended. Asking for a busy character isn't refused: your request is **waiting** for its player, and the conversation's page says so, and until when. Your own character has to be free to ask.
+
+- The busy character's player is told through their notifications (and by push, unless they turn it off, or on Discord if they chose that under **Account › Notifications**), and answers on the conversation's page:
+  - **Join now**: the conversation opens. If their character is at its limit, they pick one of its other conversations to put **on hold** first.
+  - **Keep it waiting**: it stays waiting, and they can join it later.
+  - **Turn it away**: the request ends.
+- With several busy characters, each one's player gets it, and the conversation opens once each has joined. One turning it away ends it; you can ask again without them.
+- You're told when it's joined or turned away. If nobody joins within a day (or however long the troupe sets), it **lapses**, and you're told that too. **Withdraw the request** takes it back while it waits.
+- Where the troupe approves conversations, the storytellers approve it first, and then it waits.
+- Turned away, you can **leave word** with the request: a few words its player reads with it. It isn't a letter.
+
+**On hold.** Nobody writes in a conversation on hold until whoever put it on hold chooses **Take it off hold** on its page; everyone in it can still read it, and anyone in it can still end it. The others in it are told it's on hold, and by whom. On Discord its channel is read-only meanwhile, and Horatio keeps its history so far in Horatio, on its page under **History**; taken off hold, you carry on in the same channel. Each character can have one conversation on hold, unless the troupe allows more. To take one off hold your character needs room for it among its open conversations: end another first if it's at its limit.
+
+Your character's **Conversations** tab lists its **Requests**: who asked whom, when, and what happened (joined, kept waiting, turned away or lapsed), with any word left. You see your own characters'; the troupe's staff see everyone's.
+
 #### Conversations in Horatio
 
 A troupe that doesn't use Discord holds its conversations in Horatio. Each has its own page, listed on your character's **Conversations** tab, which works on a phone as well as a computer.
@@ -632,6 +649,7 @@ A troupe that doesn't use Discord holds its conversations in Horatio. Each has i
 - The page checks for new messages every few seconds while it's open. You're told of new messages through your notifications (and by push or email, if you choose that under **Account › Notifications**), once, until you've read them; the **Conversations** tab marks one with **New messages**.
 - The troupe's staff can read it, but don't write in it as staff. They can hide a message, which then shows as hidden.
 - When it closes, nobody can write in it, and its page has its **History**, as for a conversation on Discord. Horatio says in the conversation itself when it's about to close for being quiet, or because a character has left.
+- On hold, nobody writes in it, and its messages stay on its page to read until it's taken off hold.
 
 ### Writing letters
 

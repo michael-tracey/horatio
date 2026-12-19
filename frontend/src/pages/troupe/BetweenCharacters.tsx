@@ -42,7 +42,10 @@ export function BetweenCharacters({ troupeId, canEdit }: { troupeId: string; can
   );
 }
 
-type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days" | "cooldown_hours" | "place">;
+type ConversationRules = Pick<
+  BetweenCharactersOut["conversations"],
+  "mode" | "most_characters" | "most_open" | "idle_days" | "cooldown_hours" | "place" | "most_held" | "lapse_hours"
+>;
 
 /** Where the troupe holds conversations (#1510). */
 const CONVERSATION_PLACES = [
@@ -78,6 +81,22 @@ function CooldownInfo() {
   return <InfoButton label="About the wait after a conversation ends">{COOLDOWN_INFO}</InfoButton>;
 }
 
+/** The most on hold, and how long a request for a busy character waits (#1508): their labels and (i). */
+const HELD_LABEL = "Most on hold for one character";
+const HELD_INFO =
+  "A character is busy when it is in as many open conversations as it may be. Someone asking for it isn't refused: the request waits, and its player can join now, putting one of its conversations on hold. Nobody writes in a conversation on hold until whoever put it on hold takes it off, though any member can still end it. A conversation on hold counts against this, not against the most open. A storyteller can raise or lower it for one character, on its Conversations tab. 0 means none can be put on hold.";
+const LAPSE_LABEL = "Hours a request waits for a busy character";
+const LAPSE_INFO =
+  "A request for a busy character waits for its player to join now, keep it waiting or turn it away. If nobody joins within this many hours, it lapses, and its asker is told. Each character's requests stay in its requests log.";
+
+function HeldInfo() {
+  return <InfoButton label="About conversations on hold">{HELD_INFO}</InfoButton>;
+}
+
+function LapseInfo() {
+  return <InfoButton label="About requests for a busy character">{LAPSE_INFO}</InfoButton>;
+}
+
 const CONVERSATION_MODES = [
   { value: "open", label: "Yes, made at once" },
   { value: "approval", label: "Yes, once a storyteller approves" },
@@ -93,6 +112,8 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
     most_open: String(c.most_open),
     idle_days: String(c.idle_days),
     cooldown_hours: String(c.cooldown_hours),
+    most_held: String(c.most_held),
+    lapse_hours: String(c.lapse_hours),
   };
   const form = useSettingForm(saved, (v: typeof saved) =>
     unwrap(
@@ -105,6 +126,8 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           most_open: Number(v.most_open),
           idle_days: Number(v.idle_days),
           cooldown_hours: Number(v.cooldown_hours),
+          most_held: Number(v.most_held),
+          lapse_hours: Number(v.lapse_hours),
         } satisfies ConversationRules,
       }),
     ),
@@ -140,6 +163,12 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
         <p className="text-sm">
           <span className="text-mist">{COOLDOWN_LABEL}:</span> {c.cooldown_hours === 0 ? "None" : c.cooldown_hours} <CooldownInfo />
         </p>
+        <p className="text-sm">
+          <span className="text-mist">{HELD_LABEL}:</span> {c.most_held} <HeldInfo />
+        </p>
+        <p className="text-sm">
+          <span className="text-mist">{LAPSE_LABEL}:</span> {c.lapse_hours} <LapseInfo />
+        </p>
         {elsewhere}
         {needs}
       </SettingCard>
@@ -164,6 +193,12 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           </Field>
           <Field label={COOLDOWN_LABEL} hint="0 for none." info={<CooldownInfo />}>
             <Input type="number" min={0} max={720} value={v.cooldown_hours} onChange={(e) => form.set({ cooldown_hours: e.target.value })} className="w-24" />
+          </Field>
+          <Field label={HELD_LABEL} hint="A storyteller can raise or lower it for one character." info={<HeldInfo />}>
+            <Input type="number" min={0} max={20} value={v.most_held} onChange={(e) => form.set({ most_held: e.target.value })} className="w-24" />
+          </Field>
+          <Field label={LAPSE_LABEL} hint="Then it lapses." info={<LapseInfo />}>
+            <Input type="number" min={1} max={720} value={v.lapse_hours} onChange={(e) => form.set({ lapse_hours: e.target.value })} className="w-24" />
           </Field>
         </div>
         {c.closing_waits && <Notice>{c.closing_waits}</Notice>}

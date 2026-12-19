@@ -617,7 +617,7 @@ MESSAGES: dict[str, str] = {
     " {conversation}, and it {what}.",
     "conversation.settings": "{actor} set the troupe's private Discord conversations to {mode},"
     " with at most {most_characters} characters in one and {most_open} open for each"
-    " character{closing_idle}{cooling}.",
+    " character{holding}{closing_idle}{cooling}.",
     # A character's own limits over the troupe's (#1509): in the troupe's log alone.
     "conversation.character_limit": "{actor} set {who}'s limit of {limit} to {value},"
     " where the troupe's is {troupe_value}.",
@@ -636,6 +636,24 @@ MESSAGES: dict[str, str] = {
     # A member ending one, with a summary (#1507).
     "conversation.ended": "{actor} ended the private conversation {conversation}, as"
     " {characters}: “{summary}”",
+    # Asking a busy character, and holding a conversation (#1508).
+    "conversation.waiting": "{actor} asked for a private conversation between {names}, as"
+    " {character}: it waits for {busy}, who {busy_are} busy, to join it.",
+    "conversation.joined": "{actor} joined the request for the private conversation"
+    " {conversation} as {character}{held}.",
+    "conversation.kept_waiting": "{actor} kept {asker}'s request for the private conversation"
+    " {conversation} waiting, as {character}.",
+    "conversation.turned_away": "{actor} turned away {asker}'s request for the private"
+    " conversation {conversation}, as {character}.",
+    "conversation.withdrawn": "{actor} withdrew the request for the private conversation"
+    " {conversation}.",
+    "conversation.word_left": "{actor} left word with the request for the private conversation"
+    " {conversation}, which was turned away.",
+    "conversation.lapsed": "The request for the private conversation {conversation} lapsed:"
+    " {busy} didn't join in time.",
+    "conversation.held": "{actor} put the private conversation {conversation} on hold, as"
+    " {character}.",
+    "conversation.unheld": "{actor} took the private conversation {conversation} off hold.",
     "conversation.histories_exported": "{actor} downloaded the histories of the troupe's"
     " {count} closed private Discord conversations, {how}.",
     "troupe.contact_stopped": "{actor} stopped {player} asking for private Discord conversations"
@@ -1581,6 +1599,15 @@ def message(
     values["closing_idle"] = (
         f", closing one nobody writes in for {data['idle_days']} days"
         if data.get("idle_days")
+        else ""
+    )
+    # The most on hold and the hours a request for a busy character lasts (#1508);
+    # entries from before say nothing.
+    most_held, lapse_hours = data.get("most_held"), data.get("lapse_hours")
+    values["holding"] = (
+        f", {most_held} on hold for each, and a request for a busy one lapsing after"
+        f" {lapse_hours} {'hour' if lapse_hours == 1 else 'hours'}"
+        if isinstance(most_held, int) and isinstance(lapse_hours, int)
         else ""
     )
     # The wait after a conversation ends (#1507); entries from before say nothing.

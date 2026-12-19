@@ -72,6 +72,15 @@ and it closes as above. The troupe can have its characters wait a while after on
 ends (`cooling`): until then they can't ask, and count as busy to anyone asking for
 them.
 
+**Busy** (#1508, horatio.conversation_requests). A character in as many open
+conversations as it may be, or waiting after one ended, is busy. A player (or whoever
+an NPC is assigned to) asking for a busy one isn't refused: the request waits
+(`ASKING`) for each busy character's player to join it, keep it waiting or turn it
+away, and lapses after the troupe's hours. Joining can put one of their conversations
+on hold (horatio.conversation_holding), which counts against the troupe's most on hold
+rather than the most open. The asker's own character must be free; staff asking on
+behalf of characters are refused as before, as staff never ask.
+
 Who can ask and the limits live on the troupe (`Troupe.conversation_rules`), and a
 character's own limits on its membership of the troupe
 (`TroupeMembership.conversation_limits`), so they hold without Discord; what Horatio
@@ -89,7 +98,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -125,9 +134,16 @@ MODES = (OFF, OPEN, APPROVAL)
 # conversations one character can be in, and the highest a troupe can set them.
 MOST_CHARACTERS, MOST_OPEN = 8, 20
 MOST_CHARACTERS_LIMIT, MOST_OPEN_LIMIT = 50, 200
-# Where a conversation stands.
-WAITING, QUEUED, MADE, CLOSED = "waiting", "queued", "made", "closed"
-LIVE = (WAITING, QUEUED, MADE)
+# The most conversations one character can have on hold (#1508), by default, and the
+# highest a troupe can set it.
+MOST_HELD, MOST_HELD_LIMIT = 1, 20
+# Hours a request waiting for a busy character lasts before it lapses (#1508), by
+# default, and the fewest and most a troupe can set.
+LAPSE_HOURS, LAPSE_HOURS_LEAST, LAPSE_HOURS_MOST = 24, 1, 720
+# Where a conversation stands: waiting for approval; asking, waiting for its busy
+# characters to join it (#1508); queued for the worker; made; or closed.
+WAITING, ASKING, QUEUED, MADE, CLOSED = "waiting", "asking", "queued", "made", "closed"
+LIVE = (WAITING, ASKING, QUEUED, MADE)
 # Why one is marked to close: idle and by hand are #1466's (horatio.conversation_closing).
 DEPARTED, ARCHIVED, ALONE, DUPLICATE = "departed", "archived", "alone", "duplicate"
 IDLE, BY_HAND = "idle", "by_hand"
@@ -216,6 +232,10 @@ def rules_of(troupe: Troupe) -> dict[str, Any]:
         "idle_days": found.get("idle_days", IDLE_DAYS),
         # Hours a character waits after a conversation it was in ends (#1507).
         "cooldown_hours": found.get("cooldown_hours", COOLDOWN_HOURS),
+        # The most conversations on hold for one character, and the hours a request
+        # waiting for a busy character lasts (#1508).
+        "most_held": found.get("most_held", MOST_HELD),
+        "lapse_hours": found.get("lapse_hours", LAPSE_HOURS),
     }
 
 
@@ -247,10 +267,10 @@ def in_horatio(conversation: Conversation) -> bool:
 
 # The limits the troupe's storytellers can set for one character over the troupe's own
 # (#1509), by name as `rules_of` has them: kept on its membership of the troupe, only
-# those set. #1508 adds the most on hold here.
-OWN_LIMITS = ("most_open",)
+# those set. The most open, and the most on hold (#1508).
+OWN_LIMITS = ("most_open", "most_held")
 # Each, as the troupe's log says it.
-LIMIT_WORDS = {"most_open": "open conversations"}
+LIMIT_WORDS = {"most_open": "open conversations", "most_held": "conversations on hold"}
 
 
 def own_limits(
@@ -294,6 +314,13 @@ def most_open_for(
 ) -> dict[uuid.UUID, int]:
     """The most open conversations each character can be in, in the troupe."""
     return limit_for(db, troupe_id, parts, "most_open", character_ids)
+
+
+def most_held_for(
+    db: Session, troupe_id: uuid.UUID, parts: Mapping[str, Any], character_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """The most conversations each character can have on hold, in the troupe (#1508)."""
+    return limit_for(db, troupe_id, parts, "most_held", character_ids)
 
 
 def at_most_open(troupe: Troupe, full: Sequence[tuple[str, int]]) -> HTTPException:
@@ -532,7 +559,9 @@ def may_see(db: Session, user: User, conversation: Conversation) -> bool:
 
 
 def open_count(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
-    """How many conversations not closed nor marked to close each character is in."""
+    """How many conversations not closed nor marked to close each character is in. One
+    on hold counts against the most on hold instead (#1508); a request waiting for
+    busy characters counts only for the character it was asked as."""
     if not character_ids:
         return {}
     rows = db.execute(
@@ -543,10 +572,36 @@ def open_count(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUI
             ConversationMember.left_at.is_(None),
             Conversation.state.in_(LIVE),
             Conversation.closing_at.is_(None),
+            Conversation.held_at.is_(None),
+            or_(
+                Conversation.state != ASKING,
+                Conversation.asked_as_id == ConversationMember.character_id,
+            ),
         )
         .group_by(ConversationMember.character_id)
     )
     return {character_id: count for character_id, count in rows if character_id}
+
+
+def held_count(db: Session, character_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """How many conversations not closed each character put on hold (#1508)."""
+    if not character_ids:
+        return {}
+    rows = db.execute(
+        select(Conversation.held_as_id, func.count())
+        .where(
+            Conversation.held_as_id.in_(character_ids),
+            Conversation.held_at.is_not(None),
+            Conversation.state == MADE,
+        )
+        .group_by(Conversation.held_as_id)
+    )
+    return {character_id: count for character_id, count in rows if character_id}
+
+
+def held(conversation: Conversation) -> bool:
+    """On hold (#1508): nobody writes in it until whoever held it takes it off hold."""
+    return conversation.state == MADE and conversation.held_at is not None
 
 
 # --- names -------------------------------------------------------------------------------
@@ -635,12 +690,10 @@ def check_set(
     parts: Mapping[str, Any],
     characters: Sequence[Character],
     allowed: Sequence[Character],
-    *,
-    adding: bool = False,
 ) -> None:
     """Refuse a set of characters that can't be a conversation: fewer than two, more
-    than the troupe allows, one that can't be picked, or one in as many open
-    conversations as the troupe allows."""
+    than the troupe allows, or one that can't be picked. Whether each is free is
+    `check_free`'s (#1508)."""
     if len({c.id for c in characters}) < 2:
         raise unprocessable("Pick at least one other character.")
     if len(characters) > parts["most_characters"]:
@@ -652,13 +705,6 @@ def check_set(
     outside = [c.name for c in characters if c.id not in can]
     if outside:
         raise unprocessable(f"{listed(outside)} can't be in a conversation in {troupe.name}.")
-    if adding:
-        return
-    counts = open_count(db, [c.id for c in characters])
-    most = most_open_for(db, troupe.id, parts, [c.id for c in characters])
-    full = [(c.name, most[c.id]) for c in characters if counts.get(c.id, 0) >= most[c.id]]
-    if full:
-        raise at_most_open(troupe, full)
 
 
 def cooling(
@@ -701,6 +747,60 @@ def busy_words(
         )
     each = [f"{c.name} (until {when(user, until[c.id])})" for c in characters]
     return f"{listed(each)} are busy: in a cooldown after a conversation ended."
+
+
+def full_of(
+    db: Session, troupe: Troupe, parts: Mapping[str, Any], characters: Sequence[Character]
+) -> list[tuple[Character, int]]:
+    """Of these characters, those in as many open conversations as each can be, each
+    with its limit."""
+    ids = [c.id for c in characters]
+    counts = open_count(db, ids)
+    most = most_open_for(db, troupe.id, parts, ids)
+    return [(c, most[c.id]) for c in characters if counts.get(c.id, 0) >= most[c.id]]
+
+
+def check_free(
+    db: Session,
+    actor: User,
+    troupe: Troupe,
+    parts: Mapping[str, Any],
+    characters: Sequence[Character],
+    asked_as: Character | None,
+) -> list[Character]:
+    """Who of `characters` is busy (#1508): in as many open conversations as it can be,
+    or waiting after one ended. Staff asking on their behalf are refused, as before. A
+    player's (or an NPC's) own character must be free, and one kept out of
+    conversations (its limit 0) is refused; the others busy are returned, for the
+    request to wait for them."""
+    full = full_of(db, troupe, parts, characters)
+    if asked_as is None:
+        if full:
+            raise at_most_open(troupe, [(c.name, most) for c, most in full])
+        check_cooling(db, actor, troupe, characters)
+        return []
+    mine = [most for c, most in full if c.id == asked_as.id]
+    if mine:
+        raise at_most_open(troupe, [(asked_as.name, mine[0])])
+    until = cooling(db, troupe, [c.id for c in characters])
+    if asked_as.id in until:
+        raise conflict(busy_words(actor, [asked_as], until))
+    barred = [(c.name, 0) for c, most in full if most == 0]
+    if barred:
+        raise at_most_open(troupe, barred)
+    busy = {c.id for c, _ in full} | set(until)
+    return [c for c in characters if c.id in busy and c.id != asked_as.id]
+
+
+def busy_among(
+    db: Session, troupe: Troupe, characters: Sequence[Character], but: uuid.UUID | None
+) -> list[Character]:
+    """Who of `characters` but `but` is busy now, as a storyteller approves a request
+    (#1508): refusing nobody."""
+    parts = rules_of(troupe)
+    full = {c.id for c, _ in full_of(db, troupe, parts, characters)}
+    full |= set(cooling(db, troupe, [c.id for c in characters]))
+    return [c for c in characters if c.id in full and c.id != but]
 
 
 def check_cooling(
@@ -749,25 +849,29 @@ def ask(
     if found is not None and found.state in LIVE:
         return Asked(found, existing=True)
     check_set(db, troupe, parts, characters, allowed)
-    check_cooling(db, actor, troupe, characters)
+    # Busy characters (#1508): the request waits for them, once approved.
+    busy = check_free(db, actor, troupe, parts, characters, asked_as)
     place = place_of(db, troupe)
     chosen = check_name(name, place) if len(characters) > 2 else None
     wait = parts["mode"] == APPROVAL and not as_staff
+    if wait:
+        busy = []
     if found is not None:
-        reopen(db, actor, found, asked_as, wait=wait)
+        reopen(db, actor, found, asked_as, wait=wait, busy=busy)
         return Asked(found, existing=False)
     here = place == HORATIO
+    opens = not wait and not busy
     conversation = Conversation(
         troupe_id=troupe.id,
         members_key=key,
         place=place,
-        state=WAITING if wait else MADE if here else QUEUED,
+        state=WAITING if wait else ASKING if busy else MADE if here else QUEUED,
         chosen_name=chosen,
         asked_by_id=actor.id,
         asked_as_id=asked_as.id if asked_as else None,
         asked_at=now(),
-        made_at=now() if here and not wait else None,
-        due_at=None if wait or here else now(),
+        made_at=now() if here and opens else None,
+        due_at=None if not opens or here else now(),
         given={},
         waiting={},
         problems={},
@@ -801,22 +905,39 @@ def ask(
         troupe_id=troupe.id,
         character_id=asked_as.id if asked_as else None,
         names=listed([c.name for c in characters]),
-        how="for approval" if wait else "made at once" if not as_staff else "on their behalf",
+        how="for approval"
+        if wait
+        else "waiting for busy characters"
+        if busy
+        else "made at once"
+        if not as_staff
+        else "on their behalf",
     )
     if wait:
         tell_deciders(db, troupe, conversation, actor, characters)
+    elif busy:
+        assert asked_as is not None
+        from horatio import conversation_requests
+
+        conversation_requests.start(db, actor, conversation, asked_as, busy)
     elif here:
         opened_in_horatio(db, conversation, actor)
     return Asked(conversation, existing=False)
 
 
-def opened_in_horatio(db: Session, conversation: Conversation, actor: User | None) -> None:
+def opened_in_horatio(
+    db: Session,
+    conversation: Conversation,
+    actor: User | None,
+    told: Iterable[uuid.UUID] = (),
+) -> None:
     """A conversation held in Horatio is open (#1510): the people let in, but whoever
-    opened it, are told, with its page."""
+    opened it (and those `told` already), are told, with its page."""
     troupe = db.get_one(Troupe, conversation.troupe_id)
     others = [m.character_name for m in members(db, conversation)]
+    skip = set(told)
     for user_id, characters in people(db, conversation).items():
-        if actor is not None and user_id == actor.id:
+        if (actor is not None and user_id == actor.id) or user_id in skip:
             continue
         mine = {c.name for c in characters}
         with_whom = listed([n for n in others if n not in mine]) or listed(others)
@@ -851,12 +972,18 @@ def tell_deciders(
 
 
 def reopen(
-    db: Session, actor: User, conversation: Conversation, asked_as: Character | None, wait: bool
+    db: Session,
+    actor: User,
+    conversation: Conversation,
+    asked_as: Character | None,
+    wait: bool,
+    busy: Sequence[Character] = (),
 ) -> None:
     """Reopen a closed conversation for its set of characters, asked for again: it
-    waits for approval, or is made again by the worker, as a new channel (#1466 starts
-    it with a link to the history it kept). It is held where the troupe holds
-    conversations now (#1510): held in Horatio, it is open at once once approved."""
+    waits for approval, or for its busy characters to join (#1508), or is made again by
+    the worker, as a new channel (#1466 starts it with a link to the history it kept).
+    It is held where the troupe holds conversations now (#1510): held in Horatio, it is
+    open at once once approved."""
     troupe = db.get_one(Troupe, conversation.troupe_id)
     place = place_of(db, troupe)
     if place != conversation.place and conversation.chosen_name:
@@ -864,7 +991,8 @@ def reopen(
         conversation.chosen_name = check_name(conversation.chosen_name, place)
     conversation.place = place
     here = place == HORATIO
-    conversation.state = WAITING if wait else MADE if here else QUEUED
+    opens = not wait and not busy
+    conversation.state = WAITING if wait else ASKING if busy else MADE if here else QUEUED
     conversation.asked_by_id = actor.id
     conversation.asked_as_id = asked_as.id if asked_as else None
     conversation.asked_at = now()
@@ -883,8 +1011,10 @@ def reopen(
     conversation.closed_at = None
     conversation.last_active_at = None
     conversation.closing_try_at = None
-    conversation.due_at = None if wait or here else now()
-    conversation.made_at = now() if here and not wait else conversation.made_at
+    unheld(conversation)
+    conversation.saved_through = None
+    conversation.due_at = None if not opens or here else now()
+    conversation.made_at = now() if here and opens else conversation.made_at
     characters = characters_of(db, conversation)
     audit.record(
         db,
@@ -896,8 +1026,21 @@ def reopen(
     )
     if wait:
         tell_deciders(db, troupe, conversation, actor, characters)
+    elif busy:
+        assert asked_as is not None
+        from horatio import conversation_requests
+
+        conversation_requests.start(db, actor, conversation, asked_as, busy)
     elif here:
         opened_in_horatio(db, conversation, actor)
+
+
+def unheld(conversation: Conversation) -> None:
+    """No longer on hold (#1508)."""
+    conversation.held_at = None
+    conversation.held_by_id = None
+    conversation.held_as_id = None
+    conversation.held_try_at = None
 
 
 # --- approving -------------------------------------------------------------------------------
@@ -915,17 +1058,42 @@ def waiting_in(db: Session, troupe: Troupe) -> list[Conversation]:
 
 
 def approve(db: Session, actor: User, conversation: Conversation) -> None:
-    """A storyteller approves a request: the worker makes it, and its asker is told."""
+    """A storyteller approves a request: the worker makes it, and its asker is told.
+    With a character in it busy now (#1508), it waits for them to join it first."""
     if conversation.state != WAITING:
         raise conflict("This request isn't waiting for approval.")
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    characters = characters_of(db, conversation)
+    asked_as = db.get(Character, conversation.asked_as_id) if conversation.asked_as_id else None
+    busy = (
+        busy_among(db, troupe, characters, asked_as.id)
+        if asked_as is not None and any(c.id == asked_as.id for c in characters)
+        else []
+    )
     here = in_horatio(conversation)
-    conversation.state = MADE if here else QUEUED
     conversation.decided_by_id = actor.id
     conversation.decided_at = now()
+    names = listed([c.name for c in characters])
+    if busy:
+        assert asked_as is not None
+        conversation.state = ASKING
+        audit.record(
+            db,
+            actor,
+            "conversation.approved",
+            troupe_id=conversation.troupe_id,
+            character_id=conversation.asked_as_id,
+            names=names,
+        )
+        from horatio import conversation_requests
+
+        asker = db.get_one(User, conversation.asked_by_id)
+        conversation_requests.start(db, asker, conversation, asked_as, busy, approved=True)
+        return
+    conversation.state = MADE if here else QUEUED
     conversation.due_at = None if here else now()
     if here:
         conversation.made_at = now()
-    names = listed([c.name for c in characters_of(db, conversation)])
     audit.record(
         db,
         actor,
@@ -999,12 +1167,15 @@ def change_settings(
     idle_days: int = IDLE_DAYS,
     cooldown_hours: int = COOLDOWN_HOURS,
     place: str | None = None,
+    most_held: int = MOST_HELD,
+    lapse_hours: int = LAPSE_HOURS,
 ) -> None:
     """Change who can ask, the limits, the days without a message before one closes,
     the hours a character waits after one ends, and where conversations are held
-    (#1510; None leaves it). Turned off, existing conversations stay as they are;
-    requests waiting for approval still wait. Moved, each open conversation stays where
-    it is until it closes."""
+    (#1510; None leaves it); the most on hold for each character and the hours a
+    request waiting for a busy one lasts (#1508). Turned off, existing conversations
+    stay as they are; requests waiting for approval still wait. Moved, each open
+    conversation stays where it is until it closes."""
     if mode not in MODES:
         raise unprocessable("Choose off, open or needs approval.")
     if place is not None and place not in PLACES:
@@ -1020,6 +1191,8 @@ def change_settings(
         "most_open": most_open,
         "idle_days": idle_days,
         "cooldown_hours": cooldown_hours,
+        "most_held": most_held,
+        "lapse_hours": lapse_hours,
     }
     changed = was != wanted
     defaults = {
@@ -1028,6 +1201,8 @@ def change_settings(
         "most_open": MOST_OPEN,
         "idle_days": IDLE_DAYS,
         "cooldown_hours": COOLDOWN_HOURS,
+        "most_held": MOST_HELD,
+        "lapse_hours": LAPSE_HOURS,
     }
     # Only what differs from the default is kept, as the settings export reads it. The
     # place is kept once chosen: its default follows whether Discord is connected.
@@ -1054,6 +1229,8 @@ def change_settings(
             most_open=most_open,
             idle_days=idle_days,
             cooldown_hours=cooldown_hours,
+            most_held=most_held,
+            lapse_hours=lapse_hours,
         )
 
 
@@ -1138,8 +1315,9 @@ def ended(conversation: Conversation) -> bool:
 
 
 def changing(db: Session, user: User, conversation: Conversation) -> bool:
-    """Who can add characters: the people in it, and the troupe's running staff."""
-    if conversation.state == CLOSED or ended(conversation):
+    """Who can add characters: the people in it, and the troupe's running staff. Not
+    to a request waiting for busy characters (#1508), which its asker withdraws."""
+    if conversation.state in (CLOSED, ASKING) or ended(conversation):
         return False
     troupe = db.get_one(Troupe, conversation.troupe_id)
     return user.id in players_of(db, conversation) or running(db, user, troupe)
@@ -1147,7 +1325,11 @@ def changing(db: Session, user: User, conversation: Conversation) -> bool:
 
 def renaming(db: Session, user: User, conversation: Conversation) -> bool:
     """Who can rename one of three or more: its asker and the troupe's running staff."""
-    if conversation.state == CLOSED or ended(conversation) or len(members(db, conversation)) < 3:
+    if (
+        conversation.state in (CLOSED, ASKING)
+        or ended(conversation)
+        or len(members(db, conversation)) < 3
+    ):
         return False
     troupe = db.get_one(Troupe, conversation.troupe_id)
     return conversation.asked_by_id == user.id or running(db, user, troupe)
@@ -1155,7 +1337,7 @@ def renaming(db: Session, user: User, conversation: Conversation) -> bool:
 
 def taking_out(db: Session, user: User, conversation: Conversation) -> set[uuid.UUID]:
     """The characters `user` can take out: their own, or as running staff any."""
-    if conversation.state == CLOSED or ended(conversation):
+    if conversation.state in (CLOSED, ASKING) or ended(conversation):
         return set()
     troupe = db.get_one(Troupe, conversation.troupe_id)
     found = members(db, conversation)
@@ -1341,7 +1523,7 @@ def mark_closing(
     if reason in (ALONE, DUPLICATE):
         conversation.members_key = None
     conversation.merged_into_id = merged_into.id if merged_into else None
-    if conversation.state in (WAITING, QUEUED):
+    if conversation.state in (WAITING, ASKING, QUEUED):
         closed(db, conversation)
         return
     conversation.closing_at = at
@@ -1397,12 +1579,19 @@ def closing_due(db: Session, at: datetime | None = None) -> list[Conversation]:
 def closed(db: Session, conversation: Conversation) -> None:
     """The conversation is closed: its channel is gone (#1466 deletes it once its
     history is saved), or it never had one. Asking for its set again reopens it."""
+    was = conversation.state
     conversation.state = CLOSED
     conversation.closed_at = now()
     conversation.closing_at = None
     conversation.closing_try_at = None
     conversation.due_at = None
     conversation.waiting = {}
+    unheld(conversation)
+    if was == ASKING:
+        # Its request waiting for busy characters ends with it (#1508).
+        from horatio import conversation_requests
+
+        conversation_requests.ended_with(db, conversation)
     audit.record(
         db,
         None,
@@ -1533,6 +1722,22 @@ def work_due_now() -> int:
         return 0
     with get_sessionmaker()() as db:
         return work_due(db)
+
+
+def player_rule(conversation: Conversation, access: discord.BotAccess) -> tuple[int, int]:
+    """What a member of the conversation is allowed and denied in its channel: read and
+    write, or on hold (#1508) read only, denied what the bot may deny of writing."""
+    if conversation.held_at is None:
+        return discord_channels.PLAYER_ALLOW, 0
+    deny = discord.WRITING & access.server_permissions()
+    return discord_channels.PLAYER_ALLOW & ~deny, deny
+
+
+def fits_rule(rule: Mapping[str, Any] | None, allow: int, deny: int) -> bool:
+    """Whether a channel's overwrite allows `allow` and denies `deny`."""
+    return discord_channels.allows(rule, allow) and (
+        rule is not None and int(rule.get("deny", 0)) & deny == deny
+    )
 
 
 def work(
@@ -1667,12 +1872,13 @@ def build(db: Session, row: TroupeConnector, conversation: Conversation, at: dat
         db, troupe, conversation, seats(db, conversation, managed), managed, access, server
     )
     topic = topic_for(characters)
+    allow, deny = player_rule(conversation, access)
     rules = discord_channels.overwrites(guild, access.bot_id, roles, None) + [
         {
             "id": s.discord_id,
             "type": discord_channels.MEMBER,
-            "allow": str(discord_channels.PLAYER_ALLOW),
-            "deny": "0",
+            "allow": str(allow),
+            "deny": str(deny),
         }
         for s in seated
     ]
@@ -1697,11 +1903,14 @@ def build(db: Session, row: TroupeConnector, conversation: Conversation, at: dat
     conversation.channel_name = name
     conversation.made_at = at
     conversation.note = None
+    # A new channel: none of its history is saved yet (#1508).
+    conversation.saved_through = None
     conversation.given = {
         "slug": slug,
         "topic": topic,
         "people": [s.discord_id for s in seated],
         "roles": roles,
+        "held": conversation.held_at is not None,
     }
     conversation.waiting = waiting
     if any(w["status"] == ABSENT for w in waiting.values()):
@@ -1911,23 +2120,36 @@ def step(
             discord.remove_permission(channel_id, person)
             done.append("took someone out")
     newly: list[Seat] = []
+    # On hold (#1508): every member reads it and writes nothing, until it is taken off.
+    held_now = conversation.held_at is not None
+    flipped = bool(given.get("held")) != held_now
+    allow, deny = player_rule(conversation, access)
     for seat in seated:
         assert seat.discord_id is not None
-        if not discord_channels.allows(
-            rules.get(seat.discord_id), discord_channels.PLAYER_ALLOW
-        ) and (full or seat.discord_id not in given_people):
+        if not fits_rule(rules.get(seat.discord_id), allow, deny) and (
+            full or seat.discord_id not in given_people or flipped
+        ):
             discord.set_permission(
-                channel_id,
-                seat.discord_id,
-                discord_channels.MEMBER,
-                discord_channels.PLAYER_ALLOW,
-                0,
+                channel_id, seat.discord_id, discord_channels.MEMBER, allow, deny
             )
-            done.append(f"let {seat.user.display_name} in")
             if seat.discord_id not in given_people:
+                done.append(f"let {seat.user.display_name} in")
                 newly.append(seat)
+            elif flipped:
+                done.append(
+                    f"{'made it read-only' if held_now else 'let them write again'} for"
+                    f" {seat.user.display_name}"
+                )
+            else:
+                done.append(f"let {seat.user.display_name} in")
     discord_channels.save(row, managed)
-    conversation.given = {"slug": slug, "topic": topic, "people": sorted(wanted), "roles": roles}
+    conversation.given = {
+        "slug": slug,
+        "topic": topic,
+        "people": sorted(wanted),
+        "roles": roles,
+        "held": held_now,
+    }
     conversation.waiting = waiting
     conversation.note = None
     if full:
@@ -2024,8 +2246,9 @@ def check(
                 shut.append("everyone can see it")
             if not discord_channels.allows(rules.get(access.bot_id), discord_channels.BOT_ALLOW):
                 shut.append("the Horatio bot isn't let in")
+            needs = player_rule(conversation, access)[0]
             if any(
-                not discord_channels.allows(rules.get(str(p)), discord_channels.PLAYER_ALLOW)
+                not discord_channels.allows(rules.get(str(p)), needs)
                 for p in given.get("people") or []
             ):
                 shut.append("someone in it isn't let in")
@@ -2039,9 +2262,11 @@ def check(
                     FIX,
                 )
                 seen.add(ACCESS)
-            behind = slug_for(conversation, characters) != given.get("slug") or topic_for(
-                characters
-            ) != given.get("topic")
+            behind = (
+                slug_for(conversation, characters) != given.get("slug")
+                or topic_for(characters) != given.get("topic")
+                or bool(given.get("held")) != (conversation.held_at is not None)
+            )
             if behind or conversation.waiting:
                 queue(conversation, at)
         conversation.problems = {

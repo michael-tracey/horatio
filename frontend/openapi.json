@@ -6114,6 +6114,13 @@
             "title": "Idle Days",
             "type": "integer"
           },
+          "lapse_hours": {
+            "default": 24,
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Lapse Hours",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "off",
@@ -6127,6 +6134,13 @@
             "maximum": 50.0,
             "minimum": 2.0,
             "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_held": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Most Held",
             "type": "integer"
           },
           "most_open": {
@@ -18580,8 +18594,21 @@
         "type": "object"
       },
       "ConversationLimitsIn": {
-        "description": "A character's own limits in a troupe (#1509): each one sent is set, or with null\ngoes back to the troupe's; one left out stays as it is. 0 open: it can't be in a\nconversation.",
+        "description": "A character's own limits in a troupe (#1509): each one sent is set, or with null\ngoes back to the troupe's; one left out stays as it is. 0 open: it can't be in a\nconversation; 0 on hold (#1508): it can't put one on hold.",
         "properties": {
+          "most_held": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Held"
+          },
           "most_open": {
             "anyOf": [
               {
@@ -18608,15 +18635,31 @@
         "type": "object"
       },
       "ConversationLimitsOut": {
-        "description": "For the troupe's running staff (#1509): the troupe's limit on open conversations,\nand the character's own over it, None where it has none.",
+        "description": "For the troupe's running staff (#1509): the troupe's limits on open conversations\nand on those on hold (#1508), and the character's own over each, None where it has\nnone.",
         "properties": {
           "can_change": {
             "title": "Can Change",
             "type": "boolean"
           },
+          "most_held": {
+            "default": 1,
+            "title": "Most Held",
+            "type": "integer"
+          },
           "most_open": {
             "title": "Most Open",
             "type": "integer"
+          },
+          "own_most_held": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Most Held"
           },
           "own_most_open": {
             "anyOf": [
@@ -18824,6 +18867,11 @@
             "title": "Can Rename",
             "type": "boolean"
           },
+          "can_unhold": {
+            "default": false,
+            "title": "Can Unhold",
+            "type": "boolean"
+          },
           "chosen": {
             "title": "Chosen",
             "type": "boolean"
@@ -18873,6 +18921,40 @@
               }
             ],
             "title": "Ended By"
+          },
+          "held_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held As"
+          },
+          "held_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held At"
+          },
+          "held_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held By"
           },
           "id": {
             "format": "uuid",
@@ -18972,9 +19054,20 @@
             "title": "Prompts",
             "type": "array"
           },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversationRequestOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "enum": [
               "waiting",
+              "asking",
               "queued",
               "made",
               "closed"
@@ -19173,6 +19266,163 @@
         "title": "ConversationRefusal",
         "type": "object"
       },
+      "ConversationRequestOut": {
+        "description": "A request for a conversation waiting for its busy characters (#1508), or one\nthat ended, as the requests log keeps it.",
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/RequestAnswerOut"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "asked_as": {
+            "title": "Asked As",
+            "type": "string"
+          },
+          "asked_as_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As Id"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "asked_by": {
+            "title": "Asked By",
+            "type": "string"
+          },
+          "can_leave_word": {
+            "title": "Can Leave Word",
+            "type": "boolean"
+          },
+          "can_withdraw": {
+            "title": "Can Withdraw",
+            "type": "boolean"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lapses_at": {
+            "format": "date-time",
+            "title": "Lapses At",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "names": {
+            "title": "Names",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "joined",
+              "turned_away",
+              "lapsed",
+              "withdrawn"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "troupe_name": {
+            "title": "Troupe Name",
+            "type": "string"
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word"
+          },
+          "word_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word At"
+          }
+        },
+        "required": [
+          "id",
+          "troupe_id",
+          "troupe_name",
+          "conversation_id",
+          "title",
+          "names",
+          "asked_by",
+          "asked_as",
+          "asked_as_id",
+          "asked_at",
+          "lapses_at",
+          "state",
+          "ended_at",
+          "word",
+          "word_at",
+          "answers",
+          "mine",
+          "can_withdraw",
+          "can_leave_word"
+        ],
+        "title": "ConversationRequestOut",
+        "type": "object"
+      },
       "ConversationSettingsIn": {
         "properties": {
           "cooldown_hours": {
@@ -19189,6 +19439,13 @@
             "title": "Idle Days",
             "type": "integer"
           },
+          "lapse_hours": {
+            "default": 24,
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Lapse Hours",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "off",
@@ -19202,6 +19459,13 @@
             "maximum": 50.0,
             "minimum": 2.0,
             "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_held": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Most Held",
             "type": "integer"
           },
           "most_open": {
@@ -19250,6 +19514,13 @@
             "title": "Idle Days",
             "type": "integer"
           },
+          "lapse_hours": {
+            "default": 24,
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Lapse Hours",
+            "type": "integer"
+          },
           "mode": {
             "enum": [
               "off",
@@ -19263,6 +19534,13 @@
             "maximum": 50.0,
             "minimum": 2.0,
             "title": "Most Characters",
+            "type": "integer"
+          },
+          "most_held": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Most Held",
             "type": "integer"
           },
           "most_open": {
@@ -32626,6 +32904,25 @@
           "troupe"
         ],
         "title": "HitOut",
+        "type": "object"
+      },
+      "HoldChoiceOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "HoldChoiceOut",
         "type": "object"
       },
       "HolderOut": {
@@ -58253,28 +58550,108 @@
         "title": "RepricedOut",
         "type": "object"
       },
-      "RequestAnswerIn": {
+      "RequestAnswerOut": {
+        "description": "One busy character a request waits for (#1508), and what its player did.",
         "properties": {
-          "note": {
-            "maxLength": 4000,
-            "title": "Note",
+          "answer": {
+            "enum": [
+              "waiting",
+              "joined",
+              "turned_away"
+            ],
+            "title": "Answer",
             "type": "string"
           },
-          "outcome": {
-            "enum": [
-              "not_needed",
-              "refused",
-              "done"
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Outcome",
+            "title": "Answered At"
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "held": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held"
+          },
+          "hold_choices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HoldChoiceOut"
+            },
+            "title": "Hold Choices",
+            "type": "array"
+          },
+          "kept_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept At"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
             "type": "string"
+          },
+          "needs_hold": {
+            "default": false,
+            "title": "Needs Hold",
+            "type": "boolean"
+          },
+          "why_not_join": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not Join"
           }
         },
         "required": [
-          "outcome",
-          "note"
+          "character_id",
+          "name",
+          "answer",
+          "answered_at",
+          "kept_at",
+          "held"
         ],
-        "title": "RequestAnswerIn",
+        "title": "RequestAnswerOut",
         "type": "object"
       },
       "RequestFields": {
@@ -58427,6 +58804,36 @@
         "title": "RequestIn",
         "type": "object"
       },
+      "RequestJoinIn": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "hold_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold Id"
+          }
+        },
+        "title": "RequestJoinIn",
+        "type": "object"
+      },
       "RequestOut": {
         "properties": {
           "answer": {
@@ -58546,6 +58953,20 @@
           "closed_at"
         ],
         "title": "RequestOut",
+        "type": "object"
+      },
+      "RequestWordIn": {
+        "properties": {
+          "text": {
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RequestWordIn",
         "type": "object"
       },
       "RequestsBoard": {
@@ -65846,6 +66267,14 @@
               "$ref": "#/components/schemas/ConversationOut"
             },
             "title": "Conversations",
+            "type": "array"
+          },
+          "requests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConversationRequestOut"
+            },
+            "title": "Requests",
             "type": "array"
           },
           "settings": {
@@ -78946,6 +79375,24 @@
         "title": "LinkIn",
         "type": "object"
       },
+      "horatio__api__conversations__RequestAnswerIn": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          }
+        },
+        "title": "RequestAnswerIn",
+        "type": "object"
+      },
       "horatio__api__discord__MatchOut": {
         "description": "The member a player's typed Discord username found, for a storyteller to\nconfirm is them.",
         "properties": {
@@ -79224,6 +79671,30 @@
           "note"
         ],
         "title": "NoteIn",
+        "type": "object"
+      },
+      "horatio__api__quests__RequestAnswerIn": {
+        "properties": {
+          "note": {
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "not_needed",
+              "refused",
+              "done"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "note"
+        ],
+        "title": "RequestAnswerIn",
         "type": "object"
       },
       "horatio__api__sheets__AppliedOut": {
@@ -86305,6 +86776,54 @@
         "summary": "End Condition",
         "tags": [
           "conditions"
+        ]
+      }
+    },
+    "/api/characters/{character_id}/conversation-requests": {
+      "get": {
+        "description": "The requests the character asked, or was asked: for its player (or whoever it is\nassigned to), and the troupe's running staff.",
+        "operationId": "character_requests_api_characters__character_id__conversation_requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationRequestOut"
+                  },
+                  "title": "Response Character Requests Api Characters  Character Id  Conversation Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Character Requests",
+        "tags": [
+          "conversations"
         ]
       }
     },
@@ -97696,6 +98215,266 @@
         ]
       }
     },
+    "/api/conversation-requests/{request_id}/join": {
+      "post": {
+        "description": "Join now, as a busy character: one of its conversations goes on hold when it is\nat its limit. Once each busy character has joined, the conversation opens.",
+        "operationId": "join_request_api_conversation_requests__request_id__join_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestJoinIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join Request",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversation-requests/{request_id}/keep": {
+      "post": {
+        "description": "Keep it waiting, to join later.",
+        "operationId": "keep_request_api_conversation_requests__request_id__keep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/horatio__api__conversations__RequestAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Request",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversation-requests/{request_id}/turn-away": {
+      "post": {
+        "description": "Turn it away: the request ends, and its asker can leave word.",
+        "operationId": "turn_away_request_api_conversation_requests__request_id__turn_away_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/horatio__api__conversations__RequestAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Turn Away Request",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversation-requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Its asker withdraws it while it waits.",
+        "operationId": "withdraw_request_api_conversation_requests__request_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Request",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversation-requests/{request_id}/word": {
+      "put": {
+        "description": "Its asker leaves word once it was turned away: a short message of the request's\nown, never a letter.",
+        "operationId": "leave_word_api_conversation_requests__request_id__word_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestWordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Leave Word",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}": {
       "get": {
         "description": "One conversation, for the people in it and the troupe's staff.",
@@ -99025,6 +99804,50 @@
           }
         },
         "summary": "Reopen Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/unhold": {
+      "post": {
+        "description": "Take a conversation off hold (#1508): whoever put it on hold. Its members write in\nit again, in the same channel on Discord.",
+        "operationId": "unhold_conversation_api_conversations__conversation_id__unhold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unhold Conversation",
         "tags": [
           "conversations"
         ]
@@ -106056,7 +106879,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RequestAnswerIn"
+                "$ref": "#/components/schemas/horatio__api__quests__RequestAnswerIn"
               }
             }
           },

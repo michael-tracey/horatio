@@ -4846,6 +4846,108 @@ test("in a troupe without Discord, two players' characters hold a conversation i
   }
 });
 
+test("a narrator's NPC asks for a busy character, whose player joins now: their conversation goes on hold with its messages readable in Horatio, and both show where they stand (#1508)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "busy-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "busy-lead");
+  const player = await person(browser, "busy-selwyn");
+  const narrator = await person(browser, "busy-narrator");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.status() === 204 ? null : response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Velvet Hold ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const selwyn = await builtVampire(player.page, "Selwyn Ash", "Toreador", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  const joining = await send(player.page, "POST", `/api/characters/${selwyn}/home-troupe`, { troupe_id: troupeId });
+  const l = lead.page;
+  await send(l, "POST", `/api/approvals/${joining.id}/approve`);
+
+  // Held in Horatio, with one open conversation for each character; the lead sets the
+  // most on hold and how long a request waits, each with an (i).
+  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { place: "horatio", mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Private conversations" });
+  await expect(settings.getByLabel("Most on hold for one character")).toHaveValue("1");
+  await expect(settings.getByLabel("Hours a request waits for a busy character")).toHaveValue("24");
+  await settings.getByRole("button", { name: "About conversations on hold" }).click();
+  await expect(settings.getByText(/A conversation on hold counts against this, not against the most open\./)).toBeVisible();
+
+  // The lead opens one on Selwyn's behalf with the NPC Tobias, and Selwyn's player writes in it.
+  const tobias = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Tobias Vane", wizard: false });
+  const current = (await send(l, "POST", `/api/characters/${selwyn}/conversations`, { troupe_id: troupeId, others: [tobias.id] })).conversation;
+  expect(current.state).toBe("made");
+  await send(player.page, "POST", `/api/conversations/${current.id}/draft/send`, { text: "The ledger is under the floorboards." });
+
+  // The Prince, an NPC assigned to a narrator, asks for Selwyn, who is busy: the request waits.
+  await send(l, "PUT", `/api/troupes/${troupeId}/staff`, { handle: narrator.handle, role: "narrator" });
+  const prince = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Prince Aldric", wizard: false });
+  const me: { id: string } = await (await narrator.page.request.get("/api/auth/me")).json();
+  await send(l, "POST", `/api/troupes/${troupeId}/npc-assignments`, { character_id: prince.id, user_id: me.id });
+  const asked = (await send(narrator.page, "POST", `/api/characters/${prince.id}/conversations`, { troupe_id: troupeId, others: [selwyn] })).conversation;
+  expect(asked.state).toBe("asking");
+  const n = narrator.page;
+  await n.goto(`/conversations/${asked.id}`);
+  await expect(n.getByText("Waiting to be joined", { exact: true })).toBeVisible();
+  await expect(n.getByRole("group", { name: "Waiting to be joined" })).toContainText("Selwyn Ash is busy, so it waits for them to join it.");
+
+  // Selwyn's player is told, and joins now, putting the conversation with Tobias on hold.
+  const p = player.page;
+  await p.goto(`/characters/${selwyn}/conversations`);
+  await p.getByRole("button", { name: /^Notifications/ }).click();
+  await p.getByRole("dialog", { name: "Notifications" }).getByText(/Prince Aldric asks Selwyn Ash for a private conversation, and Selwyn Ash is busy/).click();
+  const answer = p.getByRole("form", { name: "Answer for Selwyn Ash" });
+  await expect(answer.getByLabel("Put on hold")).toHaveValue(current.id);
+  await expect(answer.getByRole("button", { name: "Keep it waiting" })).toBeVisible();
+  await expect(answer.getByRole("button", { name: "Turn it away" })).toBeVisible();
+  await answer.getByRole("button", { name: "Join now" }).click();
+
+  // The new one is open, and Selwyn's player writes in it.
+  await expect(p.getByText("Open", { exact: true })).toBeVisible();
+  await expect(p.getByRole("form", { name: "Write a message" })).toBeVisible();
+  await n.reload();
+  await expect(n.getByText("Open", { exact: true })).toBeVisible();
+
+  // The one with Tobias is on hold: its messages read as before, and nobody writes.
+  await p.goto(`/conversations/${current.id}`);
+  await expect(p.getByText("On hold", { exact: true })).toBeVisible();
+  await expect(p.getByRole("group", { name: "On hold" })).toContainText("busy-selwyn put it on hold, as Selwyn Ash");
+  const messages = p.getByRole("list", { name: "Messages so far" });
+  await expect(messages).toContainText("The ledger is under the floorboards.");
+  await expect(messages).toContainText("Selwyn Ash put this conversation on hold");
+  await expect(p.getByText(/^It is on hold: nobody writes in it/)).toBeVisible();
+  await expect(p.getByRole("form", { name: "Write a message" })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Take it off hold" })).toBeVisible();
+  await p.screenshot(shots("conversation-on-hold"));
+
+  // Selwyn's Conversations tab shows both, and the request, joined.
+  await p.goto(`/characters/${selwyn}/conversations`);
+  const listed = p.getByRole("list", { name: "Selwyn Ash's conversations" });
+  await expect(listed.getByRole("listitem").filter({ hasText: "Selwyn Ash and Tobias Vane" }).getByText("On hold", { exact: true })).toBeVisible();
+  await expect(listed.getByRole("listitem").filter({ hasText: "Prince Aldric and Selwyn Ash" }).getByText("Open", { exact: true })).toBeVisible();
+  const requests = p.getByRole("list", { name: "Selwyn Ash's requests" });
+  await expect(requests.getByRole("listitem", { name: "Prince Aldric asked Selwyn Ash" })).toContainText("Joined");
+
+  // The lead reads the request too, and raises Selwyn's own most on hold (#1509).
+  await l.goto(`/characters/${selwyn}/conversations`);
+  await expect(l.getByRole("list", { name: "Selwyn Ash's requests" }).getByRole("listitem", { name: "Prince Aldric asked Selwyn Ash" })).toBeVisible();
+  const limits = l.getByRole("region", { name: "Selwyn Ash's limits" });
+  await expect(limits.getByText("Empty: the troupe's (1 on hold).")).toBeVisible();
+  await limits.getByLabel("Most on hold").fill("2");
+  await limits.getByRole("button", { name: "Save" }).click();
+  await expect(limits.getByText("Not saved yet")).toHaveCount(0);
+  await l.reload();
+  await expect(l.getByRole("region", { name: "Selwyn Ash's limits" }).getByLabel("Most on hold")).toHaveValue("2");
+});
+
 test("a player ends a conversation from Horatio with a summary, and staff read it with its history (#1507)", async ({ browser }) => {
   const custodian = await person(browser, "quay-custodian");
   makeCustodian(custodian.email);

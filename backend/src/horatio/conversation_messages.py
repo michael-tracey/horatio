@@ -12,9 +12,10 @@ or throw away; once sent it is final: never changed or deleted. The troupe's run
 staff can hide any message, which then shows as hidden to its members, and show it
 again. Staff acting as staff never write.
 
-**Who can write.** The people let in (horatio.conversations.people), while it is open
-and not closing (`why_not_write`). A conversation marked to close for being idle can
-still be written in, which keeps it open, as on Discord.
+**Who can write.** The people let in (horatio.conversations.people), while it is open,
+not closing and not on hold (#1508, horatio.conversation_holding): `why_not_write`. A
+conversation marked to close for being idle can still be written in, which keeps it
+open, as on Discord.
 
 **Being told.** A member is told of a new message through the bell, and by push or
 email if they chose to be (horatio.notification_choices: `conversation.message`). Once,
@@ -125,10 +126,15 @@ def why_not_write(conversation: Conversation, at: datetime | None = None) -> str
         return "It is held on Discord."
     if conversation.state == conversations.WAITING:
         return "It is waiting for the storytellers to approve it."
+    if conversation.state == conversations.ASKING:
+        return "It is waiting for its busy characters to join it."
     if conversation.state == conversations.CLOSED:
         return "It is closed: its history is below."
     if conversation.closing_at is not None and conversation.closing_at <= at:
         return "It is closing: Horatio is keeping its history."
+    if conversation.held_at is not None:
+        # On hold (#1508): its members read it, and write once it is taken off hold.
+        return "It is on hold: nobody writes in it until whoever put it on hold takes it off."
     return None
 
 
@@ -475,10 +481,12 @@ def day(at: datetime | None) -> str:
 def say(db: Session, conversation: Conversation, kind: str, name: str, why: str | None) -> None:
     """What horatio.conversation_departures (and the idle warning) has Horatio say in a
     Discord channel, said here as a message of Horatio's own."""
-    from horatio import conversation_closing, conversation_departures
+    from horatio import conversation_closing, conversation_departures, conversation_holding
 
     gone = conversation_departures.gone_words(why)
-    if kind == conversation_departures.CLOSING:
+    if kind in (conversation_departures.HELD, conversation_departures.UNHELD):
+        text = conversation_holding.words(kind, name)
+    elif kind == conversation_departures.CLOSING:
         text = (
             f"{name} has {gone}, so this conversation closes {day(conversation.closing_at)}."
             f" Horatio keeps its history first. If {name} comes back before then, it stays open."

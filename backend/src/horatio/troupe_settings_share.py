@@ -600,6 +600,12 @@ class ConversationRulesIn(Strict):
         le=conversation_closing.IDLE_DAYS_MOST,
     )
     cooldown_hours: int | None = Field(default=None, ge=0, le=conversations.COOLDOWN_HOURS_MOST)
+    # The most on hold for each character, and the hours a request for a busy one lasts
+    # (#1508).
+    most_held: int | None = Field(default=None, ge=0, le=conversations.MOST_HELD_LIMIT)
+    lapse_hours: int | None = Field(
+        default=None, ge=conversations.LAPSE_HOURS_LEAST, le=conversations.LAPSE_HOURS_MOST
+    )
 
 
 def conversation_rules_words(value: Any) -> str:
@@ -610,14 +616,18 @@ def conversation_rules_words(value: Any) -> str:
         "most_open": conversations.MOST_OPEN,
         "idle_days": conversations.IDLE_DAYS,
         "cooldown_hours": conversations.COOLDOWN_HOURS,
+        "most_held": conversations.MOST_HELD,
+        "lapse_hours": conversations.LAPSE_HOURS,
         **found,
     }
     hours = rules["cooldown_hours"]
     words = (
         f"Players ask: {conversations.MODE_WORDS[rules['mode']]}; at most"
-        f" {rules['most_characters']} characters in one, {rules['most_open']} open for a"
-        f" character; closing after {rules['idle_days']} days without a message"
+        f" {rules['most_characters']} characters in one, {rules['most_open']} open and"
+        f" {rules['most_held']} on hold for a character; closing after {rules['idle_days']}"
+        " days without a message"
         + (f"; {hours} {'hour' if hours == 1 else 'hours'} to wait after one ends" if hours else "")
+        + f"; a request for a busy character lapsing after {rules['lapse_hours']} hours"
     )
     if rules.get("place"):
         words += f"; held {conversations.PLACE_WORDS[rules['place']]}"
@@ -1124,6 +1134,7 @@ NOT_EXPORTED_TABLES: dict[str, str] = {
     "conversations": "its players' private Discord conversations, on its own servers",
     "conversation_closings": "its closed conversations' histories, its players' own words",
     "conversation_exports": "its staff's downloads of its closed conversations",
+    "conversation_requests": "its characters' requests for conversations, and what came of them",
     "letters": "letters between its characters, their own words",
     "letter_grants": "extra letters given are play",
     "letter_awards": "letter awards from downtimes are play",
@@ -2762,6 +2773,8 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
                 rules["idle_days"],
                 rules["cooldown_hours"],
                 place=given.get("place"),
+                most_held=rules["most_held"],
+                lapse_hours=rules["lapse_hours"],
             )
         if touched("letters"):
             letters.change_settings(db, user, troupe, values["letters"])

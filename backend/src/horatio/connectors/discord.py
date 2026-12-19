@@ -53,6 +53,19 @@ MANAGE_ROLES = 1 << 28
 # To read a conversation's archived private threads before its channel is deleted
 # (#1466, horatio.conversation_history).
 MANAGE_THREADS = 1 << 34
+# Writing in a channel and its threads, which a conversation on hold denies its members
+# (#1508).
+ADD_REACTIONS = 1 << 6
+CREATE_PUBLIC_THREADS = 1 << 35
+CREATE_PRIVATE_THREADS = 1 << 36
+SEND_MESSAGES_IN_THREADS = 1 << 38
+WRITING = (
+    SEND_MESSAGES
+    | SEND_MESSAGES_IN_THREADS
+    | CREATE_PUBLIC_THREADS
+    | CREATE_PRIVATE_THREADS
+    | ADD_REACTIONS
+)
 # To make the channel's Horatio webhook, through which a news story posts as its
 # agency (#883, horatio.discord_webhooks).
 MANAGE_WEBHOOKS = 1 << 29

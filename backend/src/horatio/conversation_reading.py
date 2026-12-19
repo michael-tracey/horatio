@@ -212,10 +212,15 @@ def markdown(
             if closing.summary
             else ""
         )
+        # Its history so far, kept as it went on hold (#1508).
+        kept = (
+            f"Put on hold on {day(closing.closed_at)}, when Horatio kept its {count} so far."
+            if closing.reason == "held"
+            else f"Closed on {day(closing.closed_at)}, when Horatio kept its {count}."
+        )
         yield (
             f"{'' if n == 0 else chr(10)}# {title}\n\n"
-            f"A private conversation between {names} {where}{dates}."
-            f" Closed on {day(closing.closed_at)}, when Horatio kept its {count}.\n{ended}"
+            f"A private conversation between {names} {where}{dates}. {kept}\n{ended}"
         )
         thread: str | None = None
 

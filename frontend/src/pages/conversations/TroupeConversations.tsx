@@ -7,6 +7,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { listed } from "./conversations";
 import { Refuse } from "./ConversationPage";
+import { RequestsLog } from "./ConversationRequests";
 import { ConversationRow } from "./TalkPrivately";
 import { TroupeHistories } from "./TroupeHistories";
 
@@ -72,6 +73,12 @@ export function TroupeConversations({ troupeId }: { troupeId: string }) {
             </ul>
           </>
         )}
+      </Card>
+      <Card title="Requests">
+        <p className="mb-2 text-sm text-mist">
+          Every request for a busy character, newest first: who asked whom, when, and what happened, with any word left. Its characters' players see their own.
+        </p>
+        <RequestsLog requests={data.requests} label="Requests" />
       </Card>
       <TroupeHistories troupeId={troupeId} />
     </div>
