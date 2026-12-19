@@ -72,8 +72,14 @@ def retire(person: Person, character: str, reason: str = "final_death") -> None:
 
 
 def posted(server: FakeTalk) -> list[dict[str, Any]]:
-    """The bot's messages, each as it stands now."""
-    return [m.payload for m in server.messages.values() if m.webhook is None]
+    """The bot's messages, each as it stands now, but for the End the conversation
+    button's that starts every channel (#1507)."""
+    return [
+        m.payload
+        for m in server.messages.values()
+        if m.webhook is None
+        and not str(m.payload.get("content", "")).startswith("When this conversation is done")
+    ]
 
 
 def button_ids(message: dict[str, Any]) -> list[str]:

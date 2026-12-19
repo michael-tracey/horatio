@@ -54,6 +54,8 @@ export function closingWhy(reason: string | null | undefined): string {
       return "nobody has written in it for a while";
     case "by_hand":
       return "the troupe's staff closed it";
+    case "ended":
+      return "a member ended it";
     default:
       return "it is being closed";
   }

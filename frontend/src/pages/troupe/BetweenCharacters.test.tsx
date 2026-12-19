@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const DATA: BetweenCharactersOut = {
   can_decide: true,
-  conversations: { mode: "off", most_characters: 8, most_open: 10, idle_days: 30, needs: null, closing_waits: null },
+  conversations: { mode: "off", most_characters: 8, most_open: 10, idle_days: 30, cooldown_hours: 0, needs: null, closing_waits: null },
   letters: {
     mode: "open",
     most_recipients: 8,

@@ -85,6 +85,11 @@ export function ConversationPrintPage() {
                   {keptLine(h)}
                   {h.reason ? `. Closed because ${closingWhy(h.reason)}.` : "."}
                 </p>
+                {h.summary && (
+                  <p className="text-sm whitespace-pre-line">
+                    {h.ended_by ?? "A member"} ended it, and summed it up: {h.summary}
+                  </p>
+                )}
                 {parts
                   .filter((_, n) => wanted[n]?.history === h.id)
                   .map((p, n) => (

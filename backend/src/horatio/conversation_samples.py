@@ -6,8 +6,13 @@
 It writes through the same storage and in the same form as a real closing
 (horatio.conversation_history): `messages` messages (1,205 unless given, so two parts)
 from its characters in turn, one pinned with reactions, one with a picture, and a
-thread under the first message. Only to a folder on disk (`HORATIO_CONVERSATIONS_DIR`):
-it refuses to write to a bucket, which holds real histories.
+thread under the first message. One a member ended (#1507) keeps their summary. Only to
+a folder on disk (`HORATIO_CONVERSATIONS_DIR`): it refuses to write to a bucket, which
+holds real histories.
+
+    uv run python -m horatio.conversation_samples made <conversation id>
+
+has a queued conversation made, as though on Discord, so its members can end it.
 """
 
 import io
@@ -19,7 +24,7 @@ from datetime import timedelta
 from PIL import Image
 from sqlalchemy.orm import Session
 
-from horatio import conversation_history, conversations, pictures
+from horatio import conversation_ending, conversation_history, conversations, pictures
 from horatio.connectors import discord
 from horatio.conversation_storage import Folder, storage
 from horatio.models import Conversation, ConversationClosing
@@ -126,6 +131,8 @@ def sample(db: Session, conversation: Conversation, count: int = MESSAGES) -> Co
         )
         closing_id = uuid.uuid4()
         title = conversations.title_of(db, conversation).removeprefix("#")
+        ended = conversations.ended(conversation)
+        reason = conversations.ENDED if ended else conversations.IDLE
         saved = conversation_history.write(
             store,
             gathered,
@@ -136,8 +143,10 @@ def sample(db: Session, conversation: Conversation, count: int = MESSAGES) -> Co
             closing_id=closing_id,
             title=title,
             characters=[(m.character_id, m.character_name) for m in members],
-            reason=conversations.IDLE,
+            reason=reason,
             closed_at=conversations.now(),
+            summary=conversation.summary if ended else None,
+            ended_by=conversation_ending.ended_by(db, conversation),
         )
     finally:
         conversation_history.cleanup(folder)
@@ -146,7 +155,7 @@ def sample(db: Session, conversation: Conversation, count: int = MESSAGES) -> Co
         conversation_id=conversation.id,
         troupe_id=conversation.troupe_id,
         channel_name=title,
-        reason=conversations.IDLE,
+        reason=reason,
         path=saved.path,
         first_at=saved.first_at,
         last_at=saved.last_at,
@@ -157,10 +166,27 @@ def sample(db: Session, conversation: Conversation, count: int = MESSAGES) -> Co
         parts=saved.parts,
         size=saved.size,
     )
+    conversation.closing_reason = reason
+    conversation_ending.kept_with(conversation, closing)
     db.add(closing)
-    conversation.closing_reason = conversations.IDLE
     conversations.closed(db, conversation)
     return closing
+
+
+def made(db: Session, conversation: Conversation) -> None:
+    """Have a queued conversation made, as though on Discord: a made-up channel. Commits
+    nothing."""
+    if conversation.state != conversations.QUEUED:
+        raise SystemExit("Only a queued conversation.")
+    store = storage()
+    if not isinstance(store, Folder):
+        raise SystemExit("Only with HORATIO_CONVERSATIONS_DIR set: never with a bucket.")
+    conversation.state = conversations.MADE
+    conversation.guild_id = "1"
+    conversation.channel_id = str(discord.snowflake_at(conversations.now()))
+    conversation.channel_name = conversations.title_of(db, conversation).removeprefix("#")
+    conversation.made_at = conversations.now()
+    conversation.due_at = None
 
 
 def main(argv: list[str]) -> None:
@@ -168,6 +194,14 @@ def main(argv: list[str]) -> None:
 
     if not argv or len(argv) > 2:
         raise SystemExit(__doc__)
+    if argv[0] == "made":
+        with get_sessionmaker()() as db:
+            conversation = db.get(Conversation, uuid.UUID(argv[1]))
+            if conversation is None:
+                raise SystemExit("No such conversation.")
+            made(db, conversation)
+            db.commit()
+        return
     with get_sessionmaker()() as db:
         conversation = db.get(Conversation, uuid.UUID(argv[0]))
         if conversation is None:

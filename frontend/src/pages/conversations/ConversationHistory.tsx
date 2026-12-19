@@ -14,8 +14,9 @@ import { HistoryMessages } from "./HistoryMessages";
  * A conversation's history (#1466), on its page, for its members (those who left it
  * too) and the troupe's staff: each time it closed, Horatio kept its channel's messages
  * and its threads'. Read a part of 1,000 at a time, searched, printed or saved as a
- * PDF, or downloaded as Markdown. Staff can also close it now, keep it open when it is
- * marked to close, or reopen it once closed.
+ * PDF, or downloaded as Markdown. One a member ended (#1507) shows their summary. Staff
+ * can also close it now, keep it open when it is marked to close, or reopen it once
+ * closed.
  */
 export function ConversationHistory({ conversation: c }: { conversation: ConversationOut }) {
   const found = useQuery({
@@ -128,6 +129,12 @@ function History({ conversation: c, histories }: { conversation: ConversationOut
           #{history.channel_name}, closed on {dates.date(history.closed_at)}
           {history.reason ? ` (${closingWhy(history.reason)})` : ""}: {keptLine(history)}.
         </p>
+        {history.summary && (
+          <figure role="group" aria-label="Summary" className="flex flex-col gap-1 rounded-md border border-ash p-3">
+            <figcaption className="text-mist">{history.ended_by ?? "A member"} ended it, and summed it up:</figcaption>
+            <blockquote className="whitespace-pre-line text-parchment">{history.summary}</blockquote>
+          </figure>
+        )}
         <div className="flex flex-wrap gap-2">
           <LinkButton variant="secondary" to={`/print/conversations/${c.id}`}>
             Print or save as PDF

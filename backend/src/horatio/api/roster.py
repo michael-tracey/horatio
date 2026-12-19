@@ -617,7 +617,7 @@ MESSAGES: dict[str, str] = {
     " {conversation}, and it {what}.",
     "conversation.settings": "{actor} set the troupe's private Discord conversations to {mode},"
     " with at most {most_characters} characters in one and {most_open} open for each"
-    " character{closing_idle}.",
+    " character{closing_idle}{cooling}.",
     # A character's own limits over the troupe's (#1509): in the troupe's log alone.
     "conversation.character_limit": "{actor} set {who}'s limit of {limit} to {value},"
     " where the troupe's is {troupe_value}.",
@@ -626,6 +626,9 @@ MESSAGES: dict[str, str] = {
     "conversation.stays_open_idle": "The private Discord conversation {conversation} stays"
     " open: someone wrote in it after Horatio said it was idle.",
     "conversation.kept_open": "{actor} kept the private Discord conversation {conversation} open.",
+    # A member ending one, with a summary (#1507).
+    "conversation.ended": "{actor} ended the private conversation {conversation}, as"
+    " {characters}: “{summary}”",
     "conversation.histories_exported": "{actor} downloaded the histories of the troupe's"
     " {count} closed private Discord conversations, {how}.",
     "troupe.contact_stopped": "{actor} stopped {player} asking for private Discord conversations"
@@ -1571,6 +1574,13 @@ def message(
     values["closing_idle"] = (
         f", closing one nobody writes in for {data['idle_days']} days"
         if data.get("idle_days")
+        else ""
+    )
+    # The wait after a conversation ends (#1507); entries from before say nothing.
+    hours = data.get("cooldown_hours")
+    values["cooling"] = (
+        f", and a wait of {hours} {'hour' if hours == 1 else 'hours'} after one ends"
+        if isinstance(hours, int) and hours
         else ""
     )
     # Letters their characters may burn (#1498); entries from before say nothing.
