@@ -44,7 +44,7 @@ A way out of Horatio that a troupe sets up, such as its Discord server or email,
 
 ## Conversation
 
-A private channel on a troupe's Discord between characters of the troupe, that a player asks for (see [Talking privately on Discord](players.md#talking-privately-on-discord)). It is its exact set of characters: asking for the same ones again takes you to theirs. Its characters' players and the troupe's staff are let in. One nobody writes in for a month (or however long the troupe sets) closes, and Horatio keeps its history first.
+A private conversation between characters of a troupe, that a player asks for (see [Talking privately](players.md#talking-privately)): a channel on the troupe's Discord, or held in Horatio itself, as the troupe chooses. It is its exact set of characters: asking for the same ones again takes you to theirs. Its characters' players and the troupe's staff are let in. One nobody writes in for a month (or however long the troupe sets) closes, and Horatio keeps its history first.
 
 ## Custodian
 

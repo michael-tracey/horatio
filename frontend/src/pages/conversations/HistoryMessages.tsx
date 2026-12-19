@@ -1,4 +1,5 @@
 import type { HistoryMessageOut } from "../../api/types";
+import { Markdown } from "../../components/Markdown";
 import { useDates } from "../../dates";
 import { blocks, writer } from "./history";
 
@@ -6,7 +7,8 @@ import { blocks, writer } from "./history";
  * A history's messages as they were written (#1466): who (as their character, where
  * Horatio knows it), when, whether pinned or edited, the words, pictures and other
  * files, and reactions as counts; each thread's under its name, after the message it
- * started from. `print` draws it black on white for the print view.
+ * started from. One written in Horatio (#1510) is Markdown, and one the troupe's staff hid
+ * says so. `print` draws it black on white for the print view.
  */
 export function HistoryMessages({ messages, print = false, marked }: { messages: HistoryMessageOut[]; print?: boolean; marked?: string | null }) {
   return (
@@ -39,8 +41,10 @@ function Message({ message: m, print, marked }: { message: HistoryMessageOut; pr
         <span className={`text-xs ${quiet}`}>{dates.dateTime(m.at)}</span>
         {m.pinned && <span className="rounded border px-1 text-xs">Pinned</span>}
         {m.edited && <span className={`text-xs ${quiet}`}>(edited)</span>}
+        {m.hidden && <span className="rounded border px-1 text-xs">Hidden</span>}
       </p>
-      {m.text && <p className="text-sm break-words whitespace-pre-wrap">{m.text}</p>}
+      {m.hidden && !m.text && m.files.length === 0 && <p className={`text-sm italic ${quiet}`}>The troupe's staff hid this message.</p>}
+      {m.text && (m.markdown ? <Markdown text={m.text} /> : <p className="text-sm break-words whitespace-pre-wrap">{m.text}</p>)}
       {m.files.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {m.files.map((f, n) =>

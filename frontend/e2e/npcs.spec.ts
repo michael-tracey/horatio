@@ -717,8 +717,9 @@ test("a storyteller opens Post in IC chat as NPC, told where to choose the chann
   await expect(p.getByText("Bastien Moreau hasn't posted in IC chat yet.")).toBeVisible();
   await expect(p.getByRole("link", { name: "Connectors › Discord" })).toBeVisible();
   // On a phone its tabs are one picker, as a PC's are (#1220), with every tab in its sheet
-  // and no row to scroll sideways; on a wide screen they are still one row.
-  const tabs = ["Build", "Sheet", "Status & Titles", "Equipment", "Influence", "IC chat", "Backstory", "Log"];
+  // and no row to scroll sideways; on a wide screen they are still one row. With no Discord
+  // server, its troupe holds conversations in Horatio, so it has a Conversations tab (#1510).
+  const tabs = ["Build", "Sheet", "Status & Titles", "Equipment", "Influence", "IC chat", "Conversations", "Backstory", "Log"];
   if (isPhone(p)) {
     await expect(p.locator("main").getByRole("navigation", { name: "Character tabs" }).getByRole("button")).toHaveAccessibleName(/^IC chat\b/);
     const sheet = await openSections(p, "Character tabs");

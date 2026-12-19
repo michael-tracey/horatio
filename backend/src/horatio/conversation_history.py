@@ -378,12 +378,15 @@ def write(
     characters: Sequence[tuple[uuid.UUID | None, str]],
     reason: str | None,
     closed_at: datetime,
+    place: str = "discord",
     summary: str | None = None,
     ended_by: str | None = None,
 ) -> Saved:
     """Write a gathered history: its pictures, its parts, then its manifest, each
-    checked once written. One a member ended (#1507) keeps their summary, and who they
-    are, in its manifest. Raises StorageError."""
+    checked once written. A conversation held in Horatio (#1510,
+    horatio.conversation_messages) is written the same way, with no channel on Discord
+    (`place`). One a member ended (#1507) keeps their summary, and who they are, in its
+    manifest. Raises StorageError."""
     path = closing_folder(troupe_id, conversation_id, closing_id)
     size = 0
     for picture in sorted((gathered.folder / "pictures").glob("*.webp")):
@@ -398,6 +401,7 @@ def write(
         "troupe_id": str(troupe_id),
         "conversation_id": str(conversation_id),
         "closing_id": str(closing_id),
+        "place": place,
         "channel": {"id": channel_id, "name": title, "guild_id": guild_id},
         "characters": [{"id": str(c) if c else None, "name": n} for c, n in characters],
         "reason": reason,

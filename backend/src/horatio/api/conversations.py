@@ -17,6 +17,7 @@ from horatio import (
     conversation_closing,
     conversation_departures,
     conversation_ending,
+    conversation_messages,
     conversation_reading,
     conversations,
     whos_who,
@@ -39,6 +40,8 @@ router = APIRouter(tags=["conversations"])
 
 State = Literal["waiting", "queued", "made", "closed"]
 Mode = Literal["off", "open", "approval"]
+# Where conversations are held (#1510).
+Place = Literal["discord", "horatio"]
 
 
 class ConversationMemberOut(BaseModel):
@@ -85,6 +88,8 @@ class ConversationOut(BaseModel):
     troupe_id: uuid.UUID
     troupe_name: str
     state: State
+    # Where it is held: a channel on Discord, or in Horatio (#1510).
+    place: Place = "discord"
     # Its channel's name as it is, or as it will be: "#agnes-wren-marcus-vale".
     title: str
     # Whether its asker chose the name (a conversation of three or more).
@@ -116,6 +121,8 @@ class ConversationOut(BaseModel):
     can_decide: bool
     # Horatio's questions still open, once a character in it died or retired.
     prompts: list[ConversationPromptOut] = []
+    # Held in Horatio: someone else wrote in it since the viewer last read it.
+    unread: bool = False
     # Whether the viewer can end it (#1507): a member, of one under way.
     can_end: bool = False
     # Who ended it, while it closes.
@@ -150,6 +157,8 @@ class ConversationTroupeOut(BaseModel):
     why_not: str | None
     mode: Mode
     most_characters: int
+    # Where a conversation asked for now is held (#1510).
+    place: Place = "discord"
     # Asking as the character, its player; or on its behalf, as running staff.
     as_player: bool
     on_behalf: bool
@@ -210,7 +219,7 @@ class ConversationEnd(BaseModel):
     summary: str = Field(max_length=conversation_ending.SUMMARY_LIMIT)
 
 
-class ConversationSettingsIn(BaseModel):
+class ConversationRulesIn(BaseModel):
     mode: Mode
     most_characters: int = Field(ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
     most_open: int = Field(ge=1, le=conversations.MOST_OPEN_LIMIT)
@@ -226,8 +235,16 @@ class ConversationSettingsIn(BaseModel):
     )
 
 
-class ConversationSettingsOut(ConversationSettingsIn):
-    pass
+class ConversationSettingsIn(ConversationRulesIn):
+    # Where conversations asked for from now on are held (#1510); None leaves it as it is.
+    place: Place | None = None
+
+
+class ConversationSettingsOut(ConversationRulesIn):
+    # Where conversations asked for now are held (#1510).
+    place: Place = "discord"
+    # How many conversations still open are held in the other place.
+    open_elsewhere: int = 0
 
 
 class ConversationPlayerOut(BaseModel):
@@ -274,6 +291,7 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         troupe_id=troupe.id,
         troupe_name=troupe.name,
         state=conversation.state,  # type: ignore[arg-type]  # one of the four
+        place=conversation.place,  # type: ignore[arg-type]  # one of the two
         title=conversations.title_of(db, conversation),
         chosen=conversation.chosen_name is not None,
         link=conversations.link_of(conversation),
@@ -321,6 +339,9 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         can_decide=conversation.state == conversations.WAITING
         and conversations.deciding(db, user, troupe),
         prompts=prompts_out(db, user, conversation),
+        unread=conversations.in_horatio(conversation)
+        and conversation.state == conversations.MADE
+        and conversation_messages.unread(db, user, conversation),
         can_end=conversation_ending.can_end(db, user, conversation),
         ended_by=conversation_ending.ended_by(db, conversation),
     )
@@ -397,6 +418,7 @@ def troupe_out(
 ) -> ConversationTroupeOut:
     parts = conversations.settings_for(db, troupe.id)
     as_player, on_behalf = asking_in(db, user, character, troupe)
+    place = conversations.place_of(db, troupe)
     why_not: str | None = None
     if as_player:
         if character.status != "active":
@@ -417,6 +439,7 @@ def troupe_out(
         why_not=why_not,
         mode=parts["mode"],
         most_characters=parts["most_characters"],
+        place=place,  # type: ignore[arg-type]  # one of the two
         as_player=as_player,
         on_behalf=on_behalf,
         limits=limits_out(db, user, character, troupe, parts),
@@ -748,13 +771,7 @@ def staff_conversations(
         ),
     )
     return StaffConversationsOut(
-        settings=ConversationSettingsOut(
-            mode=parts["mode"],
-            most_characters=parts["most_characters"],
-            most_open=parts["most_open"],
-            idle_days=parts["idle_days"],
-            cooldown_hours=parts["cooldown_hours"],
-        ),
+        settings=settings_out(db, troupe, parts),
         can_decide=conversations.deciding(db, user, troupe),
         unavailable=conversations.unavailable(db, troupe),
         closing_waits=NOT_SET_UP if storage() is None else None,
@@ -763,13 +780,27 @@ def staff_conversations(
     )
 
 
+def settings_out(db: Session, troupe: Troupe, parts: dict[str, Any]) -> ConversationSettingsOut:
+    place = conversations.place_of(db, troupe)
+    other = conversations.HORATIO if place == conversations.DISCORD else conversations.DISCORD
+    return ConversationSettingsOut(
+        place=place,  # type: ignore[arg-type]  # one of the two
+        mode=parts["mode"],
+        most_characters=parts["most_characters"],
+        most_open=parts["most_open"],
+        idle_days=parts["idle_days"],
+        cooldown_hours=parts["cooldown_hours"],
+        open_elsewhere=conversations.open_in(db, troupe, other),
+    )
+
+
 @router.put("/troupes/{troupe_id}/conversations/settings", status_code=status.HTTP_204_NO_CONTENT)
 def change_conversation_settings(
     troupe_id: uuid.UUID, body: ConversationSettingsIn, db: DbSession, user: CurrentUser
 ) -> None:
     """Whether players can ask for conversations (off, open, or with approval), the
-    limits, the days without a message before one closes, and the hours a character
-    waits after one ends: the troupe's storytellers."""
+    limits, the days without a message before one closes, the hours a character waits
+    after one ends, and where they are held (#1510): the troupe's storytellers."""
     troupe = staff_of(db, user, troupe_id, deciding=True)
     conversations.change_settings(
         db,
@@ -780,5 +811,6 @@ def change_conversation_settings(
         body.most_open,
         body.idle_days,
         body.cooldown_hours,
+        place=body.place,
     )
     db.commit()

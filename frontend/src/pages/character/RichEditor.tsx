@@ -27,7 +27,8 @@ function readCaret(view: EditorView, event: globalThis.KeyboardEvent) {
 
 /**
  * The backstory's formatted editor (issue #426), loaded only when someone writes a
- * backstory, and a troupe's news (#510). It opens Markdown and hands back Markdown on
+ * backstory, and a troupe's news (#510), a letter (#1473) or a message in a conversation
+ * (#1510). It opens Markdown and hands back Markdown on
  * every change; parts the writer didn't touch come back exactly as they were (see
  * keepUnchanged).
  */
@@ -40,6 +41,7 @@ export default function RichEditor({
   moreTools,
   pictures = false,
   panel,
+  short = false,
 }: {
   initial: string;
   onChange: (markdown: string) => void;
@@ -52,6 +54,8 @@ export default function RichEditor({
   pictures?: boolean;
   /** A page's own form for one of its buttons, under the toolbar: adding a picture, say. */
   panel?: ReactNode;
+  /** A short box, for a message in a conversation (#1510), that grows as it is written in. */
+  short?: boolean;
 }) {
   const changed = useRef(onChange);
   changed.current = onChange;
@@ -101,7 +105,7 @@ export default function RichEditor({
       <Toolbar editor={editor} moreTools={moreTools} />
       {panel}
       {/* Its height kept while the editor is being made, so the page doesn't jump. */}
-      <EditorContent editor={editor} className="rich-editor min-h-60" />
+      <EditorContent editor={editor} className={short ? "rich-editor rich-editor-short min-h-24" : "rich-editor min-h-60"} />
       {refused && (
         <p role="status" className="border-t border-line px-3 py-2 text-xs text-mist">
           The lines marking the troupe's questions stay where they are: answering the questions again finds its sections by them. Edit around them, or remove one in the Markdown
