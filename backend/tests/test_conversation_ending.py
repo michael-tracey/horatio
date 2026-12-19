@@ -17,7 +17,7 @@ from sqlalchemy import select
 
 from horatio import conversation_closing, conversations
 from horatio.models import Conversation, ConversationClosing, ConversationPrompt
-from tests.test_conversation_closing import FakeHistory, closings, made
+from tests.test_conversation_closing import CDN, FakeHistory, closings, made, parts_of, png
 from tests.test_conversation_closing import fake as history_fake
 from tests.test_conversation_closing import kept as kept_folder
 from tests.test_conversation_closing import talk as history_talk
@@ -135,6 +135,63 @@ def test_any_member_ends_it_with_a_summary_and_its_history_keeps_it(
         )
         == 1
     )
+
+
+def test_ending_saves_the_whole_conversation_with_the_summary_on_top(
+    talk: Talk, fake: FakeHistory, kept: Path
+) -> None:
+    conversation = made(talk)
+    channel = str(conversation.channel_id)
+    start = conversations.now() + timedelta(minutes=1)
+    first = fake.say(channel, start, "Meet me at the docks.")
+    picture_url = f"{CDN}/{channel}/555/docks.png"
+    fake.files[picture_url] = png(2400, 1200)
+    fake.say(
+        channel,
+        start + timedelta(minutes=5),
+        "The map:",
+        author=OTHER,
+        attachments=[
+            {
+                "id": "555",
+                "filename": "docks.png",
+                "size": 5000,
+                "content_type": "image/png",
+                "url": picture_url,
+            }
+        ],
+    )
+    thread = fake.thread(channel, first["id"], "the docks")
+    fake.say(thread["id"], start + timedelta(minutes=10), "Bring a boat.", author=OTHER)
+
+    assert end(talk, conversation).status_code == 200
+    assert conversation_closing.close_due(talk.session, conversations.now()) == 1
+
+    [closing] = closings(talk, talk.conversation(str(conversation.id)))
+    # Every message, the thread's and the picture, not only the summary.
+    assert (closing.threads, closing.pictures) == (1, 1)
+    said = [(m["text"], m["thread"]) for m in parts_of(kept, closing) if not m["author"]["bot"]]
+    assert said == [
+        ("Meet me at the docks.", None),
+        ("Bring a boat.", thread["id"]),
+        ("The map:", None),
+    ]
+    the_map = next(m for m in parts_of(kept, closing) if m["text"] == "The map:")
+    [picture] = the_map["files"]
+    assert (kept / closing.path / "pictures" / picture["picture"]).exists()
+    # The summary sits alongside it.
+    assert closing.summary == SUMMARY
+    manifest = json.loads((kept / closing.path / "manifest.json").read_text())
+    assert manifest["summary"] == SUMMARY
+    assert [t["name"] for t in manifest["threads"]] == ["the docks"]
+    # Its members read it all, the summary above the messages.
+    history = talk.troupe.player.client.get(f"/conversations/{conversation.id}/history").json()
+    [shown] = history["histories"]
+    assert (shown["summary"], shown["threads"], shown["pictures"]) == (SUMMARY, 1, 1)
+    part = talk.troupe.player.client.get(
+        f"/conversations/{conversation.id}/history/{shown['id']}/parts/1"
+    ).json()
+    assert "Bring a boat." in [m["text"] for m in part["messages"]]
 
 
 def test_whoever_an_npc_is_assigned_to_is_a_member(
