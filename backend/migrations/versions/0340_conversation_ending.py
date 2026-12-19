@@ -5,7 +5,7 @@ there until its history is saved); the End the conversation button's message in 
 channel (conversation_prompts kind 'end'), posted in those made already too.
 
 Revision ID: 0340
-Revises: 0339
+Revises: 0341
 Create Date: 2026-12-19 12:00:00.000000
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0340"
-down_revision: str | None = "0339"
+down_revision: str | None = "0341"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

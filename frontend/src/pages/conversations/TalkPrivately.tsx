@@ -5,6 +5,8 @@ import { api, unwrap } from "../../api/client";
 import type { ConversationChoiceOut, ConversationOut, ConversationTroupeOut } from "../../api/types";
 import { CharacterPicker } from "../../components/CharacterPicker";
 import { Dialog } from "../../components/Dialog";
+import { InfoButton } from "../../components/InfoButton";
+import { SettingForm, useSettingForm } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
@@ -227,6 +229,63 @@ export function CharacterConversations({ characterId, characterName }: { charact
             ))}
           </ul>
         </details>
+      )}
+      {found.data.troupes.map((t) => t.limits && <OwnLimits key={t.troupe_id} characterId={characterId} characterName={characterName} troupe={t} limits={t.limits} many={found.data.troupes.length > 1} />)}
+    </section>
+  );
+}
+
+/** What the (i) beside a character's own limits says: staff alone see it. */
+const OWN_LIMITS_INFO =
+  "The troupe's storytellers can raise or lower how many open conversations this character can be in at once, over the troupe's limit under Settings › Between characters. Leave it empty for the troupe's. 0 keeps the character out of conversations. Lowering it closes none: the character can't open another until it is under. Its player sees their limit, never that it was set for them.";
+
+/**
+ * For the troupe's staff (#1509): the most open conversations the character can be in
+ * there, its own over the troupe's. Its storytellers change it, or empty it to go back
+ * to the troupe's; the other running staff read it.
+ */
+function OwnLimits({
+  characterId,
+  characterName,
+  troupe,
+  limits,
+  many,
+}: {
+  characterId: string;
+  characterName: string;
+  troupe: ConversationTroupeOut;
+  limits: NonNullable<ConversationTroupeOut["limits"]>;
+  many: boolean;
+}) {
+  const saved = { most_open: limits.own_most_open === null ? "" : String(limits.own_most_open) };
+  const form = useSettingForm(saved, (v: typeof saved) =>
+    unwrap(
+      api.PUT("/api/characters/{character_id}/conversations/limits", {
+        params: { path: { character_id: characterId } },
+        body: { troupe_id: troupe.troupe_id, most_open: v.most_open.trim() === "" ? null : Number(v.most_open) },
+      }),
+    ),
+  );
+  const typed = form.value.most_open.trim();
+  const problem = typed !== "" && (!/^\d+$/.test(typed) || Number(typed) > 200) ? "Most open conversations is a whole number from 0 to 200, or empty for the troupe's." : null;
+  const title = `${characterName}'s limits${many ? ` in ${troupe.troupe_name}` : ""}`;
+  return (
+    <section aria-label={title} className="flex flex-col gap-2 border-t border-ash pt-3 text-sm">
+      <h3 className="flex items-center gap-1 font-semibold text-parchment">
+        {title}
+        <InfoButton label="About a character's own limits">{OWN_LIMITS_INFO}</InfoButton>
+      </h3>
+      {limits.can_change ? (
+        <SettingForm form={form} problem={problem}>
+          <Field label="Most open conversations" hint={`Empty: the troupe's (${limits.most_open}).`}>
+            <Input type="number" min={0} max={200} placeholder={String(limits.most_open)} value={form.value.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
+          </Field>
+        </SettingForm>
+      ) : (
+        <p>
+          <span className="text-mist">Most open conversations:</span>{" "}
+          {limits.own_most_open === null ? `${limits.most_open}, the troupe's` : `${limits.own_most_open}, where the troupe's is ${limits.most_open}`}
+        </p>
       )}
     </section>
   );

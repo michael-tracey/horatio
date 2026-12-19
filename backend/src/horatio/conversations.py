@@ -29,7 +29,9 @@ they've joined.
 **Asking.** A troupe's storytellers choose, under Settings › Between characters
 (#1473), whether players can ask (`off`), have one made at once (`open`, the default), or wait for a
 storyteller to approve it (`approval`); and the most characters in one conversation
-and the most open conversations a character can be in. They can stop one player
+and the most open conversations a character can be in, which they can raise or
+lower for one character (#1509, `set_own_limits`): its player sees their limit, never
+that it was set for them. They can stop one player
 from asking, with a reason only staff see, which stops them sending letters too
 (horatio.between_characters). Staff can always ask on behalf of any
 character, whatever the setting.
@@ -60,10 +62,12 @@ and it closes as above. The troupe can have its characters wait a while after on
 ends (`cooling`): until then they can't ask, and count as busy to anyone asking for
 them.
 
-Who can ask and the limits live on the troupe (`Troupe.conversation_rules`), so they
-hold without Discord; what Horatio keeps of its categories on the servers lives in the
-troupe's Discord connector settings, under `conversations`; the conversations
-themselves in `conversations` and `conversation_members`.
+Who can ask and the limits live on the troupe (`Troupe.conversation_rules`), and a
+character's own limits on its membership of the troupe
+(`TroupeMembership.conversation_limits`), so they hold without Discord; what Horatio
+keeps of its categories on the servers lives in the troupe's Discord connector
+settings, under `conversations`; the conversations themselves in `conversations` and
+`conversation_members`.
 """
 
 import copy
@@ -200,6 +204,75 @@ def rules_of(troupe: Troupe) -> dict[str, Any]:
         # Hours a character waits after a conversation it was in ends (#1507).
         "cooldown_hours": found.get("cooldown_hours", COOLDOWN_HOURS),
     }
+
+
+# The limits the troupe's storytellers can set for one character over the troupe's own
+# (#1509), by name as `rules_of` has them: kept on its membership of the troupe, only
+# those set. #1508 adds the most on hold here.
+OWN_LIMITS = ("most_open",)
+# Each, as the troupe's log says it.
+LIMIT_WORDS = {"most_open": "open conversations"}
+
+
+def own_limits(
+    db: Session, troupe_id: uuid.UUID, character_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, int]]:
+    """The limits the troupe's storytellers set for these characters, of those that
+    have any: each character's own over the troupe's."""
+    ids = list(character_ids)
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(TroupeMembership.character_id, TroupeMembership.conversation_limits).where(
+            TroupeMembership.troupe_id == troupe_id,
+            TroupeMembership.left_at.is_(None),
+            TroupeMembership.character_id.in_(ids),
+        )
+    )
+    return {character_id: dict(limits) for character_id, limits in rows if limits}
+
+
+def limit_for(
+    db: Session,
+    troupe_id: uuid.UUID,
+    parts: Mapping[str, Any],
+    name: str,
+    character_ids: Iterable[uuid.UUID],
+) -> dict[uuid.UUID, int]:
+    """Each character's limit `name` in the troupe: its own, or else the troupe's
+    (`parts`, as `rules_of` has them)."""
+    ids = list(character_ids)
+    own = own_limits(db, troupe_id, ids)
+    found: dict[uuid.UUID, int] = {}
+    for c in ids:
+        mine = own.get(c, {})
+        found[c] = mine[name] if name in mine else parts[name]
+    return found
+
+
+def most_open_for(
+    db: Session, troupe_id: uuid.UUID, parts: Mapping[str, Any], character_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """The most open conversations each character can be in, in the troupe."""
+    return limit_for(db, troupe_id, parts, "most_open", character_ids)
+
+
+def at_most_open(troupe: Troupe, full: Sequence[tuple[str, int]]) -> HTTPException:
+    """Refuse characters in as many open conversations as each can be: with each one's
+    limit, never saying whether it is the troupe's or its own."""
+    names = listed([name for name, _ in full])
+    limits = {most for _, most in full}
+    if limits == {0}:
+        return conflict(f"{names} can't be in a conversation in {troupe.name} now.")
+    if len(limits) > 1:
+        return conflict(
+            f"{listed([f'{name} ({most})' for name, most in full])} are in as many open"
+            f" conversations as {troupe.name} allows."
+        )
+    return conflict(
+        f"{names} {'is' if len(full) == 1 else 'are'} in as many open conversations"
+        f" as {troupe.name} allows ({limits.pop()})."
+    )
 
 
 def save(row: TroupeConnector, parts: Mapping[str, Any]) -> None:
@@ -531,12 +604,10 @@ def check_set(
     if adding:
         return
     counts = open_count(db, [c.id for c in characters])
-    full = [c.name for c in characters if counts.get(c.id, 0) >= parts["most_open"]]
+    most = most_open_for(db, troupe.id, parts, [c.id for c in characters])
+    full = [(c.name, most[c.id]) for c in characters if counts.get(c.id, 0) >= most[c.id]]
     if full:
-        raise conflict(
-            f"{listed(full)} {'is' if len(full) == 1 else 'are'} in as many open conversations"
-            f" as {troupe.name} allows ({parts['most_open']})."
-        )
+        raise at_most_open(troupe, full)
 
 
 def cooling(
@@ -871,6 +942,56 @@ def change_settings(
         )
 
 
+def set_own_limits(
+    db: Session,
+    actor: User,
+    troupe: Troupe,
+    character: Character,
+    changes: Mapping[str, int | None],
+) -> None:
+    """Set the character's own limits in the troupe (`OWN_LIMITS`), over the troupe's,
+    each on its own; None goes back to the troupe's. Its storytellers. Lowering one
+    closes nothing: the character just can't open more until it is under. Each change
+    goes in the troupe's log, not the character's, which its player reads: they see
+    their limit, never that it was set for them."""
+    if not deciding(db, actor, troupe):
+        raise forbidden("Only the troupe's storytellers set a character's own limits.")
+    membership = db.scalar(
+        select(TroupeMembership)
+        .where(
+            TroupeMembership.troupe_id == troupe.id,
+            TroupeMembership.character_id == character.id,
+            TroupeMembership.left_at.is_(None),
+        )
+        .with_for_update()
+    )
+    if membership is None:
+        raise unprocessable(f"{character.name} isn't in {troupe.name}.")
+    parts = rules_of(troupe)
+    limits = dict(membership.conversation_limits or {})
+    for name, value in changes.items():
+        if name not in OWN_LIMITS:
+            raise unprocessable(f"There is no limit called {name}.")
+        if limits.get(name) == value:
+            continue
+        if value is None:
+            del limits[name]
+        else:
+            limits[name] = value
+        audit.record(
+            db,
+            actor,
+            "conversation.character_limit" if value is not None else "conversation.limit_cleared",
+            troupe_id=troupe.id,
+            # Not `character_id`: the character's log is its player's to read.
+            who=character.name,
+            limit=LIMIT_WORDS[name],
+            value=value,
+            troupe_value=parts[name],
+        )
+    membership.conversation_limits = limits
+
+
 MODE_WORDS = {
     OFF: "off",
     OPEN: "made at once",
@@ -955,11 +1076,9 @@ def add(
         )
     if character.id not in {c.id for c in allowed}:
         raise unprocessable(f"{character.name} can't be in a conversation in {troupe.name}.")
-    if open_count(db, [character.id]).get(character.id, 0) >= parts["most_open"]:
-        raise conflict(
-            f"{character.name} is in as many open conversations as {troupe.name} allows"
-            f" ({parts['most_open']})."
-        )
+    most = most_open_for(db, troupe.id, parts, [character.id])[character.id]
+    if open_count(db, [character.id]).get(character.id, 0) >= most:
+        raise at_most_open(troupe, [(character.name, most)])
     check_cooling(db, actor, troupe, [character])
     key = key_of(troupe.id, ids)
     other = other_with(db, conversation, key)
