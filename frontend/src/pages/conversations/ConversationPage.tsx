@@ -10,6 +10,7 @@ import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { ConversationHistory } from "./ConversationHistory";
 import { ConversationMessages } from "./ConversationMessages";
+import { WaitingRequest } from "./ConversationRequests";
 import { channelSlug, closingWhy, leftWhy, stateLabel, waitingLine } from "./conversations";
 import { AddToConversation } from "./TalkPrivately";
 
@@ -20,7 +21,8 @@ import { AddToConversation } from "./TalkPrivately";
  * change: add a character, take their own out (staff any), rename one of three or more
  * (its asker and staff). Storytellers approve or refuse a request here too, and staff
  * put right what the daily check found. Any member ends it here, with a summary (#1507).
- * Once closed, its history is read here (#1466).
+ * A request waiting for its busy characters is answered here, and whoever put it on hold
+ * takes it off hold (#1508). Once closed, its history is read here (#1466).
  */
 export function ConversationPage() {
   const { conversationId = "" } = useParams();
@@ -43,6 +45,7 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
   );
   const approve = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/approve", path)));
   const fix = useAction((how: "fix" | "remake") => unwrap(api.POST("/api/conversations/{conversation_id}/fix", { ...path, body: { how } })));
+  const unhold = useAction(() => unwrap(api.POST("/api/conversations/{conversation_id}/unhold", path)));
   const inIt = c.members.filter((m) => !m.left_at);
   const left = c.members.filter((m) => m.left_at);
   const here = c.place === "horatio";
@@ -53,7 +56,7 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
       <Card title="Where it stands">
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={c.state === "made" ? "gold" : "mist"}>{stateLabel(c)}</Badge>
+            <Badge tone={c.state === "made" && !c.held_at ? "gold" : "mist"}>{stateLabel(c)}</Badge>
             {c.link && (
               <a href={c.link} target="_blank" rel="noreferrer" className="underline hover:text-parchment">
                 Open in Discord
@@ -66,6 +69,23 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
             {c.closed_at ? `, closed on ${dates.date(c.closed_at)}` : ""}.
           </p>
           {c.state === "waiting" && <p>{here ? "The troupe's storytellers approve it before it opens." : "The troupe's storytellers approve it before Horatio makes it."}</p>}
+          {c.request && <WaitingRequest request={c.request} />}
+          {c.held_at && (
+            <div role="group" aria-label="On hold" className="flex flex-col gap-2">
+              <p>
+                {c.held_by ?? "Someone"} put it on hold{c.held_as ? `, as ${c.held_as},` : ""} on {dates.dateTime(c.held_at)}: nobody writes in it until they take it off hold.{" "}
+                {here ? "Its messages are still here to read." : "Its channel is read-only, and Horatio keeps its history so far below."} Any member can still end it.
+              </p>
+              {c.can_unhold && (
+                <div>
+                  <Button type="button" variant="secondary" onClick={() => unhold.mutate(undefined)} disabled={unhold.isPending}>
+                    Take it off hold
+                  </Button>
+                </div>
+              )}
+              <ErrorText error={unhold.error} />
+            </div>
+          )}
           {c.state === "queued" && !c.note && <p>Horatio makes its channel on Discord shortly.</p>}
           {c.note && <p className="text-blood-bright">{c.note}</p>}
           {c.waiting_for.map((w) => (

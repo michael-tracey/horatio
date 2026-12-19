@@ -10,6 +10,7 @@ import { SettingForm, useSettingForm } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { CharacterRequests } from "./ConversationRequests";
 import { askingTroupes, channelSlug, listed, stateLabel } from "./conversations";
 
 /** A character's private conversations, and whether it can ask for another where. */
@@ -96,6 +97,8 @@ export function TalkPrivately({
         ? `${listed(two)} have a conversation already: here it is.`
         : found.conversation.state === "waiting"
           ? "Asked: the storytellers approve it first."
+          : found.conversation.state === "asking"
+            ? `Asked: ${listed(found.conversation.request?.answers.map((a) => a.name) ?? [])} ${found.conversation.request?.answers.length === 1 ? "is" : "are"} busy, so it waits for them to join it.`
           : found.conversation.place === "horatio"
             ? "It's open: write the first message."
             : "Asked: Horatio makes it on Discord shortly.",
@@ -194,7 +197,7 @@ export function ConversationRow({ conversation, dates, activity = false }: { con
         </span>
       )}
       <span className="flex flex-wrap items-center gap-2">
-        <Badge tone={conversation.state === "made" ? "gold" : "mist"}>{stateLabel(conversation)}</Badge>
+        <Badge tone={conversation.state === "made" && !conversation.held_at ? "gold" : "mist"}>{stateLabel(conversation)}</Badge>
         {conversation.unread && <Badge tone="blood">New messages</Badge>}
         {conversation.closing_at && dates && <Badge tone="blood">Closing {dates.date(conversation.closing_at)}</Badge>}
         {conversation.link && (
@@ -245,6 +248,7 @@ export function CharacterConversations({ characterId, characterName }: { charact
           </ul>
         </details>
       )}
+      <CharacterRequests characterId={characterId} characterName={characterName} />
       {found.data.troupes.map((t) => t.limits && <OwnLimits key={t.troupe_id} characterId={characterId} characterName={characterName} troupe={t} limits={t.limits} many={found.data.troupes.length > 1} />)}
     </section>
   );
@@ -252,7 +256,7 @@ export function CharacterConversations({ characterId, characterName }: { charact
 
 /** What the (i) beside a character's own limits says: staff alone see it. */
 const OWN_LIMITS_INFO =
-  "The troupe's storytellers can raise or lower how many open conversations this character can be in at once, over the troupe's limit under Settings › Between characters. Leave it empty for the troupe's. 0 keeps the character out of conversations. Lowering it closes none: the character can't open another until it is under. Its player sees their limit, never that it was set for them.";
+  "The troupe's storytellers can raise or lower how many open conversations this character can be in at once, and how many it can have on hold, over the troupe's limits under Settings › Between characters. Leave one empty for the troupe's. 0 keeps the character out of conversations, or, for those on hold, means it can't put one on hold to join another. Lowering one closes none: the character can't open (or hold) another until it is under. Its player sees their limit, never that it was set for them.";
 
 /**
  * For the troupe's staff (#1509): the most open conversations the character can be in
@@ -272,17 +276,23 @@ function OwnLimits({
   limits: NonNullable<ConversationTroupeOut["limits"]>;
   many: boolean;
 }) {
-  const saved = { most_open: limits.own_most_open === null ? "" : String(limits.own_most_open) };
+  const own = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
+  const saved = { most_open: own(limits.own_most_open), most_held: own(limits.own_most_held) };
+  const asLimit = (typed: string) => (typed.trim() === "" ? null : Number(typed));
   const form = useSettingForm(saved, (v: typeof saved) =>
     unwrap(
       api.PUT("/api/characters/{character_id}/conversations/limits", {
         params: { path: { character_id: characterId } },
-        body: { troupe_id: troupe.troupe_id, most_open: v.most_open.trim() === "" ? null : Number(v.most_open) },
+        body: { troupe_id: troupe.troupe_id, most_open: asLimit(v.most_open), most_held: asLimit(v.most_held) },
       }),
     ),
   );
-  const typed = form.value.most_open.trim();
-  const problem = typed !== "" && (!/^\d+$/.test(typed) || Number(typed) > 200) ? "Most open conversations is a whole number from 0 to 200, or empty for the troupe's." : null;
+  const wrong = (typed: string, most: number) => typed.trim() !== "" && (!/^\d+$/.test(typed.trim()) || Number(typed) > most);
+  const problem = wrong(form.value.most_open, 200)
+    ? "Most open conversations is a whole number from 0 to 200, or empty for the troupe's."
+    : wrong(form.value.most_held, 20)
+      ? "Most on hold is a whole number from 0 to 20, or empty for the troupe's."
+      : null;
   const title = `${characterName}'s limits${many ? ` in ${troupe.troupe_name}` : ""}`;
   return (
     <section aria-label={title} className="flex flex-col gap-2 border-t border-ash pt-3 text-sm">
@@ -292,15 +302,26 @@ function OwnLimits({
       </h3>
       {limits.can_change ? (
         <SettingForm form={form} problem={problem}>
-          <Field label="Most open conversations" hint={`Empty: the troupe's (${limits.most_open}).`}>
-            <Input type="number" min={0} max={200} placeholder={String(limits.most_open)} value={form.value.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
-          </Field>
+          <div className="flex flex-wrap gap-3">
+            <Field label="Most open conversations" hint={`Empty: the troupe's (${limits.most_open}).`}>
+              <Input type="number" min={0} max={200} placeholder={String(limits.most_open)} value={form.value.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
+            </Field>
+            <Field label="Most on hold" hint={`Empty: the troupe's (${limits.most_held} on hold).`}>
+              <Input type="number" min={0} max={20} placeholder={String(limits.most_held)} value={form.value.most_held} onChange={(e) => form.set({ most_held: e.target.value })} className="w-24" />
+            </Field>
+          </div>
         </SettingForm>
       ) : (
-        <p>
-          <span className="text-mist">Most open conversations:</span>{" "}
-          {limits.own_most_open === null ? `${limits.most_open}, the troupe's` : `${limits.own_most_open}, where the troupe's is ${limits.most_open}`}
-        </p>
+        <>
+          <p>
+            <span className="text-mist">Most open conversations:</span>{" "}
+            {limits.own_most_open === null ? `${limits.most_open}, the troupe's` : `${limits.own_most_open}, where the troupe's is ${limits.most_open}`}
+          </p>
+          <p>
+            <span className="text-mist">Most on hold:</span>{" "}
+            {limits.own_most_held === null || limits.own_most_held === undefined ? `${limits.most_held}, the troupe's` : `${limits.own_most_held}, where the troupe's is ${limits.most_held}`}
+          </p>
+        </>
       )}
     </section>
   );

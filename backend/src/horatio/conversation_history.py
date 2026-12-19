@@ -24,6 +24,11 @@ characters by name and id, its channel's name, why it closed, the summary of a m
 who ended it and who they are (#1507), its dates, its counts, its threads and its
 parts), and the pictures as `pictures/<id>.webp`. Every file is checked once
 written; the manifest is written last.
+
+**On hold** (#1508, horatio.conversation_holding). A channel put on hold has its
+history so far saved the same way, as a closing of its own (reason `held`); what is
+saved after that, on hold again or when it closes, starts after the newest message
+saved (`Conversation.saved_through`), so nothing is kept twice.
 """
 
 import contextlib
@@ -224,9 +229,9 @@ class Reader:
             "thread": thread,
         }
 
-    def read(self, channel_id: str, out: Path, thread: str | None) -> int:
-        """Every message in a channel or thread, oldest first, a line each in `out`."""
-        after = "0"
+    def read(self, channel_id: str, out: Path, thread: str | None, after: str = "0") -> int:
+        """Every message in a channel or thread after `after` (a message id: "0" for
+        every one), oldest first, a line each in `out`."""
         count = 0
         with out.open("w", encoding="utf-8") as f:
             while True:
@@ -266,12 +271,21 @@ def threads_of(guild_id: str, channel_id: str) -> list[dict[str, Any]]:
 
 
 def gather(
-    folder: Path, guild_id: str, channel_id: str, authors: Mapping[str, str], bot_id: str
+    folder: Path,
+    guild_id: str,
+    channel_id: str,
+    authors: Mapping[str, str],
+    bot_id: str,
+    after: str = "0",
 ) -> Gathered:
-    """Read a channel and every thread of it into `folder`. Raises SendError: a channel
-    gone from Discord is status 404."""
+    """Read a channel and every thread of it into `folder`: every message, or only
+    those after `after`, the newest saved when it went on hold (#1508), when a thread
+    with none since is left out. Raises SendError: a channel gone from Discord is
+    status 404."""
     reader = Reader(folder, authors, bot_id)
-    reader.gathered.channel_messages = reader.read(channel_id, folder / "channel.jsonl", None)
+    reader.gathered.channel_messages = reader.read(
+        channel_id, folder / "channel.jsonl", None, after
+    )
     for found in threads_of(guild_id, channel_id):
         thread_id = str(found["id"])
         metadata = found.get("thread_metadata") or {}
@@ -283,8 +297,9 @@ def gather(
             archived=bool(found.get("archived") or metadata.get("archived")),
             file=folder / "threads" / f"{thread_id}.jsonl",
         )
-        thread.messages = reader.read(thread_id, thread.file, thread_id)
-        reader.gathered.threads.append(thread)
+        thread.messages = reader.read(thread_id, thread.file, thread_id, after)
+        if thread.messages or after == "0":
+            reader.gathered.threads.append(thread)
     return reader.gathered
 
 

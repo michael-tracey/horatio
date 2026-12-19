@@ -1164,7 +1164,23 @@ Conversations marked to close for other reasons (a character died or retired, th
 
 Anyone in a conversation (the player of one of its characters, or whoever one of its NPCs is assigned to) can **end** it when it's done, with **End the conversation** in the channel on Discord or on its page in Horatio. Ending it asks for a short summary of what happened, which is required; nobody else has to agree. It closes at once the same way, history first, and the summary is kept with its history, where its members and the troupe's staff read it; it is in the troupe's log too. Its other members are told who ended it. Staff aren't members, so they close a conversation by hand instead; one a member ended can't be kept open. The button needs Discord's buttons set up (see [Discord's buttons](custodian.md#discords-buttons-optional)); without them, Horatio's message in the channel links to the conversation's page.
 
-**Wait after a conversation ends** (in hours, none unless you change it, up to 720) paces conversations: for that long after one ends, each of its characters, not only the one whose player ended it, can't ask for another, and anyone asking for it is told it's busy, and until when. Staff asking on its behalf are told the same.
+**Wait after a conversation ends** (in hours, none unless you change it, up to 720) paces conversations: for that long after one ends, each of its characters, not only the one whose player ended it, can't ask for another, and is busy to anyone asking for it (see below). Staff asking on its behalf are refused, and told until when.
+
+#### Busy characters, requests and holding
+
+A character is **busy** when it's in as many open conversations as it may be, or in the wait after one ended. A player (or whoever an NPC is assigned to) asking for a busy character isn't refused: the **request** waits for the busy character's player, who is told through their notifications (and by push, or on Discord if they chose that), and on the conversation's page can:
+
+- **Join now**: the conversation opens. If their character is at its limit, one of its other conversations goes **on hold** first, which they pick.
+- **Keep it waiting**: it stays waiting, to join later.
+- **Turn it away**: the request ends. Its asker can then **leave word**, a short message of the request's own that the busy player reads with it. It is never a letter, and needs no letters turned on.
+
+With several busy characters, each one's player gets it; it opens once each has joined, and one turning it away ends it. Its asker is told when it's joined or turned away, and can withdraw it while it waits. The asker's own character must be free. NPCs follow the same rules: an NPC's request can be kept waiting or turned away like anyone's. Staff acting as staff never ask, so staff asking on characters' behalf are refused while one is busy, as before. Where the troupe approves conversations, the storytellers approve first, and then it waits.
+
+**Hours a request waits for a busy character** (24 unless you change it, from 1 to 720) sets when one nobody joined **lapses**; its asker is told.
+
+A conversation **on hold** can't be written in until whoever put it on hold takes it off hold on its page; its members still read it, and any of them can still end it, so nobody is stuck waiting. Its other members are told it's on hold, and by whom. Its idle days keep running. On Discord its channel is made read-only for every member, and Horatio saves its history so far in Horatio the same way closing does (so the record is safe whatever happens to the channel); taken off hold, they carry on in the same channel, and ending it saves the rest. In Horatio its page stops writing, and its messages stay there. **Most on hold for one character** (1 unless you change it, up to 20; 0 means none) limits how many each character can have on hold: one on hold counts against it, not against the most open. A storyteller can raise or lower it, and the most open, for one character on its **Conversations** tab.
+
+Every request is kept: who asked whom, when, and what happened (joined, kept waiting, turned away, lapsed or withdrawn), with any word left. Its characters' players see their own on the character's **Conversations** tab; the troupe's running staff see every one there and under **Game night › Conversations › Requests**, for consequences in the story. Each step is in the troupe's log.
 
 A conversation held in Horatio closes the same way, going by its last message, and Horatio says so in the conversation itself. Nobody can write in it once its time to close has come. Its messages and pictures are written into a history in the same form as a Discord channel's, read the same way, and then removed from Horatio's database, so the nightly backups don't grow with old conversations.
 
@@ -1668,6 +1684,7 @@ A player can withdraw a request while it's open. A Contacts or Allies use comes 
 
 - **Waiting for approval**, oldest first, where the troupe asks for it. Its storytellers **Approve** one, and Horatio makes it, or **Refuse** it with a reason its player reads. Either way the player is told; the other characters' players hear of it only once it's made. A refused request can be asked for again. The **Waiting on you** box counts them.
 - **Conversations**: every one not closed, with where it stands and its link on Discord. Those made come the quietest first, with when anyone last wrote in each (as the daily check found): the ones to close if the servers fill up.
+- **Requests**: every request for a busy character, newest first (see [Busy characters, requests and holding](#busy-characters-requests-and-holding)).
 - **How full the servers are**: each of the troupe's Discord servers' channels, categories included, against Discord's 500, as the daily check counted them. Nine tenths full shows in red.
 - **Closed**: every conversation closed, when and why, and how many messages Horatio kept of it. **Download every history (.zip)** gives each one's history as Markdown, with its pictures beside it. A large one Horatio makes for you instead (**Make the .zip**), and tells you through your notifications when it's ready; it's kept for a week. Horatio refuses one its server hasn't room on its disk for. Each download is in the troupe's log.
 

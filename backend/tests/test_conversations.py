@@ -532,6 +532,8 @@ def test_storytellers_set_a_characters_limits_and_the_troupes_log_says(talk: Tal
     assert limits_seen(talk, talk.troupe.assistant) == {
         "most_open": 20,
         "own_most_open": None,
+        "most_held": 1,
+        "own_most_held": None,
         "can_change": False,
     }
     assert own_limit(talk, -1).status_code == 422
@@ -542,6 +544,8 @@ def test_storytellers_set_a_characters_limits_and_the_troupes_log_says(talk: Tal
     assert limits_seen(talk, talk.troupe.storyteller) == {
         "most_open": 20,
         "own_most_open": 5,
+        "most_held": 1,
+        "own_most_held": None,
         "can_change": True,
     }
     assert limits_seen(talk, talk.troupe.player) is None

@@ -284,10 +284,11 @@ def test_after_one_ends_its_characters_wait_and_are_busy(
         "Agnès Wren is busy: in a cooldown after a conversation ended, until"
         in (refused.json()["detail"])
     )
-    # Busy to anyone asking for one of them, staff too.
+    # Busy to anyone asking for one of them: a player's request waits for Marcus
+    # (#1508); staff asking on their behalf are refused.
     by_cora = talk.ask(talk.cass, talk.cora, [talk.marcus])
-    assert by_cora.status_code == 409
-    assert "Marcus Vale is busy" in by_cora.json()["detail"]
+    assert by_cora.status_code == 200, by_cora.text
+    assert by_cora.json()["conversation"]["state"] == "asking"
     on_behalf = talk.ask(talk.troupe.storyteller, talk.cora, [talk.agnes, talk.marcus], "Three")
     assert on_behalf.status_code == 409
     assert "Agnès Wren (until" in on_behalf.json()["detail"]

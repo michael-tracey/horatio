@@ -110,7 +110,10 @@ function History({ conversation: c, histories }: { conversation: ConversationOut
   return (
     <Card title="History">
       <div className="flex flex-col gap-3 text-sm">
-        <p className="text-mist">Horatio kept its channel's messages, and its threads', each time it closed. Its members, those who left too, and the troupe's staff read them here.</p>
+        <p className="text-mist">
+          Horatio kept its {c.place === "horatio" ? "messages" : "channel's messages, and its threads',"} each time it closed or went on hold. Its members, those who left too, and the troupe's staff read
+          them here.
+        </p>
         {histories.length > 1 && (
           <Field label="Closed on">
             <Select
@@ -124,13 +127,14 @@ function History({ conversation: c, histories }: { conversation: ConversationOut
               {histories.map((h) => (
                 <option key={h.id} value={h.id}>
                   {dates.date(h.closed_at)}: #{h.channel_name}
+                  {h.reason === "held" ? " (on hold)" : ""}
                 </option>
               ))}
             </Select>
           </Field>
         )}
         <p>
-          #{history.channel_name}, closed on {dates.date(history.closed_at)}
+          #{history.channel_name}, {history.reason === "held" ? "put on hold" : "closed"} on {dates.date(history.closed_at)}
           {history.reason ? ` (${closingWhy(history.reason)})` : ""}: {keptLine(history)}.
         </p>
         {history.summary && (

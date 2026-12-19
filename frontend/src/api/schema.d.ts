@@ -2637,6 +2637,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/conversation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Character Requests
+         * @description The requests the character asked, or was asked: for its player (or whoever it is
+         *     assigned to), and the troupe's running staff.
+         */
+        get: operations["character_requests_api_characters__character_id__conversation_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/conversations": {
         parameters: {
             query?: never;
@@ -6421,6 +6442,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversation-requests/{request_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join Request
+         * @description Join now, as a busy character: one of its conversations goes on hold when it is
+         *     at its limit. Once each busy character has joined, the conversation opens.
+         */
+        post: operations["join_request_api_conversation_requests__request_id__join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversation-requests/{request_id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Request
+         * @description Keep it waiting, to join later.
+         */
+        post: operations["keep_request_api_conversation_requests__request_id__keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversation-requests/{request_id}/turn-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn Away Request
+         * @description Turn it away: the request ends, and its asker can leave word.
+         */
+        post: operations["turn_away_request_api_conversation_requests__request_id__turn_away_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversation-requests/{request_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Request
+         * @description Its asker withdraws it while it waits.
+         */
+        post: operations["withdraw_request_api_conversation_requests__request_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversation-requests/{request_id}/word": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Leave Word
+         * @description Its asker leaves word once it was turned away: a short message of the request's
+         *     own, never a letter.
+         */
+        put: operations["leave_word_api_conversation_requests__request_id__word_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -6927,6 +7050,27 @@ export interface paths {
          *     history: the troupe's running staff.
          */
         post: operations["reopen_conversation_api_conversations__conversation_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/unhold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unhold Conversation
+         * @description Take a conversation off hold (#1508): whoever put it on hold. Its members write in
+         *     it again, in the same channel on Discord.
+         */
+        post: operations["unhold_conversation_api_conversations__conversation_id__unhold_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20694,12 +20838,22 @@ export interface components {
              */
             idle_days: number;
             /**
+             * Lapse Hours
+             * @default 24
+             */
+            lapse_hours: number;
+            /**
              * Mode
              * @enum {string}
              */
             mode: "off" | "open" | "approval";
             /** Most Characters */
             most_characters: number;
+            /**
+             * Most Held
+             * @default 1
+             */
+            most_held: number;
             /** Most Open */
             most_open: number;
             /** Needs */
@@ -25326,9 +25480,11 @@ export interface components {
          * ConversationLimitsIn
          * @description A character's own limits in a troupe (#1509): each one sent is set, or with null
          *     goes back to the troupe's; one left out stays as it is. 0 open: it can't be in a
-         *     conversation.
+         *     conversation; 0 on hold (#1508): it can't put one on hold.
          */
         ConversationLimitsIn: {
+            /** Most Held */
+            most_held?: number | null;
             /** Most Open */
             most_open?: number | null;
             /**
@@ -25339,14 +25495,22 @@ export interface components {
         };
         /**
          * ConversationLimitsOut
-         * @description For the troupe's running staff (#1509): the troupe's limit on open conversations,
-         *     and the character's own over it, None where it has none.
+         * @description For the troupe's running staff (#1509): the troupe's limits on open conversations
+         *     and on those on hold (#1508), and the character's own over each, None where it has
+         *     none.
          */
         ConversationLimitsOut: {
             /** Can Change */
             can_change: boolean;
+            /**
+             * Most Held
+             * @default 1
+             */
+            most_held: number;
             /** Most Open */
             most_open: number;
+            /** Own Most Held */
+            own_most_held?: number | null;
             /** Own Most Open */
             own_most_open: number | null;
         };
@@ -25412,6 +25576,11 @@ export interface components {
             can_fix: boolean;
             /** Can Rename */
             can_rename: boolean;
+            /**
+             * Can Unhold
+             * @default false
+             */
+            can_unhold: boolean;
             /** Chosen */
             chosen: boolean;
             /** Closed At */
@@ -25422,6 +25591,12 @@ export interface components {
             closing_reason: string | null;
             /** Ended By */
             ended_by?: string | null;
+            /** Held As */
+            held_as?: string | null;
+            /** Held At */
+            held_at?: string | null;
+            /** Held By */
+            held_by?: string | null;
             /**
              * Id
              * Format: uuid
@@ -25454,11 +25629,12 @@ export interface components {
              * @default []
              */
             prompts: components["schemas"]["ConversationPromptOut"][];
+            request?: components["schemas"]["ConversationRequestOut"] | null;
             /**
              * State
              * @enum {string}
              */
-            state: "waiting" | "queued" | "made" | "closed";
+            state: "waiting" | "asking" | "queued" | "made" | "closed";
             /** Title */
             title: string;
             /**
@@ -25532,6 +25708,66 @@ export interface components {
              */
             reason: string;
         };
+        /**
+         * ConversationRequestOut
+         * @description A request for a conversation waiting for its busy characters (#1508), or one
+         *     that ended, as the requests log keeps it.
+         */
+        ConversationRequestOut: {
+            /** Answers */
+            answers: components["schemas"]["RequestAnswerOut"][];
+            /** Asked As */
+            asked_as: string;
+            /** Asked As Id */
+            asked_as_id: string | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Asked By */
+            asked_by: string;
+            /** Can Leave Word */
+            can_leave_word: boolean;
+            /** Can Withdraw */
+            can_withdraw: boolean;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lapses At
+             * Format: date-time
+             */
+            lapses_at: string;
+            /** Mine */
+            mine: boolean;
+            /** Names */
+            names: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "joined" | "turned_away" | "lapsed" | "withdrawn";
+            /** Title */
+            title: string;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Troupe Name */
+            troupe_name: string;
+            /** Word */
+            word: string | null;
+            /** Word At */
+            word_at: string | null;
+        };
         /** ConversationSettingsIn */
         ConversationSettingsIn: {
             /**
@@ -25545,12 +25781,22 @@ export interface components {
              */
             idle_days: number;
             /**
+             * Lapse Hours
+             * @default 24
+             */
+            lapse_hours: number;
+            /**
              * Mode
              * @enum {string}
              */
             mode: "off" | "open" | "approval";
             /** Most Characters */
             most_characters: number;
+            /**
+             * Most Held
+             * @default 1
+             */
+            most_held: number;
             /** Most Open */
             most_open: number;
             /** Place */
@@ -25569,12 +25815,22 @@ export interface components {
              */
             idle_days: number;
             /**
+             * Lapse Hours
+             * @default 24
+             */
+            lapse_hours: number;
+            /**
              * Mode
              * @enum {string}
              */
             mode: "off" | "open" | "approval";
             /** Most Characters */
             most_characters: number;
+            /**
+             * Most Held
+             * @default 1
+             */
+            most_held: number;
             /** Most Open */
             most_open: number;
             /**
@@ -30749,6 +31005,16 @@ export interface components {
             troupe_abbreviation?: string | null;
             /** Troupe Id */
             troupe_id: string | null;
+        };
+        /** HoldChoiceOut */
+        HoldChoiceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
         };
         /** HolderOut */
         HolderOut: {
@@ -40936,15 +41202,43 @@ export interface components {
             /** Purchase */
             purchase: string;
         };
-        /** RequestAnswerIn */
-        RequestAnswerIn: {
-            /** Note */
-            note: string;
+        /**
+         * RequestAnswerOut
+         * @description One busy character a request waits for (#1508), and what its player did.
+         */
+        RequestAnswerOut: {
             /**
-             * Outcome
+             * Answer
              * @enum {string}
              */
-            outcome: "not_needed" | "refused" | "done";
+            answer: "waiting" | "joined" | "turned_away";
+            /** Answered At */
+            answered_at: string | null;
+            /** Character Id */
+            character_id: string | null;
+            /** Held */
+            held: string | null;
+            /**
+             * Hold Choices
+             * @default []
+             */
+            hold_choices: components["schemas"]["HoldChoiceOut"][];
+            /** Kept At */
+            kept_at: string | null;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Needs Hold
+             * @default false
+             */
+            needs_hold: boolean;
+            /** Why Not Join */
+            why_not_join?: string | null;
         };
         /** RequestFields */
         RequestFields: {
@@ -41041,6 +41335,13 @@ export interface components {
              */
             reason: string;
         };
+        /** RequestJoinIn */
+        RequestJoinIn: {
+            /** Character Id */
+            character_id?: string | null;
+            /** Hold Id */
+            hold_id?: string | null;
+        };
         /** RequestOut */
         RequestOut: {
             /** Answer */
@@ -41088,6 +41389,11 @@ export interface components {
             trait_label: string;
             /** Use Returned */
             use_returned: boolean;
+        };
+        /** RequestWordIn */
+        RequestWordIn: {
+            /** Text */
+            text: string;
         };
         /**
          * RequestsBoard
@@ -43842,6 +44148,11 @@ export interface components {
             closing_waits: string | null;
             /** Conversations */
             conversations: components["schemas"]["ConversationOut"][];
+            /**
+             * Requests
+             * @default []
+             */
+            requests: components["schemas"]["ConversationRequestOut"][];
             settings: components["schemas"]["ConversationSettingsOut"];
             /** Unavailable */
             unavailable: string | null;
@@ -48931,6 +49242,11 @@ export interface components {
              */
             side: "debtor" | "creditor";
         };
+        /** RequestAnswerIn */
+        horatio__api__conversations__RequestAnswerIn: {
+            /** Character Id */
+            character_id?: string | null;
+        };
         /**
          * MatchOut
          * @description The member a player's typed Discord username found, for a storyteller to
@@ -49057,6 +49373,16 @@ export interface components {
         horatio__api__quests__NoteIn: {
             /** Note */
             note: string;
+        };
+        /** RequestAnswerIn */
+        horatio__api__quests__RequestAnswerIn: {
+            /** Note */
+            note: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "not_needed" | "refused" | "done";
         };
         /**
          * AppliedOut
@@ -53782,6 +54108,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConditionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    character_requests_api_characters__character_id__conversation_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"][];
                 };
             };
             /** @description Validation Error */
@@ -61017,6 +61374,177 @@ export interface operations {
             };
         };
     };
+    join_request_api_conversation_requests__request_id__join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestJoinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_request_api_conversation_requests__request_id__keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["horatio__api__conversations__RequestAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    turn_away_request_api_conversation_requests__request_id__turn_away_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["horatio__api__conversations__RequestAnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_request_api_conversation_requests__request_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_word_api_conversation_requests__request_id__word_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestWordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationRequestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_conversation_api_conversations__conversation_id__get: {
         parameters: {
             query?: never;
@@ -61842,6 +62370,37 @@ export interface operations {
         };
     };
     reopen_conversation_api_conversations__conversation_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unhold_conversation_api_conversations__conversation_id__unhold_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -66544,7 +67103,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RequestAnswerIn"];
+                "application/json": components["schemas"]["horatio__api__quests__RequestAnswerIn"];
             };
         };
         responses: {

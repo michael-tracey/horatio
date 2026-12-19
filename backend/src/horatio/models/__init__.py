@@ -51,6 +51,8 @@ from horatio.models.conversations import (
     ConversationMessage,
     ConversationPrompt,
     ConversationReader,
+    ConversationRequest,
+    ConversationRequestAnswer,
 )
 from horatio.models.discord_webhooks import DiscordWebhook
 from horatio.models.downtimes import (
@@ -333,6 +335,8 @@ __all__ = [
     "ConversationMessage",
     "ConversationPrompt",
     "ConversationReader",
+    "ConversationRequest",
+    "ConversationRequestAnswer",
     "CycleDriveDoc",
     "TroupeDrive",
     "GameXpAward",

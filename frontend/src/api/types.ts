@@ -542,6 +542,9 @@ export type GameRequestOut = Schemas["RequestOut"];
 export type RequestsBoard = Schemas["RequestsBoard"];
 export type GameRequestsOut = Schemas["GameRequestsOut"];
 export type ConversationOut = Schemas["ConversationOut"];
+// Requests for busy characters (#1508).
+export type ConversationRequestOut = Schemas["ConversationRequestOut"];
+export type RequestAnswerOut = Schemas["RequestAnswerOut"];
 export type ConversationMessagesOut = Schemas["ConversationMessagesOut"];
 export type MessageOut = Schemas["MessageOut"];
 export type ConversationTroupeOut = Schemas["ConversationTroupeOut"];

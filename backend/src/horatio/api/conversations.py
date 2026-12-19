@@ -1,7 +1,9 @@
 """Private Discord conversations between characters (#1465, horatio.conversations):
 asking for one from the Play View or the character page, a character's conversations,
 a conversation's own page, and the staff's side under Game night: the requests
-waiting for approval, every conversation and the troupe's settings."""
+waiting for approval, every conversation and the troupe's settings. A request for a
+busy character, answered by its player, and each character's requests log; taking a
+conversation off hold (#1508, horatio.conversation_requests)."""
 
 import uuid
 from datetime import datetime
@@ -17,8 +19,10 @@ from horatio import (
     conversation_closing,
     conversation_departures,
     conversation_ending,
+    conversation_holding,
     conversation_messages,
     conversation_reading,
+    conversation_requests,
     conversations,
     whos_who,
 )
@@ -30,15 +34,19 @@ from horatio.models import (
     Character,
     Conversation,
     ConversationPrompt,
+    ConversationRequest,
     Troupe,
     TroupeMembership,
     User,
 )
-from horatio.permissions import visible_character
+from horatio.permissions import playable_character, visible_character
 
 router = APIRouter(tags=["conversations"])
 
-State = Literal["waiting", "queued", "made", "closed"]
+State = Literal["waiting", "asking", "queued", "made", "closed"]
+# Where a request for busy characters stands (#1508), and each one's answer.
+RequestState = Literal["waiting", "joined", "turned_away", "lapsed", "withdrawn"]
+Answer = Literal["waiting", "joined", "turned_away"]
 Mode = Literal["off", "open", "approval"]
 # Where conversations are held (#1510).
 Place = Literal["discord", "horatio"]
@@ -81,6 +89,58 @@ class ConversationPromptOut(BaseModel):
     choice: Literal["archive", "keep"] | None
     chosen_by: str | None
     can_choose: bool
+
+
+class HoldChoiceOut(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
+class RequestAnswerOut(BaseModel):
+    """One busy character a request waits for (#1508), and what its player did."""
+
+    character_id: uuid.UUID | None
+    name: str
+    answer: Answer
+    answered_at: datetime | None
+    # When its player chose to keep it waiting.
+    kept_at: datetime | None
+    # The conversation it put on hold to join, by name.
+    held: str | None
+    # For the viewer, its player, while it waits: whether they must put one of its
+    # conversations on hold to join, those they can, and why they can't join now.
+    mine: bool = False
+    needs_hold: bool = False
+    hold_choices: list[HoldChoiceOut] = []
+    why_not_join: str | None = None
+
+
+class ConversationRequestOut(BaseModel):
+    """A request for a conversation waiting for its busy characters (#1508), or one
+    that ended, as the requests log keeps it."""
+
+    id: uuid.UUID
+    troupe_id: uuid.UUID
+    troupe_name: str
+    # Its conversation, while there is one to go to.
+    conversation_id: uuid.UUID | None
+    title: str
+    names: str
+    asked_by: str
+    asked_as: str
+    asked_as_id: uuid.UUID | None
+    asked_at: datetime
+    lapses_at: datetime
+    state: RequestState
+    ended_at: datetime | None
+    # Word its asker left once it was turned away.
+    word: str | None
+    word_at: datetime | None
+    answers: list[RequestAnswerOut]
+    # Whether the viewer asked it, and what they can do with it.
+    mine: bool
+    can_withdraw: bool
+    can_leave_word: bool
 
 
 class ConversationOut(BaseModel):
@@ -127,14 +187,25 @@ class ConversationOut(BaseModel):
     can_end: bool = False
     # Who ended it, while it closes.
     ended_by: str | None = None
+    # On hold (#1508): since when, who put it on hold and as which character, and
+    # whether the viewer takes it off hold.
+    held_at: datetime | None = None
+    held_by: str | None = None
+    held_as: str | None = None
+    can_unhold: bool = False
+    # Asking (#1508): the request waiting for its busy characters.
+    request: ConversationRequestOut | None = None
 
 
 class ConversationLimitsOut(BaseModel):
-    """For the troupe's running staff (#1509): the troupe's limit on open conversations,
-    and the character's own over it, None where it has none."""
+    """For the troupe's running staff (#1509): the troupe's limits on open conversations
+    and on those on hold (#1508), and the character's own over each, None where it has
+    none."""
 
     most_open: int
     own_most_open: int | None
+    most_held: int = conversations.MOST_HELD
+    own_most_held: int | None = None
     # Whether the viewer changes it: the troupe's storytellers.
     can_change: bool
 
@@ -142,10 +213,11 @@ class ConversationLimitsOut(BaseModel):
 class ConversationLimitsIn(BaseModel):
     """A character's own limits in a troupe (#1509): each one sent is set, or with null
     goes back to the troupe's; one left out stays as it is. 0 open: it can't be in a
-    conversation."""
+    conversation; 0 on hold (#1508): it can't put one on hold."""
 
     troupe_id: uuid.UUID
     most_open: int | None = Field(default=None, ge=0, le=conversations.MOST_OPEN_LIMIT)
+    most_held: int | None = Field(default=None, ge=0, le=conversations.MOST_HELD_LIMIT)
 
 
 class ConversationTroupeOut(BaseModel):
@@ -233,6 +305,14 @@ class ConversationRulesIn(BaseModel):
     cooldown_hours: int = Field(
         default=conversations.COOLDOWN_HOURS, ge=0, le=conversations.COOLDOWN_HOURS_MOST
     )
+    # The most conversations on hold for one character, and the hours a request
+    # waiting for a busy character lasts before it lapses (#1508).
+    most_held: int = Field(default=conversations.MOST_HELD, ge=0, le=conversations.MOST_HELD_LIMIT)
+    lapse_hours: int = Field(
+        default=conversations.LAPSE_HOURS,
+        ge=conversations.LAPSE_HOURS_LEAST,
+        le=conversations.LAPSE_HOURS_MOST,
+    )
 
 
 class ConversationSettingsIn(ConversationRulesIn):
@@ -262,6 +342,22 @@ class StaffConversationsOut(BaseModel):
     closing_waits: str | None
     waiting: list[ConversationOut]
     conversations: list[ConversationOut]
+    # Every request for a busy character (#1508), newest first: the requests log.
+    requests: list[ConversationRequestOut] = []
+
+
+class RequestAnswerIn(BaseModel):
+    # Which of the viewer's busy characters answers; left out, the first still to.
+    character_id: uuid.UUID | None = None
+
+
+class RequestJoinIn(RequestAnswerIn):
+    # The conversation to put on hold to join, when the character is at its limit.
+    hold_id: uuid.UUID | None = None
+
+
+class RequestWordIn(BaseModel):
+    text: str = Field(max_length=conversation_requests.WORD_LIMIT)
 
 
 class ConversationStopIn(BaseModel):
@@ -286,6 +382,7 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
     out = conversations.taking_out(db, user, conversation)
     asker = db.get(User, conversation.asked_by_id)
     current = [m for m in found if m.left_at is None]
+    request = conversation_requests.waiting_for(db, conversation)
     return ConversationOut(
         id=conversation.id,
         troupe_id=troupe.id,
@@ -344,6 +441,83 @@ def conversation_out(db: Session, user: User, conversation: Conversation) -> Con
         and conversation_messages.unread(db, user, conversation),
         can_end=conversation_ending.can_end(db, user, conversation),
         ended_by=conversation_ending.ended_by(db, conversation),
+        held_at=conversation.held_at if conversations.held(conversation) else None,
+        held_by=conversation_holding.holder(db, conversation),
+        held_as=conversation_holding.held_as(db, conversation),
+        can_unhold=conversation_holding.can_unhold(user, conversation),
+        request=request_out(db, user, request) if request is not None else None,
+    )
+
+
+def request_out(db: Session, user: User, request: ConversationRequest) -> ConversationRequestOut:
+    troupe = db.get_one(Troupe, request.troupe_id)
+    asker = db.get(User, request.asked_by_id)
+    conversation = (
+        db.get(Conversation, request.conversation_id) if request.conversation_id else None
+    )
+    waiting = (
+        request.state == conversation_requests.WAITING
+        and conversation is not None
+        and conversation.state == conversations.ASKING
+    )
+    mine = (
+        {c.id for c in conversations.people(db, conversation).get(user.id, [])}
+        if waiting and conversation is not None
+        else set()
+    )
+    answers: list[RequestAnswerOut] = []
+    for a in conversation_requests.answers_of(db, request):
+        held = db.get(Conversation, a.held_id) if a.held_id else None
+        out = RequestAnswerOut(
+            character_id=a.character_id,
+            name=a.character_name,
+            answer=a.answer,  # type: ignore[arg-type]  # one of the three
+            answered_at=a.answered_at,
+            kept_at=a.kept_at,
+            held=conversations.title_of(db, held) if held is not None else None,
+        )
+        if a.answer == conversation_requests.WAITING and a.character_id in mine:
+            assert conversation is not None
+            character = db.get_one(Character, a.character_id)
+            needs, most = conversation_requests.needs_hold(db, troupe, character)
+            until = conversations.cooling(db, troupe, [character.id])
+            out.mine = True
+            out.needs_hold = needs
+            out.hold_choices = [
+                HoldChoiceOut(id=c.id, title=conversations.title_of(db, c))
+                for c in conversation_requests.hold_choices(db, character, conversation)
+            ]
+            if until:
+                out.why_not_join = conversations.busy_words(user, [character], until)
+            elif most == 0:
+                out.why_not_join = (
+                    f"{character.name} can't be in a conversation in {troupe.name} now."
+                )
+        answers.append(out)
+    return ConversationRequestOut(
+        id=request.id,
+        troupe_id=troupe.id,
+        troupe_name=troupe.name,
+        conversation_id=conversation.id
+        if conversation is not None and conversation.state != conversations.CLOSED
+        else None,
+        title=request.title,
+        names=request.names,
+        asked_by=asker.display_name if asker else "Someone",
+        asked_as=request.asked_as_name,
+        asked_as_id=request.asked_as_id,
+        asked_at=request.asked_at,
+        lapses_at=request.lapses_at,
+        state=request.state,  # type: ignore[arg-type]  # one of the five
+        ended_at=request.ended_at,
+        word=request.word,
+        word_at=request.word_at,
+        answers=answers,
+        mine=request.asked_by_id == user.id,
+        can_withdraw=waiting and request.asked_by_id == user.id,
+        can_leave_word=request.state == conversation_requests.TURNED_AWAY
+        and request.word is None
+        and request.asked_by_id == user.id,
     )
 
 
@@ -455,6 +629,8 @@ def limits_out(
     return ConversationLimitsOut(
         most_open=parts["most_open"],
         own_most_open=own.get("most_open"),
+        most_held=parts["most_held"],
+        own_most_held=own.get("most_held"),
         can_change=conversations.deciding(db, user, troupe),
     )
 
@@ -465,7 +641,7 @@ def character_conversations(
 ) -> CharacterConversationsOut:
     """A character's private conversations on Discord, for its player and staff, and
     whether they can ask for another in each of its troupes."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     troupes = [troupe_out(db, user, character, t) for t in troupes_of(db, character)]
     found = [
         c for c in conversations.of_character(db, character) if conversations.may_see(db, user, c)
@@ -522,7 +698,7 @@ def conversation_choices(
 ) -> list[ConversationChoiceOut]:
     """Whom the character can talk privately with in the troupe: its other characters,
     as the troupe's pickers offer them, and for staff every one."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     troupe = asking_troupe(db, user, character, troupe_id)
     as_player, _ = asking_in(db, user, character, troupe)
     found = conversations.choices(db, troupe, as_staff=not as_player)
@@ -536,7 +712,7 @@ def ask_conversation(
     """Ask for a private conversation between the character and others: as its player,
     or as staff on its behalf. A set of characters that has one already takes you to
     it; one that was closed is reopened."""
-    character = visible_character(db, user, character_id)
+    character = playable_character(db, user, character_id)
     troupe = asking_troupe(db, user, character, body.troupe_id)
     as_player, _ = asking_in(db, user, character, troupe)
     others = list(db.scalars(select(Character).where(Character.id.in_(body.others))))
@@ -683,6 +859,118 @@ def end_conversation(
     return conversation_out(db, user, conversation)
 
 
+@router.post("/conversations/{conversation_id}/unhold")
+def unhold_conversation(
+    conversation_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> ConversationOut:
+    """Take a conversation off hold (#1508): whoever put it on hold. Its members write in
+    it again, in the same channel on Discord."""
+    conversation = locked_conversation(db, user, conversation_id)
+    conversation_holding.unhold(db, user, conversation)
+    db.commit()
+    return conversation_out(db, user, conversation)
+
+
+# --- requests for busy characters (#1508) -----------------------------------------------------
+
+
+def seen_request(db: Session, user: User, request_id: uuid.UUID) -> ConversationRequest:
+    """The request, locked, or 404 unless `user` asked it or answers it: the players of
+    its asking and asked characters, and the troupe's running staff."""
+    request = db.get(ConversationRequest, request_id, with_for_update=True)
+    if request is None or not may_see_request(db, user, request):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such request.")
+    return request
+
+
+def may_see_request(db: Session, user: User, request: ConversationRequest) -> bool:
+    if request.asked_by_id == user.id:
+        return True
+    troupe = db.get_one(Troupe, request.troupe_id)
+    mine = {c.id for c in conversations.own_characters(db, user, troupe)}
+    if request.asked_as_id in mine or any(
+        a.character_id in mine for a in conversation_requests.answers_of(db, request)
+    ):
+        return True
+    return conversations.running(db, user, troupe)
+
+
+def answered(db: Session, user: User, request: ConversationRequest) -> ConversationRequestOut:
+    db.commit()
+    return request_out(db, user, request)
+
+
+@router.post("/conversation-requests/{request_id}/join")
+def join_request(
+    request_id: uuid.UUID, body: RequestJoinIn, db: DbSession, user: CurrentUser
+) -> ConversationRequestOut:
+    """Join now, as a busy character: one of its conversations goes on hold when it is
+    at its limit. Once each busy character has joined, the conversation opens."""
+    request = seen_request(db, user, request_id)
+    conversation_requests.join(db, user, request, body.character_id, body.hold_id)
+    return answered(db, user, request)
+
+
+@router.post("/conversation-requests/{request_id}/keep")
+def keep_request(
+    request_id: uuid.UUID, body: RequestAnswerIn, db: DbSession, user: CurrentUser
+) -> ConversationRequestOut:
+    """Keep it waiting, to join later."""
+    request = seen_request(db, user, request_id)
+    conversation_requests.keep(db, user, request, body.character_id)
+    return answered(db, user, request)
+
+
+@router.post("/conversation-requests/{request_id}/turn-away")
+def turn_away_request(
+    request_id: uuid.UUID, body: RequestAnswerIn, db: DbSession, user: CurrentUser
+) -> ConversationRequestOut:
+    """Turn it away: the request ends, and its asker can leave word."""
+    request = seen_request(db, user, request_id)
+    conversation_requests.turn_away(db, user, request, body.character_id)
+    return answered(db, user, request)
+
+
+@router.post("/conversation-requests/{request_id}/withdraw")
+def withdraw_request(
+    request_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> ConversationRequestOut:
+    """Its asker withdraws it while it waits."""
+    request = seen_request(db, user, request_id)
+    conversation_requests.withdraw(db, user, request)
+    return answered(db, user, request)
+
+
+@router.put("/conversation-requests/{request_id}/word")
+def leave_word(
+    request_id: uuid.UUID, body: RequestWordIn, db: DbSession, user: CurrentUser
+) -> ConversationRequestOut:
+    """Its asker leaves word once it was turned away: a short message of the request's
+    own, never a letter."""
+    request = seen_request(db, user, request_id)
+    conversation_requests.leave_word(db, user, request, body.text)
+    return answered(db, user, request)
+
+
+@router.get("/characters/{character_id}/conversation-requests")
+def character_requests(
+    character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> list[ConversationRequestOut]:
+    """The requests the character asked, or was asked: for its player (or whoever it is
+    assigned to), and the troupe's running staff."""
+    character = playable_character(db, user, character_id)
+    troupes = troupes_of(db, character)
+    own = any(
+        character.id in {c.id for c in conversations.own_characters(db, user, t)} for t in troupes
+    )
+    found = conversation_requests.of_character(db, character)
+    return [
+        request_out(db, user, r)
+        for r in found
+        if own or conversations.running(db, user, db.get_one(Troupe, r.troupe_id))
+    ]
+
+
 @router.post("/conversations/{conversation_id}/fix")
 def fix_conversation(
     conversation_id: uuid.UUID, body: ConversationFix, db: DbSession, user: CurrentUser
@@ -777,6 +1065,7 @@ def staff_conversations(
         closing_waits=NOT_SET_UP if storage() is None else None,
         waiting=[conversation_out(db, user, c) for c in conversations.waiting_in(db, troupe)],
         conversations=[conversation_out(db, user, c) for c in live],
+        requests=[request_out(db, user, r) for r in conversation_requests.of_troupe(db, troupe)],
     )
 
 
@@ -790,6 +1079,8 @@ def settings_out(db: Session, troupe: Troupe, parts: dict[str, Any]) -> Conversa
         most_open=parts["most_open"],
         idle_days=parts["idle_days"],
         cooldown_hours=parts["cooldown_hours"],
+        most_held=parts["most_held"],
+        lapse_hours=parts["lapse_hours"],
         open_elsewhere=conversations.open_in(db, troupe, other),
     )
 
@@ -812,5 +1103,7 @@ def change_conversation_settings(
         body.idle_days,
         body.cooldown_hours,
         place=body.place,
+        most_held=body.most_held,
+        lapse_hours=body.lapse_hours,
     )
     db.commit()

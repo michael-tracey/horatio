@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { askingTroupes, channelSlug, listed, stateLabel } from "./conversations";
+import { answerLabel, askingTroupes, channelSlug, listed, requestStateLabel, stateLabel } from "./conversations";
 
 describe("channelSlug", () => {
   it("writes a name as Discord writes a channel's", () => {
@@ -26,6 +26,20 @@ describe("stateLabel", () => {
     expect(stateLabel({ state: "closed", waiting_for: [] })).toBe("Closed");
     // Held in Horatio (#1510), it is open once made.
     expect(stateLabel({ state: "made", waiting_for: [], place: "horatio" })).toBe("Open");
+    // Asking for a busy character, and on hold (#1508).
+    expect(stateLabel({ state: "asking", waiting_for: [] })).toBe("Waiting to be joined");
+    expect(stateLabel({ state: "made", waiting_for: [], place: "horatio", held_at: "2026-12-19T12:00:00Z" })).toBe("On hold");
+  });
+});
+
+describe("answerLabel", () => {
+  it("says what a busy character's player did with a request", () => {
+    expect(answerLabel({ answer: "waiting", kept_at: null }, "waiting")).toBe("Waiting");
+    expect(answerLabel({ answer: "waiting", kept_at: "2026-12-19T12:00:00Z" }, "waiting")).toBe("Kept waiting");
+    expect(answerLabel({ answer: "waiting", kept_at: "2026-12-19T12:00:00Z" }, "lapsed")).toBe("Kept waiting, then lapsed");
+    expect(answerLabel({ answer: "joined", kept_at: null }, "joined")).toBe("Joined");
+    expect(answerLabel({ answer: "turned_away", kept_at: null }, "turned_away")).toBe("Turned away");
+    expect(requestStateLabel("turned_away")).toBe("Turned away");
   });
 });
 

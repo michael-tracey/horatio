@@ -28,8 +28,10 @@ class Conversation(Record):
     has one takes you to it, and one that was closed is reopened.
 
     `state` is where it stands: `waiting` for the troupe's storytellers to approve it,
-    `queued` for the delivery worker to make, `made` on Discord (or open in Horatio), or
-    `closed`. A
+    `asking` for its busy characters' players to join it (#1508,
+    horatio.conversation_requests), `queued` for the delivery worker to make, `made` on
+    Discord (or open in Horatio), or `closed`. A made one can be on hold (`held_at`,
+    #1508): nobody writes in it until whoever held it takes it off hold. A
     conversation marked to close (`closing_at`, with `closing_reason`) stays made until
     Horatio closes it (#1466), which saves its history and deletes the channel; until
     then the mark can be lifted. One that no longer stands for a set of characters (left
@@ -40,7 +42,7 @@ class Conversation(Record):
 
     __tablename__ = "conversations"
     __table_args__ = (
-        CheckConstraint("state in ('waiting', 'queued', 'made', 'closed')", name="state"),
+        CheckConstraint("state in ('waiting', 'asking', 'queued', 'made', 'closed')", name="state"),
         CheckConstraint("place in ('discord', 'horatio')", name="place"),
         CheckConstraint(
             "closing_reason in"
@@ -109,6 +111,19 @@ class Conversation(Record):
     # its history is saved with it (`ConversationClosing.summary`).
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     summary: Mapped[str | None] = mapped_column(Text)
+    # On hold (#1508, horatio.conversation_holding): when, who held it and as which of
+    # their characters, whose limit of conversations on hold it counts against. Only
+    # they take it off hold; any member can still end it.
+    held_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    held_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    held_as_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL")
+    )
+    # On Discord: when Horatio next saves its channel's history so far, held (set while
+    # it is to, or tries again), and the newest message it has saved of this channel,
+    # so closing saves only the rest.
+    held_try_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    saved_through: Mapped[str | None]
 
 
 class ConversationMember(Record):
@@ -145,7 +160,8 @@ class ConversationPrompt(Record):
     another conversation, pointing to it (`merged`). Of one nobody has written in for a
     while, that it closes in a week unless someone does (`idle`, #1466); in a
     reopened one's new channel, where its earlier history is (`history`); and in every
-    new channel, the End the conversation button (`end`, #1507). `choice` is
+    new channel, the End the conversation button (`end`, #1507); and that it went on hold,
+    or came off it, and by whom (`held`, `unheld`, #1508). `choice` is
     what someone chose,
     and Undo takes an archive back while the channel is still there. A choice made in
     Horatio leaves the message `stale`, for the worker to edit to match."""
@@ -153,7 +169,9 @@ class ConversationPrompt(Record):
     __tablename__ = "conversation_prompts"
     __table_args__ = (
         CheckConstraint(
-            "kind in ('closing', 'back', 'ask', 'merged', 'idle', 'history', 'end')", name="kind"
+            "kind in ('closing', 'back', 'ask', 'merged', 'idle', 'history', 'end', 'held',"
+            " 'unheld')",
+            name="kind",
         ),
         CheckConstraint("choice in ('archive', 'keep')", name="choice"),
     )
@@ -284,3 +302,73 @@ class ConversationReader(Record):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConversationRequest(Record):
+    """A request for a conversation that waits for its busy characters (#1508,
+    horatio.conversation_requests): one in as many open conversations as it may be, or
+    waiting after one ended. Each busy character's player joins it, keeps it waiting or
+    turns it away (`ConversationRequestAnswer`); it opens once each has joined. Kept
+    after it ends, as each character's requests log: who asked whom, when, and what
+    happened, with the word its asker left once it was turned away (never a letter)."""
+
+    __tablename__ = "conversation_requests"
+    __table_args__ = (
+        CheckConstraint(
+            "state in ('waiting', 'joined', 'turned_away', 'lapsed', 'withdrawn')", name="state"
+        ),
+    )
+
+    troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
+    # The conversation it is for, while there is one: one never opened is deleted
+    # once its request ends.
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL"), index=True
+    )
+    # The conversation's name and characters when it was asked for.
+    title: Mapped[str]
+    names: Mapped[str]
+    asked_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    asked_as_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    asked_as_name: Mapped[str]
+    # When it began to wait (once approved, where the troupe approves), and when it
+    # lapses unless each has joined.
+    asked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    lapses_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # Waiting; joined by each; turned away by one; lapsed; or withdrawn by its asker
+    # (or its conversation closed meanwhile).
+    state: Mapped[str] = mapped_column(default="waiting", server_default="waiting")
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Word its asker left once it was turned away: a short message of the request's own.
+    word: Mapped[str | None] = mapped_column(Text)
+    word_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConversationRequestAnswer(Record):
+    """One busy character a request waits for, and what its player did with it: joined,
+    turned it away, or nothing yet (`waiting`), and whether they chose to keep it
+    waiting (`kept_at`). Joining may have put one of its conversations on hold
+    (`held_id`). Its name is kept, for the log."""
+
+    __tablename__ = "conversation_request_answers"
+    __table_args__ = (
+        UniqueConstraint("request_id", "character_id"),
+        CheckConstraint("answer in ('waiting', 'joined', 'turned_away')", name="answer"),
+    )
+
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversation_requests.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    character_name: Mapped[str]
+    answer: Mapped[str] = mapped_column(default="waiting", server_default="waiting")
+    answered_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kept_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    held_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("conversations.id", ondelete="SET NULL")
+    )

@@ -337,6 +337,24 @@ GROUPS = (
                 ),
             ),
             Topic(
+                "conversation_waiting",
+                "Requests for a conversation",
+                "Someone asking your busy character for a private conversation, to join, keep"
+                " waiting or turn away; what happened to one your character asked for (joined,"
+                " turned away or lapsed); word left with one it turned away; and a"
+                " conversation it is in going on hold or coming off it.",
+                (
+                    "conversation.waiting",
+                    "conversation.joined",
+                    "conversation.turned_away",
+                    "conversation.withdrawn",
+                    "conversation.lapsed",
+                    "conversation.word",
+                    "conversation.held",
+                ),
+                routes=PUSHED,
+            ),
+            Topic(
                 "conversation_messages",
                 "New messages in conversations",
                 "Someone writing in a private conversation held in Horatio that your"

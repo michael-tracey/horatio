@@ -32,6 +32,12 @@ its earlier history.
 **Ended** (#1507, horatio.conversation_ending). One a member ended closes the same way,
 at once, and its history keeps their summary. Staff can't keep it open or close it by
 hand: it is closing already.
+
+**On hold** (#1508, horatio.conversation_holding). A channel put on hold has its
+history so far saved the same way, at the slow round (`keep_so_far`), as a closing of
+its own (reason `held`), and keeps its channel. Saving it again, or closing it, saves
+only what came after (`Conversation.saved_through`); one is never saved while the
+other is.
 """
 
 import uuid
@@ -63,6 +69,8 @@ from horatio.models import (
 from horatio.notifications import notify
 
 IDLE, BY_HAND = "idle", "by_hand"
+# Its history so far, saved as it went on hold (#1508).
+HELD = "held"
 # The days without a message after which a conversation is idle, by default, and the
 # fewest and most a troupe can set; and the notice before an idle one closes.
 IDLE_DAYS, IDLE_DAYS_LEAST, IDLE_DAYS_MOST = 30, 7, 365
@@ -251,6 +259,8 @@ def due(
                 Conversation.closing_at.is_not(None),
                 Conversation.closing_at <= at,
                 (Conversation.closing_try_at.is_(None)) | (Conversation.closing_try_at <= at),
+                # Not while its history so far is being saved, as it went on hold.
+                (Conversation.held_try_at.is_(None)) | (Conversation.held_try_at <= at),
             )
             .order_by(Conversation.closing_at, Conversation.id)
         )
@@ -301,13 +311,19 @@ def claimed(db: Session, conversation_id: uuid.UUID, at: datetime) -> Conversati
     return conversation
 
 
-def held_up(db: Session, conversation_id: uuid.UUID, note: str, at: datetime) -> None:
-    """Closing it failed or must wait: say why on its page, and try again later."""
+def held_up(
+    db: Session, conversation_id: uuid.UUID, note: str, at: datetime, *, holding: bool = False
+) -> None:
+    """Closing it (or, `holding`, saving its history so far, #1508) failed or must
+    wait: say why on its page, and try again later."""
     db.rollback()
     conversation = db.get(Conversation, conversation_id, with_for_update=True)
     if conversation is not None:
         conversation.note = note
-        conversation.closing_try_at = at + TRY_AGAIN
+        if holding:
+            conversation.held_try_at = at + TRY_AGAIN
+        else:
+            conversation.closing_try_at = at + TRY_AGAIN
     db.commit()
 
 
@@ -361,13 +377,17 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
     warning = warned_at(db, conversation) if reason == IDLE else 0
     closing_id = uuid.uuid4()
     path = conversation_history.closing_folder(troupe_id, conversation_id, closing_id)
+    # What was saved as it went on hold (#1508) isn't saved again.
+    after = conversation.saved_through or "0"
     # Kept to this worker while it saves, which may take minutes: no lock is held.
     conversation.closing_try_at = at + SAVING
     db.commit()
 
     folder = conversation_history.work_folder()
     try:
-        gathered = conversation_history.gather(folder, guild, channel, authors, access.bot_id)
+        gathered = conversation_history.gather(
+            folder, guild, channel, authors, access.bot_id, after
+        )
         if reason == IDLE and gathered.latest_by_others > warning:
             # Someone wrote after the warning: it stays open.
             conversation = db.get_one(
@@ -470,6 +490,206 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
         )
         return False
     finish(db, conversation)
+    db.commit()
+    return True
+
+
+# --- on hold (#1508) -------------------------------------------------------------------------
+
+
+def holding_due(db: Session, at: datetime) -> list[uuid.UUID]:
+    """The channels on hold whose history so far is to be saved: not while they close."""
+    return list(
+        db.scalars(
+            select(Conversation.id)
+            .where(
+                Conversation.place == conversations.DISCORD,
+                Conversation.state == conversations.MADE,
+                Conversation.held_try_at.is_not(None),
+                Conversation.held_try_at <= at,
+                (Conversation.closing_at.is_(None)) | (Conversation.closing_at > at),
+                (Conversation.closing_try_at.is_(None)) | (Conversation.closing_try_at <= at),
+            )
+            .order_by(Conversation.held_try_at, Conversation.id)
+        )
+    )
+
+
+def keep_due(db: Session, at: datetime | None = None, limit: int = PER_ROUND) -> int:
+    """Save the history so far of the channels put on hold, each in transactions of its
+    own, at most `limit`. Returns how many were tried."""
+    at = at or conversations.now()
+    tried = 0
+    for conversation_id in holding_due(db, at)[:limit]:
+        tried += 1
+        keep_so_far(db, conversation_id, at)
+    return tried
+
+
+def keep_due_now() -> int:
+    """`keep_due` in a session of its own, for the worker's slow round."""
+    from horatio.db import get_sessionmaker
+
+    if not discord.configured():
+        return 0
+    with get_sessionmaker()() as db:
+        return keep_due(db)
+
+
+def keep_so_far(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
+    """Save a channel's history since what was saved before, as it went on hold: the
+    same way closing saves it (every message, thread and picture), as a closing of its
+    own, keeping the channel. If anything fails it is tried again an hour later; a
+    channel deleted on Discord has nothing to keep. Returns whether it saved."""
+    conversation = db.scalar(
+        select(Conversation)
+        .where(Conversation.id == conversation_id)
+        .with_for_update(skip_locked=True)
+    )
+    if conversation is None or conversation.id not in holding_due(db, at):
+        db.commit()
+        return False
+    store = storage()
+    if store is None:
+        held_up(db, conversation_id, NOT_SET_UP, at, holding=True)
+        return False
+    row = conversations.connector(db, conversation.troupe_id)
+    settings = row.settings if row is not None else {}
+    guild, channel = str(conversation.guild_id), str(conversation.channel_id)
+    try:
+        access = discord.bot_access(guild)
+    except SendError as error:
+        held_up(
+            db,
+            conversation_id,
+            f"Horatio couldn't reach its server: {error.reason}",
+            at,
+            holding=True,
+        )
+        return False
+    lacks = discord.missing(
+        access.server_permissions(),
+        discord.VIEW_CHANNEL | discord.READ_MESSAGE_HISTORY | discord.MANAGE_THREADS,
+    )
+    if lacks:
+        held_up(
+            db,
+            conversation_id,
+            f"The Horatio bot needs {discord.listed(lacks)} to keep its history so far.",
+            at,
+            holding=True,
+        )
+        return False
+    troupe_id = conversation.troupe_id
+    title = conversations.title_of(db, conversation).removeprefix("#")
+    characters = [
+        (m.character_id, m.character_name)
+        for m in conversations.members(db, conversation, left=True)
+    ]
+    authors = conversation_history.authors_of(db, conversation, settings)
+    after = conversation.saved_through or "0"
+    closing_id = uuid.uuid4()
+    path = conversation_history.closing_folder(troupe_id, conversation_id, closing_id)
+    conversation.held_try_at = at + SAVING
+    db.commit()
+
+    folder = conversation_history.work_folder()
+    try:
+        gathered = conversation_history.gather(
+            folder, guild, channel, authors, access.bot_id, after
+        )
+        saved = (
+            conversation_history.write(
+                store,
+                gathered,
+                troupe_id=troupe_id,
+                conversation_id=conversation_id,
+                guild_id=guild,
+                channel_id=channel,
+                closing_id=closing_id,
+                title=title,
+                characters=characters,
+                reason=HELD,
+                closed_at=conversations.now(),
+            )
+            if gathered.messages
+            else None
+        )
+    except SendError as error:
+        conversation_history.remove_quietly(store, path)
+        if error.status == 404 and error.code == 10003:
+            # Its channel is gone: there is nothing to keep.
+            db.rollback()
+            gone_one = db.get(Conversation, conversation_id, with_for_update=True)
+            if gone_one is not None:
+                gone_one.held_try_at = None
+            db.commit()
+            return False
+        held_up(
+            db,
+            conversation_id,
+            f"Horatio couldn't read its history from Discord yet: {error.reason} It tries"
+            " again in an hour.",
+            at,
+            holding=True,
+        )
+        return False
+    except (StorageError, OSError) as error:
+        conversation_history.remove_quietly(store, path)
+        held_up(
+            db,
+            conversation_id,
+            f"Horatio couldn't keep its history yet: {error} It tries again in an hour.",
+            at,
+            holding=True,
+        )
+        return False
+    except (KeyError, TypeError, ValueError):
+        conversation_history.remove_quietly(store, path)
+        held_up(
+            db,
+            conversation_id,
+            "Discord's answer about its messages was not as expected. Horatio tries again in"
+            " an hour.",
+            at,
+            holding=True,
+        )
+        return False
+    finally:
+        conversation_history.cleanup(folder)
+
+    conversation = db.get_one(
+        Conversation, conversation_id, with_for_update=True, populate_existing=True
+    )
+    if conversation.state != conversations.MADE or str(conversation.channel_id) != channel:
+        # Closed, or made again, while it was saving: what was saved goes.
+        conversation.held_try_at = None
+        db.commit()
+        if saved is not None:
+            conversation_history.remove_quietly(store, saved.path)
+        return False
+    conversation.held_try_at = None
+    conversation.note = None
+    if saved is not None and gathered.last_id is not None:
+        db.add(
+            ConversationClosing(
+                id=saved.closing_id,
+                conversation_id=conversation.id,
+                troupe_id=troupe_id,
+                channel_name=title,
+                reason=HELD,
+                path=saved.path,
+                first_at=saved.first_at,
+                last_at=saved.last_at,
+                closed_at=conversations.now(),
+                messages=saved.messages,
+                threads=saved.threads,
+                pictures=saved.pictures,
+                parts=saved.parts,
+                size=saved.size,
+            )
+        )
+        conversation.saved_through = str(gathered.last_id)
     db.commit()
     return True
 
