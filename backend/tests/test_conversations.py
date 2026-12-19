@@ -446,6 +446,142 @@ def test_the_troupes_limits(talk: Talk) -> None:
     assert "Agnès Wren is in as many open conversations as" in full.json()["detail"]
 
 
+def own_limit(talk: Talk, value: int | None, person: Person | None = None) -> Any:
+    """Set Agnès's own limit of open conversations (#1509); None: back to the troupe's."""
+    return (person or talk.troupe.storyteller).client.put(
+        f"/characters/{talk.agnes}/conversations/limits",
+        json={"troupe_id": talk.troupe.id, "most_open": value},
+    )
+
+
+def limits_seen(talk: Talk, person: Person) -> Any:
+    found = person.client.get(f"/characters/{talk.agnes}/conversations").json()
+    [there] = found["troupes"]
+    return there["limits"]
+
+
+def test_a_characters_own_limit_raises_or_lowers_the_troupes(talk: Talk) -> None:
+    assert talk.settings_put(most_open=2).status_code == 204
+    talk.asked()
+
+    # Lower than the troupe's: the player is told their limit, not whose it is.
+    assert own_limit(talk, 1).status_code == 204
+    full = talk.ask(others=[talk.cora])
+    assert full.status_code == 409
+    assert full.json()["detail"] == (
+        "Agnès Wren is in as many open conversations as Lords of the Night allows (1)."
+    )
+
+    # Higher than the troupe's.
+    assert own_limit(talk, 3).status_code == 204
+    talk.asked(others=[talk.cora])
+    dora = member_character(talk.troupe, talk.cass, "Dora Finch")
+    talk.asked(others=[dora])
+
+    # Lowered below what she has, nothing closes: she just can't open another.
+    assert own_limit(talk, 1).status_code == 204
+    mine = talk.troupe.player.client.get(f"/characters/{talk.agnes}/conversations").json()
+    assert len([c for c in mine["conversations"] if c["state"] in conversations.LIVE]) == 3
+    assert all(c["closing_at"] is None for c in mine["conversations"])
+    group = talk.ask(others=[talk.marcus, talk.cora], name="The Boathouse")
+    assert group.status_code == 409
+    assert group.json()["detail"].endswith("allows (1).")
+
+    # Cleared, the troupe's holds again.
+    assert own_limit(talk, None).status_code == 204
+    group = talk.ask(others=[talk.marcus, talk.cora], name="The Boathouse")
+    assert group.status_code == 409
+    assert group.json()["detail"].endswith("allows (2).")
+    assert limits_seen(talk, talk.troupe.storyteller)["own_most_open"] is None
+    assert talk.settings_put(most_open=4).status_code == 204
+    talk.asked(others=[talk.marcus, talk.cora], name="The Boathouse")
+
+
+def test_none_open_keeps_a_character_out_of_any(talk: Talk) -> None:
+    conversation = talk.asked(talk.bram, talk.marcus, [talk.cora])["conversation"]
+    assert own_limit(talk, 0).status_code == 204
+
+    refused = talk.ask()
+    assert refused.status_code == 409
+    assert (
+        refused.json()["detail"]
+        == "Agnès Wren can't be in a conversation in Lords of the Night now."
+    )
+    # Nor on her behalf, nor added to one.
+    on_behalf = talk.ask(talk.troupe.storyteller, talk.marcus, [talk.agnes])
+    assert on_behalf.status_code == 409
+    added = talk.troupe.storyteller.client.post(
+        f"/conversations/{conversation['id']}/characters",
+        json={"character_id": talk.agnes, "name": "The Boathouse"},
+    )
+    assert added.status_code == 409
+    # Each at its own limit, each is named with it.
+    assert talk.settings_put(most_open=1).status_code == 204
+    both = talk.ask(talk.troupe.storyteller, talk.marcus, [talk.agnes])
+    assert both.json()["detail"] == (
+        "Agnès Wren (0) and Marcus Vale (1) are in as many open conversations as"
+        " Lords of the Night allows."
+    )
+
+
+def test_storytellers_set_a_characters_limits_and_the_troupes_log_says(talk: Talk) -> None:
+    # Players and the other staff don't; the player never sees that it was set for them.
+    assert own_limit(talk, 5, talk.troupe.player).status_code == 403
+    assert own_limit(talk, 5, talk.troupe.assistant).status_code == 403
+    assert limits_seen(talk, talk.troupe.player) is None
+    assert limits_seen(talk, talk.troupe.assistant) == {
+        "most_open": 20,
+        "own_most_open": None,
+        "can_change": False,
+    }
+    assert own_limit(talk, -1).status_code == 422
+    assert own_limit(talk, conversations.MOST_OPEN_LIMIT + 1).status_code == 422
+
+    assert own_limit(talk, 5).status_code == 204
+    assert own_limit(talk, 5).status_code == 204
+    assert limits_seen(talk, talk.troupe.storyteller) == {
+        "most_open": 20,
+        "own_most_open": 5,
+        "can_change": True,
+    }
+    assert limits_seen(talk, talk.troupe.player) is None
+    # One left out stays as it is.
+    left_out = talk.troupe.storyteller.client.put(
+        f"/characters/{talk.agnes}/conversations/limits", json={"troupe_id": talk.troupe.id}
+    )
+    assert left_out.status_code == 204
+    assert limits_seen(talk, talk.troupe.storyteller)["own_most_open"] == 5
+    assert own_limit(talk, None).status_code == 204
+
+    log = talk.log()
+    assert (
+        log.count(
+            "storyteller set Agnès Wren's limit of open conversations to 5, where the troupe's"
+            " is 20."
+        )
+        == 1
+    )
+    assert (
+        "storyteller set Agnès Wren's limit of open conversations back to the troupe's (20)." in log
+    )
+    # In the troupe's log alone: not the character's, which its player reads.
+    own = talk.troupe.player.client.get(f"/characters/{talk.agnes}/log").json()
+    assert not any("limit" in e["message"] for e in own)
+
+    # A character not in the troupe has no limits there.
+    outsider = sign_up(talk.troupe.client_for, "outsider")
+    elsewhere = member_character(talk.troupe, outsider, "Ezra Pike")
+    assert (
+        outsider.client.delete(f"/characters/{elsewhere}/troupes/{talk.troupe.id}").status_code
+        == 204
+    )
+    gone = talk.troupe.storyteller.client.put(
+        f"/characters/{elsewhere}/conversations/limits",
+        json={"troupe_id": talk.troupe.id, "most_open": 2},
+    )
+    assert gone.status_code in (403, 404)
+
+
 def test_only_characters_of_the_troupe_the_player_may_pick(talk: Talk) -> None:
     outsider = sign_up(talk.troupe.client_for, "outsider")
     elsewhere = member_character(talk.troupe, outsider, "Ezra Pike")

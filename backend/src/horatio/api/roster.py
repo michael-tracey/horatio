@@ -618,6 +618,11 @@ MESSAGES: dict[str, str] = {
     "conversation.settings": "{actor} set the troupe's private Discord conversations to {mode},"
     " with at most {most_characters} characters in one and {most_open} open for each"
     " character{closing_idle}.",
+    # A character's own limits over the troupe's (#1509): in the troupe's log alone.
+    "conversation.character_limit": "{actor} set {who}'s limit of {limit} to {value},"
+    " where the troupe's is {troupe_value}.",
+    "conversation.limit_cleared": "{actor} set {who}'s limit of {limit} back to the"
+    " troupe's ({troupe_value}).",
     "conversation.stays_open_idle": "The private Discord conversation {conversation} stays"
     " open: someone wrote in it after Horatio said it was idle.",
     "conversation.kept_open": "{actor} kept the private Discord conversation {conversation} open.",

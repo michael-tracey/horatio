@@ -621,6 +621,12 @@ class TroupeMembership(Record):
     # there: a seated clan, or the player's own words ("Anarch"). Kept only while
     # the character is in the troupe (horatio.whos_who).
     represented_by: Mapped[str | None]
+    # Its own limits on conversations in this troupe, which the troupe's storytellers
+    # set over the troupe's (#1509), by the limit's name (horatio.conversations.OWN_LIMITS):
+    # only those set. Kept only while the character is in the troupe.
+    conversation_limits: Mapped[dict[str, int]] = mapped_column(
+        JSONB, default=dict, server_default="{}"
+    )
 
 
 class TroupeSpecialization(Record):

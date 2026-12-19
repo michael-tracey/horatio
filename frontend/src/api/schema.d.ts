@@ -2685,6 +2685,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/conversations/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Conversation Limits
+         * @description Raise or lower the character's own limits in one of its troupes, over the
+         *     troupe's, or set one back to the troupe's: its storytellers (#1509).
+         */
+        put: operations["change_conversation_limits_api_characters__character_id__conversations_limits_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/creation": {
         parameters: {
             query?: never;
@@ -25099,6 +25120,34 @@ export interface components {
             /** Histories */
             histories: components["schemas"]["HistoryOut"][];
         };
+        /**
+         * ConversationLimitsIn
+         * @description A character's own limits in a troupe (#1509): each one sent is set, or with null
+         *     goes back to the troupe's; one left out stays as it is. 0 open: it can't be in a
+         *     conversation.
+         */
+        ConversationLimitsIn: {
+            /** Most Open */
+            most_open?: number | null;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+        };
+        /**
+         * ConversationLimitsOut
+         * @description For the troupe's running staff (#1509): the troupe's limit on open conversations,
+         *     and the character's own over it, None where it has none.
+         */
+        ConversationLimitsOut: {
+            /** Can Change */
+            can_change: boolean;
+            /** Most Open */
+            most_open: number;
+            /** Own Most Open */
+            own_most_open: number | null;
+        };
         /** ConversationMemberOut */
         ConversationMemberOut: {
             /** Can Take Out */
@@ -25289,6 +25338,7 @@ export interface components {
         ConversationTroupeOut: {
             /** As Player */
             as_player: boolean;
+            limits?: components["schemas"]["ConversationLimitsOut"] | null;
             /**
              * Mode
              * @enum {string}
@@ -53477,6 +53527,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationChoiceOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_conversation_limits_api_characters__character_id__conversations_limits_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationLimitsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
