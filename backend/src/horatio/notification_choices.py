@@ -322,10 +322,10 @@ GROUPS = (
             Topic(
                 "conversations",
                 "Private conversations",
-                "A private conversation on Discord between your character and others being"
-                " ready, approved or refused, your character being taken out of one, one"
-                " closing because its characters have another, or one closing because"
-                " nobody has written in it for a while.",
+                "A private conversation between your character and others being ready,"
+                " approved or refused, your character being taken out of one, one closing"
+                " because its characters have another, or one closing because nobody has"
+                " written in it for a while.",
                 (
                     "conversation.ready",
                     "conversation.approved",
@@ -334,6 +334,13 @@ GROUPS = (
                     "conversation.merged",
                     "conversation.idle",
                 ),
+            ),
+            Topic(
+                "conversation_messages",
+                "New messages in conversations",
+                "Someone writing in a private conversation held in Horatio that your"
+                " character is in: once, until you've read it.",
+                ("conversation.message",),
             ),
             Topic(
                 "letters",

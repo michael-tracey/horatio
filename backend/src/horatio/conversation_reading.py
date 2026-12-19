@@ -1,6 +1,8 @@
 """Reading a closed conversation's history (#1466, horatio.conversation_history): a
 part of 1,000 messages at a time, its pictures, a search within it, and its Markdown,
-for its members (those who left it too) and the troupe's staff. Horatio reads the
+for its members (those who left it too) and the troupe's staff. A conversation held in
+Horatio (#1510) has its history in the same form, read the same way; a message its
+staff hid there is kept, and shown only to staff. Horatio reads the
 files from where histories are kept (horatio.conversation_storage) and hands them on
 only after checking who is asking; the bucket itself stays private.
 
@@ -90,15 +92,24 @@ def picture_key(closing: ConversationClosing, name: str) -> str | None:
     return f"{closing.path}pictures/{name}" if PICTURE.match(name) else None
 
 
+def shown(message: dict[str, Any], staff: bool) -> dict[str, Any]:
+    """A message as the reader sees it: one the troupe's staff hid (#1510) has no words
+    or files, but to staff."""
+    if staff or not message.get("hidden"):
+        return message
+    return {**message, "text": "", "files": []}
+
+
 def thread_names(found: dict[str, Any]) -> dict[str, str]:
     return {str(t["id"]): str(t.get("name") or "thread") for t in found.get("threads") or []}
 
 
 def search(
-    storage: Storage, closings: Sequence[ConversationClosing], words: str
+    storage: Storage, closings: Sequence[ConversationClosing], words: str, staff: bool = False
 ) -> list[tuple[ConversationClosing, int, dict[str, Any]]]:
     """The messages whose words (or author, or file names) hold every word of
-    `words`, oldest first, a part at a time, at most `SEARCH_LIMIT`."""
+    `words`, oldest first, a part at a time, at most `SEARCH_LIMIT`. Hidden ones only
+    for staff."""
     wanted = [w for w in words.casefold().split() if w]
     found: list[tuple[ConversationClosing, int, dict[str, Any]]] = []
     if not wanted:
@@ -106,6 +117,7 @@ def search(
     for closing in closings:
         for n in range(1, closing.parts + 1):
             for message in part(storage, closing, n):
+                message = shown(message, staff)
                 author = message.get("author") or {}
                 haystack = " ".join(
                     [
@@ -156,6 +168,8 @@ def message_markdown(
         bits.append("pinned")
     if message.get("edited"):
         bits.append(f"edited {when(message.get('edited'))}")
+    if message.get("hidden"):
+        bits.append("hidden by the troupe's staff")
     lines = [quoted(" · ".join(bits), depth - 1) if depth > 1 else " · ".join(bits)]
     text = str(message.get("text") or "")
     if text:
@@ -177,19 +191,24 @@ def markdown(
     troupe_name: str,
     closings: Sequence[ConversationClosing],
     picture_link: Callable[[ConversationClosing, str], str],
+    staff: bool = False,
 ) -> Iterator[str]:
-    """Every history of a conversation as Markdown, a part at a time."""
+    """Every history of a conversation as Markdown, a part at a time: one held in
+    Horatio (#1510) as one on Discord. Hidden messages' words only for staff."""
     for n, closing in enumerate(closings):
         found = manifest(storage, closing)
+        here = found.get("place") == conversations.HORATIO
         names = conversations.listed([str(c.get("name")) for c in found.get("characters") or []])
         threads = thread_names(found)
         dates = (
             f", from {day(closing.first_at)} to {day(closing.last_at)}" if closing.first_at else ""
         )
         count = f"{closing.messages} {'message' if closing.messages == 1 else 'messages'}"
+        where = "in Horatio" if here else f"on {troupe_name}'s Discord"
+        title = closing.channel_name if here else f"#{closing.channel_name}"
         yield (
-            f"{'' if n == 0 else chr(10)}# #{closing.channel_name}\n\n"
-            f"A private conversation between {names} on {troupe_name}'s Discord{dates}."
+            f"{'' if n == 0 else chr(10)}# {title}\n\n"
+            f"A private conversation between {names} {where}{dates}."
             f" Closed on {day(closing.closed_at)}, when Horatio kept its {count}.\n"
         )
         thread: str | None = None
@@ -200,6 +219,7 @@ def markdown(
         for p in range(1, closing.parts + 1):
             out: list[str] = []
             for message in part(storage, closing, p):
+                message = shown(message, staff)
                 inside = message.get("thread")
                 if inside and inside != thread:
                     out.append(f"> **Thread: {threads.get(str(inside), 'thread')}**")

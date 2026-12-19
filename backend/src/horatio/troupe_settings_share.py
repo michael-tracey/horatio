@@ -590,6 +590,8 @@ class ConversationRulesIn(Strict):
     each left out is Horatio's default."""
 
     mode: Literal["off", "open", "approval"] | None = None
+    # Where they are held (#1510): left out, Discord with a server connected, else Horatio.
+    place: Literal["discord", "horatio"] | None = None
     most_characters: int | None = Field(default=None, ge=2, le=conversations.MOST_CHARACTERS_LIMIT)
     most_open: int | None = Field(default=None, ge=1, le=conversations.MOST_OPEN_LIMIT)
     idle_days: int | None = Field(
@@ -608,11 +610,14 @@ def conversation_rules_words(value: Any) -> str:
         "idle_days": conversations.IDLE_DAYS,
         **found,
     }
-    return (
+    words = (
         f"Players ask: {conversations.MODE_WORDS[rules['mode']]}; at most"
         f" {rules['most_characters']} characters in one, {rules['most_open']} open for a"
         f" character; closing after {rules['idle_days']} days without a message"
     )
+    if rules.get("place"):
+        words += f"; held {conversations.PLACE_WORDS[rules['place']]}"
+    return words
 
 
 def letters_words(value: Any) -> str:
@@ -2751,6 +2756,7 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
                 rules["most_characters"],
                 rules["most_open"],
                 rules["idle_days"],
+                place=given.get("place"),
             )
         if touched("letters"):
             letters.change_settings(db, user, troupe, values["letters"])

@@ -6519,6 +6519,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Draft
+         * @description Write or change the viewer's message not sent yet, as one of their characters
+         *     in it.
+         */
+        put: operations["save_draft_api_conversations__conversation_id__draft_put"];
+        post?: never;
+        /**
+         * Throw Away Draft
+         * @description Throw the viewer's message away, with its pictures, before it is sent.
+         */
+        delete: operations["throw_away_draft_api_conversations__conversation_id__draft_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/draft/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach Picture
+         * @description Attach a picture to the viewer's message not sent yet.
+         */
+        post: operations["attach_picture_api_conversations__conversation_id__draft_pictures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/draft/pictures/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Picture
+         * @description Take a picture off the viewer's message not sent yet.
+         */
+        delete: operations["remove_picture_api_conversations__conversation_id__draft_pictures__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/draft/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Draft
+         * @description Send the viewer's message, as it now reads: from then on it can't be changed or
+         *     deleted. The others in it are told, once until they've read it.
+         */
+        post: operations["send_draft_api_conversations__conversation_id__draft_send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/fix": {
         parameters: {
             query?: never;
@@ -6664,6 +6750,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Messages
+         * @description A conversation held in Horatio: its latest messages, and the viewer's draft, for
+         *     the people in it and the troupe's staff. Reading it marks it read.
+         */
+        get: operations["read_messages_api_conversations__conversation_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/messages/{message_id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide Message
+         * @description Hide a message from the conversation's members, or show it again: the troupe's
+         *     running staff. It shows to them as hidden.
+         */
+        put: operations["hide_message_api_conversations__conversation_id__messages__message_id__hidden_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conversations/{conversation_id}/name": {
         parameters: {
             query?: never;
@@ -6674,6 +6802,28 @@ export interface paths {
         get?: never;
         /** Rename Conversation */
         put: operations["rename_conversation_api_conversations__conversation_id__name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{conversation_id}/pictures/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message Picture
+         * @description A picture in a conversation held in Horatio while it is open, for those who may
+         *     read it (a draft's, for its writer only). Once it closes, its pictures are its
+         *     history's.
+         */
+        get: operations["message_picture_api_conversations__conversation_id__pictures__name__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -13151,8 +13301,8 @@ export interface paths {
         /**
          * Change Conversation Settings
          * @description Whether players can ask for conversations (off, open, or with approval), the
-         *     limits, and the days without a message before one closes: the troupe's
-         *     storytellers.
+         *     limits, the days without a message before one closes, and where they are held
+         *     (#1510): the troupe's storytellers.
          */
         put: operations["change_conversation_settings_api_troupes__troupe_id__conversations_settings_put"];
         post?: never;
@@ -20507,6 +20657,17 @@ export interface components {
             most_open: number;
             /** Needs */
             needs: string | null;
+            /**
+             * Open Elsewhere
+             * @default 0
+             */
+            open_elsewhere: number;
+            /**
+             * Place
+             * @default discord
+             * @enum {string}
+             */
+            place: "discord" | "horatio";
         };
         /** BlockChoicesOut */
         BlockChoicesOut: {
@@ -21022,6 +21183,16 @@ export interface components {
             /**
              * File
              * @description A table in yorick_names.toml's shape.
+             */
+            file: string;
+        };
+        /** Body_attach_picture_api_conversations__conversation_id__draft_pictures_post */
+        Body_attach_picture_api_conversations__conversation_id__draft_pictures_post: {
+            /** Character Id */
+            character_id?: string | null;
+            /**
+             * File
+             * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
              */
             file: string;
         };
@@ -25114,6 +25285,26 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ConversationMessagesOut */
+        ConversationMessagesOut: {
+            /** Can Hide */
+            can_hide: boolean;
+            draft: components["schemas"]["DraftOut"] | null;
+            /** Earlier */
+            earlier: boolean;
+            /** Messages */
+            messages: components["schemas"]["MessageOut"][];
+            /** Most Pictures */
+            most_pictures: number;
+            /** Pictures */
+            pictures: boolean;
+            /** Text Limit */
+            text_limit: number;
+            /** Why Not */
+            why_not: string | null;
+            /** Write As */
+            write_as: components["schemas"]["WriteAsOut"][];
+        };
         /** ConversationName */
         ConversationName: {
             /** Name */
@@ -25163,6 +25354,12 @@ export interface components {
             needs_name_to_add: boolean;
             /** Note */
             note: string | null;
+            /**
+             * Place
+             * @default discord
+             * @enum {string}
+             */
+            place: "discord" | "horatio";
             /** Problems */
             problems: components["schemas"]["ConversationProblemOut"][];
             /**
@@ -25184,6 +25381,11 @@ export interface components {
             troupe_id: string;
             /** Troupe Name */
             troupe_name: string;
+            /**
+             * Unread
+             * @default false
+             */
+            unread: boolean;
             /** Waiting For */
             waiting_for: components["schemas"]["ConversationWaitingOut"][];
         };
@@ -25259,6 +25461,8 @@ export interface components {
             most_characters: number;
             /** Most Open */
             most_open: number;
+            /** Place */
+            place?: ("discord" | "horatio") | null;
         };
         /** ConversationSettingsOut */
         ConversationSettingsOut: {
@@ -25276,6 +25480,17 @@ export interface components {
             most_characters: number;
             /** Most Open */
             most_open: number;
+            /**
+             * Open Elsewhere
+             * @default 0
+             */
+            open_elsewhere: number;
+            /**
+             * Place
+             * @default discord
+             * @enum {string}
+             */
+            place: "discord" | "horatio";
         };
         /** ConversationStopIn */
         ConversationStopIn: {
@@ -25298,6 +25513,12 @@ export interface components {
             most_characters: number;
             /** On Behalf */
             on_behalf: boolean;
+            /**
+             * Place
+             * @default discord
+             * @enum {string}
+             */
+            place: "discord" | "horatio";
             /**
              * Troupe Id
              * Format: uuid
@@ -26832,6 +27053,25 @@ export interface components {
              * @default true
              */
             takes_part: boolean;
+        };
+        /** DraftIn */
+        DraftIn: {
+            /** Character Id */
+            character_id?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /** DraftOut */
+        DraftOut: {
+            /** Character Id */
+            character_id: string | null;
+            /** Files */
+            files: components["schemas"]["MessageFileOut"][];
+            /** Text */
+            text: string;
         };
         /** DrinkIn */
         DrinkIn: {
@@ -30200,6 +30440,11 @@ export interface components {
             /** Whose */
             whose: string;
         };
+        /** HiddenIn */
+        HiddenIn: {
+            /** Hidden */
+            hidden: boolean;
+        };
         /** HistoryAuthorOut */
         HistoryAuthorOut: {
             /** Bot */
@@ -30305,8 +30550,18 @@ export interface components {
             edited: string | null;
             /** Files */
             files: components["schemas"]["HistoryFileOut"][];
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden: boolean;
             /** Id */
             id: string;
+            /**
+             * Markdown
+             * @default false
+             */
+            markdown: boolean;
             /** Pinned */
             pinned: boolean;
             /** Reactions */
@@ -34422,6 +34677,44 @@ export interface components {
             /** Summary */
             summary: string;
             troupe: components["schemas"]["MoveTroupe"];
+        };
+        /** MessageFileOut */
+        MessageFileOut: {
+            /** Height */
+            height?: number | null;
+            /** Name */
+            name: string;
+            /** Picture */
+            picture: string | null;
+            /** Width */
+            width?: number | null;
+        };
+        /** MessageOut */
+        MessageOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By Horatio */
+            by_horatio: boolean;
+            /** Character Id */
+            character_id: string | null;
+            /** Character Name */
+            character_name: string;
+            /** Files */
+            files: components["schemas"]["MessageFileOut"][];
+            /** Hidden */
+            hidden: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Mine */
+            mine: boolean;
+            /** Text */
+            text: string;
         };
         /** MetIn */
         MetIn: {
@@ -47917,6 +48210,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** WriteAsOut */
+        WriteAsOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** Writing */
         Writing: {
             /** Body */
@@ -60770,6 +61073,172 @@ export interface operations {
             };
         };
     };
+    save_draft_api_conversations__conversation_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    throw_away_draft_api_conversations__conversation_id__draft_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    attach_picture_api_conversations__conversation_id__draft_pictures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_attach_picture_api_conversations__conversation_id__draft_pictures_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_picture_api_conversations__conversation_id__draft_pictures__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_draft_api_conversations__conversation_id__draft_send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     fix_conversation_api_conversations__conversation_id__fix_post: {
         parameters: {
             query?: never;
@@ -60997,6 +61466,75 @@ export interface operations {
             };
         };
     };
+    read_messages_api_conversations__conversation_id__messages_get: {
+        parameters: {
+            query?: {
+                shown?: number;
+            };
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationMessagesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_message_api_conversations__conversation_id__messages__message_id__hidden_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HiddenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     rename_conversation_api_conversations__conversation_id__name_put: {
         parameters: {
             query?: never;
@@ -61019,6 +61557,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_picture_api_conversations__conversation_id__pictures__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": unknown;
                 };
             };
             /** @description Validation Error */

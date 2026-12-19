@@ -605,9 +605,9 @@ The **Equipment** tab shows what the character carries, weapons first, each with
 
 Asking through **Contacts** or **Allies** names which of them, and spends one of their uses for the game. Each request shows where it stands: waiting, which storyteller has it, and their answer, which also goes in your character's log. **Withdraw** takes a request back; a Contacts or Allies use comes back if no one had taken it yet. Anything still open when the game ends goes unanswered.
 
-### Talking privately on Discord
+### Talking privately
 
-> **If your troupe uses this:** with the troupe's Discord server connected, the Play View's **Tracker** tab and your character's **Conversations** tab have **Talk privately with…**. Pick the characters, from the troupe's, and choose **Ask for a conversation**. Horatio makes a private channel on the troupe's Discord between them, lets in their players, and tells everyone through their notifications when it's ready, with a link.
+> **If your troupe uses this:** the Play View's **Tracker** tab and your character's **Conversations** tab have **Talk privately with…**. Pick the characters, from the troupe's, and choose **Ask for a conversation**. Depending on where your troupe holds conversations, Horatio opens one in Horatio itself (see [Conversations in Horatio](#conversations-in-horatio)), or makes a private channel on the troupe's Discord between them, lets in their players, and tells everyone through their notifications when it's ready, with a link.
 
 - A conversation is between characters, not players: your two characters each have their own. Asking for the same characters again takes you to theirs.
 - With two characters, the channel is named for them, in alphabetical order, such as `#agnes-wren-marcus-vale`. With three or more, give it a name, such as *The Boathouse*; the form shows it as Discord will. You can rename it later.
@@ -620,6 +620,16 @@ Your character's **Conversations** tab lists the ones it is in, each with where 
 A conversation nobody has written in for a month (or however long the troupe sets) closes: Horatio says so in the channel a week before, and tells you through your notifications. Any message keeps it open. Horatio keeps the history of a conversation before it deletes the channel: its page then has its **History**, every message and thread, a part at a time, to read, search, print or save as a PDF, or download as Markdown. You can read it as long as one of your characters was ever in it, even one that left; so can the troupe's staff, and nobody else. Asking for the same characters again reopens it, with a link to its earlier history.
 
 When a character in a conversation dies or retires, a conversation of two closes a week later, unless the character comes back first. One of three or more carries on without them, and Horatio asks in the channel whether to **Keep it going** or **Archive this channel**; the conversation's page in Horatio asks too. Archived, it closes in 24 hours, unless someone in it chooses **Undo**.
+
+#### Conversations in Horatio
+
+A troupe that doesn't use Discord holds its conversations in Horatio. Each has its own page, listed on your character's **Conversations** tab, which works on a phone as well as a computer.
+
+- Write under **Messages**, as your character, in formatted text (up to 2,000 characters), with up to four pictures. If two of your characters are in it, pick which one is speaking.
+- Until you choose **Send**, only you see what you've written: Horatio keeps it as you write, so it's there when you come back, and you can change it or **Throw it away**. Once sent, a message can't be changed or deleted.
+- The page checks for new messages every few seconds while it's open. You're told of new messages through your notifications (and by push or email, if you choose that under **Account › Notifications**), once, until you've read them; the **Conversations** tab marks one with **New messages**.
+- The troupe's staff can read it, but don't write in it as staff. They can hide a message, which then shows as hidden.
+- When it closes, nobody can write in it, and its page has its **History**, as for a conversation on Discord. Horatio says in the conversation itself when it's about to close for being quiet, or because a character has left.
 
 ### Writing letters
 

@@ -24,6 +24,8 @@ describe("stateLabel", () => {
     expect(stateLabel({ state: "made", waiting_for: [] })).toBe("Made");
     expect(stateLabel({ state: "made", waiting_for: [{ name: "Bram", status: "absent" }] })).toBe("Waiting for someone to join a server");
     expect(stateLabel({ state: "closed", waiting_for: [] })).toBe("Closed");
+    // Held in Horatio (#1510), it is open once made.
+    expect(stateLabel({ state: "made", waiting_for: [], place: "horatio" })).toBe("Open");
   });
 });
 
@@ -36,7 +38,7 @@ describe("listed", () => {
 });
 
 describe("askingTroupes", () => {
-  const troupe = { troupe_id: "t", troupe_name: "Court", unavailable: null, why_not: null, mode: "open" as const, most_characters: 8, as_player: true, on_behalf: false };
+  const troupe = { troupe_id: "t", troupe_name: "Court", unavailable: null, why_not: null, mode: "open" as const, most_characters: 8, place: "discord" as const, as_player: true, on_behalf: false };
 
   it("offers the troupes where the viewer can ask", () => {
     expect(askingTroupes([troupe]).can).toHaveLength(1);

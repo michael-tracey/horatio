@@ -42,7 +42,32 @@ export function BetweenCharacters({ troupeId, canEdit }: { troupeId: string; can
   );
 }
 
-type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days">;
+type ConversationRules = Pick<BetweenCharactersOut["conversations"], "mode" | "most_characters" | "most_open" | "idle_days" | "place">;
+
+/** Where the troupe holds conversations (#1510). */
+const CONVERSATION_PLACES = [
+  { value: "horatio", label: "In Horatio", hint: "A page for each conversation, where its players write as their characters. No Discord needed." },
+  { value: "discord", label: "On Discord", hint: "A private channel on the troupe's Discord server for each conversation." },
+] as const;
+
+/** The (i) for where conversations are held. */
+function PlaceInfo() {
+  return (
+    <InfoButton label="About where conversations are held">
+      <p>
+        In Horatio, each conversation has its own page, listed with the character's conversations. Its players write as their characters, with pictures if they like, and the page
+        checks for new messages every few seconds. Everyone in it is told of new messages once, until they've read them.
+      </p>
+      <p className="mt-2">
+        On Discord, each conversation is a private channel on the troupe's server, which needs a server connected under Connectors › Discord.
+      </p>
+      <p className="mt-2">
+        Either way, asking, approval, the limits and closing work the same, and a closed conversation's history is kept in Horatio. Changing this moves no conversation already open:
+        each carries on where it is until it closes, and new ones go to the new place.
+      </p>
+    </InfoButton>
+  );
+}
 
 const CONVERSATION_MODES = [
   { value: "open", label: "Yes, made at once" },
@@ -52,14 +77,20 @@ const CONVERSATION_MODES = [
 
 function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data: BetweenCharactersOut; canEdit: boolean }) {
   const c = data.conversations;
-  const saved = { mode: c.mode, most_characters: String(c.most_characters), most_open: String(c.most_open), idle_days: String(c.idle_days) };
+  const saved = { place: c.place, mode: c.mode, most_characters: String(c.most_characters), most_open: String(c.most_open), idle_days: String(c.idle_days) };
   const form = useSettingForm(saved, (v: typeof saved) =>
     unwrap(
       api.PUT("/api/troupes/{troupe_id}/conversations/settings", {
         params: { path: { troupe_id: troupeId } },
-        body: { mode: v.mode, most_characters: Number(v.most_characters), most_open: Number(v.most_open), idle_days: Number(v.idle_days) } satisfies ConversationRules,
+        body: { place: v.place, mode: v.mode, most_characters: Number(v.most_characters), most_open: Number(v.most_open), idle_days: Number(v.idle_days) } satisfies ConversationRules,
       }),
     ),
+  );
+  const elsewhere = c.open_elsewhere > 0 && (
+    <p className="text-sm text-mist">
+      {c.open_elsewhere === 1 ? "1 conversation is" : `${c.open_elsewhere} conversations are`} still open {c.place === "horatio" ? "on Discord" : "in Horatio"}, and stay there until{" "}
+      {c.open_elsewhere === 1 ? "it closes" : "they close"}.
+    </p>
   );
   const needs = c.needs && (
     <Notice>
@@ -79,9 +110,10 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
     return (
       <SettingCard setting={SETTINGS.conversations} state={c.mode === "off" ? "Off" : "On"} actions={link} readOnly>
         <p className="text-sm">
-          <span className="text-mist">Players can ask:</span> {CONVERSATION_MODES.find((m) => m.value === c.mode)?.label}. At most {c.most_characters} characters in one, {c.most_open} open for one character;
+          <span className="text-mist">Where they are held:</span> {c.place === "horatio" ? "in Horatio" : "on Discord"}. <span className="text-mist">Players can ask:</span> {CONVERSATION_MODES.find((m) => m.value === c.mode)?.label}. At most {c.most_characters} characters in one, {c.most_open} open for one character;
           one closes after {c.idle_days} days without a message.
         </p>
+        {elsewhere}
         {needs}
       </SettingCard>
     );
@@ -89,6 +121,8 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
   return (
     <SettingCard setting={SETTINGS.conversations} state={c.mode === "off" ? "Off" : "On"} actions={link}>
       <SettingForm form={form}>
+        <RadioList label="Where conversations are held" info={<PlaceInfo />} value={v.place} onChange={(place) => form.set({ place })} options={[...CONVERSATION_PLACES]} />
+        {elsewhere}
         {needs}
         <RadioList label="Players can ask for conversations" value={v.mode} onChange={(mode) => form.set({ mode })} options={[...CONVERSATION_MODES]} />
         <div className="flex flex-wrap gap-3">
@@ -98,7 +132,7 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           <Field label="Most open for one character">
             <Input type="number" min={1} max={200} value={v.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
           </Field>
-          <Field label="Days without a message before one closes" hint="Horatio warns in the channel a week before, and keeps its history.">
+          <Field label="Days without a message before one closes" hint="Horatio warns in the conversation a week before, and keeps its history.">
             <Input type="number" min={7} max={365} value={v.idle_days} onChange={(e) => form.set({ idle_days: e.target.value })} className="w-24" />
           </Field>
         </div>

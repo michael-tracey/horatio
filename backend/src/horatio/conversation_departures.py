@@ -110,9 +110,16 @@ def live_with(db: Session, character: Character) -> list[Conversation]:
 
 
 def say(db: Session, conversation: Conversation, kind: str, name: str, why: str | None) -> None:
-    """Have the worker post in a made conversation's channel."""
+    """Have the worker post in a made conversation's channel. Held in Horatio (#1510),
+    Horatio says it there at once, and only a question for its page is kept."""
     if conversation.state != conversations.MADE:
         return
+    if conversations.in_horatio(conversation):
+        from horatio import conversation_messages
+
+        conversation_messages.say(db, conversation, kind, name, why)
+        if kind != ASK:
+            return
     db.add(
         ConversationPrompt(
             conversation_id=conversation.id,

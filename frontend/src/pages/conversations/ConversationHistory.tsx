@@ -50,9 +50,13 @@ function ByHand({ conversation: c, canClose, canKeepOpen, canReopen }: { convers
     <Card title="By hand">
       <div className="flex flex-col gap-2 text-sm">
         <p className="text-mist">
-          {c.state === "closed"
-            ? "Reopened, Horatio makes it a new channel, which starts with a link to its history."
-            : "Closed, Horatio keeps its history, then deletes its channel."}
+          {c.place === "horatio"
+            ? c.state === "closed"
+              ? "Reopened, it opens again where the troupe holds conversations now, its history kept on this page."
+              : "Closed, Horatio keeps its history here, and nobody can write in it."
+            : c.state === "closed"
+              ? "Reopened, Horatio makes it a new channel, which starts with a link to its history."
+              : "Closed, Horatio keeps its history, then deletes its channel."}
         </p>
         <div className="flex flex-wrap gap-2">
           {canClose && (

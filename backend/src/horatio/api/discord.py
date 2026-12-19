@@ -416,7 +416,9 @@ def discord_disconnect(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -
     if row is None or not row.settings.get("guild_id"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No Discord server is connected.")
     server = row.settings.get("guild_name") or row.settings["guild_id"]
-    # Who can ask for private conversations, and who is stopped from it, stay (#1465).
+    # Who can ask for private conversations, and who is stopped from it, stay (#1465),
+    # and so does where they are held (#1510): on Discord, until a storyteller chooses.
+    conversations.keep_place(db, troupe)
     row.settings = conversations.kept_on_disconnect(row.settings)
     row.enabled = False
     discord_webhooks.forget(db, troupe.id)

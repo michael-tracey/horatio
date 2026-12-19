@@ -29,10 +29,11 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 127: the radio buttons moved to `RadioList` (#1221).
   // 128: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
   // 130: the two ticks on a cycle archive's print bar (#1430), unanswered actions and a page per character, as the item cards'.
+  // 131: the file chooser for a picture in a message in a conversation held in Horatio (#1510), which `Input` doesn't take.
   {
     what: "<input",
     pattern: /<input\b/g,
-    max: 130,
+    max: 131,
     use: "`Input` (components/ui.tsx), or `Checkbox`, `Toggle`, `RadioList` or `Segmented` for a checkbox or radio",
   },
   // 8: the size on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.

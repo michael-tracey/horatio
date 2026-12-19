@@ -6138,6 +6138,20 @@
               }
             ],
             "title": "Needs"
+          },
+          "open_elsewhere": {
+            "default": 0,
+            "title": "Open Elsewhere",
+            "type": "integer"
+          },
+          "place": {
+            "default": "discord",
+            "enum": [
+              "discord",
+              "horatio"
+            ],
+            "title": "Place",
+            "type": "string"
           }
         },
         "required": [
@@ -7542,6 +7556,33 @@
           "file"
         ],
         "title": "Body_add_table_api_yorick_imports__troupe_id__names_file_post",
+        "type": "object"
+      },
+      "Body_attach_picture_api_conversations__conversation_id__draft_pictures_post": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG, WebP or HEIC, up to 10 MB.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_attach_picture_api_conversations__conversation_id__draft_pictures_post",
         "type": "object"
       },
       "Body_import_bundle_api_characters_import_bundle_post": {
@@ -18585,6 +18626,78 @@
         "title": "ConversationMemberOut",
         "type": "object"
       },
+      "ConversationMessagesOut": {
+        "properties": {
+          "can_hide": {
+            "title": "Can Hide",
+            "type": "boolean"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier": {
+            "title": "Earlier",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "most_pictures": {
+            "title": "Most Pictures",
+            "type": "integer"
+          },
+          "pictures": {
+            "title": "Pictures",
+            "type": "boolean"
+          },
+          "text_limit": {
+            "title": "Text Limit",
+            "type": "integer"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          },
+          "write_as": {
+            "items": {
+              "$ref": "#/components/schemas/WriteAsOut"
+            },
+            "title": "Write As",
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages",
+          "earlier",
+          "draft",
+          "write_as",
+          "why_not",
+          "can_hide",
+          "pictures",
+          "text_limit",
+          "most_pictures"
+        ],
+        "title": "ConversationMessagesOut",
+        "type": "object"
+      },
       "ConversationName": {
         "properties": {
           "name": {
@@ -18739,6 +18852,15 @@
             ],
             "title": "Note"
           },
+          "place": {
+            "default": "discord",
+            "enum": [
+              "discord",
+              "horatio"
+            ],
+            "title": "Place",
+            "type": "string"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ConversationProblemOut"
@@ -18776,6 +18898,11 @@
           "troupe_name": {
             "title": "Troupe Name",
             "type": "string"
+          },
+          "unread": {
+            "default": false,
+            "title": "Unread",
+            "type": "boolean"
           },
           "waiting_for": {
             "items": {
@@ -18979,6 +19106,21 @@
             "minimum": 1.0,
             "title": "Most Open",
             "type": "integer"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "enum": [
+                  "discord",
+                  "horatio"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           }
         },
         "required": [
@@ -19018,6 +19160,20 @@
             "minimum": 1.0,
             "title": "Most Open",
             "type": "integer"
+          },
+          "open_elsewhere": {
+            "default": 0,
+            "title": "Open Elsewhere",
+            "type": "integer"
+          },
+          "place": {
+            "default": "discord",
+            "enum": [
+              "discord",
+              "horatio"
+            ],
+            "title": "Place",
+            "type": "string"
           }
         },
         "required": [
@@ -19062,6 +19218,15 @@
           "on_behalf": {
             "title": "On Behalf",
             "type": "boolean"
+          },
+          "place": {
+            "default": "discord",
+            "enum": [
+              "discord",
+              "horatio"
+            ],
+            "title": "Place",
+            "type": "string"
           },
           "troupe_id": {
             "format": "uuid",
@@ -23208,6 +23373,64 @@
           "delivered"
         ],
         "title": "DowntimeWaiting",
+        "type": "object"
+      },
+      "DraftIn": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "text": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "DraftIn",
+        "type": "object"
+      },
+      "DraftOut": {
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MessageFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "text",
+          "files"
+        ],
+        "title": "DraftOut",
         "type": "object"
       },
       "DrinkIn": {
@@ -31681,6 +31904,19 @@
         "title": "HereOut",
         "type": "object"
       },
+      "HiddenIn": {
+        "properties": {
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hidden"
+        ],
+        "title": "HiddenIn",
+        "type": "object"
+      },
       "HistoryAuthorOut": {
         "properties": {
           "bot": {
@@ -31979,9 +32215,19 @@
             "title": "Files",
             "type": "array"
           },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "markdown": {
+            "default": false,
+            "title": "Markdown",
+            "type": "boolean"
           },
           "pinned": {
             "title": "Pinned",
@@ -42472,6 +42718,119 @@
           "summary"
         ],
         "title": "MergeStaff",
+        "type": "object"
+      },
+      "MessageFileOut": {
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "name",
+          "picture"
+        ],
+        "title": "MessageFileOut",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by_horatio": {
+            "title": "By Horatio",
+            "type": "boolean"
+          },
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MessageFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "hidden": {
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "character_id",
+          "character_name",
+          "by_horatio",
+          "mine",
+          "text",
+          "files",
+          "hidden"
+        ],
+        "title": "MessageOut",
         "type": "object"
       },
       "MetIn": {
@@ -76872,6 +77231,25 @@
         "title": "WorkItemOut",
         "type": "object"
       },
+      "WriteAsOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WriteAsOut",
+        "type": "object"
+      },
       "Writing": {
         "properties": {
           "body": {
@@ -97416,6 +97794,256 @@
         ]
       }
     },
+    "/api/conversations/{conversation_id}/draft": {
+      "delete": {
+        "description": "Throw the viewer's message away, with its pictures, before it is sent.",
+        "operationId": "throw_away_draft_api_conversations__conversation_id__draft_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Throw Away Draft",
+        "tags": [
+          "conversations"
+        ]
+      },
+      "put": {
+        "description": "Write or change the viewer's message not sent yet, as one of their characters\nin it.",
+        "operationId": "save_draft_api_conversations__conversation_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/draft/pictures": {
+      "post": {
+        "description": "Attach a picture to the viewer's message not sent yet.",
+        "operationId": "attach_picture_api_conversations__conversation_id__draft_pictures_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attach_picture_api_conversations__conversation_id__draft_pictures_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach Picture",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/draft/pictures/{name}": {
+      "delete": {
+        "description": "Take a picture off the viewer's message not sent yet.",
+        "operationId": "remove_picture_api_conversations__conversation_id__draft_pictures__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Picture",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/draft/send": {
+      "post": {
+        "description": "Send the viewer's message, as it now reads: from then on it can't be changed or\ndeleted. The others in it are told, once until they've read it.",
+        "operationId": "send_draft_api_conversations__conversation_id__draft_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Draft",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/fix": {
       "post": {
         "description": "Put a conversation's channel right, or make one deleted on Discord again: the\ntroupe's running staff.",
@@ -97783,6 +98411,126 @@
         ]
       }
     },
+    "/api/conversations/{conversation_id}/messages": {
+      "get": {
+        "description": "A conversation held in Horatio: its latest messages, and the viewer's draft, for\nthe people in it and the troupe's staff. Reading it marks it read.",
+        "operationId": "read_messages_api_conversations__conversation_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shown",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Shown",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationMessagesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Messages",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/messages/{message_id}/hidden": {
+      "put": {
+        "description": "Hide a message from the conversation's members, or show it again: the troupe's\nrunning staff. It shows to them as hidden.",
+        "operationId": "hide_message_api_conversations__conversation_id__messages__message_id__hidden_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HiddenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hide Message",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/conversations/{conversation_id}/name": {
       "put": {
         "operationId": "rename_conversation_api_conversations__conversation_id__name_put",
@@ -97831,6 +98579,55 @@
           }
         },
         "summary": "Rename Conversation",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
+    "/api/conversations/{conversation_id}/pictures/{name}": {
+      "get": {
+        "description": "A picture in a conversation held in Horatio while it is open, for those who may\nread it (a draft's, for its writer only). Once it closes, its pictures are its\nhistory's.",
+        "operationId": "message_picture_api_conversations__conversation_id__pictures__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Message Picture",
         "tags": [
           "conversations"
         ]
@@ -116516,7 +117313,7 @@
     },
     "/api/troupes/{troupe_id}/conversations/settings": {
       "put": {
-        "description": "Whether players can ask for conversations (off, open, or with approval), the\nlimits, and the days without a message before one closes: the troupe's\nstorytellers.",
+        "description": "Whether players can ask for conversations (off, open, or with approval), the\nlimits, the days without a message before one closes, and where they are held\n(#1510): the troupe's storytellers.",
         "operationId": "change_conversation_settings_api_troupes__troupe_id__conversations_settings_put",
         "parameters": [
           {

@@ -1,5 +1,15 @@
-"""Conversations: private Discord channels between characters, that players ask for
-(#1465), on the troupe's Discord servers (#1464, horatio.discord_servers).
+"""Conversations: private conversations between characters, that players ask for
+(#1465): channels on the troupe's Discord servers (#1464, horatio.discord_servers), or
+held in Horatio itself, for troupes that don't use Discord (#1510,
+horatio.conversation_messages).
+
+**Where.** The troupe chooses where its conversations are held (`place_of`): on
+Discord, or in Horatio, which is the default for a troupe with no Discord server
+connected. A conversation is held where the troupe's setting said when it was asked
+for (`Conversation.place`), and stays there until it closes: changing the setting
+moves none. Everything else (asking, approval, the limits, who is let in, closing and
+the history) is the same in both places; one held in Horatio is open as soon as it is
+asked for (or approved), and nothing here calls Discord for it.
 
 **Between characters, not players.** A conversation is its exact set of characters,
 of one troupe: one player's two characters get separate ones. NPCs can be in one,
@@ -133,6 +143,9 @@ FIX, REMAKE = "fix", "remake"
 TOPIC_LIMIT = 1024
 # Days without a message before a conversation is idle (#1466), by default.
 IDLE_DAYS = 30
+# Where a conversation is held (#1510).
+DISCORD, HORATIO = "discord", "horatio"
+PLACES = (DISCORD, HORATIO)
 
 
 def now() -> datetime:
@@ -188,6 +201,32 @@ def rules_of(troupe: Troupe) -> dict[str, Any]:
     }
 
 
+def place_of(db: Session, troupe: Troupe) -> str:
+    """Where the troupe holds conversations asked for now (#1510): as its storytellers
+    chose, or else on Discord with a Discord server connected, and in Horatio without."""
+    chosen = (troupe.conversation_rules or {}).get("place")
+    if chosen in PLACES:
+        return str(chosen)
+    return default_place(db, troupe)
+
+
+def default_place(db: Session, troupe: Troupe) -> str:
+    return DISCORD if no_server(db, troupe) is None else HORATIO
+
+
+def keep_place(db: Session, troupe: Troupe) -> None:
+    """Keep where the troupe holds conversations now, as if its storytellers had
+    chosen it: called as its Discord server is disconnected, so conversations stay on
+    Discord (waiting for a server) rather than moving to Horatio by default."""
+    rules = troupe.conversation_rules or {}
+    if rules.get("place") not in PLACES:
+        troupe.conversation_rules = {**rules, "place": place_of(db, troupe)}
+
+
+def in_horatio(conversation: Conversation) -> bool:
+    return conversation.place == HORATIO
+
+
 def save(row: TroupeConnector, parts: Mapping[str, Any]) -> None:
     kept = {k: v for k, v in parts.items() if k in ("categories", "full_told", "fullness")}
     row.settings = {**row.settings, KEY: kept}
@@ -240,6 +279,8 @@ def unavailable(db: Session, troupe: Troupe) -> str | None:
         return f"{troupe.name} is archived."
     if rules_of(troupe)["mode"] == OFF:
         return f"{troupe.name}'s storytellers have turned conversations off."
+    if place_of(db, troupe) == HORATIO:
+        return None
     return no_server(db, troupe)
 
 
@@ -448,7 +489,13 @@ def slug_for(conversation: Conversation, characters: Sequence[Character | str]) 
 
 
 def title_of(db: Session, conversation: Conversation) -> str:
-    """How Horatio's pages name it: its channel, as it is or will be."""
+    """How Horatio's pages name it: its channel, as it is or will be; held in Horatio,
+    its chosen name, or its characters' names."""
+    if in_horatio(conversation):
+        if conversation.chosen_name:
+            return conversation.chosen_name
+        names = sorted((m.character_name for m in members(db, conversation)), key=str.casefold)
+        return listed(names) or "A conversation"
     if conversation.channel_name:
         return f"#{conversation.channel_name}"
     return f"#{slug_for(conversation, [m.character_name for m in members(db, conversation)])}"
@@ -481,13 +528,17 @@ class Asked:
     existing: bool
 
 
-def check_name(name: str | None) -> str:
+def check_name(name: str | None, place: str = DISCORD) -> str:
+    """A chosen name as it is kept: as a channel's on Discord, and as written, its
+    spaces tidied, in Horatio (#1510)."""
     slug = chosen_slug((name or "").strip())
     if not slug:
         raise unprocessable(
             "A conversation between three or more characters needs a name, with a letter"
             " or a number in it."
         )
+    if place == HORATIO:
+        return " ".join((name or "").split())[:NAME_LIMIT]
     return slug
 
 
@@ -560,20 +611,24 @@ def ask(
     if found is not None and found.state in LIVE:
         return Asked(found, existing=True)
     check_set(db, troupe, parts, characters, allowed)
-    chosen = check_name(name) if len(characters) > 2 else None
+    place = place_of(db, troupe)
+    chosen = check_name(name, place) if len(characters) > 2 else None
     wait = parts["mode"] == APPROVAL and not as_staff
     if found is not None:
         reopen(db, actor, found, asked_as, wait=wait)
         return Asked(found, existing=False)
+    here = place == HORATIO
     conversation = Conversation(
         troupe_id=troupe.id,
         members_key=key,
-        state=WAITING if wait else QUEUED,
+        place=place,
+        state=WAITING if wait else MADE if here else QUEUED,
         chosen_name=chosen,
         asked_by_id=actor.id,
         asked_as_id=asked_as.id if asked_as else None,
         asked_at=now(),
-        due_at=None if wait else now(),
+        made_at=now() if here and not wait else None,
+        due_at=None if wait or here else now(),
         given={},
         waiting={},
         problems={},
@@ -611,7 +666,31 @@ def ask(
     )
     if wait:
         tell_deciders(db, troupe, conversation, actor, characters)
+    elif here:
+        opened_in_horatio(db, conversation, actor)
     return Asked(conversation, existing=False)
+
+
+def opened_in_horatio(db: Session, conversation: Conversation, actor: User | None) -> None:
+    """A conversation held in Horatio is open (#1510): the people let in, but whoever
+    opened it, are told, with its page."""
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    others = [m.character_name for m in members(db, conversation)]
+    for user_id, characters in people(db, conversation).items():
+        if actor is not None and user_id == actor.id:
+            continue
+        mine = {c.name for c in characters}
+        with_whom = listed([n for n in others if n not in mine]) or listed(others)
+        notify(
+            db,
+            [user_id],
+            "conversation.ready",
+            f"{listed(sorted(mine, key=str.casefold))}'s private conversation with {with_whom}"
+            " is open in Horatio.",
+            page_of(conversation),
+            troupe_id=troupe.id,
+            character_id=characters[0].id,
+        )
 
 
 def tell_deciders(
@@ -621,12 +700,12 @@ def tell_deciders(
     actor: User,
     characters: Sequence[Character],
 ) -> None:
+    where = "private conversation" if in_horatio(conversation) else "private Discord conversation"
     notify(
         db,
         [u for u in staff_for(db, troupe, TroupeAction.MANAGE_CONVERSATIONS) if u != actor.id],
         "conversation.asked",
-        f"{actor.display_name} asks for a private Discord conversation between"
-        f" {listed([c.name for c in characters])}.",
+        f"{actor.display_name} asks for a {where} between {listed([c.name for c in characters])}.",
         f"/troupes/{troupe.id}/conversations",
         troupe_id=troupe.id,
     )
@@ -637,8 +716,16 @@ def reopen(
 ) -> None:
     """Reopen a closed conversation for its set of characters, asked for again: it
     waits for approval, or is made again by the worker, as a new channel (#1466 starts
-    it with a link to the history it kept)."""
-    conversation.state = WAITING if wait else QUEUED
+    it with a link to the history it kept). It is held where the troupe holds
+    conversations now (#1510): held in Horatio, it is open at once once approved."""
+    troupe = db.get_one(Troupe, conversation.troupe_id)
+    place = place_of(db, troupe)
+    if place != conversation.place and conversation.chosen_name:
+        # A chosen name kept as the new place keeps one.
+        conversation.chosen_name = check_name(conversation.chosen_name, place)
+    conversation.place = place
+    here = place == HORATIO
+    conversation.state = WAITING if wait else MADE if here else QUEUED
     conversation.asked_by_id = actor.id
     conversation.asked_as_id = asked_as.id if asked_as else None
     conversation.asked_at = now()
@@ -657,8 +744,8 @@ def reopen(
     conversation.closed_at = None
     conversation.last_active_at = None
     conversation.closing_try_at = None
-    conversation.due_at = None if wait else now()
-    troupe = db.get_one(Troupe, conversation.troupe_id)
+    conversation.due_at = None if wait or here else now()
+    conversation.made_at = now() if here and not wait else conversation.made_at
     characters = characters_of(db, conversation)
     audit.record(
         db,
@@ -670,6 +757,8 @@ def reopen(
     )
     if wait:
         tell_deciders(db, troupe, conversation, actor, characters)
+    elif here:
+        opened_in_horatio(db, conversation, actor)
 
 
 # --- approving -------------------------------------------------------------------------------
@@ -690,10 +779,13 @@ def approve(db: Session, actor: User, conversation: Conversation) -> None:
     """A storyteller approves a request: the worker makes it, and its asker is told."""
     if conversation.state != WAITING:
         raise conflict("This request isn't waiting for approval.")
-    conversation.state = QUEUED
+    here = in_horatio(conversation)
+    conversation.state = MADE if here else QUEUED
     conversation.decided_by_id = actor.id
     conversation.decided_at = now()
-    conversation.due_at = now()
+    conversation.due_at = None if here else now()
+    if here:
+        conversation.made_at = now()
     names = listed([c.name for c in characters_of(db, conversation)])
     audit.record(
         db,
@@ -707,12 +799,14 @@ def approve(db: Session, actor: User, conversation: Conversation) -> None:
         db,
         [conversation.asked_by_id],
         "conversation.approved",
-        f"The storytellers approved your conversation between {names}: Horatio makes"
-        " its Discord channel shortly.",
+        f"The storytellers approved your conversation between {names}: "
+        + ("it is open in Horatio." if here else "Horatio makes its Discord channel shortly."),
         page_of(conversation),
         troupe_id=conversation.troupe_id,
         character_id=conversation.asked_as_id,
     )
+    if here:
+        opened_in_horatio(db, conversation, db.get(User, conversation.asked_by_id))
 
 
 def refuse(db: Session, actor: User, conversation: Conversation, reason: str) -> None:
@@ -764,12 +858,20 @@ def change_settings(
     most_characters: int,
     most_open: int,
     idle_days: int = IDLE_DAYS,
+    place: str | None = None,
 ) -> None:
-    """Change who can ask, the limits, and the days without a message before one
-    closes. Turned off, existing conversations stay as they are; requests waiting for
-    approval still wait."""
+    """Change who can ask, the limits, the days without a message before one closes,
+    and where conversations are held (#1510; None leaves it). Turned off, existing
+    conversations stay as they are; requests waiting for approval still wait. Moved,
+    each open conversation stays where it is until it closes."""
     if mode not in MODES:
         raise unprocessable("Choose off, open or needs approval.")
+    if place is not None and place not in PLACES:
+        raise unprocessable("Choose Discord or Horatio.")
+    was_place = place_of(db, troupe)
+    chosen_place = (troupe.conversation_rules or {}).get("place")
+    if place is not None and place != was_place:
+        chosen_place = place
     was = rules_of(troupe)
     wanted = {
         "mode": mode,
@@ -784,8 +886,20 @@ def change_settings(
         "most_open": MOST_OPEN,
         "idle_days": IDLE_DAYS,
     }
-    # Only what differs from the default is kept, as the settings export reads it.
-    troupe.conversation_rules = {k: v for k, v in wanted.items() if v != defaults[k]}
+    # Only what differs from the default is kept, as the settings export reads it. The
+    # place is kept once chosen: its default follows whether Discord is connected.
+    troupe.conversation_rules = {k: v for k, v in wanted.items() if v != defaults[k]} | (
+        {"place": chosen_place} if chosen_place in PLACES else {}
+    )
+    if chosen_place in PLACES and chosen_place != was_place:
+        audit.record(
+            db,
+            actor,
+            "conversation.place",
+            troupe_id=troupe.id,
+            place=PLACE_WORDS[chosen_place],
+            still=open_in(db, troupe, was_place),
+        )
     if changed:
         audit.record(
             db,
@@ -804,6 +918,21 @@ MODE_WORDS = {
     OPEN: "made at once",
     APPROVAL: "needing a storyteller's approval",
 }
+PLACE_WORDS = {DISCORD: "on Discord", HORATIO: "in Horatio"}
+
+
+def open_in(db: Session, troupe: Troupe, place: str) -> int:
+    """How many of the troupe's conversations not closed are held in `place`."""
+    return (
+        db.scalar(
+            select(func.count()).where(
+                Conversation.troupe_id == troupe.id,
+                Conversation.place == place,
+                Conversation.state.in_(LIVE),
+            )
+        )
+        or 0
+    )
 
 
 # --- changing the set ----------------------------------------------------------------------
@@ -888,7 +1017,7 @@ def add(
     if other is not None:
         raise refuse_duplicate(other, db)
     if len(ids) > 2 and not conversation.chosen_name:
-        conversation.chosen_name = check_name(name)
+        conversation.chosen_name = check_name(name, conversation.place)
     left = next((m for m in found if m.character_id == character.id), None)
     if left is not None:
         left.left_at = None
@@ -977,7 +1106,7 @@ def rename(db: Session, actor: User, conversation: Conversation, name: str) -> N
         raise forbidden(
             "Only its asker and the troupe's staff rename a conversation of three or more."
         )
-    slug = check_name(name)
+    slug = check_name(name, conversation.place)
     if slug == conversation.chosen_name:
         return
     was = title_of(db, conversation)
@@ -989,7 +1118,7 @@ def rename(db: Session, actor: User, conversation: Conversation, name: str) -> N
         "conversation.renamed",
         troupe_id=conversation.troupe_id,
         was=was,
-        name=f"#{slug}",
+        name=slug if in_horatio(conversation) else f"#{slug}",
     )
 
 
@@ -1085,8 +1214,9 @@ def closed(db: Session, conversation: Conversation) -> None:
 
 
 def queue(conversation: Conversation, at: datetime | None = None) -> None:
-    """Have the worker make it, or bring its channel into step, now."""
-    if conversation.state in (QUEUED, MADE):
+    """Have the worker make it, or bring its channel into step, now. One held in
+    Horatio has no channel (#1510)."""
+    if conversation.state in (QUEUED, MADE) and not in_horatio(conversation):
         conversation.due_at = at or now()
 
 
@@ -1149,6 +1279,7 @@ def work_due(db: Session, at: datetime | None = None) -> int:
     found = db.execute(
         select(Conversation.troupe_id, Conversation.id)
         .where(
+            Conversation.place == DISCORD,
             Conversation.state.in_((QUEUED, MADE)),
             Conversation.due_at.is_not(None),
             Conversation.due_at <= at,
@@ -1649,7 +1780,9 @@ def check(
     troupe = db.get_one(Troupe, row.troupe_id)
     for conversation in db.scalars(
         select(Conversation).where(
-            Conversation.troupe_id == row.troupe_id, Conversation.state == MADE
+            Conversation.troupe_id == row.troupe_id,
+            Conversation.state == MADE,
+            Conversation.place == DISCORD,
         )
     ):
         server = looked.get(str(conversation.guild_id))

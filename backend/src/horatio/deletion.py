@@ -56,6 +56,7 @@ from horatio.models import (
     CharacterTrait,
     Conversation,
     ConversationMember,
+    ConversationMessage,
     CycleParticipant,
     Delivery,
     Diablerie,
@@ -687,6 +688,8 @@ LINKS: tuple[Link, ...] = (
         joins=((Conversation, Conversation.id == ConversationMember.conversation_id),),
     ),
     Link(Conversation.asked_as_id, "unlinked", "private conversations asked for as it"),
+    # Its messages in conversations held in Horatio (#1510) keep its name.
+    Link(ConversationMessage.character_id, "kept", "its messages in private conversations"),
     # Its letters stay with the characters they went between, with its name (#1473).
     Link(Letter.sender_id, "kept", "letters it sent", name=Letter.subject),
     # Forged in its name (#1495): counted with those it sent, as the world sees them,

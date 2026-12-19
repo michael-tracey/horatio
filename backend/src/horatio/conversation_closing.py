@@ -1,7 +1,9 @@
 """Closing private conversations (#1466, horatio.conversations): idle ones, and those
 marked to close for any other reason, keeping their history in Horatio
-(horatio.conversation_history). Discord's limits (50 channels in a category, 500 in a
-server) mean idle conversations have to be cleared out.
+(horatio.conversation_history). One held in Horatio (#1510) is idle and closes the
+same way, with no Discord to read: horatio.conversation_messages. Discord's limits
+(50 channels in a category, 500 in a server) mean idle conversations have to be
+cleared out.
 
 **Idle.** The daily check (horatio.discord_channels.check) has each server's channels,
 whose `last_message_id` is a Discord id and so carries its time; one more call per
@@ -131,7 +133,9 @@ def check_idle(
     made = list(
         db.scalars(
             select(Conversation).where(
-                Conversation.troupe_id == row.troupe_id, Conversation.state == conversations.MADE
+                Conversation.troupe_id == row.troupe_id,
+                Conversation.state == conversations.MADE,
+                Conversation.place == conversations.DISCORD,
             )
         )
     )
@@ -225,11 +229,14 @@ def stays_open(db: Session, conversation: Conversation, actor: User | None = Non
 # --- closing, by the worker -----------------------------------------------------------------
 
 
-def due(db: Session, at: datetime) -> list[uuid.UUID]:
+def due(
+    db: Session, at: datetime, places: tuple[str, ...] = conversations.PLACES
+) -> list[uuid.UUID]:
     return list(
         db.scalars(
             select(Conversation.id)
             .where(
+                Conversation.place.in_(places),
                 Conversation.state == conversations.MADE,
                 Conversation.closing_at.is_not(None),
                 Conversation.closing_at <= at,
@@ -240,25 +247,30 @@ def due(db: Session, at: datetime) -> list[uuid.UUID]:
     )
 
 
-def close_due(db: Session, at: datetime | None = None, limit: int = PER_ROUND) -> int:
+def close_due(
+    db: Session,
+    at: datetime | None = None,
+    limit: int = PER_ROUND,
+    places: tuple[str, ...] = conversations.PLACES,
+) -> int:
     """Close the conversations whose time has come, each in transactions of its own,
     at most `limit`. Returns how many were tried."""
     at = at or conversations.now()
     tried = 0
-    for conversation_id in due(db, at)[:limit]:
+    for conversation_id in due(db, at, places)[:limit]:
         tried += 1
         close_one(db, conversation_id, at)
     return tried
 
 
 def close_due_now() -> int:
-    """`close_due` in a session of its own, for the worker's slow round."""
+    """`close_due` in a session of its own, for the worker's slow round. Without
+    Discord set up here, only those held in Horatio (#1510)."""
     from horatio.db import get_sessionmaker
 
-    if not discord.configured():
-        return 0
+    places = conversations.PLACES if discord.configured() else (conversations.HORATIO,)
     with get_sessionmaker()() as db:
-        return close_due(db)
+        return close_due(db, places=places)
 
 
 def claimed(db: Session, conversation_id: uuid.UUID, at: datetime) -> Conversation | None:
@@ -296,6 +308,11 @@ def close_one(db: Session, conversation_id: uuid.UUID, at: datetime) -> bool:
     if conversation is None:
         db.commit()
         return False
+    if conversations.in_horatio(conversation):
+        # Held in Horatio (#1510): its messages are here, not on Discord.
+        from horatio import conversation_messages
+
+        return conversation_messages.close(db, conversation, at)
     store = storage()
     if store is None:
         held_up(db, conversation_id, NOT_SET_UP, at)
