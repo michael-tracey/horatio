@@ -4665,8 +4665,8 @@ test("a player ends a conversation from Horatio with a summary, and staff read i
   const lead = await person(browser, "quay-lead");
   const player = await person(browser, "quay-player");
   const headers = { "X-Horatio": "1" };
-  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data: object = {}) => {
-    const response = await page.request.fetch(url, { method, headers, ...(method === "GET" ? {} : { data }) });
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
     expect(response.status(), await response.text()).toBeLessThan(300);
     return response.json();
   };
@@ -4686,13 +4686,18 @@ test("a player ends a conversation from Horatio with a summary, and staff read i
   await settings.getByRole("button", { name: "Save" }).click();
   expect((await saved).status()).toBe(204);
 
-  // Selene is assigned to the player, so they are a member of her conversation with
-  // Tobias. There's no Discord here: it is made as though on Discord.
-  const selene = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Selene Marsh" });
+  // The player's Selene, and the NPC Tobias, whom the lead asks for a conversation on
+  // behalf of. There's no Discord here: it is made as though on Discord.
+  await backstoryOptional(custodian.page, troupeId);
+  const selene = await builtVampire(player.page, "Selene Marsh", "Toreador", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+    disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+  });
+  const joining = await send(player.page, "POST", `/api/characters/${selene}/home-troupe`, { troupe_id: troupeId });
+  await send(l, "POST", `/api/approvals/${joining.id}/approve`);
   const tobias = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Tobias Crane" });
-  const me = await send(player.page, "GET", "/api/auth/me");
-  await send(l, "POST", `/api/troupes/${troupeId}/npc-assignments`, { character_id: selene.id, user_id: me.id });
-  const asked = await send(l, "POST", `/api/characters/${selene.id}/conversations`, { troupe_id: troupeId, others: [tobias.id] });
+  const asked = await send(l, "POST", `/api/characters/${selene}/conversations`, { troupe_id: troupeId, others: [tobias.id] });
   const conversationId = asked.conversation.id;
   execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", "made", conversationId], { cwd: "../backend", stdio: "ignore" });
 
@@ -4715,11 +4720,11 @@ test("a player ends a conversation from Horatio with a summary, and staff read i
   await l.goto(`/conversations/${conversationId}`);
   await expect(l.getByText("Closed", { exact: true })).toBeVisible();
   const history = l.getByRole("region", { name: "History" });
-  await expect(history.getByText("(a member ended it)", { exact: false })).toBeVisible();
+  // Five made-up messages and one in a thread.
+  await expect(history.getByText("(a member ended it): 6 messages, 1 thread, 1 picture.")).toBeVisible();
   const kept = history.getByRole("group", { name: "Summary" });
-  await expect(kept).toContainText("ended it, and summed it up:");
+  await expect(kept).toContainText("quay-player ended it, and summed it up:");
   await expect(kept).toContainText(summary);
-  await expect(history.getByText("5 messages")).toBeVisible();
 });
 
 test("staff set a tapering game XP chart and award a game by it, with an absentee and an adjustment", async ({ browser }) => {
