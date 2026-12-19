@@ -129,7 +129,7 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
           <Field label="Most characters in one">
             <Input type="number" min={2} max={50} value={v.most_characters} onChange={(e) => form.set({ most_characters: e.target.value })} className="w-24" />
           </Field>
-          <Field label="Most open for one character">
+          <Field label="Most open for one character" hint="A storyteller can raise or lower it for one character, on its Conversations tab.">
             <Input type="number" min={1} max={200} value={v.most_open} onChange={(e) => form.set({ most_open: e.target.value })} className="w-24" />
           </Field>
           <Field label="Days without a message before one closes" hint="Horatio warns in the conversation a week before, and keeps its history.">

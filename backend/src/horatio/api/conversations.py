@@ -124,6 +124,25 @@ class ConversationOut(BaseModel):
     unread: bool = False
 
 
+class ConversationLimitsOut(BaseModel):
+    """For the troupe's running staff (#1509): the troupe's limit on open conversations,
+    and the character's own over it, None where it has none."""
+
+    most_open: int
+    own_most_open: int | None
+    # Whether the viewer changes it: the troupe's storytellers.
+    can_change: bool
+
+
+class ConversationLimitsIn(BaseModel):
+    """A character's own limits in a troupe (#1509): each one sent is set, or with null
+    goes back to the troupe's; one left out stays as it is. 0 open: it can't be in a
+    conversation."""
+
+    troupe_id: uuid.UUID
+    most_open: int | None = Field(default=None, ge=0, le=conversations.MOST_OPEN_LIMIT)
+
+
 class ConversationTroupeOut(BaseModel):
     troupe_id: uuid.UUID
     troupe_name: str
@@ -138,6 +157,8 @@ class ConversationTroupeOut(BaseModel):
     # Asking as the character, its player; or on its behalf, as running staff.
     as_player: bool
     on_behalf: bool
+    # For the troupe's running staff alone: the character's limits there.
+    limits: ConversationLimitsOut | None = None
 
 
 class CharacterConversationsOut(BaseModel):
@@ -400,6 +421,20 @@ def troupe_out(
         place=place,  # type: ignore[arg-type]  # one of the two
         as_player=as_player,
         on_behalf=on_behalf,
+        limits=limits_out(db, user, character, troupe, parts),
+    )
+
+
+def limits_out(
+    db: Session, user: User, character: Character, troupe: Troupe, parts: dict[str, Any]
+) -> ConversationLimitsOut | None:
+    if not conversations.running(db, user, troupe):
+        return None
+    own = conversations.own_limits(db, troupe.id, [character.id]).get(character.id, {})
+    return ConversationLimitsOut(
+        most_open=parts["most_open"],
+        own_most_open=own.get("most_open"),
+        can_change=conversations.deciding(db, user, troupe),
     )
 
 
@@ -441,6 +476,23 @@ def choice_list(db: Session, troupe: Troupe, found: list[Character]) -> list[Con
         )
         for c in found
     ]
+
+
+@router.put(
+    "/characters/{character_id}/conversations/limits", status_code=status.HTTP_204_NO_CONTENT
+)
+def change_conversation_limits(
+    character_id: uuid.UUID, body: ConversationLimitsIn, db: DbSession, user: CurrentUser
+) -> None:
+    """Raise or lower the character's own limits in one of its troupes, over the
+    troupe's, or set one back to the troupe's: its storytellers (#1509)."""
+    character = visible_character(db, user, character_id)
+    troupe = next((t for t in troupes_of(db, character) if t.id == body.troupe_id), None)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"{character.name} isn't in that troupe.")
+    changes = {name: getattr(body, name) for name in body.model_fields_set if name != "troupe_id"}
+    conversations.set_own_limits(db, user, troupe, character, changes)
+    db.commit()
 
 
 @router.get("/characters/{character_id}/conversations/choices")

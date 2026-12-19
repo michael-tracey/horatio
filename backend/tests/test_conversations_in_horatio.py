@@ -609,3 +609,15 @@ def test_the_limits_apply_in_horatio_too(here: Here) -> None:
     )
     assert response.status_code == 409, response.text
     assert "as many open conversations" in response.json()["detail"]
+
+
+def test_a_characters_own_limit_applies_in_horatio_too(here: Here) -> None:
+    assert here.settings_put(most_open=1).status_code == 204
+    raised = here.troupe.storyteller.client.put(
+        f"/characters/{here.agnes}/conversations/limits",
+        json={"troupe_id": here.troupe.id, "most_open": 2},
+    )
+    assert raised.status_code == 204, raised.text
+    here.asked()
+    second = here.asked(others=[here.cora])
+    assert (second["place"], second["state"]) == ("horatio", "made")
