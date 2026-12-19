@@ -15,6 +15,8 @@ function message(id: string, thread: string | null = null, character: string | n
     thread,
     thread_name: thread ? "the docks" : null,
     type: 0,
+    markdown: false,
+    hidden: false,
   };
 }
 

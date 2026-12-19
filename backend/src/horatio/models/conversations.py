@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -10,15 +19,17 @@ from horatio.models.base import Record
 
 
 class Conversation(Record):
-    """A private Discord channel between characters of one troupe, that a player asked
-    for (#1465, horatio.conversations). It is its exact set of characters: `members_key`
-    is their ids, sorted and joined, and unique, written in the same transaction as the
-    request, before Discord is asked for anything, so two requests at the same moment
-    can't both make one. Asking again for a set that has one takes you to it, and one
-    that was closed is reopened.
+    """A private conversation between characters of one troupe, that a player asked
+    for (#1465, horatio.conversations): a channel on the troupe's Discord, or held in
+    Horatio itself (`place`, #1510, horatio.conversation_messages). It is its exact set
+    of characters: `members_key` is their ids, sorted and joined, and unique, written
+    in the same transaction as the request, before Discord is asked for anything, so
+    two requests at the same moment can't both make one. Asking again for a set that
+    has one takes you to it, and one that was closed is reopened.
 
     `state` is where it stands: `waiting` for the troupe's storytellers to approve it,
-    `queued` for the delivery worker to make, `made` on Discord, or `closed`. A
+    `queued` for the delivery worker to make, `made` on Discord (or open in Horatio), or
+    `closed`. A
     conversation marked to close (`closing_at`, with `closing_reason`) stays made until
     Horatio closes it (#1466), which saves its history and deletes the channel; until
     then the mark can be lifted. One that no longer stands for a set of characters (left
@@ -30,6 +41,7 @@ class Conversation(Record):
     __tablename__ = "conversations"
     __table_args__ = (
         CheckConstraint("state in ('waiting', 'queued', 'made', 'closed')", name="state"),
+        CheckConstraint("place in ('discord', 'horatio')", name="place"),
         CheckConstraint(
             "closing_reason in"
             " ('departed', 'archived', 'alone', 'duplicate', 'idle', 'by_hand', 'ended')",
@@ -40,6 +52,11 @@ class Conversation(Record):
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
     members_key: Mapped[str | None] = mapped_column(unique=True)
     state: Mapped[str]
+    # Where it is held (#1510): a channel on the troupe's Discord, or in Horatio, whose
+    # messages are rows of `conversation_messages` until it closes. Set when it is asked
+    # for (or reopened), from the troupe's setting then: changing the setting moves no
+    # conversation already open. A conversation in Horatio is made at once, never queued.
+    place: Mapped[str] = mapped_column(default="discord", server_default="discord")
     # The name its asker chose, as a channel's name, which a conversation of three or
     # more characters needs. None: it is named for its two characters.
     chosen_name: Mapped[str | None]
@@ -210,3 +227,60 @@ class ConversationExport(Record):
     # Why it failed, in words.
     note: Mapped[str | None]
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ConversationMessage(Record):
+    """A message in a conversation held in Horatio (#1510, horatio.conversation_messages),
+    written as one of its characters by that character's player, or said by Horatio
+    itself (no author: an idle warning, a character leaving). Short Markdown, and
+    pictures kept where histories are (horatio.conversation_storage). Not sent yet
+    (`sent_at` None), it is its writer's draft, which only they see and can still
+    change or throw away: one each in a conversation. Once sent it is never changed or
+    deleted, but staff can hide it. When the conversation closes, its messages are
+    written into its history, as a Discord channel's are, and deleted from here."""
+
+    __tablename__ = "conversation_messages"
+    __table_args__ = (
+        Index(
+            "uq_conversation_messages_draft",
+            "conversation_id",
+            "author_id",
+            unique=True,
+            postgresql_where=text("sent_at is null"),
+        ),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    # Who wrote it, as which character (its name kept); no author: Horatio said it.
+    author_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    character_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("characters.id", ondelete="SET NULL"), index=True
+    )
+    character_name: Mapped[str]
+    text: Mapped[str] = mapped_column(default="", server_default="")
+    # Its pictures: {"name", "picture" (its file), "width", "height"}.
+    files: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Its id in the history, made as a Discord message's is, from when it was sent,
+    # so one history reader reads both places alike.
+    number: Mapped[int | None] = mapped_column(BigInteger)
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class ConversationReader(Record):
+    """Someone let into a conversation held in Horatio (#1510): when they last read it,
+    and when Horatio last told them of a new message in it. They are told once, and
+    not again until they have read it."""
+
+    __tablename__ = "conversation_readers"
+    __table_args__ = (UniqueConstraint("conversation_id", "user_id"),)
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -44,7 +44,8 @@ export function TalkPrivatelyButton({ characterId, characterName, variant = "sec
 }
 
 /**
- * Asking for a private Discord channel between the character and others of its troupe:
+ * Asking for a private conversation between the character and others of its troupe, on
+ * its Discord or held in Horatio (#1510):
  * pick them one at a time (the same pickers as the troupe's others, which leave out
  * archived NPCs), and with three or more, name it, seeing as they type the name Discord
  * will show. A set of characters with a conversation already goes to it.
@@ -88,9 +89,16 @@ export function TalkPrivately({
   const full = picked.length + 1 >= troupe.most_characters;
   const left = (choices.data ?? []).filter((c) => !picked.some((p) => p.id === c.id));
   const two = [characterName, ...picked.map((c) => c.name)].sort((a, b) => a.localeCompare(b));
+  const here = troupe.place === "horatio";
   const done = (found: { conversation: ConversationOut; existing: boolean }) => {
     toast({
-      message: found.existing ? `${listed(two)} have a conversation already: here it is.` : found.conversation.state === "waiting" ? "Asked: the storytellers approve it first." : "Asked: Horatio makes it on Discord shortly.",
+      message: found.existing
+        ? `${listed(two)} have a conversation already: here it is.`
+        : found.conversation.state === "waiting"
+          ? "Asked: the storytellers approve it first."
+          : found.conversation.place === "horatio"
+            ? "It's open: write the first message."
+            : "Asked: Horatio makes it on Discord shortly.",
     });
     onDone();
     navigate(`/conversations/${found.conversation.id}`);
@@ -105,7 +113,8 @@ export function TalkPrivately({
       }}
     >
       <p className="text-mist">
-        A private channel on {troupe.troupe_name}'s Discord between {characterName} and the characters you pick. Their players are let in, and the troupe's staff can read it.
+        {here ? `A private conversation in Horatio between ${characterName} and the characters you pick.` : `A private channel on ${troupe.troupe_name}'s Discord between ${characterName} and the characters you pick.`} Their players
+        are let in, and the troupe's staff can read it.
         {troupe.mode === "approval" && troupe.as_player ? " The storytellers approve it first." : ""}
         {troupe.on_behalf ? ` You ask as staff, on ${characterName}'s behalf.` : ""}
       </p>
@@ -152,11 +161,11 @@ export function TalkPrivately({
         />
       )}
       {named && (
-        <Field label="Name" hint={slug ? `On Discord: #${slug}` : "A conversation of three or more needs a name, with a letter or a number in it."}>
+        <Field label="Name" hint={slug ? (here ? "Its name, as you write it." : `On Discord: #${slug}`) : "A conversation of three or more needs a name, with a letter or a number in it."}>
           <Input value={name} maxLength={200} placeholder="The Boathouse" onChange={(e) => setName(e.target.value)} />
         </Field>
       )}
-      {picked.length === 1 && <p className="text-xs text-mist">On Discord: #{channelSlug(two.join(" "))}</p>}
+      {picked.length === 1 && !here && <p className="text-xs text-mist">On Discord: #{channelSlug(two.join(" "))}</p>}
       <ErrorText error={ask.error} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!picked.length || (named && !slug) || ask.isPending}>
@@ -180,10 +189,13 @@ export function ConversationRow({ conversation, dates, activity = false }: { con
       </Link>
       <span className="min-w-0 text-mist sm:flex-1">{listed(inIt)}</span>
       {activity && dates && conversation.state === "made" && (
-        <span className="text-xs text-mist">{conversation.last_active_at ? `Last written in ${dates.date(conversation.last_active_at)}` : "Not checked yet"}</span>
+        <span className="text-xs text-mist">
+          {conversation.last_active_at ? `Last written in ${dates.date(conversation.last_active_at)}` : conversation.place === "horatio" ? "Nobody has written yet" : "Not checked yet"}
+        </span>
       )}
       <span className="flex flex-wrap items-center gap-2">
         <Badge tone={conversation.state === "made" ? "gold" : "mist"}>{stateLabel(conversation)}</Badge>
+        {conversation.unread && <Badge tone="blood">New messages</Badge>}
         {conversation.closing_at && dates && <Badge tone="blood">Closing {dates.date(conversation.closing_at)}</Badge>}
         {conversation.link && (
           <a href={conversation.link} target="_blank" rel="noreferrer" className="text-sm underline hover:text-parchment">
@@ -209,7 +221,10 @@ export function CharacterConversations({ characterId, characterName }: { charact
         <TalkPrivatelyButton characterId={characterId} characterName={characterName} />
       </div>
       <p className="text-sm text-mist">
-        Private channels on the troupe's Discord between {characterName} and other characters. Each is its own set of characters: asking for the same ones again takes you to theirs.
+        {found.data.troupes.length > 0 && found.data.troupes.every((t) => t.place === "horatio")
+          ? `Private conversations in Horatio between ${characterName} and other characters.`
+          : `Private channels on the troupe's Discord between ${characterName} and other characters.`}{" "}
+        Each is its own set of characters: asking for the same ones again takes you to theirs.
       </p>
       {live.length === 0 ? (
         <Empty>{characterName} isn't in any conversation yet.</Empty>
@@ -354,7 +369,7 @@ export function AddToConversation({ conversation }: { conversation: Conversation
     >
       <CharacterPicker key={picked?.id ?? "none"} label="Add a character" listLabel="Characters" choices={choices.data ?? []} picked={picked?.id ?? null} onPick={setPicked} loading={choices.isPending} />
       {picked && conversation.needs_name_to_add && (
-        <Field label="Name" hint={slug ? `With three characters it needs a name. On Discord: #${slug}` : "With three characters it needs a name."}>
+        <Field label="Name" hint={slug && conversation.place !== "horatio" ? `With three characters it needs a name. On Discord: #${slug}` : "With three characters it needs a name."}>
           <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         </Field>
       )}

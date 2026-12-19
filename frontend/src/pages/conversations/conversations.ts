@@ -1,8 +1,14 @@
 /**
- * Private Discord conversations between characters (#1465): what the pages say of
- * one, and a chosen name as Discord will write it.
+ * Private conversations between characters (#1465), on Discord or held in Horatio
+ * (#1510): what the pages say of one, and a chosen name as Discord will write it.
  */
 import type { ConversationOut, ConversationTroupeOut } from "../../api/types";
+
+/** How often a conversation held in Horatio is asked for again while its page is open. */
+export const CONVERSATION_REFRESH = 10_000;
+
+/** How many of its latest messages its page shows, before asking for earlier ones. */
+export const SHOWN = 200;
 
 /** The most characters a chosen name keeps, as Discord allows in a channel's name. */
 const NAME_LIMIT = 90;
@@ -25,12 +31,16 @@ export function channelSlug(name: string): string {
 }
 
 /** Where a conversation stands, in words: as its list and page say it. */
-export function stateLabel(c: Pick<ConversationOut, "state" | "waiting_for">): string {
+export function stateLabel(c: Pick<ConversationOut, "state" | "waiting_for"> & { place?: ConversationOut["place"] }): string {
   if (c.state === "waiting") return "Waiting for approval";
   if (c.state === "queued") return "Queued";
   if (c.state === "closed") return "Closed";
+  if (c.place === "horatio") return "Open";
   return c.waiting_for.some((w) => w.status === "absent") ? "Waiting for someone to join a server" : "Made";
 }
+
+/** Where a troupe holds conversations, in words. */
+export const PLACE_LABEL = { discord: "On Discord", horatio: "In Horatio" } as const;
 
 /** Why someone isn't in a conversation's channel yet. */
 export function waitingLine(w: { name: string; status: string }): string {

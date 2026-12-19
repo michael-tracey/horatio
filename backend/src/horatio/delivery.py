@@ -517,9 +517,13 @@ def slow_due_now() -> int:
     """The worker's slow round, apart from the rest so a long job never holds up a
     delivery: closing the private conversations whose time has come, saving their
     history first (horatio.conversation_closing, #1466), and making the .zip of a
-    troupe's histories its staff asked for (horatio.conversation_exports)."""
-    from horatio import conversation_closing, conversation_exports
+    troupe's histories its staff asked for (horatio.conversation_exports); and finding
+    the conversations held in Horatio that are idle (horatio.conversation_messages)."""
+    from horatio import conversation_closing, conversation_exports, conversation_messages
 
+    # Those held in Horatio (#1510) are found idle here; those on Discord, at the
+    # daily check.
+    conversation_messages.check_idle_now()
     return conversation_closing.close_due_now() + conversation_exports.build_due_now()
 
 

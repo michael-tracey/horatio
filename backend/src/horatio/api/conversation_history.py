@@ -4,10 +4,12 @@ its members (those who left it too) and the troupe's staff; the troupe's .zip of
 one, for its staff; and closing, keeping open and reopening one by hand. Horatio hands
 on each part and picture only after checking who asks: the bucket stays private."""
 
+import unicodedata
 import uuid
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import HTTPException, Query, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -94,6 +96,10 @@ class HistoryMessageOut(BaseModel):
     thread_name: str | None
     # Discord's message type: 0 and 19 (a reply) are what people write.
     type: int
+    # Written in Horatio (#1510): its words are Markdown.
+    markdown: bool = False
+    # Hidden by the troupe's staff; to anyone else, with no words or files.
+    hidden: bool = False
 
 
 class HistoryPartOut(BaseModel):
@@ -163,6 +169,11 @@ def readable(db: Session, user: User, conversation_id: uuid.UUID) -> Conversatio
     return conversation
 
 
+def staff_reads(db: Session, user: User, conversation: Conversation) -> bool:
+    """The troupe's running staff, who see what they hid (#1510)."""
+    return conversations.running(db, user, db.get_one(Troupe, conversation.troupe_id))
+
+
 def kept(db: Session, conversation: Conversation, history_id: uuid.UUID) -> ConversationClosing:
     closing = db.get(ConversationClosing, history_id)
     if closing is None or closing.conversation_id != conversation.id:
@@ -210,9 +221,11 @@ def message_out(
     history_id: uuid.UUID,
     message: dict[str, Any],
     threads: dict[str, str],
+    staff: bool = False,
 ) -> HistoryMessageOut:
     author = message.get("author") or {}
     thread = message.get("thread")
+    message = conversation_reading.shown(message, staff)
     return HistoryMessageOut(
         id=str(message["id"]),
         at=datetime.fromisoformat(message["at"]),
@@ -242,6 +255,8 @@ def message_out(
         thread=str(thread) if thread else None,
         thread_name=threads.get(str(thread), "thread") if thread else None,
         type=int(message.get("type") or 0),
+        markdown=bool(message.get("markdown")),
+        hidden=bool(message.get("hidden")),
     )
 
 
@@ -297,11 +312,12 @@ def history_part(
         found = conversation_reading.part(store, closing, part)
     except (StorageError, FileNotFoundError, ValueError) as error:
         raise unreadable(error) from None
+    staff = staff_reads(db, user, conversation)
     return HistoryPartOut(
         history_id=closing.id,
         part=part,
         parts=closing.parts,
-        messages=[message_out(conversation.id, closing.id, m, threads) for m in found],
+        messages=[message_out(conversation.id, closing.id, m, threads, staff) for m in found],
     )
 
 
@@ -350,8 +366,9 @@ def search_history(
     conversation = readable(db, user, conversation_id)
     store = store_or_fail()
     closings = conversation_reading.closings_of(db, conversation.id)
+    staff = staff_reads(db, user, conversation)
     try:
-        hits = conversation_reading.search(store, closings, q)
+        hits = conversation_reading.search(store, closings, q, staff)
         threads = {
             c.id: conversation_reading.thread_names(conversation_reading.manifest(store, c))
             for c in {c for c, _, _ in hits}
@@ -360,7 +377,9 @@ def search_history(
         raise unreadable(error) from None
     return [
         HistoryHitOut(
-            history_id=c.id, part=n, message=message_out(conversation.id, c.id, m, threads[c.id])
+            history_id=c.id,
+            part=n,
+            message=message_out(conversation.id, c.id, m, threads[c.id], staff),
         )
         for c, n, m in hits
     ]
@@ -383,6 +402,7 @@ def history_markdown(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "It has no history yet.")
     store = store_or_fail()
     site = get_settings().public_url.rstrip("/")
+    staff = staff_reads(db, user, conversation)
 
     def chunks() -> Iterator[bytes]:
         for chunk in conversation_reading.markdown(
@@ -390,15 +410,24 @@ def history_markdown(
             troupe.name,
             closings,
             lambda c, name: f"{site}{picture_url(conversation.id, c.id, name)}",
+            staff,
         ):
             yield chunk.encode()
 
-    name = f"{closings[-1].channel_name}.md"
     return StreamingResponse(
         chunks(),
         media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        headers={"Content-Disposition": attachment(f"{closings[-1].channel_name}.md")},
     )
+
+
+def attachment(name: str) -> str:
+    """A download's header for a file named `name`: a name held in Horatio (#1510) can
+    have accents, which go as UTF-8 beside a plain one."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().replace('"', "")
+    if plain == name:
+        return f'attachment; filename="{name}"'
+    return f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 # --- by hand ----------------------------------------------------------------------------------

@@ -9,11 +9,13 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { useTitle } from "../../title";
 import { ConversationHistory } from "./ConversationHistory";
+import { ConversationMessages } from "./ConversationMessages";
 import { channelSlug, closingWhy, leftWhy, stateLabel, waitingLine } from "./conversations";
 import { AddToConversation } from "./TalkPrivately";
 
 /**
- * One private Discord conversation (#1465), for the people in it and the troupe's staff:
+ * One private conversation (#1465), on Discord or held in Horatio (#1510), for the people
+ * in it and the troupe's staff: its messages, when held in Horatio;
  * who is in it and who left, where it stands, its link on Discord, and what each may
  * change: add a character, take their own out (staff any), rename one of three or more
  * (its asker and staff). Storytellers approve or refuse a request here too, and staff
@@ -43,10 +45,11 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
   const fix = useAction((how: "fix" | "remake") => unwrap(api.POST("/api/conversations/{conversation_id}/fix", { ...path, body: { how } })));
   const inIt = c.members.filter((m) => !m.left_at);
   const left = c.members.filter((m) => m.left_at);
+  const here = c.place === "horatio";
   return (
     <div className="flex flex-col gap-4">
       <BackLink to={`/troupes/${c.troupe_id}`} label={c.troupe_name} />
-      <PageTitle subtitle={`A private conversation on ${c.troupe_name}'s Discord`}>{c.title}</PageTitle>
+      <PageTitle subtitle={here ? `A private conversation in ${c.troupe_name}, held in Horatio` : `A private conversation on ${c.troupe_name}'s Discord`}>{c.title}</PageTitle>
       <Card title="Where it stands">
         <div className="flex flex-col gap-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
@@ -59,10 +62,10 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
           </div>
           <p className="text-mist">
             Asked for by {c.asked_by} on {dates.date(c.asked_at)}
-            {c.made_at ? `, made on ${dates.date(c.made_at)}` : ""}
+            {c.made_at ? `, ${here ? "opened" : "made"} on ${dates.date(c.made_at)}` : ""}
             {c.closed_at ? `, closed on ${dates.date(c.closed_at)}` : ""}.
           </p>
-          {c.state === "waiting" && <p>The troupe's storytellers approve it before Horatio makes it.</p>}
+          {c.state === "waiting" && <p>{here ? "The troupe's storytellers approve it before it opens." : "The troupe's storytellers approve it before Horatio makes it."}</p>}
           {c.state === "queued" && !c.note && <p>Horatio makes its channel on Discord shortly.</p>}
           {c.note && <p className="text-blood-bright">{c.note}</p>}
           {c.waiting_for.map((w) => (
@@ -99,6 +102,7 @@ function Conversation({ conversation: c }: { conversation: ConversationOut }) {
           <ErrorText error={approve.error} />
         </div>
       </Card>
+      {here && c.state === "made" && <ConversationMessages conversation={c} />}
       <Card title="Who is in it">
         <ul aria-label="Characters in it" className="flex flex-col divide-y divide-ash text-sm">
           {inIt.map((m) => (
@@ -189,7 +193,7 @@ function Departed({ conversation, prompt }: { conversation: ConversationOut; pro
           ) : (
             <>
               <Button type="button" variant="danger" onClick={() => choose.mutate("archive")} disabled={choose.isPending}>
-                Archive this channel
+                {conversation.place === "horatio" ? "Archive it" : "Archive this channel"}
               </Button>
               <Button type="button" variant="secondary" onClick={() => choose.mutate("keep")} disabled={choose.isPending}>
                 Keep it going
@@ -301,7 +305,7 @@ function Rename({ conversation }: { conversation: ConversationOut }) {
           rename.mutate(undefined, { onSuccess: () => setName("") });
         }}
       >
-        <Field label="New name" hint={slug ? `On Discord: #${slug}` : "Horatio never changes a name chosen for a conversation."}>
+        <Field label="New name" hint={slug && conversation.place !== "horatio" ? `On Discord: #${slug}` : "Horatio never changes a name chosen for a conversation."}>
           <Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
         </Field>
         <ErrorText error={rename.error} />

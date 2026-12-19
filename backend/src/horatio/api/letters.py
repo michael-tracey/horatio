@@ -34,6 +34,7 @@ from horatio.api.conversations import (
     ConversationStopIn,
     choice_list,
     players_in,
+    settings_out,
     troupes_of,
 )
 from horatio.api.routing import APIRouter
@@ -438,7 +439,8 @@ class StaffLettersOut(BaseModel):
 
 
 class BetweenConversationsOut(ConversationSettingsOut):
-    # Why conversations can't be had for want of Discord, or None.
+    # Why conversations can't be had on Discord, or None; the page says it only while
+    # they are held there (#1510).
     needs: str | None
     # Why no conversation can close here, its history kept, or None.
     closing_waits: str | None
@@ -1328,7 +1330,7 @@ def between_characters_settings(
     return BetweenCharactersOut(
         can_decide=letters.deciding(db, user, troupe),
         conversations=BetweenConversationsOut(
-            **rules,
+            **settings_out(db, troupe, rules).model_dump(),
             needs=conversations.no_server(db, troupe),
             closing_waits=NOT_SET_UP if storage() is None else None,
         ),

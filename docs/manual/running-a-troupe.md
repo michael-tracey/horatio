@@ -837,7 +837,7 @@ A troupe that hasn't chosen one uses its lead storyteller's time zone, or UTC if
 
 **Settings › Between characters** holds every way the troupe's characters reach each other. Each is turned on apart, so a troupe can use either or both:
 
-- **Private conversations**: channels on the troupe's Discord between characters, which need a connected server, and say so when there isn't one (see [Private conversations between characters](#private-conversations-between-characters)).
+- **Private conversations**: between characters, held on the troupe's Discord (which needs a connected server, and says so when there isn't one) or in Horatio itself (see [Private conversations between characters](#private-conversations-between-characters)).
 - **Letters**: letters characters write each other in Horatio (see [Letters between characters](#letters-between-characters)).
 - **Players stopped**: one list for both. A storyteller can stop one player asking for conversations and sending letters, with a reason only staff see. The player is told the storytellers have turned it off for them. Others can still include their characters, and what they're in already stays as it is. **Let them again** lifts it. Both are in the troupe's log.
 
@@ -1117,13 +1117,24 @@ The troupe's storytellers hear of each new problem once in their notifications, 
 
 #### Private conversations between characters
 
-Players can ask Horatio for a private channel on the troupe's Discord between their character and others of the troupe (see [Talking privately on Discord](players.md#talking-privately-on-discord)). **Private conversations**, under **Setting up › Settings › Between characters** (see [Between characters](#between-characters)), sets whether they can, and the troupe's storytellers change it. It needs the troupe's Discord server connected here, under **Connectors**:
+Players can ask Horatio for a private conversation between their character and others of the troupe (see [Talking privately](players.md#talking-privately)). **Private conversations**, under **Setting up › Settings › Between characters** (see [Between characters](#between-characters)), sets where they are held and whether players can ask, and the troupe's storytellers change it.
+
+**Where conversations are held**, with an (i):
+
+- **In Horatio**: each conversation has a page of its own, where its players write as their characters (see [Conversations in Horatio](players.md#conversations-in-horatio)). No Discord needed. This is the default for a troupe with no Discord server connected.
+- **On Discord**: each conversation is a private channel on the troupe's Discord server, which needs the server connected here, under **Connectors**. This is the default for a troupe with a server connected; disconnecting the server leaves it on Discord until a storyteller chooses otherwise.
+
+Changing it moves no conversation already open: each carries on where it is until it closes, and new ones (and those reopened) go to the new place. The card says how many are still open in the other place. Asking, approval, the limits, closing and the history work the same in both.
+
+Whether players can ask:
 
 - **Yes, made at once** (the default): Horatio makes the channel as soon as it can.
 - **Yes, once a storyteller approves**: the request waits under **Game night › Conversations** (see [Approving conversations](#approving-conversations)).
 - **No**: nobody can ask, and the option is hidden. Conversations already made stay as they are.
 
 **Most characters in one** (8 unless you change it) and **Most open for one character** (20) keep the servers from filling up. The card's **Save** saves them, with the choice above. Staff can always ask on behalf of any character, from its Play View or its **Conversations** tab, whatever the setting.
+
+In Horatio, the troupe's running staff read every conversation's messages as they're written, but don't write in it as staff; they can **Hide** any message, which its members then see as hidden, and **Show it again**. Each is in the troupe's log. Pictures need the same place to keep them as histories (see [Closed conversations' histories](custodian.md#closed-conversations-histories)).
 
 A conversation is between characters, not players: one player's two characters each have their own. It is its exact set of characters, so asking for the same ones again takes you to theirs. With two characters the channel is named for them, in alphabetical order (`#agnes-wren-marcus-vale`), and follows their names; with three or more, whoever asks chooses its name, which Horatio never changes, and they or the troupe's staff can rename it later. The channel's topic lists every character.
 
@@ -1154,6 +1165,8 @@ Conversations marked to close for other reasons (a character died or retired, th
 Anyone in a conversation (the player of one of its characters, or whoever one of its NPCs is assigned to) can **end** it when it's done, with **End the conversation** in the channel on Discord or on its page in Horatio. Ending it asks for a short summary of what happened, which is required; nobody else has to agree. It closes at once the same way, history first, and the summary is kept with its history, where its members and the troupe's staff read it; it is in the troupe's log too. Its other members are told who ended it. Staff aren't members, so they close a conversation by hand instead; one a member ended can't be kept open. The button needs Discord's buttons set up (see [Discord's buttons](custodian.md#discords-buttons-optional)); without them, Horatio's message in the channel links to the conversation's page.
 
 **Wait after a conversation ends** (in hours, none unless you change it, up to 720) paces conversations: for that long after one ends, each of its characters, not only the one whose player ended it, can't ask for another, and anyone asking for it is told it's busy, and until when. Staff asking on its behalf are told the same.
+
+A conversation held in Horatio closes the same way, going by its last message, and Horatio says so in the conversation itself. Nobody can write in it once its time to close has come. Its messages and pictures are written into a history in the same form as a Discord channel's, read the same way, and then removed from Horatio's database, so the nightly backups don't grow with old conversations.
 
 Asking for the same characters again reopens a closed conversation, in a new channel that starts with a link to its earlier history. Closed again, it has a second history.
 
@@ -1660,7 +1673,7 @@ A player can withdraw a request while it's open. A Contacts or Allies use comes 
 
 A conversation's own page shows who is in it and who left, where it stands, and what holds it up. Staff can add characters, take any out and rename it. A conversation left with one character is to close: Horatio closes it, keeping its history first.
 
-Under **By hand**, staff can **Close it now** (Horatio keeps its history, then deletes its channel, within a minute or two), **Keep it open** when it's marked to close for any reason, or **Reopen it** once closed, in a new channel that starts with a link to its history. A conversation left with one character, or whose characters have another, can't be reopened: ask for a new one.
+Under **By hand**, staff can **Close it now** (Horatio keeps its history, then deletes its channel, within a minute or two; held in Horatio, nobody can write in it from then on), **Keep it open** when it's marked to close for any reason, or **Reopen it** once closed, in a new channel that starts with a link to its history. A conversation left with one character, or whose characters have another, can't be reopened: ask for a new one.
 
 A storyteller stops one player asking for conversations (and sending letters) under **Settings › Between characters** (see [Between characters](#between-characters)).
 

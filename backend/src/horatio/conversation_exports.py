@@ -74,7 +74,9 @@ def no_room() -> HTTPException:
 
 
 def folder_in_zip(closing: ConversationClosing) -> str:
-    return f"{closing.channel_name}/{closing.closed_at:%Y-%m-%d}-{closing.id.hex[:8]}/"
+    # A name chosen in Horatio (#1510) may have a slash in it.
+    name = closing.channel_name.replace("/", "-")
+    return f"{name}/{closing.closed_at:%Y-%m-%d}-{closing.id.hex[:8]}/"
 
 
 def write_zip(store: Storage, troupe: Troupe, found: list[ConversationClosing], out: Path) -> None:
@@ -84,8 +86,9 @@ def write_zip(store: Storage, troupe: Troupe, found: list[ConversationClosing], 
         for closing in found:
             folder = folder_in_zip(closing)
             with made.open(f"{folder}history.md", "w", force_zip64=True) as f:
+                # For the troupe's staff, who read what they hid (#1510).
                 for chunk in conversation_reading.markdown(
-                    store, troupe.name, [closing], lambda _, name: f"pictures/{name}"
+                    store, troupe.name, [closing], lambda _, name: f"pictures/{name}", staff=True
                 ):
                     f.write(chunk.encode())
             for key in store.keys(f"{closing.path}pictures/"):

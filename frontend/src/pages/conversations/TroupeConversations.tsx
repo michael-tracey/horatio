@@ -35,8 +35,8 @@ export function TroupeConversations({ troupeId }: { troupeId: string }) {
     <div className="flex flex-col gap-4">
       <Card title="Private conversations">
         <p className="text-sm text-mist">
-          Private channels on the troupe's Discord between characters, which players ask for from the Play View and the character page. Staff can ask on behalf of any character, whatever the
-          setting. Players can ask: <span className="text-parchment">{MODE_SHORT[data.settings.mode]}</span>.{" "}
+          {data.settings.place === "horatio" ? "Private conversations in Horatio between characters" : "Private channels on the troupe's Discord between characters"}, which players ask for
+          from the Play View and the character page. Staff can ask on behalf of any character, whatever the setting. Players can ask: <span className="text-parchment">{MODE_SHORT[data.settings.mode]}</span>.{" "}
           <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
             Change it, and stop a player asking, under Settings › Between characters
           </Link>

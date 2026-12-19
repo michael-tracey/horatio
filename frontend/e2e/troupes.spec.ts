@@ -6,6 +6,10 @@ import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, c
 
 closeContextsAfterEach();
 
+/** A small picture to attach (#1510). */
+const TINY_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAPAAAAA8CAIAAADXHaAKAAAAwElEQVR4nO3SQQ3AIADAwDF5yMQNrjBBQtLcKeijY6/5QcX/OgBuMjQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphibF0KQYmhRDk2JoUgxNiqFJMTQphiblAMqFAi20AaA8AAAAAElFTkSuQmCC";
+
 test("a troupe changes what new characters start with and their downtime actions", async ({ browser }) => {
   const custodian = await person(browser, "start-custodian");
   makeCustodian(custodian.email);
@@ -3717,6 +3721,8 @@ test("storytellers have private conversations wait for approval, a player asks f
   await l.goto(`/troupes/${troupeId}/settings/between-characters`);
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByRole("radio", { name: "Yes, made at once" })).toBeChecked();
+  // With no server really connected, Horatio would hold them itself (#1510): on Discord, here.
+  await settings.getByRole("radio", { name: "On Discord" }).check();
   await settings.getByRole("radio", { name: "Yes, once a storyteller approves" }).check();
   await settings.getByLabel("Most characters in one").fill("3");
   await expect(settings.getByText("Not saved yet")).toBeVisible();
@@ -3797,7 +3803,8 @@ test("storytellers raise one character's limit of open conversations so a second
   const tamsin = await npc("Tamsin Rook");
   const rowan = await npc("Rowan Teague");
   // The troupe allows each character one open conversation; the lead asks on Ilsabet's behalf.
-  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
+  // Held on Discord (#1510), whose channel names the test reads.
+  await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { place: "discord", mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
   const ask = (others: string[]) => l.request.fetch(`/api/characters/${ilsabet}/conversations`, { method: "POST", headers, data: { troupe_id: troupeId, others } });
   expect((await ask([osric])).status()).toBe(200);
   const busy = await ask([tamsin]);
@@ -4667,8 +4674,11 @@ test("staff read a closed conversation's history a part at a time, search it, pr
   const l = lead.page;
   const odile = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Odile Thorn" });
   const bram = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Bram Kessel" });
-  // The lead asks on behalf of the two; there's no Discord here, so it waits, and a
-  // made-up history of 1,206 messages closes it, written where the API keeps them.
+  // The lead asks on behalf of the two, on Discord (#1510); there's no Discord here, so
+  // it waits, and a made-up history of 1,206 messages closes it, written where the API
+  // keeps them.
+  const held = await l.request.fetch(`/api/troupes/${troupeId}/conversations/settings`, { method: "PUT", headers, data: { place: "discord", mode: "open", most_characters: 8, most_open: 20 } });
+  expect(held.status(), await held.text()).toBe(204);
   const asked = await send(l, "POST", `/api/characters/${odile.id}/conversations`, { troupe_id: troupeId, others: [bram.id] });
   const conversationId = asked.conversation.id;
   execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", conversationId], { cwd: "../backend", stdio: "ignore" });
@@ -4723,6 +4733,119 @@ test("staff read a closed conversation's history a part at a time, search it, pr
   await expect(l.getByRole("region", { name: "History" })).toBeVisible();
 });
 
+test("in a troupe without Discord, two players' characters hold a conversation in Horatio, staff hide a message, and once one ends it with a summary both read its history (#1510)", async ({ browser }) => {
+  test.slow();
+  const custodian = await person(browser, "hparl-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "hparl-lead");
+  const marsh = await person(browser, "hparl-marsh");
+  const reed = await person(browser, "hparl-reed");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
+    const response = await page.request.fetch(url, { method, headers, data });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  await custodian.page.reload();
+  const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Ember Parlour ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupeId);
+  const member = async (p: Page, name: string) => {
+    const id = await builtVampire(p, name, "Toreador", {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Contacts", 3], ["Haven", 2], ["Generation", 1]],
+      disciplines: [["Auspex", 2], ["Celerity", 1], ["Presence", 1]],
+    });
+    const asked = await send(p, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
+    await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
+    return id;
+  };
+  const isolde = await member(marsh.page, "Isolde Marsh");
+  const tobias = await member(reed.page, "Tobias Reed");
+
+  // With no Discord server, the troupe holds its conversations in Horatio.
+  const l = lead.page;
+  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  const settings = l.getByRole("region", { name: "Private conversations" });
+  await expect(settings.getByRole("radio", { name: "In Horatio" })).toBeChecked();
+  await expect(settings.getByText("Conversations need a connected Discord server")).toHaveCount(0);
+
+  // Isolde's player asks for one with Tobias: it opens at once, in Horatio.
+  const m = marsh.page;
+  await m.goto(`/characters/${isolde}/conversations`);
+  await m.getByRole("button", { name: "Talk privately with…" }).click();
+  const dialog = m.getByRole("dialog", { name: "Talk privately as Isolde Marsh" });
+  await expect(dialog.getByText("A private conversation in Horatio between Isolde Marsh")).toBeVisible();
+  await dialog.getByRole("combobox", { name: "Talk with" }).fill("Tobi");
+  await dialog.getByRole("option", { name: /Tobias Reed/ }).click();
+  await dialog.getByRole("button", { name: "Ask for a conversation with Tobias Reed" }).click();
+  await expect(m.getByRole("heading", { name: "Isolde Marsh and Tobias Reed" })).toBeVisible();
+  await expect(m.getByText("Open", { exact: true })).toBeVisible();
+  const conversationUrl = m.url();
+
+  // She writes as Isolde, with a picture, and sends it.
+  const mine = m.getByRole("form", { name: "Write a message" });
+  await mine.getByRole("textbox", { name: "Message, as Isolde Marsh", exact: true }).click();
+  await m.keyboard.type("Meet me by the lantern at midnight.");
+  await mine.getByLabel("Attach a picture").setInputFiles({ name: "lantern.png", mimeType: "image/png", buffer: Buffer.from(TINY_PNG, "base64") });
+  await expect(mine.getByRole("img", { name: "lantern.png" })).toBeVisible();
+  await mine.getByRole("button", { name: "Send" }).click();
+  const sent = m.getByRole("list", { name: "Messages so far" });
+  await expect(sent.getByRole("article", { name: /^Isolde Marsh/ })).toContainText("Meet me by the lantern at midnight.");
+  await expect(sent.getByRole("img", { name: "lantern.png" })).toBeVisible();
+  // Once sent it is final: nothing on it changes or deletes it.
+  await expect(sent.getByRole("article", { name: /^Isolde Marsh/ }).getByRole("button")).toHaveCount(0);
+
+  // Tobias's player is told through the bell, opens it, and answers as Tobias.
+  const r = reed.page;
+  await r.goto(`/characters/${tobias}/conversations`);
+  await r.getByRole("button", { name: /^Notifications/ }).click();
+  await r.getByRole("dialog", { name: "Notifications" }).getByText("Isolde Marsh wrote in the private conversation Isolde Marsh and Tobias Reed.").click();
+  await expect(r.getByRole("heading", { name: "Isolde Marsh and Tobias Reed" })).toBeVisible();
+  await expect(r.getByRole("list", { name: "Messages so far" })).toContainText("Meet me by the lantern at midnight.");
+  const theirs = r.getByRole("form", { name: "Write a message" });
+  await theirs.getByRole("textbox", { name: "Message, as Tobias Reed", exact: true }).click();
+  await r.keyboard.type("I will bring the map of the docks.");
+  await theirs.getByRole("button", { name: "Send" }).click();
+  await expect(r.getByRole("list", { name: "Messages so far" }).getByRole("article", { name: /^Tobias Reed/ })).toBeVisible();
+
+  // Isolde's page finds the answer by itself, without a reload.
+  await expect(sent.getByRole("article", { name: /^Tobias Reed/ })).toContainText("I will bring the map of the docks.", { timeout: 20_000 });
+  await m.screenshot(shots("conversation-in-horatio"));
+
+  // The lead reads it as staff, writes nothing, and hides Tobias's message.
+  await l.goto(conversationUrl.replace(/^https?:\/\/[^/]+/, ""));
+  await expect(l.getByText("You read it as the troupe's staff")).toBeVisible();
+  const asStaff = l.getByRole("list", { name: "Messages so far" }).getByRole("article", { name: /^Tobias Reed/ });
+  await asStaff.getByRole("button", { name: "Hide" }).click();
+  await expect(asStaff.getByText("Hidden")).toBeVisible();
+  await m.reload();
+  await expect(m.getByRole("list", { name: "Messages so far" }).getByText("The troupe's staff hid this message.")).toBeVisible();
+
+  // Tobias's player ends it with a summary (#1507): nobody writes in it after, and the
+  // worker's slow round keeps its whole history, the summary beside it.
+  await r.reload();
+  await r.getByRole("button", { name: "End the conversation…" }).click();
+  const ending = r.getByRole("form", { name: "End the conversation" });
+  const summary = "Tobias agreed to meet Isolde by the lantern with the map.";
+  await ending.getByLabel("What happened, in a few sentences").fill(summary);
+  await ending.getByRole("button", { name: "End it" }).click();
+  await expect(r.getByRole("form", { name: "Write a message" })).toHaveCount(0);
+  execFileSync("uv", ["run", "python", "-c", "from horatio import conversation_closing; conversation_closing.close_due_now()"], { cwd: "../backend", stdio: "ignore" });
+
+  // Both players read it in its history, with the summary: the hidden one stays hidden.
+  for (const p of [m, r]) {
+    await p.reload();
+    await expect(p.getByText("Closed", { exact: true })).toBeVisible();
+    const history = p.getByRole("region", { name: "History" });
+    await expect(history.getByText(/2 messages, 1 picture/)).toBeVisible();
+    await expect(history.getByRole("group", { name: "Summary" })).toContainText(summary);
+    await expect(history.getByRole("article").first()).toContainText("Meet me by the lantern at midnight.");
+    await expect(history.getByRole("img", { name: "lantern.png" })).toBeVisible();
+    await expect(history.getByText("The troupe's staff hid this message.")).toBeVisible();
+    await expect(history.getByText("I will bring the map of the docks.")).toHaveCount(0);
+  }
+});
+
 test("a player ends a conversation from Horatio with a summary, and staff read it with its history (#1507)", async ({ browser }) => {
   const custodian = await person(browser, "quay-custodian");
   makeCustodian(custodian.email);
@@ -4761,6 +4884,9 @@ test("a player ends a conversation from Horatio with a summary, and staff read i
   const joining = await send(player.page, "POST", `/api/characters/${selene}/home-troupe`, { troupe_id: troupeId });
   await send(l, "POST", `/api/approvals/${joining.id}/approve`);
   const tobias = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Tobias Crane" });
+  // Held on Discord (#1510), as the made-up history stands for a Discord channel's.
+  const held = await l.request.fetch(`/api/troupes/${troupeId}/conversations/settings`, { method: "PUT", headers, data: { place: "discord", mode: "open", most_characters: 8, most_open: 20, cooldown_hours: 12 } });
+  expect(held.status(), await held.text()).toBe(204);
   const asked = await send(l, "POST", `/api/characters/${selene}/conversations`, { troupe_id: troupeId, others: [tobias.id] });
   const conversationId = asked.conversation.id;
   execFileSync("uv", ["run", "python", "-m", "horatio.conversation_samples", "made", conversationId], { cwd: "../backend", stdio: "ignore" });

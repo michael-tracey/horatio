@@ -6,6 +6,10 @@
 .rich-editor .ProseMirror {
   @apply min-h-60 px-3 py-2 text-sm leading-relaxed break-words outline-none;
 }
+/* A message in a conversation (#1510): a short box that grows as it is written in. */
+.rich-editor.rich-editor-short .ProseMirror {
+  @apply min-h-24;
+}
 .rich-editor .ProseMirror > * + *,
 .rich-editor blockquote > * + * {
   @apply mt-3;
