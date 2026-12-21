@@ -739,12 +739,17 @@ def remove_editor(
 @router.get("/maps/{map_id}/characters")
 def character_names(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[CharacterNameOut]:
     """The troupe's characters a domain's editor may give a personal domain to (#1542):
-    those on its Who's Who, its PCs and the NPCs players know of, by name and nothing
-    else. For staff, and for those who edit a domain on the map."""
+    those at home on its Who's Who, its PCs and the NPCs players know of, by name and
+    nothing else. For staff, and for those who edit a domain on the map."""
     the_map, troupe, who = read_map(db, user, map_id)
     if not who.staff:
         on_map = set(db.scalars(select(MapArea.id).where(MapArea.map_id == the_map.id)))
         if not any(d in on_map for d, _ in who.domains):
             require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
     found = whos_who.members(db, troupe, whos_who.titles_held(db, troupe))
-    return [CharacterNameOut(id=c.id, name=c.name, kind=c.kind) for c in found]
+    return [
+        CharacterNameOut(id=c.id, name=c.name, kind=c.kind)
+        for c in found
+        # At home here, as a personal domain's holder is; no NPC staff archived.
+        if troupe.id in (c.home_troupe_id, c.owner_troupe_id) and c.archived_at is None
+    ]
