@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { Link, useLocation } from "react-router";
 import type { TroupeOut } from "../../api/types";
 import { Icon } from "../../components/Icon";
+import { SideBySideFrom } from "../../components/SidePanel";
 import { CountBubble, cx, type Tab } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { openTab, tabOpens, useTitle } from "../../title";
@@ -80,16 +81,19 @@ export function StaffTroupeFrame({
 
   return (
     <SetBack value={setBack}>
-      <div className="md:flex md:items-start md:gap-6 lg:gap-8">
-        <TroupeSidebar troupe={troupe} can={can} role={role} groups={shown} pathname={pathname} />
-        <div className="min-w-0 flex-1">
-          <TroupeTopBar troupe={troupe} can={can} groups={shown} page={open?.label} back={back} menuOpen={menu} onMenu={() => setMenu(true)} />
-          {heading}
-          <span ref={titleAt} hidden />
-          {children}
+      {/* A list and its side panel (the boon ledger's) sit side by side only from xl, beside the sidebar. */}
+      <SideBySideFrom value="(min-width: 80rem)">
+        <div className="md:flex md:items-start md:gap-6 lg:gap-8">
+          <TroupeSidebar troupe={troupe} can={can} role={role} groups={shown} pathname={pathname} />
+          <div className="min-w-0 flex-1">
+            <TroupeTopBar troupe={troupe} can={can} groups={shown} page={open?.label} back={back} menuOpen={menu} onMenu={() => setMenu(true)} />
+            {heading}
+            <span ref={titleAt} hidden />
+            {children}
+          </div>
         </div>
-      </div>
-      <TroupeBottomBar troupe={troupe} can={can} groups={shown} pathname={pathname} menuOpen={menu} onMenu={() => setMenu(true)} />
+        <TroupeBottomBar troupe={troupe} can={can} groups={shown} pathname={pathname} menuOpen={menu} onMenu={() => setMenu(true)} />
+      </SideBySideFrom>
       <TroupeMenu troupe={troupe} role={role} groups={shown} recent={recent} pathname={pathname} open={menu} onClose={() => setMenu(false)} />
     </SetBack>
   );

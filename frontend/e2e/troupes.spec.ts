@@ -2369,7 +2369,9 @@ test("the lead renames the troupe from Settings › Names: the new name shows on
   // Settings finds the Name card under "rename", first of Names, beside the abbreviation.
   const l = lead.page;
   await l.goto(`/troupes/${troupeId}/settings`);
-  await l.getByRole("searchbox", { name: "Find a setting" }).fill("rename");
+  // The troupe's search: in the sidebar, or on a phone under its top bar's search button (#1517).
+  if (isPhone(l)) await l.getByRole("button", { name: "Find a page or setting" }).click();
+  await l.getByRole("searchbox", { name: "Find a page or setting" }).fill("rename");
   await l.getByRole("list", { name: "Settings found" }).getByRole("link", { name: /^Name\b/ }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/names#`));
   const card = l.getByRole("region", { name: "Name", exact: true });
