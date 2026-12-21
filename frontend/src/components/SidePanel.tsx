@@ -1,20 +1,28 @@
-import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
 
 // Tailwind's lg: from here up there is room for a list and a panel side by side.
 const WIDE = "(min-width: 64rem)";
 
-function watchWide(changed: () => void) {
-  const query = typeof matchMedia === "function" ? matchMedia(WIDE) : null;
-  query?.addEventListener("change", changed);
-  return () => query?.removeEventListener("change", changed);
+/**
+ * From what width a list and its `SidePanel` sit side by side: lg, or wider on a page with a
+ * sidebar of its own beside them, as the troupe's for its staff (#1517), which gives it.
+ */
+export const SideBySideFrom = createContext(WIDE);
+
+function watch(query: string, changed: () => void) {
+  const list = typeof matchMedia === "function" ? matchMedia(query) : null;
+  list?.addEventListener("change", changed);
+  return () => list?.removeEventListener("change", changed);
 }
 
-/** Whether the screen is wide enough (lg and up) for a `SidePanel` beside its list. */
+/** Whether the screen is wide enough (lg and up, or as `SideBySideFrom` says) for a `SidePanel` beside its list. */
 export function useSideBySide(): boolean {
+  const query = useContext(SideBySideFrom);
+  const subscribe = useCallback((changed: () => void) => watch(query, changed), [query]);
   return useSyncExternalStore(
-    watchWide,
-    () => (typeof matchMedia === "function" ? matchMedia(WIDE).matches : false),
+    subscribe,
+    () => (typeof matchMedia === "function" ? matchMedia(query).matches : false),
     () => false,
   );
 }

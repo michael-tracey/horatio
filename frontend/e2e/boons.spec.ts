@@ -246,7 +246,8 @@ test("a boon opens in a side panel from its row or a link, facts first, what to 
   await expect(chevron).toHaveAttribute("aria-current", "true");
   const box = (await panel("Oriel Vance owes Saskia Brandt").boundingBox())!;
   if (onPhone()) expect(box.width).toBe(375);
-  // Beside the table at 1280, and at 1024 where lg starts, with nothing sideways.
+  // Beside the table at 1280, with nothing sideways. At 1024 the troupe's sidebar leaves no room beside it (#1517),
+  // so it opens over the page, as on a phone.
   const besideTable = async () => {
     const table = (await boons.table.boundingBox())!;
     expect((await panel("Oriel Vance owes Saskia Brandt").boundingBox())!.x).toBeGreaterThanOrEqual(table.x + table.width);
@@ -254,10 +255,11 @@ test("a boon opens in a side panel from its row or a link, facts first, what to 
   const noSideways = async () => expect(await l.evaluate(() => document.documentElement.scrollWidth)).toBe(l.viewportSize()!.width);
   if (!onPhone()) {
     await besideTable();
-    await l.setViewportSize({ width: 1024, height: 720 });
-    await besideTable();
     await noSideways();
+    await l.setViewportSize({ width: 1024, height: 720 });
+    await expect(l.getByRole("dialog", { name: "Oriel Vance owes Saskia Brandt" })).toBeVisible();
     await l.setViewportSize({ width: 1280, height: 720 });
+    await expect(panel("Oriel Vance owes Saskia Brandt")).toBeVisible();
   }
   await noSideways();
   // Its facts first, the reason and conditions in full, its log last; what to do is in the menu, not in buttons.

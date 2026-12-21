@@ -12,7 +12,7 @@ import { openTab, tabOpens, textOf, useTitle } from "../title";
 import { RowChevron } from "./RowChevron";
 import { SectionPicker } from "./SectionPicker";
 
-function cx(...classes: (string | false | null | undefined)[]): string {
+export function cx(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(" ");
 }
 

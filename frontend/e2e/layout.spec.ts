@@ -85,7 +85,8 @@ async function links(page: Page): Promise<string[]> {
   for (const picker of await page.locator('main nav button[aria-haspopup="dialog"]').all()) {
     if (!(await picker.isVisible())) continue;
     await picker.click();
-    const sheet = page.locator("main nav dialog[open]");
+    // A picker's sheet, or the troupe menu that a staff member's bottom bar opens (#1517).
+    const sheet = page.locator("main dialog[open]");
     await expect(sheet).toBeVisible();
     for (const href of await sheet.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href")!))) found.add(href);
     await page.keyboard.press("Escape");
@@ -513,7 +514,10 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
       await expect(l).toHaveTitle(new RegExp(troupeName));
       await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
       const at = `${state}, ${screen(url)}`;
-      const box = (await heading.boundingBox())!;
+      // On a troupe's own pages a phone's top bar names the troupe for its staff, the heading kept for screen readers (#1517).
+      const menu = l.getByRole("button", { name: "Open the troupe menu" });
+      const named = (await menu.isVisible()) ? menu.locator("..").getByText(troupeName, { exact: true }) : heading;
+      const box = (await named.boundingBox())!;
       if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
       const over = await overflow(l);
       if (over) wrong.push(`${at}: ${over}`);

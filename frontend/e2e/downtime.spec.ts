@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
+import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, groupTabs, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
 
 /** Downtime: a troupe's whole month, and feeding in a downtime. */
 
@@ -259,7 +259,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
 
   // The troupe's characters and log show what happened.
   await troupeTab(lead.page, "Roster");
-  await expect(lead.page.getByText("Home", { exact: true }).filter({ visible: true })).toBeVisible();
+  // The first: the roster's badge, before the phone's bottom bar's Home (#1517).
+  await expect(lead.page.getByText("Home", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   // Ticked characters print together, in a new tab, from the Print… menu.
   await lead.page.getByRole("button", { name: "Print…" }).click();
   await expect(lead.page.getByRole("button", { name: "Print selected (0)" })).toBeDisabled();
@@ -274,16 +275,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // The troupe page's Characters group holds Approvals, the Characters list and Players; NPCs
   // are a group of their own (#1516), At game and Award XP
   // sit under Game night (#779, #1048), and Players lists the player with their character, linking to their profile.
-  // On a phone, the groups are lists in the section picker's sheet (#904).
-  const sections = isPhone(lead.page) ? await openSections(lead.page) : lead.page.getByRole("navigation", { name: "Troupe sections" });
-  if (isPhone(lead.page)) await expect(sections.getByRole("list", { name: "Game night", exact: true })).toBeVisible();
-  else {
-    await expect(sections.getByRole("link", { name: "Game night", exact: true })).toBeVisible();
-    await expect(sections.getByRole("link", { name: "Players", exact: true })).toHaveCount(0);
-  }
-  const characterTabs = isPhone(lead.page)
-    ? sections.getByRole("list", { name: "Characters", exact: true })
-    : lead.page.getByRole("navigation", { name: "Characters", exact: true });
+  // The groups are lists in the staff's sidebar, or on a phone their troupe menu (#904, #1517).
+  const characterTabs = await groupTabs(lead.page, "Characters");
   for (const tab of ["Approvals", "Roster", "Players"]) await expect(characterTabs.getByRole("link", { name: tab, exact: true })).toBeVisible();
   for (const tab of ["NPCs", "At game", "Award XP"]) await expect(characterTabs.getByRole("link", { name: tab })).toHaveCount(0);
   await characterTabs.getByRole("link", { name: "Players", exact: true }).click();
