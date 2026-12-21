@@ -373,7 +373,18 @@ style are BSD-3-Clause.
 The tiles are not in the nightly backup: if the folder is lost, or the database is
 restored on a new host, the app takes every city's tiles again, under the same
 addresses, the next time it starts. A taking interrupted by a restart starts again
-too. A city's tiles stay as they were when they were taken.
+too.
+
+The app keeps the folder tidy by itself (#1536), when it starts and then once a day:
+a city's tiles that no map has shown for 30 days are deleted, as are tiles that failed
+to fetch, half-written files after a day, and any `<id>.pmtiles` the database doesn't
+know of (nothing else in the folder is touched). Tiles a map shows are fetched again
+from the newest build once their data is 6 months old, one city at a time, into a
+temporary file that replaces the old one only once it is whole, under the same
+address. A storyteller can ask for newer data from the map's card in Setup › The
+world, once a day per city. It logs what it removed and refreshed, with the sizes.
+The `HORATIO_MAP_TILES_UPKEEP`, `_UNUSED_DAYS`, `_FAILED_DAYS` and `_REFRESH_MONTHS`
+settings change this (`production.env.example`).
 
 In development, `start-local.sh` sets world maps up by itself: it runs `map-files.sh`
 into `~/.cache/horatio/map-files` when that is missing or out of date (once, about

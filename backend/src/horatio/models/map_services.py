@@ -9,8 +9,9 @@ from horatio.models.base import Record
 
 class MapTileArea(Record):
     """A part of the world whose map tiles Horatio keeps (horatio.map_tiles, #1520): a
-    box of longitude and latitude, taken once from Protomaps' build of the whole
-    world into a PMTiles file of its own, which the server then serves. It belongs
+    box of longitude and latitude, taken from Protomaps' build of the whole world
+    into a PMTiles file of its own, which the server then serves, and taken again
+    now and then for newer data (#1536). It belongs
     to no troupe: two troupes in one city share it, and a world map names the one it
     shows."""
 
@@ -36,7 +37,16 @@ class MapTileArea(Record):
     requested_by_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
+    # When its tiles were last taken: first, or by a refresh (horatio.map_tile_upkeep).
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Since when no map has shown it (#1536): set as the last map leaves it, and by the
+    # daily upkeep for any it finds unused; cleared as a map takes it again. An area
+    # unused for long enough is removed.
+    unused_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When staff last asked for newer map data (#1536), which they may do once a day;
+    # and when its tiles were last taken again, or tried, for newer data.
+    refresh_asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    refresh_tried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AddressLookup(Record):

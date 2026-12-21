@@ -283,8 +283,9 @@ async function expectStreets(region: Locator, tiles: Promise<unknown>) {
   await expect(region.getByRole("link", { name: "Protomaps" })).toBeVisible();
 }
 const STREETS_PNG = 30_000;
-/** The answer that brings a world map's tiles, from Horatio's own server (#1520): a part of the file, by range. */
-const tilesFrom = (page: Page) => page.waitForResponse((r) => /\/api\/map-files\/tiles\/[0-9a-f-]{36}\.pmtiles$/.test(r.url()) && r.status() === 206);
+/** The answer that brings a world map's tiles, from Horatio's own server (#1520): a part of the file, by range; its address carries when they were taken (#1536). Not `besides` that address. */
+const tilesFrom = (page: Page, besides?: string) =>
+  page.waitForResponse((r) => /\/api\/map-files\/tiles\/[0-9a-f-]{36}\.pmtiles\?v=\d+$/.test(r.url()) && r.status() === 206 && r.url() !== besides);
 
 test("maps: a storyteller makes a real-world map of the city in Setup, sees its streets drawn with their credits, and draws a district, a claim and a pin on it (#1534)", async ({ browser }) => {
   const custodian = await person(browser, "worldmap-cust");
@@ -313,6 +314,8 @@ test("maps: a storyteller makes a real-world map of the city in Setup, sees its 
   await expectStreets(preview, tiles);
   await tap(row.getByRole("button", { name: "Use this view" }));
   await expect(l.getByText("Toronto opens on this view now.")).toBeVisible();
+  // When its map data is from (#1536).
+  await expect(row.getByText(/^Map data from .+\.$/)).toBeVisible();
   await l.screenshot(shots("world-map-setup"));
 
   // The map screen: the streets, with their credits.
@@ -424,6 +427,52 @@ async function havenVampire(owner: Page, lead: Page, troupeId: string, name: str
   await send(lead, "POST", `/api/approvals/${asked.id}/approve`);
   return id;
 }
+
+test("maps: a storyteller sees when a real-world map's data is from, and gets newer data from Setup, drawn afresh and once a day (#1536)", async ({ browser }) => {
+  const custodian = await person(browser, "mapdata-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapdata-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Fresh Streets ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+
+  // A part of the city of this test's own: areas are shared by every troupe whose box they cover,
+  // and newer data is asked for once a day an area, so another test (or this one on the other
+  // project, or again on a retry) must not have asked for it already. Shifted at random, no other
+  // area covers it: it reaches north of the one found for "Toronto".
+  const shift = Math.random() / 100;
+  const box = { west: -79.45 + shift, south: 43.62 + shift, east: -79.3 + shift, north: 43.76 + shift };
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, box);
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Fresh Toronto", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
+  const before = await send(l, "GET", `/api/world-maps/areas/${area.id}`);
+
+  let tiles = tilesFrom(l);
+  const world = await setupSection(l, troupe.id, "world");
+  const row = world.getByRole("region", { name: "Maps" }).getByRole("listitem", { name: "Fresh Toronto" });
+  const preview = row.getByRole("region", { name: "Map: Fresh Toronto" });
+  await expectStreets(preview, tiles);
+  await expect(row.getByText(/^Map data from .+\.$/)).toBeVisible();
+
+  // Newer data, taken again from the e2e stack's file of Toronto as the same area, into a file that
+  // replaces the old one once whole; the preview is drawn afresh from it, under its new address.
+  tiles = tilesFrom(l, (await tiles).url());
+  await tap(row.getByRole("button", { name: "Get newer map data" }));
+  await expect(l.getByText("Getting newer map data for Fresh Toronto.")).toBeVisible();
+  await expectStreets(preview, tiles);
+  const after = await send(l, "GET", `/api/world-maps/areas/${area.id}`);
+  expect([after.id, after.state, after.refreshing]).toEqual([area.id, "ready", false]);
+  expect(after.tiles).not.toBe(before.tiles);
+  expect(after.tiles.split("?")[0]).toBe(before.tiles.split("?")[0]);
+
+  // Once a day an area: the button waits, and says till when.
+  await expect(row.getByRole("button", { name: "Get newer map data" })).toBeDisabled();
+  await expect(row.getByText(/^Newer map data can be asked for once a day: again from /)).toBeVisible();
+  await l.screenshot(shots("world-map-newer-data"));
+  const again = await l.request.post(`/api/troupes/${troupe.id}/world-maps/areas/${area.id}/refresh`, { headers: HEADERS });
+  expect(again.status()).toBe(429);
+});
 
 test("maps: a player's Map tab comes once the troupe has a map, beside The setting, and shows its public places and their own Haven alone (#1524)", async ({ browser }) => {
   const custodian = await person(browser, "citymap-cust");

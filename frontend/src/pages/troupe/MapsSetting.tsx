@@ -10,6 +10,7 @@ import { SettingCard } from "../../components/SettingCard";
 import { useToast } from "../../components/Toast";
 import { Toggle } from "../../components/Toggle";
 import { Badge, Button, ErrorText, Field, Input, Loading, Notice } from "../../components/ui";
+import { useDates } from "../../dates";
 import { boxAround, viewBox } from "../maps/mapEdit";
 import { SETTINGS } from "./setupRegistry";
 
@@ -111,6 +112,7 @@ function useKeeping(troupeId: string) {
       );
     },
     remove: (id: string) => unwrap(api.DELETE("/api/maps/{map_id}", { params: { path: { map_id: id } } })),
+    refresh: (areaId: string) => unwrap(api.POST("/api/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh", { params: { path: { troupe_id: troupeId, area_id: areaId } } })),
   };
 }
 
@@ -233,10 +235,10 @@ function MapRow({
   const full = useQuery({
     queryKey: ["map", map.id],
     queryFn: () => unwrap(api.GET("/api/maps/{map_id}", { params: { path: { map_id: map.id } } })),
-    // A real-world map's tiles are fetched in the background: asked again till they are there.
+    // A real-world map's tiles are fetched in the background, and fetched again for newer data: asked again till they are there.
     refetchInterval: (q) => {
-      const state = q.state.data?.tile_area?.state;
-      return state === "waiting" || state === "extracting" ? 5000 : false;
+      const area = q.state.data?.tile_area;
+      return area?.state === "waiting" || area?.state === "extracting" || area?.refreshing ? 5000 : false;
     },
   });
   const ids = maps.map((m) => m.id);
@@ -379,11 +381,13 @@ function MapRow({
 /**
  * A real-world map's part of the world: found by a place's name, fetched in the
  * background, then shown so staff move it to where the map should open and choose
- * "Use this view". With world maps switched off on the server, it says so.
+ * "Use this view". It says when its map data is from, and staff can get newer data,
+ * once a day (#1536). With world maps switched off on the server, it says so.
  */
 function WorldPlace({ troupeId, map, canEdit, worldMaps, keep }: { troupeId: string; map: MapOut | undefined; canEdit: boolean; worldMaps: boolean | undefined; keep: Keeping }) {
   const [finding, setFinding] = useState(false);
   const [shown, setShown] = useState<Maplibre | null>(null);
+  const dates = useDates();
   if (worldMaps === false) return <Notice>Real-world maps aren't switched on on this server, so this map can't be shown or set up here.</Notice>;
   if (!map || worldMaps === undefined) return <Loading compact />;
   const area = map.tile_area;
@@ -408,7 +412,8 @@ function WorldPlace({ troupeId, map, canEdit, worldMaps, keep }: { troupeId: str
       {state}
       {ready && (
         <>
-          <div className="h-64 overflow-hidden rounded-md border border-ash">
+          {/* Drawn afresh when newer data comes: its tiles' address changes with it. */}
+          <div key={area.tiles} className="h-64 overflow-hidden rounded-md border border-ash">
             <Suspense fallback={<Loading />}>
               <WorldMap
                 name={map.name}
@@ -430,6 +435,7 @@ function WorldPlace({ troupeId, map, canEdit, worldMaps, keep }: { troupeId: str
               <p className="mt-1 text-xs text-mist">Move and zoom the map above to where it should open, then use this view.</p>
             </div>
           )}
+          <MapData name={map.name} area={area} canEdit={canEdit} keep={keep} month={area.data_from ? dates.month(`${area.data_from}T12:00:00Z`) : null} again={area.ask_again_at ? dates.dateTime(area.ask_again_at) : null} />
         </>
       )}
       {canEdit &&
@@ -450,6 +456,41 @@ function WorldPlace({ troupeId, map, canEdit, worldMaps, keep }: { troupeId: str
             </Button>
           </div>
         ))}
+    </div>
+  );
+}
+
+/** When a real-world map's data is from, and "Get newer map data": once a day, as Protomaps makes new data daily. */
+function MapData({
+  name,
+  area,
+  canEdit,
+  keep,
+  month,
+  again,
+}: {
+  name: string;
+  area: NonNullable<MapOut["tile_area"]>;
+  canEdit: boolean;
+  keep: Keeping;
+  month: string | null;
+  again: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      {month && <p className="text-sm text-mist">Map data from {month}.</p>}
+      {area.refreshing ? (
+        <p className="text-sm text-mist">Getting newer map data. The map shows what it has till then.</p>
+      ) : (
+        canEdit && (
+          <div>
+            <Button variant="ghost" className={small} disabled={keep.busy || !!again} onClick={() => void keep.keep(() => keep.refresh(area.id), `Getting newer map data for ${name}.`)}>
+              Get newer map data
+            </Button>
+            {again && <p className="mt-1 text-xs text-mist">Newer map data can be asked for once a day: again from {again}.</p>}
+          </div>
+        )
+      )}
     </div>
   );
 }

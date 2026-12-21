@@ -7,7 +7,15 @@ from pathlib import Path, PurePosixPath
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from horatio import delivery, link_previews, map_placement, map_tiles, nul_text, secret_links
+from horatio import (
+    delivery,
+    link_previews,
+    map_placement,
+    map_tile_upkeep,
+    map_tiles,
+    nul_text,
+    secret_links,
+)
 from horatio.api import (
     account_merges,
     account_security,
@@ -186,6 +194,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(map_tiles.resume)
     except Exception:
         logging.getLogger(__name__).exception("Taking up world maps' tiles again")
+    # Clearing out and refreshing world maps' tiles, now and daily (horatio.map_tile_upkeep).
+    workers.append(asyncio.create_task(map_tile_upkeep.upkeep_forever()))
     # Addresses a restart left waiting to be placed on world maps (horatio.map_placement).
     try:
         await asyncio.to_thread(map_placement.resume)

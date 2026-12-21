@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     # the server. Unset, the newest of Protomaps' daily builds of the whole world. The
     # e2e suite names a small file of central Toronto's (frontend/e2e/world/).
     map_tiles_source: str | None = None
+    # Keeping the tiles (horatio.map_tile_upkeep, #1536), at startup and then daily:
+    # an area no map has shown for `map_tiles_unused_days` is removed, and a failed
+    # one, or a half-written file, after `map_tiles_failed_days`; an area a map shows
+    # is taken again from the newest build once its data is `map_tiles_refresh_months`
+    # old (0: never by age; staff can still ask). Off, nothing is removed or refreshed.
+    map_tiles_upkeep: bool = True
+    map_tiles_unused_days: float = 30
+    map_tiles_failed_days: float = 1
+    map_tiles_refresh_months: float = 6
     # The Nominatim service addresses are asked of. Only change it for one of your own:
     # OpenStreetMap's allows a request a second at most, which Horatio keeps to.
     nominatim_url: str = "https://nominatim.openstreetmap.org"
