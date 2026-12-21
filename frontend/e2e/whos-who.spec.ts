@@ -161,8 +161,8 @@ test("represented by: a Ravnos's player says the Brujah speak for them at court,
   await l.goto(`/troupes/${troupeId}/roster`);
   await expect(l.getByRole("row").filter({ hasText: "Ravindra" }).getByText("Represented by: Brujah").filter({ visible: true })).toBeVisible();
 
-  // Seating the Ravnos moves Ravindra into their own section.
-  await l.goto(`/troupes/${troupeId}/titles`);
+  // Seating the Ravnos moves Ravindra into their own section: in Setup › Court (#1515).
+  await l.goto(`/troupes/${troupeId}/setup/court`);
   const seats = l.getByRole("group", { name: "Clans with a seat at court" });
   await expect(seats.getByLabel("Brujah", { exact: true })).toBeChecked();
   await expect(seats.getByLabel("Ravnos", { exact: true })).not.toBeChecked();

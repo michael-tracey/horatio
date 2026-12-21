@@ -101,7 +101,12 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 64
  * menu button, which opens the troupe menu. A player's troupe pages keep "Troupe sections".
  */
 const sidebar = (page: Page) => page.locator("main").getByRole("navigation", { name: "Troupe", exact: true });
-const menuButton = (page: Page) => page.getByRole("button", { name: "Open the troupe menu" });
+// In a Setup section the top bar's button is a back arrow (#1515): the bottom bar's Menu opens the menu too.
+const menuButton = (page: Page) =>
+  page
+    .getByRole("button", { name: "Open the troupe menu" })
+    .or(page.getByRole("navigation", { name: "Shortcuts", exact: true }).getByRole("button", { name: "Menu", exact: true }))
+    .first();
 const troupeMenu = (page: Page) => page.getByRole("dialog", { name: "Troupe menu" });
 
 /** Which way a troupe's page shows its tabs, once it has drawn: the staff's sidebar, their phone menu, or the players' tabs. */

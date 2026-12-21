@@ -919,14 +919,14 @@ test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone 
   const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: narrator.handle, role: "narrator" } });
   expect(staffed.status(), await staffed.text()).toBe(200);
 
-  // On a wide screen: the troupe and who they are there, then every group under its heading at once, Setting up last.
+  // On a wide screen: the troupe and who they are there, then every group under its heading at once, Setup last.
   const l = lead.page;
   await l.goto(base);
   const aside = l.getByRole("complementary");
   await expect(aside).toContainText(troupeName);
   await expect(aside).toContainText("You: Lead storyteller");
   const sidebar = l.getByRole("navigation", { name: "Troupe", exact: true });
-  await expect(sidebar.locator("p")).toHaveText(["Troupe", "Characters", "NPCs", "Game night", "Court", "Between games", "Setting up"]);
+  await expect(sidebar.locator("p")).toHaveText(["Troupe", "Characters", "NPCs", "Game night", "Court", "Between games", "Setup"]);
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   // Each link's line is its tooltip; choosing one goes there and marks it, and names the browser's tab.
   const npcs = sidebar.getByRole("link", { name: "All NPCs" });

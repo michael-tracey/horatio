@@ -1607,6 +1607,8 @@ test("staff choose to be told when a player reports a boon, and the Harpy, told 
   await expect(theirs).toBeChecked();
   await theirs.uncheck();
   await expect(theirs).not.toBeChecked();
+  // Saved before the report below, so it can't reach the Harpy first.
+  await expect(h.getByText("You won't be told when a player reports a boon.")).toBeVisible();
 
   // Tobias's player reports a boon; the lead is told, and the word opens To review.
   await send(player.page, "POST", `/api/characters/${tobias}/play-boons`, {

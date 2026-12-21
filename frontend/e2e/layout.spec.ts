@@ -519,7 +519,8 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
       await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
       const at = `${state}, ${screen(url)}`;
       // On a troupe's own pages a phone's top bar names the troupe for its staff, the heading kept for screen readers (#1517).
-      const menu = l.getByRole("button", { name: "Open the troupe menu" });
+      // In a Setup section its menu button is a back arrow to Setup's list (#1515).
+      const menu = l.getByRole("button", { name: "Open the troupe menu" }).or(l.getByRole("link", { name: "Back to Setup", exact: true }));
       const named = (await menu.isVisible()) ? menu.locator("..").getByText(troupeName, { exact: true }) : heading;
       const box = (await named.boundingBox())!;
       if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
