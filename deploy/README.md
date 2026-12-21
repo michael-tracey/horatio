@@ -23,6 +23,7 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
 | `deploy.sh` | Builds, then runs `playbook.yml` against the host |
 | `playbook.yml` | Postgres, migrations, the app, nginx and TLS, nightly backups |
 | `production.env.example` | The settings to copy to `production.env` (gitignored) |
+| `map-files.sh` | Fetches world maps' fonts, icons and `pmtiles` program (the image runs it) |
 | `custodian.sh` | Makes an account the custodian, or with `--remove` stops it being one |
 | `import-influence-log.sh` | Imports a troupe's influence log from the old spreadsheet |
 
@@ -106,6 +107,8 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      `HORATIO_*` setting, the three go only in `production.env`: the playbook
      copies them into the container's `app.env`, and Cloud Build, which only builds
      the image, needs nothing new.
+   - **Optional, world maps** (#1520): `HORATIO_WORLD_MAPS=true`. Nothing else to
+     set up or install: see [World maps](#world-maps).
    - `HORATIO_PUBLIC_URL` must name the same host as `domain` in `playbook.yml`.
 
 ## Deploying
@@ -318,6 +321,60 @@ Before #534, `deploy.sh` copied the deploying machine's `dark-pack/` there on ev
 deploy and the app mounted it read-only. What those deploys copied stays and keeps
 working, with nothing to import again; the first deploy after makes the folder the
 app's own, so the Tools tab can replace or remove it.
+
+## World maps
+
+A troupe's map can be a real-world map of its city (#1518). Everything a player's
+browser needs for one comes from Horatio itself, so no one's address reaches a third
+party: the map's tiles, its style, its fonts and its icons. Only the server reaches
+outside, and only while `HORATIO_WORLD_MAPS=true` (`production.env`):
+
+- **Tiles.** When staff set up a world map, the app takes that city's vector tiles,
+  once, from [Protomaps](https://docs.protomaps.com/basemaps/downloads)' daily build
+  of OpenStreetMap (`build.protomaps.com`, newest build of the version the style
+  suits, from `build-metadata.protomaps.dev/builds.json`), with the `pmtiles`
+  program's `extract`, which reads only the parts of the ~140 GB build that it
+  needs. A city is one PMTiles file in `/var/www/horatio-map-tiles` on the host,
+  mounted in the app as `HORATIO_MAP_TILES_DIR` (`/map-tiles`): Toronto's centre,
+  half a degree by a third, is 51 MB, taken in about ten seconds with ~50 MB of
+  memory. An area is at most a degree across each way, and one that already covers
+  a box asked for is used again, so troupes in one city share it. The browser reads
+  the file a piece at a time with range requests, at
+  `/api/map-files/tiles/<id>.pmtiles`: nginx serves those straight from the folder
+  (`nginx-horatio.conf.j2`), unlogged and cached for a year, as the file never
+  changes. The folder is outside `/opt/docker-apps/horatio` because nginx can't
+  enter that, and readable by anyone on the host, as the tiles are OpenStreetMap's
+  data for anyone. Leave a few hundred MB free there for each city.
+- **Style, fonts and icons.** The style is Protomaps' basemap style (light or dark,
+  `backend/src/horatio/map_styles`), which the app serves with the area's tiles at
+  `/api/world-maps/areas/<id>/style.json`. Its fonts (Noto Sans) and icons are in
+  the image, at `/app/map-files` (`HORATIO_MAP_FILES_DIR`), with the `pmtiles`
+  program: `map-files.sh` fetches each at a pinned version and checks its SHA-256
+  as the image is built. The app serves them at `/api/map-files/fonts/…` and
+  `/api/map-files/sprites/…`.
+- **Addresses.** Placing a Haven from its address asks OpenStreetMap's
+  [Nominatim](https://operations.osmfoundation.org/policies/nominatim/), within its
+  usage policy: at most one request a second from the whole app, with a User-Agent
+  naming Horatio, the site and its code (never a person), and each address asked
+  once, its answer kept in the database (`address_lookups`). A lookup waits up to ten
+  seconds for its turn, and says the service is busy past that; if Nominatim says it
+  is overloaded, the app asks nothing for a minute. `HORATIO_NOMINATIM_URL` points it
+  at a Nominatim of your own instead.
+
+Every world map credits "Protomaps" and "© OpenStreetMap contributors"
+(`/api/world-maps` gives both, and the style carries them for the map's attribution),
+as OpenStreetMap's licence, the ODbL, asks. The licences of what the image carries
+are in `/app/map-files/licences`: Noto Sans is under the SIL Open Font License, the
+icons are Protomaps' (from the MIT-licensed tangrams/icons), and `pmtiles` and the
+style are BSD-3-Clause.
+
+The tiles are not in the nightly backup: if the folder is lost, or the database is
+restored on a new host, the app takes every city's tiles again, under the same
+addresses, the next time it starts. A taking interrupted by a restart starts again
+too. A city's tiles stay as they were when they were taken. To try world maps in development, run
+`deploy/map-files.sh <folder>` and set `HORATIO_WORLD_MAPS=true`,
+`HORATIO_MAP_FILES_DIR=<folder>` and `HORATIO_MAP_TILES_DIR` to another folder in
+`backend/.env`.
 
 ## Backups
 

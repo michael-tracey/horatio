@@ -8616,6 +8616,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/map-files/fonts/{fontstack}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Font */
+        get: operations["font_api_map_files_fonts__fontstack___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-files/sprites/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sprite */
+        get: operations["sprite_api_map_files_sprites__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-files/tiles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tiles
+         * @description An area's tiles, read a piece at a time with range requests.
+         */
+        get: operations["tiles_api_map_files_tiles__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nominations/{nomination_id}/remove": {
         parameters: {
             query?: never;
@@ -11456,6 +11510,28 @@ export interface paths {
         head?: never;
         /** Change Troupe */
         patch: operations["change_troupe_api_troupes__troupe_id__patch"];
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/address-lookups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look Up Address
+         * @description Where an address is, for a pin on a world map: for the troupe's staff and
+         *     players. Not found, a failure, or the service being busy or not set up are answers
+         *     too, each with words to show.
+         */
+        post: operations["look_up_address_api_troupes__troupe_id__address_lookups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/troupes/{troupe_id}/agencies": {
@@ -17570,6 +17646,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/world-maps/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Area
+         * @description The area a world map of this box shows: one Horatio has, or is making, that
+         *     covers it, or a new one, whose tiles it starts taking. Its running staff ask, as
+         *     for the troupe's locations.
+         */
+        post: operations["request_area_api_troupes__troupe_id__world_maps_areas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/written-rules": {
         parameters: {
             query?: never;
@@ -18045,6 +18143,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/world-maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** World Maps */
+        get: operations["world_maps_api_world_maps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/world-maps/areas/{area_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Area */
+        get: operations["read_area_api_world_maps_areas__area_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/world-maps/areas/{area_id}/style.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Area Style
+         * @description The area's map style for MapLibre (horatio.map_tiles.style), with addresses on
+         *     this site as the browser reached it.
+         */
+        get: operations["area_style_api_world_maps_areas__area_id__style_json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/yorick-imports": {
         parameters: {
             query?: never;
@@ -18470,6 +18623,29 @@ export interface components {
             page: string;
             /** Source */
             source: string;
+        };
+        /** AddressIn */
+        AddressIn: {
+            /** Address */
+            address: string;
+        };
+        /** AddressLookupOut */
+        AddressLookupOut: {
+            /** Credit */
+            credit: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Message */
+            message: string | null;
+            /** Place */
+            place: string | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "found" | "not_found" | "failed" | "busy" | "unavailable";
         };
         /**
          * Adjustment
@@ -19141,6 +19317,55 @@ export interface components {
             reason: string | null;
             /** Unsettled */
             unsettled: boolean;
+        };
+        /**
+         * AreaIn
+         * @description A box of longitude and latitude, at most a degree across each way.
+         */
+        AreaIn: {
+            /** East */
+            east: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** West */
+            west: number;
+        };
+        /** AreaOut */
+        AreaOut: {
+            /** Build */
+            build: string | null;
+            /** Credits */
+            credits: components["schemas"]["CreditOut"][];
+            /** East */
+            east: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Zoom */
+            max_zoom: number;
+            /** North */
+            north: number;
+            /** Size */
+            size: number | null;
+            /** South */
+            south: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "extracting" | "ready" | "failed";
+            /** Style */
+            style: string | null;
+            /** Tiles */
+            tiles: string | null;
+            /** West */
+            west: number;
         };
         /** AskIn */
         AskIn: {
@@ -26187,6 +26412,13 @@ export interface components {
             merits: number;
             /** Starting */
             starting: number;
+        };
+        /** CreditOut */
+        CreditOut: {
+            /** Text */
+            text: string;
+            /** Url */
+            url: string;
         };
         /**
          * CropIn
@@ -48623,6 +48855,15 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** WorldMapsOut */
+        WorldMapsOut: {
+            /** Address Lookup */
+            address_lookup: boolean;
+            /** Available */
+            available: boolean;
+            /** Credits */
+            credits: components["schemas"]["CreditOut"][];
+        };
         /** WriteAsOut */
         WriteAsOut: {
             /**
@@ -65351,6 +65592,94 @@ export interface operations {
             };
         };
     };
+    font_api_map_files_fonts__fontstack___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fontstack: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sprite_api_map_files_sprites__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tiles_api_map_files_tiles__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_nomination_api_nominations__nomination_id__remove_post: {
         parameters: {
             query?: never;
@@ -70541,6 +70870,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TroupeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    look_up_address_api_troupes__troupe_id__address_lookups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddressLookupOut"];
                 };
             };
             /** @description Validation Error */
@@ -82696,6 +83060,41 @@ export interface operations {
             };
         };
     };
+    request_area_api_troupes__troupe_id__world_maps_areas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AreaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_written_rules_api_troupes__troupe_id__written_rules_get: {
         parameters: {
             query?: never;
@@ -83527,6 +83926,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    world_maps_api_world_maps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorldMapsOut"];
+                };
+            };
+        };
+    };
+    read_area_api_world_maps_areas__area_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    area_style_api_world_maps_areas__area_id__style_json_get: {
+        parameters: {
+            query?: {
+                flavor?: "light" | "dark";
+            };
+            header?: never;
+            path: {
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1,0 +1,225 @@
+"""World maps' services (#1520): whether they are set up here and what they must credit;
+the areas whose tiles Horatio keeps (horatio.map_tiles), each with its map style; and
+looking up an address (horatio.address_lookups).
+
+The tiles, fonts and icons are files that never say anything about a troupe:
+OpenStreetMap's data, Noto Sans and Protomaps' icons. They are served under
+/api/map-files (`files_router`) to anyone, without the API's sign-in and other checks,
+as nginx serves the tiles in production (deploy/nginx-horatio.conf.j2).
+"""
+
+import uuid
+from typing import Annotated, Literal
+
+from fastapi import HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from horatio import address_lookups, map_tiles
+from horatio.api.games import member_troupe
+from horatio.api.routing import APIRouter
+from horatio.auth.deps import CurrentUser, DbSession
+from horatio.models import MapTileArea, Troupe
+from horatio.permissions import TroupeAction, require_troupe_action
+
+router = APIRouter(tags=["world maps"])
+files_router = APIRouter(prefix="/map-files", tags=["world maps"])
+
+# An area's tiles never change; the fonts and icons change only with a new image.
+FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
+A_WEEK = {"Cache-Control": "public, max-age=604800"}
+
+
+class CreditOut(BaseModel):
+    text: str
+    url: str
+
+
+def credits_out() -> list[CreditOut]:
+    return [CreditOut(text=c.text, url=c.url) for c in map_tiles.CREDITS]
+
+
+class WorldMapsOut(BaseModel):
+    # Whether world maps can be made here (HORATIO_WORLD_MAPS, with their files).
+    available: bool
+    # Whether addresses can be looked up here.
+    address_lookup: bool
+    # What every world map must show, in this order.
+    credits: list[CreditOut]
+
+
+class AreaIn(BaseModel):
+    """A box of longitude and latitude, at most a degree across each way."""
+
+    west: float = Field(ge=-180, le=180)
+    south: float = Field(ge=-90, le=90)
+    east: float = Field(ge=-180, le=180)
+    north: float = Field(ge=-90, le=90)
+
+
+class AreaOut(BaseModel):
+    id: uuid.UUID
+    # waiting to be taken, being taken, ready to show, or failed (why in `error`).
+    state: Literal["waiting", "extracting", "ready", "failed"]
+    west: float
+    south: float
+    east: float
+    north: float
+    max_zoom: int
+    # The Protomaps build its tiles came from, e.g. "20261220.pmtiles".
+    build: str | None
+    # The tiles' size in bytes, once ready.
+    size: int | None
+    error: str | None
+    # Once ready: where the tiles are (for MapLibre's pmtiles protocol), and the map
+    # style that shows them; add ?flavor=dark to the style for the dark one.
+    tiles: str | None
+    style: str | None
+    credits: list[CreditOut]
+
+
+def area_out(area: MapTileArea) -> AreaOut:
+    ready = area.state == "ready"
+    return AreaOut(
+        id=area.id,
+        state=area.state,  # pyright: ignore[reportArgumentType]
+        west=area.west,
+        south=area.south,
+        east=area.east,
+        north=area.north,
+        max_zoom=area.max_zoom,
+        build=area.build,
+        size=area.size,
+        error=area.error,
+        tiles=map_tiles.tiles_path(area.id) if ready else None,
+        style=map_tiles.style_path(area.id) if ready else None,
+        credits=credits_out(),
+    )
+
+
+def existing_area(db: Session, area_id: uuid.UUID) -> MapTileArea:
+    area = db.get(MapTileArea, area_id)
+    if area is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map area.")
+    return area
+
+
+class AddressIn(BaseModel):
+    address: str = Field(min_length=1, max_length=address_lookups.LONGEST)
+
+
+class AddressLookupOut(BaseModel):
+    result: Literal["found", "not_found", "failed", "busy", "unavailable"]
+    latitude: float | None
+    longitude: float | None
+    # OpenStreetMap's name for the place found.
+    place: str | None
+    # Why it wasn't found, to show beside the address.
+    message: str | None
+    # What a place found must credit.
+    credit: str
+
+
+@router.get("/world-maps")
+def world_maps(user: CurrentUser) -> WorldMapsOut:
+    return WorldMapsOut(
+        available=map_tiles.available(),
+        address_lookup=address_lookups.available(),
+        credits=credits_out(),
+    )
+
+
+@router.post("/troupes/{troupe_id}/world-maps/areas", status_code=status.HTTP_202_ACCEPTED)
+def request_area(troupe_id: uuid.UUID, body: AreaIn, db: DbSession, user: CurrentUser) -> AreaOut:
+    """The area a world map of this box shows: one Horatio has, or is making, that
+    covers it, or a new one, whose tiles it starts taking. Its running staff ask, as
+    for the troupe's locations."""
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_LOCATIONS)
+    if not map_tiles.available():
+        raise HTTPException(status.HTTP_409_CONFLICT, "World maps aren't set up on this server.")
+    try:
+        area = map_tiles.request(
+            db, user, map_tiles.Box(body.west, body.south, body.east, body.north)
+        )
+    except map_tiles.Refused as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    db.commit()
+    if area.state == "waiting":
+        map_tiles.start()
+        db.refresh(area)
+    return area_out(area)
+
+
+@router.get("/world-maps/areas/{area_id}")
+def read_area(area_id: uuid.UUID, db: DbSession, user: CurrentUser) -> AreaOut:
+    return area_out(existing_area(db, area_id))
+
+
+@router.get("/world-maps/areas/{area_id}/style.json")
+def area_style(
+    area_id: uuid.UUID,
+    request: Request,
+    db: DbSession,
+    user: CurrentUser,
+    flavor: Annotated[Literal["light", "dark"], Query()] = "light",
+) -> JSONResponse:
+    """The area's map style for MapLibre (horatio.map_tiles.style), with addresses on
+    this site as the browser reached it."""
+    area = existing_area(db, area_id)
+    if area.state != "ready":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This map area's tiles aren't ready.")
+    site = str(request.base_url)
+    return JSONResponse(map_tiles.style(area, flavor, site), headers={"Cache-Control": "no-cache"})
+
+
+@router.post("/troupes/{troupe_id}/address-lookups")
+def look_up_address(
+    troupe_id: uuid.UUID, body: AddressIn, db: DbSession, user: CurrentUser
+) -> AddressLookupOut:
+    """Where an address is, for a pin on a world map: for the troupe's staff and
+    players. Not found, a failure, or the service being busy or not set up are answers
+    too, each with words to show."""
+    member_troupe(db, user, troupe_id)
+    found = address_lookups.look_up(db, body.address)
+    db.commit()
+    return AddressLookupOut(
+        result=found.result,
+        latitude=found.latitude,
+        longitude=found.longitude,
+        place=found.place,
+        message=found.message,
+        credit=address_lookups.CREDIT,
+    )
+
+
+# --- the files ---------------------------------------------------------------------------
+
+
+@files_router.get("/tiles/{name}", response_class=FileResponse)
+def tiles(name: str) -> FileResponse:
+    """An area's tiles, read a piece at a time with range requests."""
+    path = map_tiles.tile_file(name)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map tiles.")
+    return FileResponse(path, media_type="application/octet-stream", headers=FOREVER)
+
+
+@files_router.get("/fonts/{fontstack}/{name}", response_class=FileResponse)
+def font(fontstack: str, name: str) -> FileResponse:
+    path = map_tiles.font_file(fontstack, name)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such font.")
+    return FileResponse(path, media_type="application/x-protobuf", headers=A_WEEK)
+
+
+@files_router.get("/sprites/{name}", response_class=FileResponse)
+def sprite(name: str) -> FileResponse:
+    path = map_tiles.sprite_file(name)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map icons.")
+    media_type = "application/json" if name.endswith(".json") else "image/png"
+    return FileResponse(path, media_type=media_type, headers=A_WEEK)

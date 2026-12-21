@@ -22,6 +22,9 @@
     app_uid: 10001  # the horatio user in the image, which writes backups and uploads
     backup_bucket: lotslarp-horatio-backups
     acme_root: /var/www/letsencrypt
+    # World maps' tiles (#1520): outside app_dir, which nginx can't enter, as nginx
+    # serves them from here.
+    map_tiles_dir: /var/www/horatio-map-tiles
     env_lines: "{{ lookup('file', env_file_src).splitlines() }}"
     db_password: "{{ env_lines | select('match', '^HORATIO_DB_PASSWORD=') | first | regex_replace('^HORATIO_DB_PASSWORD=', '') }}"
     letsencrypt_email: "{{ env_lines | select('match', '^HORATIO_LETSENCRYPT_EMAIL=') | first | regex_replace('^HORATIO_LETSENCRYPT_EMAIL=', '') }}"
@@ -77,6 +80,18 @@
         owner: "{{ app_uid }}"
         recurse: yes
         mode: u=rwX,go=rX
+
+    # World maps' tiles (horatio.map_tiles, #1520): the app takes a city's tiles into
+    # it, and nginx serves them straight from it. They are OpenStreetMap's data, for
+    # anyone, so anyone on the host may read them. Not in the nightly backup: the app
+    # takes any that have gone again when it starts.
+    - name: Create the map tiles directory
+      file:
+        path: "{{ map_tiles_dir }}"
+        state: directory
+        owner: "{{ app_uid }}"
+        group: root
+        mode: '0755'
 
     # Owned by the image's postgres user: its entrypoint chowns only PGDATA
     # (./postgres/18/docker), then runs as postgres, which must pass through here.
@@ -201,6 +216,7 @@
           - "{{ app_dir }}/backups:/backups"
           - "{{ app_dir }}/uploads:/uploads"
           - "{{ app_dir }}/dark-pack:/dark-pack"
+          - "{{ map_tiles_dir }}:/map-tiles"
         ports:
           - "127.0.0.1:{{ api_port }}:8000"
         memory: 512m
