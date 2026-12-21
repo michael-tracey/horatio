@@ -244,7 +244,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           </Button>
         )}
         {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" onClick={tools.start}>
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} onClick={tools.start}>
             Edit my domain
           </Button>
         )}
