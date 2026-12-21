@@ -372,3 +372,16 @@ def test_a_grant_is_asked_again_on_every_request(domains: Domains, session: Sess
     session.get_one(Character, uuid.UUID(domains.prince)).status = "retired"
     session.flush()
     assert domains.border(domains.troupe.player, domains.domain, MOVED).status_code in (403, 404)
+
+
+def test_edit_my_domain_is_offered_on_the_map_that_holds_it(domains: Domains) -> None:
+    troupe = domains.troupe
+    other = made_map(troupe, "The suburbs")["id"]
+    claim = drawn(troupe, other, kind="claim", claimant="sect", claimant_name="Anarchs")
+    suburb = next(a["id"] for a in claim["areas"] if a["kind"] == "claim")
+    response = troupe.storyteller.client.put(
+        f"/maps/{other}/areas/{suburb}/editors/{domains.prince}", json={"level": "feeding"}
+    )
+    assert response.status_code == 200, response.text
+    assert read(troupe.player, domains.map)["editing"] == []
+    assert read(troupe.player, other)["editing"] == [{"domain_id": suburb, "level": "feeding"}]

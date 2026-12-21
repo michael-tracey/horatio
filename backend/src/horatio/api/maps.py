@@ -177,8 +177,8 @@ class MapOut(MapSummaryOut):
     placeable: list[PlaceableOut]
     # The viewer keeps the troupe's maps: draws on this one, and sees all of it.
     can_edit: bool
-    # The domains on it the viewer edits as a domain editor (#1542); none for staff,
-    # who edit every one.
+    # The domains on this map the viewer edits as a domain editor (#1542); none for
+    # staff, who edit every one.
     editing: list[DomainEditingOut] = []
 
 
@@ -396,6 +396,7 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         editing=[
             DomainEditingOut(domain_id=d, level=level)  # type: ignore[arg-type]
             for d, level in sorted(who.domains)
+            if d in {a.id for a, _ in shown.areas}
         ],
     )
 
