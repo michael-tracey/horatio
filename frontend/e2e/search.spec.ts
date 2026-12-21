@@ -141,6 +141,8 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
 
   // From a setting's own page in Setup, a word of what it does: Enter opens the first, at its card in its section.
   await setupPage(l, troupe.id, "world/specialisations", "Specialisation lists");
+  // Once it has gone on to its first kind: a change of page puts a phone's search box away.
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/world/specialisations/[a-z-]+$`));
   find = await troupeFind(l);
   await find.fill("stickers");
   await expect(found.getByRole("link").first()).toContainText("Badges");
