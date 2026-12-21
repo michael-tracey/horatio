@@ -94,6 +94,7 @@ from horatio.models.letters import (
 )
 from horatio.models.locations import Location, TroupeLocationQuality
 from horatio.models.map_services import AddressLookup, MapTileArea
+from horatio.models.maps import Map, MapArea, MapPin
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
 from horatio.models.notifications import (
@@ -257,6 +258,9 @@ __all__ = [
     "LetterRecipient",
     "LetterSecretReader",
     "Location",
+    "Map",
+    "MapArea",
+    "MapPin",
     "MapTileArea",
     "MotifTag",
     "TroupeLocationQuality",

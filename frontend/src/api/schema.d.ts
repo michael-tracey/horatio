@@ -8670,6 +8670,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maps/{map_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read One
+         * @description A map with what the reader may see on it: all of it for running staff; for
+         *     everyone else, the layers horatio.maps.seen gives them.
+         */
+        get: operations["read_one_api_maps__map_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove Map
+         * @description Delete a map with everything drawn on it; the next is main if it was. The
+         *     locations and territories on it stay.
+         */
+        delete: operations["remove_map_api_maps__map_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Map
+         * @description Rename a map, move a real-world map's view or area, show or hide its claims to
+         *     players, or make it the troupe's main map.
+         */
+        patch: operations["change_map_api_maps__map_id__patch"];
+        trace?: never;
+    };
+    "/api/maps/{map_id}/areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Area
+         * @description Draw a district, a domain claim or a feeding territory's shape.
+         */
+        post: operations["add_area_api_maps__map_id__areas_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/areas/{area_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Area
+         * @description Rub an area out: a claim drawn by mistake, say. A claim that ended is ended,
+         *     not rubbed out, to keep the domain's history.
+         */
+        delete: operations["remove_area_api_maps__map_id__areas__area_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Area
+         * @description Change an area: its shape, or what it is. Ending a claim keeps it, as history.
+         */
+        patch: operations["change_area_api_maps__map_id__areas__area_id__patch"];
+        trace?: never;
+    };
+    "/api/maps/{map_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Image
+         * @description A picture map's picture, new or replacing the one before, whose files go once
+         *     this is saved. Kept whole up to 4096 px, transparency and all.
+         */
+        post: operations["upload_image_api_maps__map_id__image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/images/{image_id}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image File
+         * @description One of a map's picture's files, for its troupe's members, while it is the map's.
+         */
+        get: operations["image_file_api_maps__map_id__images__image_id___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Pin
+         * @description Place a location's pin, a Haven's among them, or a plain labelled one.
+         */
+        post: operations["add_pin_api_maps__map_id__pins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/pins/{pin_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Pin */
+        delete: operations["remove_pin_api_maps__map_id__pins__pin_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Pin
+         * @description Move a pin, or change what it is. Only staff, for now: players moving their own
+         *     pins come with #1523, through horatio.maps.may_move.
+         */
+        patch: operations["change_pin_api_maps__map_id__pins__pin_id__patch"];
+        trace?: never;
+    };
     "/api/nominations/{nomination_id}/remove": {
         parameters: {
             query?: never;
@@ -15639,6 +15798,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/maps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Maps
+         * @description The troupe's maps, in their order, for its members.
+         */
+        get: operations["list_maps_api_troupes__troupe_id__maps_get"];
+        put?: never;
+        /**
+         * Add Map
+         * @description A new map, last in the troupe's order: a picture map, its picture uploaded next,
+         *     or a real-world map, with where it opens. The troupe's first is its main map.
+         */
+        post: operations["add_map_api_troupes__troupe_id__maps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/maps/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Order Maps */
+        put: operations["order_maps_api_troupes__troupe_id__maps_order_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/nominations": {
         parameters: {
             query?: never;
@@ -21745,6 +21946,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_upload_image_api_maps__map_id__image_post */
+        Body_upload_image_api_maps__map_id__image_post: {
+            /**
+             * File
+             * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
+             */
+            file: string;
+        };
         /** Body_upload_image_api_troupes__troupe_id__throw_images__which__post */
         Body_upload_image_api_troupes__troupe_id__throw_images__which__post: {
             /**
@@ -25084,6 +25293,20 @@ export interface components {
             signed_in: boolean;
             /** Troupe Name */
             troupe_name: string;
+        };
+        /** ClaimantOut */
+        ClaimantOut: {
+            /** Character Id */
+            character_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sect" | "character" | "named" | "unclaimed";
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
         };
         /** ClanBanIn */
         ClanBanIn: {
@@ -35114,6 +35337,329 @@ export interface components {
              * @default 0
              */
             syncing: number;
+        };
+        /**
+         * MapAreaChange
+         * @description What changes on an area: those left out stay as they are. Its kind never does.
+         */
+        MapAreaChange: {
+            /** Claimant */
+            claimant?: ("sect" | "character" | "named" | "unclaimed") | null;
+            /** Claimant Id */
+            claimant_id?: string | null;
+            /** Claimant Name */
+            claimant_name?: string | null;
+            /** Claimant Title */
+            claimant_title?: string | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Points */
+            points?: [
+                number,
+                number
+            ][] | null;
+            /** Public */
+            public?: boolean | null;
+            /** Starts On */
+            starts_on?: string | null;
+            /** Territory Id */
+            territory_id?: string | null;
+        };
+        /** MapAreaIn */
+        MapAreaIn: {
+            /** Claimant */
+            claimant?: ("sect" | "character" | "named" | "unclaimed") | null;
+            /** Claimant Id */
+            claimant_id?: string | null;
+            /**
+             * Claimant Name
+             * @default
+             */
+            claimant_name: string;
+            /**
+             * Claimant Title
+             * @default
+             */
+            claimant_title: string;
+            /** Ends On */
+            ends_on?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "district" | "claim" | "territory";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Public
+             * @default true
+             */
+            public: boolean;
+            /** Starts On */
+            starts_on?: string | null;
+            /** Territory Id */
+            territory_id?: string | null;
+        };
+        /** MapAreaOut */
+        MapAreaOut: {
+            claimant: components["schemas"]["ClaimantOut"] | null;
+            /** Current */
+            current: boolean;
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "district" | "claim" | "territory";
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string;
+            /** Points */
+            points: [
+                number,
+                number
+            ][];
+            /** Public */
+            public: boolean;
+            /** Starts On */
+            starts_on: string | null;
+            /** Territory Archived */
+            territory_archived: boolean;
+            /** Territory Id */
+            territory_id: string | null;
+        };
+        /**
+         * MapChange
+         * @description What changes on a map: those left out stay as they are.
+         */
+        MapChange: {
+            /** Bounds */
+            bounds?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Claims Shown */
+            claims_shown?: boolean | null;
+            /** Main */
+            main?: true | null;
+            /** Name */
+            name?: string | null;
+            /** Tile Area Id */
+            tile_area_id?: string | null;
+            view?: components["schemas"]["WorldView"] | null;
+        };
+        /** MapImageOut */
+        MapImageOut: {
+            /** Height */
+            height: number;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** MapIn */
+        MapIn: {
+            /** Bounds */
+            bounds?: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "world";
+            /** Name */
+            name: string;
+            /** Tile Area Id */
+            tile_area_id?: string | null;
+            view?: components["schemas"]["WorldView"] | null;
+        };
+        /** MapOrderIn */
+        MapOrderIn: {
+            /** Ids */
+            ids: string[];
+        };
+        /** MapOut */
+        MapOut: {
+            /** Areas */
+            areas: components["schemas"]["MapAreaOut"][];
+            /** Bounds */
+            bounds: [
+                number,
+                number,
+                number,
+                number
+            ] | null;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Claims Shown */
+            claims_shown: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            image: components["schemas"]["MapImageOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "world";
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+            /** Pins */
+            pins: components["schemas"]["MapPinOut"][];
+            /** Position */
+            position: number;
+            tile_area: components["schemas"]["AreaOut"] | null;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            view: components["schemas"]["WorldView"] | null;
+        };
+        /**
+         * MapPinChange
+         * @description What changes on a pin: those left out stay as they are.
+         */
+        MapPinChange: {
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Locked */
+            locked?: boolean | null;
+            /** Notes */
+            notes?: string | null;
+            /** Public */
+            public?: boolean | null;
+            /** X */
+            x?: number | null;
+            /** Y */
+            y?: number | null;
+        };
+        /** MapPinIn */
+        MapPinIn: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Public
+             * @default false
+             */
+            public: boolean;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** MapPinOut */
+        MapPinOut: {
+            /** Auto */
+            auto: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "elysiums" | "havens" | "locations" | "labels";
+            /** Location Id */
+            location_id: string | null;
+            /** Locked */
+            locked: boolean;
+            /** Mine */
+            mine: boolean;
+            /** Movable */
+            movable: boolean;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string;
+            /** Placed From */
+            placed_from: string;
+            /** Public */
+            public: boolean;
+            /** Venue */
+            venue: boolean;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /** MapSummaryOut */
+        MapSummaryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            image: components["schemas"]["MapImageOut"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "world";
+            /** Main */
+            main: boolean;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
         };
         /** MatchAnswer */
         MatchAnswer: {
@@ -48863,6 +49409,18 @@ export interface components {
             available: boolean;
             /** Credits */
             credits: components["schemas"]["CreditOut"][];
+        };
+        /**
+         * WorldView
+         * @description Where a real-world map opens.
+         */
+        WorldView: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Zoom */
+            zoom: number;
         };
         /** WriteAsOut */
         WriteAsOut: {
@@ -65680,6 +66238,373 @@ export interface operations {
             };
         };
     };
+    read_one_api_maps__map_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_map_api_maps__map_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_map_api_maps__map_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_area_api_maps__map_id__areas_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapAreaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_area_api_maps__map_id__areas__area_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_area_api_maps__map_id__areas__area_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapAreaChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_image_api_maps__map_id__image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_image_api_maps__map_id__image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    image_file_api_maps__map_id__images__image_id___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                image_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_pin_api_maps__map_id__pins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapPinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pin_api_maps__map_id__pins__pin_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_pin_api_maps__map_id__pins__pin_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapPinChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_nomination_api_nominations__nomination_id__remove_post: {
         parameters: {
             query?: never;
@@ -78925,6 +79850,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogEntry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_maps_api_troupes__troupe_id__maps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapSummaryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_map_api_troupes__troupe_id__maps_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_maps_api_troupes__troupe_id__maps_order_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapOrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapSummaryOut"][];
                 };
             };
             /** @description Validation Error */

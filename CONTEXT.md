@@ -617,6 +617,22 @@ _Avoid_: Trigger warning, content note (that is the troupe profile's)
 Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 386). The violator gains Disgraced for a year and a day, whatever their intent, and the site is never an Elysium again: it loses its Elysium qualities, and Horatio refuses to make it one. If the Kindred public knows and no punishment comes within 30 days, staff disgrace the troupe's PCs in play for three months, or six, or spare them; Horatio shows them the clock, and does nothing unasked.
 _Avoid_: Elysium violation (in names), incident
 
+**Map**:
+One of a troupe's maps of its domain: an uploaded picture (a period map, a screenshot, one drawn by hand) or a real-world map, with districts, domain claims, feeding territories' shapes and pins drawn on it. A troupe has any number, in its own order, and one is its **main map**, which its pages open on. Its storytellers and assistant storytellers keep them and draw on them, and see all of each. Every other member of the troupe sees only what the records already let them: the districts, the public domain claims that are current (unless staff hide claims on that map), the feeding territories as their list is read, the Elysiums, the venue of a game not yet over, plain pins staff make public, their own characters' Havens and the locations their characters control. A controller's player sees where their locations are as well as their names.
+_Avoid_: City map (for the record), plan, layout
+
+**District**:
+A named part of the city drawn on a map, with no owner, for finding one's way. Everyone in the troupe sees it.
+_Avoid_: Zone, region, neighbourhood (in names)
+
+**Domain Claim**:
+A part of the city drawn on a map as claimed by someone: a sect, a character (one holding a title, such as a Baron, named with it), someone named in words, such as an NPC group, or declared unclaimed. It is **public**, proclaimed, or **secret**, and runs from the day it began to the day it ended, either of which may be unknown. Ending one keeps it as the domain's history; players see only public ones that are current. Its claims, endings and removals go in the troupe's log.
+_Avoid_: Domain (for the drawn shape alone), turf, territory (that is feeding's)
+
+**Map Pin**:
+A point on a map: one of the troupe's locations, Havens included, seen by whoever may see that location on a map, or a plain point staff label and may make public. A location has at most one pin on a map. It records who put it where it is and whether Horatio placed it from the location's address; one moved by hand no longer follows the address. Staff can lock one where it is.
+_Avoid_: Marker, place (for the pin)
+
 ### Quests
 
 **Quest**:
