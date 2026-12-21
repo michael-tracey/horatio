@@ -25,6 +25,7 @@ import {
   SETTINGS,
   SETUP_SECTIONS,
   setupLink,
+  setupLinks,
   type SettingKey,
   type SetupData,
   type SetupSection,
@@ -128,15 +129,7 @@ export function SetupPage({
       {wide ? (
         <PartPicker
           label="Setup"
-          parts={[
-            { to: setupLink(troupe.id, AT_A_GLANCE), label: "At a glance" },
-            ...SETUP_SECTIONS.map((s) => ({
-              to: setupLink(troupe.id, s.key),
-              label: s.label,
-              count: setup.data ? changedCount(s.key, data, can) : undefined,
-              countLabel: "changed",
-            })),
-          ]}
+          parts={setupLinks(data, can).map(({ to, label, count }) => ({ to, label, count, countLabel: "changed" }))}
         >
           {routes}
         </PartPicker>
@@ -163,7 +156,6 @@ function BackToList({ troupeId }: { troupeId: string }) {
 
 /** On a phone, what Setup opens on: its sections, At a glance first, each with how many of its settings differ. */
 function SectionList({ data, can }: { data: SetupData; can: Can }) {
-  const { troupe } = data;
   const total = SETUP_SECTIONS.reduce((n, s) => n + changedCount(s.key, data, can), 0);
   useTitle("Setup");
   return (
@@ -173,12 +165,12 @@ function SectionList({ data, can }: { data: SetupData; can: Can }) {
         {data.setup && ` ${total === 1 ? "1 differs" : `${total} differ`} from a new troupe or the book.`}
       </p>
       <ul className="flex flex-col gap-2">
-        {[{ key: AT_A_GLANCE, label: "At a glance" } as const, ...SETUP_SECTIONS].map((s) => {
-          const n = s.key === AT_A_GLANCE || !data.setup ? 0 : changedCount(s.key, data, can);
+        {setupLinks(data, can).map((s) => {
+          const n = s.count ?? 0;
           return (
             <li key={s.key}>
               <Link
-                to={setupLink(troupe.id, s.key)}
+                to={s.to}
                 className="flex min-h-14 items-center gap-3 rounded-lg border border-ash bg-dusk px-4 py-2 text-base text-parchment hover:border-gold/60"
               >
                 <span className="flex-1">{s.label}</span>

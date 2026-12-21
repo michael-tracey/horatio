@@ -948,6 +948,18 @@ export function changedCount(section: SetupSection, d: SetupData, can: Can): num
   return sectionSettings(section, d.troupe, can).filter((k) => settingChanged(k, d)).length;
 }
 
+/**
+ * Setup's parts as links, At a glance first, each section with how many of its settings differ
+ * (none while the setup loads): for the list beside Setup, the phone's list of sections, and the
+ * troupe sidebar's sub-items under its Setup link (#1517).
+ */
+export function setupLinks(d: SetupData, can: Can): { key: SetupSection | typeof AT_A_GLANCE; to: string; label: string; count?: number }[] {
+  return [
+    { key: AT_A_GLANCE, to: setupLink(d.troupe.id, AT_A_GLANCE), label: "At a glance" },
+    ...SETUP_SECTIONS.map((s) => ({ key: s.key, to: setupLink(d.troupe.id, s.key), label: s.label, count: d.setup ? changedCount(s.key, d, can) : undefined })),
+  ];
+}
+
 /** The settings with a feature's switch, for At a glance's "What the troupe uses". */
 export function featureSettings(troupe: TroupeOut, can: Can): SettingKey[] {
   return SETTING_KEYS.filter((k) => SETTINGS[k].feature && settingShown(k, troupe, can));
