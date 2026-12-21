@@ -329,6 +329,94 @@
         "title": "AddedNote",
         "type": "object"
       },
+      "AddressIn": {
+        "properties": {
+          "address": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "AddressIn",
+        "type": "object"
+      },
+      "AddressLookupOut": {
+        "properties": {
+          "credit": {
+            "title": "Credit",
+            "type": "string"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "result": {
+            "enum": [
+              "found",
+              "not_found",
+              "failed",
+              "busy",
+              "unavailable"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "latitude",
+          "longitude",
+          "place",
+          "message",
+          "credit"
+        ],
+        "title": "AddressLookupOut",
+        "type": "object"
+      },
       "Adjustment": {
         "description": "XP staff tick for a character when awarding a game: \"Helped +1\", at most\n`per_month` times a calendar month (None for no limit).",
         "properties": {
@@ -1921,6 +2009,161 @@
           "unsettled"
         ],
         "title": "ArchivedTroupeOut",
+        "type": "object"
+      },
+      "AreaIn": {
+        "description": "A box of longitude and latitude, at most a degree across each way.",
+        "properties": {
+          "east": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "East",
+            "type": "number"
+          },
+          "north": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "North",
+            "type": "number"
+          },
+          "south": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "South",
+            "type": "number"
+          },
+          "west": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "West",
+            "type": "number"
+          }
+        },
+        "required": [
+          "west",
+          "south",
+          "east",
+          "north"
+        ],
+        "title": "AreaIn",
+        "type": "object"
+      },
+      "AreaOut": {
+        "properties": {
+          "build": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/CreditOut"
+            },
+            "title": "Credits",
+            "type": "array"
+          },
+          "east": {
+            "title": "East",
+            "type": "number"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_zoom": {
+            "title": "Max Zoom",
+            "type": "integer"
+          },
+          "north": {
+            "title": "North",
+            "type": "number"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "south": {
+            "title": "South",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "extracting",
+              "ready",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          },
+          "tiles": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiles"
+          },
+          "west": {
+            "title": "West",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "west",
+          "south",
+          "east",
+          "north",
+          "max_zoom",
+          "build",
+          "size",
+          "error",
+          "tiles",
+          "style",
+          "credits"
+        ],
+        "title": "AreaOut",
         "type": "object"
       },
       "AskIn": {
@@ -20546,6 +20789,24 @@
           "left"
         ],
         "title": "CreationXpOut",
+        "type": "object"
+      },
+      "CreditOut": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "url"
+        ],
+        "title": "CreditOut",
         "type": "object"
       },
       "CropIn": {
@@ -77802,6 +78063,32 @@
         "title": "WorkItemOut",
         "type": "object"
       },
+      "WorldMapsOut": {
+        "properties": {
+          "address_lookup": {
+            "title": "Address Lookup",
+            "type": "boolean"
+          },
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/CreditOut"
+            },
+            "title": "Credits",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "address_lookup",
+          "credits"
+        ],
+        "title": "WorldMapsOut",
+        "type": "object"
+      },
       "WriteAsOut": {
         "properties": {
           "id": {
@@ -104314,6 +104601,121 @@
         ]
       }
     },
+    "/api/map-files/fonts/{fontstack}/{name}": {
+      "get": {
+        "operationId": "font_api_map_files_fonts__fontstack___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "fontstack",
+            "required": true,
+            "schema": {
+              "title": "Fontstack",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Font",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
+    "/api/map-files/sprites/{name}": {
+      "get": {
+        "operationId": "sprite_api_map_files_sprites__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sprite",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
+    "/api/map-files/tiles/{name}": {
+      "get": {
+        "description": "An area's tiles, read a piece at a time with range requests.",
+        "operationId": "tiles_api_map_files_tiles__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tiles",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
     "/api/nominations/{nomination_id}/remove": {
       "post": {
         "operationId": "remove_nomination_api_nominations__nomination_id__remove_post",
@@ -111850,6 +112252,60 @@
         "summary": "Change Troupe",
         "tags": [
           "troupes"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/address-lookups": {
+      "post": {
+        "description": "Where an address is, for a pin on a world map: for the troupe's staff and\nplayers. Not found, a failure, or the service being busy or not set up are answers\ntoo, each with words to show.",
+        "operationId": "look_up_address_api_troupes__troupe_id__address_lookups_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressLookupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Look Up Address",
+        "tags": [
+          "world maps"
         ]
       }
     },
@@ -131991,6 +132447,60 @@
         ]
       }
     },
+    "/api/troupes/{troupe_id}/world-maps/areas": {
+      "post": {
+        "description": "The area a world map of this box shows: one Horatio has, or is making, that\ncovers it, or a new one, whose tiles it starts taking. Its running staff ask, as\nfor the troupe's locations.",
+        "operationId": "request_area_api_troupes__troupe_id__world_maps_areas_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AreaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Area",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
     "/api/troupes/{troupe_id}/written-rules": {
       "get": {
         "description": "The troupe's written house rules, in reading order. Anyone signed in may read\nthem, as they may its other house rules.",
@@ -133155,6 +133665,126 @@
         "summary": "Symbol",
         "tags": [
           "dark pack"
+        ]
+      }
+    },
+    "/api/world-maps": {
+      "get": {
+        "operationId": "world_maps_api_world_maps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorldMapsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "World Maps",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
+    "/api/world-maps/areas/{area_id}": {
+      "get": {
+        "operationId": "read_area_api_world_maps_areas__area_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Area",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
+    "/api/world-maps/areas/{area_id}/style.json": {
+      "get": {
+        "description": "The area's map style for MapLibre (horatio.map_tiles.style), with addresses on\nthis site as the browser reached it.",
+        "operationId": "area_style_api_world_maps_areas__area_id__style_json_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flavor",
+            "required": false,
+            "schema": {
+              "default": "light",
+              "enum": [
+                "light",
+                "dark"
+              ],
+              "title": "Flavor",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Area Style",
+        "tags": [
+          "world maps"
         ]
       }
     },

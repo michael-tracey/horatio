@@ -93,6 +93,19 @@ server {
         proxy_read_timeout 60s;
     }
 
+    # World maps' tiles (horatio.map_tiles, #1520): a file for each city that never
+    # changes, read a piece at a time with range requests as the map moves. nginx
+    # serves them straight from the folder the app takes them into, as the app would
+    # (horatio.api.world_maps), leaving the app free. Anyone may read them: they are
+    # OpenStreetMap's data. Not logged, as a map asks for dozens at a time. `expires`
+    # isn't an add_header, so the server's headers above still apply.
+    location ~ "^/api/map-files/tiles/([0-9a-f-]{36}\.pmtiles)$" {
+        alias {{ map_tiles_dir }}/$1;
+        default_type application/octet-stream;
+        expires 1y;
+        access_log off;
+    }
+
     # A troupe's Print Characters page from Yorick, zipped with its portraits, for the
     # custodian's import (horatio.yorick_imports): larger than any other upload.
     location ~ ^/api/yorick-imports/[^/]+/page$ {

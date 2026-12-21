@@ -41,6 +41,24 @@ class Settings(BaseSettings):
     # The built frontend (frontend/dist). When set, the API serves it too.
     frontend_dist: str | None = None
 
+    # World maps (horatio.map_tiles and horatio.address_lookups, #1520): real-world maps
+    # of a troupe's city, and placing a Haven from its address. The server alone
+    # reaches outside for them: it takes a city's tiles from Protomaps once, and asks
+    # OpenStreetMap's Nominatim for addresses; no one's browser ever does. Off, world
+    # maps aren't offered and nothing is asked of either. They also need somewhere to
+    # keep the tiles, and the map files (fonts, icons and the `pmtiles` program),
+    # which the image has at /app/map-files and deploy/map-files.sh fetches for
+    # development.
+    world_maps: bool = False
+    map_tiles_dir: str | None = None
+    map_files_dir: str | None = None
+    # The PMTiles archive cities' tiles are taken from: an https address or a file on
+    # the server. Unset, the newest of Protomaps' daily builds of the whole world.
+    map_tiles_source: str | None = None
+    # The Nominatim service addresses are asked of. Only change it for one of your own:
+    # OpenStreetMap's allows a request a second at most, which Horatio keeps to.
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+
     # Where people reach the app, for links in messages sent outside it.
     public_url: str = "http://localhost:5173"
     # Where database backups are kept (horatio.backups): the nightly ones and those
