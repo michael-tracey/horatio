@@ -52,6 +52,7 @@ const picture: MapOut = {
   tile_area: null,
   claims_shown: true,
   can_edit: false,
+  placeable: [],
   areas: [
     {
       id: "d1",

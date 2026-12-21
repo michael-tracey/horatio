@@ -14,6 +14,7 @@ import { ImageMap } from "./ImageMap";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, opening, shown, switched, type Chosen, type LayerKey } from "./mapLayers";
 import { PlaceCard } from "./mapParts";
+import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map.
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -99,6 +100,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [sheet, setSheet] = useState(false);
   const side = useSideBySide();
+  // Players' own pins, and staff's any (#1523): placed with a tap, dragged, locked.
+  const pins = usePinPlacing(map);
   const worldMaps = useQuery({
     queryKey: ["world-maps"],
     queryFn: () => unwrap(api.GET("/api/world-maps")),
@@ -136,7 +139,16 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     body = (
       <div className="relative h-[60dvh] min-h-72 overflow-hidden rounded-lg border border-ash lg:h-[70vh]">
         {map.kind === "image" && map.image ? (
-          <ImageMap name={map.name} image={map.image} areas={drawn.areas} pins={drawn.pins} chosen={chosen} onChoose={setChosen} />
+          <ImageMap
+            name={map.name}
+            image={map.image}
+            areas={drawn.areas}
+            pins={drawn.pins}
+            chosen={chosen}
+            onChoose={setChosen}
+            onPoint={pins.onPoint}
+            onDrag={pins.onDrag}
+          />
         ) : (
           map.tile_area?.style && (
             <Suspense fallback={<Loading />}>
@@ -148,13 +160,26 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 pins={drawn.pins}
                 chosen={chosen}
                 onChoose={setChosen}
+                onPoint={pins.onPoint}
+                onDrag={pins.onDrag}
               />
             </Suspense>
           )
         )}
         {place && (
           <div aria-live="polite" className="absolute top-2 right-16 left-2 sm:right-auto sm:w-80">
-            <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
+            <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
+              {place.what === "pin" && (
+                <PinActions
+                  map={map}
+                  pin={place.pin}
+                  onMove={(p) => {
+                    setChosen(null);
+                    pins.start(p);
+                  }}
+                />
+              )}
+            </PlaceCard>
           </div>
         )}
       </div>
@@ -180,6 +205,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           </Button>
         )}
       </div>
+      {view === "map" && canvas === "ready" && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
+      <ErrorText error={pins.error} />
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
         <div className="min-w-0">{body}</div>
         {side && (

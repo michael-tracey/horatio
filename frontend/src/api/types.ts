@@ -581,3 +581,6 @@ export type ClaimantOut = Schemas["ClaimantOut"];
 export type MapTileAreaOut = Schemas["AreaOut"];
 export type WorldMapsOut = Schemas["WorldMapsOut"];
 export type MapImageOut = Schemas["MapImageOut"];
+export type PlaceableOut = Schemas["PlaceableOut"];
+export type PlacementOut = Schemas["PlacementOut"];
+export type PlacementMapOut = Schemas["PlacementMapOut"];

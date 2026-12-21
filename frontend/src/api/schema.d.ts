@@ -8594,6 +8594,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations/{location_id}/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Placement
+         * @description Where the location is on the troupe's maps, as its form shows it: for staff, and
+         *     for the player whose Haven or location it is.
+         */
+        get: operations["read_placement_api_locations__location_id__placement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/placement/from-address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place From Address
+         * @description Place from the new address: its pins on real-world maps that were moved by hand
+         *     before its address changed go where the new address is, and follow it again. Only
+         *     those the viewer may move; a locked one stays, for a player.
+         */
+        post: operations["place_from_address_api_locations__location_id__placement_from_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/locations/{location_id}/quest-plan": {
         parameters: {
             query?: never;
@@ -8798,7 +8841,9 @@ export interface paths {
         put?: never;
         /**
          * Add Pin
-         * @description Place a location's pin, a Haven's among them, or a plain labelled one.
+         * @description Place a location's pin, a Haven's among them, or a plain labelled one. A player
+         *     places their own by hand (#1523): their character's Haven, and on a real-world map
+         *     a location their character controls, giving only where it goes.
          */
         post: operations["add_pin_api_maps__map_id__pins_post"];
         delete?: never;
@@ -8823,8 +8868,8 @@ export interface paths {
         head?: never;
         /**
          * Change Pin
-         * @description Move a pin, or change what it is. Only staff, for now: players moving their own
-         *     pins come with #1523, through horatio.maps.may_move.
+         * @description Move a pin, or change what it is. A player moves their own (horatio.maps.may_move,
+         *     #1523), giving only where it goes, unless staff locked it; anything else is staff's.
          */
         patch: operations["change_pin_api_maps__map_id__pins__pin_id__patch"];
         trace?: never;
@@ -35540,6 +35585,8 @@ export interface components {
             name: string;
             /** Pins */
             pins: components["schemas"]["MapPinOut"][];
+            /** Placeable */
+            placeable: components["schemas"]["PlaceableOut"][];
             /** Position */
             position: number;
             tile_area: components["schemas"]["AreaOut"] | null;
@@ -38472,6 +38519,24 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * PlaceableOut
+         * @description A location the viewer may put on the map by hand, not on it yet (#1523).
+         */
+        PlaceableOut: {
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "elysiums" | "havens" | "locations" | "labels";
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /** Name */
+            name: string;
+        };
         /** PlacedDots */
         PlacedDots: {
             /**
@@ -38483,6 +38548,46 @@ export interface components {
             name: string;
             /** Rating */
             rating: number;
+        };
+        /** PlacementMapOut */
+        PlacementMapOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "world";
+            /** Name */
+            name: string;
+        };
+        /** PlacementOut */
+        PlacementOut: {
+            by_hand: components["schemas"]["PlacementMapOut"] | null;
+            /**
+             * Location Id
+             * Format: uuid
+             */
+            location_id: string;
+            /**
+             * Lookup
+             * @enum {string}
+             */
+            lookup: "" | "waiting" | "found" | "not_found" | "outside" | "failed" | "busy";
+            /** Message */
+            message: string;
+            /** Moved */
+            moved: components["schemas"]["PlacementMapOut"][];
+            /**
+             * Troupe Id
+             * Format: uuid
+             */
+            troupe_id: string;
+            /** Unplaced */
+            unplaced: components["schemas"]["PlacementMapOut"][];
         };
         /** PlanIn */
         PlanIn: {
@@ -66114,6 +66219,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_placement_api_locations__location_id__placement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_from_address_api_locations__location_id__placement_from_address_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOut"];
                 };
             };
             /** @description Validation Error */

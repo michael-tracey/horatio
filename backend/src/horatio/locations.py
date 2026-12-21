@@ -44,7 +44,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, links
+from horatio import audit, links, map_placement
 from horatio.influence_log import in_troupe
 from horatio.models import AuditEvent, Character, Location, Troupe, TroupeLocationQuality, User
 from horatio.rules import locations as catalogue
@@ -686,6 +686,9 @@ def save(
     ):
         checked_haven(db, rules, people["haven"], draft)
 
+    followed = before is not None and map_placement.followed(
+        db, before.haven_of_id, before.controller_id, before.joint_id
+    )
     counted_before = counted_for(db, location) if location is not None else set[uuid.UUID]()
     # The limit is counted with the change made; refusing it undoes the change.
     savepoint = db.begin_nested()
@@ -720,6 +723,8 @@ def save(
         audit.record(
             db, actor, "location.over_limit", troupe_id=troupe.id, why=warning, **describe(location)
         )
+    # A Haven's or a player's location's pins, placed from its address (#1523).
+    map_placement.saved(db, location, before.address if before else None, followed)
     return location, warnings
 
 

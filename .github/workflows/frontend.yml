@@ -88,7 +88,8 @@ jobs:
       # Nor two-step sign-in for the custodian: tests make custodians partway through,
       # already signed in (e2e-local.sh does the same). Nor bell notices of new blog
       # articles, which would reach every account and change the bell's count in other
-      # tests (e2e-local.sh does the same).
+      # tests (e2e-local.sh does the same). Addresses are placed on world maps from a
+      # made-up gazetteer in the API, so nothing asks Nominatim (#1523).
       - name: Start Horatio
         working-directory: backend
         run: |
@@ -96,7 +97,7 @@ jobs:
           HORATIO_FRONTEND_DIST=$GITHUB_WORKSPACE/frontend/dist HORATIO_UPLOAD_DIR=$RUNNER_TEMP/uploads HORATIO_AUTH_LIMITS=false \
             HORATIO_CONVERSATIONS_DIR=$RUNNER_TEMP/conversations \
             HORATIO_TWO_STEP_FOR_CUSTODIANS=false HORATIO_TOTP_KEY=ZTJlIG9ubHk6IG5vdCBhIHJlYWwga2V5ICEhISEhISE= \
-            HORATIO_WEBAUTHN_ORIGIN=http://localhost:8766 HORATIO_BLOG_BELL=false \
+            HORATIO_WEBAUTHN_ORIGIN=http://localhost:8766 HORATIO_BLOG_BELL=false HORATIO_FAKE_ADDRESSES=true \
             uv run uvicorn horatio.app:app --port 8766 --timeout-keep-alive 300 > "$RUNNER_TEMP/horatio.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/horatio.pid"
           for i in $(seq 1 30); do curl -sf localhost:8766/api/health && break; sleep 1; done

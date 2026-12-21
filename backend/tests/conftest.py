@@ -75,6 +75,7 @@ def no_outside_services(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nor Protomaps or Nominatim (#1520): world maps stay off, and a test that turns
     # them on stubs both, as these stand-ins fail any test that reaches for them.
     monkeypatch.setattr(settings, "world_maps", False)
+    monkeypatch.setattr(settings, "fake_addresses", False)
     for name in ("map_tiles_dir", "map_files_dir", "map_tiles_source"):
         monkeypatch.setattr(settings, name, None)
     monkeypatch.setattr(address_lookups, "transport", httpx.MockTransport(no_outside_service))
