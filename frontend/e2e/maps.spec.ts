@@ -572,6 +572,114 @@ test("maps: a player's Map tab comes once the troupe has a map, beside The setti
   for (const shown of ["Sabbat Ground", "Rook's Cellar", "The Warehouse", "Stash"]) await expect(all.getByRole("button", { name: new RegExp(`^${shown},`) })).toBeVisible();
 });
 
+test("maps: staff let a Prince's player and a Baron's each edit their own domain, never another's, and take the tools away again (#1542)", async ({ browser }) => {
+  const custodian = await person(browser, "domedit-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "domedit-lead");
+  const prince = await person(browser, "domedit-prince");
+  const baron = await person(browser, "domedit-baron");
+  const neighbour = await person(browser, "domedit-neigh");
+  const made = await custodian.page.request.post("/api/troupes", { headers: HEADERS, data: { name: `Domain Editors ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  const l = lead.page;
+  await havenVampire(prince.page, l, troupeId, "Lucretia Vell");
+  await havenVampire(baron.page, l, troupeId, "Jacques Morrow");
+  const hester = await havenVampire(neighbour.page, l, troupeId, "Hester Pike");
+
+  // The Camarilla's domain to the south, under its Prince; a secret barony to the north; Hester's Haven.
+  const { id: mapId } = await send(l, "POST", `/api/troupes/${troupeId}/maps`, { name: "The contested city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${mapId}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  await send(l, "POST", `/api/maps/${mapId}/areas`, { kind: "claim", name: "Camarilla Domain", claimant: "sect", claimant_name: "Camarilla", points: [[0.1, 0.45], [0.9, 0.45], [0.9, 0.9], [0.1, 0.9]] });
+  await send(l, "POST", `/api/maps/${mapId}/areas`, { kind: "claim", name: "Northern Barony", claimant: "named", claimant_name: "Baron Morrow", public: false, points: [[0.1, 0.05], [0.9, 0.05], [0.9, 0.4], [0.1, 0.4]] });
+  const cellar = await send(l, "POST", `/api/troupes/${troupeId}/locations`, { name: "Hester's Cellar", kind: "haven", rating: 2, haven_of_id: hester });
+  await send(l, "POST", `/api/maps/${mapId}/pins`, { x: 0.82, y: 0.85, location_id: cellar.id });
+
+  const tap = async (page: Page, target: Locator) => (isPhone(page) ? target.tap() : target.click());
+  for (const page of [l, prince.page, baron.page]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+
+  // The lead makes Lucretia an editor of the Camarilla's domain, its feeding grounds alone.
+  await l.goto(`/troupes/${troupeId}/map`);
+  const staffMap = l.getByRole("group", { name: "Map: The contested city" });
+  await tap(l, l.getByRole("button", { name: "Edit the map" }));
+  await tap(l, staffMap.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" }));
+  const panel = l.getByRole("region", { name: "Camarilla Domain" });
+  const add = panel.getByRole("form", { name: "Add a domain editor" });
+  await add.getByRole("combobox", { name: "Add a character" }).fill("Lucretia");
+  await tap(l, add.getByRole("option", { name: /Lucretia Vell/ }));
+  await tap(l, add.getByRole("button", { name: "Add the editor" }));
+  await expect(l.getByText("Lucretia Vell can edit Camarilla Domain's feeding grounds now.")).toBeVisible();
+  const editors = panel.getByRole("list", { name: "Editors" });
+  await expect(editors.getByRole("combobox", { name: "What Lucretia Vell edits" })).toHaveValue("feeding");
+  await l.screenshot(shots("domain-editors"));
+
+  // Her player gets "Edit my domain", which leaves the border to staff, and never sees Hester's Haven.
+  const p = prince.page;
+  await p.goto(`/troupes/${troupeId}/map`);
+  const theirs = p.getByRole("group", { name: "Map: The contested city" });
+  await expect(theirs.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(theirs.getByRole("button", { name: /^Hester's Cellar,/ })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: /^Northern Barony,/ })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Edit the map" })).toHaveCount(0);
+  await tap(p, p.getByRole("button", { name: "Edit my domain" }));
+  const tools = p.getByRole("toolbar", { name: "Map tools" });
+  await expect(tools.getByRole("button", { name: "Add a pin" })).toHaveCount(0);
+  await tap(p, theirs.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" }));
+  await expect(p.getByText("This is your domain. Its border is staff's to move.")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Point 1 of Camarilla Domain" })).toHaveCount(0);
+
+  // Raised to borders, she adds a point to the border.
+  await editors.getByRole("combobox", { name: "What Lucretia Vell edits" }).selectOption("borders");
+  await expect(l.getByText("Lucretia Vell can edit Camarilla Domain's borders and feeding grounds now.")).toBeVisible();
+  await p.reload();
+  await tap(p, p.getByRole("button", { name: "Edit my domain" }));
+  await tap(p, theirs.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" }));
+  await tap(p, theirs.getByRole("button", { name: "Point 2 of Camarilla Domain" }));
+  await expect(p.getByText(/Point 2 of 4 is chosen/)).toBeVisible();
+  await tap(p, p.getByRole("button", { name: "Add a point after it" }));
+  await expect(p.getByText("Added a point to Camarilla Domain. Drag it where it goes.")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Point 5 of Camarilla Domain" })).toBeVisible();
+  await p.screenshot(shots("domain-editor-border"));
+
+  // The Baron's player edits the barony, shown to him though it's secret, and not the Prince's domain.
+  await tap(l, staffMap.getByRole("button", { name: "Northern Barony, Domain claimed by Baron Morrow, secret" }));
+  const barony = l.getByRole("region", { name: "Northern Barony" }).getByRole("form", { name: "Add a domain editor" });
+  await barony.getByRole("combobox", { name: "Add a character" }).fill("Jacques");
+  await tap(l, barony.getByRole("option", { name: /Jacques Morrow/ }));
+  await barony.getByLabel("May edit").selectOption("borders");
+  await tap(l, barony.getByRole("button", { name: "Add the editor" }));
+  await expect(l.getByText("Jacques Morrow can edit Northern Barony's borders and feeding grounds now.")).toBeVisible();
+  const b = baron.page;
+  await b.goto(`/troupes/${troupeId}/map`);
+  const his = b.getByRole("group", { name: "Map: The contested city" });
+  await tap(b, b.getByRole("button", { name: "Edit my domain" }));
+  await tap(b, his.getByRole("button", { name: "Northern Barony, Domain claimed by Baron Morrow, secret" }));
+  await expect(his.getByRole("button", { name: "Point 1 of Northern Barony" })).toBeVisible();
+  await tap(b, his.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" }));
+  await expect(b.getByText("Only staff change this.")).toBeVisible();
+  await expect(his.getByRole("button", { name: "Point 1 of Camarilla Domain" })).toHaveCount(0);
+  const refused = await b.request.patch(`/api/maps/${mapId}/areas/${(await send(l, "GET", `/api/maps/${mapId}`)).areas.find((a: { name: string }) => a.name === "Camarilla Domain").id}`, {
+    headers: HEADERS,
+    data: { points: [[0, 0], [1, 0], [1, 1]] },
+  });
+  expect(refused.status()).toBe(403);
+
+  // Staff take Lucretia's tools away: what she drew stays, and her button goes.
+  await tap(l, staffMap.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" }));
+  await tap(l, l.getByRole("region", { name: "Camarilla Domain" }).getByRole("button", { name: "Remove Lucretia Vell" }));
+  await expect(l.getByText("Lucretia Vell no longer edits Camarilla Domain.")).toBeVisible();
+  await p.reload();
+  await expect(theirs.getByRole("button", { name: "Camarilla Domain, Domain claimed by Camarilla" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Edit my domain" })).toHaveCount(0);
+  const kept = (await send(l, "GET", `/api/maps/${mapId}`)).areas.find((a: { name: string }) => a.name === "Camarilla Domain");
+  expect(kept.points).toHaveLength(5);
+});
+
 type Pin = { name: string; x: number; y: number; auto: boolean; placed_from: string; locked: boolean };
 const pinOf = async (page: Page, mapId: string, name: string): Promise<Pin | undefined> =>
   ((await send(page, "GET", `/api/maps/${mapId}`)) as { pins: Pin[] }).pins.find((p) => p.name === name);

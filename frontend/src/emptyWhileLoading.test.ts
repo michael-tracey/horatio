@@ -26,6 +26,7 @@ const CHECKED: Record<string, number> = {
   "pages/conversations/TalkPrivately.tsx": 2, // the pickers' `loading`
   "pages/custodian/AuditTab.tsx": 1, // isPending first
   "pages/letters/WriteLetter.tsx": 1, // the picker's `loading`
+  "pages/maps/DomainEditors.tsx": 1, // the editor picker's `loading`
   "pages/maps/MapPage.tsx": 1, // isPending first: the map to open, once the troupe's maps are in
   "pages/maps/MapTools.tsx": 2, // the claimant picker's `loading`; "no territories" only once answered
   "pages/blog/WritePage.tsx": 1, // the tags' chips, none shown until they're in
