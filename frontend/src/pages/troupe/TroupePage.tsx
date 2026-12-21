@@ -89,6 +89,16 @@ export function TroupePage() {
     enabled: running && !troupe.data?.archived,
   });
 
+  // Whether the troupe has a map yet (#1524): those who don't keep its maps get a Map tab once it
+  // has one. The map page reads the same list. Not for the custodian reading a troupe they aren't
+  // in with custodian access off, to whom its maps aren't open: asking would offer to switch it on.
+  const member = !!troupe.data && (!!troupe.data.my_role || troupe.data.my_characters.length > 0);
+  const maps = useQuery({
+    queryKey: ["maps", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", { params: { path: { troupe_id: troupeId } } })),
+    enabled: !!troupe.data && !running && (!troupe.data.archived || custodianOn) && (!custodian || member),
+  });
+
   // Setup's sections, nested under it in the sidebar with how many of their settings differ (#1515).
   const readsSetup = !!troupe.data && (running || (custodian && !troupe.data.archived));
   const setup = useSetup(troupeId, readsSetup);
@@ -100,6 +110,7 @@ export function TroupePage() {
           ...counts,
           newsUnread: glance.data?.news_unread,
           announcementsUnread: glance.data?.announcements_unread,
+          maps: maps.data?.length,
           setup: readsSetup ? setupLinks({ troupe: troupe.data, setup: setup.data }, abilities(troupe.data.my_role, custodianOn)) : undefined,
         },
         custodian,
@@ -289,13 +300,20 @@ export function TroupePage() {
             element={
               <>
                 {settingsLink("locationOptions")}
-                {/* Who holds which feeding territory changes in play, as the Authority proclaims it (#1515). */}
-                {t.feeding !== "off" && t.feeding_territories && (
-                  <div className="mb-6">
-                    <FeedingTerritories troupeId={t.id} canManage={!t.archived && (can.storyteller || t.my_role === "assistant_storyteller")} />
-                  </div>
-                )}
                 <LocationsTab troupeId={t.id} questsOn={t.quests_enabled} />
+              </>
+            }
+          />
+        )}
+        {/* Who holds which feeding territory changes in play, as the Authority proclaims it (#1515):
+            a page of its own under City (#1524), while the troupe plays territories. */}
+        {can.running && t.feeding !== "off" && t.feeding_territories && (
+          <Route
+            path="feeding-territories"
+            element={
+              <>
+                {settingsLink("feeding")}
+                <FeedingTerritories troupeId={t.id} canManage={!t.archived && (can.storyteller || t.my_role === "assistant_storyteller")} />
               </>
             }
           />

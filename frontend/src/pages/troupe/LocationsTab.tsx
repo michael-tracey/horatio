@@ -8,7 +8,6 @@ import { DataTable, type Column } from "../../components/DataTable";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState, FilterBar } from "../../components/EmptyState";
 import { InfoButton } from "../../components/InfoButton";
-import { LinkButton } from "../../components/LinkButton";
 import { LogList } from "../../components/LogList";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
@@ -74,15 +73,9 @@ function List({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: 
           </InfoButton>
         }
         actions={
-          <div className="flex flex-wrap gap-2">
-            {/* The map (#1521), until the City heading has it (#1524). */}
-            <LinkButton variant="secondary" to={`/troupes/${troupeId}/map`}>
-              Map
-            </LinkButton>
-            <Button variant="secondary" onClick={() => navigate(`/troupes/${troupeId}/locations/new`)}>
-              Add a location
-            </Button>
-          </div>
+          <Button variant="secondary" onClick={() => navigate(`/troupes/${troupeId}/locations/new`)}>
+            Add a location
+          </Button>
         }
       >
         {locations.length === 0 ? (

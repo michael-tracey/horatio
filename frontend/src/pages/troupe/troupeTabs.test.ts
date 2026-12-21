@@ -21,6 +21,8 @@ const troupe: TroupeTabsTroupe = {
   boons: true,
   quests_enabled: true,
   at_game_requests: true,
+  feeding: "book",
+  feeding_territories: true,
 };
 
 const roles = ["lead_storyteller", "storyteller", "assistant_storyteller", "narrator", null] as const;
@@ -50,14 +52,16 @@ const storytellerLayout = {
   NPCs: ["All NPCs"],
   "Game night": ["At game", "Scenes ↗", "Requests", "Conversations", "Letters", "Award XP"],
   Court: ["Titles", "Court over time", "Boons", "Bonds", "Web of obligation"],
-  "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Locations", "Quests"],
+  // The city (#1524): its map, and Locations moved here from Between games.
+  City: ["Map", "Locations", "Feeding territories"],
+  "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Quests"],
   // Every option in one place (#1515), a link of its own, as the sidebar has it (#1517).
   Setup: ["Setup"],
 };
 
 describe("troupeTabGroups (#779, #1048)", () => {
-  it("groups a lead storyteller's tabs by what staff are doing: 33 tabs in seven groups, the NPCs apart from the characters (#1516, #1515)", () => {
-    expect(Object.values(storytellerLayout).flat()).toHaveLength(33);
+  it("groups a lead storyteller's tabs by what staff are doing: 35 tabs in eight groups, the NPCs apart from the characters (#1516, #1515), the city after the court (#1524)", () => {
+    expect(Object.values(storytellerLayout).flat()).toHaveLength(35);
     expect(layout(abilities("lead_storyteller", false))).toEqual(storytellerLayout);
   });
 
@@ -161,11 +165,13 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/troupes/t1/boons",
       "/troupes/t1/bonds",
       "/troupes/t1/web-of-obligation",
+      "/troupes/t1/map",
+      "/troupes/t1/locations",
+      "/troupes/t1/feeding-territories",
       "/troupes/t1/downtimes",
       "/troupes/t1/my-work",
       "/troupes/t1/fill-tables",
       "/troupes/t1/influence-log",
-      "/troupes/t1/locations",
       "/troupes/t1/quests",
       "/troupes/t1/setup",
     ]);
@@ -177,13 +183,13 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(overview("narrator").also).toBeUndefined();
   });
 
-  it("keeps each tab in one group whoever is looking, but House rules", () => {
+  it("keeps each tab in one group whoever is looking, but House rules and Map", () => {
     const groupOf = (role: Parameters<typeof abilities>[0]) =>
-      new Map(troupeTabGroups(troupe, abilities(role, false)).flatMap((g) => g.tabs.map((tab) => [tab.to, g.label] as const)));
+      new Map(troupeTabGroups(troupe, abilities(role, false), { maps: 1 }).flatMap((g) => g.tabs.map((tab) => [tab.to, g.label] as const)));
     const lead = groupOf("lead_storyteller");
     for (const role of ["storyteller", "assistant_storyteller", "narrator", null] as const) {
       for (const [to, group] of groupOf(role)) {
-        if (to === "/troupes/t1/house-rules") continue;
+        if (to === "/troupes/t1/house-rules" || to === "/troupes/t1/map") continue;
         expect(group, `${to} for ${role}`).toBe(lead.get(to));
       }
     }
@@ -196,6 +202,26 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(houseRulesIn("assistant_storyteller")).toBeUndefined();
     expect(houseRulesIn("narrator")).toBe("Troupe");
     expect(houseRulesIn(null)).toBe("Troupe");
+  });
+
+  it("gives running staff Map under City, and everyone else Map once the troupe has one: staff and the custodian under City, a player beside The setting (#1524)", () => {
+    const mapIn = (role: Parameters<typeof abilities>[0], maps?: number, custodian = false) =>
+      troupeTabGroups(troupe, abilities(role, false), { maps }, custodian)
+        .filter((g) => g.tabs.some((tab) => tab.to === "/troupes/t1/map"))
+        .map((g) => `${g.label} › ${g.tabs.map((tab) => tab.label).join(", ")}`);
+    expect(mapIn("storyteller")).toEqual(["City › Map, Locations, Feeding territories"]);
+    expect(mapIn("narrator")).toEqual([]);
+    expect(mapIn("narrator", 1)).toEqual(["City › Map"]);
+    expect(mapIn(null)).toEqual([]);
+    expect(mapIn(null, 0)).toEqual([]);
+    expect(mapIn(null, 2)).toEqual(["Troupe › Overview, The setting, Map, Who's Who, News, Announcements, Nominations, Chronicle, House rules"]);
+    expect(mapIn(null, 1, true)).toEqual(["City › Map"]);
+  });
+
+  it("gives Feeding territories a page under City while the troupe plays feeding with territories (#1515, #1524)", () => {
+    const city = (t: TroupeTabsTroupe) => layout(abilities("storyteller", false), t).City;
+    expect(city({ ...troupe, feeding_territories: false })).toEqual(["Map", "Locations"]);
+    expect(city({ ...troupe, feeding: "off" })).toEqual(["Map", "Locations"]);
   });
 
   it("keeps a narrator's My work open inside a cycle, where their work opens (#789)", () => {
@@ -239,7 +265,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
 
   it("gives every tab an icon and a line on what it is, for the sidebar's tooltips and the search (#1517)", () => {
     for (const role of roles) {
-      for (const tab of troupeTabGroups(troupe, abilities(role, false), {}, true).flatMap((g) => g.tabs)) {
+      for (const tab of troupeTabGroups(troupe, abilities(role, false), { maps: 1 }, true).flatMap((g) => g.tabs)) {
         expect(tab.icon, tab.label).toBeTruthy();
         expect(tab.about.length, tab.label).toBeGreaterThan(10);
       }

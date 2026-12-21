@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { abilities } from "./roles";
 import { findPages } from "./troupeFind";
-import type { TabGroup } from "./troupeTabs";
+import { troupeTabGroups, type TabGroup, type TroupeTabsTroupe } from "./troupeTabs";
 
 const groups: TabGroup[] = [
   { label: "Troupe", tabs: [{ to: "/troupes/1", label: "Overview", icon: "home", about: "The troupe’s front page.", end: true }] },
@@ -45,5 +46,14 @@ describe("findPages: the troupe's own search, its pages (#1517)", () => {
     expect(found("boon ledger")).toEqual(["Court › Boons"]);
     expect(found("boon pigeon")).toEqual([]);
     expect(found("  ")).toEqual([]);
+  });
+
+  it("finds the City's pages, Map, Locations and Feeding territories, by their names and by their heading (#1524)", () => {
+    const troupe = { id: "1", archived: false, my_npcs: 0, feeding: "book", feeding_territories: true } as TroupeTabsTroupe;
+    const city = (q: string) => findPages(troupeTabGroups(troupe, abilities("storyteller", false)), q).map((f) => `${f.group} › ${f.tab.label}`);
+    expect(city("map")[0]).toBe("City › Map");
+    expect(city("locations")[0]).toBe("City › Locations");
+    expect(city("feeding")).toEqual(["City › Feeding territories"]);
+    expect(city("city")).toEqual(["City › Map", "City › Locations", "City › Feeding territories"]);
   });
 });

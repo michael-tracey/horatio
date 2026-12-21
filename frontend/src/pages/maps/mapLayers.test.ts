@@ -136,7 +136,7 @@ describe("what a place is", () => {
     expect(recordLink({ what: "pin", pin: docks }, "tr", true)).toEqual({ to: "/troupes/tr/locations/l1", label: "Open the location" });
     expect(recordLink({ what: "pin", pin: docks }, "tr", false)).toBeNull();
     expect(recordLink({ what: "area", area: claim }, "tr", true)).toEqual({ to: "/characters/ch1", label: "Open Kit" });
-    expect(recordLink({ what: "area", area: territory }, "tr", true)?.to).toBe("/troupes/tr/settings/blood");
+    expect(recordLink({ what: "area", area: territory }, "tr", true)?.to).toBe("/troupes/tr/feeding-territories");
     expect(recordLink({ what: "area", area: district }, "tr", true)).toBeNull();
     expect(recordLink({ what: "pin", pin: pin({ layer: "labels", location_id: null }) }, "tr", true)).toBeNull();
   });

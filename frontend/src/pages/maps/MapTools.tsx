@@ -709,7 +709,7 @@ function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapO
   const open = (list.data ?? []).filter((t) => !drawn.has(t.id));
   if (list.error) return <ErrorText error={list.error} />;
   if (list.data && open.length === 0)
-    return <p className="text-mist">{list.data.length ? "Every feeding territory is drawn on this map already." : "The troupe has no feeding territories yet: they're added under Locations."}</p>;
+    return <p className="text-mist">{list.data.length ? "Every feeding territory is drawn on this map already." : "The troupe has no feeding territories yet: they're added under City › Feeding territories."}</p>;
   return (
     <Field label="Feeding territory">
       <Select required className={small} value={value} onChange={(e) => onChange(e.target.value)}>
