@@ -445,7 +445,9 @@ def check_answer(
                 raise unprocessable(f"{found.name} is no longer a feeding territory.")
         for patrol in answer.patrols:
             found = territories.territory_of(db, troupe, patrol.territory_id)
-            if patrol.actions and not territories.holds(found, character.id):
+            if patrol.actions and found.holder_kind == "rack":
+                raise unprocessable(f"Anyone may feed in {found.name}, the Rack: none patrol it.")
+            if patrol.actions and not territories.holds(db, found, character.id):
                 raise unprocessable(f"Only {found.name}'s holders patrol it.")
 
 
@@ -489,7 +491,7 @@ def territory_fed(
         return None
     from horatio.territories import holds
 
-    return found, not (anywhere or holds(found, character_id))
+    return found, not (anywhere or holds(db, found, character_id))
 
 
 def tally(
@@ -629,7 +631,7 @@ def poached(
     else:
         fed = territory_fed(db, answer, participant.character_id)
         territory = fed[0] if fed else None
-    if territory is None or territories.holds(territory, participant.character_id):
+    if territory is None or territories.holds(db, territory, participant.character_id):
         return None
     if rules.feeds_anywhere(participant.feeding):
         return None

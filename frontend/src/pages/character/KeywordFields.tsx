@@ -5,6 +5,7 @@ import { RadioList } from "../../components/RadioList";
 import { Badge, Button, Field, Input, Select } from "../../components/ui";
 import { manualLink } from "../../manualLink";
 import { dropped, keywordOf, textOf, withKeyword, withText } from "./keywords";
+import { patrollable, territoryChoice } from "../../feedingTerritories";
 
 type Fields = Record<string, unknown> | undefined;
 
@@ -133,7 +134,7 @@ export function KeywordFields({
   const owed = !!textOf(fields, "owed_action_id");
   const set = (key: string, value: string) => onChange(withText(fields, key, value));
   const patrol = keyword.effect === "patrol";
-  const offered = patrol ? territories.filter((t) => t.mine || t.id === textOf(fields, "territory")) : territories;
+  const offered = patrol ? territories.filter((t) => patrollable(t) || t.id === textOf(fields, "territory")) : territories;
   const asks = (field: string) => keyword.fields.includes(field);
   const chosen = territories.find((t) => t.id === textOf(fields, "territory"));
   const poaching = !!chosen && !chosen.mine;
@@ -155,7 +156,7 @@ export function KeywordFields({
             <option value="">{patrol ? "Choose…" : "No territory"}</option>
             {offered.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} ({t.mine ? "yours" : t.holders.length ? `held by ${t.holders.join(", ")}` : t.held_by ? `held by ${t.held_by}` : "unassigned"})
+                {territoryChoice(t)}
               </option>
             ))}
           </Select>

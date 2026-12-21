@@ -750,6 +750,66 @@ def test_territories_with_book_feeding_poaching_and_patrols(troupe: Troupe) -> N
     assert "Patrolling Docks, you caught Bram poaching." in results_of(troupe.player, agnes)
 
 
+def test_clan_territories_personal_domains_and_the_rack_in_feeding(troupe: Troupe) -> None:
+    """Who holds a territory (#1543): a clan's vampires at home here, as they are now; a
+    character's personal domain; or the Rack, where anyone feeds and no one poaches."""
+    other = sign_up(troupe.client_for, "other")
+    agnes = vampire(troupe, troupe.player, "Agnes", "Toreador")
+    bram = vampire(troupe, other, "Bram", "Brujah")
+    set_feeding(troupe, feeding="book", territories=True)
+    url = f"/troupes/{troupe.id}/feeding-territories"
+    rose = territory(troupe, "Rose Quarter", "moderate", holder_kind="clan", holder_clan="Toreador")
+    alley = territory(troupe, "Bram's Alley", "small", bram, holder_kind="character")
+    rack = territory(troupe, "Union Square", "large", holder_kind="rack")
+    # A clan from the catalogue, and a personal domain is one character's.
+    for wrong in (
+        {"holder_kind": "clan", "holder_clan": "Pirates"},
+        {"holder_kind": "character", "holder_ids": [agnes, bram]},
+        {"holder_kind": "character", "holder_ids": []},
+    ):
+        refused = troupe.storyteller.client.post(url, json={"name": "X", "size": "small", **wrong})
+        assert refused.status_code == 422, refused.text
+
+    # A Toreador who comes home later holds the clan's territory as soon as she does.
+    dora = vampire(troupe, troupe.player, "Dora", "Toreador: Ishtarri")
+    listed = {t["name"]: t for t in troupe.player.client.get(url).json()}
+    assert set(listed["Rose Quarter"]["holder_ids"]) == {agnes, dora}
+    assert {
+        n: (t["holder_kind"], t["holder_words"], t["holders"], t["held_by"])
+        for n, t in listed.items()
+    } == {
+        "Rose Quarter": ("clan", "the Toreador", ["Agnes", "Dora"], ""),
+        "Bram's Alley": ("character", "Bram", ["Bram"], ""),
+        "Union Square": ("rack", "the Rack", [], ""),
+    }
+    assert listed["Bram's Alley"]["holder_ids"] == [bram]
+
+    # Agnes holds her clan's territory and feeds on the Rack, as anyone may; Bram's alley is
+    # his alone. No one patrols the Rack, as no one poaches there.
+    open_cycle(troupe, new_cycle(troupe))
+    form = feeding_form(troupe.player, agnes)
+    assert {t["name"]: t["mine"] for t in form["territories"]} == {
+        "Bram's Alley": False,
+        "Rose Quarter": True,
+        "Union Square": True,
+    }
+    on_rack = save_feeding(troupe.player, agnes, patrols=[{"territory_id": rack, "actions": 1}])
+    assert on_rack.status_code == 422
+    assert "the Rack" in on_rack.json()["detail"]
+    patrol = [{"territory_id": rose, "actions": 1}]
+    assert save_feeding(troupe.player, agnes, territory=rose, patrols=patrol).status_code == 200
+    assert save_feeding(other, bram, patrols=patrol).status_code == 422
+    assert save_feeding(other, bram, territory=alley).status_code == 200
+
+    # Taking the clan's territory from the Toreador gives it to the one named in words.
+    changed = troupe.storyteller.client.put(
+        f"{url}/{rose}",
+        json={"name": "Rose Quarter", "size": "moderate", "held_by": "the Prince"},
+    )
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["holder_kind"], changed.json()["holder_ids"]) == ("named", [])
+
+
 class InOrder(random.Random):
     """Deals Feeding Card numbers in order, lowest free first, where the Rack shuffles
     them."""
@@ -775,6 +835,8 @@ def test_the_rack_from_laying_it_out_to_the_results(troupe: Troupe) -> None:
     bram = vampire(troupe, other, "Bram", "Ventrue")
     set_feeding(troupe, feeding="book", resonance=True, territories=True, rack=True)
     territory(troupe, "Docks", "small", agnes)
+    # The Rack's own territory on the map (#1543) has no cards set aside: its are the Rack's.
+    territory(troupe, "Union Square", "large", holder_kind="rack")
     cycle = open_cycle(troupe, new_cycle(troupe))
 
     rack_url = f"/cycles/{cycle['id']}/rack"

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
-import { claimDates, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
+import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
 
 /*
  * What both kinds of map share (#1521): each layer's colour and mark, the zoom buttons,
@@ -13,7 +13,7 @@ import { claimDates, placeName, placeWhat, recordLink, type LayerKey, type Place
 type Token = "mist" | "gold" | "blood-bright" | "parchment" | "line";
 
 /** Each layer's colour: districts faint, claims gold, feeding red; the pins likewise. */
-export const LAYER_COLOUR: Record<LayerKey, Token> = {
+export const LAYER_COLOUR: Record<BaseLayer, Token> = {
   districts: "mist",
   claims: "gold",
   territories: "blood-bright",
@@ -23,7 +23,7 @@ export const LAYER_COLOUR: Record<LayerKey, Token> = {
   labels: "mist",
 };
 
-export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[layer]})`;
+export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[baseLayer(layer)]})`;
 
 /** A pin's mark, so the layers differ by shape as well as colour: a diamond for an
  * Elysium, a square for a Haven, a dot for a location, a ring for a labelled point. */
@@ -38,8 +38,10 @@ export function PinMark({ layer, x, y, r, chosen = false }: { layer: LayerKey; x
 }
 
 /** A layer's mark at the size of a line of text, for the switches and the List. */
-export function Swatch({ layer }: { layer: LayerKey }) {
-  const area = layer === "districts" || layer === "claims" || layer === "territories";
+export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | null }) {
+  const base = baseLayer(layer);
+  const area = base === "districts" || base === "claims" || base === "territories";
+  const fill = colour ?? colourVar(layer);
   return (
     <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="shrink-0">
       {area ? (
@@ -49,11 +51,11 @@ export function Swatch({ layer }: { layer: LayerKey }) {
           width="12"
           height="12"
           rx="2"
-          fill={colourVar(layer)}
-          fillOpacity={layer === "districts" ? 0.15 : 0.3}
-          stroke={colourVar(layer)}
+          fill={fill}
+          fillOpacity={base === "districts" ? 0.15 : 0.3}
+          stroke={fill}
           strokeWidth="1.5"
-          strokeDasharray={layer === "districts" ? "3 2" : undefined}
+          strokeDasharray={base === "districts" ? "3 2" : undefined}
         />
       ) : (
         <PinMark layer={layer} x={8} y={8} r={5} />

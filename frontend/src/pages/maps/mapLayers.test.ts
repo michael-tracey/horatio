@@ -15,6 +15,7 @@ import {
   recordLink,
   shown,
   switched,
+  territoryWhat,
   type LayerKey,
 } from "./mapLayers";
 
@@ -91,15 +92,15 @@ describe("a map's layers (#1521)", () => {
     expect([...switched(off, "districts", true)]).toEqual([]);
   });
 
-  it("draws districts under territories under claims, and Elysiums over the other pins", () => {
+  it("draws districts under claims under the territories in them, and Elysiums over the other pins", () => {
     const drawn = shown(map, none);
-    expect(drawn.areas.map((a) => a.id)).toEqual(["d1", "d2", "t1", "c1"]);
+    expect(drawn.areas.map((a) => a.id)).toEqual(["d1", "d2", "c1", "t1"]);
     expect(drawn.pins.map((p) => p.id)).toEqual(["l1", "h1", "e1"]);
   });
 
   it("leaves out the layers switched off", () => {
     const drawn = shown(map, new Set<LayerKey>(["districts", "havens"]));
-    expect(drawn.areas.map((a) => a.id)).toEqual(["t1", "c1"]);
+    expect(drawn.areas.map((a) => a.id)).toEqual(["c1", "t1"]);
     expect(drawn.pins.map((p) => p.id)).toEqual(["l1", "e1"]);
   });
 
@@ -114,6 +115,43 @@ describe("a map's layers (#1521)", () => {
     expect(find(map, new Set<LayerKey>(["havens"]), { what: "pin", id: "h1" })).toBeNull();
     expect(find(map, none, { what: "area", id: "gone" })).toBeNull();
     expect(find(map, none, null)).toBeNull();
+  });
+});
+
+describe("domains and their feeding territories (#1543)", () => {
+  const prince = area({ id: "c2", kind: "claim", name: "", claimant: { kind: "sect", character_id: null, name: "Camarilla", title: "" }, current: true });
+  const toreador = { kind: "clan" as const, clan: "Toreador", character_id: null, words: "the Toreador", colour: "#e72b99", held_by: "", holder_ids: [] };
+  const rose = area({ id: "t2", kind: "territory", name: "Rose Quarter", territory_id: "ft2", domain_id: "c2", holder: toreador });
+  const docks = area({ id: "t3", kind: "territory", name: "Docks", territory_id: "ft3", domain_id: "c1", holder: { ...toreador, kind: "character", clan: "", character_id: "k1", words: "Kit", colour: null } });
+  const two = { areas: [claim, prince, territory, rose, docks], pins: [] };
+
+  it("switches and lists each domain's territories apart, by the domain's name", () => {
+    expect(offered(two).map((l) => [l.key, l.label])).toEqual([
+      ["claims", "Domain claims"],
+      ["territories", "Feeding territories"],
+      ["territories:c1", "Feeding territories: Barony"],
+      ["territories:c2", "Feeding territories: Camarilla"],
+    ]);
+    expect(counted(two, "territories:c2")).toBe(1);
+    expect(shown(two, new Set<LayerKey>(["territories:c2"])).areas.map((a) => a.id)).toEqual(["c1", "c2", "t1", "t3"]);
+    expect(grouped(two, none).map((g) => [g.layer.label, g.places.length])).toEqual([
+      ["Domain claims", 2],
+      ["Feeding territories", 1],
+      ["Feeding territories: Barony", 1],
+      ["Feeding territories: Camarilla", 1],
+    ]);
+    // A domain not shown, such as one that ended, still has its territories' switch.
+    expect(offered({ areas: [rose], pins: [] }).map((l) => l.label)).toEqual(["Feeding territories: a past domain"]);
+  });
+
+  it("draws a clan's territory in its colour, and says who holds each", () => {
+    expect(areaFeatures([rose]).features[0]!.properties).toMatchObject({ label: "Rose Quarter\nToreador", style: "clan", colour: "#e72b99" });
+    expect(areaFeatures([docks]).features[0]!.properties).toMatchObject({ label: "Docks\nKit's domain", style: "personal", colour: "" });
+    expect(placeWhat({ what: "area", area: rose })).toBe("Feeding territory of the Toreador");
+    expect(placeWhat({ what: "area", area: { ...docks, territory_archived: true } })).toBe("Personal domain of Kit, taken off the list");
+    expect(territoryWhat({ ...toreador, kind: "rack", words: "the Rack" })).toBe("The Rack, the domain's best feeding ground");
+    expect(territoryWhat({ ...toreador, kind: "unassigned", words: "" })).toBe("Feeding territory, unassigned");
+    expect(territoryWhat(null)).toBe("Feeding territory");
   });
 });
 
@@ -168,7 +206,7 @@ describe("drawing", () => {
     expect(out.features).toHaveLength(1);
     const ring = (out.features[0]!.geometry as { coordinates: [number, number][][] }).coordinates[0]!;
     expect(ring[0]).toEqual(ring[ring.length - 1]);
-    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false });
+    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false, label: "Barony", style: "plain", colour: "" });
     expect(areaFeatures([{ ...claim, public: false }]).features[0]!.properties.secret).toBe(true);
     expect(pinFeatures([haven]).features[0]).toMatchObject({ properties: { id: "h1", layer: "havens" }, geometry: { type: "Point", coordinates: [0.3, 0.4] } });
   });

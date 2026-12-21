@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from horatio import map_placement, maps, pictures
+from horatio import clan_colours, map_placement, maps, pictures, territories
 from horatio.api.pictures import uploads
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import image_response, read_upload
@@ -36,6 +36,8 @@ router = APIRouter(tags=["maps"])
 MapKind = Literal["image", "world"]
 AreaKind = Literal["district", "claim", "territory"]
 Claimant = Literal["sect", "character", "named", "unclaimed"]
+HolderKind = Literal["unassigned", "clan", "character", "rack", "named"]
+Size = Literal["small", "moderate", "notable", "significant", "large"]
 # [x, y]: on a picture map, fractions of its width and height from the top left; on a
 # real-world map, longitude and latitude.
 Coordinates = tuple[float, float]
@@ -80,6 +82,26 @@ class ClaimantOut(BaseModel):
     title: str
 
 
+class TerritoryHolderOut(BaseModel):
+    """Who a feeding territory's shape is assigned to (#1543), as the territories' list
+    says it: a clan, a character as a personal domain, the Rack, someone named in
+    words, or no one yet."""
+
+    kind: HolderKind
+    # A clan's, without the bloodline.
+    clan: str
+    # A personal domain's character.
+    character_id: uuid.UUID | None
+    # Who holds it, in a few words: "the Toreador", "Kit", "the Rack"; "" for no one.
+    words: str
+    # The colour the troupe's maps show a clan's territory in (horatio.clan_colours).
+    colour: str | None
+    # One named in words: the words, and the characters chosen to feed there, as the
+    # territories' list gives them.
+    held_by: str = ""
+    holder_ids: list[uuid.UUID] = []
+
+
 class MapAreaOut(BaseModel):
     id: uuid.UUID
     kind: AreaKind
@@ -96,6 +118,10 @@ class MapAreaOut(BaseModel):
     territory_id: uuid.UUID | None
     # The territory has been taken off the list (staff see its shape still).
     territory_archived: bool
+    # A territory's: who holds it, and the domain claim whose border holds it (#1543),
+    # given only to a viewer who sees that claim.
+    holder: TerritoryHolderOut | None = None
+    domain_id: uuid.UUID | None = None
     # Staff's own notes; empty for everyone else.
     notes: str
 
@@ -181,6 +207,25 @@ class MapOrderIn(BaseModel):
     ids: list[uuid.UUID]
 
 
+class NewTerritoryIn(BaseModel):
+    """A feeding territory made with its shape on the map (#1543)."""
+
+    name: str = Field(min_length=1, max_length=120)
+    size: Size = "small"
+
+
+class TerritoryHolderIn(BaseModel):
+    """Who a territory is assigned to (#1543): a clan, by clan without the bloodline; a
+    character, as a personal domain; the Rack, one in a domain at most; someone named
+    in words, with the characters chosen to feed there; or no one."""
+
+    kind: HolderKind
+    clan: str = Field(default="", max_length=80)
+    character_id: uuid.UUID | None = None
+    held_by: str = Field(default="", max_length=200)
+    holder_ids: list[uuid.UUID] = []
+
+
 class MapAreaIn(BaseModel):
     kind: AreaKind
     points: list[Coordinates] = Field(max_length=maps.MOST_POINTS)
@@ -193,6 +238,11 @@ class MapAreaIn(BaseModel):
     starts_on: date | None = None
     ends_on: date | None = None
     territory_id: uuid.UUID | None = None
+    # A territory's: a new one, in place of `territory_id`; who it is assigned to; and
+    # the domain claim on this map whose border holds it, which its shape must lie in.
+    new_territory: NewTerritoryIn | None = None
+    holder: TerritoryHolderIn | None = None
+    domain_id: uuid.UUID | None = None
     notes: str = Field(default="", max_length=5000)
 
 
@@ -210,7 +260,34 @@ class MapAreaChange(BaseModel):
     # Set to end a claim: it stays, as the domain's history.
     ends_on: date | None = None
     territory_id: uuid.UUID | None = None
+    # A territory's: who it is assigned to; the domain it is in, null for none; and
+    # whether it is revoked, off the territories' list, or back on it.
+    holder: TerritoryHolderIn | None = None
+    domain_id: uuid.UUID | None = None
+    revoked: bool | None = None
     notes: str | None = Field(default=None, max_length=5000)
+
+
+class ClanColourOut(BaseModel):
+    clan: str
+    # The colour the troupe's maps show the clan's territories in, and Horatio's own.
+    colour: str
+    default: str
+    changed: bool
+
+
+class ClanColoursOut(BaseModel):
+    """The colours of the clans' territories on the troupe's maps (#1543)."""
+
+    clans: list[ClanColourOut]
+    # The viewer may change them.
+    can_edit: bool
+
+
+class ClanColourIn(BaseModel):
+    clan: str = Field(min_length=1, max_length=80)
+    # "#rrggbb"; null puts Horatio's back.
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 
 class MapPinIn(BaseModel):
@@ -268,9 +345,32 @@ def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
     )
 
 
+def holder_out(db: Session, troupe: Troupe, territory: FeedingTerritory) -> TerritoryHolderOut:
+    kind = territory.holder_kind
+    return TerritoryHolderOut(
+        kind=kind,  # type: ignore[arg-type]  # checked by the database
+        clan=territory.holder_clan,
+        character_id=uuid.UUID(territory.holder_ids[0])
+        if kind == "character" and territory.holder_ids
+        else None,
+        words=territories.holder_words(db, territory),
+        colour=clan_colours.colour_of(troupe, territory.holder_clan) if kind == "clan" else None,
+        held_by=territory.held_by if kind == "named" else "",
+        holder_ids=[uuid.UUID(i) for i in territory.holder_ids] if kind == "named" else [],
+    )
+
+
 def area_out(
-    db: Session, who: maps.Viewer, area: MapArea, territory: FeedingTerritory | None
+    db: Session,
+    who: maps.Viewer,
+    troupe: Troupe,
+    area: MapArea,
+    territory: FeedingTerritory | None,
+    claims: set[uuid.UUID] | None = None,
 ) -> MapAreaOut:
+    """The area as `who` sees it; a territory's domain only if it is among the `claims`
+    they see."""
+    domain = area.domain_id if area.domain_id in (claims or set()) else None
     return MapAreaOut(
         id=area.id,
         kind=area.kind,  # type: ignore[arg-type]
@@ -283,6 +383,8 @@ def area_out(
         current=area.kind == "claim" and maps.current(area, who.today),
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
+        holder=holder_out(db, troupe, territory) if territory is not None else None,
+        domain_id=domain,
         notes=area.notes if who.staff else "",
     )
 
@@ -319,13 +421,15 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         view = WorldView(lat=the_map.centre_lat, lon=the_map.centre_lon, zoom=the_map.zoom)
     bounds = the_map.bounds
     tiles = db.get(MapTileArea, the_map.tile_area_id) if the_map.tile_area_id else None
+    troupe = db.get_one(Troupe, the_map.troupe_id)
+    claims = {a.id for a, _ in shown.areas if a.kind == "claim"}
     return MapOut(
         **summary_out(the_map).model_dump(),
         view=view,
         bounds=(bounds[0], bounds[1], bounds[2], bounds[3]) if bounds else None,
         tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
-        areas=[area_out(db, who, a, t) for a, t in shown.areas],
+        areas=[area_out(db, who, troupe, a, t, claims) for a, t in shown.areas],
         pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
         placeable=[
             PlaceableOut(location_id=loc.id, name=loc.name, layer=maps.layer(who, loc))
@@ -504,7 +608,16 @@ def upload_image(
 # --- drawing on a map -------------------------------------------------------------------
 
 # What a change can clear with null; null for anything else leaves it as it is.
-AREA_NULLABLE = {"claimant", "claimant_id", "starts_on", "ends_on", "territory_id"}
+AREA_NULLABLE = {
+    "claimant",
+    "claimant_id",
+    "starts_on",
+    "ends_on",
+    "territory_id",
+    "domain_id",
+}
+# A territory's, which are its territory's and not the shape's.
+TERRITORY_FIELDS = {"new_territory", "holder", "revoked"}
 
 
 def changes(body: BaseModel, nullable: set[str]) -> dict[str, Any]:
@@ -530,12 +643,49 @@ def pin_of(db: Session, the_map: Map, pin_id: uuid.UUID) -> MapPin:
     return pin
 
 
+def holder_spec(
+    db: Session, territory: FeedingTerritory, holder: TerritoryHolderIn
+) -> territories.Spec:
+    """The territory's spec with its new holder; its name and size as they are."""
+    spec = territories.spec_of(territory)
+    spec.holder_kind, spec.holder_clan = holder.kind, holder.clan
+    if holder.kind == "character":
+        spec.holder_ids = [holder.character_id] if holder.character_id else []
+    elif holder.kind == "named":
+        spec.held_by, spec.holder_ids = holder.held_by, holder.holder_ids
+    return spec
+
+
+def assign(
+    db: Session, user: User, troupe: Troupe, territory_id: uuid.UUID, holder: TerritoryHolderIn
+) -> None:
+    """Assign the territory: who it is held by changes on every map, and in feeding."""
+    territory = territories.territory_of(db, troupe, territory_id)
+    territories.save(db, user, troupe, holder_spec(db, territory, holder), territory)
+
+
 @router.post("/maps/{map_id}/areas", status_code=status.HTTP_201_CREATED)
 def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUser) -> MapOut:
-    """Draw a district, a domain claim or a feeding territory's shape."""
+    """Draw a district, a domain claim or a feeding territory's shape: a territory on
+    the list, or a new one, in a domain or none, and assigned as staff choose (#1543)."""
     the_map, troupe, who = kept_map(db, user, map_id)
-    spec = maps.AreaSpec(**{**body.model_dump(), "points": [list(p) for p in body.points]})
-    maps.save_area(db, user, troupe, the_map, spec, None)
+    fields = body.model_dump(exclude=TERRITORY_FIELDS)
+    spec = maps.AreaSpec(**{**fields, "points": [list(p) for p in body.points]})
+    # All of it or none: a new territory goes with its shape.
+    with db.begin_nested():
+        if body.kind == "territory" and body.new_territory is not None:
+            if not territories.on(troupe):
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT, "This troupe doesn't play feeding territories."
+                )
+            new = body.new_territory
+            made = territories.save(
+                db, user, troupe, territories.Spec(new.name, new.size, "", "", []), None
+            )
+            spec.territory_id = made.id
+        maps.save_area(db, user, troupe, the_map, spec, None)
+        if body.kind == "territory" and body.holder is not None and spec.territory_id:
+            assign(db, user, troupe, spec.territory_id, body.holder)
     db.commit()
     return map_out(db, who, the_map)
 
@@ -544,13 +694,28 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
 def change_area(
     map_id: uuid.UUID, area_id: uuid.UUID, body: MapAreaChange, db: DbSession, user: CurrentUser
 ) -> MapOut:
-    """Change an area: its shape, or what it is. Ending a claim keeps it, as history."""
+    """Change an area: its shape, or what it is. Ending a claim keeps it, as history. A
+    territory's shape is assigned, moved to another domain, or revoked here too (#1543);
+    who holds a territory, and whether it is on the list, is the same on every map."""
     the_map, troupe, who = kept_map(db, user, map_id)
     area = area_of(db, the_map, area_id)
     spec = maps.spec_of(area)
     for key, value in changes(body, AREA_NULLABLE).items():
-        setattr(spec, key, [list(p) for p in value] if key == "points" else value)
-    maps.save_area(db, user, troupe, the_map, spec, area)
+        if key not in TERRITORY_FIELDS:
+            setattr(spec, key, [list(p) for p in value] if key == "points" else value)
+    territory_fields = body.model_fields_set & TERRITORY_FIELDS
+    if territory_fields and area.kind != "territory":
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only a territory has a holder.")
+    with db.begin_nested():
+        if body.revoked is False and area.territory_id is not None:
+            territory = territories.territory_of(db, troupe, area.territory_id)
+            territories.restore(db, user, troupe, territory)
+        maps.save_area(db, user, troupe, the_map, spec, area)
+        if body.holder is not None and area.territory_id is not None:
+            assign(db, user, troupe, area.territory_id, body.holder)
+        if body.revoked and area.territory_id is not None:
+            territory = territories.territory_of(db, troupe, area.territory_id)
+            territories.archive(db, user, troupe, territory)
     db.commit()
     return map_out(db, who, the_map)
 
@@ -615,3 +780,36 @@ def remove_pin(map_id: uuid.UUID, pin_id: uuid.UUID, db: DbSession, user: Curren
     maps.remove_pin(db, pin_of(db, the_map, pin_id))
     db.commit()
     return map_out(db, who, the_map)
+
+
+# --- clan colours -----------------------------------------------------------------------
+
+
+def colours_out(db: Session, user: User, troupe: Troupe) -> ClanColoursOut:
+    who = looking(db, user, troupe, "No such troupe.")
+    return ClanColoursOut(
+        clans=[
+            ClanColourOut(clan=c.clan, colour=c.colour, default=c.default, changed=c.changed)
+            for c in clan_colours.palette(db, troupe)
+        ],
+        can_edit=who.staff and troupe.archived_at is None,
+    )
+
+
+@router.get("/troupes/{troupe_id}/clan-colours")
+def read_clan_colours(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> ClanColoursOut:
+    """The colours the troupe's maps show the clans' territories in, for its members."""
+    return colours_out(db, user, troupe_of(db, troupe_id))
+
+
+@router.put("/troupes/{troupe_id}/clan-colours")
+def change_clan_colour(
+    troupe_id: uuid.UUID, body: ClanColourIn, db: DbSession, user: CurrentUser
+) -> ClanColoursOut:
+    """Show a clan's territories in a colour of the troupe's own, or in Horatio's again."""
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    clan_colours.change(db, user, troupe, body.clan, body.colour)
+    db.commit()
+    return colours_out(db, user, troupe)

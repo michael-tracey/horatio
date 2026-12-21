@@ -321,10 +321,18 @@ class TerritoryOut(BaseModel):
     size_name: str
     vessels: int
     area: str
-    # Who the proclamation reserves it for, in its words.
+    # Who the proclamation reserves it for, in its words, for one named in words.
     held_by: str
+    # The characters who may feed there: a clan's vampires at home, a personal domain's
+    # character, or those named; none on the Rack, where anyone may.
     holder_ids: list[uuid.UUID]
     holders: list[str]
+    # Who it is assigned to (#1543): a clan (`holder_clan`), a character as a personal
+    # domain, the Rack, someone named in words, or no one yet.
+    holder_kind: Literal["unassigned", "clan", "character", "rack", "named"] = "unassigned"
+    holder_clan: str = ""
+    # Who holds it, in a few words: "the Toreador", "Kit", "the Rack"; "" for no one.
+    holder_words: str = ""
     # The character asking holds it (on the downtime form).
     mine: bool = False
 
@@ -905,9 +913,12 @@ def territory_out(
         vessels=size.vessels,
         area=territory.area,
         held_by=territory.held_by,
-        holder_ids=[uuid.UUID(i) for i in territory.holder_ids],
+        holder_ids=territories.holder_ids(db, territory),
         holders=territories.holder_names(db, territory),
-        mine=asking is not None and territories.holds(territory, asking),
+        holder_kind=territory.holder_kind,  # type: ignore[arg-type]  # checked by the database
+        holder_clan=territory.holder_clan,
+        holder_words=territories.holder_words(db, territory),
+        mine=asking is not None and territories.holds(db, territory, asking),
     )
 
 

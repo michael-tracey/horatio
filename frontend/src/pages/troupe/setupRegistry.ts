@@ -273,6 +273,16 @@ const SETTING_DEFS = {
     section: "world",
     shown: running,
   },
+  clanColours: {
+    title: "Clan colours",
+    about:
+      "The colour each clan's feeding territories are shown in on the troupe's maps. Horatio's are picked to be told apart and to stand out on a dark map and a light picture; change any for the troupe, or put Horatio's back.",
+    section: "world",
+    columns: ["clan_colours"],
+    basis: "default",
+    value: ({ setup }) => (setup?.changed.includes("clan_colours") ? "The troupe's own" : "Horatio's"),
+    shown: running,
+  },
 
   // --- Joining & creation -----------------------------------------------------------------
   splats: {

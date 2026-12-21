@@ -502,6 +502,10 @@ class TerritoryIn(BaseModel):
     area: str = Field(default="", max_length=300)
     held_by: str = Field(default="", max_length=200)
     holder_ids: list[uuid.UUID] = []
+    # Who it is assigned to (#1543); left out, someone named in words when `held_by` or
+    # `holder_ids` say who, else no one. A clan's is by clan, without the bloodline.
+    holder_kind: Literal["unassigned", "clan", "character", "rack", "named"] | None = None
+    holder_clan: str = Field(default="", max_length=80)
 
 
 def territory_troupe(
@@ -521,7 +525,15 @@ def territory_troupe(
 
 
 def territory_spec(body: TerritoryIn) -> territories.Spec:
-    return territories.Spec(body.name, body.size, body.area, body.held_by, body.holder_ids)
+    return territories.Spec(
+        body.name,
+        body.size,
+        body.area,
+        body.held_by,
+        body.holder_ids,
+        body.holder_kind,
+        body.holder_clan,
+    )
 
 
 @router.get("/troupes/{troupe_id}/feeding-territories")

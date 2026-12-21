@@ -77,6 +77,7 @@ class MapArea(Record):
         CheckConstraint(
             "starts_on is null or ends_on is null or ends_on >= starts_on", name="ends_after_start"
         ),
+        CheckConstraint("domain_id is null or kind = 'territory'", name="domain_territory"),
         # A territory has one shape on a map.
         UniqueConstraint("map_id", "territory_id", name="uq_map_areas_territory"),
     )
@@ -103,6 +104,11 @@ class MapArea(Record):
     ends_on: Mapped[date | None]
     territory_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("feeding_territories.id", ondelete="CASCADE"), index=True
+    )
+    # A territory's shape: the domain it is in (#1543), a domain claim on the same map
+    # whose border holds it. None for one drawn in no domain.
+    domain_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("map_areas.id", ondelete="SET NULL"), index=True
     )
     # For staff only.
     notes: Mapped[str] = mapped_column(default="", server_default="")

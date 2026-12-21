@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapAreaOut, MapPinOut } from "../../api/types";
-import { added, areaDetails, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastCount, pinChoices, pinIn, today, viewBox, withPast, type Point } from "./mapEdit";
+import { added, areaDetails, covers, domainHolding, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastCount, pinChoices, pinIn, today, viewBox, withPast, type Point } from "./mapEdit";
 
 const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
   id: "c1",
@@ -96,7 +96,15 @@ describe("the staff's map tools' parts (#1522)", () => {
     });
     const territory = claim({ kind: "territory", name: "The Rack", claimant: null, territory_id: "t1" });
     expect(areaIn(territory).name).toBe("");
-    expect(areaDetails(territory)).toEqual({ territory_id: "t1", notes: "Watch him." });
+    expect(areaDetails(territory)).toEqual({ territory_id: "t1", domain_id: null, notes: "Watch him." });
+    // A territory's domain and holder go back with it (#1543).
+    const held = { ...territory, domain_id: "c9", holder: { kind: "clan" as const, clan: "Toreador", character_id: null, words: "the Toreador", colour: "#e72b99", held_by: "", holder_ids: [] } };
+    expect(areaDetails(held)).toEqual({
+      territory_id: "t1",
+      domain_id: "c9",
+      notes: "Watch him.",
+      holder: { kind: "clan", clan: "Toreador", character_id: null, held_by: "", holder_ids: [] },
+    });
     const pin: MapPinOut = {
       id: "p1",
       layer: "labels",
@@ -115,6 +123,19 @@ describe("the staff's map tools' parts (#1522)", () => {
     };
     expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "" });
     expect(pinIn({ ...pin, location_id: "l1", name: "Opera House" }).label).toBe("");
+  });
+
+  it("offers first the smallest domain whose border holds a new shape (#1543)", () => {
+    const prince = { id: "p", points: [[0, 0], [1, 0], [1, 1], [0, 1]] as [number, number][] };
+    const barony = { id: "b", points: [[0.5, 0], [1, 0], [1, 0.5], [0.5, 0.5]] as [number, number][] };
+    const inBarony: [number, number][] = [[0.6, 0.1], [0.9, 0.1], [0.8, 0.4]];
+    expect(domainHolding([prince, barony], inBarony)?.id).toBe("b");
+    expect(domainHolding([prince, barony], [[0.1, 0.1], [0.4, 0.1], [0.2, 0.4]])?.id).toBe("p");
+    // Along the border is inside; reaching out is in none.
+    expect(domainHolding([barony], [[0.5, 0], [1, 0], [1, 0.5]])?.id).toBe("b");
+    expect(domainHolding([prince], [[0.5, 0.5], [1.5, 0.5], [1, 0.9]])).toBeNull();
+    expect(covers(prince.points, [0.5, 0.5])).toBe(true);
+    expect(covers(prince.points, [2, 0.5])).toBe(false);
   });
 
   it("finds what a change added", () => {

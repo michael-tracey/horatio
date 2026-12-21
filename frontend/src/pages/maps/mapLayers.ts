@@ -10,12 +10,19 @@ import type { ClaimantOut, MapAreaOut, MapOut, MapPinOut, WorldMapsOut } from ".
 
 export type AreaLayer = "districts" | "claims" | "territories";
 export type PinLayer = MapPinOut["layer"];
-export type LayerKey = AreaLayer | PinLayer;
+/** A layer: one of `LAYERS`, or one domain's feeding territories (#1543), `territories:<its claim's id>`. */
+export type LayerKey = AreaLayer | PinLayer | `territories:${string}`;
+/** One of `LAYERS`: what a layer is drawn as, a domain's territories as the territories. */
+export type BaseLayer = AreaLayer | PinLayer;
 
 export type Layer = { key: LayerKey; label: string; what: "area" | "pin" };
 
+export function baseLayer(key: LayerKey): BaseLayer {
+  return key.startsWith("territories:") ? "territories" : (key as BaseLayer);
+}
+
 /** Every layer, in the order they are switched and listed: the city's parts, then the places in it. */
-export const LAYERS: readonly Layer[] = [
+export const LAYERS: readonly (Layer & { key: BaseLayer })[] = [
   { key: "districts", label: "Districts", what: "area" },
   { key: "claims", label: "Domain claims", what: "area" },
   { key: "territories", label: "Feeding territories", what: "area" },
@@ -31,13 +38,34 @@ export function areaLayer(area: Pick<MapAreaOut, "kind">): AreaLayer {
   return AREA_LAYER[area.kind];
 }
 
+/** The layer an area is switched with: a territory in a domain is with its domain's territories (#1543). */
+export function areaKey(area: Pick<MapAreaOut, "kind" | "domain_id">): LayerKey {
+  return area.kind === "territory" && area.domain_id ? `territories:${area.domain_id}` : areaLayer(area);
+}
+
+/*
+ * Domains (#1543): a domain claim held by a sect, a character or someone named, whose
+ * border holds feeding territories. One map can hold several, such as a Prince's and a
+ * Baron's, each with territories of its own.
+ */
+
+/** Whether an area is a domain: a claim on land someone holds. */
+export function isDomain(area: Pick<MapAreaOut, "kind" | "claimant">): boolean {
+  return area.kind === "claim" && !!area.claimant && area.claimant.kind !== "unclaimed";
+}
+
+/** A domain by its name, or by who claims it. */
+export function domainName(area: Pick<MapAreaOut, "name" | "claimant">): string {
+  return area.name || claimantText(area.claimant);
+}
+
 /** What's on a map, an area or a pin, for the card and the List. */
 export type Place = { what: "area"; area: MapAreaOut } | { what: "pin"; pin: MapPinOut };
 /** Which place is chosen: by what it is and its id, as areas and pins have ids of their own. */
 export type Chosen = { what: "area" | "pin"; id: string };
 
 export function layerOf(place: Place): LayerKey {
-  return place.what === "area" ? areaLayer(place.area) : place.pin.layer;
+  return place.what === "area" ? areaKey(place.area) : place.pin.layer;
 }
 
 export function placeName(place: Place): string {
@@ -50,15 +78,26 @@ export function placeId(place: Place): Chosen {
 
 type Drawn = Pick<MapOut, "areas" | "pins">;
 
-/** The layers the viewer is offered: those with something on them, in `LAYERS`' order. */
+/**
+ * The layers the viewer is offered: those with something on them, in `LAYERS`' order,
+ * with each domain's feeding territories after those in no domain, by the domain's name.
+ */
 export function offered(map: Drawn): Layer[] {
-  const used = new Set<LayerKey>([...map.areas.map(areaLayer), ...map.pins.map((p) => p.layer)]);
-  return LAYERS.filter((l) => used.has(l.key));
+  const used = new Set<LayerKey>([...map.areas.map(areaKey), ...map.pins.map((p) => p.layer)]);
+  const ids = [...new Set(map.areas.flatMap((a) => (a.kind === "territory" && a.domain_id ? [a.domain_id] : [])))];
+  const domains = ids
+    .map((id): Layer => {
+      // A domain whose claim isn't shown, such as one that ended, is still named for what it was.
+      const claim = map.areas.find((a) => a.id === id);
+      return { key: `territories:${id}`, label: `Feeding territories: ${claim ? domainName(claim) : "a past domain"}`, what: "area" };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return LAYERS.flatMap((l) => [...(used.has(l.key) ? [l] : []), ...(l.key === "territories" ? domains : [])]);
 }
 
 /** How many places a layer has on the map. */
 export function counted(map: Drawn, key: LayerKey): number {
-  return map.areas.filter((a) => areaLayer(a) === key).length + map.pins.filter((p) => p.layer === key).length;
+  return map.areas.filter((a) => areaKey(a) === key).length + map.pins.filter((p) => p.layer === key).length;
 }
 
 /** The switches: a layer switched off is in `hidden`. Returns a new set. */
@@ -69,14 +108,15 @@ export function switched(hidden: ReadonlySet<LayerKey>, key: LayerKey, on: boole
   return next;
 }
 
-// The order areas are drawn, from the bottom: districts under the territories, the claims on top.
-const AREA_ORDER: Record<AreaLayer, number> = { districts: 0, territories: 1, claims: 2 };
+// The order areas are drawn, from the bottom: districts, then claims, then the feeding territories,
+// which lie inside their domains' claims (#1543) and so must be on top to be tapped.
+const AREA_ORDER: Record<AreaLayer, number> = { districts: 0, claims: 1, territories: 2 };
 // Pins over the areas; the Elysiums and the venue last, so nothing hides them.
 const PIN_ORDER: Record<PinLayer, number> = { labels: 0, locations: 1, havens: 2, elysiums: 3 };
 
 /** What is shown with the layers in `hidden` switched off, in the order to draw it. */
 export function shown(map: Drawn, hidden: ReadonlySet<LayerKey>): { areas: MapAreaOut[]; pins: MapPinOut[] } {
-  const areas = map.areas.filter((a) => !hidden.has(areaLayer(a))).sort((a, b) => AREA_ORDER[areaLayer(a)] - AREA_ORDER[areaLayer(b)]);
+  const areas = map.areas.filter((a) => !hidden.has(areaKey(a))).sort((a, b) => AREA_ORDER[areaLayer(a)] - AREA_ORDER[areaLayer(b)]);
   const pins = map.pins.filter((p) => !hidden.has(p.layer)).sort((a, b) => PIN_ORDER[a.layer] - PIN_ORDER[b.layer]);
   return { areas, pins };
 }
@@ -97,7 +137,7 @@ export function find(map: Drawn, hidden: ReadonlySet<LayerKey>, chosen: Chosen |
   if (!chosen) return null;
   if (chosen.what === "area") {
     const area = map.areas.find((a) => a.id === chosen.id);
-    return area && !hidden.has(areaLayer(area)) ? { what: "area", area } : null;
+    return area && !hidden.has(areaKey(area)) ? { what: "area", area } : null;
   }
   const pin = map.pins.find((p) => p.id === chosen.id);
   return pin && !hidden.has(pin.layer) ? { what: "pin", pin } : null;
@@ -115,7 +155,10 @@ export function placeWhat(place: Place): string {
   if (place.what === "area") {
     const a = place.area;
     if (a.kind === "district") return "District";
-    if (a.kind === "territory") return a.territory_archived ? "Feeding territory, taken off the list" : "Feeding territory";
+    if (a.kind === "territory") {
+      const what = territoryWhat(a.holder ?? null);
+      return a.territory_archived ? `${what}, taken off the list` : what;
+    }
     const words = [a.claimant?.kind === "unclaimed" ? "Declared unclaimed" : `Domain claimed by ${claimantText(a.claimant)}`];
     if (!a.public) words.push("secret");
     if (!a.current) words.push("not current");
@@ -126,6 +169,44 @@ export function placeWhat(place: Place): string {
   if (p.layer === "havens") return p.mine ? "Your character's Haven" : "Haven";
   if (p.layer === "locations") return p.mine ? "A location your character controls" : "Location";
   return p.public ? "Labelled point" : "Labelled point, for staff only";
+}
+
+type Holder = NonNullable<MapAreaOut["holder"]>;
+
+/** What a feeding territory is, by who holds it (#1543): "Feeding territory of the Toreador", "Personal domain of Kit", "The Rack". */
+export function territoryWhat(holder: Holder | null): string {
+  if (!holder) return "Feeding territory";
+  if (holder.kind === "clan") return `Feeding territory of ${holder.words}`;
+  if (holder.kind === "character") return `Personal domain of ${holder.words}`;
+  if (holder.kind === "rack") return "The Rack, the domain's best feeding ground";
+  if (holder.kind === "named" && holder.words) return `Feeding territory, held by ${holder.words}`;
+  return "Feeding territory, unassigned";
+}
+
+/** Who holds a territory, in a line under its name on the map: "Toreador", "Kit's domain", "The Rack". */
+export function holderLine(holder: Holder | null | undefined): string {
+  if (!holder) return "";
+  if (holder.kind === "clan") return holder.words.replace(/^the /, "");
+  if (holder.kind === "character") return `${holder.words}'s domain`;
+  if (holder.kind === "rack") return "The Rack";
+  return holder.words;
+}
+
+/** How a territory is drawn (#1543): in its clan's colour; a personal domain dotted; the Rack with a heavy border; otherwise as feeding territories are. */
+export type AreaStyle = "plain" | "clan" | "personal" | "rack";
+
+export function areaStyle(area: Pick<MapAreaOut, "kind" | "holder">): { style: AreaStyle; colour: string | null } {
+  const h = area.kind === "territory" ? area.holder : null;
+  if (h?.kind === "clan") return { style: "clan", colour: h.colour ?? null };
+  if (h?.kind === "character") return { style: "personal", colour: null };
+  if (h?.kind === "rack") return { style: "rack", colour: null };
+  return { style: "plain", colour: null };
+}
+
+/** An area's name on the map, with who holds it under a territory's. */
+export function areaLabel(area: Pick<MapAreaOut, "kind" | "name" | "holder">): string[] {
+  const under = area.kind === "territory" ? holderLine(area.holder) : "";
+  return [area.name, under].filter(Boolean);
 }
 
 /** A claim's dates, where it has any: "From 2 Mar 2024 to 9 May 2025". */
@@ -199,7 +280,7 @@ export function drawable(map: Pick<MapOut, "kind" | "image" | "tile_area">, worl
 export type PlaceFeature = {
   type: "Feature";
   id?: number;
-  properties: { id: string; what: "area" | "pin"; layer: LayerKey; name: string; secret: boolean };
+  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; label?: string; style?: AreaStyle; colour?: string };
   geometry: { type: "Polygon"; coordinates: [number, number][][] } | { type: "Point"; coordinates: [number, number] };
 };
 
@@ -210,7 +291,17 @@ export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureColl
       .filter((a) => a.points.length >= 3)
       .map((a) => ({
         type: "Feature",
-        properties: { id: a.id, what: "area", layer: areaLayer(a), name: a.name, secret: a.kind === "claim" && !a.public },
+        properties: {
+          id: a.id,
+          what: "area",
+          layer: areaLayer(a),
+          name: a.name,
+          secret: a.kind === "claim" && !a.public,
+          // Its name, with who holds a territory under it; its style and a clan's colour (#1543).
+          label: areaLabel(a).join("\n"),
+          style: areaStyle(a).style,
+          colour: areaStyle(a).colour ?? "",
+        },
         // A ring ends where it starts.
         geometry: { type: "Polygon", coordinates: [[...a.points.map(([x, y]) => [x, y] as [number, number]), [a.points[0]![0], a.points[0]![1]]]] },
       })),

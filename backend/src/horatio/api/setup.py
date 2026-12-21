@@ -89,6 +89,7 @@ SETUP_ONLY_SETTINGS = (
     "time_zone",
     "staff_two_step",
     "seated_clans",
+    "clan_colours",
     "contact_stopped",
     "throw_images",
     "setting_subtitle",
