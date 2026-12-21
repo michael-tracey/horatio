@@ -6,7 +6,8 @@ import type { Editing, Point } from "./mapEdit";
  * The staff's tools on a real-world map (#1522), on the MapLibre map WorldMap made: taps
  * on the map while drawing or placing a pin, the shape being drawn as a dashed line, and
  * handles (MapLibre markers, 44 px across) for its points and the chosen area's points,
- * each dragged by MapLibre itself. Pins are dragged as players' are (worldPinDrag.ts, #1523). Loaded with MapLibre, only for a world map.
+ * each dragged by MapLibre itself. Pins are dragged as players' are (worldPinDrag.ts, #1523). WorldMap
+ * draws them, in its own part of the build, once the map has loaded (#1541).
  */
 
 type HandleSpec = {
