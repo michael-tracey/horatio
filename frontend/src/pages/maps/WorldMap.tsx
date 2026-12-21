@@ -5,8 +5,10 @@ import { Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
+import type { Editing } from "./mapEdit";
 import { areaFeatures, LAYERS, pinFeatures, type BaseLayer, type Chosen } from "./mapLayers";
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
+import WorldMapTools from "./WorldMapTools";
 import { dragPins } from "./worldPinDrag";
 
 /*
@@ -14,6 +16,9 @@ import { dragPins } from "./worldPinDrag";
  * part of the world (#1520), in their style from our own server, with the map's areas
  * and pins on top. This module, MapLibre and pmtiles with it, loads only when a world
  * map is opened (MapPage imports it lazily), so they add nothing to the app's first load.
+ * The staff's tools (WorldMapTools) come with it, not as a part of their own, and are on
+ * the map the moment it has loaded: a tap made while they were still being fetched was
+ * lost (#1541).
  */
 
 let setUp = false;
@@ -57,6 +62,7 @@ export default function WorldMap({
   onPoint,
   onDrag,
   onReady,
+  editing,
 }: {
   name: string;
   /** The tile area's style (`AreaOut.style`). */
@@ -70,12 +76,15 @@ export default function WorldMap({
   onPoint?: (lon: number, lat: number) => void;
   /** A pin the viewer may move, dragged to a new spot (worldPinDrag.ts). */
   onDrag?: (pin: MapPinOut, lon: number, lat: number) => void;
-  /** The map once it has loaded, and null once it goes: for the staff's tools (#1522) and "Use this view". */
+  /** The map once it has loaded, and null once it goes: for "Use this view", and for staff to start editing (#1541). */
   onReady?: (map: Maplibre | null) => void;
+  /** The staff's tools (#1522), while they are editing. */
+  editing?: Editing;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Maplibre | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  // The map, once it has loaded.
+  const [loaded, setLoaded] = useState<Maplibre | null>(null);
   const [failed, setFailed] = useState(false);
   // What the map shows, for its load and its taps, which run outside React's renders.
   const latest = useRef({ areas, pins, onChoose, onPoint, onDrag, onReady });
@@ -159,7 +168,7 @@ export default function WorldMap({
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
       dragPins(m, () => latest.current);
-      setLoaded(true);
+      setLoaded(m);
       latest.current.onReady?.(m);
     });
     m.on("click", (e) => {
@@ -177,7 +186,7 @@ export default function WorldMap({
       latest.current.onReady?.(null);
       m.remove();
       map.current = null;
-      setLoaded(false);
+      setLoaded(null);
     };
     // The map is made once for each style and place; what is on it changes below.
   }, [style, where.box.join(","), where.bounds?.join(","), where.view?.lat, where.view?.lon, where.view?.zoom]);
@@ -218,6 +227,7 @@ export default function WorldMap({
           }}
         />
       </div>
+      {loaded && editing && <WorldMapTools map={loaded} editing={editing} />}
     </div>
   );
 }
