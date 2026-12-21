@@ -4,19 +4,23 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { MapAreaOut, MapOut } from "../../api/types";
 import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
-import { Button, Field, Select } from "../../components/ui";
+import { Button, Field, Input, Select } from "../../components/ui";
 import { useDates } from "../../dates";
-import { addPoint, LEVEL_WORDS, levelOf, type EditorLevel } from "./domainEdit";
-import type { MapChanges } from "./mapChanges";
-import { areaName, dropPoint, FEWEST_POINTS } from "./mapEdit";
-import { placeWhat } from "./mapLayers";
+import { addPoint, LEVEL_WORDS, levelOf, mayEditArea, type EditorLevel } from "./domainEdit";
+import { drawing, type MapChanges } from "./mapChanges";
+import { added, areaName, domainHolding, dropPoint, FEWEST_POINTS, type Point } from "./mapEdit";
+import { domainName, placeWhat } from "./mapLayers";
+import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
  * Domain editors (#1542). Staff choose, on a domain's panel in the map's Edit tools,
  * which characters may edit it and how far: its feeding grounds, or its borders too.
  * The player of such a character gets "Edit my domain" on the Map tab, and tools that
- * offer only what their level allows, inside their own domain. Each change saves at
- * once with Undo in its toast, as staff's do (useMapChanges).
+ * offer only what their level allows, inside their own domain: drawing feeding
+ * territories and assigning them to a clan, a character or the Rack (#1543), and at the
+ * borders level, moving the border. Each change saves at once with Undo in its toast,
+ * as staff's do (useMapChanges). Removing a territory revokes it: staff still see its
+ * shape, and rub it out if they wish.
  */
 
 type DomainEditorOut = components["schemas"]["DomainEditorOut"];
@@ -39,11 +43,6 @@ export const editorsApi = {
       }),
     ),
 };
-
-/** A domain: a claim held by someone, not land declared unclaimed. */
-export function isDomain(area: Pick<MapAreaOut, "kind" | "claimant">): boolean {
-  return area.kind === "claim" && !!area.claimant && area.claimant.kind !== "unclaimed";
-}
 
 function LevelSelect({ value, onChange, label, disabled }: { value: EditorLevel; onChange: (l: EditorLevel) => void; label: string; disabled?: boolean }) {
   return (
@@ -194,6 +193,7 @@ export function PointActions({
 export function DomainAreaPanel({
   map,
   area,
+  troupeId,
   vertex,
   changes,
   save,
@@ -202,12 +202,14 @@ export function DomainAreaPanel({
 }: {
   map: MapOut;
   area: MapAreaOut;
+  troupeId: string;
   vertex: number | null;
   changes: MapChanges;
   save: (points: [number, number][]) => Promise<MapOut>;
   onVertex: (v: number | null) => void;
   onClose: () => void;
 }) {
+  if (area.kind === "territory" && mayEditArea(map, area)) return <DomainTerritoryPanel map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} save={save} onVertex={onVertex} onClose={onClose} />;
   const name = area.name || "Unnamed";
   const border = area.kind === "claim" && levelOf(map, area.id) === "borders";
   const own = area.kind === "claim" && levelOf(map, area.id) !== null;
@@ -235,6 +237,170 @@ export function DomainAreaPanel({
       ) : (
         <p className="text-mist">Only staff change this.</p>
       )}
+    </section>
+  );
+}
+
+/** A holder as the API takes it. */
+function holderBody(h: HolderDraft) {
+  return { kind: h.kind, clan: h.kind === "clan" ? h.clan : "", character_id: h.kind === "character" ? h.character_id : null, held_by: h.kind === "named" ? h.held_by : "", holder_ids: h.kind === "named" ? h.holder_ids : [] };
+}
+
+/** Who holds a territory's shape, as the fields hold it. */
+function holderOfArea(area: MapAreaOut): HolderDraft {
+  const h = area.holder;
+  if (!h) return NO_HOLDER;
+  return holderOf({ holder_kind: h.kind, holder_clan: h.clan, holder_ids: h.kind === "character" && h.character_id ? [h.character_id] : (h.holder_ids ?? []), held_by: h.held_by ?? "" });
+}
+
+/** The domains on the map the viewer edits, by name. */
+function ownDomains(map: MapOut): MapAreaOut[] {
+  return map.areas.filter((a) => a.kind === "claim" && levelOf(map, a.id) !== null);
+}
+
+/**
+ * An editor's new feeding territory, just drawn: its name, the domain it is in (theirs,
+ * the one whose border holds it first), and whom it is assigned to. Its size is staff's,
+ * on the list of feeding territories. A shape reaching outside the border is refused.
+ */
+export function NewDomainTerritory({
+  map,
+  troupeId,
+  points,
+  changes,
+  onCancel,
+  onDone,
+}: {
+  map: MapOut;
+  troupeId: string;
+  points: Point[];
+  changes: MapChanges;
+  onCancel: () => void;
+  onDone: (id: string) => void;
+}) {
+  const mine = ownDomains(map);
+  const [name, setName] = useState("");
+  const [domainId, setDomainId] = useState(() => domainHolding(mine, points)?.id ?? mine[0]?.id ?? "");
+  const [holder, setHolder] = useState<HolderDraft>(NO_HOLDER);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const before = map.areas;
+    const called = name.trim();
+    const after = await changes.run({
+      save: () => drawing.addArea(map.id, { kind: "territory", points, domain_id: domainId, new_territory: { name: called, size: "small" }, holder: holderBody(holder) }),
+      message: `Drew ${called}.`,
+      // Revoked: off the list of feeding territories, its shape left for staff.
+      undo: (m) => drawing.changeArea(map.id, added(before, m.areas)!.id, { revoked: true }),
+    });
+    const made = after && added(before, after.areas);
+    if (made) onDone(made.id);
+  };
+  return (
+    <form aria-label="The new territory" className="flex flex-col gap-3" onSubmit={submit}>
+      <h3 className="font-display text-base text-gold">The new feeding territory</h3>
+      <Field label="Territory name">
+        <Input required maxLength={120} placeholder="The Rose Quarter" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      {mine.length > 1 && (
+        <Field label="Domain" hint="Its shape must stay inside the domain's border.">
+          <Select className={small} value={domainId} onChange={(e) => setDomainId(e.target.value)}>
+            {mine.map((d) => (
+              <option key={d.id} value={d.id}>
+                {domainName(d)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <HolderFields troupeId={troupeId} mapId={map.id} value={holder} onChange={setHolder} named={false} />
+      <p className="text-xs text-mist">Staff set its size on the list of feeding territories.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className={small} disabled={changes.saving || !name.trim() || !domainId || !holderReady(holder)}>
+          Save the territory
+        </Button>
+        <Button type="button" variant="ghost" className={small} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** An editor's feeding territory in their domain: drag its points, assign it, or revoke it. */
+function DomainTerritoryPanel({
+  map,
+  area,
+  troupeId,
+  vertex,
+  changes,
+  save,
+  onVertex,
+  onClose,
+}: {
+  map: MapOut;
+  area: MapAreaOut;
+  troupeId: string;
+  vertex: number | null;
+  changes: MapChanges;
+  save: (points: [number, number][]) => Promise<MapOut>;
+  onVertex: (v: number | null) => void;
+  onClose: () => void;
+}) {
+  const saved = holderOfArea(area);
+  const [edited, setEdited] = useState<HolderDraft | null>(null);
+  const holder = edited ?? saved;
+  const unsaved = !sameHolder(holder, saved);
+  const name = area.name || "Unnamed";
+  const assign = (e: FormEvent) => {
+    e.preventDefault();
+    void changes
+      .run({
+        save: () => drawing.changeArea(map.id, area.id, { holder: holderBody(holder) }),
+        message: `Assigned ${name}.`,
+        undo: () => drawing.changeArea(map.id, area.id, { holder: holderBody(saved) }),
+      })
+      .then((after) => after && setEdited(null));
+  };
+  const revoke = () => {
+    onClose();
+    void changes.run({
+      save: () => drawing.changeArea(map.id, area.id, { revoked: true }),
+      message: `Revoked ${name}: it's off the list of feeding territories.`,
+      undo: () => drawing.changeArea(map.id, area.id, { revoked: false }),
+    });
+  };
+  return (
+    <section aria-label={name} className="flex flex-col gap-3">
+      <header className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
+          <p className="text-mist">{placeWhat({ what: "area", area })}</p>
+        </div>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+          ×
+        </Button>
+      </header>
+      <div className="flex flex-col gap-2">
+        <p className="text-mist">
+          Drag a point on the map to move it, inside your domain&apos;s border. {vertex === null ? "Tap one to choose it." : `Point ${vertex + 1} of ${area.points.length} is chosen.`}
+        </p>
+        <PointActions area={area} vertex={vertex} changes={changes} save={save} onVertex={onVertex} />
+      </div>
+      <form aria-label={`Who holds ${name}`} className="flex flex-col gap-3 border-t border-ash pt-3" onSubmit={assign}>
+        <HolderFields troupeId={troupeId} mapId={map.id} value={holder} onChange={setEdited} named={false} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="secondary" className={small} disabled={!unsaved || !holderReady(holder) || changes.saving}>
+            Save
+          </Button>
+          {unsaved && <span className="text-xs text-mist">Not saved yet</span>}
+        </div>
+      </form>
+      <div className="border-t border-ash pt-3">
+        <Button variant="danger" className={small} disabled={changes.saving} onClick={revoke}>
+          Revoke the territory
+        </Button>
+        <p className="mt-1 text-xs text-mist">It leaves the list of feeding territories. Staff still see its shape.</p>
+      </div>
     </section>
   );
 }

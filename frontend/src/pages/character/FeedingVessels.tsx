@@ -3,6 +3,7 @@ import { api, unwrap } from "../../api/client";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { territoryChoice } from "../../feedingTerritories";
 
 const HUNT_WORDS: Record<string, string> = { win: "a win: 3 cards", tie: "a tie: 2 cards", lose: "a loss: 1 card" };
 
@@ -129,7 +130,7 @@ export function TerritoryChoice({ feeding, value, onChange }: { feeding: MyFeedi
           <option value="">No territory</option>
           {feeding.territories.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name} ({t.mine ? "yours" : t.holders.length ? `held by ${t.holders.join(", ")}` : t.held_by ? `held by ${t.held_by}` : "unassigned"})
+              {territoryChoice(t)}
             </option>
           ))}
         </Select>

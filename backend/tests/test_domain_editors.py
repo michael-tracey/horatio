@@ -385,3 +385,148 @@ def test_edit_my_domain_is_offered_on_the_map_that_holds_it(domains: Domains) ->
     assert response.status_code == 200, response.text
     assert read(troupe.player, domains.map)["editing"] == []
     assert read(troupe.player, other)["editing"] == [{"domain_id": suburb, "level": "feeding"}]
+
+
+# --- the feeding grounds level ------------------------------------------------------------
+
+INSIDE = [[0.2, 0.5], [0.4, 0.5], [0.4, 0.7], [0.2, 0.7]]
+OUTSIDE = [[0.2, 0.3], [0.4, 0.3], [0.4, 0.7], [0.2, 0.7]]
+
+
+def proclaim(domains: Domains, person: Person, domain: str | None, **body: Any) -> Any:
+    return person.client.post(
+        f"/maps/{domains.map}/areas",
+        json={
+            "kind": "territory",
+            "points": INSIDE,
+            "domain_id": domain,
+            "new_territory": {"name": "Rose Quarter"},
+            **body,
+        },
+    )
+
+
+def territory(seen: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(a for a in seen["areas"] if a["kind"] == "territory" and a["name"] == name)
+
+
+def test_a_feeding_grounds_editor_proclaims_territories_inside_their_border(
+    domains: Domains,
+) -> None:
+    player = domains.troupe.player
+    # No grant: staff's.
+    assert proclaim(domains, player, domains.domain).status_code == 403
+    domains.granted(domains.domain, domains.prince, "feeding")
+    made = proclaim(domains, player, domains.domain, holder={"kind": "clan", "clan": "Toreador"})
+    assert made.status_code == 201, made.text
+    rose = territory(made.json(), "Rose Quarter")
+    assert rose["domain_id"] == domains.domain
+    assert rose["holder"]["kind"] == "clan" and rose["holder"]["clan"] == "Toreador"
+
+    # A personal domain, and the Rack.
+    url = f"/maps/{domains.map}/areas/{rose['id']}"
+    mine = player.client.patch(
+        url, json={"holder": {"kind": "character", "character_id": domains.prince}}
+    )
+    assert mine.status_code == 200, mine.text
+    assert territory(mine.json(), "Rose Quarter")["holder"]["character_id"] == domains.prince
+    rack = proclaim(
+        domains,
+        player,
+        domains.domain,
+        new_territory={"name": "Union Market"},
+        points=[[0.5, 0.5], [0.7, 0.5], [0.7, 0.7]],
+        holder={"kind": "rack"},
+    )
+    assert rack.status_code == 201, rack.text
+
+    # Moved inside the border, yes; reaching outside it, refused with the reason.
+    moved = player.client.patch(url, json={"points": [[0.2, 0.6], [0.4, 0.6], [0.4, 0.8]]})
+    assert moved.status_code == 200, moved.text
+    outside = player.client.patch(url, json={"points": OUTSIDE})
+    assert outside.status_code == 422
+    assert "outside the border" in outside.json()["detail"]
+    reaching = proclaim(
+        domains, player, domains.domain, new_territory={"name": "Far Wharf"}, points=OUTSIDE
+    )
+    assert reaching.status_code == 422, reaching.text
+
+    # Revoked, and put back: Undo.
+    assert player.client.patch(url, json={"revoked": True}).status_code == 200
+    assert player.client.patch(url, json={"revoked": False}).status_code == 200
+
+
+def test_a_feeding_grounds_editor_keeps_to_their_own_domain(domains: Domains) -> None:
+    troupe = domains.troupe
+    player = troupe.player
+    domains.granted(domains.domain, domains.prince, "feeding")
+    domains.granted(domains.barony, domains.baron, "feeding")
+    # Not in another's domain, nor in none, nor a territory staff drew there.
+    assert proclaim(domains, player, domains.barony, points=BARONY).status_code == 403
+    assert proclaim(domains, player, None).status_code == 403
+    theirs = proclaim(
+        domains,
+        domains.baron_player,
+        domains.barony,
+        new_territory={"name": "Dockside"},
+        points=[[0.2, 0.1], [0.4, 0.1], [0.4, 0.3]],
+    )
+    assert theirs.status_code == 201, theirs.text
+    docks = territory(theirs.json(), "Dockside")
+    url = f"/maps/{domains.map}/areas/{docks['id']}"
+    for change in (
+        {"points": INSIDE},
+        {"holder": {"kind": "rack"}},
+        {"revoked": True},
+        {"domain_id": domains.domain},
+    ):
+        assert player.client.patch(url, json=change).status_code == 403, change
+    assert player.client.delete(url).status_code == 403
+    # The barony is secret: the Prince never learns the territory is in it.
+    assert territory(read(player, domains.map), "Dockside")["domain_id"] is None
+    # Their own: not moved out of their domain, nor given notes, a size or words.
+    made = proclaim(domains, player, domains.domain)
+    rose = territory(made.json(), "Rose Quarter")
+    mine = f"/maps/{domains.map}/areas/{rose['id']}"
+    for change in (
+        {"domain_id": None},
+        {"domain_id": domains.barony},
+        {"notes": "mine"},
+        {"holder": {"kind": "named", "held_by": "My pack"}},
+    ):
+        assert player.client.patch(mine, json=change).status_code == 403, change
+    assert player.client.delete(mine).status_code == 403
+    assert (
+        proclaim(domains, player, domains.domain, new_territory={"name": "Big", "size": "large"})
+    ).status_code == 403
+    # Nor a territory already on the list.
+    assert (
+        proclaim(
+            domains, player, domains.domain, new_territory=None, territory_id=rose["territory_id"]
+        )
+    ).status_code == 403
+
+
+def test_a_border_move_that_would_strand_a_territory_is_refused(domains: Domains) -> None:
+    player = domains.troupe.player
+    domains.granted(domains.domain, domains.prince, "borders")
+    assert proclaim(domains, player, domains.domain).status_code == 201
+    shrunk = [[0.5, 0.4], [0.9, 0.4], [0.9, 0.9], [0.5, 0.9]]
+    refused = domains.border(player, domains.domain, shrunk)
+    assert refused.status_code == 422
+    assert "Rose Quarter" in refused.json()["detail"]
+
+
+def test_staff_are_told_what_an_editor_proclaims(domains: Domains, session: Session) -> None:
+    troupe = domains.troupe
+    domains.granted(domains.domain, domains.prince, "feeding")
+    proclaim(domains, troupe.player, domains.domain, holder={"kind": "clan", "clan": "Toreador"})
+    told = session.scalars(
+        select(Notification.summary).where(
+            Notification.kind == "map.domain_edited",
+            Notification.user_id == uuid.UUID(troupe.storyteller.id),
+        )
+    ).all()
+    assert told == [
+        "Lucretia changed Camarilla on the map The city: drew Rose Quarter, held by the Toreador."
+    ]

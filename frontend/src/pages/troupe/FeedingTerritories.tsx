@@ -7,9 +7,10 @@ import { useToast } from "../../components/Toast";
 import { SettingCard } from "../../components/SettingCard";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { HolderFields, holderOf, holderReady, NO_HOLDER, type HolderDraft } from "../maps/TerritoryHolder";
 
 type Size = TerritoryOut["size"];
-type Draft = { name: string; size: Size; area: string; held_by: string; holder_ids: string[] };
+type Draft = { name: string; size: Size; area: string; holder: HolderDraft };
 
 export const SIZES: { value: Size; label: string; vessels: number; usual: string }[] = [
   { value: "small", label: "Small", vessels: 2, usual: "1 to 2" },
@@ -19,7 +20,29 @@ export const SIZES: { value: Size; label: string; vessels: number; usual: string
   { value: "large", label: "Large", vessels: 10, usual: "6 to 8" },
 ];
 
-const EMPTY: Draft = { name: "", size: "small", area: "", held_by: "", holder_ids: [] };
+const EMPTY: Draft = { name: "", size: "small", area: "", holder: NO_HOLDER };
+
+/** The territory as the API takes it: who holds it by its kind (#1543). */
+function bodyOf({ name, size, area, holder }: Draft) {
+  return {
+    name,
+    size,
+    area,
+    holder_kind: holder.kind,
+    holder_clan: holder.kind === "clan" ? holder.clan : "",
+    held_by: holder.kind === "named" ? holder.held_by : "",
+    holder_ids: holder.kind === "character" ? (holder.character_id ? [holder.character_id] : []) : holder.kind === "named" ? holder.holder_ids : [],
+  };
+}
+
+/** Who holds it, in a line: "Held by the Toreador: Agnes, Dora", "The Rack: anyone may feed there". */
+function heldText(t: TerritoryOut): string {
+  if (t.holder_kind === "rack") return "The Rack: anyone may feed there";
+  if (t.holder_kind === "clan") return t.holders.length ? `Held by ${t.holder_words}: ${t.holders.join(", ")}` : `Held by ${t.holder_words}, none at home here yet`;
+  if (t.holder_kind === "character") return `Personal domain of ${t.holder_words}`;
+  if (!t.holders.length && !t.held_by) return "Unassigned";
+  return `Held by ${t.holders.join(", ") || t.held_by}${t.holders.length && t.held_by ? ` (${t.held_by})` : ""}`;
+}
 
 /**
  * The troupe's feeding territories (Vol. 2, pp. 304-305): areas only the vampires the
@@ -31,14 +54,10 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
   const list = useQuery({ queryKey: ["feeding-territories", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/feeding-territories", path)) });
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
   const toast = useToast();
-  const roster = useQuery({
-    queryKey: ["roster", troupeId],
-    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", path)),
-    enabled: editing !== null,
-  });
   const save = useAction(async ({ id, draft }: { id: string | null; draft: Draft }) => {
-    if (id) await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body: draft }));
-    else await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body: draft }));
+    const body = bodyOf(draft);
+    if (id) await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }));
+    else await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
     setEditing(null);
     toast({ message: id ? `Saved ${draft.name}.` : `Added ${draft.name}.` });
   });
@@ -47,7 +66,6 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
     setEditing(null);
     toast({ message: `${t.name} is off the list.` });
   });
-  const home = (roster.data ?? []).filter((c) => c.home);
   const size = editing && SIZES.find((s) => s.value === editing.draft.size);
   const set = (change: Partial<Draft>) => editing && setEditing({ ...editing, draft: { ...editing.draft, ...change } });
 
@@ -76,16 +94,13 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
                 {" "}
                 · {t.size_name}, {t.vessels} vessels{t.area && ` · ${t.area}`}
               </span>
-              <span className="block text-mist">
-                {t.holders.length ? `Held by ${t.holders.join(", ")}` : "Unassigned"}
-                {t.held_by && ` (${t.held_by})`}
-              </span>
+              <span className="block text-mist">{heldText(t)}</span>
             </span>
             {canManage && editing === null && (
               <Button
                 variant="ghost"
                 aria-label={`Edit ${t.name}`}
-                onClick={() => setEditing({ id: t.id, draft: { name: t.name, size: t.size, area: t.area, held_by: t.held_by, holder_ids: t.holder_ids } })}
+                onClick={() => setEditing({ id: t.id, draft: { name: t.name, size: t.size, area: t.area, holder: holderOf(t) } })}
               >
                 Edit
               </Button>
@@ -117,30 +132,10 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
             <Field label="Where it is">
               <Input value={editing.draft.area} placeholder="Optional" onChange={(e) => set({ area: e.target.value })} />
             </Field>
-            <Field label="Proclaimed for" hint="In the proclamation's words: a clan, a pack, an officer.">
-              <Input value={editing.draft.held_by} placeholder="Optional" onChange={(e) => set({ held_by: e.target.value })} />
-            </Field>
           </div>
-          <fieldset className="flex flex-col gap-1 text-sm">
-            <legend className="mb-1 text-mist">Characters who may feed there</legend>
-            {roster.isPending && <Loading compact />}
-            <div className="grid gap-1 sm:grid-cols-2">
-              {home.map((c) => (
-                <label key={c.character_id} className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={editing.draft.holder_ids.includes(c.character_id)}
-                    onChange={(e) =>
-                      set({ holder_ids: e.target.checked ? [...editing.draft.holder_ids, c.character_id] : editing.draft.holder_ids.filter((i) => i !== c.character_id) })
-                    }
-                  />
-                  {c.character_name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <HolderFields troupeId={troupeId} value={editing.draft.holder} onChange={(holder) => set({ holder })} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={save.isPending || !editing.draft.name.trim()}>
+            <Button type="submit" disabled={save.isPending || !editing.draft.name.trim() || !holderReady(editing.draft.holder)}>
               {editing.id ? "Save" : "Add"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
@@ -152,7 +147,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
               </Button>
             )}
           </div>
-          <ErrorText error={save.error ?? remove.error ?? roster.error} />
+          <ErrorText error={save.error ?? remove.error} />
         </form>
       )}
       <ErrorText error={list.error} />

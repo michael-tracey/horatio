@@ -310,6 +310,39 @@ describe("domain editors (#1542)", () => {
     expect((calls[0]!.body as { points: number[][] }).points).toHaveLength(5);
   });
 
+  it("let an editor draw a feeding territory in their domain, its size left to staff", async () => {
+    const big = area({
+      id: "c1",
+      kind: "claim",
+      name: "The Docks",
+      claimant: { kind: "sect", character_id: null, name: "Camarilla", title: "" },
+      current: true,
+      points: [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ],
+    });
+    const calls = answering(map({ can_edit: false, editing: [{ domain_id: "c1", level: "feeding" }], areas: [big] }));
+    show();
+    await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit my domain" }));
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "Map tools" })).getByRole("button", { name: "Draw a territory" }));
+    const taps = screen.getByTestId("map-taps");
+    fireEvent.click(taps, { clientX: 200, clientY: 100 });
+    fireEvent.click(taps, { clientX: 1000, clientY: 100 });
+    fireEvent.click(taps, { clientX: 1000, clientY: 500 });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Finish the shape at its first point" }), { key: "Enter" });
+    const form = screen.getByRole("form", { name: "The new territory" });
+    expect(within(form).queryByLabelText("Size")).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Territory name"), { target: { value: "Rose Quarter" } });
+    fireEvent.change(within(form).getByLabelText("Assigned to"), { target: { value: "rack" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the territory" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({ kind: "territory", domain_id: "c1", new_territory: { name: "Rose Quarter", size: "small" }, holder: { kind: "rack" } });
+  });
+
   it("leave a feeding-grounds editor's border to staff", async () => {
     answering(map({ can_edit: false, editing: [{ domain_id: "c1", level: "feeding" }], areas: [domain] }));
     show();

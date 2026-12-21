@@ -17474,6 +17474,83 @@
         "title": "ClanChoiceOut",
         "type": "object"
       },
+      "ClanColourIn": {
+        "properties": {
+          "clan": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Clan",
+            "type": "string"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          }
+        },
+        "required": [
+          "clan"
+        ],
+        "title": "ClanColourIn",
+        "type": "object"
+      },
+      "ClanColourOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "clan": {
+            "title": "Clan",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "default": {
+            "title": "Default",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clan",
+          "colour",
+          "default",
+          "changed"
+        ],
+        "title": "ClanColourOut",
+        "type": "object"
+      },
+      "ClanColoursOut": {
+        "description": "The colours of the clans' territories on the troupe's maps (#1543).",
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "clans": {
+            "items": {
+              "$ref": "#/components/schemas/ClanColourOut"
+            },
+            "title": "Clans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clans",
+          "can_edit"
+        ],
+        "title": "ClanColoursOut",
+        "type": "object"
+      },
       "ClanCountOut": {
         "properties": {
           "clan": {
@@ -43258,6 +43335,18 @@
             ],
             "title": "Claimant Title"
           },
+          "domain_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Id"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -43269,6 +43358,16 @@
               }
             ],
             "title": "Ends On"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerritoryHolderIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "anyOf": [
@@ -43329,6 +43428,17 @@
               }
             ],
             "title": "Public"
+          },
+          "revoked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked"
           },
           "starts_on": {
             "anyOf": [
@@ -43401,6 +43511,18 @@
             "title": "Claimant Title",
             "type": "string"
           },
+          "domain_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Id"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -43412,6 +43534,16 @@
               }
             ],
             "title": "Ends On"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerritoryHolderIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "enum": [
@@ -43427,6 +43559,16 @@
             "maxLength": 120,
             "title": "Name",
             "type": "string"
+          },
+          "new_territory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewTerritoryIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notes": {
             "default": "",
@@ -43505,6 +43647,18 @@
             "title": "Current",
             "type": "boolean"
           },
+          "domain_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Id"
+          },
           "editors": {
             "default": [],
             "items": {
@@ -43524,6 +43678,16 @@
               }
             ],
             "title": "Ends On"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TerritoryHolderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "format": "uuid",
@@ -46651,6 +46815,34 @@
           "rating"
         ],
         "title": "NewStock",
+        "type": "object"
+      },
+      "NewTerritoryIn": {
+        "description": "A feeding territory made with its shape on the map (#1543).",
+        "properties": {
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "default": "small",
+            "enum": [
+              "small",
+              "moderate",
+              "notable",
+              "significant",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NewTerritoryIn",
         "type": "object"
       },
       "NewTitle": {
@@ -72417,12 +72609,25 @@
         "title": "TemporaryDerangementIn",
         "type": "object"
       },
-      "TerritoryIn": {
+      "TerritoryHolderIn": {
+        "description": "Who a territory is assigned to (#1543): a clan, by clan without the bloodline; a\ncharacter, as a personal domain; the Rack, one in a domain at most; someone named\nin words, with the characters chosen to feed there; or no one.",
         "properties": {
-          "area": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "clan": {
             "default": "",
-            "maxLength": 300,
-            "title": "Area",
+            "maxLength": 80,
+            "title": "Clan",
             "type": "string"
           },
           "held_by": {
@@ -72439,6 +72644,141 @@
             },
             "title": "Holder Ids",
             "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "unassigned",
+              "clan",
+              "character",
+              "rack",
+              "named"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "TerritoryHolderIn",
+        "type": "object"
+      },
+      "TerritoryHolderOut": {
+        "description": "Who a feeding territory's shape is assigned to (#1543), as the territories' list\nsays it: a clan, a character as a personal domain, the Rack, someone named in\nwords, or no one yet.",
+        "properties": {
+          "character_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Character Id"
+          },
+          "clan": {
+            "title": "Clan",
+            "type": "string"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "held_by": {
+            "default": "",
+            "title": "Held By",
+            "type": "string"
+          },
+          "holder_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Holder Ids",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "unassigned",
+              "clan",
+              "character",
+              "rack",
+              "named"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "clan",
+          "character_id",
+          "words",
+          "colour"
+        ],
+        "title": "TerritoryHolderOut",
+        "type": "object"
+      },
+      "TerritoryIn": {
+        "properties": {
+          "area": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Area",
+            "type": "string"
+          },
+          "held_by": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Held By",
+            "type": "string"
+          },
+          "holder_clan": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Holder Clan",
+            "type": "string"
+          },
+          "holder_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Holder Ids",
+            "type": "array"
+          },
+          "holder_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unassigned",
+                  "clan",
+                  "character",
+                  "rack",
+                  "named"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Kind"
           },
           "name": {
             "maxLength": 120,
@@ -72476,6 +72816,11 @@
             "title": "Held By",
             "type": "string"
           },
+          "holder_clan": {
+            "default": "",
+            "title": "Holder Clan",
+            "type": "string"
+          },
           "holder_ids": {
             "items": {
               "format": "uuid",
@@ -72483,6 +72828,23 @@
             },
             "title": "Holder Ids",
             "type": "array"
+          },
+          "holder_kind": {
+            "default": "unassigned",
+            "enum": [
+              "unassigned",
+              "clan",
+              "character",
+              "rack",
+              "named"
+            ],
+            "title": "Holder Kind",
+            "type": "string"
+          },
+          "holder_words": {
+            "default": "",
+            "title": "Holder Words",
+            "type": "string"
           },
           "holders": {
             "items": {
@@ -72557,6 +72919,11 @@
             "title": "Held By",
             "type": "string"
           },
+          "holder_clan": {
+            "default": "",
+            "title": "Holder Clan",
+            "type": "string"
+          },
           "holder_ids": {
             "items": {
               "format": "uuid",
@@ -72564,6 +72931,23 @@
             },
             "title": "Holder Ids",
             "type": "array"
+          },
+          "holder_kind": {
+            "default": "unassigned",
+            "enum": [
+              "unassigned",
+              "clan",
+              "character",
+              "rack",
+              "named"
+            ],
+            "title": "Holder Kind",
+            "type": "string"
+          },
+          "holder_words": {
+            "default": "",
+            "title": "Holder Words",
+            "type": "string"
           },
           "holders": {
             "items": {
@@ -106365,7 +106749,7 @@
     },
     "/api/maps/{map_id}/areas": {
       "post": {
-        "description": "Draw a district, a domain claim or a feeding territory's shape.",
+        "description": "Draw a district, a domain claim or a feeding territory's shape: a territory on\nthe list, or a new one, in a domain or none, and assigned as staff choose (#1543).\nA domain's editor (#1542) draws a new one in their domain, its size left to staff.",
         "operationId": "add_area_api_maps__map_id__areas_post",
         "parameters": [
           {
@@ -106471,7 +106855,7 @@
         ]
       },
       "patch": {
-        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history.\nA domain's editor at the borders level moves its border's points (#1542).",
+        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history. A\nterritory's shape is assigned, moved to another domain, or revoked here too (#1543);\nwho holds a territory, and whether it is on the list, is the same on every map. A\ndomain's editor (#1542) changes a territory in their domain, and at the borders\nlevel, their domain's border.",
         "operationId": "change_area_api_maps__map_id__areas__area_id__patch",
         "parameters": [
           {
@@ -106671,7 +107055,7 @@
     },
     "/api/maps/{map_id}/characters": {
       "get": {
-        "description": "The troupe's characters a domain's editor may give a personal domain to (#1542):\nthose on its Who's Who, its PCs and the NPCs players know of, by name and nothing\nelse. For staff, and for those who edit a domain on the map.",
+        "description": "The troupe's characters a domain's editor may give a personal domain to (#1542):\nthose at home on its Who's Who, its PCs and the NPCs players know of, by name and\nnothing else. For staff, and for those who edit a domain on the map.",
         "operationId": "character_names_api_maps__map_id__characters_get",
         "parameters": [
           {
@@ -120440,6 +120824,102 @@
         "summary": "Troupe Chronicle",
         "tags": [
           "chronicle"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/clan-colours": {
+      "get": {
+        "description": "The colours the troupe's maps show the clans' territories in, for its members.",
+        "operationId": "read_clan_colours_api_troupes__troupe_id__clan_colours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanColoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Clan Colours",
+        "tags": [
+          "maps"
+        ]
+      },
+      "put": {
+        "description": "Show a clan's territories in a colour of the troupe's own, or in Horatio's again.",
+        "operationId": "change_clan_colour_api_troupes__troupe_id__clan_colours_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClanColourIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClanColoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Clan Colour",
+        "tags": [
+          "maps"
         ]
       }
     },

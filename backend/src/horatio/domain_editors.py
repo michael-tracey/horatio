@@ -69,11 +69,6 @@ def rank(level: str | None) -> int:
     return LEVELS.index(level) + 1 if level in LEVELS else 0  # type: ignore[arg-type]
 
 
-def is_domain(area: MapArea) -> bool:
-    """A domain: a domain claim held by someone, not land declared unclaimed."""
-    return area.kind == "claim" and area.claimant not in (None, "unclaimed")
-
-
 def link(troupe: Troupe, the_map: Map) -> str:
     return f"/troupes/{troupe.id}/map?map={the_map.id}"
 
@@ -134,7 +129,7 @@ def held(db: Session, user: User, troupe: Troupe) -> list[Held]:
     return [
         Held(g, d, c)
         for g, d, c in found
-        if is_domain(d) and maps.current(d, today) and in_play(db, troupe, c)
+        if maps.is_domain(d) and maps.current(d, today) and in_play(db, troupe, c)
     ]
 
 
@@ -165,10 +160,9 @@ def editors_of(db: Session, domain: MapArea) -> list[tuple[DomainEditor, Charact
 
 
 def domain_words(db: Session, domain: MapArea) -> str:
-    """A domain by its name, or by who claims it."""
     from horatio import maps  # imports this module
 
-    return domain.name or maps.claimant_words(db, domain)
+    return maps.domain_words(db, domain)
 
 
 def grant(
@@ -184,7 +178,9 @@ def grant(
     whose grant ended has it again."""
     if level not in LEVELS:
         raise unprocessable("A domain editor edits its feeding grounds, or its borders too.")
-    if not is_domain(domain):
+    from horatio import maps  # imports this module
+
+    if not maps.is_domain(domain):
         raise unprocessable("Only a domain claimed by someone has editors.")
     character = db.get(Character, character_id)
     if character is None or not in_play(db, troupe, character):

@@ -53,7 +53,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, domain_editors, map_tiles, territories, troupe_zones
+from horatio import audit, domain_editors, map_tiles, shapes, territories, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -215,16 +215,63 @@ def may_edit_domain(who: Viewer, domain_id: uuid.UUID | None, level: str = "feed
 
 # What an editor may change of their domain's border: its points, and nothing else.
 BORDER_FIELDS = frozenset({"points"})
+# What an editor gives drawing a feeding territory in their domain, a new one; and
+# changing one there: its shape, who holds it, the domain (another of theirs), and
+# whether it is revoked.
+DRAWING_FIELDS = frozenset({"kind", "points", "domain_id", "new_territory", "holder"})
+TERRITORY_CHANGES = frozenset({"points", "domain_id", "holder", "revoked"})
+# Whom an editor assigns a territory to: a clan, a character as a personal domain, the
+# Rack, or no one. Words for a pack are the Feeding territories list's, which is staff's.
+EDITOR_HOLDERS = frozenset({"unassigned", "clan", "character", "rack"})
 
 
-def may_change_area(who: Viewer, area: MapArea, fields: Iterable[str]) -> bool:
-    """Whether they may make the change, giving these `fields`, to the area: staff, any;
-    an editor at the borders level, the points of their own domain's border. Districts,
-    pins, and claims for other sects and holders are staff's."""
+def may_draw_area(
+    who: Viewer,
+    kind: str,
+    domain_id: uuid.UUID | None,
+    fields: Iterable[str],
+    holder_kind: str | None = None,
+) -> bool:
+    """Whether they may draw the area, giving these `fields`: staff, any; an editor, a
+    new feeding territory in a domain they edit, assigned to a clan, a character, the
+    Rack or no one."""
     if who.staff:
         return True
+    given = set(fields)
+    return (
+        kind == "territory"
+        and given <= DRAWING_FIELDS
+        and "new_territory" in given
+        and (holder_kind is None or holder_kind in EDITOR_HOLDERS)
+        and may_edit_domain(who, domain_id)
+    )
+
+
+def may_change_area(
+    who: Viewer,
+    area: MapArea,
+    fields: Iterable[str],
+    *,
+    domain_to: uuid.UUID | None = None,
+    holder_kind: str | None = None,
+) -> bool:
+    """Whether they may make the change, giving these `fields`, to the area: staff, any;
+    an editor at the borders level, the points of their own domain's border; and any
+    editor, a feeding territory's shape in a domain they edit, kept in one they edit
+    (`domain_to`, if it moves), and whom it is assigned to. Districts, pins, and claims
+    for other sects and holders are staff's."""
+    if who.staff:
+        return True
+    given = set(fields)
     if area.kind == "claim":
-        return set(fields) <= BORDER_FIELDS and may_edit_domain(who, area.id, "borders")
+        return given <= BORDER_FIELDS and may_edit_domain(who, area.id, "borders")
+    if area.kind == "territory":
+        return (
+            given <= TERRITORY_CHANGES
+            and may_edit_domain(who, area.domain_id)
+            and ("domain_id" not in given or may_edit_domain(who, domain_to))
+            and (holder_kind is None or holder_kind in EDITOR_HOLDERS)
+        )
     return False
 
 
@@ -523,6 +570,8 @@ class AreaSpec:
     starts_on: date | None = None
     ends_on: date | None = None
     territory_id: uuid.UUID | None = None
+    # A territory's shape: the domain claim, on the same map, whose border holds it.
+    domain_id: uuid.UUID | None = None
     notes: str = ""
 
 
@@ -539,6 +588,7 @@ def spec_of(area: MapArea) -> AreaSpec:
         starts_on=area.starts_on,
         ends_on=area.ends_on,
         territory_id=area.territory_id,
+        domain_id=area.domain_id,
         notes=area.notes,
     )
 
@@ -609,7 +659,71 @@ def check_area(
         if clash is not None and (area is None or clash != area.id):
             raise conflict("That territory is already drawn on this map.")
         clean.territory_id = spec.territory_id
+        if spec.domain_id is not None:
+            domain = domain_of(db, the_map, spec.domain_id)
+            if not shapes.inside(clean.points, domain.points):
+                raise unprocessable(
+                    f"The territory reaches outside the border of {domain_words(db, domain)}."
+                    " Draw it inside the border."
+                )
+            clean.domain_id = domain.id
+    if spec.kind == "claim" and area is not None:
+        check_border(db, area, clean)
     return clean
+
+
+# --- domains ----------------------------------------------------------------------------
+
+
+def is_domain(area: MapArea) -> bool:
+    """A domain (#1543): a domain claim held by a sect, a character or someone named,
+    whose border holds feeding territories. Land declared unclaimed is no one's."""
+    return area.kind == "claim" and area.claimant not in (None, "unclaimed")
+
+
+def domain_of(db: Session, the_map: Map, domain_id: uuid.UUID) -> MapArea:
+    found = db.get(MapArea, domain_id)
+    if found is None or found.map_id != the_map.id or not is_domain(found):
+        raise unprocessable("A territory's domain is a domain claim on the same map.")
+    return found
+
+
+def domain_words(db: Session, domain: MapArea) -> str:
+    """A domain by its name, or by who claims it: "the Barony of the Docks", "the
+    Camarilla", "Baron Jacques"."""
+    return domain.name or claimant_words(db, domain)
+
+
+def territories_in(db: Session, domain: MapArea) -> list[tuple[MapArea, FeedingTerritory]]:
+    """The territories' shapes in the domain, by name."""
+    return [
+        (a, t)
+        for a, t in db.execute(
+            select(MapArea, FeedingTerritory)
+            .join(FeedingTerritory, MapArea.territory_id == FeedingTerritory.id)
+            .where(MapArea.domain_id == domain.id)
+            .order_by(FeedingTerritory.name, MapArea.id)
+        )
+    ]
+
+
+def check_border(db: Session, domain: MapArea, clean: AreaSpec) -> None:
+    """A domain's border, moved or redrawn, still holds its territories; and land
+    declared unclaimed holds none."""
+    held = territories_in(db, domain)
+    if not held:
+        return
+    if clean.claimant == "unclaimed":
+        raise unprocessable(
+            f"{domain_words(db, domain)} holds feeding territories: "
+            f"{', '.join(t.name for _, t in held)}. Move them out of it first."
+        )
+    outside = [t.name for a, t in held if not shapes.inside(a.points, clean.points)]
+    if outside:
+        raise unprocessable(
+            f"That border would leave {', '.join(outside)} outside "
+            f"{domain_words(db, domain)}. Move the territory first."
+        )
 
 
 def claimant_words(db: Session, area: MapArea) -> str:
@@ -647,6 +761,8 @@ def save_area(
     if area is None:
         db.add(found)
     db.flush()
+    if found.territory_id is not None:
+        territories.check_rack(db, db.get_one(FeedingTerritory, found.territory_id))
     if found.kind == "claim":
         action = "map.claim_added" if area is None else "map.claim_changed"
         if ended:

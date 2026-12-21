@@ -81,6 +81,51 @@ export function pinChoices(map: Pick<MapOut, "placeable" | "pins">, typed: strin
     .sort((a, b) => Number(!!a.pin) - Number(!!b.pin) || a.name.localeCompare(b.name));
 }
 
+/** A territory's holder as the API takes it (#1543), from the map's: to put it back. */
+export type HolderIn = Schemas["TerritoryHolderIn"];
+
+export function holderIn(holder: NonNullable<MapAreaOut["holder"]>): HolderIn {
+  return {
+    kind: holder.kind,
+    clan: holder.clan,
+    character_id: holder.character_id,
+    held_by: holder.held_by ?? "",
+    holder_ids: holder.holder_ids ?? [],
+  };
+}
+
+/** Whether a point is inside a shape, or on its border: for the domain a shape is drawn in. */
+export function covers(shape: readonly Point[], [x, y]: Point): boolean {
+  let inside = false;
+  for (let i = 0, j = shape.length - 1; i < shape.length; j = i++) {
+    const [xi, yi] = shape[i]!;
+    const [xj, yj] = shape[j]!;
+    // On a side: as good as inside.
+    const cross = (xj - xi) * (y - yi) - (yj - yi) * (x - xi);
+    if (Math.abs(cross) < 1e-12 && Math.min(xi, xj) <= x && x <= Math.max(xi, xj) && Math.min(yi, yj) <= y && y <= Math.max(yi, yj)) return true;
+    if (yi > y !== yj > y && x < xi + ((y - yi) * (xj - xi)) / (yj - yi)) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * The domain a shape is drawn in (#1543): the one of `domains` whose border holds every
+ * point of it, the smallest if several do, as a barony drawn inside a prince's domain.
+ * The server checks the whole shape; this only chooses the domain to offer first.
+ */
+export function domainHolding<T extends { points: readonly Point[] }>(domains: readonly T[], points: readonly Point[]): T | null {
+  const holding = domains.filter((d) => d.points.length >= FEWEST_POINTS && points.every((p) => covers(d.points, p)));
+  const size = (d: T) => {
+    let twice = 0;
+    d.points.forEach(([x0, y0], i) => {
+      const [x1, y1] = d.points[(i + 1) % d.points.length]!;
+      twice += x0 * y1 - x1 * y0;
+    });
+    return Math.abs(twice);
+  };
+  return holding.sort((a, b) => size(a) - size(b))[0] ?? null;
+}
+
 /** An area as the API takes it, to draw it again: Undo of rubbing it out. */
 export function areaIn(area: MapAreaOut): MapAreaIn {
   const c = area.claimant;
@@ -97,14 +142,16 @@ export function areaIn(area: MapAreaOut): MapAreaIn {
     starts_on: area.starts_on,
     ends_on: area.ends_on,
     territory_id: area.territory_id,
+    ...(area.kind === "territory" ? { domain_id: area.domain_id ?? null } : {}),
     notes: area.notes,
   };
 }
 
-/** What an area's details are, as a change puts them back: Undo of changing them. */
+/** What an area's details are, as a change puts them back: Undo of changing them. A territory's holder too (#1543). */
 export function areaDetails(area: MapAreaOut): MapAreaChange {
-  const { kind: _kind, points: _points, ...rest } = areaIn(area);
-  return area.kind === "territory" ? { territory_id: rest.territory_id, notes: rest.notes } : rest;
+  const { kind: _kind, points: _points, domain_id, ...rest } = areaIn(area);
+  if (area.kind !== "territory") return rest;
+  return { territory_id: rest.territory_id, domain_id: domain_id ?? null, notes: rest.notes, ...(area.holder ? { holder: holderIn(area.holder) } : {}) };
 }
 
 /** A pin as the API takes it, to place it again: Undo of taking it off. */

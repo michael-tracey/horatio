@@ -11,7 +11,8 @@ and players take one as they arrive; it replaces spending downtime actions on fe
 - Staff lay out the Rack for the cycle: as many cards as they choose, with the book's
   suggestion worked out from those taking part and the mood of the domain (p. 306),
   dealt at random and then changed as they like. Each feeding territory gets as many
-  cards of its own as its size (horatio.territories).
+  cards of its own as its size (horatio.territories), but for one marked as the Rack on
+  a map (#1543), whose vessels are these cards.
 - Each character takes one card on the downtime form, first come, first served: from
   the Rack, from a territory it holds, or by poaching another's. A character with Herd
   is dealt one card of its own for each dot (p. 303).
@@ -147,7 +148,8 @@ def deal(
     if territories.on(troupe):
         dealt = {c.territory_id for c in existing if c.territory_id is not None}
         for territory in territories.listed(db, troupe):
-            if territory.id not in dealt:
+            # The Rack's own territory is where the Rack's cards are: none set aside.
+            if territory.id not in dealt and territory.holder_kind != "rack":
                 vessels = territories.SIZES[territory.size].vessels
                 wanted += [{"source": "territory", "territory_id": territory.id}] * vessels
     participants = db.scalars(

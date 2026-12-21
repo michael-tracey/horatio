@@ -37,6 +37,7 @@ import { SectsCard, SplatsCard } from "./JoiningCards";
 import { KeywordsSection } from "./KeywordsSection";
 import { LanguagesSection } from "./LanguagesSection";
 import { LocationRulesSection } from "./LocationRulesSection";
+import { ClanColoursSetting } from "./ClanColoursSetting";
 import { MapsSetting } from "./MapsSetting";
 import { NewCharacterIncentive } from "./NewCharacterIncentive";
 import { PlayTabsSetting } from "./PlayTabsSetting";
@@ -144,6 +145,7 @@ export const SETUP_CARDS: Record<SettingKey, Draw | null> = {
   clanNames: ({ troupe, canEdit }) => <ClanNamesSetting troupeId={troupe.id} canEdit={canEdit} />,
   specialisations: ({ troupe, can }) => <SpecializationsTab troupeId={troupe.id} canEdit={can.storyteller} />,
   maps: ({ troupe, can }) => <MapsSetting troupe={troupe} canEdit={can.running && !troupe.archived} />,
+  clanColours: ({ troupe, can }) => <ClanColoursSetting troupeId={troupe.id} canEdit={can.running && !troupe.archived} />,
   // Joining & creation
   splats: ({ troupe, canEdit }) => <SplatsCard troupe={troupe} canEdit={canEdit} />,
   sects: ({ troupe, canEdit }) => <SectsCard troupe={troupe} canEdit={canEdit} />,
