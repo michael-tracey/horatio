@@ -207,7 +207,7 @@ def request(db: Session, user: User | None, box: Box) -> MapTileArea:
             MapTileArea.max_zoom == MAX_ZOOM,
             MapTileArea.state.in_(("waiting", "extracting", "ready")),
         )
-        .order_by(MapTileArea.created_at.desc())
+        .order_by(MapTileArea.created_at.desc(), MapTileArea.id.desc())
     )
     area = covering.first()
     if area is not None:
@@ -288,7 +288,7 @@ def _take_waiting() -> None:
                     area = db.scalars(
                         select(MapTileArea)
                         .where(MapTileArea.state == "waiting")
-                        .order_by(MapTileArea.created_at)
+                        .order_by(MapTileArea.created_at, MapTileArea.id)
                         .limit(1)
                         .with_for_update(skip_locked=True)
                     ).first()
