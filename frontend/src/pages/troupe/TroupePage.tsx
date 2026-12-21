@@ -38,8 +38,8 @@ import { seesRoster } from "./roster";
 import { TroupeImportPage } from "./TroupeImport";
 import { SettingPages } from "./SettingTab";
 import { SettingsLink } from "./SettingsLink";
-import { SetupPage } from "./SetupPage";
-import type { SettingKey } from "./setupRegistry";
+import { SetupPage, useSetup } from "./SetupPage";
+import { setupLinks, type SettingKey } from "./setupRegistry";
 import { SharedBackgroundsTab } from "./SharedBackgroundsTab";
 import { StaffTab } from "./StaffTab";
 import { statusLink } from "../rules/rulesBrowser";
@@ -87,6 +87,9 @@ export function TroupePage() {
     enabled: running && !troupe.data?.archived,
   });
 
+  // Setup's sections, nested under it in the sidebar with how many of their settings differ (#1515).
+  const readsSetup = !!troupe.data && (running || (custodian && !troupe.data.archived));
+  const setup = useSetup(troupeId, readsSetup);
   const groups = troupe.data
     ? troupeTabGroups(
         troupe.data,
@@ -95,6 +98,7 @@ export function TroupePage() {
           ...counts,
           newsUnread: glance.data?.news_unread,
           announcementsUnread: glance.data?.announcements_unread,
+          setup: readsSetup ? setupLinks({ troupe: troupe.data, setup: setup.data }, abilities(troupe.data.my_role, custodianOn)) : undefined,
         },
         custodian,
       )

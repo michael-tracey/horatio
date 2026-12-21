@@ -974,10 +974,16 @@ export function changedCount(section: SetupSection, d: SetupData, can: Can): num
  * (none while the setup loads): for the list beside Setup, the phone's list of sections, and the
  * troupe sidebar's sub-items under its Setup link (#1517).
  */
-export function setupLinks(d: SetupData, can: Can): { key: SetupSection | typeof AT_A_GLANCE; to: string; label: string; count?: number }[] {
+export function setupLinks(d: SetupData, can: Can): { key: SetupSection | typeof AT_A_GLANCE; to: string; label: string; about: string; count?: number }[] {
   return [
-    { key: AT_A_GLANCE, to: setupLink(d.troupe.id, AT_A_GLANCE), label: "At a glance" },
-    ...SETUP_SECTIONS.map((s) => ({ key: s.key, to: setupLink(d.troupe.id, s.key), label: s.label, count: d.setup ? changedCount(s.key, d, can) : undefined })),
+    { key: AT_A_GLANCE, to: setupLink(d.troupe.id, AT_A_GLANCE), label: "At a glance", about: "The troupe's whole setup on one page, and what differs." },
+    ...SETUP_SECTIONS.map((s) => ({
+      key: s.key,
+      to: setupLink(d.troupe.id, s.key),
+      label: s.label,
+      about: s.intro,
+      count: d.setup ? changedCount(s.key, d, can) : undefined,
+    })),
   ];
 }
 

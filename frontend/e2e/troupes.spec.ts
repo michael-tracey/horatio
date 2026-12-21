@@ -462,7 +462,8 @@ test("on a phone Setup opens on its sections, each with how many of its settings
   await expect(awarded.getByText("Default: 8 a game, 2 a downtime")).toBeVisible();
   const range = advancement.getByRole("region", { name: "XP floor and ceiling", exact: true });
   expect((await awarded.boundingBox())!.x).toBe((await range.boundingBox())!.x);
-  const back = l.locator("main").getByRole("link", { name: "Setup", exact: true });
+  // The top bar's menu button is a back arrow to the list now (#1517).
+  const back = l.getByRole("link", { name: "Back to Setup", exact: true });
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await back.tap();
   await expect(list).toBeVisible();
@@ -664,10 +665,11 @@ test("Setup and Specialisations pick their parts from one list down the side on 
   await expect(button).toHaveAccessibleName(/^Backgrounds\W+Haven$/);
   await l.screenshot(shots("specializations-parts-phone"));
 
-  // On a desktop: Setup's sections in one column down the left, the open one beside them.
+  // On a desktop: Setup's sections under its link in the troupe's sidebar (#1517), the open one beside them.
   const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
   await desk.goto(`${base}/setup/rules`);
-  const list = desk.locator("main").getByRole("navigation", { name: "Setup", exact: true });
+  // The group under its heading holds the Setup link, and the list of its sections inside it.
+  const list = desk.getByRole("navigation", { name: "Troupe", exact: true }).getByRole("list", { name: "Setup", exact: true }).getByRole("list", { name: "Setup", exact: true });
   await expect(list.getByRole("button")).toBeHidden();
   await expect(list.getByRole("link")).toHaveText(sections);
   const boxes = await Promise.all((await list.getByRole("link").all()).map(async (link) => (await link.boundingBox())!));

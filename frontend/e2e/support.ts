@@ -224,7 +224,7 @@ export async function expectTabCount(page: Page, tab: string, count: string | nu
   await shutSections(page, nav);
 }
 
-/** The group(s) each of a troupe's tabs is in (troupeTabs.ts): House rules is under Setting up for those who change it. */
+/** The group(s) each of a troupe's tabs is in (troupeTabs.ts). */
 const TROUPE_GROUPS: Record<string, string[]> = {
   Overview: ["Troupe"],
   "The setting": ["Troupe"],

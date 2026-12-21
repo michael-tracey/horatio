@@ -4,7 +4,6 @@ import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-rou
 import { api, unwrap } from "../../api/client";
 import type { TroupeOut } from "../../api/types";
 import { SectionLabel } from "../../components/Headings";
-import { PartPicker } from "../../components/PartPicker";
 import { ChangedMark, SettingCard, SetupMarks, showFound, type SetupMark } from "../../components/SettingCard";
 import { Card } from "../../components/ui";
 import { useTitle } from "../../title";
@@ -12,6 +11,7 @@ import { featureOn } from "./features";
 import { GettingReadySetup } from "./GettingReady";
 import type { abilities } from "./roles";
 import { FeatureSwitch, SETUP_CARDS, type CardProps } from "./SetupCards";
+import { useTroupeBack } from "./TroupeNav";
 import {
   AT_A_GLANCE,
   changedCount,
@@ -47,7 +47,7 @@ export function useWide(): boolean {
 }
 
 /** How many of the troupe's settings differ from a new troupe or the book, and its other setup (`GET /troupes/{id}/setup`). */
-export function useSetup(troupeId: string) {
+export function useSetup(troupeId: string, enabled = true) {
   return useQuery({
     queryKey: ["setup", troupeId],
     queryFn: () =>
@@ -56,6 +56,7 @@ export function useSetup(troupeId: string) {
           params: { path: { troupe_id: troupeId } },
         }),
       ),
+    enabled,
   });
 }
 
@@ -81,17 +82,7 @@ const changedText = (n: number) => `${n} changed`;
  * Its running staff see it, and the custodian reading the troupe (#1320); its storytellers
  * change it (`canEdit`), assistant storytellers read it and write the setting document.
  */
-export function SetupPage({
-  troupe,
-  can,
-  canEdit,
-  canEditRules,
-}: {
-  troupe: TroupeOut;
-  can: Can;
-  canEdit: boolean;
-  canEditRules: boolean;
-}) {
+export function SetupPage({ troupe, can, canEdit, canEditRules }: { troupe: TroupeOut; can: Can; canEdit: boolean; canEditRules: boolean }) {
   const wide = useWide();
   const setup = useSetup(troupe.id);
   const data: SetupData = { troupe, setup: setup.data };
@@ -112,8 +103,10 @@ export function SetupPage({
     };
   };
 
-  const routes = (
+  // One tree at every width, so a card's fields aren't lost as the screen turns (#1515).
+  return (
     <SetupMarks.Provider value={marks}>
+      <BackToList troupeId={troupe.id} wide={wide} />
       <Routes>
         <Route index element={wide ? <Navigate to={AT_A_GLANCE} replace /> : <SectionList data={data} can={can} />} />
         <Route path={AT_A_GLANCE} element={<AtAGlance data={data} can={can} canEdit={canEdit} />} />
@@ -123,41 +116,22 @@ export function SetupPage({
       </Routes>
     </SetupMarks.Provider>
   );
-
-  return (
-    <>
-      {wide ? (
-        <PartPicker
-          label="Setup"
-          parts={setupLinks(data, can).map(({ to, label, count }) => ({ to, label, count, countLabel: "changed" }))}
-        >
-          {routes}
-        </PartPicker>
-      ) : (
-        <>
-          <BackToList troupeId={troupe.id} />
-          {routes}
-        </>
-      )}
-    </>
-  );
 }
 
-/** On a phone, inside a section: the way back to the list of sections. */
-function BackToList({ troupeId }: { troupeId: string }) {
+/**
+ * On a phone, inside a section: the top bar's menu button becomes a back arrow to the list of
+ * sections (#1517). Wider, the sections are under Setup in the sidebar, with no list to go back to.
+ */
+function BackToList({ troupeId, wide }: { troupeId: string; wide: boolean }) {
   const { pathname } = useLocation();
-  if (pathname.replace(/\/$/, "") === setupLink(troupeId)) return null;
-  return (
-    <Link to={setupLink(troupeId)} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-mist hover:text-parchment">
-      <span aria-hidden>‹</span> Setup
-    </Link>
-  );
+  const list = setupLink(troupeId);
+  useTroupeBack(!wide && pathname.replace(/\/$/, "") !== list ? { to: list, label: "Setup" } : null);
+  return null;
 }
 
 /** On a phone, what Setup opens on: its sections, At a glance first, each with how many of its settings differ. */
 function SectionList({ data, can }: { data: SetupData; can: Can }) {
   const total = SETUP_SECTIONS.reduce((n, s) => n + changedCount(s.key, data, can), 0);
-  useTitle("Setup");
   return (
     <nav aria-label="Setup sections" className="flex flex-col gap-2">
       <p className="mb-1 text-sm text-mist">
@@ -194,7 +168,6 @@ function SectionList({ data, can }: { data: SetupData; can: Can }) {
 function AtAGlance({ data, can, canEdit }: { data: SetupData; can: Can; canEdit: boolean }) {
   const { troupe } = data;
   const total = SETUP_SECTIONS.reduce((n, s) => n + changedCount(s.key, data, can), 0);
-  useTitle("At a glance");
   return (
     <div role="group" aria-label="At a glance" className="flex flex-col gap-6">
       <div>
@@ -281,12 +254,11 @@ function SectionHeading({ section, data, can }: { section: (typeof SETUP_SECTION
 /** A section: its settings as cards, in one column on a phone. */
 function SectionPage({ props, data }: { props: CardProps; data: SetupData }) {
   const section = sectionOf(useParams().section);
-  useTitle(section?.label);
   if (!section) return <Navigate to={setupLink(data.troupe.id)} replace />;
   return (
     <div role="group" aria-label={section.label}>
       <SectionHeading section={section} data={data} can={props.can} />
-      <div className="grid items-start gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 md:grid-cols-2">
         {sectionSettings(section.key as SetupSection, data.troupe, props.can).map((k) => (
           <SectionCard key={k} setting={k} props={props} data={data} />
         ))}
@@ -325,11 +297,14 @@ function SettingPage({ props, data }: { props: CardProps; data: SetupData }) {
   const params = useParams();
   const section = sectionOf(params.section);
   const key = SETTING_KEYS.find((k) => SETTINGS[k].section === section?.key && SETTINGS[k].page === params.page);
-  useTitle(key && SETTINGS[key].title);
+  // Named after the section's link, the troupe's frame says where it is; this names the page inside it.
+  const at = useRef<HTMLSpanElement>(null);
+  useTitle(key && SETTINGS[key].title, at);
   if (!section || !key || !SETUP_CARDS[key]) return <Navigate to={setupLink(data.troupe.id, section?.key)} replace />;
   const s = SETTINGS[key];
   return (
     <div role="group" aria-label={s.title} className="flex flex-col gap-4">
+      <span ref={at} hidden />
       <div>
         <Link to={setupLink(data.troupe.id, section.key)} className="inline-flex min-h-11 items-center gap-1 text-sm text-mist hover:text-parchment">
           <span aria-hidden>‹</span> {section.label}

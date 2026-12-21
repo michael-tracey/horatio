@@ -76,7 +76,10 @@ describe("Setup's list of settings (#1515)", () => {
   });
 
   it("draws each setting from a card that names it, or the card of the setting it is within", () => {
-    const all = screens.filter((s) => s.file !== "setupRegistry.ts").map((s) => s.text).join("\n");
+    const all = screens
+      .filter((s) => s.file !== "setupRegistry.ts")
+      .map((s) => s.text)
+      .join("\n");
     const unnamed = SETTING_KEYS.filter((k) => !SETTINGS[k].page && !new RegExp(`SETTINGS\\.${k}\\b|setting="${k}"`).test(all));
     expect(unnamed).toEqual([]);
     for (const k of SETTING_KEYS) {
