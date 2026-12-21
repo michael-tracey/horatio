@@ -105,7 +105,7 @@ Only the lead storyteller (and the custodian) can do these:
 
 ## Finding your way around a troupe
 
-A troupe's page has its tabs in groups, one for each job. Which tabs you see depends on your role, but a tab is always in the same group: players who may read the troupe's Court over time find it under **Court** too. The one exception is **House rules**: players and narrators read it under **Troupe**; storytellers and assistant storytellers change the house rules in **Setup**, and preview the page from there.
+A troupe's page has its tabs in groups, one for each job. Which tabs you see depends on your role, but a tab is always in the same group: players who may read the troupe's Court over time find it under **Court** too. There are two exceptions. **House rules**: players and narrators read it under **Troupe**; storytellers and assistant storytellers change the house rules in **Setup**, and preview the page from there. **Map**: staff find it under **City**, and players beside **The setting**, under **Troupe** (see [The map](#the-map)).
 
 | Group | Tabs |
 | --- | --- |
@@ -113,7 +113,8 @@ A troupe's page has its tabs in groups, one for each job. Which tabs you see dep
 | Characters | Approvals, Roster, Players, Lines and veils, Equipment, Shared backgrounds |
 | Game night | At game, Scenes ↗ (opens the scenes page), Requests, Conversations, Letters, Award XP |
 | Court | Titles, Court over time, Boons, Bonds, Web of obligation |
-| Between games | Downtimes, My work, Fill tables, Influence log, Locations, Quests |
+| City | Map, Locations, Feeding territories (while the troupe plays feeding territories) |
+| Between games | Downtimes, My work, Fill tables, Influence log, Quests |
 | Setup | Setup: every option for the troupe, by section (see [Setup](#setting-up-settings)) |
 
 **Characters** opens on its **Roster**. Some tabs have parts of their own: **The setting** has the [Story bible](#the-story-bible), **News** its [Agencies](#news-agencies), **Approvals** what is [Being built](#being-built), and **Setup** its sections, from **At a glance**. The [troupe log](#the-troupe-log) opens from the Overview.
@@ -543,9 +544,28 @@ An item can have **uses left**: a vial's doses, a Hand of Glory's five uses, a p
 
 ## Locations and quests
 
+The troupe's **City** heading holds what is where in its city: **Map**, **Locations** and, while the troupe plays them, **Feeding territories**. On a phone it is in the troupe menu with the other headings. The troupe's search finds each of them.
+
+### The map
+
+**City › Map** shows the troupe's map of its domain: an uploaded picture (a screenshot, a period map or a hand-drawn one) or a real-world map, with its places drawn on top. Every member of the troupe can open it, and each sees only what their role lets them:
+
+- **Storytellers and assistant storytellers** see everything: secret and ended domain claims, and every location's pin.
+- **Narrators and players** see the districts, the domain claims made public and in force, the feeding territories (while the troupe plays them), the Elysiums and the venue of a game to come, and points staff have made public. A player also sees their own characters' Havens and the locations they control, and nothing of anyone else's.
+
+Players get a **Map** tab beside **The setting** once the troupe has a map; until then they don't see one. Narrators find Map under **City** once there is a map, too.
+
+On the map:
+
+- Drag to move it, and pinch, scroll or double-tap to zoom in. **Zoom in**, **Zoom out** and **Show the whole map** are at its side.
+- Tap a place for a card with its name and what it is, such as "Domain claimed by Kit, Baron" or "Your character's Haven". Staff also see whether a claim is secret or not current, a claim's dates and notes, and a link to the place's own record: the location, the feeding territories or the claimant's sheet.
+- **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens and Labelled points. Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
+- **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map with that place's card open.
+- When the troupe has more than one map, choose one at the top. It opens on the main map.
+
 ### Locations
 
-**Between games › Locations** is the troupe's record of the places that matter in its chronicle, and its characters' havens, with who controls each. Storytellers and assistant storytellers keep it; players and narrators never see it, except that a player keeps part of their own Haven from their sheet (see below).
+**City › Locations** is the troupe's record of the places that matter in its chronicle, and its characters' havens, with who controls each. Storytellers and assistant storytellers keep it; players and narrators never see it, except that a player keeps part of their own Haven from their sheet (see below).
 
 - **Add a location** adds one.
 - The list is a table of each location's name, type, controller, qualities (negative ones in red), influence area and whether it is locked. On a phone each row folds into a short card, with the same details under its name, each with what it is: **Type**, **Controller** and so on.
@@ -555,6 +575,10 @@ An item can have **uses left**: a vial's doses, a Hand of Glory's five uses, a p
 - **Havens players keep.** A player whose character has the Haven background can put their Haven on the list from their sheet, and change its name, description, address, map link and advantages (one for each dot of Haven, with Security free for a character with the Security skill). Each change goes in the Haven's log under their name. Your notes, a lock, joint control and heirs, quests and secret negative qualities stay yours: the player never sees them, and sees other negative qualities only as their effect. If you mark one of the troupe's locations as a character's Haven, the player sees it but can't change it.
 
 The troupe's house options for locations are under [Location rules](#location-rules).
+
+### Feeding territories
+
+**City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. A territory revoked or lost leaves the list. Its **Settings ›** link opens the Feeding card in Setup.
 
 ### Quests
 
@@ -709,7 +733,7 @@ The **Story bible** is the setting's staff-only companion (MET: VTM p. 336). For
 
 ### A feature's own settings
 
-A working tab whose feature has settings, such as Who's Who, At game, Boons, Bonds, Locations, Quests, the Roster, Approvals, Titles and Staff, has a **Settings ›** link at the right, above the tab's content. It opens Setup at the card that holds them: Who's Who, Boons, Bonds and seats at court under **Court**; the At game settings under **Game nights**; Locations and Quests under **Between games**; Retainers and Stock NPCs under **Rules played differently**; Backstories and Free changes under **Joining & creation**, and Teachers under **Advancement**; two-step sign-in under **Troupe**. What changes in play stays on the tab: who holds which feeding territory is on **Between games › Locations**.
+A working tab whose feature has settings, such as Who's Who, At game, Boons, Bonds, Locations, Quests, the Roster, Approvals, Titles and Staff, has a **Settings ›** link at the right, above the tab's content. It opens Setup at the card that holds them: Who's Who, Boons, Bonds and seats at court under **Court**; the At game settings under **Game nights**; Locations and Quests under **Between games**; Retainers and Stock NPCs under **Rules played differently**; Backstories and Free changes under **Joining & creation**, and Teachers under **Advancement**; two-step sign-in under **Troupe**. What changes in play stays on the tab: who holds which feeding territory is on **City › Feeding territories**.
 
 - **Who's Who**: whether it also shows the negative status each character carries into a game here, and whether players see its sire lines.
 - **At game** (**Game night › At game**), for the Play View and the game itself:
@@ -796,7 +820,7 @@ NPCs are never limited by either.
 > **If your troupe uses this:** with feeding on, you can switch on the optional Vol. 2 rules, each on its own:
 >
 > - **Blood Resonance**: players name the humor they hunt for; staff answer with the Resonance fed on and any Dyscrasia.
-> - **Feeding territories**: areas only the characters the domain's Authority names may feed in. A **Feeding territories** card then appears here, where storytellers and assistant storytellers keep the list as the Authority proclaims it.
+> - **Feeding territories**: areas only the characters the domain's Authority names may feed in. **City › Feeding territories** then appears, where storytellers and assistant storytellers keep the list as the Authority proclaims it (see [Feeding territories](#feeding-territories)).
 > - **The Rack (advanced feeding)**: each character takes one vessel, a Feeding Card, from the cycle's Rack. It needs Blood Resonance.
 
 Switching feeding off only hides it. What was recorded is kept and comes back if you switch it on again.
