@@ -3158,11 +3158,13 @@ test("feeding territories: a holder patrols hers, a poacher is caught there, and
   const { lead: l, player: b, troupe, bram, agnes, cycle, send, open } = await feedingTroupe(...people, `Docklands Court ${run}`, holder);
   const a = holder.page;
 
-  // The lead switches feeding territories on in Setup, and assigns the Docks to Agnes on the Locations tab.
+  // The lead switches feeding territories on in Setup, and assigns the Docks to Agnes on their page, under City (#1524).
   await setupSection(l, troupe, "between-games");
   await feedingCard(l).getByRole("switch", { name: /^Feeding territories/ }).click();
   await expect(feedingCard(l).getByRole("switch", { name: /^Feeding territories/ })).toBeChecked();
-  await l.goto(`/troupes/${troupe}/locations`);
+  await l.goto(`/troupes/${troupe}`);
+  await troupeTab(l, "Feeding territories");
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe}/feeding-territories$`));
   const territories = l.locator("section").filter({ has: l.getByRole("heading", { name: "Feeding territories" }) });
   await territories.getByRole("button", { name: "Add a territory" }).click();
   await territories.getByLabel("Name").fill("Docks");

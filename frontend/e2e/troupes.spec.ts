@@ -926,8 +926,10 @@ test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone 
   await expect(aside).toContainText(troupeName);
   await expect(aside).toContainText("You: Lead storyteller");
   const sidebar = l.getByRole("navigation", { name: "Troupe", exact: true });
-  await expect(sidebar.locator("p")).toHaveText(["Troupe", "Characters", "NPCs", "Game night", "Court", "Between games", "Setup"]);
+  await expect(sidebar.locator("p")).toHaveText(["Troupe", "Characters", "NPCs", "Game night", "Court", "City", "Between games", "Setup"]);
   await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  // The City heading, after Court (#1524): the domain's map and its locations.
+  await expect(sidebar.getByRole("list", { name: "City", exact: true }).getByRole("link")).toHaveText(["Map", "Locations"]);
   // Each link's line is its tooltip; choosing one goes there and marks it, and names the browser's tab.
   const npcs = sidebar.getByRole("link", { name: "All NPCs" });
   await expect(npcs).toHaveAttribute("title", /Quick NPCs/);
@@ -940,6 +942,8 @@ test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone 
   await expect(l.getByRole("button", { name: "Open the troupe menu" })).toBeHidden();
   // Its search finds pages and settings in one list; Enter opens the first.
   const find = l.getByRole("searchbox", { name: "Find a page or setting" });
+  await find.fill("map");
+  await expect(l.getByRole("list", { name: "Pages found" }).getByRole("link").first()).toHaveText(/^Map/);
   await find.fill("award");
   await expect(l.getByRole("list", { name: "Pages found" }).getByRole("link", { name: /^Award XP/ })).toBeVisible();
   await l.screenshot(shots("troupe-sidebar-search"));
@@ -974,6 +978,7 @@ test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone 
   const sheet = (await menu.boundingBox())!;
   expect([sheet.x, sheet.y, sheet.width, sheet.height].map(Math.round)).toEqual([0, 0, 390, 844]);
   const titles = menu.getByRole("list", { name: "Court" }).getByRole("link", { name: "Titles" });
+  await expect(menu.getByRole("list", { name: "City" }).getByRole("link")).toHaveText(["Map", "Locations"]);
   expect((await titles.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await expect(menu.getByRole("button", { name: "Close the menu" })).toBeFocused();
   await phone.keyboard.press("Tab");
@@ -5638,10 +5643,10 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   const characterTabs = await groupTabs(l, "Characters");
   await expect(characterTabs.getByRole("link").first()).toHaveText(/^Approvals/);
   await expect(characterTabs.getByRole("link", { name: /Approvals/ }).getByLabel("1 waiting")).toBeVisible();
-  // The characters' records are among them too (#1048), and the troupe's locations are with its downtimes.
+  // The characters' records are among them too (#1048), and the troupe's locations are with its map, under City (#1524).
   await expect(characterTabs.getByRole("link")).toHaveText([/^Approvals/, "Roster", "Players", "Lines and veils", "Shared backgrounds", "Equipment"]);
-  const between = (await groupTabs(l, "Between games")).getByRole("link", { name: "Locations", exact: true });
-  await expect(between).toBeVisible();
+  const city = (await groupTabs(l, "City")).getByRole("link", { name: "Locations", exact: true });
+  await expect(city).toBeVisible();
   await shutSections(l);
   // On Hollis's sheet the lead is told whose it is and as whom they look, with the way back.
   await l.goto(`/characters/${id}`);

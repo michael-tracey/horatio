@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { backstoryOptional, closeContextsAfterEach, isNarrow, isPhone, makeCustodian, person, run, shots } from "./support";
+import { backstoryOptional, closeContextsAfterEach, expectTabOpen, isNarrow, isPhone, makeCustodian, openSections, person, run, shots, shutSections, troupeTab } from "./support";
 
-/** The domain's maps (#1518): the map screen, phone first (#1521). */
+/** The domain's maps (#1518): the map screen, phone first (#1521), and the way to it (#1524). */
 
 closeContextsAfterEach();
 
@@ -43,10 +43,18 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   // A phone the size of most: 390 × 844.
   if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
 
-  // Staff reach the map from Locations until it has a place in the navigation (#1524).
-  await l.goto(`/troupes/${troupeId}/locations`);
-  await l.getByRole("main").getByRole("link", { name: "Map", exact: true }).click();
+  // Staff reach the map from the City heading (#1524): in the sidebar on a wide screen, in the
+  // troupe menu on a phone, with Locations beside it.
+  await l.goto(`/troupes/${troupeId}`);
+  let city = l.getByRole("navigation", { name: "Troupe", exact: true }).getByRole("list", { name: "City", exact: true });
+  if (isPhone(l)) {
+    await l.getByRole("button", { name: "Open the troupe menu" }).click();
+    city = l.getByRole("dialog", { name: "Troupe menu" }).getByRole("list", { name: "City", exact: true });
+  }
+  await expect(city.getByRole("link")).toHaveText(["Map", "Locations"]);
+  await city.getByRole("link", { name: "Map", exact: true }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/map$`));
+  await expectTabOpen(l, "City", "Map");
   const drawn = l.getByRole("group", { name: "Map: The city" });
   await expect(drawn).toBeVisible();
   await expect(drawn.getByRole("button", { name: "Old Town, District" })).toBeVisible();
@@ -124,6 +132,13 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await expect(l.getByRole("listitem", { name: "Harbourfront" })).toBeVisible();
 });
 
+/** The player's troupe tabs in sight: the row holding The setting on a wide screen, the section picker's sheet on a phone. */
+async function playerTabs(p: Page) {
+  if (isPhone(p)) return openSections(p);
+  const main = p.locator("main");
+  return main.getByRole("navigation").filter({ has: p.getByRole("link", { name: "The setting", exact: true }) });
+}
+
 const HEADERS = { "X-Horatio": "1" };
 
 /** A request that must succeed, with its answer. */
@@ -153,6 +168,88 @@ async function havenVampire(owner: Page, lead: Page, troupeId: string, name: str
   await send(lead, "POST", `/api/approvals/${asked.id}/approve`);
   return id;
 }
+
+test("maps: a player's Map tab comes once the troupe has a map, beside The setting, and shows its public places and their own Haven alone (#1524)", async ({ browser }) => {
+  const custodian = await person(browser, "citymap-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "citymap-lead");
+  const player = await person(browser, "citymap-player");
+  const rival = await person(browser, "citymap-rival");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Domain of Havens ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  const l = lead.page;
+  const mira = await havenVampire(player.page, l, troupeId, "Mira Vane");
+  const rook = await havenVampire(rival.page, l, troupeId, "Rook Hale");
+
+  // No map yet: the player's tabs are as they were, with no Map among them.
+  const p = player.page;
+  await p.goto(`/troupes/${troupeId}`);
+  let tabs = await playerTabs(p);
+  await expect(tabs.getByRole("link", { name: "The setting" }).last()).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Map", exact: true })).toHaveCount(0);
+  await shutSections(p);
+
+  // The lead draws the city through the API (the staff tools are #1522's): a district, a public
+  // claim and a secret one, each character's Haven, a location of staff's, and a point for staff.
+  const map = await l.request.post(`/api/troupes/${troupeId}/maps`, { headers, data: { name: "The domain", kind: "image" } });
+  expect(map.status(), await map.text()).toBe(201);
+  const mapId = (await map.json()).id;
+  const picture = await l.request.post(`/api/maps/${mapId}/image`, {
+    headers,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const areas = [
+    { kind: "district", name: "Old Quarter", points: [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]] },
+    { kind: "claim", name: "Harbour Barony", claimant: "named", claimant_name: "Baron Ash", points: [[0.5, 0.1], [0.9, 0.1], [0.9, 0.4]] },
+    { kind: "claim", name: "Sabbat Ground", claimant: "sect", claimant_name: "Sabbat", public: false, points: [[0.5, 0.5], [0.9, 0.5], [0.9, 0.9]] },
+  ];
+  for (const area of areas) {
+    const drawn = await l.request.post(`/api/maps/${mapId}/areas`, { headers, data: area });
+    expect(drawn.status(), await drawn.text()).toBe(201);
+  }
+  const places = [
+    { name: "Mira's Loft", kind: "haven", rating: 2, haven_of_id: mira, x: 0.2, y: 0.6 },
+    { name: "Rook's Cellar", kind: "haven", rating: 2, haven_of_id: rook, x: 0.3, y: 0.7 },
+    { name: "The Warehouse", rating: 2, x: 0.6, y: 0.8 },
+  ];
+  for (const { x, y, ...place } of places) {
+    const location = await l.request.post(`/api/troupes/${troupeId}/locations`, { headers, data: place });
+    expect(location.status(), await location.text()).toBe(201);
+    const pinned = await l.request.post(`/api/maps/${mapId}/pins`, { headers, data: { x, y, location_id: (await location.json()).id } });
+    expect(pinned.status(), await pinned.text()).toBe(201);
+  }
+  const point = await l.request.post(`/api/maps/${mapId}/pins`, { headers, data: { x: 0.8, y: 0.2, label: "Stash" } });
+  expect(point.status(), await point.text()).toBe(201);
+
+  // Now the player has Map, beside The setting.
+  await p.reload();
+  tabs = await playerTabs(p);
+  // Once the troupe's maps have loaded.
+  await expect(tabs.getByRole("link", { name: "Map", exact: true }).last()).toBeVisible();
+  const names = (await tabs.getByRole("link").allTextContents()).map((name) => name.trim());
+  expect(names[names.lastIndexOf("The setting") + 1]).toBe("Map");
+  await shutSections(p);
+  await troupeTab(p, "Map");
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/map$`));
+  await expectTabOpen(p, "Troupe", "Map");
+
+  // The district and the public claim, and Mira's Haven, marked as theirs; nothing of staff's, nor Rook's Haven.
+  const drawn = p.getByRole("group", { name: "Map: The domain" });
+  await expect(drawn.getByRole("button", { name: "Old Quarter, District" })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Harbour Barony, Domain claimed by Baron Ash" })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Mira's Loft, Your character's Haven" })).toBeVisible();
+  for (const hidden of ["Sabbat Ground", "Rook's Cellar", "The Warehouse", "Stash"]) await expect(drawn.getByRole("button", { name: new RegExp(`^${hidden},`) })).toHaveCount(0);
+  await p.screenshot(shots("map-player"));
+
+  // The lead, on the same map, sees all of it.
+  await l.goto(`/troupes/${troupeId}/map`);
+  const all = l.getByRole("group", { name: "Map: The domain" });
+  for (const shown of ["Sabbat Ground", "Rook's Cellar", "The Warehouse", "Stash"]) await expect(all.getByRole("button", { name: new RegExp(`^${shown},`) })).toBeVisible();
+});
 
 type Pin = { name: string; x: number; y: number; auto: boolean; placed_from: string; locked: boolean };
 const pinOf = async (page: Page, mapId: string, name: string): Promise<Pin | undefined> =>
