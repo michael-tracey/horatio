@@ -1,0 +1,637 @@
+"""Domain maps (#1519): a troupe's maps, kept by its running staff, with districts,
+domain claims, feeding territories' shapes and pins drawn on them; and what each
+member of the troupe sees of a map (horatio.maps.seen)."""
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from horatio import troupe_zones
+from horatio.config import get_settings
+from horatio.models import AuditEvent, Character, MapPin, ScheduledGame
+from horatio.models import Troupe as TroupeRecord
+from tests.api_helpers import Person, Troupe, new_character, sign_up
+from tests.test_api_downtimes import member_character
+from tests.test_api_pictures import photo
+
+SQUARE = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]]
+
+
+@pytest.fixture
+def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
+    return Troupe(client_for, session)
+
+
+@pytest.fixture
+def kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    directory = tmp_path / "uploads"
+    directory.mkdir()
+    monkeypatch.setattr(get_settings(), "upload_dir", str(directory))
+    return directory
+
+
+def add_map(troupe: Troupe, name: str = "The city", by: Person | None = None, **body: Any) -> Any:
+    return (by or troupe.storyteller).client.post(
+        f"/troupes/{troupe.id}/maps", json={"name": name, "kind": "image", **body}
+    )
+
+
+def made_map(troupe: Troupe, name: str = "The city", **body: Any) -> dict[str, Any]:
+    made = add_map(troupe, name, **body)
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
+def draw(troupe: Troupe, map_id: str, by: Person | None = None, **body: Any) -> Any:
+    return (by or troupe.assistant).client.post(
+        f"/maps/{map_id}/areas", json={"points": SQUARE, **body}
+    )
+
+
+def drawn(troupe: Troupe, map_id: str, **body: Any) -> dict[str, Any]:
+    made = draw(troupe, map_id, **body)
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
+def pin(troupe: Troupe, map_id: str, by: Person | None = None, **body: Any) -> Any:
+    return (by or troupe.assistant).client.post(
+        f"/maps/{map_id}/pins", json={"x": 0.5, "y": 0.5, **body}
+    )
+
+
+def pinned(troupe: Troupe, map_id: str, **body: Any) -> dict[str, Any]:
+    made = pin(troupe, map_id, **body)
+    assert made.status_code == 201, made.text
+    return made.json()
+
+
+def location(troupe: Troupe, name: str, **body: Any) -> str:
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/locations", json={"name": name, "rating": 2, **body}
+    )
+    assert made.status_code == 201, made.text
+    return str(made.json()["id"])
+
+
+def with_haven(troupe: Troupe, character_id: str) -> str:
+    """The character's Haven on the troupe's list, staff given it a dot of Haven."""
+    given = troupe.storyteller.client.post(
+        f"/characters/{character_id}/give",
+        json={
+            "category": "backgrounds",
+            "name": "Haven",
+            "detail": "",
+            "rating": 1,
+            "free": True,
+            "reason": "test",
+        },
+    )
+    assert given.status_code == 200, given.text
+    name = troupe.session.get_one(Character, uuid.UUID(character_id)).name
+    return location(troupe, f"{name}'s Haven", kind="haven", rating=1, haven_of_id=character_id)
+
+
+def today(troupe: Troupe) -> date:
+    """Today on the troupe's clock, by which a claim is current."""
+    return troupe_zones.rule_day(troupe.session.get_one(TroupeRecord, uuid.UUID(troupe.id)))
+
+
+def read(person: Person, map_id: str) -> dict[str, Any]:
+    got = person.client.get(f"/maps/{map_id}")
+    assert got.status_code == 200, got.text
+    return got.json()
+
+
+def names(seen: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """The areas' and pins' names a reader sees."""
+    return {a["name"] for a in seen["areas"]}, {p["name"] for p in seen["pins"]}
+
+
+# --- keeping the maps ---------------------------------------------------------------------
+
+
+def test_running_staff_keep_the_maps_and_the_first_is_main(troupe: Troupe) -> None:
+    city = made_map(troupe)
+    assert city["main"] is True and city["kind"] == "image" and city["image"] is None
+    assert city["can_edit"] is True and city["view"] is None
+    outside = made_map(
+        troupe,
+        "Outside the city",
+        kind="world",
+        view={"lat": 51.45, "lon": -2.59, "zoom": 12},
+        bounds=[-2.7, 51.4, -2.5, 51.5],
+    )
+    assert outside["main"] is False
+    assert outside["view"] == {"lat": 51.45, "lon": -2.59, "zoom": 12}
+    assert outside["bounds"] == [-2.7, 51.4, -2.5, 51.5]
+
+    # A real-world map says where it opens; a picture map has no view.
+    assert add_map(troupe, "Nowhere", kind="world").status_code == 422
+    assert add_map(troupe, "Odd", view={"lat": 0, "lon": 0, "zoom": 1}).status_code == 422
+    assert add_map(troupe, "  The   city ").status_code == 409
+
+    url = f"/troupes/{troupe.id}/maps"
+    for person in (troupe.lead, troupe.storyteller, troupe.assistant, troupe.custodian):
+        listed = person.client.get(url)
+        assert [m["name"] for m in listed.json()] == ["The city", "Outside the city"]
+
+    # Main moves; the order changes.
+    made_main = troupe.assistant.client.patch(f"/maps/{outside['id']}", json={"main": True})
+    assert made_main.json()["main"] is True
+    reordered = troupe.assistant.client.put(
+        f"{url}/order", json={"ids": [outside["id"], city["id"]]}
+    )
+    assert [(m["name"], m["main"]) for m in reordered.json()] == [
+        ("Outside the city", True),
+        ("The city", False),
+    ]
+    assert troupe.assistant.client.put(f"{url}/order", json={"ids": [city["id"]]}).status_code == (
+        422
+    )
+
+    renamed = troupe.assistant.client.patch(
+        f"/maps/{outside['id']}",
+        json={"name": "The county", "view": {"lat": 51, "lon": -2, "zoom": 9}, "bounds": None},
+    ).json()
+    assert (renamed["name"], renamed["view"]["zoom"], renamed["bounds"]) == ("The county", 9, None)
+    assert (
+        troupe.assistant.client.patch(
+            f"/maps/{city['id']}", json={"view": {"lat": 1, "lon": 1, "zoom": 1}}
+        ).status_code
+        == 422
+    )
+
+    # Deleting the main map makes the next one main.
+    assert troupe.assistant.client.delete(f"/maps/{outside['id']}").status_code == 204
+    [left] = troupe.assistant.client.get(url).json()
+    assert (left["name"], left["main"]) == ("The city", True)
+
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any("added the map The city" in m for m in messages)
+    assert any("made Outside the city the troupe's main map" in m for m in messages)
+    assert any("removed the map The county" in m for m in messages)
+
+
+def test_only_running_staff_keep_maps_and_only_members_see_them(troupe: Troupe) -> None:
+    city = made_map(troupe)
+    member_character(troupe, troupe.player, "Agnes")
+    for person in (troupe.narrator, troupe.player):
+        assert add_map(troupe, "Mine", by=person).status_code == 403, person.email
+        assert person.client.patch(f"/maps/{city['id']}", json={"name": "x"}).status_code == 403
+        assert person.client.delete(f"/maps/{city['id']}").status_code == 403
+        assert draw(troupe, city["id"], by=person, kind="district", name="x").status_code == 403
+        assert pin(troupe, city["id"], by=person, label="x").status_code == 403
+        assert read(person, city["id"])["can_edit"] is False
+    # Not a member: the troupe's maps aren't there.
+    other = sign_up(troupe.client_for, "outsider")
+    new_character(troupe, other, "Wanderer")
+    for person in (troupe.stranger, other):
+        assert person.client.get(f"/troupes/{troupe.id}/maps").status_code == 404
+        assert person.client.get(f"/maps/{city['id']}").status_code == 404
+        assert add_map(troupe, "Theirs", by=person).status_code == 404
+    # The custodian, with custodian access on, keeps them as staff do.
+    assert add_map(troupe, "Custodian's", by=troupe.custodian).status_code == 201
+    unswitched = sign_up(
+        troupe.client_for, "dormant", custodian=True, session=troupe.session, switched_on=False
+    )
+    assert unswitched.client.get(f"/maps/{city['id']}").status_code == 404
+
+
+def test_an_archived_troupes_maps_are_only_the_custodians(troupe: Troupe, session: Session) -> None:
+    city = made_map(troupe)
+    member_character(troupe, troupe.player, "Agnes")
+    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).archived_at = datetime.now(UTC)
+    session.flush()
+    for person in (troupe.lead, troupe.assistant, troupe.player):
+        assert person.client.get(f"/maps/{city['id']}").status_code == 404, person.email
+    assert read(troupe.custodian, city["id"])["name"] == "The city"
+
+
+def test_a_picture_map_keeps_its_picture_whole(troupe: Troupe, kept: Path) -> None:
+    city = made_map(troupe)
+    member_character(troupe, troupe.player, "Agnes")
+    url = f"/maps/{city['id']}/image"
+    up = troupe.assistant.client.post(
+        url, files={"file": ("city.png", photo((5000, 2500), "PNG", mode="RGBA"), "image/png")}
+    )
+    assert up.status_code == 200, up.text
+    image = up.json()["image"]
+    assert (image["width"], image["height"]) == (4096, 2048)
+    for name, size in (("full.webp", (4096, 2048)), ("1024.webp", (1024, 512))):
+        got = troupe.player.client.get(f"{image['url'].removeprefix('/api')}/{name}")
+        assert got.status_code == 200, got.text
+        picture = Image.open(BytesIO(got.content))
+        assert picture.size == size and picture.mode == "RGBA"
+        assert troupe.stranger.client.get(
+            f"{image['url'].removeprefix('/api')}/{name}"
+        ).status_code == (404)
+
+    # A small one is never made bigger; the one it replaces goes.
+    again = troupe.assistant.client.post(
+        url, files={"file": ("city.jpg", photo((800, 600)), "image/jpeg")}
+    ).json()["image"]
+    assert (again["width"], again["height"]) == (800, 600)
+    assert troupe.player.client.get(
+        f"{image['url'].removeprefix('/api')}/full.webp"
+    ).status_code == (404)
+    assert len(list(kept.rglob("full.webp"))) == 1
+
+    refused = troupe.assistant.client.post(
+        url, files={"file": ("city.png", b"not a picture", "image/png")}
+    )
+    assert refused.status_code == 422
+    assert (
+        troupe.player.client.post(
+            url, files={"file": ("city.jpg", photo(), "image/jpeg")}
+        ).status_code
+        == 403
+    )
+    world = made_map(troupe, "World", kind="world", view={"lat": 0, "lon": 0, "zoom": 2})
+    assert (
+        troupe.assistant.client.post(
+            f"/maps/{world['id']}/image", files={"file": ("city.jpg", photo(), "image/jpeg")}
+        ).status_code
+        == 409
+    )
+
+    # Deleting the map takes its picture with it.
+    assert troupe.assistant.client.delete(f"/maps/{city['id']}").status_code == 204
+    assert not list(kept.rglob("*.webp"))
+
+
+# --- drawing on a map ---------------------------------------------------------------------
+
+
+def test_areas_are_checked_and_a_claim_ended_is_kept_as_history(troupe: Troupe) -> None:
+    city = made_map(troupe)["id"]
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    outsider = new_character(troupe, troupe.stranger, "Stray")
+
+    assert draw(troupe, city, kind="district").status_code == 422  # no name
+    assert draw(troupe, city, kind="district", name="Old Town", points=SQUARE[:2]).status_code == (
+        422
+    )
+    off = [[0.1, 0.1], [1.5, 0.1], [0.4, 0.4]]
+    assert draw(troupe, city, kind="district", name="Old Town", points=off).status_code == 422
+    assert draw(troupe, city, kind="claim", name="Docks").status_code == 422  # no claimant
+    assert draw(troupe, city, kind="claim", claimant="named").status_code == 422  # no name
+    assert (
+        draw(troupe, city, kind="claim", claimant="character", claimant_id=outsider).status_code
+        == 422
+    )
+    assert (
+        draw(
+            troupe,
+            city,
+            kind="claim",
+            claimant="sect",
+            claimant_name="Camarilla",
+            starts_on="2026-05-01",
+            ends_on="2026-04-01",
+        ).status_code
+        == 422
+    )
+
+    seen = drawn(
+        troupe,
+        city,
+        kind="claim",
+        name="The Barony of the Docks",
+        claimant="character",
+        claimant_id=agnes,
+        claimant_title="Baron",
+        # Whatever a claim doesn't use is cleared.
+        territory_id=str(uuid.uuid4()),
+        starts_on="2026-01-01",
+    )
+    [claim] = seen["areas"]
+    assert claim["claimant"] == {
+        "kind": "character",
+        "character_id": agnes,
+        "name": "Agnes",
+        "title": "Baron",
+    }
+    assert claim["current"] is True and claim["territory_id"] is None
+
+    url = f"/maps/{city}/areas/{claim['id']}"
+    ends_on = today(troupe).isoformat()
+    ended = troupe.assistant.client.patch(url, json={"ends_on": ends_on}).json()
+    [claim] = ended["areas"]
+    assert claim["current"] is False and claim["ends_on"] == ends_on
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any(
+        "ended a domain claim on The city" in m and "claimed by Baron Agnes" in m for m in messages
+    ), messages
+
+    assert troupe.assistant.client.delete(url).json()["areas"] == []
+    assert troupe.player.client.delete(url).status_code == 403
+
+
+def test_a_claim_outlives_its_claimant_npc_by_name(troupe: Troupe) -> None:
+    city = made_map(troupe)["id"]
+    made = troupe.storyteller.client.post(f"/troupes/{troupe.id}/npcs", json={"name": "Jacques"})
+    assert made.status_code == 201, made.text
+    jacques = made.json()["id"]
+    drawn(
+        troupe,
+        city,
+        kind="claim",
+        claimant="character",
+        claimant_id=jacques,
+        claimant_title="Baron",
+    )
+    assert troupe.storyteller.client.delete(f"/characters/{jacques}").status_code == 204
+    [claim] = read(troupe.assistant, city)["areas"]
+    assert claim["claimant"] == {
+        "kind": "named",
+        "character_id": None,
+        "name": "Jacques",
+        "title": "Baron",
+    }
+
+
+def test_a_territory_has_one_shape_on_a_map(troupe: Troupe, session: Session) -> None:
+    session.get_one(TroupeRecord, uuid.UUID(troupe.id)).feeding_territories = True
+    session.flush()
+    city = made_map(troupe)["id"]
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/feeding-territories", json={"name": "Docks", "size": "small"}
+    )
+    docks = made.json()["id"]
+    shape = drawn(troupe, city, kind="territory", territory_id=docks)["areas"][0]
+    assert shape["name"] == "Docks" and shape["territory_id"] == docks
+    assert draw(troupe, city, kind="territory", territory_id=docks).status_code == 409
+    assert draw(troupe, city, kind="territory", territory_id=str(uuid.uuid4())).status_code == 422
+    assert draw(troupe, city, kind="territory").status_code == 422
+
+
+def test_pins_are_placed_for_locations_or_labelled(troupe: Troupe, session: Session) -> None:
+    city = made_map(troupe)["id"]
+    world = made_map(troupe, "World", kind="world", view={"lat": 0, "lon": 0, "zoom": 2})["id"]
+    bank = location(troupe, "The Bank")
+
+    assert pin(troupe, city).status_code == 422  # neither a location nor a label
+    assert pin(troupe, city, label="X", x=1.2).status_code == 422
+    assert pin(troupe, world, label="Bristol", x=-2.59, y=51.45).status_code == 201
+    assert pin(troupe, world, label="Nowhere", x=-200, y=51).status_code == 422
+
+    seen = pinned(troupe, city, location_id=bank, label="ignored", public=True)
+    [placed] = seen["pins"]
+    assert (placed["name"], placed["layer"], placed["public"]) == ("The Bank", "locations", False)
+    assert placed["movable"] is True and placed["auto"] is False
+    assert pin(troupe, city, location_id=bank).status_code == 409
+
+    # Another troupe's location can't be pinned.
+    other = troupe.custodian.client.post(
+        "/troupes", json={"name": "Court of Ash", "lead_handle": troupe.lead.handle}
+    ).json()["id"]
+    theirs = troupe.lead.client.post(
+        f"/troupes/{other}/locations", json={"name": "Elsewhere", "rating": 1}
+    ).json()["id"]
+    assert pin(troupe, city, location_id=theirs).status_code == 422
+
+    # Moving a pin placed from an address makes it a hand-placed one (#1523).
+    row = session.get_one(MapPin, uuid.UUID(placed["id"]))
+    row.auto, row.placed_from = True, "1 Corn Street"
+    session.flush()
+    url = f"/maps/{city}/pins/{placed['id']}"
+    moved = troupe.assistant.client.patch(url, json={"x": 0.25, "y": 0.75}).json()["pins"][0]
+    assert (moved["x"], moved["y"], moved["auto"], moved["placed_from"]) == (0.25, 0.75, False, "")
+    locked = troupe.assistant.client.patch(url, json={"locked": True}).json()["pins"][0]
+    assert locked["locked"] is True and locked["x"] == 0.25
+
+    # A location's pin goes with the location.
+    assert troupe.storyteller.client.delete(f"/locations/{bank}").status_code == 204
+    assert read(troupe.assistant, city)["pins"] == []
+
+
+# --- who sees what ------------------------------------------------------------------------
+
+
+class Domain:
+    """A map with one of everything on it, and a player and another player each with a
+    character at home in the troupe."""
+
+    def __init__(self, troupe: Troupe, session: Session) -> None:
+        record = session.get_one(TroupeRecord, uuid.UUID(troupe.id))
+        record.feeding, record.feeding_territories = "book", True
+        session.flush()
+        self.troupe = troupe
+        self.other = sign_up(troupe.client_for, "otherplayer")
+        self.agnes = member_character(troupe, troupe.player, "Agnes")
+        self.bella = member_character(troupe, self.other, "Bella")
+        self.map = made_map(troupe)["id"]
+
+        museum = location(troupe, "The Museum", elysium_since=1990)
+        warehouse = location(troupe, "The Warehouse")
+        hall = location(troupe, "The Old Hall")
+        self.game(session, warehouse, ends=timedelta(hours=3))
+        self.game(session, hall, ends=-timedelta(days=3))
+        havens = [with_haven(troupe, self.agnes), with_haven(troupe, self.bella)]
+        docks = location(troupe, "The Docks", control="character", controller_id=self.agnes)
+        club = location(
+            troupe,
+            "The Club",
+            control="named",
+            controller_name="Victor",
+            joint_id=self.agnes,
+        )
+        bank = location(troupe, "The Bank")
+        for each in (museum, warehouse, hall, *havens, docks, club, bank):
+            pinned(troupe, self.map, location_id=each)
+        pinned(troupe, self.map, label="Central Station", public=True)
+        pinned(troupe, self.map, label="The Secret Lair", notes="Staff only")
+
+        drawn(troupe, self.map, kind="district", name="Old Town")
+        claim = {"kind": "claim", "claimant": "sect", "claimant_name": "Camarilla"}
+        drawn(troupe, self.map, **claim, name="Prince's domain", notes="Weak at the edges")
+        drawn(troupe, self.map, **claim, name="Secret claim", public=False)
+        day = today(troupe)
+        drawn(troupe, self.map, **claim, name="Old claim", ends_on=day.isoformat())
+        drawn(
+            troupe,
+            self.map,
+            **claim,
+            name="Coming claim",
+            starts_on=(day + timedelta(days=30)).isoformat(),
+        )
+        made = troupe.storyteller.client.post(
+            f"/troupes/{troupe.id}/feeding-territories", json={"name": "Docklands", "size": "small"}
+        )
+        drawn(troupe, self.map, kind="territory", territory_id=made.json()["id"])
+        lost = troupe.storyteller.client.post(
+            f"/troupes/{troupe.id}/feeding-territories",
+            json={"name": "Lost ground", "size": "small"},
+        ).json()["id"]
+        drawn(troupe, self.map, kind="territory", territory_id=lost)
+        archived = troupe.storyteller.client.delete(
+            f"/troupes/{troupe.id}/feeding-territories/{lost}"
+        )
+        assert archived.status_code == 204, archived.text
+
+    def game(self, session: Session, location_id: str, ends: timedelta) -> None:
+        end = datetime.now(UTC) + ends
+        session.add(
+            ScheduledGame(
+                troupe_id=uuid.UUID(self.troupe.id),
+                starts_at=end - timedelta(hours=5),
+                ends_at=end,
+                location_id=uuid.UUID(location_id),
+            )
+        )
+        session.flush()
+
+
+EVERY_AREA = {
+    "Old Town",
+    "Prince's domain",
+    "Secret claim",
+    "Old claim",
+    "Coming claim",
+    "Docklands",
+    "Lost ground",
+}
+EVERY_PIN = {
+    "The Museum",
+    "The Warehouse",
+    "The Old Hall",
+    "Agnes's Haven",
+    "Bella's Haven",
+    "The Docks",
+    "The Club",
+    "The Bank",
+    "Central Station",
+    "The Secret Lair",
+}
+# What everyone in the troupe sees: the districts, the current public claims, the
+# territories on the list, the Elysiums, the venue of a game not yet over, and plain
+# pins staff make public.
+PUBLIC_AREAS = {"Old Town", "Prince's domain", "Docklands"}
+PUBLIC_PINS = {"The Museum", "The Warehouse", "Central Station"}
+
+
+@pytest.fixture
+def domain(troupe: Troupe, session: Session) -> Domain:
+    return Domain(troupe, session)
+
+
+def test_running_staff_and_the_custodian_see_everything(domain: Domain) -> None:
+    troupe = domain.troupe
+    for person in (troupe.lead, troupe.storyteller, troupe.assistant, troupe.custodian):
+        seen = read(person, domain.map)
+        assert names(seen) == (EVERY_AREA, EVERY_PIN), person.email
+        assert seen["can_edit"] is True
+    seen = read(troupe.assistant, domain.map)
+    notes = {a["name"]: a["notes"] for a in seen["areas"]}
+    assert notes["Prince's domain"] == "Weak at the edges"
+    lost = next(a for a in seen["areas"] if a["name"] == "Lost ground")
+    assert lost["territory_archived"] is True
+    layers = {p["name"]: p["layer"] for p in seen["pins"]}
+    assert layers["The Museum"] == layers["The Warehouse"] == "elysiums"
+    assert layers["Agnes's Haven"] == "havens"
+    assert layers["The Bank"] == layers["The Old Hall"] == "locations"
+    assert layers["Central Station"] == "labels"
+    assert {p["name"] for p in seen["pins"] if p["venue"]} == {"The Warehouse"}
+
+
+def test_a_player_sees_the_public_layers_and_their_own_places(domain: Domain) -> None:
+    """A controller's player seeing where their character's locations are is new with
+    #1518: until now they learnt only the names."""
+    troupe = domain.troupe
+    seen = read(troupe.player, domain.map)
+    assert names(seen) == (
+        PUBLIC_AREAS,
+        PUBLIC_PINS | {"Agnes's Haven", "The Docks", "The Club"},
+    )
+    assert seen["can_edit"] is False
+    mine = {p["name"] for p in seen["pins"] if p["mine"]}
+    assert mine == {"Agnes's Haven", "The Docks", "The Club"}
+    # Staff's notes aren't theirs, nor are pins theirs to move yet (#1523).
+    assert all(a["notes"] == "" for a in seen["areas"])
+    assert all(p["notes"] == "" and p["movable"] is False for p in seen["pins"])
+
+    other = read(domain.other, domain.map)
+    assert names(other) == (PUBLIC_AREAS, PUBLIC_PINS | {"Bella's Haven"})
+
+
+def test_a_narrator_sees_what_a_player_does(domain: Domain) -> None:
+    assert names(read(domain.troupe.narrator, domain.map)) == (PUBLIC_AREAS, PUBLIC_PINS)
+
+
+def test_players_never_reach_what_they_cant_see(domain: Domain) -> None:
+    troupe = domain.troupe
+    staff = read(troupe.assistant, domain.map)
+    hidden = next(p for p in staff["pins"] if p["name"] == "The Bank")
+    own = next(p for p in staff["pins"] if p["name"] == "Agnes's Haven")
+    for which in (hidden, own):
+        moved = troupe.player.client.patch(
+            f"/maps/{domain.map}/pins/{which['id']}", json={"x": 0.9, "y": 0.9}
+        )
+        # Not seen: not there. Their own: not theirs to move until #1523.
+        assert moved.status_code == (404 if which is hidden else 403), moved.text
+
+
+def test_staff_can_hide_claims_from_players(domain: Domain) -> None:
+    troupe = domain.troupe
+    hidden = troupe.storyteller.client.patch(f"/maps/{domain.map}", json={"claims_shown": False})
+    assert hidden.json()["claims_shown"] is False
+    areas, _ = names(read(troupe.player, domain.map))
+    assert areas == {"Old Town", "Docklands"}
+    assert names(read(troupe.assistant, domain.map))[0] == EVERY_AREA
+
+
+def test_territories_are_seen_only_while_the_troupe_plays_them(
+    domain: Domain, session: Session
+) -> None:
+    session.get_one(TroupeRecord, uuid.UUID(domain.troupe.id)).feeding_territories = False
+    session.flush()
+    areas, _ = names(read(domain.troupe.player, domain.map))
+    assert areas == {"Old Town", "Prince's domain"}
+
+
+def test_a_venue_is_seen_only_until_its_game_is_over(domain: Domain, session: Session) -> None:
+    for game in session.scalars(select(ScheduledGame)):
+        game.ends_at = datetime.now(UTC) - timedelta(minutes=1)
+        game.starts_at = game.ends_at - timedelta(hours=5)
+    session.flush()
+    _, pins = names(read(domain.troupe.player, domain.map))
+    assert "The Warehouse" not in pins
+
+
+def test_a_player_whose_only_character_retired_no_longer_sees_the_map(
+    domain: Domain, session: Session
+) -> None:
+    session.get_one(Character, uuid.UUID(domain.bella)).status = "retired"
+    session.flush()
+    assert domain.other.client.get(f"/maps/{domain.map}").status_code == 404
+
+
+def test_changes_are_logged_for_claims_only(domain: Domain, session: Session) -> None:
+    actions = set(
+        session.scalars(
+            select(AuditEvent.action).where(AuditEvent.troupe_id == uuid.UUID(domain.troupe.id))
+        )
+    )
+    assert {"map.added", "map.claim_added"} <= actions
+    assert not any(a.startswith("map.pin") or a.startswith("map.district") for a in actions)
+
+
+def test_a_claim_is_current_from_its_start_until_its_end(domain: Domain) -> None:
+    seen = read(domain.troupe.assistant, domain.map)
+    claims = {a["name"]: a["current"] for a in seen["areas"] if a["kind"] == "claim"}
+    assert claims == {
+        "Prince's domain": True,
+        "Secret claim": True,
+        "Old claim": False,
+        "Coming claim": False,
+    }

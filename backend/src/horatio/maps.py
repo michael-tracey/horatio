@@ -1,0 +1,633 @@
+"""A troupe's domain maps (#1518, #1519; CONTEXT.md: Map, District, Domain Claim, Map
+Pin): what the troupe already records in lists, drawn where it is in the city.
+
+A map is an uploaded picture, whose shapes and pins are kept as fractions of its width
+and height (0 to 1, from the top left), or a real-world map, kept in longitude and
+latitude (as [x, y] = [lon, lat]). A troupe has any number, and one is its main map.
+On a map are:
+
+- **areas**, each a shape: a **district**, a name for finding one's way; a **domain
+  claim**, a part of the city claimed by a sect, a character (one holding a title,
+  say), someone named in words (an NPC group) or declared unclaimed, public or secret,
+  from one day to another; or a **feeding territory's** shape, one of the troupe's
+  territories (horatio.territories) drawn on the map;
+- **pins**: one of the troupe's locations, Havens included (horatio.locations), or a
+  plain point staff label. A pin says who put it where it is, and whether Horatio
+  placed it from the location's address (#1523).
+
+Its running staff keep the maps and draw on them (TroupeAction.MANAGE_MAPS). Every
+member of the troupe reads them, seeing only what `seen` lets them: it is the one
+place that says so, and every read of a map comes through it. The map is another view
+of the records, never a way round their rules:
+
+- running staff, and the custodian with custodian access on, see everything,
+  secret and ended claims and every location's pin among it;
+- everyone else in the troupe, narrators too (a narrator sees what a player does, and
+  their role lets them see no location), sees the districts; the public claims that
+  are current, unless staff hide claims on that map; the feeding territories' shapes
+  while the troupe plays territories and the territory is on its list, as its list is
+  read; the pins of Elysiums and of the venue of a game not yet over (as members read
+  a game's venue, horatio.venues); their own characters' Havens; and the locations
+  their characters control, alone or jointly. That last is new with #1518: until then
+  a controller's player learnt only their names (horatio.location_quests); and
+  plain pins staff make public.
+
+Players' own pins, placed from an address or by hand and moved by their players, are
+#1523: `may_move` is where they come in.
+"""
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from horatio import audit, territories, troupe_zones
+from horatio.models import (
+    Character,
+    FeedingTerritory,
+    Location,
+    Map,
+    MapArea,
+    MapPin,
+    ScheduledGame,
+    Troupe,
+    TroupeMembership,
+    User,
+)
+from horatio.permissions import (
+    TroupeAction,
+    acting_as_custodian,
+    is_member,
+    may,
+    troupe_role,
+)
+from horatio.sheets import conflict, unprocessable
+
+KINDS = ("image", "world")
+AREA_KINDS = ("district", "claim", "territory")
+CLAIMANTS = ("sect", "character", "named", "unclaimed")
+# The most points a shape has, and the fewest.
+MOST_POINTS = 2000
+FEWEST_POINTS = 3
+
+Point = tuple[float, float]
+Layer = Literal["elysiums", "havens", "locations", "labels"]
+
+
+# --- who sees what ----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Viewer:
+    """Someone in a troupe, looking at its maps: what they may see of them."""
+
+    # Running staff, or the custodian with custodian access on: everything.
+    staff: bool
+    # Their own characters, active PCs: their Havens, and what they control.
+    characters: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
+    # The troupe plays feeding territories (horatio.territories.on).
+    territories: bool = False
+    # The troupe's locations where a game not yet over is held.
+    venues: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
+    # Today, on the troupe's clock: which claims are current.
+    today: date = date.min
+
+    def owns(self, location: Location) -> bool:
+        """The location is one of their characters' Havens, or one they control."""
+        return any(
+            c in self.characters
+            for c in (location.haven_of_id, location.controller_id, location.joint_id)
+            if c is not None
+        )
+
+
+def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
+    """How `user` sees the troupe's maps; None if they are no member of it, to whom its
+    maps aren't there. An archived troupe's are only the custodian's."""
+    if not (is_member(db, user, troupe) or acting_as_custodian(user, troupe)):
+        return None
+    staff = may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_MAPS, troupe)
+    characters = db.scalars(
+        select(Character.id).where(
+            Character.kind == "pc", Character.player_id == user.id, Character.status == "active"
+        )
+    )
+    venues = db.scalars(
+        select(ScheduledGame.location_id).where(
+            ScheduledGame.troupe_id == troupe.id,
+            ScheduledGame.location_id.is_not(None),
+            ScheduledGame.ends_at > troupe_zones.now(),
+        )
+    )
+    return Viewer(
+        staff=staff,
+        characters=frozenset(characters),
+        territories=territories.on(troupe),
+        venues=frozenset(v for v in venues if v is not None),
+        today=troupe_zones.rule_day(troupe),
+    )
+
+
+def current(area: MapArea, today: date) -> bool:
+    """A claim begun and not ended: it ends on its end date."""
+    return (area.starts_on is None or area.starts_on <= today) and (
+        area.ends_on is None or area.ends_on > today
+    )
+
+
+def sees_area(who: Viewer, the_map: Map, area: MapArea, territory: FeedingTerritory | None) -> bool:
+    if who.staff:
+        return True
+    if area.kind == "district":
+        return True
+    if area.kind == "claim":
+        return the_map.claims_shown and area.public and current(area, who.today)
+    return who.territories and territory is not None and territory.archived_at is None
+
+
+def sees_pin(who: Viewer, pin: MapPin, location: Location | None) -> bool:
+    if who.staff:
+        return True
+    if location is None:
+        return pin.public
+    return location.elysium_since is not None or location.id in who.venues or who.owns(location)
+
+
+def may_move(who: Viewer, pin: MapPin, location: Location | None) -> bool:
+    """Whether they may move the pin: staff, any. Players moving their own (#1523) are
+    to come, unless staff lock the pin."""
+    return who.staff
+
+
+def layer(who: Viewer, location: Location | None) -> Layer:
+    """Which of the map's layers a pin is on: Elysiums and the venue; Havens; other
+    locations; or labels, a plain pin's."""
+    if location is None:
+        return "labels"
+    if location.elysium_since is not None or location.id in who.venues:
+        return "elysiums"
+    if location.kind == "haven" or location.haven_of_id is not None:
+        return "havens"
+    return "locations"
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What of a map a viewer sees: its areas, each with its territory if it is one's
+    shape, and its pins, each with its location if it is one's."""
+
+    map: Map
+    viewer: Viewer
+    areas: list[tuple[MapArea, FeedingTerritory | None]]
+    pins: list[tuple[MapPin, Location | None]]
+
+
+def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
+    """The map as `who` may see it: the one place that says, for every read of a map."""
+    areas = db.execute(
+        select(MapArea, FeedingTerritory)
+        .outerjoin(FeedingTerritory, MapArea.territory_id == FeedingTerritory.id)
+        .where(MapArea.map_id == the_map.id)
+        .order_by(MapArea.kind, MapArea.name, MapArea.created_at, MapArea.id)
+    ).all()
+    pins = db.execute(
+        select(MapPin, Location)
+        .outerjoin(Location, MapPin.location_id == Location.id)
+        .where(MapPin.map_id == the_map.id)
+        .order_by(func.coalesce(Location.name, MapPin.label), MapPin.id)
+    ).all()
+    return Seen(
+        map=the_map,
+        viewer=who,
+        areas=[(a, t) for a, t in areas if sees_area(who, the_map, a, t)],
+        pins=[(p, loc) for p, loc in pins if sees_pin(who, p, loc)],
+    )
+
+
+# --- maps -------------------------------------------------------------------------------
+
+
+def listed(db: Session, troupe: Troupe) -> list[Map]:
+    """The troupe's maps, in their order."""
+    return list(
+        db.scalars(
+            select(Map).where(Map.troupe_id == troupe.id).order_by(Map.position, Map.created_at)
+        )
+    )
+
+
+@dataclass(frozen=True)
+class View:
+    """Where a world map opens: its centre and zoom."""
+
+    lat: float
+    lon: float
+    zoom: float
+
+
+def checked_bounds(bounds: Sequence[float] | None) -> list[float] | None:
+    if bounds is None:
+        return None
+    west, south, east, north = bounds
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise unprocessable("A map's area runs west to east and south to north.")
+    return [west, south, east, north]
+
+
+def clean_name(db: Session, troupe: Troupe, name: str, the_map: Map | None) -> str:
+    name = " ".join(name.split())
+    if not name:
+        raise unprocessable("Give the map a name.")
+    clash = db.scalar(select(Map.id).where(Map.troupe_id == troupe.id, Map.name == name))
+    if clash is not None and (the_map is None or clash != the_map.id):
+        raise conflict(f"The troupe already has a map called {name!r}.")
+    return name
+
+
+def add(
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    *,
+    name: str,
+    kind: str,
+    view: View | None,
+    bounds: Sequence[float] | None,
+) -> Map:
+    """A new map, last in the troupe's order; its first is its main map."""
+    if kind not in KINDS:
+        raise unprocessable("A map is a picture or a real-world map.")
+    if kind == "world" and view is None:
+        raise unprocessable("Say where a real-world map opens: its centre and zoom.")
+    if kind == "image" and (view is not None or bounds is not None):
+        raise unprocessable("Only a real-world map has a centre, a zoom and an area.")
+    others = listed(db, troupe)
+    found = Map(
+        troupe_id=troupe.id,
+        name=clean_name(db, troupe, name, None),
+        kind=kind,
+        main=not others,
+        position=max((m.position for m in others), default=-1) + 1,
+        bounds=checked_bounds(bounds),
+        created_by=user.id,
+    )
+    if view is not None:
+        found.centre_lat, found.centre_lon, found.zoom = view.lat, view.lon, view.zoom
+    db.add(found)
+    db.flush()
+    audit.record(db, user, "map.added", troupe_id=troupe.id, map=found.name, map_id=str(found.id))
+    return found
+
+
+def change(
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    the_map: Map,
+    *,
+    name: str | None = None,
+    view: View | None = None,
+    bounds: Sequence[float] | None = None,
+    clear_bounds: bool = False,
+    claims_shown: bool | None = None,
+) -> None:
+    """Rename a map, move a world map's view or area, or show or hide its claims."""
+    changed: list[str] = []
+    if name is not None:
+        name = clean_name(db, troupe, name, the_map)
+        if name != the_map.name:
+            changed.append(f"renamed from {the_map.name}")
+            the_map.name = name
+    if (view is not None or bounds is not None or clear_bounds) and the_map.kind != "world":
+        raise unprocessable("Only a real-world map has a centre, a zoom and an area.")
+    if view is not None:
+        the_map.centre_lat, the_map.centre_lon, the_map.zoom = view.lat, view.lon, view.zoom
+        changed.append("where it opens")
+    if bounds is not None or clear_bounds:
+        the_map.bounds = checked_bounds(bounds)
+        changed.append("its area")
+    if claims_shown is not None and claims_shown != the_map.claims_shown:
+        the_map.claims_shown = claims_shown
+        changed.append("claims shown to players" if claims_shown else "claims hidden from players")
+    if changed:
+        db.flush()
+        audit.record(
+            db,
+            user,
+            "map.changed",
+            troupe_id=troupe.id,
+            map=the_map.name,
+            map_id=str(the_map.id),
+            fields=", ".join(changed),
+        )
+
+
+def make_main(db: Session, user: User, troupe: Troupe, the_map: Map) -> None:
+    if the_map.main:
+        return
+    for other in listed(db, troupe):
+        if other.main:
+            other.main = False
+    db.flush()
+    the_map.main = True
+    db.flush()
+    audit.record(db, user, "map.main", troupe_id=troupe.id, map=the_map.name)
+
+
+def reorder(db: Session, troupe: Troupe, ids: Sequence[uuid.UUID]) -> list[Map]:
+    """Put the troupe's maps in this order: every one of them, once."""
+    found = {m.id: m for m in listed(db, troupe)}
+    if len(ids) != len(set(ids)) or set(ids) != set(found):
+        raise unprocessable("Give every one of the troupe's maps, once each.")
+    for position, map_id in enumerate(ids):
+        found[map_id].position = position
+    db.flush()
+    return listed(db, troupe)
+
+
+def set_image(
+    db: Session, user: User, troupe: Troupe, the_map: Map, image_id: uuid.UUID, size: Point
+) -> uuid.UUID | None:
+    """Point a picture map at its new picture; returns the one it replaces, whose files
+    can go once this is saved. Its shapes and pins stay where they were, as fractions."""
+    if the_map.kind != "image":
+        raise conflict("Only a picture map has a picture.")
+    old = the_map.image_id
+    the_map.image_id = image_id
+    the_map.image_width, the_map.image_height = int(size[0]), int(size[1])
+    db.flush()
+    audit.record(db, user, "map.image", troupe_id=troupe.id, map=the_map.name)
+    return old
+
+
+def remove(db: Session, user: User, troupe: Troupe, the_map: Map) -> uuid.UUID | None:
+    """Delete a map with its shapes and pins; the next becomes main if it was. Returns
+    its picture, whose files can go once this is saved."""
+    was_main, image = the_map.main, the_map.image_id
+    audit.record(db, user, "map.removed", troupe_id=troupe.id, map=the_map.name)
+    db.delete(the_map)
+    db.flush()
+    rest = listed(db, troupe)
+    if was_main and rest:
+        rest[0].main = True
+        db.flush()
+    return image
+
+
+# --- areas ------------------------------------------------------------------------------
+
+
+def checked_points(the_map: Map, points: Sequence[Sequence[float]]) -> list[list[float]]:
+    if not FEWEST_POINTS <= len(points) <= MOST_POINTS:
+        raise unprocessable(f"A shape has {FEWEST_POINTS} to {MOST_POINTS} points.")
+    return [list(checked_point(the_map, p[0], p[1])) for p in points]
+
+
+def checked_point(the_map: Map, x: float, y: float) -> Point:
+    if the_map.kind == "image":
+        if not (0 <= x <= 1 and 0 <= y <= 1):
+            raise unprocessable("A point on a picture map is on the picture.")
+    elif not (-180 <= x <= 180 and -90 <= y <= 90):
+        raise unprocessable("A point on a real-world map is a longitude and latitude.")
+    return (x, y)
+
+
+@dataclass
+class AreaSpec:
+    """An area's fields, as staff give them; those its kind has no use for are cleared."""
+
+    kind: str
+    points: list[list[float]]
+    name: str = ""
+    claimant: str | None = None
+    claimant_id: uuid.UUID | None = None
+    claimant_name: str = ""
+    claimant_title: str = ""
+    public: bool = True
+    starts_on: date | None = None
+    ends_on: date | None = None
+    territory_id: uuid.UUID | None = None
+    notes: str = ""
+
+
+def spec_of(area: MapArea) -> AreaSpec:
+    return AreaSpec(
+        kind=area.kind,
+        points=area.points,
+        name=area.name,
+        claimant=area.claimant,
+        claimant_id=area.claimant_id,
+        claimant_name=area.claimant_name,
+        claimant_title=area.claimant_title,
+        public=area.public,
+        starts_on=area.starts_on,
+        ends_on=area.ends_on,
+        territory_id=area.territory_id,
+        notes=area.notes,
+    )
+
+
+def in_troupe(db: Session, troupe: Troupe, character_id: uuid.UUID) -> bool:
+    """One of the troupe's NPCs, or a character playing in it now, home or visiting."""
+    return (
+        db.scalar(
+            select(Character.id).where(
+                Character.id == character_id,
+                or_(
+                    Character.owner_troupe_id == troupe.id,
+                    Character.id.in_(
+                        select(TroupeMembership.character_id).where(
+                            TroupeMembership.troupe_id == troupe.id,
+                            TroupeMembership.left_at.is_(None),
+                        )
+                    ),
+                ),
+            )
+        )
+        is not None
+    )
+
+
+def check_area(
+    db: Session, troupe: Troupe, the_map: Map, spec: AreaSpec, area: MapArea | None
+) -> AreaSpec:
+    """The spec made ready to save, or refused with the reason."""
+    if spec.kind not in AREA_KINDS:
+        raise unprocessable("An area is a district, a domain claim or a feeding territory.")
+    if area is not None and spec.kind != area.kind:
+        raise unprocessable("An area stays the kind it was drawn as.")
+    clean = AreaSpec(
+        kind=spec.kind,
+        points=checked_points(the_map, spec.points),
+        name=" ".join(spec.name.split()),
+        notes=spec.notes.strip(),
+    )
+    if spec.kind == "district" and not clean.name:
+        raise unprocessable("Give the district a name.")
+    if spec.kind == "claim":
+        if spec.claimant not in CLAIMANTS:
+            raise unprocessable("Say who claims it: a sect, a character, someone named, or no one.")
+        clean.claimant = spec.claimant
+        clean.claimant_title = " ".join(spec.claimant_title.split())
+        clean.public = spec.public
+        clean.starts_on, clean.ends_on = spec.starts_on, spec.ends_on
+        if spec.starts_on and spec.ends_on and spec.ends_on < spec.starts_on:
+            raise unprocessable("A claim ends after it begins.")
+        if spec.claimant == "character":
+            if spec.claimant_id is None or not in_troupe(db, troupe, spec.claimant_id):
+                raise unprocessable("The claimant is one of the troupe's characters.")
+            clean.claimant_id = spec.claimant_id
+        elif spec.claimant in ("sect", "named"):
+            clean.claimant_name = " ".join(spec.claimant_name.split())
+            if not clean.claimant_name:
+                raise unprocessable("Name the claimant.")
+    if spec.kind == "territory":
+        if spec.territory_id is None:
+            raise unprocessable("Say which feeding territory it is.")
+        territories.territory_of(db, troupe, spec.territory_id)
+        clash = db.scalar(
+            select(MapArea.id).where(
+                MapArea.map_id == the_map.id, MapArea.territory_id == spec.territory_id
+            )
+        )
+        if clash is not None and (area is None or clash != area.id):
+            raise conflict("That territory is already drawn on this map.")
+        clean.territory_id = spec.territory_id
+    return clean
+
+
+def claimant_words(db: Session, area: MapArea) -> str:
+    """Who claims it, in words: "Baron Jacques", "the Camarilla", "no one"."""
+    if area.claimant == "unclaimed":
+        return "no one"
+    if area.claimant == "character" and area.claimant_id is not None:
+        who = db.get_one(Character, area.claimant_id).name
+    else:
+        who = area.claimant_name
+    return f"{area.claimant_title} {who}" if area.claimant_title else who
+
+
+def claim_words(db: Session, area: MapArea) -> str:
+    named = f"{area.name}, " if area.name else ""
+    secret = "" if area.public else " (secret)"
+    return f"{named}claimed by {claimant_words(db, area)}{secret}"
+
+
+def save_area(
+    db: Session, user: User, troupe: Troupe, the_map: Map, spec: AreaSpec, area: MapArea | None
+) -> MapArea:
+    """Draw an area, or change one. A claim's changes go in the troupe's log, as the
+    domain's history: ending it, above all."""
+    clean = check_area(db, troupe, the_map, spec, area)
+    found = area or MapArea(map_id=the_map.id, created_by=user.id)
+    ended = (
+        area is not None
+        and area.kind == "claim"
+        and area.ends_on is None
+        and clean.ends_on is not None
+    )
+    for key, value in vars(clean).items():
+        setattr(found, key, value)
+    if area is None:
+        db.add(found)
+    db.flush()
+    if found.kind == "claim":
+        action = "map.claim_added" if area is None else "map.claim_changed"
+        if ended:
+            action = "map.claim_ended"
+        audit.record(
+            db,
+            user,
+            action,
+            troupe_id=troupe.id,
+            map=the_map.name,
+            claim=claim_words(db, found),
+            ends_on=found.ends_on.isoformat() if found.ends_on else None,
+        )
+    return found
+
+
+def remove_area(db: Session, user: User, troupe: Troupe, the_map: Map, area: MapArea) -> None:
+    if area.kind == "claim":
+        audit.record(
+            db,
+            user,
+            "map.claim_removed",
+            troupe_id=troupe.id,
+            map=the_map.name,
+            claim=claim_words(db, area),
+        )
+    db.delete(area)
+    db.flush()
+
+
+# --- pins -------------------------------------------------------------------------------
+
+
+@dataclass
+class PinSpec:
+    x: float
+    y: float
+    location_id: uuid.UUID | None = None
+    label: str = ""
+    public: bool = False
+    locked: bool = False
+    notes: str = ""
+
+
+def spec_of_pin(pin: MapPin) -> PinSpec:
+    return PinSpec(
+        x=pin.x,
+        y=pin.y,
+        location_id=pin.location_id,
+        label=pin.label,
+        public=pin.public,
+        locked=pin.locked,
+        notes=pin.notes,
+    )
+
+
+def save_pin(
+    db: Session, user: User, troupe: Troupe, the_map: Map, spec: PinSpec, pin: MapPin | None
+) -> MapPin:
+    """Place a pin, or change one. One placed or moved by hand no longer follows its
+    location's address (#1523)."""
+    x, y = checked_point(the_map, spec.x, spec.y)
+    label = " ".join(spec.label.split())
+    if spec.location_id is not None:
+        location = db.get(Location, spec.location_id)
+        if location is None or location.troupe_id != troupe.id:
+            raise unprocessable("No such location in this troupe.")
+        clash = db.scalar(
+            select(MapPin.id).where(
+                MapPin.map_id == the_map.id, MapPin.location_id == spec.location_id
+            )
+        )
+        if clash is not None and (pin is None or clash != pin.id):
+            raise conflict(f"{location.name} already has a pin on this map.")
+        # A location's pin is called by its name, and seen as it is.
+        label, public = "", False
+    else:
+        if not label:
+            raise unprocessable("Give the pin a label.")
+        public = spec.public
+    found = pin or MapPin(map_id=the_map.id)
+    if pin is None or (x, y) != (pin.x, pin.y) or spec.location_id != pin.location_id:
+        found.placed_by, found.auto, found.placed_from = user.id, False, ""
+    found.x, found.y = x, y
+    found.location_id = spec.location_id
+    found.label, found.public = label, public
+    found.locked, found.notes = spec.locked, spec.notes.strip()
+    if pin is None:
+        db.add(found)
+    db.flush()
+    return found
+
+
+def remove_pin(db: Session, pin: MapPin) -> None:
+    db.delete(pin)
+    db.flush()

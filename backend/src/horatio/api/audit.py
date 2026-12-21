@@ -133,6 +133,7 @@ GROUPS: dict[AuditGroup, tuple[str, tuple[str, ...]]] = {
             "conversation.",
             "letter.",
             "location.",
+            "map.",
             "post.",
             "agency.",
         ),

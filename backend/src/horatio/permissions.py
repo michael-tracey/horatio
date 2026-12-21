@@ -101,6 +101,7 @@ class TroupeAction(StrEnum):
     VIEW_LINES_VEILS = "view_lines_veils"
     MANAGE_EQUIPMENT = "manage_equipment"
     MANAGE_LOCATIONS = "manage_locations"
+    MANAGE_MAPS = "manage_maps"
     MANAGE_QUESTS = "manage_quests"
     VIEW_RSVPS = "view_rsvps"
     RUN_CHECKIN = "run_checkin"
@@ -182,6 +183,10 @@ TROUPE_POLICY: dict[TroupeAction, frozenset[Role]] = {
     # (horatio.territories): who holds which changes in play, as the Authority
     # proclaims it, so it isn't one of the storytellers' settings.
     TroupeAction.MANAGE_LOCATIONS: frozenset(_RUNNING),
+    # Keeping the troupe's maps, and drawing their districts, domain claims, territories'
+    # shapes and pins; and seeing all of every map, secret claims and every location's
+    # pin among it. Every member reads a map, seeing only their part (horatio.maps).
+    TroupeAction.MANAGE_MAPS: frozenset(_RUNNING),
     # The troupe's quest requests and quests: building, checking and sending them
     # (horatio.quests). Narrators work on those assigned to them, as for downtimes.
     TroupeAction.MANAGE_QUESTS: frozenset(_RUNNING),

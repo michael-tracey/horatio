@@ -1,0 +1,571 @@
+"""A troupe's domain maps (horatio.maps, #1519): its running staff keep the maps and draw
+their districts, domain claims, territories' shapes and pins; every member reads a map,
+seeing only what horatio.maps.seen lets them. Nobody else learns a troupe has one."""
+
+import uuid
+from datetime import date
+from typing import Annotated, Any, Literal
+
+from fastapi import File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from horatio import maps, pictures
+from horatio.api.pictures import uploads
+from horatio.api.routing import APIRouter
+from horatio.api.troupe_profiles import image_response, read_upload
+from horatio.auth.deps import CurrentUser, DbSession
+from horatio.models import (
+    Character,
+    FeedingTerritory,
+    Location,
+    Map,
+    MapArea,
+    MapPin,
+    Troupe,
+    User,
+)
+from horatio.permissions import TroupeAction, require_troupe_action
+
+router = APIRouter(tags=["maps"])
+
+MapKind = Literal["image", "world"]
+AreaKind = Literal["district", "claim", "territory"]
+Claimant = Literal["sect", "character", "named", "unclaimed"]
+# [x, y]: on a picture map, fractions of its width and height from the top left; on a
+# real-world map, longitude and latitude.
+Coordinates = tuple[float, float]
+# A real-world map's area: [west, south, east, north].
+Bounds = tuple[float, float, float, float]
+
+
+class MapImageOut(BaseModel):
+    # Where the picture is: add "/full.webp" or "/1024.webp".
+    url: str
+    # The whole copy's size in pixels, whose fractions shapes and pins are kept in.
+    width: int
+    height: int
+
+
+class MapSummaryOut(BaseModel):
+    id: uuid.UUID
+    troupe_id: uuid.UUID
+    name: str
+    kind: MapKind
+    main: bool
+    position: int
+    # A picture map's picture, once uploaded.
+    image: MapImageOut | None
+
+
+class WorldView(BaseModel):
+    """Where a real-world map opens."""
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    zoom: float = Field(ge=0, le=22)
+
+
+class ClaimantOut(BaseModel):
+    kind: Claimant
+    # A character's id, for a character's claim.
+    character_id: uuid.UUID | None
+    # The sect's, the character's or the claimant's name; empty for unclaimed land.
+    name: str
+    # The title it is claimed under, such as Baron.
+    title: str
+
+
+class MapAreaOut(BaseModel):
+    id: uuid.UUID
+    kind: AreaKind
+    # A district's or claim's name; a territory's shape is called by its territory's.
+    name: str
+    points: list[Coordinates]
+    # A claim's: who claims it, whether it is proclaimed, and from when to when.
+    claimant: ClaimantOut | None
+    public: bool
+    starts_on: date | None
+    ends_on: date | None
+    # A claim begun and not ended, today on the troupe's clock.
+    current: bool
+    territory_id: uuid.UUID | None
+    # The territory has been taken off the list (staff see its shape still).
+    territory_archived: bool
+    # Staff's own notes; empty for everyone else.
+    notes: str
+
+
+class MapPinOut(BaseModel):
+    id: uuid.UUID
+    layer: maps.Layer
+    location_id: uuid.UUID | None
+    # The location's name, or a plain pin's label.
+    name: str
+    x: float
+    y: float
+    # Where a game not yet over is held.
+    venue: bool
+    # One of the viewer's own characters' Havens, or a location they control.
+    mine: bool
+    # A plain pin players see.
+    public: bool
+    # Placed by Horatio from the location's address, and which (#1523): the address
+    # only for staff and the pin's own player.
+    auto: bool
+    placed_from: str
+    # Staff hold it where it is.
+    locked: bool
+    # The viewer may move it.
+    movable: bool
+    notes: str
+
+
+class MapOut(MapSummaryOut):
+    view: WorldView | None
+    bounds: Bounds | None
+    # Players see the public domain claims on it.
+    claims_shown: bool
+    areas: list[MapAreaOut]
+    pins: list[MapPinOut]
+    # The viewer keeps the troupe's maps: draws on this one, and sees all of it.
+    can_edit: bool
+
+
+class MapIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    kind: MapKind
+    # A real-world map's: where it opens, and the area its tiles cover.
+    view: WorldView | None = None
+    bounds: Bounds | None = None
+
+
+class MapChange(BaseModel):
+    """What changes on a map: those left out stay as they are."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    view: WorldView | None = None
+    # null clears it.
+    bounds: Bounds | None = None
+    claims_shown: bool | None = None
+    # Make it the troupe's main map; the one that was main no longer is.
+    main: Literal[True] | None = None
+
+
+class MapOrderIn(BaseModel):
+    # Every one of the troupe's maps, in their new order.
+    ids: list[uuid.UUID]
+
+
+class MapAreaIn(BaseModel):
+    kind: AreaKind
+    points: list[Coordinates] = Field(max_length=maps.MOST_POINTS)
+    name: str = Field(default="", max_length=120)
+    claimant: Claimant | None = None
+    claimant_id: uuid.UUID | None = None
+    claimant_name: str = Field(default="", max_length=120)
+    claimant_title: str = Field(default="", max_length=80)
+    public: bool = True
+    starts_on: date | None = None
+    ends_on: date | None = None
+    territory_id: uuid.UUID | None = None
+    notes: str = Field(default="", max_length=5000)
+
+
+class MapAreaChange(BaseModel):
+    """What changes on an area: those left out stay as they are. Its kind never does."""
+
+    points: list[Coordinates] | None = Field(default=None, max_length=maps.MOST_POINTS)
+    name: str | None = Field(default=None, max_length=120)
+    claimant: Claimant | None = None
+    claimant_id: uuid.UUID | None = None
+    claimant_name: str | None = Field(default=None, max_length=120)
+    claimant_title: str | None = Field(default=None, max_length=80)
+    public: bool | None = None
+    starts_on: date | None = None
+    # Set to end a claim: it stays, as the domain's history.
+    ends_on: date | None = None
+    territory_id: uuid.UUID | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+class MapPinIn(BaseModel):
+    x: float
+    y: float
+    # A location's pin, or a plain one with a label.
+    location_id: uuid.UUID | None = None
+    label: str = Field(default="", max_length=120)
+    public: bool = False
+    locked: bool = False
+    notes: str = Field(default="", max_length=5000)
+
+
+class MapPinChange(BaseModel):
+    """What changes on a pin: those left out stay as they are."""
+
+    x: float | None = None
+    y: float | None = None
+    location_id: uuid.UUID | None = None
+    label: str | None = Field(default=None, max_length=120)
+    public: bool | None = None
+    locked: bool | None = None
+    notes: str | None = Field(default=None, max_length=5000)
+
+
+# --- reading ----------------------------------------------------------------------------
+
+
+def summary_out(the_map: Map) -> MapSummaryOut:
+    url = pictures.map_image_url(the_map.id, the_map.image_id)
+    return MapSummaryOut(
+        id=the_map.id,
+        troupe_id=the_map.troupe_id,
+        name=the_map.name,
+        kind=the_map.kind,  # type: ignore[arg-type]
+        main=the_map.main,
+        position=the_map.position,
+        image=MapImageOut(url=url, width=the_map.image_width or 0, height=the_map.image_height or 0)
+        if url
+        else None,
+    )
+
+
+def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
+    if area.claimant is None:
+        return None
+    name = area.claimant_name
+    if area.claimant_id is not None:
+        name = db.get_one(Character, area.claimant_id).name
+    return ClaimantOut(
+        kind=area.claimant,  # type: ignore[arg-type]
+        character_id=area.claimant_id,
+        name=name,
+        title=area.claimant_title,
+    )
+
+
+def area_out(
+    db: Session, who: maps.Viewer, area: MapArea, territory: FeedingTerritory | None
+) -> MapAreaOut:
+    return MapAreaOut(
+        id=area.id,
+        kind=area.kind,  # type: ignore[arg-type]
+        name=area.name or (territory.name if territory else ""),
+        points=[(p[0], p[1]) for p in area.points],
+        claimant=claimant_out(db, area),
+        public=area.public,
+        starts_on=area.starts_on,
+        ends_on=area.ends_on,
+        current=area.kind == "claim" and maps.current(area, who.today),
+        territory_id=area.territory_id,
+        territory_archived=territory is not None and territory.archived_at is not None,
+        notes=area.notes if who.staff else "",
+    )
+
+
+def pin_out(who: maps.Viewer, pin: MapPin, location: Location | None) -> MapPinOut:
+    mine = location is not None and who.owns(location)
+    return MapPinOut(
+        id=pin.id,
+        layer=maps.layer(who, location),
+        location_id=pin.location_id,
+        name=location.name if location else pin.label,
+        x=pin.x,
+        y=pin.y,
+        venue=location is not None and location.id in who.venues,
+        mine=mine,
+        public=pin.public,
+        auto=pin.auto,
+        placed_from=pin.placed_from if who.staff or mine else "",
+        locked=pin.locked,
+        movable=maps.may_move(who, pin, location),
+        notes=pin.notes if who.staff else "",
+    )
+
+
+def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
+    """The map as `who` sees it: through horatio.maps.seen, as every read of one is."""
+    shown = maps.seen(db, who, the_map)
+    view = None
+    if (
+        the_map.centre_lat is not None
+        and the_map.centre_lon is not None
+        and the_map.zoom is not None
+    ):
+        view = WorldView(lat=the_map.centre_lat, lon=the_map.centre_lon, zoom=the_map.zoom)
+    bounds = the_map.bounds
+    return MapOut(
+        **summary_out(the_map).model_dump(),
+        view=view,
+        bounds=(bounds[0], bounds[1], bounds[2], bounds[3]) if bounds else None,
+        claims_shown=the_map.claims_shown,
+        areas=[area_out(db, who, a, t) for a, t in shown.areas],
+        pins=[pin_out(who, p, loc) for p, loc in shown.pins],
+        can_edit=who.staff,
+    )
+
+
+def troupe_of(db: Session, troupe_id: uuid.UUID) -> Troupe:
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    return troupe
+
+
+def looking(db: Session, user: User, troupe: Troupe, missing: str) -> maps.Viewer:
+    """How `user` sees the troupe's maps; to a non-member, they aren't there."""
+    who = maps.viewer(db, user, troupe)
+    if who is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, missing)
+    return who
+
+
+def read_map(db: Session, user: User, map_id: uuid.UUID) -> tuple[Map, Troupe, maps.Viewer]:
+    the_map = db.get(Map, map_id)
+    if the_map is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map.")
+    troupe = db.get_one(Troupe, the_map.troupe_id)
+    return the_map, troupe, looking(db, user, troupe, "No such map.")
+
+
+def kept_map(db: Session, user: User, map_id: uuid.UUID) -> tuple[Map, Troupe, maps.Viewer]:
+    """The map, for its troupe's running staff: 403 to its other members."""
+    the_map, troupe, who = read_map(db, user, map_id)
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    return the_map, troupe, who
+
+
+@router.get("/troupes/{troupe_id}/maps")
+def list_maps(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[MapSummaryOut]:
+    """The troupe's maps, in their order, for its members."""
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    return [summary_out(m) for m in maps.listed(db, troupe)]
+
+
+@router.get("/maps/{map_id}")
+def read_one(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MapOut:
+    """A map with what the reader may see on it: all of it for running staff; for
+    everyone else, the layers horatio.maps.seen gives them."""
+    the_map, _, who = read_map(db, user, map_id)
+    return map_out(db, who, the_map)
+
+
+@router.get("/maps/{map_id}/images/{image_id}/{name}", response_class=FileResponse)
+def image_file(
+    map_id: uuid.UUID, image_id: uuid.UUID, name: str, db: DbSession, user: CurrentUser
+) -> FileResponse:
+    """One of a map's picture's files, for its troupe's members, while it is the map's."""
+    the_map, troupe, _ = read_map(db, user, map_id)
+    root = pictures.upload_dir()
+    path = (
+        pictures.map_image_file(root, troupe.id, image_id, name)
+        if root is not None and the_map.image_id == image_id
+        else None
+    )
+    return image_response(path)
+
+
+# --- keeping the maps -------------------------------------------------------------------
+
+
+def view_of(body: WorldView | None) -> maps.View | None:
+    return maps.View(body.lat, body.lon, body.zoom) if body else None
+
+
+@router.post("/troupes/{troupe_id}/maps", status_code=status.HTTP_201_CREATED)
+def add_map(troupe_id: uuid.UUID, body: MapIn, db: DbSession, user: CurrentUser) -> MapOut:
+    """A new map, last in the troupe's order: a picture map, its picture uploaded next,
+    or a real-world map, with where it opens. The troupe's first is its main map."""
+    troupe = troupe_of(db, troupe_id)
+    who = looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    made = maps.add(
+        db,
+        user,
+        troupe,
+        name=body.name,
+        kind=body.kind,
+        view=view_of(body.view),
+        bounds=body.bounds,
+    )
+    db.commit()
+    return map_out(db, who, made)
+
+
+@router.put("/troupes/{troupe_id}/maps/order")
+def order_maps(
+    troupe_id: uuid.UUID, body: MapOrderIn, db: DbSession, user: CurrentUser
+) -> list[MapSummaryOut]:
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    found = maps.reorder(db, troupe, body.ids)
+    db.commit()
+    return [summary_out(m) for m in found]
+
+
+@router.patch("/maps/{map_id}")
+def change_map(map_id: uuid.UUID, body: MapChange, db: DbSession, user: CurrentUser) -> MapOut:
+    """Rename a map, move a real-world map's view or area, show or hide its claims to
+    players, or make it the troupe's main map."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    given = body.model_fields_set
+    maps.change(
+        db,
+        user,
+        troupe,
+        the_map,
+        name=body.name,
+        view=view_of(body.view),
+        bounds=body.bounds,
+        clear_bounds="bounds" in given and body.bounds is None,
+        claims_shown=body.claims_shown,
+    )
+    if body.main:
+        maps.make_main(db, user, troupe, the_map)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.delete("/maps/{map_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_map(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
+    """Delete a map with everything drawn on it; the next is main if it was. The
+    locations and territories on it stay."""
+    the_map, troupe, _ = kept_map(db, user, map_id)
+    image = maps.remove(db, user, troupe, the_map)
+    db.commit()
+    root = pictures.upload_dir()
+    if image is not None and root is not None:
+        pictures.remove(pictures.map_image_dir(root, troupe.id, image))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/maps/{map_id}/image")
+def upload_image(
+    map_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="JPEG, PNG, WebP or HEIC, up to 10 MB.")],
+    db: DbSession,
+    user: CurrentUser,
+) -> MapOut:
+    """A picture map's picture, new or replacing the one before, whose files go once
+    this is saved. Kept whole up to 4096 px, transparency and all."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    if the_map.kind != "image":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a picture map has a picture.")
+    root = uploads()
+    image = read_upload(file)
+    new = uuid.uuid4()
+    directory = pictures.map_image_dir(root, troupe.id, new)
+    with pictures.writing(directory):
+        size = pictures.write_map_image(directory, image)
+        old = maps.set_image(db, user, troupe, the_map, new, size)
+        db.commit()
+    if old is not None:
+        pictures.remove(pictures.map_image_dir(root, troupe.id, old))
+    return map_out(db, who, the_map)
+
+
+# --- drawing on a map -------------------------------------------------------------------
+
+# What a change can clear with null; null for anything else leaves it as it is.
+AREA_NULLABLE = {"claimant", "claimant_id", "starts_on", "ends_on", "territory_id"}
+
+
+def changes(body: BaseModel, nullable: set[str]) -> dict[str, Any]:
+    """The fields a change gives: null only for those that can be cleared."""
+    return {
+        k: v
+        for k, v in body.model_dump(exclude_unset=True).items()
+        if v is not None or k in nullable
+    }
+
+
+def area_of(db: Session, the_map: Map, area_id: uuid.UUID) -> MapArea:
+    area = db.get(MapArea, area_id)
+    if area is None or area.map_id != the_map.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such area on this map.")
+    return area
+
+
+def pin_of(db: Session, the_map: Map, pin_id: uuid.UUID) -> MapPin:
+    pin = db.get(MapPin, pin_id)
+    if pin is None or pin.map_id != the_map.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pin on this map.")
+    return pin
+
+
+@router.post("/maps/{map_id}/areas", status_code=status.HTTP_201_CREATED)
+def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUser) -> MapOut:
+    """Draw a district, a domain claim or a feeding territory's shape."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    spec = maps.AreaSpec(**{**body.model_dump(), "points": [list(p) for p in body.points]})
+    maps.save_area(db, user, troupe, the_map, spec, None)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.patch("/maps/{map_id}/areas/{area_id}")
+def change_area(
+    map_id: uuid.UUID, area_id: uuid.UUID, body: MapAreaChange, db: DbSession, user: CurrentUser
+) -> MapOut:
+    """Change an area: its shape, or what it is. Ending a claim keeps it, as history."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    area = area_of(db, the_map, area_id)
+    spec = maps.spec_of(area)
+    for key, value in changes(body, AREA_NULLABLE).items():
+        setattr(spec, key, [list(p) for p in value] if key == "points" else value)
+    maps.save_area(db, user, troupe, the_map, spec, area)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.delete("/maps/{map_id}/areas/{area_id}")
+def remove_area(map_id: uuid.UUID, area_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MapOut:
+    """Rub an area out: a claim drawn by mistake, say. A claim that ended is ended,
+    not rubbed out, to keep the domain's history."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    maps.remove_area(db, user, troupe, the_map, area_of(db, the_map, area_id))
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.post("/maps/{map_id}/pins", status_code=status.HTTP_201_CREATED)
+def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser) -> MapOut:
+    """Place a location's pin, a Haven's among them, or a plain labelled one."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    maps.save_pin(db, user, troupe, the_map, maps.PinSpec(**body.model_dump()), None)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.patch("/maps/{map_id}/pins/{pin_id}")
+def change_pin(
+    map_id: uuid.UUID, pin_id: uuid.UUID, body: MapPinChange, db: DbSession, user: CurrentUser
+) -> MapOut:
+    """Move a pin, or change what it is. Only staff, for now: players moving their own
+    pins come with #1523, through horatio.maps.may_move."""
+    the_map, troupe, who = read_map(db, user, map_id)
+    pin = pin_of(db, the_map, pin_id)
+    location = db.get(Location, pin.location_id) if pin.location_id else None
+    given = changes(body, {"location_id"})
+    moving_only = set(given) <= {"x", "y"}
+    if not maps.sees_pin(who, pin, location):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pin on this map.")
+    if not (moving_only and maps.may_move(who, pin, location)):
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    spec = maps.spec_of_pin(pin)
+    for key, value in given.items():
+        setattr(spec, key, value)
+    maps.save_pin(db, user, troupe, the_map, spec, pin)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.delete("/maps/{map_id}/pins/{pin_id}")
+def remove_pin(map_id: uuid.UUID, pin_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MapOut:
+    the_map, _, who = kept_map(db, user, map_id)
+    maps.remove_pin(db, pin_of(db, the_map, pin_id))
+    db.commit()
+    return map_out(db, who, the_map)
