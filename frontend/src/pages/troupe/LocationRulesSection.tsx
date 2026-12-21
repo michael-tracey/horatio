@@ -10,7 +10,7 @@ import { Toggle } from "../../components/Toggle";
 import { Badge, Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { fullSuggestion, parseSuggestions, suggestionLines, suggestionText } from "./locations";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 const LIMITS = [
   { value: "refuse", label: "Refuse", meaning: "A character can't take control of a location that would put them over their limit. Staff see why." },

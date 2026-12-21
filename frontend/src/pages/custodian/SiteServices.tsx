@@ -189,7 +189,7 @@ function DiscordShown({ discord }: { discord: DiscordOut }) {
             {discord.invite && (
               <Copyable
                 label="Invite link for the bot"
-                hint="Adds the bot to a server by hand, asking for every permission Horatio uses (see Setting up Discord in the manual). Opened again for a server the bot is in already, it updates the bot's permissions there. A troupe connects its own server from its Connectors tab instead."
+                hint="Adds the bot to a server by hand, asking for every permission Horatio uses (see Setting up Discord in the manual). Opened again for a server the bot is in already, it updates the bot's permissions there. A troupe connects its own server from Setup › Troupe › Connectors instead."
                 value={discord.invite}
               />
             )}
@@ -271,7 +271,7 @@ function ConnectedTroupes({ troupes }: { troupes: DiscordOut["troupes"] }) {
         {troupes.map((t) => (
           <li key={t.troupe_id} className="flex flex-col">
             <span>
-              <Link to={`/troupes/${t.troupe_id}/connectors`} className="text-gold hover:underline">
+              <Link to={`/troupes/${t.troupe_id}/setup/troupe/connectors`} className="text-gold hover:underline">
                 {t.troupe_name}
               </Link>
               {t.archived && <span className="text-mist"> (archived)</span>}

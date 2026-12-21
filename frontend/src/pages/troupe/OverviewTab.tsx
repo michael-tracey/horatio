@@ -11,13 +11,12 @@ import { LogList } from "../../components/LogList";
 import { Card, ErrorText, Loading } from "../../components/ui";
 import { useAgencies, useGlance } from "../news/queries";
 import { Banners, Masthead } from "../news/Story";
-import { ArchiveTroupe } from "./ArchiveTroupe";
 import { GamesCard } from "./GamesCard";
 import { GettingReadyCard, PROFILE_ANCHOR } from "./GettingReady";
 import { NameAndDescription } from "./ProfileControls";
 import type { abilities } from "./roles";
-import { troupeSettings, type TroupeSettingsPart } from "./features";
-import { sectsText, useSplatsText } from "./SettingsTab";
+import { setupLink, type SetupSection } from "./setupRegistry";
+import { sectsText, useSplatsText } from "./JoiningCards";
 import { TroupeProfileView } from "./TroupeProfile";
 import { useWaiting, WaitingList } from "./WaitingList";
 import { XpRangeCard } from "./XpRange";
@@ -29,18 +28,18 @@ import { XpRangeCard } from "./XpRange";
  * (#1049); for its staff, what is waiting on them; for its members, its pinned announcements,
  * the latest of its news and the games to come; then its profile, as its players
  * see it, which its storytellers edit here and switch public; who may join; its
- * XP floor and ceiling; for its running staff, the latest of its log; and its
- * lead's archiving. The troupe's settings are under Setting up. For the custodian
+ * XP floor and ceiling; and for its running staff, the latest of its log. The troupe's
+ * settings are in Setup, where its lead archives it too (#1515). For the custodian
  * with custodian access off, the way to switch it on to work on the troupe (#1445).
  */
 export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnType<typeof abilities> }) {
   const base = `/troupes/${troupe.id}`;
   const change = can.storyteller && !troupe.archived;
   const leading = can.lead && !troupe.archived;
-  // Who may join and the XP range each have a part of Settings (#908).
-  const settings = (part: TroupeSettingsPart) => (
-    <Link to={`${base}/${troupeSettings(part)}`} className="text-sm text-mist underline hover:text-parchment">
-      Edit in Settings
+  // Who may join and the XP range each have a section of Setup (#1515).
+  const settings = (section: SetupSection) => (
+    <Link to={setupLink(troupe.id, section)} className="text-sm text-mist underline hover:text-parchment">
+      Edit in Setup
     </Link>
   );
   return (
@@ -72,13 +71,11 @@ export function OverviewTab({ troupe, can }: { troupe: TroupeOut; can: ReturnTyp
                 Award XP
               </Link>
             )}
-            {change && settings("xp")}
+            {change && settings("advancement")}
           </>
         }
       />
       {can.running && <RecentLog troupeId={troupe.id} />}
-      {/* The lead's own, at the foot: archiving is rare. Renaming is in Settings › Names, and under Edit profile. */}
-      {leading && <ArchiveTroupe troupe={troupe} />}
     </div>
   );
 }

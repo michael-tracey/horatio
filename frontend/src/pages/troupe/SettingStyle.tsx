@@ -10,7 +10,7 @@ import { Toggle } from "../../components/Toggle";
 import { Button, ErrorText, Field, Input, Loading, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { moved, type Kind } from "./settingStyle";
-import { SETTINGS, type CardSetting } from "./settingsIndex";
+import { SETTINGS, type CardSetting } from "./setupRegistry";
 
 const NOUNS: Record<Kind, string> = {
   theme: "theme",

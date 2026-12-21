@@ -33,16 +33,18 @@ export type TroupeTabCounts = {
   quests?: number;
   newsUnread?: number;
   announcementsUnread?: number;
+  /** Setup's sections, each with how many of its settings differ (#1515), nested under Setup. */
+  setup?: { to: string; label: string; about: string; count?: number }[];
 };
 
 /**
  * A troupe's tabs, grouped by what staff are doing (#779, #1048): what everyone reads,
- * the player characters, the NPCs (#1516), a game night, the court, between games, and setting up. A tab sits
+ * the player characters, the NPCs (#1516), a game night, the court, between games, and Setup (#1515). A tab sits
  * in the same group whoever is looking, but for House rules (#782); each sees only
  * the tabs they may open, and a group with none is left out. Each tab's address is
  * its name (#1048); the old ones go to the new (`TroupePage`). The `custodian`, with
- * custodian access on or off, reads the Settings and House rules of a troupe that isn't
- * archived as its running staff do (#1320).
+ * custodian access on or off, reads the Setup of a troupe that isn't archived as its
+ * running staff do (#1320, #1515).
  */
 export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abilities>, counts: TroupeTabCounts = {}, custodian = false): TabGroup[] {
   const base = `/troupes/${t.id}`;
@@ -70,8 +72,8 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         ...when(t.nominations && !t.player_nominations, { to: `${base}/nominations`, label: "Remembrances", icon: "rosette", about: "Memories of characters who have left play." }),
         // The story so far, beside the setting and the news it grew from.
         ...when(can.running || (t.whos_who && t.chronicle_players), { to: `${base}/chronicle`, label: "Chronicle", icon: "scroll", about: "The story so far: games, downtimes and the court." }),
-        // The one tab read and edited in the same place (#782): players and narrators read it here,
-        // running staff find it under Setting up, where they change it.
+        // The house rules as players read them (#782): running staff change them in Setup, and
+        // preview this from there (#1515).
         ...when(!settings, houseRules),
         ...when(can.staff, { to: `${base}/staff`, label: "Staff", icon: "shield", about: "Who runs the troupe, and their roles." }),
       ],
@@ -144,15 +146,16 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
       ],
     },
     {
-      // Set once a season or so.
-      label: "Setting up",
-      tabs: [
-        ...when(settings, { to: `${base}/settings`, label: "Settings", icon: "gear", about: "The troupe’s features, who may join, XP, names and the rest." }),
-        ...when(settings, houseRules),
-        ...when(can.running, { to: `${base}/specialisations`, label: "Specialisations", icon: "list", about: "The troupe’s own lists of Influence areas and Contacts." }),
-        ...when(can.running, { to: `${base}/connectors`, label: "Connectors", icon: "plug", about: "Discord, email and Google Drive, for downtime results." }),
-        ...when(can.running, { to: `${base}/export-and-import`, label: "Export and import", icon: "swap", about: "Copy house rules and settings to or from another troupe." }),
-      ],
+      // Every option of the troupe, set once a season or so, by what the storyteller is doing
+      // (#1515): its sections nest under it in the sidebar, each with how many of its settings differ.
+      label: "Setup",
+      tabs: when(settings, {
+        to: `${base}/setup`,
+        label: "Setup",
+        icon: "gear",
+        about: "Every option for the troupe, by what you’re doing.",
+        children: counts.setup?.map((s) => ({ ...s, icon: "gear" as const, countLabel: "changed" })),
+      }),
     },
   ];
 }

@@ -3,8 +3,10 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { ClanRarityOut } from "../../api/types";
 import { useClanName } from "../../components/ClanNames";
-import { Button, Card, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { Button, ErrorText, Input, Loading, Select } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
 import { useRulesAction } from "../../hooks";
+import { SETTINGS } from "./setupRegistry";
 
 const RARITIES = ["common", "uncommon", "rare", "restricted"] as const;
 
@@ -50,8 +52,9 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
   const { clans, setting, sects } = rarity.data;
   const own = Object.fromEntries(clans.filter((c) => c.house).map((c) => [c.clan, c.house!]));
   return (
-    <Card
-      title="Clan rarity"
+    <SettingCard
+      setting={SETTINGS.clanRarity}
+      about={null}
       actions={
         canEdit &&
         editing === null && (
@@ -142,6 +145,6 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
           </div>
         </form>
       )}
-    </Card>
+    </SettingCard>
   );
 }

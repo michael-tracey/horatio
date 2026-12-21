@@ -3,7 +3,7 @@ import type { TroupeOut } from "../../api/types";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
 import { ErrorText } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /** Whether the troupe's players can ask the storytellers at its games (#1371): off by default. */
 export function AskStorytellersSetting({

@@ -9,10 +9,9 @@ import { Badge, ErrorText, GroupedTabs, Loading, PageTitle } from "../../compone
 import { ApprovalsPages } from "./ApprovalsTab";
 import { BondsPages } from "./BondsPages";
 import { BoonsPages } from "./BoonsPages";
-import { ConnectorsTab } from "./ConnectorsTab";
 import { DowntimesPage } from "./CyclesTab";
 import { EquipmentTab } from "./EquipmentTab";
-import { PartSettings, TabSettings } from "./FeatureSettings";
+import { FeedingTerritories } from "./FeedingTerritories";
 import { GameNightPage } from "./GameNight";
 import { HouseRulesTab } from "./HouseRulesTab";
 import { InfluenceLogTab } from "./InfluenceLogTab";
@@ -37,12 +36,11 @@ import { abilities, roleLabel } from "./roles";
 import { RosterPage } from "./RosterTab";
 import { seesRoster } from "./roster";
 import { TroupeImportPage } from "./TroupeImport";
-import { OldRulesLink, RulesTab } from "./RulesTab";
-import { SettingsTab } from "./SettingsTab";
 import { SettingPages } from "./SettingTab";
+import { SettingsLink } from "./SettingsLink";
+import { SetupPage } from "./SetupPage";
+import type { SettingKey } from "./setupRegistry";
 import { SharedBackgroundsTab } from "./SharedBackgroundsTab";
-import { ShareSettingsTab } from "./ShareSettingsTab";
-import { SpecializationsTab } from "./SpecializationsTab";
 import { StaffTab } from "./StaffTab";
 import { statusLink } from "../rules/rulesBrowser";
 import { TablesTab } from "./TablesTab";
@@ -113,12 +111,11 @@ export function TroupePage() {
   const t = troupe.data;
   const can = abilities(t.my_role, custodianOn);
   const base = `/troupes/${t.id}`;
-  // A feature's settings are behind its tab's Settings button (#784, #909): running staff read
-  // them, and its storytellers change them while the troupe is in play.
+  // A working tab's settings are in Setup, its "Settings ›" opening their card there (#1515).
   const settings = can.running;
-  const changes = can.storyteller && !t.archived;
-  // The custodian reads the troupe's Settings and House rules with custodian access off,
-  // as its storytellers see them: saving a change asks to switch it on (#1320).
+  const settingsLink = (setting: SettingKey) => settings && <SettingsLink troupeId={t.id} setting={setting} />;
+  // The custodian reads the troupe's Setup with custodian access off, as its storytellers
+  // see it: saving a change asks to switch it on (#1320).
   const readsSettings = can.running || (custodian && !t.archived);
   const changesSettings = can.storyteller || (custodian && !t.archived);
   const banner = t.banner && (
@@ -147,8 +144,8 @@ export function TroupePage() {
         <Route path="join" element={<JoinTroupe troupe={t} />} />
         {/* The profile is on the Overview now (#781). */}
         <Route path="profile" element={<Navigate to={base} replace />} />
-        {/* One House rules tab (#782): players read it; running staff also find each kind of rule in its own part. */}
-        <Route path="house-rules/*" element={readsSettings ? <RulesTab troupe={t} canEdit={changesSettings} /> : <HouseRulesTab troupe={t} staff={false} />} />
+        {/* The house rules as players read them (#782); for running staff, a preview of that, changed in Setup (#1515). */}
+        <Route path="house-rules" element={<HouseRulesTab troupe={t} staff={readsSettings} />} />
         <Route path="setting/*" element={<SettingPages troupeId={t.id} troupeName={t.name} staff={can.running} bible={can.running && !t.archived} />} />
         {/* The status reference moved into the Rulebook, with this troupe chosen (#787). */}
         <Route path="status" element={<Navigate to={statusLink(t.id)} replace />} />
@@ -160,7 +157,7 @@ export function TroupePage() {
         {t.whos_who && (
           <Route
             path="whos-who/*"
-            element={<WhosWhoPage troupeId={t.id} troupeName={t.name} settings={settings && <TabSettings troupe={t} feature="whos_who" canEdit={changes} />} />}
+            element={<WhosWhoPage troupeId={t.id} troupeName={t.name} settings={settingsLink("whosWho")} />}
           />
         )}
         {t.nominations && (
@@ -186,7 +183,7 @@ export function TroupePage() {
                 troupeName={t.name}
                 live={!t.archived}
                 building={building.data?.count}
-                settings={<PartSettings troupeId={t.id} place="approvals" canEdit={can.storyteller} />}
+                settings={settingsLink("backstoryRules")}
               />
             }
           />
@@ -195,7 +192,7 @@ export function TroupePage() {
         {can.running && (
           <Route
             path="roster"
-            element={<RosterPage troupeId={t.id} list="characters" settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />} canEmail={can.storyteller} />}
+            element={<RosterPage troupeId={t.id} list="characters" settings={settingsLink("stockNpcs")} canEmail={can.storyteller} />}
           />
         )}
         {can.running && <Route path="npcs" element={<RosterPage troupeId={t.id} list="npcs" canEmail={can.storyteller} />} />}
@@ -212,7 +209,7 @@ export function TroupePage() {
             path="at-game"
             element={
               <>
-                {settings && <TabSettings troupe={t} feature="play_view" canEdit={changes} />}
+                {settingsLink("playTabs")}
                 <PlayTab troupeId={t.id} />
               </>
             }
@@ -242,7 +239,7 @@ export function TroupePage() {
                 troupeId={t.id}
                 troupeName={t.name}
                 holdsReview={t.boon_review}
-                settings={settings && <TabSettings troupe={t} feature="boons" canEdit={changes} />}
+                settings={settingsLink("boonLedger")}
               />
             }
           />
@@ -250,7 +247,7 @@ export function TroupePage() {
         {can.running && (t.blood_bonds ?? "off") !== "off" && (
           <Route
             path="bonds/*"
-            element={<BondsPages troupeId={t.id} troupeName={t.name} settings={settings && <TabSettings troupe={t} feature="blood_bonds" canEdit={changes} />} />}
+            element={<BondsPages troupeId={t.id} troupeName={t.name} settings={settingsLink("bloodBonds")} />}
           />
         )}
         {/* The standings and statistics were tabs of their own until they joined Boons (#780). */}
@@ -285,7 +282,13 @@ export function TroupePage() {
             path="locations/*"
             element={
               <>
-                <PartSettings troupeId={t.id} place="locations" canEdit={can.storyteller} />
+                {settingsLink("locationOptions")}
+                {/* Who holds which feeding territory changes in play, as the Authority proclaims it (#1515). */}
+                {t.feeding !== "off" && t.feeding_territories && (
+                  <div className="mb-6">
+                    <FeedingTerritories troupeId={t.id} canManage={!t.archived && (can.storyteller || t.my_role === "assistant_storyteller")} />
+                  </div>
+                )}
                 <LocationsTab troupeId={t.id} questsOn={t.quests_enabled} />
               </>
             }
@@ -299,19 +302,20 @@ export function TroupePage() {
                 troupeId={t.id}
                 troupeName={t.name}
                 running={can.running}
-                settings={can.running && <PartSettings troupeId={t.id} place="quests" canEdit={can.storyteller} />}
+                settings={settingsLink("quests")}
               />
             }
           />
         )}
-        {readsSettings && <Route path="settings/*" element={<SettingsTab troupe={t} canEdit={changesSettings && !t.archived} staff={can.running} />} />}
-        {can.running && <Route path="specialisations/*" element={<SpecializationsTab troupeId={t.id} canEdit={can.storyteller} />} />}
-        {can.running && <Route path="connectors" element={<ConnectorsTab troupeId={t.id} canEdit={can.storyteller} />} />}
-        {can.running && <Route path="export-and-import" element={<ShareSettingsTab troupe={t} canImport={can.storyteller && !t.archived} />} />}
+        {/* Every option of the troupe, by what the storyteller is doing (#1515). */}
+        {readsSettings && (
+          <Route
+            path="setup/*"
+            element={<SetupPage troupe={t} can={can} canEdit={changesSettings && !t.archived} canEditRules={changesSettings} />}
+          />
+        )}
         {/* The status reference was a part of Rules, then the Troupe group's Status tab, before the Rulebook. */}
         <Route path="rules/status" element={<Navigate to={statusLink(t.id)} replace />} />
-        {/* Customise › Rules became the House rules tab (#782): an old address goes to the same part of it. */}
-        <Route path="rules/*" element={<OldRulesLink troupeId={t.id} />} />
         {/* An old work/:cycleId link goes to the cycle's own My work (#789). */}
         {can.staff && <Route path="work/:cycleId" element={<OldWorkLink troupeId={t.id} />} />}
         {/* Every tab's address became its name, and four tabs became parts of others (#1048): the old addresses, kept for good. */}
@@ -367,7 +371,6 @@ export const MOVED: Record<string, string> = {
   "story-bible": "setting/story-bible",
   "being-built": "approvals/being-built",
   "news-agencies": "news/agencies",
-  customise: "settings/getting-ready",
   characters: "roster",
   "lines-veils": "lines-and-veils",
   shared: "shared-backgrounds",
@@ -378,8 +381,6 @@ export const MOVED: Record<string, string> = {
   work: "my-work",
   tables: "fill-tables",
   influence: "influence-log",
-  specializations: "specialisations",
-  share: "export-and-import",
 };
 
 /** An old address: the same place at its new one, with whatever followed it, its query and its anchor. */

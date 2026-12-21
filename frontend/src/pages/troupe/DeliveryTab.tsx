@@ -40,7 +40,7 @@ export function DeliveryTab({ cycle }: { cycle: CycleOut }) {
           Results always appear in Horatio. {channels.length > 1 ? "Each connector the troupe has on gets a copy." : "The troupe has no connectors on; "}
           {channels.length === 1 && (
             <>
-              <Link to={`/troupes/${cycle.troupe_id}/connectors`} className="underline">
+              <Link to={`/troupes/${cycle.troupe_id}/setup/troupe/connectors`} className="underline">
                 set one up
               </Link>{" "}
               to send copies to Discord or email.
@@ -161,7 +161,7 @@ function DeliverCard({ cycle, participants, testing }: { cycle: CycleOut; partic
           ) : (
             <span className="text-mist">
               Test mode is on.{" "}
-              <Link to={`/troupes/${cycle.troupe_id}/connectors`} className="underline hover:text-parchment">
+              <Link to={`/troupes/${cycle.troupe_id}/setup/troupe/connectors`} className="underline hover:text-parchment">
                 Switch it off
               </Link>{" "}
               to send these to players.
@@ -194,7 +194,7 @@ function DeliverCard({ cycle, participants, testing }: { cycle: CycleOut; partic
           </ul>
           <p className="mt-1 text-mist">
             They still get their results in Horatio, and through any other connector the troupe has on.{" "}
-            <Link to={`/troupes/${cycle.troupe_id}/connectors`} className="underline hover:text-parchment">
+            <Link to={`/troupes/${cycle.troupe_id}/setup/troupe/connectors`} className="underline hover:text-parchment">
               Choose their channels
             </Link>
           </p>

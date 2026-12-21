@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { StartingCategoryOut, StartingRule } from "../../api/types";
 import { Explainer } from "../../components/Explainer";
@@ -9,15 +8,12 @@ import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
-import { ClanRarity } from "./ClanRarity";
-import { DefaultBloodlines } from "./DefaultBloodlines";
-import { troupeSettings } from "./features";
 import { useHouseSplat } from "./HouseSplat";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS, type CardSetting } from "./setupRegistry";
 
 /**
  * What new characters get free in each category: picks at a rating, or a budget
- * of points, how rare each clan is, and its default bloodline. A troupe's rules for a category replace all the rule set's for it,
+ * of points, Setup › Joining & creation's Starting points (#1515). A troupe's rules for a category replace all the rule set's for it,
  * for characters built for this troupe or homed in it while still being built.
  */
 export function StartingSection({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
@@ -49,59 +45,63 @@ export function StartingSection({ troupeId, canEdit }: { troupeId: string; canEd
           ))}
         </ul>
       </Card>
-      <ClanRarity troupeId={troupeId} canEdit={canEdit} />
-      <DefaultBloodlines troupeId={troupeId} canEdit={canEdit} />
-      <p className="text-sm text-mist">
-        Starting XP and the XP floor and ceiling are in Settings, under{" "}
-        <Link to={`/troupes/${troupeId}/${troupeSettings("xp")}`} className="underline hover:text-parchment">
-          XP
-        </Link>
-        ; blood at the start of a game and diablerie under{" "}
-        <Link to={`/troupes/${troupeId}/${troupeSettings("blood")}`} className="underline hover:text-parchment">
-          Blood, diablerie and feeding
-        </Link>
-        ; Golconda in its{" "}
-        <Link to={`/troupes/${troupeId}/${troupeSettings()}`} className="underline hover:text-parchment">
-          Features
-        </Link>
-        .
-      </p>
     </div>
   );
 }
 
+/** The XP a character had when the chronicle began: the XP floor and ceiling start from it. */
+export function StartingXp({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+  return <XpFields troupeId={troupeId} canEdit={canEdit} setting={SETTINGS.startingXp} fields={[{ key: "starting_xp", label: "To start", max: 10000 }]} />;
+}
+
 /** The XP this troupe usually gives: what awarding and new downtime cycles start at. */
-export function ExperienceDefaults({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+export function XpAwarded({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+  return (
+    <XpFields
+      troupeId={troupeId}
+      canEdit={canEdit}
+      setting={SETTINGS.xpAwarded}
+      fields={[
+        { key: "session_xp", label: "For a game session", max: 100 },
+        { key: "downtime_xp", label: "For completing a downtime", max: 100 },
+      ]}
+    />
+  );
+}
+
+type XpKey = "starting_xp" | "session_xp" | "downtime_xp";
+
+/** A card of the troupe's XP amounts, each a number, saved together. */
+function XpFields({ troupeId, canEdit, setting, fields }: { troupeId: string; canEdit: boolean; setting: CardSetting; fields: { key: XpKey; label: string; max: number }[] }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const troupe = useQuery({ queryKey: ["troupe", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}", path)) });
   const t = troupe.data;
-  const form = useSettingForm({ starting_xp: t?.starting_xp ?? 0, session_xp: t?.session_xp ?? 0, downtime_xp: t?.downtime_xp ?? 0 }, (body) =>
+  const form = useSettingForm(Object.fromEntries(fields.map((f) => [f.key, t?.[f.key] ?? 0])) as Partial<Record<XpKey, number>>, (body) =>
     unwrap(api.PATCH("/api/troupes/{troupe_id}", { ...path, body })),
   );
   if (!t) return null;
   if (!canEdit)
     return (
-      <SettingCard setting={SETTINGS.experience} readOnly>
+      <SettingCard setting={setting} readOnly>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-mist">To start</dt>
-          <dd>{t.starting_xp} XP</dd>
-          <dt className="text-mist">For a game session</dt>
-          <dd>{t.session_xp} XP</dd>
-          <dt className="text-mist">For completing a downtime</dt>
-          <dd>{t.downtime_xp} XP</dd>
+          {fields.map((f) => (
+            <div key={f.key} className="contents">
+              <dt className="text-mist">{f.label}</dt>
+              <dd>{t[f.key]} XP</dd>
+            </div>
+          ))}
         </dl>
       </SettingCard>
     );
-  const number = (key: keyof typeof form.value, max: number) => (
-    <Input type="number" min={0} max={max} required value={form.value[key]} onChange={(e) => form.set({ [key]: Number(e.target.value) })} className="w-24" />
-  );
   return (
-    <SettingCard setting={SETTINGS.experience}>
+    <SettingCard setting={setting}>
       <SettingForm form={form}>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="To start">{number("starting_xp", 10000)}</Field>
-          <Field label="For a game session">{number("session_xp", 100)}</Field>
-          <Field label="For completing a downtime">{number("downtime_xp", 100)}</Field>
+          {fields.map((f) => (
+            <Field key={f.key} label={f.label}>
+              <Input type="number" min={0} max={f.max} required value={form.value[f.key] ?? 0} onChange={(e) => form.set({ [f.key]: Number(e.target.value) })} className="w-24" />
+            </Field>
+          ))}
         </div>
       </SettingForm>
     </SettingCard>

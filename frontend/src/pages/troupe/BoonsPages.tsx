@@ -20,7 +20,7 @@ const PARTS: BoonPart[] = ["ledger", "review", "standings", "statistics", "boonb
  * for review, the standings and the statistics, and the Boonbreakers and audits, each
  * a tab of its own (#982) so the ledger opens on its boons. `holdsReview`: the troupe
  * holds the boons players report for review, so To review is always there. Each part but the
- * ledger has the trail back to Boons above it (#1344); `settings` is the tab's Settings button.
+ * ledger has the trail back to Boons above it (#1344); `settings` is the tab's "Settings ›" link into Setup (#1515).
  */
 export function BoonsPages({ troupeId, troupeName, holdsReview, settings }: { troupeId: string; troupeName: string; holdsReview: boolean; settings?: ReactNode }) {
   const base = `/troupes/${troupeId}/boons`;

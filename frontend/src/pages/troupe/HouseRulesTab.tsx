@@ -38,8 +38,7 @@ const BOOK_XP = 30;
  * What the troupe plays differently from the book, for its players to read before
  * they build or buy: its own prices, starting points, checks, merits and flaws,
  * downtime actions and other house rules, and how backstories are written. Read
- * only: running staff see it as the House rules tab's first part, and change the
- * rules in the parts after it (#782).
+ * only: running staff preview it from Setup, where they change the rules (#782, #1515).
  */
 export function HouseRulesTab({ troupe, staff }: { troupe: TroupeOut; staff: boolean }) {
   const named = useClanName();
@@ -67,7 +66,17 @@ export function HouseRulesTab({ troupe, staff }: { troupe: TroupeOut; staff: boo
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm text-mist">
           What {troupe.name} plays differently from the book. They apply to characters whose home troupe this is, and to characters being built for it.
-          Everything not listed here is as written.{staff && " This is what players read; the parts above hold each kind of house rule in full."}
+          Everything not listed here is as written.
+          {staff && (
+            <>
+              {" "}
+              This is what players read.{" "}
+              <Link to={`/troupes/${troupe.id}/setup/rules`} className="underline hover:text-parchment">
+                Change them in Setup
+              </Link>
+              .
+            </>
+          )}
         </p>
         <Link to={`/rules?troupe=${troupe.id}`} className="text-sm text-mist underline hover:text-parchment">
           Browse every rule as played here

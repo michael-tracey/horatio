@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { setupLink } from "./setupRegistry";
 import { useState } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
@@ -22,7 +23,7 @@ export function SpecializationsTab({ troupeId, canEdit }: { troupeId: string; ca
   });
   if (kinds.isPending) return <Loading />;
   if (kinds.error) return <ErrorText error={kinds.error} />;
-  const base = `/troupes/${troupeId}/specialisations`;
+  const base = setupLink(troupeId, "world", "specialisations");
   const first = kinds.data[0];
   return (
     <div className="flex flex-col gap-4">

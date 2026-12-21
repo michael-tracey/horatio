@@ -6,7 +6,7 @@ import { Checkbox } from "../../components/Checkbox";
 import { CardHeading } from "../../components/Headings";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { Badge, Button, ErrorText } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Ban = ClanBansOut["bans"][number];
 

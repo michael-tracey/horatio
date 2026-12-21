@@ -12,10 +12,10 @@ describe("getting a troupe ready (#1049)", () => {
     const lines = readyLines(fresh, "/troupes/t");
     expect(lines.map((l) => [l.label, l.to])).toEqual([
       ["Profile", "/troupes/t#profile"],
-      ["Features", "/troupes/t/settings"],
-      ["Who may join", "/troupes/t/settings/joining"],
-      ["Starting points and XP", "/troupes/t/settings/xp"],
-      ["House rules", "/troupes/t/house-rules/checks"],
+      ["Features", "/troupes/t/setup/at-a-glance"],
+      ["Who may join", "/troupes/t/setup/joining"],
+      ["Starting points and XP", "/troupes/t/setup/joining"],
+      ["House rules", "/troupes/t/setup/rules"],
       ["Staff", "/troupes/t/staff"],
       ["First game", "/troupes/t#profile"],
       ["Invite players", "/troupes/t/players"],

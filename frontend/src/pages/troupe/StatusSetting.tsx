@@ -4,7 +4,7 @@ import { RadioList } from "../../components/RadioList";
 import { Toggle } from "../../components/Toggle";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { ErrorText } from "../../components/ui";
-import { SETTINGS, type CardSetting } from "./settingsIndex";
+import { SETTINGS, type CardSetting } from "./setupRegistry";
 
 type Setting = "players" | "staff";
 

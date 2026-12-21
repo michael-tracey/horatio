@@ -8,7 +8,7 @@ import { Toggle } from "../../components/Toggle";
 import { Checkbox } from "../../components/Checkbox";
 import { Badge, Button, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Mode = BackstorySettingsOut["mode"];
 type Kind = BackstoryQuestionIn["kind"];

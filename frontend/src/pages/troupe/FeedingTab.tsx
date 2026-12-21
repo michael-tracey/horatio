@@ -37,12 +37,12 @@ export function FeedingTab({ cycle }: { cycle: CycleOut }) {
       <EmptyState
         title="This troupe doesn't track feeding."
         action={
-          <Link to={`/troupes/${cycle.troupe_id}/settings`} className="text-sm text-mist underline hover:text-parchment">
-            Settings
+          <Link to={`/troupes/${cycle.troupe_id}/setup/between-games#setting-feeding`} className="text-sm text-mist underline hover:text-parchment">
+            Setup
           </Link>
         }
       >
-        Its storytellers can switch it on in Settings. What was recorded before is kept.
+        Its storytellers can switch it on in Setup. What was recorded before is kept.
       </EmptyState>
     );
   if (feeding.isPending) return <Loading />;

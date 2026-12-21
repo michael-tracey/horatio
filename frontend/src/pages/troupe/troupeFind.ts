@@ -1,6 +1,6 @@
 import type { TroupeOut } from "../../api/types";
 import type { abilities } from "./roles";
-import { plain, settingsIndex, type SettingEntry } from "./settingsIndex";
+import { plain, settingsIndex, type SettingEntry } from "./setupRegistry";
 import type { TabGroup, TroupeTab } from "./troupeTabs";
 
 /**
@@ -47,10 +47,9 @@ export function findPages(groups: TabGroup[], query: string): PageFound[] {
 }
 
 /**
- * Every setting the troupe's search can find, for someone who may open them. The one place
- * the search reads settings from: `settingsIndex` for now, Setup's list of every setting
- * once it comes (#1515).
+ * Every setting the troupe's search can find, for someone who may open them: from Setup's
+ * list of every setting (#1515), the one place the search reads settings from.
  */
-export function troupeSettings(troupe: TroupeOut, can: ReturnType<typeof abilities>): SettingEntry[] {
-  return settingsIndex(troupe, can);
+export function troupeSettings(troupe: TroupeOut, can: ReturnType<typeof abilities>, custodian = false): SettingEntry[] {
+  return settingsIndex(troupe, can, custodian);
 }

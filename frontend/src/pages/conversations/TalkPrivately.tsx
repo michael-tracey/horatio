@@ -256,7 +256,7 @@ export function CharacterConversations({ characterId, characterName }: { charact
 
 /** What the (i) beside a character's own limits says: staff alone see it. */
 const OWN_LIMITS_INFO =
-  "The troupe's storytellers can raise or lower how many open conversations this character can be in at once, and how many it can have on hold, over the troupe's limits under Settings › Between characters. Leave one empty for the troupe's. 0 keeps the character out of conversations, or, for those on hold, means it can't put one on hold to join another. Lowering one closes none: the character can't open (or hold) another until it is under. Its player sees their limit, never that it was set for them.";
+  "The troupe's storytellers can raise or lower how many open conversations this character can be in at once, and how many it can have on hold, over the troupe's limits under Setup › Community. Leave one empty for the troupe's. 0 keeps the character out of conversations, or, for those on hold, means it can't put one on hold to join another. Lowering one closes none: the character can't open (or hold) another until it is under. Its player sees their limit, never that it was set for them.";
 
 /**
  * For the troupe's staff (#1509): the most open conversations the character can be in

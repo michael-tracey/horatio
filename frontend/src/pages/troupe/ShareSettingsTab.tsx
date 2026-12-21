@@ -30,7 +30,7 @@ import {
 const MAX_BYTES = 2 * 1024 * 1024;
 
 /**
- * Setting up › Export and import (#521, named so in #905): the troupe's customisation, exported as a file
+ * Setup › Troupe › Export and import (#521, #1515): the troupe's customisation, exported as a file
  * any storyteller can import, even on another Horatio; and importing a file, or
  * another troupe its storyteller runs, into this one, merging. Running staff export;
  * storytellers import.

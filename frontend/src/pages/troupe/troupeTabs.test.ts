@@ -51,23 +51,24 @@ const storytellerLayout = {
   "Game night": ["At game", "Scenes ↗", "Requests", "Conversations", "Letters", "Award XP"],
   Court: ["Titles", "Court over time", "Boons", "Bonds", "Web of obligation"],
   "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Locations", "Quests"],
-  "Setting up": ["Settings", "House rules", "Specialisations", "Connectors", "Export and import"],
+  // Every option in one place (#1515), a link of its own, as the sidebar has it (#1517).
+  Setup: ["Setup"],
 };
 
 describe("troupeTabGroups (#779, #1048)", () => {
-  it("groups a lead storyteller's tabs by what staff are doing: 37 tabs in seven groups, the NPCs apart from the characters (#1516)", () => {
-    expect(Object.values(storytellerLayout).flat()).toHaveLength(37);
+  it("groups a lead storyteller's tabs by what staff are doing: 33 tabs in seven groups, the NPCs apart from the characters (#1516, #1515)", () => {
+    expect(Object.values(storytellerLayout).flat()).toHaveLength(33);
     expect(layout(abilities("lead_storyteller", false))).toEqual(storytellerLayout);
   });
 
-  it("never shows two tabs with one label, nor a tab named as its group (#905)", () => {
+  it("never shows two tabs with one label, nor a tab named as its group (#905), but Setup, a group of its one tab (#1515)", () => {
     for (const t of everyTroupe()) {
       for (const role of roles) {
         for (const [on, custodian] of [[false, false], [false, true], [true, true]] as const) {
           const groups = troupeTabGroups(t, abilities(role, on), {}, custodian);
           const why = JSON.stringify({ role, on, custodian, ...t });
           expect(repeatedLabels(groups), why).toEqual([]);
-          expect(groups.flatMap((g) => g.tabs.filter((tab) => tab.label === g.label).map((tab) => `${g.label} › ${tab.label}`)), why).toEqual([]);
+          expect(groups.filter((g) => g.tabs.length > 1).flatMap((g) => g.tabs.filter((tab) => tab.label === g.label).map((tab) => `${g.label} › ${tab.label}`)), why).toEqual([]);
         }
       }
     }
@@ -116,14 +117,14 @@ describe("troupeTabGroups (#779, #1048)", () => {
     });
   });
 
-  it("gives the custodian with custodian access off a troupe's Settings and House rules, as its staff read them (#1320)", () => {
+  it("gives the custodian with custodian access off a troupe's Setup, as its staff read it (#1320, #1515)", () => {
     expect(layout(abilities(null, false), troupe, true)).toEqual({
       Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle"],
       Court: ["Court over time"],
-      "Setting up": ["Settings", "House rules"],
+      Setup: ["Setup"],
     });
     // An archived troupe's are its contents: only with custodian access on.
-    expect(layout(abilities(null, false), { ...troupe, archived: true }, true)["Setting up"]).toBeUndefined();
+    expect(layout(abilities(null, false), { ...troupe, archived: true }, true).Setup).toBeUndefined();
   });
 
   it("leaves a player's Court group out when the troupe doesn't share its court over time, so they see one group", () => {
@@ -166,11 +167,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/troupes/t1/influence-log",
       "/troupes/t1/locations",
       "/troupes/t1/quests",
-      "/troupes/t1/settings",
-      "/troupes/t1/house-rules",
-      "/troupes/t1/specialisations",
-      "/troupes/t1/connectors",
-      "/troupes/t1/export-and-import",
+      "/troupes/t1/setup",
     ]);
   });
 
@@ -192,11 +189,11 @@ describe("troupeTabGroups (#779, #1048)", () => {
     }
   });
 
-  it("puts House rules under Setting up for running staff, where they change it, and under Troupe for the rest (#782)", () => {
+  it("gives House rules a tab under Troupe for those who read it, and none for running staff, who change it in Setup (#782, #1515)", () => {
     const houseRulesIn = (role: Parameters<typeof abilities>[0]) =>
       troupeTabGroups(troupe, abilities(role, false)).find((g) => g.tabs.some((tab) => tab.to === "/troupes/t1/house-rules"))?.label;
-    expect(houseRulesIn("lead_storyteller")).toBe("Setting up");
-    expect(houseRulesIn("assistant_storyteller")).toBe("Setting up");
+    expect(houseRulesIn("lead_storyteller")).toBeUndefined();
+    expect(houseRulesIn("assistant_storyteller")).toBeUndefined();
     expect(houseRulesIn("narrator")).toBe("Troupe");
     expect(houseRulesIn(null)).toBe("Troupe");
   });
