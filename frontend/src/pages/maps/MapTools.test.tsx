@@ -1,0 +1,253 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { api } from "../../api/client";
+import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import { ToastProvider } from "../../components/Toast";
+import { MapPage } from "./MapPage";
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  // jsdom lays nothing out: one screen pixel is one of the picture's.
+  (SVGElement.prototype as unknown as { getScreenCTM: () => unknown }).getScreenCTM = () => ({ inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const area = (over: Partial<MapAreaOut>): MapAreaOut => ({
+  id: "d1",
+  kind: "district",
+  name: "Old Town",
+  points: [
+    [0.1, 0.1],
+    [0.4, 0.1],
+    [0.4, 0.4],
+    [0.1, 0.4],
+  ],
+  claimant: null,
+  public: true,
+  starts_on: null,
+  ends_on: null,
+  current: false,
+  territory_id: null,
+  territory_archived: false,
+  notes: "",
+  ...over,
+});
+
+const pin = (over: Partial<MapPinOut>): MapPinOut => ({
+  id: "p1",
+  layer: "elysiums",
+  location_id: "l1",
+  name: "Opera House",
+  x: 0.7,
+  y: 0.7,
+  venue: false,
+  mine: false,
+  public: false,
+  auto: false,
+  placed_from: "",
+  locked: false,
+  movable: true,
+  notes: "",
+  ...over,
+});
+
+const map = (over: Partial<MapOut> = {}): MapOut => ({
+  id: "m1",
+  troupe_id: "t1",
+  name: "The city",
+  kind: "image",
+  main: true,
+  position: 0,
+  image: { url: "/api/maps/m1/images/i1", width: 2000, height: 1000 },
+  view: null,
+  bounds: null,
+  tile_area: null,
+  claims_shown: true,
+  can_edit: true,
+  areas: [area({})],
+  pins: [pin({})],
+  ...over,
+});
+
+type Call = { method: string; path: string; ids: Record<string, string>; body: unknown };
+
+/** The API: each GET by its path, and each change recorded and answered with `next`. */
+function answering(first: MapOut, extra: Record<string, unknown> = {}) {
+  const calls: Call[] = [];
+  let now = first;
+  const answers: Record<string, unknown> = { "/api/troupes/{troupe_id}/maps": [first], ...extra };
+  vi.spyOn(api, "GET").mockImplementation((async (path: string) => {
+    if (path === "/api/maps/{map_id}") return { data: now, response: new Response(null, { status: 200 }) };
+    if (!(path in answers)) return { error: { detail: "No such thing." }, response: new Response(null, { status: 404 }) };
+    return { data: answers[path], response: new Response(null, { status: 200 }) };
+  }) as never);
+  const change = (method: string) =>
+    (async (path: string, init: { params: { path: Record<string, string> }; body?: unknown }) => {
+      calls.push({ method, path, ids: init.params.path, body: init.body });
+      return { data: next(method, path, init.body), response: new Response(null, { status: 200 }) };
+    }) as never;
+  // What each change leaves: enough of the map for the screen to go on with.
+  const next = (method: string, path: string, body: unknown): MapOut => {
+    const b = body as Record<string, unknown>;
+    if (method === "POST" && path.endsWith("/areas")) now = { ...now, areas: [...now.areas, area({ id: "new", ...(b as Partial<MapAreaOut>), claimant: null })] };
+    else if (method === "POST" && path.endsWith("/pins")) now = { ...now, pins: [...now.pins, pin({ id: "newpin", ...(b as Partial<MapPinOut>) })] };
+    else if (method === "PATCH" && path.includes("/areas/")) now = { ...now, areas: now.areas.map((a) => ({ ...a, ...(b as Partial<MapAreaOut>), ...(b.ends_on ? { current: false } : {}) })) };
+    else if (method === "DELETE" && path.includes("/areas/")) now = { ...now, areas: [] };
+    return now;
+  };
+  vi.spyOn(api, "POST").mockImplementation(change("POST"));
+  vi.spyOn(api, "PATCH").mockImplementation(change("PATCH"));
+  vi.spyOn(api, "DELETE").mockImplementation(change("DELETE"));
+  return calls;
+}
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/troupes/t1/map"]}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/troupes/t1/map" element={<MapPage troupeId="t1" running />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+async function editing() {
+  show();
+  await screen.findByRole("group", { name: "Map: The city" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit the map" }));
+  return screen.getByRole("toolbar", { name: "Map tools" });
+}
+
+describe("the staff's map tools (#1522)", () => {
+  it("are offered to staff only", async () => {
+    answering(map({ can_edit: false }));
+    show();
+    await screen.findByRole("group", { name: "Map: The city" });
+    expect(screen.queryByRole("button", { name: "Edit the map" })).toBeNull();
+    expect(screen.queryByRole("toolbar", { name: "Map tools" })).toBeNull();
+  });
+
+  it("draw an area point by point, finished on the first point, and save it as a district, with Undo", async () => {
+    const calls = answering(map({ areas: [] }));
+    const tools = await editing();
+    fireEvent.click(within(tools).getByRole("button", { name: "Draw an area" }));
+    const taps = screen.getByTestId("map-taps");
+    fireEvent.click(taps, { clientX: 200, clientY: 100 });
+    fireEvent.click(taps, { clientX: 1000, clientY: 100 });
+    // Taking back a point, and tapping it again.
+    fireEvent.click(screen.getByRole("button", { name: "Take back a point" }));
+    fireEvent.click(taps, { clientX: 1000, clientY: 100 });
+    fireEvent.click(taps, { clientX: 1000, clientY: 500 });
+    expect(screen.getByText("3 points. Tap the first point to finish, or tap on for more.")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Finish the shape at its first point" }), { key: "Enter" });
+
+    const form = screen.getByRole("form", { name: "The new area" });
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Docklands" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the district" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({
+      kind: "district",
+      name: "Docklands",
+      points: [
+        [0.1, 0.1],
+        [0.5, 0.1],
+        [0.5, 0.5],
+      ],
+    });
+    // It's chosen once drawn, and Undo rubs it out.
+    expect(await screen.findByRole("region", { name: "Docklands" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "DELETE", ids: { map_id: "m1", area_id: "new" } }));
+  });
+
+  it("drag a chosen area's point, and take one out", async () => {
+    const calls = answering(map());
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Old Town, District" }));
+    const point = screen.getByRole("button", { name: "Point 2 of Old Town" });
+    fireEvent.pointerDown(point, { pointerId: 1, clientX: 800, clientY: 100 });
+    fireEvent.pointerMove(point, { pointerId: 1, clientX: 900, clientY: 150 });
+    fireEvent.pointerUp(point, { pointerId: 1, clientX: 1000, clientY: 200 });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { area_id: "d1" } });
+    expect((calls[0]!.body as { points: number[][] }).points[1]).toEqual([0.5, 0.2]);
+
+    // A tap chooses a point, which can then be taken out.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Point 4 of Old Town" }), { pointerId: 2, clientX: 200, clientY: 400 });
+    fireEvent.pointerUp(screen.getByRole("button", { name: "Point 4 of Old Town" }), { pointerId: 2, clientX: 200, clientY: 400 });
+    expect(screen.getByText(/Point 4 of 4 is chosen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Take out this point" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect((calls[1]!.body as { points: number[][] }).points).toHaveLength(3);
+  });
+
+  it("end a claim, which leaves the map until past claims are shown", async () => {
+    const claim = area({
+      id: "c1",
+      kind: "claim",
+      name: "The Docks",
+      claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" },
+      current: true,
+    });
+    const calls = answering(map({ areas: [claim] }));
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
+    fireEvent.click(screen.getByRole("button", { name: "End the claim" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toEqual({ ends_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^The Docks,/ })).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show past claims" }));
+    expect(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs, not current" })).toBeTruthy();
+  });
+
+  it("place a pin for a location, with those not on the map yet listed first", async () => {
+    const calls = answering(map(), {
+      "/api/troupes/{troupe_id}/locations": [
+        { id: "l1", name: "Opera House", kind: "standard", address: "" },
+        { id: "l2", name: "The Velvet Haven", kind: "haven", address: "4 Elm St" },
+      ],
+    });
+    const tools = await editing();
+    fireEvent.click(within(tools).getByRole("button", { name: "Add a pin" }));
+    expect(screen.getByText("Tap the map where the pin goes.")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("map-taps"), { clientX: 600, clientY: 300 });
+    const choices = await screen.findByRole("list", { name: "Locations" });
+    await waitFor(() => expect(within(choices).getAllByRole("button")).toHaveLength(2));
+    const [first, second] = within(choices).getAllByRole("button");
+    expect(first!.textContent).toContain("The Velvet Haven");
+    expect(second!.textContent).toContain("Has a pin: move it here");
+    fireEvent.click(first!);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "POST", body: { x: 0.3, y: 0.3, location_id: "l2", label: "" } });
+  });
+
+  it("drag a chosen pin, from the keyboard too", async () => {
+    const calls = answering(map());
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium" }));
+    const handle = screen.getByRole("button", { name: "Move Opera House" });
+    act(() => handle.focus());
+    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" } });
+    expect((calls[0]!.body as { x: number }).x).toBeCloseTo(0.705);
+  });
+});

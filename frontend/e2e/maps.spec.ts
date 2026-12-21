@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
-import { backstoryOptional, closeContextsAfterEach, isNarrow, isPhone, makeCustodian, person, run, shots } from "./support";
+import { expect, test, type Locator } from "@playwright/test";
+import { backstoryOptional, closeContextsAfterEach, isNarrow, isPhone, makeCustodian, person, run, setupSection, shots } from "./support";
 
 /** The domain's maps (#1518): the map screen, phone first (#1521). */
 
@@ -122,4 +122,131 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await expect(l.getByText("Real-world maps aren't switched on on this server, so this map can't be drawn. Its places are in the List.")).toBeVisible();
   await l.getByRole("radio", { name: "List" }).click();
   await expect(l.getByRole("listitem", { name: "Harbourfront" })).toBeVisible();
+});
+
+test("maps: a storyteller builds a map from nothing, drawing a claim, ending it and pinning a location, and a player gets none of the tools (#1522)", async ({ browser }) => {
+  const custodian = await person(browser, "mapbuild-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapbuild-lead");
+  const player = await person(browser, "mapbuild-play");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Domain Builders ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  // A location to pin, and a player in the troupe: an NPC given to them.
+  const l = lead.page;
+  const warehouse = await l.request.post(`/api/troupes/${troupeId}/locations`, { headers, data: { name: "Harbour Warehouse" } });
+  expect(warehouse.status(), await warehouse.text()).toBe(201);
+  const npc = await l.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Tobias Quillfeather", wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const given = await l.request.post(`/api/characters/${(await npc.json()).id}/give-to-player`, { headers, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+
+  // Setup › The world: a picture map, with its picture.
+  const world = await setupSection(l, troupeId, "world");
+  const card = world.getByRole("region", { name: "Maps" });
+  await expect(card.getByText("No maps yet.")).toBeVisible();
+  await card.getByLabel("Name").fill("The Old City");
+  await card.getByLabel("Picture").setInputFiles("e2e/portrait.jpg");
+  await tap(card.getByRole("button", { name: "Add the map" }));
+  await expect(l.getByText("Added the map The Old City.")).toBeVisible();
+  const row = card.getByRole("listitem", { name: "The Old City" });
+  await expect(row.getByText("Main map")).toBeVisible();
+  await expect(row.getByRole("img", { name: "The picture of The Old City" })).toBeVisible();
+  await l.screenshot(shots("map-setup"));
+  await tap(row.getByRole("link", { name: "Open the map" }));
+
+  // Editing is a mode of its own, so a drag pans and taps draw only once asked.
+  const drawn = l.getByRole("group", { name: "Map: The Old City" });
+  await expect(drawn).toBeVisible();
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  const tools = l.getByRole("toolbar", { name: "Map tools" });
+  await tap(tools.getByRole("button", { name: "Draw an area" }));
+  // A tap at a place on the picture, with the map in the middle of the screen, clear of the
+  // bars at the top and foot of a phone's; measured each time, as the page may have scrolled.
+  const at = async (x: number, y: number) => {
+    await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const picture = (await drawn.locator("image").first().boundingBox())!;
+    const point = { x: picture.x + x * picture.width, y: picture.y + y * picture.height };
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+  };
+  await at(0.3, 0.3);
+  await at(0.7, 0.3);
+  await at(0.7, 0.6);
+  await at(0.3, 0.6);
+  await expect(tools.getByText("4 points. Tap the first point to finish, or tap on for more.")).toBeVisible();
+  const finish = drawn.getByRole("button", { name: "Finish the shape at its first point" });
+  for (const control of [finish, tools.getByRole("button", { name: "Take back a point" }), tools.getByRole("button", { name: "Done" })]) {
+    const box = await control.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  await l.screenshot(shots("map-drawing"));
+  await tap(finish);
+
+  // It's a domain claim, named in words.
+  const form = l.getByRole("form", { name: "The new area" });
+  await tap(form.getByRole("radio", { name: "Claim" }));
+  await form.getByLabel("Name", { exact: true }).fill("Barony of the Wharf");
+  await form.getByLabel("Claimed by").selectOption("named");
+  await form.getByLabel("Who").fill("The Wharf Rats");
+  await l.screenshot(shots("map-new-claim"));
+  await tap(form.getByRole("button", { name: "Save the domain claim" }));
+  await expect(l.getByText("Drew Barony of the Wharf.")).toBeVisible();
+  const claim = drawn.getByRole("button", { name: "Barony of the Wharf, Domain claimed by The Wharf Rats" });
+  await expect(claim).toBeVisible();
+
+  // Ending it keeps it as history: off the map until past claims are shown.
+  const panel = l.getByRole("region", { name: "Barony of the Wharf" });
+  await tap(panel.getByRole("button", { name: "End the claim" }));
+  await expect(l.getByText("Ended the claim on Barony of the Wharf. It's kept as the domain's history.")).toBeVisible();
+  await expect(claim).toHaveCount(0);
+  // The switch is with the layers: beside the map on a wide screen, in their sheet on a phone.
+  let layers = l.getByRole("main");
+  if (isNarrow(l)) {
+    await tap(l.getByRole("button", { name: "Layers" }));
+    layers = l.getByRole("dialog", { name: "Layers" });
+  }
+  await layers.getByRole("switch", { name: "Show past claims" }).click();
+  if (isNarrow(l)) await tap(l.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }));
+  await expect(drawn.getByRole("button", { name: "Barony of the Wharf, Domain claimed by The Wharf Rats, not current" })).toBeVisible();
+
+  // A pin for the warehouse, found among the troupe's locations.
+  await tap(tools.getByRole("button", { name: "Add a pin" }));
+  await expect(tools.getByText("Tap the map where the pin goes.")).toBeVisible();
+  await at(0.75, 0.7);
+  const newPin = l.getByRole("region", { name: "The new pin" });
+  await tap(newPin.getByRole("button", { name: /Harbour Warehouse/ }));
+  await expect(l.getByText("Placed Harbour Warehouse's pin.")).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Harbour Warehouse, Location" })).toBeVisible();
+  await expect(l.getByRole("region", { name: "Harbour Warehouse" }).getByText("Drag the pin on the map to move it.")).toBeVisible();
+  await l.screenshot(shots("map-pinned"));
+  // Dragging the chosen pin moves it, not the map.
+  const handle = drawn.getByRole("button", { name: "Move Harbour Warehouse" });
+  await handle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const from = (await handle.boundingBox())!;
+  await l.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await l.mouse.down();
+  await l.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2 - 30, { steps: 5 });
+  await l.mouse.up();
+  await expect(l.getByText("Moved Harbour Warehouse.")).toBeVisible();
+  const to = (await handle.boundingBox())!;
+  expect(to.x).toBeLessThan(from.x - 20);
+  await tap(tools.getByRole("button", { name: "Done" }));
+  await expect(tools).toBeHidden();
+
+  // A player sees the map, with none of the tools, nor the ended claim or the staff's location.
+  const p = player.page;
+  if (isPhone(p)) await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(`/troupes/${troupeId}/map`);
+  const theirs = p.getByRole("group", { name: "Map: The Old City" });
+  await expect(theirs).toBeVisible();
+  await expect(p.getByRole("button", { name: "Edit the map" })).toHaveCount(0);
+  await expect(p.getByRole("toolbar", { name: "Map tools" })).toHaveCount(0);
+  await expect(theirs.getByRole("button")).toHaveCount(0);
+  await expect(p.getByRole("switch", { name: "Show past claims" })).toHaveCount(0);
 });

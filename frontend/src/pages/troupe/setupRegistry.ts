@@ -266,6 +266,13 @@ const SETTING_DEFS = {
     },
     shown: (_t, can) => can.running,
   },
+  maps: {
+    title: "Maps",
+    about:
+      "The troupe's domain maps: a picture of the city (a period map, a screenshot, one drawn by hand) or a real-world map. Its districts, domain claims, feeding territories and pins are drawn on the map itself; the main map is the one the Map page opens on.",
+    section: "world",
+    shown: running,
+  },
 
   // --- Joining & creation -----------------------------------------------------------------
   splats: {

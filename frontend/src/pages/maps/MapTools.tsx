@@ -1,0 +1,896 @@
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
+import { api, unwrap } from "../../api/client";
+import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import { useCatalogue } from "../../catalogue";
+import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
+import { DateInput } from "../../components/DateInput";
+import { Segmented } from "../../components/Segmented";
+import { Toggle } from "../../components/Toggle";
+import { Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
+import { useDates } from "../../dates";
+import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
+import {
+  added,
+  areaDetails,
+  areaIn,
+  areaName,
+  dropPoint,
+  endsOn,
+  FEWEST_POINTS,
+  movePoint,
+  pastCount,
+  pinChoices,
+  pinIn,
+  today,
+  type Editing,
+  type MapAreaChange,
+  type MapAreaIn,
+  type Point,
+  type Tool,
+  withPast,
+} from "./mapEdit";
+import { claimDates, placeWhat, recordLink, type Chosen } from "./mapLayers";
+
+/*
+ * The staff's tools on the map screen (#1522): an explicit edit mode, so a drag pans
+ * and a tap draws only when they ask. In it they draw areas point by point and say what
+ * each is (a district, a domain claim or a feeding territory's shape), drag and take out
+ * points, place pins for the troupe's locations and Havens or plain labelled ones, drag
+ * and take them off, and end claims. Each change saves at once, with Undo in its toast
+ * (useMapChanges). Phone first: every control is 44 px or more, and nothing needs a hover.
+ */
+
+/** A point being dragged and not yet let go of: shown where it is, saved once let go. */
+type Moving = { what: "point"; id: string; at: number; to: Point } | { what: "pin"; id: string; to: Point };
+
+const small = "min-h-11";
+
+/**
+ * The tools' state for one map: whether staff are editing, what they are doing, the
+ * map as it is while a point is dragged (`preview`), what the map's tools draw and are
+ * told (`editing`), and the toolbar above the map and the panel below it.
+ */
+export function useMapTools({
+  map,
+  troupeId,
+  chosen,
+  choose,
+  past,
+}: {
+  map: MapOut;
+  troupeId: string;
+  chosen: Chosen | null;
+  choose: (c: Chosen | null) => void;
+  /** Past claims are shown: one hidden can't be chosen. */
+  past: boolean;
+}) {
+  const [on, setOn] = useState(false);
+  const [tool, setTool] = useState<Tool>({ kind: "look" });
+  const [vertex, setVertex] = useState<number | null>(null);
+  const [moving, setMoving] = useState<Moving | null>(null);
+  const changes = useMapChanges(map.id);
+  const area = on && chosen?.what === "area" ? (withPast(map, past, today()).areas.find((a) => a.id === chosen.id) ?? null) : null;
+  const pin = on && chosen?.what === "pin" ? (map.pins.find((p) => p.id === chosen.id) ?? null) : null;
+  useEffect(() => setVertex(null), [chosen?.id]);
+
+  const preview = (m: MapOut): MapOut => {
+    if (!moving) return m;
+    if (moving.what === "point") return { ...m, areas: m.areas.map((a) => (a.id === moving.id ? { ...a, points: movePoint(a.points, moving.at, moving.to) } : a)) };
+    return { ...m, pins: m.pins.map((p) => (p.id === moving.id ? { ...p, x: moving.to[0], y: moving.to[1] } : p)) };
+  };
+  const shownArea = area && preview({ ...map, areas: [area] }).areas[0]!;
+  const shownPin = pin && preview({ ...map, pins: [pin] }).pins[0]!;
+
+  const begin = (next: Tool) => {
+    choose(null);
+    changes.clearError();
+    setTool(next);
+  };
+  const look = () => setTool({ kind: "look" });
+
+  const editing: Editing = {
+    tool,
+    area: shownArea && { id: shownArea.id, name: shownArea.name, points: shownArea.points, vertex },
+    pin: shownPin && { id: shownPin.id, name: shownPin.name, at: [shownPin.x, shownPin.y] },
+    tap: (p) => {
+      if (tool.kind === "draw") setTool({ kind: "draw", points: [...tool.points, p] });
+      else if (tool.kind === "pin") setTool({ kind: "pin", at: p });
+    },
+    tapDraft: (i) => {
+      if (tool.kind === "draw" && i === 0 && tool.points.length >= FEWEST_POINTS) setTool({ kind: "drawn", points: tool.points });
+    },
+    dragDraft: (i, p) => {
+      if (tool.kind === "draw" || tool.kind === "drawn") setTool({ ...tool, points: movePoint(tool.points, i, p) });
+    },
+    tapPoint: (i) => setVertex((v) => (v === i ? null : i)),
+    dragPoint: (i, p, done) => {
+      if (!area) return;
+      if (!done) return setMoving({ what: "point", id: area.id, at: i, to: p });
+      setMoving(null);
+      setVertex(i);
+      const before = area.points;
+      const points = movePoint(before, i, p);
+      void changes.run({
+        optimistic: (m) => ({ ...m, areas: m.areas.map((a) => (a.id === area.id ? { ...a, points } : a)) }),
+        save: () => drawing.changeArea(map.id, area.id, { points }),
+        message: `Moved a point of ${areaName(area)}.`,
+        undo: () => drawing.changeArea(map.id, area.id, { points: before }),
+      });
+    },
+    dragPin: (p, done) => {
+      if (!pin) return;
+      if (!done) return setMoving({ what: "pin", id: pin.id, to: p });
+      setMoving(null);
+      const [x, y] = p;
+      const was = { x: pin.x, y: pin.y };
+      void changes.run({
+        optimistic: (m) => ({ ...m, pins: m.pins.map((q) => (q.id === pin.id ? { ...q, x, y } : q)) }),
+        save: () => drawing.changePin(map.id, pin.id, { x, y }),
+        message: `Moved ${pin.name}.`,
+        undo: () => drawing.changePin(map.id, pin.id, was),
+      });
+    },
+  };
+
+  const stop = () => {
+    setOn(false);
+    setTool({ kind: "look" });
+    setMoving(null);
+    changes.clearError();
+  };
+
+  const toolbar = on ? (
+    <Toolbar
+      tool={tool}
+      error={changes.error}
+      onDraw={() => begin({ kind: "draw", points: [] })}
+      onPin={() => begin({ kind: "pin", at: null })}
+      onBack={() => tool.kind === "draw" && setTool({ kind: "draw", points: tool.points.slice(0, -1) })}
+      onCancel={look}
+      onDone={stop}
+    />
+  ) : null;
+
+  let panel: ReactNode = null;
+  if (on) {
+    if (tool.kind === "drawn")
+      panel = (
+        <NewArea
+          map={map}
+          troupeId={troupeId}
+          points={tool.points}
+          changes={changes}
+          onCancel={look}
+          onDone={(id) => {
+            look();
+            choose({ what: "area", id });
+          }}
+        />
+      );
+    else if (tool.kind === "pin" && tool.at) {
+      const at = tool.at;
+      panel = (
+        <NewPin
+          map={map}
+          troupeId={troupeId}
+          at={at}
+          changes={changes}
+          onDone={(id) => {
+            look();
+            choose({ what: "pin", id });
+          }}
+        />
+      );
+    } else if (tool.kind === "look" && area)
+      panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} />;
+    else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} onClose={() => choose(null)} />;
+    else if (tool.kind === "look") panel = <p className="text-sm text-mist">Tap an area or a pin to change it, or draw an area or add a pin with the buttons above.</p>;
+  }
+
+  return {
+    on,
+    start: () => {
+      setOn(true);
+      setTool({ kind: "look" });
+    },
+    stop,
+    /** Taps on places choose them: not while drawing or placing a pin. */
+    choosing: !on || tool.kind === "look",
+    preview,
+    editing,
+    toolbar,
+    panel: panel && <Panel tool={tool}>{panel}</Panel>,
+  };
+}
+
+/** The panel under the map, brought into view when a shape is finished or a pin's place chosen. */
+function Panel({ tool, children }: { tool: Tool; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const asking = tool.kind === "drawn" || (tool.kind === "pin" && !!tool.at);
+  useEffect(() => {
+    if (asking) box.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [asking]);
+  return (
+    <div ref={box} className="scroll-mb-24 rounded-lg border border-ash bg-dusk p-3 text-sm">
+      {children}
+    </div>
+  );
+}
+
+/** The staff's switch for ended claims, kept as history: off the map until it is on. */
+export function PastClaimsSwitch({ map, on, onChange }: { map: Pick<MapOut, "areas">; on: boolean; onChange: (on: boolean) => void }) {
+  const n = pastCount(map, today());
+  if (n === 0) return null;
+  return (
+    <Toggle
+      end
+      className="min-h-11"
+      label={
+        <span>
+          Show past claims <span className="text-mist">{n}</span>
+        </span>
+      }
+      aria-label="Show past claims"
+      checked={on}
+      onChange={onChange}
+    />
+  );
+}
+
+function Toolbar({
+  tool,
+  error,
+  onDraw,
+  onPin,
+  onBack,
+  onCancel,
+  onDone,
+}: {
+  tool: Tool;
+  error: unknown;
+  onDraw: () => void;
+  onPin: () => void;
+  onBack: () => void;
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  let say: string;
+  let buttons: ReactNode;
+  if (tool.kind === "draw") {
+    const n = tool.points.length;
+    say =
+      n < FEWEST_POINTS
+        ? `Tap the map at each corner of the area: ${n} of at least ${FEWEST_POINTS}.`
+        : `${n} points. Tap the first point to finish, or tap on for more.`;
+    buttons = (
+      <>
+        <Button variant="secondary" className={small} disabled={n === 0} onClick={onBack}>
+          Take back a point
+        </Button>
+        <Button variant="ghost" className={small} onClick={onCancel}>
+          Cancel
+        </Button>
+      </>
+    );
+  } else if (tool.kind === "drawn") {
+    say = "Say what the area is, below.";
+    buttons = (
+      <Button variant="ghost" className={small} onClick={onCancel}>
+        Cancel
+      </Button>
+    );
+  } else if (tool.kind === "pin") {
+    say = tool.at ? "Choose what the pin is, below, or tap the map again to move it." : "Tap the map where the pin goes.";
+    buttons = (
+      <Button variant="ghost" className={small} onClick={onCancel}>
+        Cancel
+      </Button>
+    );
+  } else {
+    say = "";
+    buttons = (
+      <>
+        <Button variant="secondary" className={small} onClick={onDraw}>
+          Draw an area
+        </Button>
+        <Button variant="secondary" className={small} onClick={onPin}>
+          Add a pin
+        </Button>
+      </>
+    );
+  }
+  return (
+    <div role="toolbar" aria-label="Map tools" className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {buttons}
+        <Button variant="primary" className={`${small} ml-auto`} onClick={onDone}>
+          Done
+        </Button>
+      </div>
+      {say && (
+        <p role="status" className="text-sm text-parchment">
+          {say}
+        </p>
+      )}
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+// --- areas ------------------------------------------------------------------------------
+
+type AreaKind = MapAreaOut["kind"];
+type Claimant = "sect" | "character" | "named" | "unclaimed";
+
+/** An area's details as the fields hold them. */
+type AreaDraft = {
+  name: string;
+  claimant: Claimant;
+  claimant_id: string | null;
+  claimant_name: string;
+  claimant_title: string;
+  public: boolean;
+  starts_on: string;
+  ends_on: string;
+  territory_id: string;
+  notes: string;
+};
+
+const BLANK: AreaDraft = {
+  name: "",
+  claimant: "sect",
+  claimant_id: null,
+  claimant_name: "",
+  claimant_title: "",
+  public: true,
+  starts_on: "",
+  ends_on: "",
+  territory_id: "",
+  notes: "",
+};
+
+function draftOf(area: MapAreaOut): AreaDraft {
+  const c = area.claimant;
+  return {
+    name: area.kind === "territory" ? "" : area.name,
+    claimant: c?.kind ?? "sect",
+    claimant_id: c?.character_id ?? null,
+    claimant_name: c && c.kind !== "character" && c.kind !== "unclaimed" ? c.name : "",
+    claimant_title: c?.title ?? "",
+    public: area.public,
+    starts_on: area.starts_on ?? "",
+    ends_on: area.ends_on ?? "",
+    territory_id: area.territory_id ?? "",
+    notes: area.notes,
+  };
+}
+
+/** The details as the API takes them, for the area's kind: to draw it, or to change it. */
+function detailsOf(kind: AreaKind, d: AreaDraft): Omit<MapAreaIn, "kind" | "points"> & MapAreaChange {
+  if (kind === "district") return { name: d.name, notes: d.notes };
+  if (kind === "territory") return { territory_id: d.territory_id || null, notes: d.notes };
+  return {
+    name: d.name,
+    claimant: d.claimant,
+    claimant_id: d.claimant === "character" ? d.claimant_id : null,
+    claimant_name: d.claimant === "sect" || d.claimant === "named" ? d.claimant_name : "",
+    claimant_title: d.claimant === "character" ? d.claimant_title : "",
+    public: d.public,
+    starts_on: d.starts_on || null,
+    ends_on: d.ends_on || null,
+    notes: d.notes,
+  };
+}
+
+const KIND_WORDS: Record<AreaKind, string> = { district: "district", claim: "domain claim", territory: "feeding territory" };
+
+/** A shape just drawn: what it is, then saved. */
+function NewArea({
+  map,
+  troupeId,
+  points,
+  changes,
+  onCancel,
+  onDone,
+}: {
+  map: MapOut;
+  troupeId: string;
+  points: Point[];
+  changes: MapChanges;
+  onCancel: () => void;
+  onDone: (id: string) => void;
+}) {
+  const [kind, setKind] = useState<AreaKind>("district");
+  const [draft, setDraft] = useState<AreaDraft>(BLANK);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const before = map.areas;
+    const after = await changes.run({
+      save: () => drawing.addArea(map.id, { ...detailsOf(kind, draft), kind, points }),
+      message: (m) => `Drew ${areaName(added(before, m.areas) ?? { kind, name: draft.name })}.`,
+      undo: (m) => drawing.removeArea(map.id, added(before, m.areas)!.id),
+    });
+    const made = after && added(before, after.areas);
+    if (made) onDone(made.id);
+  };
+  return (
+    <form aria-label="The new area" className="flex flex-col gap-3" onSubmit={submit}>
+      <h3 className="font-display text-base text-gold">The new area</h3>
+      <Segmented
+        label="What it is"
+        value={kind}
+        options={[
+          { value: "district", label: "District" },
+          { value: "claim", label: "Claim" },
+          { value: "territory", label: "Territory" },
+        ]}
+        onChange={setKind}
+        className="[&>button]:min-h-11 [&>button]:px-3"
+      />
+      <AreaFields kind={kind} draft={draft} set={(c) => setDraft((d) => ({ ...d, ...c }))} map={map} troupeId={troupeId} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className={small} disabled={changes.saving}>
+          Save the {KIND_WORDS[kind]}
+        </Button>
+        <Button type="button" variant="ghost" className={small} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** A chosen area: its details, its points, ending a claim, and rubbing it out. */
+function AreaPanel({
+  map,
+  area,
+  troupeId,
+  vertex,
+  changes,
+  onVertex,
+  onClose,
+}: {
+  map: MapOut;
+  area: MapAreaOut;
+  troupeId: string;
+  vertex: number | null;
+  changes: MapChanges;
+  onVertex: (v: number | null) => void;
+  onClose: () => void;
+}) {
+  // What has been typed over the area as it is saved; an Undo or another change shows through the rest.
+  const saved = draftOf(area);
+  const [edits, setEdits] = useState<Partial<AreaDraft>>({});
+  const draft = { ...saved, ...edits };
+  const unsaved = (Object.keys(edits) as (keyof AreaDraft)[]).some((k) => edits[k] !== saved[k]);
+  const { day } = useDates();
+  const name = area.name || "Unnamed";
+  const link = recordLink({ what: "area", area }, troupeId, true);
+  const dates = claimDates(area, day);
+
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const before = areaDetails(area);
+    void changes
+      .run({
+        save: () => drawing.changeArea(map.id, area.id, detailsOf(area.kind, draft)),
+        message: `Saved ${areaName({ kind: area.kind, name: draft.name || area.name })}.`,
+        undo: () => drawing.changeArea(map.id, area.id, before),
+      })
+      .then((after) => after && setEdits({}));
+  };
+  const dropOne = () => {
+    if (vertex === null) return;
+    const points = dropPoint(area.points, vertex);
+    if (!points) return;
+    const before = area.points;
+    onVertex(null);
+    void changes.run({
+      save: () => drawing.changeArea(map.id, area.id, { points }),
+      message: `Took a point out of ${areaName(area)}.`,
+      undo: () => drawing.changeArea(map.id, area.id, { points: before }),
+    });
+  };
+  const end = () => {
+    const ends_on = endsOn(area, today());
+    void changes.run({
+      save: () => drawing.changeArea(map.id, area.id, { ends_on }),
+      message: `Ended the claim on ${areaName(area)}. It's kept as the domain's history.`,
+      undo: () => drawing.changeArea(map.id, area.id, { ends_on: null }),
+    });
+  };
+  const rubOut = () => {
+    const again = areaIn(area);
+    onClose();
+    void changes.run({
+      save: () => drawing.removeArea(map.id, area.id),
+      message: `Rubbed out ${areaName(area)}.`,
+      undo: () => drawing.addArea(map.id, again),
+    });
+  };
+
+  return (
+    <section aria-label={name} className="flex flex-col gap-3">
+      <header className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
+          <p className="text-mist">{placeWhat({ what: "area", area })}</p>
+          {dates && <p className="text-mist">{dates}</p>}
+          {link && (
+            <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">
+              {link.label}
+            </Link>
+          )}
+        </div>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+          ×
+        </Button>
+      </header>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-mist">
+          Drag a point on the map to move it.{" "}
+          {vertex === null ? "Tap one to choose it." : `Point ${vertex + 1} of ${area.points.length} is chosen.`}
+        </p>
+        {vertex !== null && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" className={small} disabled={area.points.length <= FEWEST_POINTS || changes.saving} onClick={dropOne}>
+              Take out this point
+            </Button>
+            {area.points.length <= FEWEST_POINTS && <span className="self-center text-xs text-mist">An area keeps at least {FEWEST_POINTS} points.</span>}
+          </div>
+        )}
+      </div>
+
+      {area.kind === "claim" && !area.ends_on && (
+        <div>
+          <Button variant="secondary" className={small} disabled={changes.saving} onClick={end}>
+            End the claim
+          </Button>
+        </div>
+      )}
+
+      <form aria-label={`About ${name}`} className="flex flex-col gap-3 border-t border-ash pt-3" onSubmit={save}>
+        <AreaFields kind={area.kind} draft={draft} set={(c) => setEdits((e) => ({ ...e, ...c }))} map={map} troupeId={troupeId} areaId={area.id} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" variant="secondary" className={small} disabled={!unsaved || changes.saving}>
+            Save
+          </Button>
+          {unsaved && <span className="text-xs text-mist">Not saved yet</span>}
+        </div>
+      </form>
+
+      <div className="border-t border-ash pt-3">
+        <Button variant="danger" className={small} disabled={changes.saving} onClick={rubOut}>
+          {area.kind === "claim" ? "Rub out the claim" : `Rub out the ${KIND_WORDS[area.kind]}`}
+        </Button>
+        {area.kind === "claim" && <p className="mt-1 text-xs text-mist">For a claim drawn by mistake. A claim that ended is ended, to keep the domain's history.</p>}
+      </div>
+    </section>
+  );
+}
+
+/** An area's details by its kind: a district's name; a claim's claimant, whether it's proclaimed and its dates; a territory. */
+function AreaFields({
+  kind,
+  draft,
+  set,
+  map,
+  troupeId,
+  areaId,
+}: {
+  kind: AreaKind;
+  draft: AreaDraft;
+  set: (change: Partial<AreaDraft>) => void;
+  map: MapOut;
+  troupeId: string;
+  areaId?: string;
+}) {
+  const notes = (
+    <Field label="Staff notes" hint="Only staff see these.">
+      <Textarea rows={2} maxLength={5000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+    </Field>
+  );
+  if (kind === "district")
+    return (
+      <>
+        <Field label="Name">
+          <Input required maxLength={120} placeholder="The Old Town" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
+        {notes}
+      </>
+    );
+  if (kind === "territory")
+    return (
+      <>
+        <TerritoryChoice map={map} troupeId={troupeId} areaId={areaId} value={draft.territory_id} onChange={(territory_id) => set({ territory_id })} />
+        {notes}
+      </>
+    );
+  return (
+    <>
+      <Field label="Name" hint="If the domain has one, such as the Barony of the Docks.">
+        <Input maxLength={120} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+      </Field>
+      <Field label="Claimed by">
+        <Select className={small} value={draft.claimant} onChange={(e) => set({ claimant: e.target.value as Claimant })}>
+          <option value="sect">A sect</option>
+          <option value="character">A character</option>
+          <option value="named">Someone named, such as an NPC group</option>
+          <option value="unclaimed">No one: it's declared unclaimed</option>
+        </Select>
+      </Field>
+      {draft.claimant === "sect" && <SectChoice troupeId={troupeId} value={draft.claimant_name} onChange={(claimant_name) => set({ claimant_name })} />}
+      {draft.claimant === "named" && (
+        <Field label="Who">
+          <Input required maxLength={120} placeholder="The Nosferatu of the warrens" value={draft.claimant_name} onChange={(e) => set({ claimant_name: e.target.value })} />
+        </Field>
+      )}
+      {draft.claimant === "character" && <ClaimantChoice troupeId={troupeId} draft={draft} set={set} />}
+      <Segmented
+        label="Proclaimed"
+        value={draft.public}
+        options={[
+          { value: true, label: "Public" },
+          { value: false, label: "Secret" },
+        ]}
+        onChange={(v) => set({ public: v })}
+        className="[&>button]:min-h-11 [&>button]:px-4"
+      />
+      <p className="-mt-2 text-xs text-mist">{draft.public ? "Players see it while it holds, if the map shows claims." : "Only staff see it."}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Began on">
+          <DateInput value={draft.starts_on} onChange={(e) => set({ starts_on: e.target.value })} />
+        </Field>
+        <Field label="Ended on" hint="Left empty while it holds.">
+          <DateInput value={draft.ends_on} onChange={(e) => set({ ends_on: e.target.value })} />
+        </Field>
+      </div>
+      {notes}
+    </>
+  );
+}
+
+function SectChoice({ troupeId, value, onChange }: { troupeId: string; value: string; onChange: (sect: string) => void }) {
+  const catalogue = useCatalogue("vampire", troupeId, { category: "sect" });
+  const sects = (catalogue.data?.traits ?? []).filter((t) => t.category === "sect").map((t) => t.name);
+  if (value && !sects.includes(value)) sects.unshift(value);
+  return (
+    <Field label="Sect">
+      <Select required className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{catalogue.isPending ? "Loading…" : "Choose a sect"}</option>
+        {sects.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: AreaDraft; set: (change: Partial<AreaDraft>) => void }) {
+  const roster = useQuery({
+    queryKey: ["roster", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", { params: { path: { troupe_id: troupeId } } })),
+  });
+  const choices: CharacterChoice[] = (roster.data ?? []).map((r) => ({ id: r.character_id, name: r.character_name, kind: r.kind, title: r.active_title ?? r.titles[0] ?? "" }));
+  const titleId = useId();
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <CharacterPicker
+        label="Character"
+        listLabel="Characters"
+        choices={choices}
+        picked={draft.claimant_id}
+        loading={roster.isPending}
+        onPick={(c) => set({ claimant_id: c?.id ?? null, claimant_title: c?.title || draft.claimant_title })}
+      />
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor={titleId} className="text-mist">
+          Claimed as
+        </label>
+        <Input id={titleId} maxLength={80} placeholder="Baron" value={draft.claimant_title} onChange={(e) => set({ claimant_title: e.target.value })} />
+      </div>
+    </div>
+  );
+}
+
+/** Which feeding territory a shape is: those not drawn on this map yet, and its own. */
+function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapOut; troupeId: string; areaId?: string; value: string; onChange: (id: string) => void }) {
+  const list = useQuery({
+    queryKey: ["feeding-territories", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/feeding-territories", { params: { path: { troupe_id: troupeId } } })),
+  });
+  const drawn = new Set(map.areas.filter((a) => a.territory_id && a.id !== areaId).map((a) => a.territory_id));
+  const open = (list.data ?? []).filter((t) => !drawn.has(t.id));
+  if (list.error) return <ErrorText error={list.error} />;
+  if (list.data && open.length === 0)
+    return <p className="text-mist">{list.data.length ? "Every feeding territory is drawn on this map already." : "The troupe has no feeding territories yet: they're added under Locations."}</p>;
+  return (
+    <Field label="Feeding territory">
+      <Select required className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{list.isPending ? "Loading…" : "Choose a territory"}</option>
+        {open.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+// --- pins -------------------------------------------------------------------------------
+
+/** Where a new pin goes is chosen; now what it is: one of the troupe's locations, or a label. */
+function NewPin({ map, troupeId, at, changes, onDone }: { map: MapOut; troupeId: string; at: Point; changes: MapChanges; onDone: (id: string) => void }) {
+  const [what, setWhat] = useState<"location" | "label">("location");
+  const [typed, setTyped] = useState("");
+  const [label, setLabel] = useState("");
+  const [shown, setShown] = useState(false);
+  const locations = useQuery({
+    queryKey: ["locations", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/locations", { params: { path: { troupe_id: troupeId } } })),
+  });
+  const [x, y] = at;
+  const choices = pinChoices(locations.data ?? [], map.pins, typed).slice(0, 8);
+
+  const place = async (body: { location_id?: string; label?: string; public?: boolean }, name: string) => {
+    const before = map.pins;
+    const after = await changes.run({
+      save: () => drawing.addPin(map.id, { x, y, ...body }),
+      message: `Placed ${name}'s pin.`,
+      undo: (m) => drawing.removePin(map.id, added(before, m.pins)!.id),
+    });
+    const made = after && added(before, after.pins);
+    if (made) onDone(made.id);
+  };
+  const move = async (pin: MapPinOut) => {
+    const was = { x: pin.x, y: pin.y };
+    const after = await changes.run({
+      save: () => drawing.changePin(map.id, pin.id, { x, y }),
+      message: `Moved ${pin.name}'s pin here.`,
+      undo: () => drawing.changePin(map.id, pin.id, was),
+    });
+    if (after) onDone(pin.id);
+  };
+
+  return (
+    <section aria-label="The new pin" className="flex flex-col gap-3">
+      <h3 className="font-display text-base text-gold">The new pin</h3>
+      <Segmented
+        label="The pin is for"
+        value={what}
+        options={[
+          { value: "location", label: "A location" },
+          { value: "label", label: "A label" },
+        ]}
+        onChange={setWhat}
+        className="[&>button]:min-h-11 [&>button]:px-4"
+      />
+      {what === "location" ? (
+        <>
+          <Field label="Search the troupe's locations and Havens" hint="Those with no pin on this map come first.">
+            <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="A name or an address" />
+          </Field>
+          <ErrorText error={locations.error} />
+          {locations.data && choices.length === 0 && <p className="text-mist">{locations.data.length ? "No location matches." : "The troupe has no locations yet."}</p>}
+          <ul aria-label="Locations" className="flex flex-col gap-1">
+            {choices.map(({ location, pinned }) => {
+              const pin = pinned ? map.pins.find((p) => p.location_id === location.id) : undefined;
+              return (
+                <li key={location.id}>
+                  <Button
+                    variant="secondary"
+                    disabled={changes.saving}
+                    className="min-h-11 w-full justify-start gap-2 py-2 text-left"
+                    onClick={() => (pin ? void move(pin) : void place({ location_id: location.id }, location.name))}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-parchment">{location.name}</span>
+                      {location.address && <span className="block truncate text-xs text-mist">{location.address}</span>}
+                    </span>
+                    <span className="shrink-0 text-xs text-mist">{pin ? "Has a pin: move it here" : location.kind === "haven" ? "Haven" : ""}</span>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <form
+          aria-label="A labelled pin"
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void place({ label, public: shown }, label.trim());
+          }}
+        >
+          <Field label="Label">
+            <Input required maxLength={120} placeholder="The lighthouse" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </Field>
+          <Toggle end className="min-h-11" label="Players see it" checked={shown} onChange={setShown} />
+          <div>
+            <Button type="submit" className={small} disabled={changes.saving || !label.trim()}>
+              Place the pin
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+/** A chosen pin: drag it on the map; a labelled one's label and who sees it; take it off. */
+function PinPanel({ map, pin, troupeId, changes, onClose }: { map: MapOut; pin: MapPinOut; troupeId: string; changes: MapChanges; onClose: () => void }) {
+  const [label, setLabel] = useState(pin.name);
+  const plain = !pin.location_id;
+  const name = pin.name || "Unnamed";
+  const link = recordLink({ what: "pin", pin }, troupeId, true);
+  const relabel = (e: FormEvent) => {
+    e.preventDefault();
+    const was = pin.name;
+    void changes.run({
+      save: () => drawing.changePin(map.id, pin.id, { label }),
+      message: `Relabelled the pin ${label.trim()}.`,
+      undo: () => drawing.changePin(map.id, pin.id, { label: was }),
+    });
+  };
+  const show = (on: boolean) =>
+    void changes.run({
+      save: () => drawing.changePin(map.id, pin.id, { public: on }),
+      message: on ? `Players see ${pin.name} now.` : `Only staff see ${pin.name} now.`,
+      undo: () => drawing.changePin(map.id, pin.id, { public: !on }),
+    });
+  const takeOff = () => {
+    const again = pinIn(pin);
+    onClose();
+    void changes.run({
+      save: () => drawing.removePin(map.id, pin.id),
+      message: `Took ${pin.name}'s pin off the map.`,
+      undo: () => drawing.addPin(map.id, again),
+    });
+  };
+  return (
+    <section aria-label={name} className="flex flex-col gap-3">
+      <header className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
+          <p className="text-mist">{placeWhat({ what: "pin", pin })}</p>
+          {link && (
+            <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">
+              {link.label}
+            </Link>
+          )}
+        </div>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+          ×
+        </Button>
+      </header>
+      <p className="text-mist">Drag the pin on the map to move it.</p>
+      {plain && (
+        <>
+          <form aria-label={`Label of ${name}`} className="flex flex-wrap items-end gap-2" onSubmit={relabel}>
+            <div className="min-w-0 flex-1">
+              <Field label="Label">
+                <Input required maxLength={120} value={label} onChange={(e) => setLabel(e.target.value)} />
+              </Field>
+            </div>
+            <Button type="submit" variant="secondary" className={small} disabled={changes.saving || !label.trim() || label === pin.name}>
+              Save
+            </Button>
+          </form>
+          <Toggle end className="min-h-11" label="Players see it" checked={pin.public} disabled={changes.saving} onChange={show} />
+        </>
+      )}
+      <div className="border-t border-ash pt-3">
+        <Button variant="danger" className={small} disabled={changes.saving} onClick={takeOff}>
+          Take the pin off
+        </Button>
+      </div>
+    </section>
+  );
+}

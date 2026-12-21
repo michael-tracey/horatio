@@ -48,6 +48,7 @@ export default function WorldMap({
   pins,
   chosen,
   onChoose,
+  onReady,
 }: {
   name: string;
   /** The tile area's style (`AreaOut.style`). */
@@ -57,14 +58,16 @@ export default function WorldMap({
   pins: MapPinOut[];
   chosen: Chosen | null;
   onChoose: (chosen: Chosen | null) => void;
+  /** The map once it has loaded, and null once it goes: for the staff's tools (#1522) and "Use this view". */
+  onReady?: (map: Maplibre | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Maplibre | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   // What the map shows, for its load and its taps, which run outside React's renders.
-  const latest = useRef({ areas, pins, onChoose });
-  latest.current = { areas, pins, onChoose };
+  const latest = useRef({ areas, pins, onChoose, onReady });
+  latest.current = { areas, pins, onChoose, onReady };
   const whole = (m: Maplibre) => {
     if (where.view) m.jumpTo({ center: [where.view.lon, where.view.lat], zoom: where.view.zoom });
     else m.fitBounds((where.bounds ?? where.box) as LngLatBoundsLike, { animate: false });
@@ -137,6 +140,7 @@ export default function WorldMap({
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
       setLoaded(true);
+      latest.current.onReady?.(m);
     });
     m.on("click", (e) => {
       const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
@@ -145,6 +149,7 @@ export default function WorldMap({
       latest.current.onChoose(found ? { what: found.properties.what as Chosen["what"], id: String(found.properties.id) } : null);
     });
     return () => {
+      latest.current.onReady?.(null);
       m.remove();
       map.current = null;
       setLoaded(false);

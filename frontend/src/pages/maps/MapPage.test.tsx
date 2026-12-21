@@ -93,11 +93,11 @@ const picture: MapOut = {
 };
 
 describe("the map screen (#1521)", () => {
-  it("points staff to Settings when the troupe has no map", async () => {
+  it("points staff to Setup › The world when the troupe has no map", async () => {
     answering({ "/api/troupes/{troupe_id}/maps": [] });
     show(true);
     expect(await screen.findByText("This troupe has no map yet.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Go to Settings" }).getAttribute("href")).toBe("/troupes/t1/settings");
+    expect(screen.getByRole("link", { name: "Go to Setup" }).getAttribute("href")).toBe("/troupes/t1/setup/world#setting-maps");
   });
 
   it("tells a player there's no map yet, with nothing to do about it", async () => {

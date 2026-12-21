@@ -1,6 +1,6 @@
 import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { areaLayer, centre, placeWhat, type Chosen } from "./mapLayers";
 import { colourVar, PinMark, ZoomButtons } from "./mapParts";
@@ -12,6 +12,13 @@ const MARK = 8;
 const TARGET = 22;
 // Wider on the screen than this, the 1024 px copy blurs, and the whole picture loads.
 const SHARP = 1100;
+
+/** For the staff's tools (#1522), drawn over the map in the picture's own pixels: its size,
+ * one screen pixel at this zoom, and where on the picture a point of the screen is (0 to 1). */
+export type ImageOverlay = { w: number; h: number; px: number; at: (clientX: number, clientY: number) => [number, number] | null };
+
+/** Marks what the tools drag (`data-map-drag`): pressing it drags it, not the map. */
+const DRAGGED = "[data-map-drag]";
 
 const press = (choose: () => void) => (e: KeyboardEvent) => {
   if (e.key !== "Enter" && e.key !== " ") return;
@@ -33,6 +40,8 @@ export function ImageMap({
   pins,
   chosen,
   onChoose,
+  editing = false,
+  overlay,
 }: {
   name: string;
   image: MapImageOut;
@@ -40,9 +49,16 @@ export function ImageMap({
   pins: MapPinOut[];
   chosen: Chosen | null;
   onChoose: (chosen: Chosen | null) => void;
+  /** Staff are editing it (#1522): a double tap doesn't zoom, as taps add points. */
+  editing?: boolean;
+  /** The staff's tools, drawn over the places. */
+  overlay?: (o: ImageOverlay) => ReactNode;
 }) {
   const { width: w, height: h } = image;
   const svg = useRef<SVGSVGElement>(null);
+  const layer = useRef<SVGGElement>(null);
+  const editingNow = useRef(editing);
+  editingNow.current = editing;
   const [at, setAt] = useState<ZoomTransform>(zoomIdentity);
   // Screen pixels to one of the picture's, before zooming: the picture fits the box.
   const [fit, setFit] = useState(1);
@@ -59,6 +75,12 @@ export function ImageMap({
         // A finger moves a little in a tap: it is still a tap, not a pan.
         .clickDistance(6)
         .tapDistance(12)
+        // What the tools drag isn't the map; and while editing, a double tap is two taps.
+        .filter((event: MouseEvent) => {
+          if (event.type !== "wheel" && (event.target as Element | null)?.closest?.(DRAGGED)) return false;
+          if (editingNow.current && (event.type === "dblclick" || event.type === "touchend")) return false;
+          return (!event.ctrlKey || event.type === "wheel") && !event.button;
+        })
         .on("zoom", (event: { transform: ZoomTransform }) => setAt(event.transform)),
     [w, h],
   );
@@ -103,6 +125,11 @@ export function ImageMap({
   const px = 1 / (fit * at.k);
   const isChosen = (what: Chosen["what"], id: string) => chosen?.what === what && chosen.id === id;
   const labels = at.k >= 2;
+  const onPicture = (clientX: number, clientY: number): [number, number] | null => {
+    const m = layer.current?.getScreenCTM?.()?.inverse();
+    if (!m) return null;
+    return [(m.a * clientX + m.c * clientY + m.e) / w, (m.b * clientX + m.d * clientY + m.f) / h];
+  };
 
   return (
     <div className="relative h-full w-full">
@@ -116,7 +143,7 @@ export function ImageMap({
           if (e.target === e.currentTarget || (e.target as Element).tagName === "image") onChoose(null);
         }}
       >
-        <g transform={at.toString()}>
+        <g ref={layer} transform={at.toString()}>
           <image href={`${image.url}/1024.webp`} width={w} height={h} preserveAspectRatio="none" />
           {sharp && <image href={`${image.url}/full.webp`} width={w} height={h} preserveAspectRatio="none" />}
           {areas.map((a) => {
@@ -209,6 +236,7 @@ export function ImageMap({
               </g>
             );
           })}
+          {overlay?.({ w, h, px, at: onPicture })}
         </g>
       </svg>
       <div className="absolute top-2 right-2">

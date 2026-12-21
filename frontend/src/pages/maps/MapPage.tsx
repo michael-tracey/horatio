@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { Map as Maplibre } from "maplibre-gl";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapSummaryOut } from "../../api/types";
@@ -10,13 +11,21 @@ import { useSideBySide } from "../../components/SidePanel";
 import { Button, Card, ErrorText, Loading, Notice, Select } from "../../components/ui";
 import { useWidePage } from "../../components/widePage";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { setupLink } from "../troupe/setupRegistry";
 import { ImageMap } from "./ImageMap";
+import { ImageMapTools } from "./ImageMapTools";
+import { today, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, opening, shown, switched, type Chosen, type LayerKey } from "./mapLayers";
 import { PlaceCard } from "./mapParts";
+import { PastClaimsSwitch, useMapTools } from "./MapTools";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map.
 const WorldMap = lazy(() => import("./WorldMap"));
+const WorldMapTools = lazy(() => import("./WorldMapTools"));
+
+/** Where staff keep the troupe's maps: the Maps card in Setup › The world (#1522). */
+const mapsSetup = (troupeId: string) => `${setupLink(troupeId, "world")}#setting-maps`;
 
 type View = "map" | "list";
 
@@ -25,7 +34,7 @@ type View = "map" | "list";
  * when there are several, as a map or as a List. The layers switch from a panel
  * beside it on a wide screen and a sheet from below on a phone. Each member sees
  * what the API gives them (horatio.maps.seen); `running` staff are pointed to
- * Settings when there is no map yet.
+ * Setup › The world when there is no map yet, and edit a map here (MapTools, #1522).
  */
 export function MapPage({ troupeId, running }: { troupeId: string; running: boolean }) {
   useWidePage();
@@ -47,8 +56,8 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
     return (
       <Card title="Map">
         {running ? (
-          <EmptyState title="This troupe has no map yet." action={<LinkButton variant="secondary" className="min-h-11" to={`/troupes/${troupeId}/settings`}>Go to Settings</LinkButton>}>
-            A map of the city, a picture or a real-world one, is added in Setting up.
+          <EmptyState title="This troupe has no map yet." action={<LinkButton variant="secondary" className="min-h-11" to={mapsSetup(troupeId)}>Go to Setup</LinkButton>}>
+            A map of the city, a picture or a real-world one, is added in Setup › The world.
           </EmptyState>
         ) : (
           <EmptyState title="There's no map of the domain yet." />
@@ -86,7 +95,8 @@ function MapHeader({ maps, current, onChoose }: { maps: MapSummaryOut[]; current
 function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [params, update] = useSearchParamsUpdate();
   const view: View = params.get("view") === "list" ? "list" : "map";
-  const setView = (to: View) =>
+  const setView = (to: View) => {
+    if (to === "list") tools.stop();
     update(
       (now) => {
         if (to === "list") now.set("view", "list");
@@ -95,9 +105,14 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
       },
       { replace: true },
     );
+  };
   const [hidden, setHidden] = useState<Set<LayerKey>>(() => new Set());
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [sheet, setSheet] = useState(false);
+  // Staff's: ended claims, kept as history, are off the map unless shown.
+  const [past, setPast] = useState(false);
+  const [world, setWorld] = useState<Maplibre | null>(null);
+  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past });
   const side = useSideBySide();
   const worldMaps = useQuery({
     queryKey: ["world-maps"],
@@ -105,17 +120,25 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     enabled: map.kind === "world",
   });
 
-  const drawn = shown(map, hidden);
-  const place = find(map, hidden, chosen);
+  // The map as it is shown: past claims as switched, and a point being dragged where it is.
+  const seen = tools.preview(withPast(map, past, today()));
+  const drawn = shown(seen, hidden);
+  const place = find(seen, hidden, chosen);
   const canvas = drawable(map, worldMaps.data);
   const onSwitch = (key: LayerKey, on: boolean) => setHidden((h) => switched(h, key, on));
+  const choose = tools.choosing ? setChosen : () => {};
 
-  const layers = <LayerSwitches map={map} hidden={hidden} onSwitch={onSwitch} />;
+  const layers = (
+    <>
+      <LayerSwitches map={seen} hidden={hidden} onSwitch={onSwitch} />
+      {map.can_edit && <PastClaimsSwitch map={map} on={past} onChange={setPast} />}
+    </>
+  );
   let body: ReactNode;
   if (view === "list") {
     body = (
       <MapList
-        map={map}
+        map={seen}
         hidden={hidden}
         troupeId={troupeId}
         onShow={
@@ -131,12 +154,30 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   } else if (map.kind === "world" && worldMaps.isPending) {
     body = <Loading />;
   } else if (canvas !== "ready") {
-    body = <Notice>{canvas} Its places are in the List.</Notice>;
+    body = (
+      <div className="flex flex-col gap-2">
+        <Notice>{canvas} Its places are in the List.</Notice>
+        {map.can_edit && (
+          <LinkButton variant="secondary" className="min-h-11 self-start" to={mapsSetup(troupeId)}>
+            Set it up in Setup
+          </LinkButton>
+        )}
+      </div>
+    );
   } else {
     body = (
       <div className="relative h-[60dvh] min-h-72 overflow-hidden rounded-lg border border-ash lg:h-[70vh]">
         {map.kind === "image" && map.image ? (
-          <ImageMap name={map.name} image={map.image} areas={drawn.areas} pins={drawn.pins} chosen={chosen} onChoose={setChosen} />
+          <ImageMap
+            name={map.name}
+            image={map.image}
+            areas={drawn.areas}
+            pins={drawn.pins}
+            chosen={chosen}
+            onChoose={choose}
+            editing={tools.on}
+            overlay={tools.on ? (o) => <ImageMapTools o={o} editing={tools.editing} /> : undefined}
+          />
         ) : (
           map.tile_area?.style && (
             <Suspense fallback={<Loading />}>
@@ -147,12 +188,18 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 areas={drawn.areas}
                 pins={drawn.pins}
                 chosen={chosen}
-                onChoose={setChosen}
+                onChoose={choose}
+                onReady={setWorld}
               />
+              {world && tools.on && (
+                <Suspense fallback={null}>
+                  <WorldMapTools map={world} editing={tools.editing} />
+                </Suspense>
+              )}
             </Suspense>
           )
         )}
-        {place && (
+        {place && !tools.on && (
           <div aria-live="polite" className="absolute top-2 right-16 left-2 sm:right-auto sm:w-80">
             <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
           </div>
@@ -174,14 +221,23 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           onChange={setView}
           className="[&>button]:min-h-11 [&>button]:px-4"
         />
+        {map.can_edit && view === "map" && canvas === "ready" && !tools.on && (
+          <Button variant="secondary" className="min-h-11" onClick={tools.start}>
+            Edit the map
+          </Button>
+        )}
         {!side && (
           <Button variant="secondary" className="ml-auto min-h-11" aria-haspopup="dialog" onClick={() => setSheet(true)}>
             Layers
           </Button>
         )}
       </div>
+      {view === "map" && tools.toolbar}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
-        <div className="min-w-0">{body}</div>
+        <div className="flex min-w-0 flex-col gap-3">
+          {body}
+          {view === "map" && tools.panel}
+        </div>
         {side && (
           <Card dense title="Layers">
             {layers}
