@@ -215,7 +215,9 @@ def listed(db: Session, troupe: Troupe) -> list[Map]:
     """The troupe's maps, in their order."""
     return list(
         db.scalars(
-            select(Map).where(Map.troupe_id == troupe.id).order_by(Map.position, Map.created_at)
+            select(Map)
+            .where(Map.troupe_id == troupe.id)
+            .order_by(Map.position, Map.created_at, Map.id)
         )
     )
 
