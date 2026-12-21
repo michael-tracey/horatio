@@ -1007,6 +1007,71 @@ test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone 
   await expect(narrator.page.getByRole("navigation", { name: "Shortcuts" }).getByRole("link")).toHaveText(["Home", "My work"]);
 });
 
+test("on a phone the downtime responses' bar for the ticked ones sits above the shortcuts, its buttons in sight and in reach (#1539)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only");
+  const lead = await person(browser, "respbar-lead", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  makeCustodian(lead.email);
+  await lead.page.reload();
+  const narrator = await person(browser, "respbar-narr");
+  const headers = { "X-Horatio": "1" };
+  const send = async (page: Page, method: "GET" | "POST" | "PUT", url: string, data?: object) => {
+    const response = await page.request.fetch(url, { method, headers, data: method === "GET" ? undefined : (data ?? {}) });
+    expect(response.status(), await response.text()).toBeLessThan(300);
+    return response.json();
+  };
+  const l = lead.page;
+  const troupe = await send(l, "POST", "/api/troupes", { name: `Court of the Low Bar ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(l, troupe.id);
+  await send(l, "PUT", `/api/troupes/${troupe.id}/staff`, { handle: narrator.handle, role: "narrator" });
+  // An NPC the narrator plays joins the open cycle and sends two long actions, so the page runs past the foot of the screen.
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Tamsin Reeve", wizard: false });
+  const now = Date.now();
+  const cycle = await send(l, "POST", `/api/troupes/${troupe.id}/cycles`, {
+    name: "Low tide",
+    closes_at: new Date(now + 7 * 86400e3).toISOString(),
+    grace_ends_at: new Date(now + 9 * 86400e3).toISOString(),
+  });
+  await send(l, "POST", `/api/cycles/${cycle.id}/open`);
+  const me = await send(narrator.page, "GET", "/api/auth/me");
+  await send(l, "POST", `/api/troupes/${troupe.id}/npc-assignments`, { character_id: npc.id, user_id: me.id });
+  const form = await send(narrator.page, "GET", `/api/characters/${npc.id}/downtime`);
+  const question = form.questions.find((q: { prompt: string }) => q.prompt === "Downtime action");
+  const errand = "Walk the river wall at low tide and count the boats tied up below the customs house. ".repeat(6).trim();
+  await send(narrator.page, "PUT", `/api/characters/${npc.id}/downtime/answers`, { answers: [1, 2].map((slot) => ({ question_id: question.id, slot, body: errand })) });
+  await send(narrator.page, "POST", `/api/characters/${npc.id}/downtime/submit`);
+
+  // Both ticked, at the top of the page: the bar sticks to the foot of the screen, just above the shortcuts.
+  await l.goto(`/troupes/${troupe.id}/downtimes/${cycle.id}/responses`);
+  await l.getByLabel("Select all of Tamsin Reeve's").check();
+  const bar = l.getByRole("form", { name: "Assign selected" });
+  await expect(bar.getByText("2 selected")).toBeVisible();
+  await l.evaluate(() => window.scrollTo(0, 0));
+  const shortcuts = l.getByRole("navigation", { name: "Shortcuts" });
+  await expect(shortcuts).toBeVisible();
+  const top = (await shortcuts.boundingBox())!.y;
+  const sticky = (await bar.locator("..").boundingBox())!;
+  expect(sticky.y + sticky.height).toBeLessThan(844);
+  expect(Math.abs(sticky.y + sticky.height - top)).toBeLessThanOrEqual(1);
+  // Each of its controls is above the shortcuts, and is what a tap on it reaches.
+  const controls = [bar.getByLabel("Assign selected to"), bar.getByRole("button", { name: "Assign 2" }), bar.getByRole("button", { name: "Clear" })];
+  for (const control of controls) {
+    await expect(control).toBeInViewport();
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height, await control.textContent()).toBeLessThanOrEqual(top);
+    const reached = await control.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return !!hit && (el === hit || el.contains(hit));
+    });
+    expect(reached, await control.textContent()).toBe(true);
+  }
+  await l.screenshot({ ...shots("responses-bar-phone"), fullPage: false });
+  await bar.getByLabel("Assign selected to").selectOption({ label: "respbar-narr (Narrator)" });
+  await bar.getByRole("button", { name: "Assign 2" }).click();
+  await expect(l.getByText("2 responses now with respbar-narr.")).toBeVisible();
+  await expect(bar).toHaveCount(0);
+});
+
 test("a lead prices skills at 1× for Generation background 2, and a Generation ●● character pays that in the cart (#522)", async ({ browser }) => {
   const custodian = await person(browser, "genprice-custodian");
   makeCustodian(custodian.email);
