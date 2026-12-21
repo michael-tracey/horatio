@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssigneeOut } from "../../api/types";
 import { asRoleName, assigneesIn, filterAssigned, playerWarning } from "./npcAssignments";
-import { ASSIGNED_SHOWS, seesRoster } from "./roster";
+import { seesRoster } from "./roster";
 
 const nadia: AssigneeOut = { id: "a1", user_id: "u1", handle: "nadia", display_name: "Nadia", as_role: "narrator" };
 const paul: AssigneeOut = { id: "a2", user_id: "u2", handle: "paul", display_name: "Paul", as_role: "player" };
@@ -34,11 +34,10 @@ describe("NPCs assigned to narrators and players (#1341)", () => {
     expect(playerWarning("paul")).toBe("@paul is a player, not a narrator. They'll see this NPC's sheet and can play it, which could give their own character an edge.");
   });
 
-  it("shows the Roster to running staff, and to someone with NPCs assigned to them, on its NPCs alone", () => {
+  it("shows the NPCs to running staff, and to someone with NPCs assigned to them, theirs alone", () => {
     expect(seesRoster(true, 0)).toBe(true);
     expect(seesRoster(false, 2)).toBe(true);
     expect(seesRoster(false, 0)).toBe(false);
     expect(seesRoster(false, undefined)).toBe(false);
-    expect(ASSIGNED_SHOWS).toEqual(["npcs"]);
   });
 });

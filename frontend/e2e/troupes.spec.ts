@@ -846,7 +846,7 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
 
   // Every old address lands on its new one, with what followed it and its query.
   const moved: [string, string][] = [
-    ["characters?show=npcs", "roster/npcs"],
+    ["characters", "roster"],
     ["lines-veils", "lines-and-veils"],
     ["shared", "shared-backgrounds"],
     ["play", "at-game"],
@@ -1849,11 +1849,11 @@ test("storytellers filter the troupe's characters and print what they find", asy
     if (occult) expect((await rate("skills", "Occult", occult)).status()).toBe(200);
   }
 
-  // The list opens on player characters; Everyone shows the NPCs too, at an address of its own (#1342).
+  // The list opens on player characters; Show NPCs too shows the NPCs beside them (#1516).
   await troupeTab(p, "Roster");
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Everyone" }).click();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone$`));
+  await p.getByLabel("Show NPCs too").check();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?npcs=1$`));
   await expect(p.getByText("3 of 3 characters")).toBeVisible();
   // Retired characters are hidden by default, and the Filter button says so rather than counting it.
   await expect(p.getByRole("button", { name: "Remove “Is active”" })).toBeVisible();
@@ -1925,32 +1925,32 @@ test("a character's page shows where it lives: staff see an NPC under the Roster
   const up = (page: Page, label: string) =>
     page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: isPhone(page) ? `← ${label}` : label, exact: true });
 
-  // The NPC, opened from Everyone: its trail is where it lives, under NPCs, not the way the lead came.
-  await l.goto(`${base}/roster/everyone`);
+  // The NPC, opened from the Roster with its NPCs too: its trail is where it lives, under NPCs, not the way the lead came.
+  await l.goto(`${base}/roster?npcs=1`);
   await l.getByRole("table", { name: "Characters" }).getByRole("link", { name: "Ottaline" }).filter({ visible: true }).click();
   await expect(l).toHaveURL(new RegExp(`/characters/${npc.id}$`));
   await expect(l.getByRole("heading", { name: "Ottaline" })).toBeVisible();
-  await expectTrail(l, [troupeName, "Roster", "NPCs"]);
+  await expectTrail(l, [troupeName, "NPCs"]);
   await l.screenshot(shots("character-trail-npc"));
   await up(l, "NPCs").click();
-  await expect(l).toHaveURL(new RegExp(`${base}/roster/npcs$`));
+  await expect(l).toHaveURL(new RegExp(`${base}/npcs$`));
 
-  // The player character, to its home troupe's staff: under Characters, whatever troupe the
+  // The player character, to its home troupe's staff: under the Roster, whatever troupe the
   // link named. The trail is the way back, so the note says only whose it is and as whom.
   await l.goto(`/characters/${pc}?troupe=${troupeId}`);
   await expect(l.getByRole("heading", { name: "Corwen" })).toBeVisible();
-  await expectTrail(l, [troupeName, "Roster", "Characters"]);
+  await expectTrail(l, [troupeName, "Roster"]);
   const viewing = l.getByLabel("Viewing as staff");
   await expect(viewing).toContainText("Viewing as lead storyteller");
   await expect(viewing.getByRole("link", { name: `← ${troupeName}` })).toHaveCount(0);
   await l.screenshot(shots("character-trail-pc"));
   // Its printed sheet goes a level deeper, under the character.
   await l.goto(`/print/characters/${pc}`);
-  await expectTrail(l, [troupeName, "Roster", "Characters", "Corwen"]);
+  await expectTrail(l, [troupeName, "Roster", "Corwen"]);
   await up(l, "Corwen").click();
   await expect(l).toHaveURL(new RegExp(`/characters/${pc}$`));
-  await up(l, "Characters").click();
-  await expect(l).toHaveURL(new RegExp(`${base}/roster/characters$`));
+  await up(l, "Roster").click();
+  await expect(l).toHaveURL(new RegExp(`${base}/roster$`));
 
   // Its player sees no trail into a Roster they can't open, on the sheet or its printed sheet,
   // which keeps its way back to the sheet.
@@ -1991,7 +1991,7 @@ test("the troupe's characters show a loader while the list and its filter load, 
   };
   const releaseList = hold(`**/api/troupes/${troupeId}/characters`, "GET");
   const releaseSearch = hold(`**/api/troupes/${troupeId}/characters/search`, "POST");
-  await p.goto(`/troupes/${troupeId}/roster/everyone`);
+  await p.goto(`/troupes/${troupeId}/roster?npcs=1`);
   const main = p.locator("main");
   const none = main.getByText(/^No (characters|NPCs|player characters)/);
 
@@ -2042,7 +2042,7 @@ test("on a phone the troupe's characters and a character's experience fold into 
   const sideways = async () => (await l.evaluate(() => document.documentElement.scrollWidth)) - l.viewportSize()!.width;
 
   for (const show of ["everyone", "npcs"]) {
-    await l.goto(`/troupes/${troupe.id}/roster/${show}`);
+    await l.goto(show === "npcs" ? `/troupes/${troupe.id}/npcs` : `/troupes/${troupe.id}/roster?npcs=1`);
     const list = l.getByRole("table", { name: show === "npcs" ? "NPCs" : "Characters" });
     await expect(list.locator("tbody tr")).toHaveCount(20);
     await expect(list.getByRole("link", { name: names[0] })).toBeVisible();
@@ -2154,7 +2154,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   // Casimir shows among the NPCs, with the same ⋯ (#556): Play, no XP, its Who's Who
   // listing, assigning it to someone to play (#1341), and only a storyteller can give it
   // to a player or make a claim link.
-  await l.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
+  await troupeTab(l, "All NPCs");
   await expect(l.getByRole("link", { name: "Odalys" })).toHaveCount(0);
   menu = await actions(l, "Casimir");
   await expect(menu.getByRole("menuitem")).toHaveText([
@@ -2173,7 +2173,7 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   await expect(l.getByRole("dialog", { name: "Give Casimir to a player" }).getByLabel("Player")).toBeVisible();
   await l.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   const a = assistant.page;
-  await a.goto(`/troupes/${troupe.id}/roster/npcs`);
+  await a.goto(`/troupes/${troupe.id}/npcs`);
   menu = await actions(a, "Casimir");
   await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Give equipment…", "Status…", "Titles…", "List on the Who’s Who", "Assign to someone…", "Print sheet", "Badge…"]);
 
@@ -5529,7 +5529,7 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   await expect(characterTabs.getByRole("link").first()).toHaveText(/^Approvals/);
   await expect(characterTabs.getByRole("link", { name: /Approvals/ }).getByLabel("1 waiting")).toBeVisible();
   // The characters' records are among them too (#1048), and the troupe's locations are with its downtimes.
-  await expect(characterTabs.getByRole("link")).toHaveText([/^Approvals/, "Roster", "Players", "Lines and veils", "Equipment", "Shared backgrounds"]);
+  await expect(characterTabs.getByRole("link")).toHaveText([/^Approvals/, "Roster", "Players", "Lines and veils", "Shared backgrounds", "Equipment"]);
   if (isPhone(l)) {
     const between = l.getByRole("dialog", { name: "Troupe sections" }).getByRole("list", { name: "Between games", exact: true });
     await expect(between.getByRole("link", { name: "Locations", exact: true })).toBeVisible();

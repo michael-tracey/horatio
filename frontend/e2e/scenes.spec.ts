@@ -752,8 +752,8 @@ test("a Quick NPC made by typing its name in a scene: its card at once, kept off
   await expect(search).toHaveValue("");
   await p.screenshot(shots("quick-npc-scene"));
 
-  // The roster's NPCs list Barkeep alone; the two wait folded under Quick NPCs, with their scene.
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  // The NPCs list Barkeep alone; the two wait folded under Quick NPCs, with their scene.
+  await p.goto(`/troupes/${troupeId}/npcs`);
   const main = p.locator("main");
   await expect(main.getByText("1 of 1 NPCs")).toBeVisible();
   await expect(main.getByRole("link", { name: "Barkeep" })).toBeVisible();
@@ -775,7 +775,7 @@ test("a Quick NPC made by typing its name in a scene: its card at once, kept off
   await doomed.getByRole("button", { name: "Remove Back alley" }).click();
   await doomed.getByRole("button", { name: "Remove the scene" }).click();
   await expect(doomed).toHaveCount(0);
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await expect(main.getByText("2 of 2 NPCs")).toBeVisible();
   await main.getByText("Quick NPCs", { exact: true }).click();
   await expect(quick.getByRole("listitem").filter({ hasText: "Thug" })).toContainText("Retired with its scene");
@@ -793,7 +793,7 @@ test("a group of four Stock NPCs made from New NPC is one Scene card: two damage
   const p = lead.page;
 
   // Four shovelheads, rating 2, from New NPC: they open on their own page as a group.
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "New NPC" }).click();
   await p.getByLabel("Name").fill("Shovelheads");
   await p.getByRole("radio", { name: "Stock" }).click();

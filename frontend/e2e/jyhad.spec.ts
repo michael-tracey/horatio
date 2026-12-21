@@ -78,7 +78,7 @@ test("a player taps their clan seven times and finds a Jyhad card, and staff ope
   // The text is the player's to write, not staff's.
   await expect(shown.getByLabel("Card text")).toHaveCount(0);
   // Its way back is the trail through where Celestine lives, then Celestine (#1345), not the list it was opened from.
-  await expectTrail(shown, [troupeName, "Roster", "Characters", "Celestine"]);
+  await expectTrail(shown, [troupeName, "Roster", "Celestine"]);
 });
 
 test("a Jyhad card on its clan's crypt card template, which the custodian uploads in Tools (#850)", async ({ browser }) => {

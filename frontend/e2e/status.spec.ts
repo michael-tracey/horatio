@@ -1111,8 +1111,7 @@ test("titles by sect: a Camarilla troupe gives Camarilla titles only to its own,
   await expect(p.getByRole("table", { name: "Camarilla titles" }).getByRole("row", { name: "Master of Elysium" })).toBeVisible();
 
   // The picker offers each character the titles of its sect and of any sect.
-  await troupeTab(p, "Roster");
-  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
+  await troupeTab(p, "All NPCs");
   const titlesFor = async (name: string) => {
     await p.getByRole("button", { name: `Actions for ${name}` }).click();
     await p.getByRole("menuitem", { name: "Titles…" }).click();

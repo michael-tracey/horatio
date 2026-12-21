@@ -288,7 +288,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
-  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/roster/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
   for (const size of ["normal", "large"]) {
     await send(l, "PATCH", "/api/preferences", { text_size: size });
     for (const width of [320, 360]) {
@@ -296,7 +296,8 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
       for (const url of screens) {
         await l.goto(url);
         if (url.startsWith("/play/")) await expect(l.getByRole("button", { name: "Add note" })).toBeVisible();
-        else if (url.includes("/roster")) await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
+        else if (url.includes("/roster")) await expect(l.getByLabel("Show NPCs too")).toBeVisible();
+        else if (url.endsWith("/npcs")) await expect(l.getByLabel("Show archived")).toBeVisible();
         else await expect(l.getByRole("radiogroup").first()).toBeVisible();
         await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         const at = `${size} text, ${width}px, ${screen(url)}`;
@@ -312,7 +313,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   }
   await l.setViewportSize(small);
   await l.goto(`/troupes/${troupeId}/roster`);
-  await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
+  await expect(l.getByLabel("Show NPCs too")).toBeVisible();
   await l.screenshot(shots("roster-show-large-text-320"));
   expect(wide, "Wider than a narrow phone, or cut").toEqual([]);
 });
@@ -350,7 +351,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     closes_at: new Date(Date.now() + 14 * 86400e3).toISOString(),
     grace_ends_at: new Date(Date.now() + 16 * 86400e3).toISOString(),
   });
-  // An NPC and a player's character at home in the troupe, each with a long name, under the Roster's levels (#1345).
+  // An NPC and a player's character at home in the troupe, each with a long name, under NPCs and the Roster (#1345, #1516).
   const longName = "Ottaviano Benedetto Castellucci della Rovere di Montefeltro";
   const longNpc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: longName, wizard: false });
   await backstoryOptional(l, troupeId);
@@ -373,16 +374,15 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     { name: "scene", url: `/play/troupes/${troupeId}/scenes/${scene.id}`, back: "← Scenes", to: `/play/troupes/${troupeId}/scenes`, crumb: true },
     { name: "scenes", url: `/play/troupes/${troupeId}/scenes`, back: "← At game", to: `${base}/at-game`, crumb: true },
     { name: "game-night", url: `${base}/games/${game.id}`, back: "← At game", to: `${base}/at-game`, crumb: true },
-    // A level of the Roster, and a page under one of them (#1342).
-    { name: "roster-npcs", url: `${base}/roster/npcs`, back: "← Roster", to: `${base}/roster`, crumb: true },
-    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
+    // A page under the NPCs (#1342, #1516).
+    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/npcs`, crumb: true },
     // A tab's sub-page, a level of the Who's Who, and a cycle's part three levels down (#1344).
     { name: "influence-effects", url: `${base}/influence-log/effects`, back: "← Influence log", to: `${base}/influence-log`, crumb: true },
     { name: "whos-who-characters", url: `${base}/whos-who/characters`, back: "← Who's Who", to: `${base}/whos-who`, crumb: true },
     { name: "cycle-part", url: `${base}/downtimes/${cycle.id}/form`, back: `← ${cycleName}`, to: `${base}/downtimes/${cycle.id}`, crumb: true },
-    // A character, under the Roster's level it lives in, and its Jyhad card a level deeper, under it (#1345).
-    { name: "npc", url: `/characters/${longNpc.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
-    { name: "pc-home", url: `/characters/${home}`, back: "← Characters", to: `${base}/roster/characters`, crumb: true },
+    // A character, under the NPCs or the Roster where it lives, and its Jyhad card a level deeper, under it (#1345).
+    { name: "npc", url: `/characters/${longNpc.id}`, back: "← NPCs", to: `${base}/npcs`, crumb: true },
+    { name: "pc-home", url: `/characters/${home}`, back: "← Roster", to: `${base}/roster`, crumb: true },
     { name: "jyhad-npc", url: `/print/characters/${longNpc.id}/jyhad`, back: `← ${longName}`, to: `/characters/${longNpc.id}`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
@@ -452,16 +452,16 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.goto(pages[0]!.url);
   await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
   await desk.screenshot({ ...shots("back-chip-scene-desktop"), fullPage: false });
-  // The Roster's trail, a level deeper under NPCs (#1342): at sm with Large text, the long
+  // The NPCs' trail, a level deeper (#1342, #1516): at sm with Large text, the long
   // troupe name wraps onto lines of its own, nothing wider than the window.
   await desk.goto(`${base}/npcs/${stock.id}`);
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs"]);
   await send(l, "PATCH", "/api/preferences", { text_size: "large" });
   await desk.setViewportSize({ width: 640, height: 900 });
   await desk.reload();
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs"]);
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
-  expect(await overflow(desk), "The Roster's trail at sm with Large text").toBeFalsy();
+  expect(await overflow(desk), "The NPCs' trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("roster-trail-sm-large"), fullPage: false });
   // A cycle's part, three levels down (#1344): the long troupe and cycle names wrap, at sm with Large text.
   await desk.goto(`${base}/downtimes/${cycle.id}/form`);
@@ -471,7 +471,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.screenshot({ ...shots("cycle-trail-sm-large"), fullPage: false });
   // A character's sub-page, four levels down (#1345): the long troupe and character names wrap, at sm with Large text.
   await desk.goto(`/print/characters/${longNpc.id}/jyhad`);
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs", longName]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs", longName]);
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   expect(await overflow(desk), "A character's sub-page trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("character-trail-sm-large"), fullPage: false });

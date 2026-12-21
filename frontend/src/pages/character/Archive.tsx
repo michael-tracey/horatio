@@ -5,7 +5,7 @@ import type { CharacterOut, DeletionLinkOut, DeletionPreviewOut } from "../../ap
 import { Button, Card, ErrorText, Loading } from "../../components/ui";
 import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
-import { rosterLink } from "../troupe/roster";
+import { npcsLink } from "../troupe/roster";
 
 /**
  * Archiving an NPC (#1457): its troupe's running staff put one away, outside the story, and
@@ -154,7 +154,7 @@ export function DeleteNpc({ character, onCancel }: { character: CharacterOut; on
   const archive = useArchive(character);
   const remove = useAction(async () => {
     await unwrap(api.DELETE("/api/characters/{character_id}", path(character)));
-    navigate(character.owner_troupe_id ? rosterLink(character.owner_troupe_id, "npcs") : "/characters");
+    navigate(character.owner_troupe_id ? npcsLink(character.owner_troupe_id) : "/characters");
   });
   if (preview.isPending) return <Loading />;
   if (preview.error) return <ErrorText error={preview.error} />;
