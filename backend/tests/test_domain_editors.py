@@ -145,7 +145,7 @@ def test_staff_choose_each_domains_editors_and_their_level(domains: Domains) -> 
         for e in domains.session.scalars(
             select(AuditEvent)
             .where(AuditEvent.action.startswith("map.editor"))
-            .order_by(AuditEvent.created_at)
+            .order_by(AuditEvent.created_at, AuditEvent.id)
         )
     ]
     assert actions == [

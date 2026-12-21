@@ -302,6 +302,17 @@ def _talking_with(w: World) -> Any:
     return w.get(f"/conversations/{asked['conversation']['id']}/choices")
 
 
+def _map_characters(w: World) -> Any:
+    """Whom a domain's editor gives a personal domain to (#1542), as staff ask it."""
+    made = ok(
+        w.troupe.storyteller.client.post(
+            f"/troupes/{w.troupe.id}/maps", json={"name": "The city", "kind": "image"}
+        ),
+        201,
+    )
+    return w.get(f"/maps/{made['id']}/characters")
+
+
 PICKERS: dict[str, Ask] = {
     "/characters/{character_id}/conversations/choices": lambda w: w.get(
         f"/characters/{w.agnes}/conversations/choices", troupe_id=w.troupe.id
@@ -323,6 +334,7 @@ PICKERS: dict[str, Ask] = {
         f"/characters/{w.beatrice}/status/patrons"
     ),
     "/cycles/{cycle_id}/aimed/linkable": _linkable,
+    "/maps/{map_id}/characters": _map_characters,
     "/troupes/{troupe_id}/boon-characters": _troupe("/troupes/{troupe_id}/boon-characters"),
     "/troupes/{troupe_id}/characters": _troupe("/troupes/{troupe_id}/characters"),
     "/troupes/{troupe_id}/influence-log/choices": _troupe(

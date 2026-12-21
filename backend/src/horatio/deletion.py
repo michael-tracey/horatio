@@ -63,6 +63,7 @@ from horatio.models import (
     Delivery,
     Diablerie,
     DisciplinePurchase,
+    DomainEditor,
     ElysiumBreach,
     Embrace,
     EquipmentEvent,
@@ -587,6 +588,7 @@ LINKS: tuple[Link, ...] = (
         _kept(MapArea.claimant_id, MapArea.claimant_name, claimant="named"),
         name=MapArea.name,
     ),
+    Link(DomainEditor.character_id, "removed", "its grants to edit domains on the troupe's maps"),
     # --- blood bonds and the Vaulderie ---
     Link(
         BloodBond.thrall_id,
