@@ -3,15 +3,16 @@ their districts, domain claims, territories' shapes and pins; every member reads
 seeing only what horatio.maps.seen lets them. Nobody else learns a troupe has one."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import map_placement, maps, pictures
+from horatio import domain_editors, map_placement, maps, pictures, whos_who
 from horatio.api.pictures import uploads
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import image_response, read_upload
@@ -80,6 +81,23 @@ class ClaimantOut(BaseModel):
     title: str
 
 
+EditorLevel = Literal["feeding", "borders"]
+
+
+class DomainEditorOut(BaseModel):
+    """A character staff let edit a domain (#1542; horatio.domain_editors)."""
+
+    character_id: uuid.UUID
+    name: str
+    # pc or npc.
+    kind: str
+    # feeding: its feeding territories, inside its border; borders: the border too.
+    level: EditorLevel
+    # When the grant ended, the character having left play, and why; None while it holds.
+    ended_at: datetime | None
+    ended_why: str
+
+
 class MapAreaOut(BaseModel):
     id: uuid.UUID
     kind: AreaKind
@@ -98,6 +116,15 @@ class MapAreaOut(BaseModel):
     territory_archived: bool
     # Staff's own notes; empty for everyone else.
     notes: str
+    # A domain's editors (#1542): only for staff.
+    editors: list[DomainEditorOut] = []
+
+
+class DomainEditingOut(BaseModel):
+    """A domain on the map the viewer edits (#1542), and how far."""
+
+    domain_id: uuid.UUID
+    level: EditorLevel
 
 
 class MapPinOut(BaseModel):
@@ -150,6 +177,9 @@ class MapOut(MapSummaryOut):
     placeable: list[PlaceableOut]
     # The viewer keeps the troupe's maps: draws on this one, and sees all of it.
     can_edit: bool
+    # The domains on it the viewer edits as a domain editor (#1542); none for staff,
+    # who edit every one.
+    editing: list[DomainEditingOut] = []
 
 
 class MapIn(BaseModel):
@@ -213,6 +243,20 @@ class MapAreaChange(BaseModel):
     notes: str | None = Field(default=None, max_length=5000)
 
 
+class DomainEditorIn(BaseModel):
+    level: EditorLevel
+
+
+class CharacterNameOut(BaseModel):
+    """One of the troupe's characters, by name only (#1542): who may hold a personal
+    domain, for a domain's editor to choose from."""
+
+    id: uuid.UUID
+    name: str
+    # pc or npc.
+    kind: str
+
+
 class MapPinIn(BaseModel):
     x: float
     y: float
@@ -268,6 +312,22 @@ def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
     )
 
 
+def editors_out(db: Session, who: maps.Viewer, area: MapArea) -> list[DomainEditorOut]:
+    if not who.staff or area.kind != "claim":
+        return []
+    return [
+        DomainEditorOut(
+            character_id=c.id,
+            name=c.name,
+            kind=c.kind,
+            level=g.level,  # type: ignore[arg-type]  # checked by the database
+            ended_at=g.ended_at,
+            ended_why=g.ended_why,
+        )
+        for g, c in domain_editors.editors_of(db, area)
+    ]
+
+
 def area_out(
     db: Session, who: maps.Viewer, area: MapArea, territory: FeedingTerritory | None
 ) -> MapAreaOut:
@@ -284,6 +344,7 @@ def area_out(
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
         notes=area.notes if who.staff else "",
+        editors=editors_out(db, who, area),
     )
 
 
@@ -332,6 +393,10 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
             for loc in maps.placeable(db, who, the_map)
         ],
         can_edit=who.staff,
+        editing=[
+            DomainEditingOut(domain_id=d, level=level)  # type: ignore[arg-type]
+            for d, level in sorted(who.domains)
+        ],
     )
 
 
@@ -530,6 +595,14 @@ def pin_of(db: Session, the_map: Map, pin_id: uuid.UUID) -> MapPin:
     return pin
 
 
+def told(
+    db: Session, user: User, troupe: Troupe, the_map: Map, domain: MapArea, change: str
+) -> None:
+    """An editor's change to their domain: logged, and told to staff (#1542)."""
+    held = domain_editors.held(db, user, troupe)
+    domain_editors.edited(db, user, troupe, the_map, domain, held, change)
+
+
 @router.post("/maps/{map_id}/areas", status_code=status.HTTP_201_CREATED)
 def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUser) -> MapOut:
     """Draw a district, a domain claim or a feeding territory's shape."""
@@ -544,13 +617,19 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
 def change_area(
     map_id: uuid.UUID, area_id: uuid.UUID, body: MapAreaChange, db: DbSession, user: CurrentUser
 ) -> MapOut:
-    """Change an area: its shape, or what it is. Ending a claim keeps it, as history."""
-    the_map, troupe, who = kept_map(db, user, map_id)
+    """Change an area: its shape, or what it is. Ending a claim keeps it, as history.
+    A domain's editor at the borders level moves its border's points (#1542)."""
+    the_map, troupe, who = read_map(db, user, map_id)
     area = area_of(db, the_map, area_id)
+    given = changes(body, AREA_NULLABLE)
+    if not maps.may_change_area(who, area, given):
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
     spec = maps.spec_of(area)
-    for key, value in changes(body, AREA_NULLABLE).items():
+    for key, value in given.items():
         setattr(spec, key, [list(p) for p in value] if key == "points" else value)
     maps.save_area(db, user, troupe, the_map, spec, area)
+    if not who.staff:
+        told(db, user, troupe, the_map, area, "moved its border")
     db.commit()
     return map_out(db, who, the_map)
 
@@ -615,3 +694,57 @@ def remove_pin(map_id: uuid.UUID, pin_id: uuid.UUID, db: DbSession, user: Curren
     maps.remove_pin(db, pin_of(db, the_map, pin_id))
     db.commit()
     return map_out(db, who, the_map)
+
+
+# --- domain editors ---------------------------------------------------------------------
+
+
+def domain_on(db: Session, the_map: Map, area_id: uuid.UUID) -> MapArea:
+    area = area_of(db, the_map, area_id)
+    if not domain_editors.is_domain(area):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such domain on this map.")
+    return area
+
+
+@router.put("/maps/{map_id}/areas/{area_id}/editors/{character_id}")
+def grant_editor(
+    map_id: uuid.UUID,
+    area_id: uuid.UUID,
+    character_id: uuid.UUID,
+    body: DomainEditorIn,
+    db: DbSession,
+    user: CurrentUser,
+) -> MapOut:
+    """Let a character, a PC or an NPC, edit a domain (#1542): its feeding grounds, or
+    its borders too. Its player gets the tools; an NPC's, those it is assigned to."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    domain = domain_on(db, the_map, area_id)
+    domain_editors.grant(db, user, troupe, the_map, domain, character_id, body.level)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.delete("/maps/{map_id}/areas/{area_id}/editors/{character_id}")
+def remove_editor(
+    map_id: uuid.UUID, area_id: uuid.UUID, character_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> MapOut:
+    """Take a domain's tools from a character. What it recorded stays as it is."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    domain = domain_on(db, the_map, area_id)
+    domain_editors.remove(db, user, troupe, the_map, domain, character_id)
+    db.commit()
+    return map_out(db, who, the_map)
+
+
+@router.get("/maps/{map_id}/characters")
+def character_names(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[CharacterNameOut]:
+    """The troupe's characters a domain's editor may give a personal domain to (#1542):
+    those on its Who's Who, its PCs and the NPCs players know of, by name and nothing
+    else. For staff, and for those who edit a domain on the map."""
+    the_map, troupe, who = read_map(db, user, map_id)
+    if not who.staff:
+        on_map = set(db.scalars(select(MapArea.id).where(MapArea.map_id == the_map.id)))
+        if not any(d in on_map for d, _ in who.domains):
+            require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    found = whos_who.members(db, troupe, whos_who.titles_held(db, troupe))
+    return [CharacterNameOut(id=c.id, name=c.name, kind=c.kind) for c in found]

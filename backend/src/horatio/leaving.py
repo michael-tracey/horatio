@@ -72,6 +72,12 @@ def retire(
     from horatio import conversation_departures  # imports horatio.notifications
 
     conversation_departures.character_left(db, user, character)
+    # It edits no domain on the troupes' maps any more (#1542).
+    from horatio import domain_editors  # imports horatio.maps
+
+    domain_editors.character_left(
+        db, user, character, "Final Death" if reason == "final_death" else "retired"
+    )
 
 
 def change(

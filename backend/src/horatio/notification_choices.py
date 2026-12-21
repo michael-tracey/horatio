@@ -565,6 +565,17 @@ GROUPS = (
                 ("location.forfeit", "location.out_of_code"),
             ),
             Topic(
+                "domain_edits",
+                "Domains edited",
+                "A player changing a domain on a map, where you made their character its"
+                " editor, gathered into one notice while they work; and an editor's grant"
+                " ending as their character leaves play.",
+                ("map.domain_edited", "map.editor_ended"),
+                {"bell": ON},
+                # Gathered into one notice as the editor works, which a message can't be.
+                discord=False,
+            ),
+            Topic(
                 "sires",
                 "Sires changed",
                 "A player changing their character's sire.",
