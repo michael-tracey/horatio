@@ -48,7 +48,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, territories, troupe_zones
+from horatio import audit, map_tiles, territories, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -56,7 +56,6 @@ from horatio.models import (
     Map,
     MapArea,
     MapPin,
-    MapTileArea,
     ScheduledGame,
     Troupe,
     TroupeMembership,
@@ -285,8 +284,9 @@ def checked_bounds(bounds: Sequence[float] | None) -> list[float] | None:
 
 
 def checked_tiles(db: Session, tile_area_id: uuid.UUID | None) -> uuid.UUID | None:
-    """One of the parts of the world Horatio keeps tiles for (horatio.map_tiles)."""
-    if tile_area_id is not None and db.get(MapTileArea, tile_area_id) is None:
+    """One of the parts of the world Horatio keeps tiles for (horatio.map_tiles), which
+    the map is to show: no longer unused, and kept from the upkeep till it is saved."""
+    if tile_area_id is not None and not map_tiles.taken_up(db, tile_area_id):
         raise unprocessable("No such map area.")
     return tile_area_id
 
@@ -371,7 +371,9 @@ def change(
         the_map.bounds = checked_bounds(bounds)
         changed.append("its area")
     if (tile_area_id is not None or clear_tiles) and tile_area_id != the_map.tile_area_id:
+        was = the_map.tile_area_id
         the_map.tile_area_id = checked_tiles(db, tile_area_id)
+        map_tiles.left(db, was)
         changed.append("its tiles")
     if claims_shown is not None and claims_shown != the_map.claims_shown:
         the_map.claims_shown = claims_shown
@@ -430,10 +432,11 @@ def set_image(
 def remove(db: Session, user: User, troupe: Troupe, the_map: Map) -> uuid.UUID | None:
     """Delete a map with its shapes and pins; the next becomes main if it was. Returns
     its picture, whose files can go once this is saved."""
-    was_main, image = the_map.main, the_map.image_id
+    was_main, image, tiles = the_map.main, the_map.image_id, the_map.tile_area_id
     audit.record(db, user, "map.removed", troupe_id=troupe.id, map=the_map.name)
     db.delete(the_map)
     db.flush()
+    map_tiles.left(db, tiles)
     rest = listed(db, troupe)
     if was_main and rest:
         rest[0].main = True

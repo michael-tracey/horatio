@@ -9,18 +9,20 @@ as nginx serves the tiles in production (deploy/nginx-horatio.conf.j2).
 """
 
 import uuid
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import address_lookups, map_tiles
+from horatio import address_lookups, map_tile_upkeep, map_tiles
 from horatio.api.games import member_troupe
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.models import MapTileArea, Troupe
+from horatio.models import Map, MapTileArea, Troupe
 from horatio.permissions import TroupeAction, require_troupe_action
 
 router = APIRouter(tags=["world maps"])
@@ -77,6 +79,12 @@ class AreaOut(BaseModel):
     tiles: str | None
     style: str | None
     credits: list[CreditOut]
+    # Once ready: the day its map data is from (its build's, or the day it was taken).
+    data_from: date | None
+    # Whether newer map data has been asked for and is on its way (#1536).
+    refreshing: bool
+    # Until when newer data can't be asked for again; None if it can now.
+    ask_again_at: datetime | None
 
 
 def area_out(area: MapTileArea) -> AreaOut:
@@ -92,9 +100,12 @@ def area_out(area: MapTileArea) -> AreaOut:
         build=area.build,
         size=area.size,
         error=area.error,
-        tiles=map_tiles.tiles_path(area.id) if ready else None,
+        tiles=map_tiles.tiles_path(area) if ready else None,
         style=map_tiles.style_path(area.id) if ready else None,
         credits=credits_out(),
+        data_from=map_tiles.data_from(area),
+        refreshing=ready and map_tile_upkeep.refreshing(area),
+        ask_again_at=map_tile_upkeep.ask_again_at(area),
     )
 
 
@@ -151,6 +162,41 @@ def request_area(troupe_id: uuid.UUID, body: AreaIn, db: DbSession, user: Curren
     if area.state == "waiting":
         map_tiles.start()
         db.refresh(area)
+    return area_out(area)
+
+
+@router.post(
+    "/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def refresh_area(
+    troupe_id: uuid.UUID, area_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> AreaOut:
+    """Take an area one of the troupe's maps shows again, for newer map data, in the
+    background (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a
+    day an area, as Protomaps' builds are daily and each taking is tens of MB."""
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_LOCATIONS)
+    shown = db.scalar(
+        select(Map.id).where(Map.troupe_id == troupe.id, Map.tile_area_id == area_id).limit(1)
+    )
+    if shown is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "None of the troupe's maps shows that area.")
+    if not map_tiles.available():
+        raise HTTPException(status.HTTP_409_CONFLICT, "World maps aren't set up on this server.")
+    try:
+        area = map_tile_upkeep.ask_for_refresh(db, area_id)
+    except map_tiles.Refused as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    except map_tile_upkeep.TooSoon as error:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Newer map data was asked for less than a day ago. Protomaps makes new data"
+            " once a day, so try again tomorrow.",
+            headers={"Retry-After": str(map_tile_upkeep.seconds_until(error.again))},
+        ) from error
     return area_out(area)
 
 

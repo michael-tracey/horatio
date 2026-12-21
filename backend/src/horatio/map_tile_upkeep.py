@@ -1,0 +1,424 @@
+"""Keeping world maps' tiles (#1536, after #1520's horatio.map_tiles): clearing out the
+areas no map shows, and taking those a map shows again for newer OpenStreetMap data.
+It runs when the API starts and then daily (`upkeep_forever`), and when staff ask for
+newer data (`ask_for_refresh`), in a background thread, as taking tiles does.
+
+**Clearing out.** An area no map has shown for HORATIO_MAP_TILES_UNUSED_DAYS (its
+`unused_since`) is removed, its row and its file; so is a failed one no map shows,
+after HORATIO_MAP_TILES_FAILED_DAYS, and a half-written file left by a stop, after
+the same. A file named as an area's that no area row knows of goes too. Nothing in
+the folder that isn't named as Horatio names its files is touched.
+
+**Refreshing.** An area a map shows is taken again from the newest build once its
+data is HORATIO_MAP_TILES_REFRESH_MONTHS old, or when staff ask (once a day an area):
+one at a time, as the same area, into a file of its own that replaces the old one in
+one step only once it is whole. The map shows the old data until then.
+
+**Only once, and never what is in use.**
+- One run at a time in the process (`_runner`, as horatio.map_tiles' own), and one on
+  the database: a run holds a transaction-level advisory lock throughout, so a second
+  API process, or a run begun as another is still going, does nothing. The lock goes
+  with the run's connection, so a run a restart cut short leaves none behind; every
+  step can be done again, and the next run finishes what it left.
+- An area is removed only in a transaction that has locked its row and, holding that,
+  found it still due (ready and unused long enough, or failed long enough) and no map
+  pointing at it. A map being saved locks the area's row too (`map_tiles.taken_up`,
+  and the foreign key's own lock), as does asking for an area (`map_tiles.request`),
+  so whichever comes second sees the other: the map gets the area, or is told there
+  is no such area; never a map pointing at nothing.
+- An area being taken (waiting or extracting) is never removed, and is never
+  refreshed: a refresh is only of a ready area, and leaves its state as it is.
+- Files go only after their row's removal is committed; a stop between the two leaves
+  a file no row knows of, which the next run removes.
+"""
+
+import asyncio
+import logging
+import threading
+import time
+import uuid
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true, update
+from sqlalchemy.orm import Session
+
+from horatio import fetching, map_tiles
+from horatio.config import get_settings
+from horatio.models import Map, MapTileArea
+
+log = logging.getLogger(__name__)
+
+LOCK = "map_tile_upkeep"
+EVERY = timedelta(days=1)
+# How often staff may ask for newer data for an area: Protomaps makes one build of the
+# world a day, so a second refresh the same day could get nothing newer.
+ASK_EVERY = timedelta(days=1)
+# How soon a refresh that failed is tried again by age.
+RETRY = timedelta(days=1)
+# A file being written is never older than this: a taking is stopped after
+# map_tiles.EXTRACT_SECONDS.
+WRITING = timedelta(seconds=2 * map_tiles.EXTRACT_SECONDS)
+MONTH = timedelta(days=365.25 / 12)
+
+
+class TooSoon(Exception):
+    """Newer data was asked for within ASK_EVERY: when it may be asked for again."""
+
+    def __init__(self, again: datetime) -> None:
+        super().__init__(again)
+        self.again = again
+
+
+def now() -> datetime:
+    """The current time; tests replace this."""
+    return datetime.now(UTC)
+
+
+def on() -> bool:
+    return get_settings().map_tiles_upkeep and map_tiles.available()
+
+
+# --- running it ----------------------------------------------------------------------
+
+_runner = threading.Lock()
+_running = False
+# Asked for while a run was under way: another follows it. Whether that one clears
+# out too, or only refreshes.
+_wanted = False
+_clear_wanted = False
+
+
+def start(clear: bool = True) -> None:
+    """Keep the tiles in the background: clear out (unless `clear` is False) and
+    refresh what is due. Asked for during a run, another follows it."""
+    global _running, _wanted, _clear_wanted
+    with _runner:
+        _wanted = True
+        _clear_wanted = _clear_wanted or clear
+        if _running:
+            return
+        _running = True
+    try:
+        fetching.launch(_work)
+    except BaseException:
+        with _runner:
+            _running = False
+        raise
+
+
+def _work() -> None:
+    global _running, _wanted, _clear_wanted
+    try:
+        while True:
+            # Under the lock, so an ask made as this finishes is not missed: `start`
+            # either sees it running and leaves it wanted, or starts it again.
+            with _runner:
+                if not _wanted:
+                    _running = False
+                    return
+                clear, _wanted, _clear_wanted = _clear_wanted, False, False
+            once(clear=clear)
+    except BaseException:
+        with _runner:
+            _running = False
+        raise
+
+
+async def upkeep_forever() -> None:
+    """When the API starts, then daily, for as long as it runs."""
+    while True:
+        try:
+            await asyncio.to_thread(start)
+        except Exception:
+            log.exception("Keeping world maps' tiles")
+        await asyncio.sleep(EVERY.total_seconds())
+
+
+def once(clear: bool = True) -> bool:
+    """One run: clear out, then refresh what is due. False if world maps or their
+    upkeep are off here, or another run holds the lock."""
+    if not on():
+        return False
+    with fetching.open_session() as guard:
+        # Held till this session's transaction ends: as this returns, or as its
+        # connection goes with a stopped process.
+        if not guard.scalar(select(func.pg_try_advisory_xact_lock(func.hashtext(LOCK)))):
+            log.info("Map tiles' upkeep is already running elsewhere")
+            return False
+        try:
+            if clear:
+                clear_out()
+            refresh_due()
+        finally:
+            # Ends its transaction, and the lock with it.
+            guard.commit()
+    return True
+
+
+# --- clearing out --------------------------------------------------------------------
+
+
+def _days(setting: float) -> timedelta:
+    return timedelta(days=max(setting, 0))
+
+
+def _removable(at: datetime) -> ColumnElement[bool]:
+    """Areas due to be removed, a map pointing at them or not."""
+    settings = get_settings()
+    return or_(
+        and_(
+            MapTileArea.state == "ready",
+            MapTileArea.unused_since < at - _days(settings.map_tiles_unused_days),
+        ),
+        and_(
+            MapTileArea.state == "failed",
+            MapTileArea.finished_at < at - _days(settings.map_tiles_failed_days),
+        ),
+    )
+
+
+def _shown(area_id: object) -> ColumnElement[bool]:
+    """A map points at the area."""
+    return exists().where(Map.tile_area_id == area_id)
+
+
+def clear_out() -> None:
+    at = now()
+    root = map_tiles.tiles_dir()
+    if root is None:
+        return
+    # What is on disk first, then the rows: a file's row is always made before it.
+    on_disk = [p for p in root.iterdir() if p.is_file()] if root.is_dir() else []
+
+    with fetching.open_session() as db:
+        # Whether each area is shown: the clock starts as the last map leaves one
+        # (map_tiles.left), and here for any left otherwise, such as with its troupe.
+        db.execute(
+            update(MapTileArea)
+            .where(MapTileArea.unused_since.is_not(None), _shown(MapTileArea.id))
+            .values(unused_since=None)
+        )
+        db.execute(
+            update(MapTileArea)
+            .where(MapTileArea.unused_since.is_(None), ~_shown(MapTileArea.id))
+            .values(unused_since=at)
+        )
+        db.commit()
+        due = list(
+            db.scalars(select(MapTileArea.id).where(_removable(at), ~_shown(MapTileArea.id)))
+        )
+
+    removed, freed = 0, 0
+    for area_id in due:
+        size = _remove(area_id, at)
+        if size is not None:
+            removed += 1
+            freed += size
+
+    strays, stray_bytes = _remove_strays(root, on_disk, at)
+    if removed or strays:
+        log.info(
+            "Map tiles: removed %d unused or failed area(s), %s, and %d stray file(s), %s",
+            removed,
+            fetching.megabytes(freed),
+            strays,
+            fetching.megabytes(stray_bytes),
+        )
+
+
+def _remove(area_id: uuid.UUID, at: datetime) -> int | None:
+    """Remove the area if it is still due and no map points at it, under its row's
+    lock; the bytes its files took, or None if it stays."""
+    with fetching.open_session() as db:
+        area = db.scalars(
+            select(MapTileArea)
+            .where(MapTileArea.id == area_id, _removable(at))
+            .with_for_update(skip_locked=True)
+        ).first()
+        # Asked again holding the lock: a map saved meanwhile is seen.
+        if area is None or db.scalar(select(_shown(area_id))):
+            return None
+        state, unused_since = area.state, area.unused_since
+        db.delete(area)
+        db.commit()
+    freed = sum(_unlink(path) for path in _files(area_id))
+    log.info(
+        "Map tiles: removed area %s (%s), %s, %s",
+        area_id,
+        state,
+        f"unused since {unused_since:%Y-%m-%d}" if state == "ready" and unused_since else "failed",
+        fetching.megabytes(freed),
+    )
+    return freed
+
+
+def _files(area_id: uuid.UUID) -> list[Path]:
+    root = map_tiles.tiles_dir()
+    if root is None:
+        return []
+    return [
+        root / f"{area_id}.pmtiles",
+        root / f".{area_id}.part",
+        root / f".{area_id}.refresh",
+    ]
+
+
+def _unlink(path: Path) -> int:
+    try:
+        size = path.stat().st_size
+        path.unlink()
+    except FileNotFoundError:
+        return 0
+    return size
+
+
+def _remove_strays(root: Path, on_disk: list[Path], at: datetime) -> tuple[int, int]:
+    """Files no area knows of, and half-written ones left long enough; only those named
+    as Horatio names its files. How many went, and their bytes."""
+    with fetching.open_session() as db:
+        known = {str(i) for i in db.scalars(select(MapTileArea.id))}
+    left_writing = at - max(_days(get_settings().map_tiles_failed_days), WRITING)
+    count, freed = 0, 0
+    for path in on_disk:
+        tiles = map_tiles.TILE_FILE.fullmatch(path.name)
+        part = map_tiles.PART_FILE.fullmatch(path.name)
+        if tiles is not None:
+            stray = tiles.group(1) not in known
+        elif part is not None:
+            # Being written by a taking or a refresh, unless older than either lasts.
+            try:
+                written = datetime.fromtimestamp(path.stat().st_mtime, UTC)
+            except FileNotFoundError:
+                continue
+            stray = written < left_writing
+        else:
+            continue
+        if stray:
+            size = _unlink(path)
+            log.info("Map tiles: removed stray file %s, %s", path.name, fetching.megabytes(size))
+            count += 1
+            freed += size
+    return count, freed
+
+
+# --- refreshing ----------------------------------------------------------------------
+
+
+def _asked() -> ColumnElement[bool]:
+    """Staff asked for newer data since the last try."""
+    return and_(
+        MapTileArea.refresh_asked_at.is_not(None),
+        or_(
+            MapTileArea.refresh_tried_at.is_(None),
+            MapTileArea.refresh_asked_at > MapTileArea.refresh_tried_at,
+        ),
+    )
+
+
+def refreshing(area: MapTileArea) -> bool:
+    """Whether newer data has been asked for and not yet tried."""
+    return area.refresh_asked_at is not None and (
+        area.refresh_tried_at is None or area.refresh_asked_at > area.refresh_tried_at
+    )
+
+
+def ask_again_at(area: MapTileArea) -> datetime | None:
+    """When staff may next ask for newer data for the area; None if they may now."""
+    if area.refresh_asked_at is None:
+        return None
+    again = area.refresh_asked_at + ASK_EVERY
+    return again if again > now() else None
+
+
+def seconds_until(at: datetime) -> int:
+    return max(1, int((at - now()).total_seconds()) + 1)
+
+
+def _due(at: datetime) -> ColumnElement[bool]:
+    months = get_settings().map_tiles_refresh_months
+    by_age = (
+        and_(
+            MapTileArea.finished_at < at - MONTH * months,
+            or_(
+                MapTileArea.refresh_tried_at.is_(None),
+                MapTileArea.refresh_tried_at < at - RETRY,
+            ),
+        )
+        if months > 0
+        else false()
+    )
+    return and_(MapTileArea.state == "ready", _shown(MapTileArea.id), or_(_asked(), by_age))
+
+
+def refresh_due() -> None:
+    """Take the areas due again, one at a time, staff's asks first. Each is marked
+    tried only once its taking has ended, so it shows as being refreshed till then."""
+    tried: set[uuid.UUID] = set()
+    while True:
+        at = now()
+        with fetching.open_session() as db:
+            area = db.scalars(
+                select(MapTileArea)
+                .where(_due(at), MapTileArea.id.not_in(tried) if tried else true())
+                .order_by(_asked().desc(), MapTileArea.finished_at, MapTileArea.id)
+                .limit(1)
+            ).first()
+            if area is None:
+                return
+            tried.add(area.id)
+            refresh(db, area)
+
+
+def refresh(db: Session, area: MapTileArea) -> None:
+    """Take the area's tiles again from the newest build, as the same area. Its file
+    is replaced only once the new one is whole; if taking fails, it stays as it was."""
+    area_id, was_build, was_size = area.id, area.build, area.size
+    began = time.monotonic()
+    build, size = None, None
+    try:
+        address, build = map_tiles.source()
+        size = map_tiles.extract(area, address, writing="refresh")
+    except Exception as error:
+        if isinstance(error, fetching.Failed):
+            log.warning("Map tiles: refreshing area %s failed: %s", area_id, error)
+        else:
+            log.exception("Map tiles: refreshing area %s", area_id)
+        db.rollback()
+    # The row as it is now, locked: a stop between the file and this leaves the file
+    # newer than the row says, which is harmless, and the area due again.
+    found = db.scalars(
+        select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
+    ).first()
+    if found is not None:
+        found.refresh_tried_at = now()
+        if size is not None and found.state == "ready":
+            found.build, found.size, found.finished_at = build, size, now()
+        db.commit()
+    if size is None:
+        return
+    log.info(
+        "Map tiles: refreshed area %s from %s (was %s), %s (was %s), in %.0f s",
+        area_id,
+        build,
+        was_build,
+        fetching.megabytes(size),
+        fetching.megabytes(was_size or 0),
+        time.monotonic() - began,
+    )
+
+
+def ask_for_refresh(db: Session, area_id: uuid.UUID) -> MapTileArea:
+    """Staff ask for newer data for the area: marked, and taken in the background.
+    Refused if it isn't ready, or TooSoon if asked for within ASK_EVERY. Commits."""
+    area = db.scalars(select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()).one()
+    if area.state != "ready":
+        raise map_tiles.Refused("This part of the world's tiles aren't ready yet.")
+    again = ask_again_at(area)
+    if again is not None:
+        raise TooSoon(again)
+    area.refresh_asked_at = now()
+    db.commit()
+    start(clear=False)
+    db.refresh(area)
+    return area
