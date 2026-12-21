@@ -1852,7 +1852,9 @@ test("storytellers filter the troupe's characters and print what they find", asy
   // The list opens on player characters; Show NPCs too shows the NPCs beside them (#1516).
   await troupeTab(p, "Roster");
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await p.getByLabel("Show NPCs too").check();
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).toBeChecked();
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?npcs=1$`));
   await expect(p.getByText("3 of 3 characters")).toBeVisible();
   // Retired characters are hidden by default, and the Filter button says so rather than counting it.

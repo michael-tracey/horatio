@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { characterTab, closeContextsAfterEach, closeTabSettings, expectTabOpen, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, tabSettings, topBar, troupeTab, troupeLog } from "./support";
+import { characterTab, closeContextsAfterEach, closeTabSettings, expectTrail, isPhone, makeCustodian, openNewTroupe, openSections, PASSWORD, person, run, shots, shutSections, tabSettings, topBar, troupeTab, troupeLog } from "./support";
 
 /** Storytellers building NPCs, of every kind and form. */
 
@@ -87,7 +87,9 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   await p.getByRole("link", { name: troupeName }).click();
   await troupeTab(p, "Roster");
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await p.getByLabel("Show NPCs too").check();
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).toBeChecked();
   await expect(p).toHaveURL(/\/roster\?npcs=1$/);
   await p.getByRole("button", { name: "Actions for Prince Vasquez" }).click();
   await p.getByRole("menuitem", { name: "Titles…" }).click();
@@ -110,7 +112,7 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   const another = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers: { "X-Horatio": "1" }, data: { name: "Sheriff Ilse", wizard: false } });
   expect(another.status(), await another.text()).toBe(201);
   await p.goto(`/troupes/${troupeId}/npcs`);
-  await expectTabOpen(p, "NPCs", "All NPCs");
+  await expect(p.getByRole("heading", { name: "NPCs", exact: true })).toBeVisible();
   await p.getByLabel("Select Prince Vasquez").check();
   await p.getByRole("button", { name: /^Print…/ }).click();
   let badgesTab = p.context().waitForEvent("page");
@@ -940,13 +942,17 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await p.goto(`/troupes/${troupeId}/roster`);
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
   await expect(p.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
-  await p.getByLabel("Show NPCs too").check();
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).toBeChecked();
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?npcs=1$`));
   await expect(p.getByRole("heading", { name: "Characters and NPCs", exact: true })).toBeVisible();
   await p.getByLabel("Show kind").selectOption("mage");
   await expect(mage).toBeVisible();
   await expect(wolf).toHaveCount(0);
-  await p.getByLabel("Show NPCs too").uncheck();
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).not.toBeChecked();
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
 });
 
