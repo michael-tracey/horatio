@@ -67,7 +67,7 @@ export function PreferenceCards({ id, children }: { id?: string; children: React
   const slow = useAfter(saving, 200);
   return (
     <fieldset id={id} disabled={saving} aria-busy={saving} className={`flex min-w-0 scroll-mt-4 flex-col gap-6 ${slow ? "cursor-wait opacity-60" : ""}`}>
-      <p role="status" className="pointer-events-none fixed right-4 bottom-4 text-sm text-mist">
+      <p role="status" className="pointer-events-none fixed right-safe-4 bottom-safe-4 text-sm text-mist">
         {slow ? "Saving…" : ""}
       </p>
       {children}

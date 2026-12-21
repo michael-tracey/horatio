@@ -25,7 +25,7 @@ export function WhosWhoPrintPage() {
   const data = whosWho.data;
   const width = { maxWidth: `${PAPERS[paper].width}in` };
   return (
-    <div className="min-h-screen bg-neutral-200 py-6 text-black print:min-h-0 print:bg-white print:py-0">
+    <div className="min-h-screen bg-neutral-200 py-6 pt-safe-6 text-black print:min-h-0 print:bg-white print:py-0">
       <style>{pageRule(paper, "0.45in")}</style>
       <div className="mx-auto mb-4 flex items-center justify-between gap-4 px-4 print:hidden" style={width}>
         <BackLink print label="Who’s Who" to={`/troupes/${troupeId}/whos-who`} />

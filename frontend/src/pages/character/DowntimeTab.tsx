@@ -362,7 +362,7 @@ export function DowntimeTab({ characterId, npc = false }: { characterId: string;
         )}
         <ErrorText error={save.error ?? submit.error} />
         {/* On a phone, the buttons and what became of them stay at the foot of the screen. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:border-t max-lg:border-ash max-lg:bg-night/95 max-lg:px-4 max-lg:py-3 max-lg:backdrop-blur">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:border-t max-lg:border-ash max-lg:bg-night/95 max-lg:px-4 max-lg:py-3 max-lg:pb-safe-3 max-lg:backdrop-blur">
           <Button variant="secondary" onClick={() => saveNow(true)} disabled={saving}>
             Save draft
           </Button>

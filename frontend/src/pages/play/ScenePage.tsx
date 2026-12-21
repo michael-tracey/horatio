@@ -192,7 +192,7 @@ export function ScenePage() {
   const back = `?troupe=${troupeId}&scene=${sceneId}`;
 
   return (
-    <div className="min-h-screen bg-night pb-16 text-parchment">
+    <div className="min-h-screen bg-night pb-safe-16 text-parchment">
       <header className="play-header">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-1">
           <Breadcrumb crumbs={[...atGameCrumbs(troupeId, troupe.data?.name), { label: "Scenes", to: list }]} />

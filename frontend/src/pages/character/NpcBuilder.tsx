@@ -150,7 +150,7 @@ export function NpcBuilder({ character }: { character: CharacterOut }) {
           </div>
         )}
       </div>
-      <aside className="flex flex-col gap-4 lg:sticky lg:top-4 lg:self-start">
+      <aside className="flex flex-col gap-4 lg:sticky lg:top-safe-4 lg:self-start">
         {/* Only the troupe's staff see an NPC, and they all print its badge. */}
         <PrintAndBadge character={character} />
         <ConditionsCard characterId={character.id} name={character.name} />

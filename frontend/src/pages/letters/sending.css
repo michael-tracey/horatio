@@ -27,8 +27,9 @@
 
 .sending-skip {
   position: absolute;
-  right: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
+  /* Clear of the home indicator, and of the notch sideways (#1535). */
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   border-radius: 9999px;
   border: 1px solid rgb(255 255 255 / 0.25);
   padding: 0.35rem 0.9rem;

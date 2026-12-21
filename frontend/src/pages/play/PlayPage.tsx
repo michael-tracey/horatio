@@ -330,7 +330,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
         />
       )}
       {checking && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 shadow-2xl">
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl">
           <UndoCheck
             entry={checking}
             className="mx-auto max-w-3xl"
@@ -361,8 +361,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
  * keeps its sheets in Horatio and plays its games without. */
 function NoPlayView({ characterId, name }: { characterId: string; name: string }) {
   return (
-    <div className="min-h-screen bg-night pb-16 text-parchment">
-      <header className="border-b border-ash">
+    <div className="min-h-screen bg-night pb-safe-16 text-parchment">
+      <header className="border-b border-ash pt-safe">
         <div className="mx-auto flex max-w-3xl items-center px-4 py-2">
           <BackLink label={name} to={`/characters/${characterId}`} />
         </div>
@@ -400,7 +400,7 @@ function PlayShell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-night pb-16 text-parchment">
+    <div className="min-h-screen bg-night pb-safe-16 text-parchment">
       <header className="play-header">
         <PlayBar scene={scene} label={name ?? "The character"} to={`/characters/${characterId}`}>
           <AwakeSwitch awake={awake} />
@@ -986,7 +986,7 @@ function ExpendableRow({ item, record, onRemove }: { item: ExpendableOut; record
 function NoteSheet({ change, onSave, onCancel }: { change: Change; onSave: (note: string) => void; onCancel: () => void }) {
   const [note, setNote] = useState("");
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 shadow-2xl" role="dialog" aria-label="Note for this spend">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl" role="dialog" aria-label="Note for this spend">
       <form
         className="mx-auto flex max-w-3xl flex-col gap-2"
         onSubmit={(e) => {
@@ -1084,7 +1084,7 @@ function InfluenceSheet({
   const type = TYPE_NAMES[standing.type];
   const ready = !!fields.action && !!fields.purpose.trim();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 max-h-[90vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 shadow-2xl" role="dialog" aria-label={`Spend ${type} influence`}>
+    <div className="fixed inset-x-0 bottom-0 z-20 max-h-[90vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl" role="dialog" aria-label={`Spend ${type} influence`}>
       <form
         className="mx-auto flex max-w-3xl flex-col gap-2"
         onSubmit={(e) => {
@@ -1140,7 +1140,7 @@ function DetailsLater({ view, entry, onDone, onChange }: { view: Shown; entry: S
   if (!standing) return null;
   const type = TYPE_NAMES[standing.type];
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 max-h-[90vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 shadow-2xl" role="dialog" aria-label={`Details of ${spent.short_id}`}>
+    <div className="fixed inset-x-0 bottom-0 z-20 max-h-[90vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl" role="dialog" aria-label={`Details of ${spent.short_id}`}>
       <form
         className="mx-auto flex max-w-3xl flex-col gap-2"
         onSubmit={(e) => {

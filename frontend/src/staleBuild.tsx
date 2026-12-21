@@ -37,7 +37,7 @@ export function reloadOnPreloadError(): void {
 
 export function UpdatedMessage({ failedToLoad = true }: { failedToLoad?: boolean }) {
   return (
-    <div role="alert" className="py-8 text-center">
+    <div role="alert" className="py-8 pt-safe-8 text-center">
       <p className="mb-4">{failedToLoad ? "Horatio has been updated. Reload to continue." : "Something went wrong on this page."}</p>
       <Button onClick={() => window.location.reload()}>Reload</Button>
     </div>

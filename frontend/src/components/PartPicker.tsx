@@ -38,7 +38,7 @@ export function PartPicker({ label, parts, children }: { label: string; parts: T
 
   return (
     <div className="lg:grid lg:grid-cols-[12.5rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <nav ref={nav} aria-label={label} className="mb-5 lg:sticky lg:top-4 lg:mb-0 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
+      <nav ref={nav} aria-label={label} className="mb-5 lg:sticky lg:top-safe-4 lg:mb-0 lg:max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] lg:overflow-y-auto">
         <div className="lg:hidden">
           <PickerButton open={open} onOpen={() => setOpen(true)}>
             {part ? <Where group={group} tab={part.label} /> : label}

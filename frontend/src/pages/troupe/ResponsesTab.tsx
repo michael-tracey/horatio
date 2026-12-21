@@ -296,7 +296,7 @@ function AssignSelected({ cycle, ids, staff, onDone }: { cycle: CycleOut; ids: s
     ),
   );
   return (
-    <div data-toast-clear className="sticky bottom-(--troupe-bar-h) z-10 -mx-4 flex flex-col gap-2 border-t border-ash bg-night px-4 py-3 sm:mx-0 sm:rounded-md sm:border">
+    <div data-toast-clear className="sticky bottom-(--troupe-bar-h) z-10 -mx-4 flex flex-col gap-2 border-t border-ash bg-night px-4 py-3 sm:mx-0 sm:rounded-md sm:border md:pb-safe-3">
       <form
         aria-label="Assign selected"
         className="flex flex-wrap items-center gap-2"

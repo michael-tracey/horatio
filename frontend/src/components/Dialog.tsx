@@ -1,9 +1,15 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-/** On a phone, the whole screen. */
-const PHONE_FULL = "max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:open:flex max-sm:open:flex-col";
-/** On a phone, a sheet up from the foot of the screen, the width of it. */
-const PHONE_SHEET = "max-sm:mt-auto max-sm:mb-0 max-sm:w-screen max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0";
+/** On a phone, the whole screen, clear of the notch and the home indicator (#1535). */
+const PHONE_FULL =
+  "max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:px-safe max-sm:pt-safe max-sm:pb-safe max-sm:open:flex max-sm:open:flex-col";
+/** On a phone, a sheet up from the foot of the screen, the width of it, its foot clear of the home indicator (#1535). */
+const PHONE_SHEET = "max-sm:mt-auto max-sm:mb-0 max-sm:w-screen max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:px-safe max-sm:pb-safe";
+/** Anywhere else, in the middle of the screen, as wide and high as it may be (the browser's
+ * own height, less 2em and 6px), less the room the notch and the home indicator take (#1535). */
+const WIDE = "w-[min(48rem,calc(100vw-2rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))]";
+const NARROW = "w-[min(28rem,calc(100vw-2rem-env(safe-area-inset-left,0px)-env(safe-area-inset-right,0px)))]";
+const HIGH = "max-h-[calc(100%-2em-6px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))]";
 
 /** A modal dialog over the page: Escape, the × or a click outside closes it.
  * Its content mounts only while open, so forms inside start fresh each time.
@@ -65,7 +71,7 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`m-auto text-left ${wide ? "w-[min(48rem,calc(100vw-2rem))]" : "w-[min(28rem,calc(100vw-2rem))]"} rounded-lg border border-ash bg-dusk p-0 text-parchment shadow-xl backdrop:bg-black/60 ${phoneFull ? PHONE_FULL : ""} ${phoneSheet ? PHONE_SHEET : ""}`}
+      className={`m-auto text-left ${wide ? WIDE : NARROW} ${HIGH} rounded-lg border border-ash bg-dusk p-0 text-parchment shadow-xl backdrop:bg-black/60 ${phoneFull ? PHONE_FULL : ""} ${phoneSheet ? PHONE_SHEET : ""}`}
     >
       <div className="flex items-center justify-between gap-3 border-b border-ash px-4 py-3">
         <h2 id={titleId} className="min-w-0 font-display text-gold wrap-anywhere">
