@@ -6,6 +6,11 @@ import { backstoryOptional, closeContextsAfterEach, expectTabOpen, isNarrow, isP
 
 closeContextsAfterEach();
 
+// Real-world maps are drawn with WebGL (MapLibre, #1534). CI's runners have no GPU, so Chromium
+// draws them in software, with SwiftShader, which it no longer falls back to by itself. These
+// tests ask for it, here as on CI, so a machine with a GPU draws them as CI's runners do.
+test.use({ launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] } });
+
 test("maps: a picture map shows its district and pins, taps open a card, the layers switch, and the List says the same", async ({ browser }) => {
   const custodian = await person(browser, "mapscreen-cust");
   makeCustodian(custodian.email);
@@ -113,8 +118,13 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await expect(drawn).toBeVisible();
   await expect(l.getByRole("region", { name: "Opera House" })).toBeVisible();
 
-  // A second map, a real-world one: with world maps off here, as in every test, it can't be
-  // drawn, and says so; its places are still in the List.
+  // A second map, a real-world one, on a server with world maps switched off (the e2e stack has
+  // them on, #1534, so this page is told they're off): it can't be drawn, and says so; its places
+  // are still in the List.
+  await l.route("**/api/world-maps", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), available: false } });
+  });
   const world = await l.request.post(`/api/troupes/${troupeId}/maps`, { headers, data: { name: "Toronto", kind: "world", view: { lat: 43.65, lon: -79.38, zoom: 13 } } });
   expect(world.status(), await world.text()).toBe(201);
   const worldId = (await world.json()).id;
@@ -259,6 +269,123 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await expect(p.getByRole("toolbar", { name: "Map tools" })).toHaveCount(0);
   await expect(theirs.getByRole("button")).toHaveCount(0);
   await expect(p.getByRole("switch", { name: "Show past claims" })).toHaveCount(0);
+});
+
+/** A real-world map's canvas, drawn: the tiles from Horatio's own server, and enough of the city on it to be more than a blank. */
+async function expectStreets(region: Locator, tiles: Promise<unknown>) {
+  await tiles;
+  const canvas = region.locator("canvas");
+  await expect(canvas).toBeVisible();
+  // A blank canvas is a few KB as a PNG; streets, water and their names are many times that.
+  await expect.poll(async () => (await canvas.screenshot()).length, { timeout: 15_000 }).toBeGreaterThan(STREETS_PNG);
+  // The credits OpenStreetMap's licence asks for, in full.
+  await expect(region.getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
+  await expect(region.getByRole("link", { name: "Protomaps" })).toBeVisible();
+}
+const STREETS_PNG = 30_000;
+/** The answer that brings a world map's tiles, from Horatio's own server (#1520): a part of the file, by range. */
+const tilesFrom = (page: Page) => page.waitForResponse((r) => /\/api\/map-files\/tiles\/[0-9a-f-]{36}\.pmtiles$/.test(r.url()) && r.status() === 206);
+
+test("maps: a storyteller makes a real-world map of the city in Setup, sees its streets drawn with their credits, and draws a district, a claim and a pin on it (#1534)", async ({ browser }) => {
+  const custodian = await person(browser, "worldmap-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "worldmap-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `World Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Union Station" });
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+
+  // Setup › The world: a real-world map, found by the city's name. Its tiles are taken from the
+  // e2e stack's own small file of Toronto, so they are ready at once.
+  const world = await setupSection(l, troupe.id, "world");
+  const card = world.getByRole("region", { name: "Maps" });
+  await card.getByLabel("Name").fill("Toronto");
+  await tap(card.getByRole("radio", { name: "A real-world map" }));
+  await card.getByLabel("Where").fill("Toronto");
+  let tiles = tilesFrom(l);
+  await tap(card.getByRole("button", { name: "Add the map" }));
+  await expect(l.getByText("Added the map Toronto.")).toBeVisible();
+  const row = card.getByRole("listitem", { name: "Toronto" });
+  await expect(row.getByText("Real-world")).toBeVisible();
+  const preview = row.getByRole("region", { name: "Map: Toronto" });
+  await expectStreets(preview, tiles);
+  await tap(row.getByRole("button", { name: "Use this view" }));
+  await expect(l.getByText("Toronto opens on this view now.")).toBeVisible();
+  await l.screenshot(shots("world-map-setup"));
+
+  // The map screen: the streets, with their credits.
+  tiles = tilesFrom(l);
+  await tap(row.getByRole("link", { name: "Open the map" }));
+  const drawn = l.getByRole("region", { name: "Map: Toronto" });
+  await expectStreets(drawn, tiles);
+  await l.screenshot(shots("world-map"));
+
+  // A tap at a point on the map, from its middle, in screen pixels; measured each time, as the
+  // bars above the map change as the tools are used.
+  const at = async (dx: number, dy: number) => {
+    await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await drawn.boundingBox())!;
+    return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
+  };
+  const tapAt = async (dx: number, dy: number) => {
+    const point = await at(dx, dy);
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+  };
+  const tools = l.getByRole("toolbar", { name: "Map tools" });
+  const draw = async (points: [number, number][]) => {
+    await tap(tools.getByRole("button", { name: "Draw an area" }));
+    for (const [dx, dy] of points) await tapAt(dx, dy);
+    await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+    return l.getByRole("form", { name: "The new area" });
+  };
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+
+  // A district, then a domain claim, each drawn point by point on the streets.
+  let form = await draw([[-120, -90], [-30, -90], [-30, -20], [-120, -20]]);
+  await form.getByLabel("Name", { exact: true }).fill("St Lawrence");
+  await tap(form.getByRole("button", { name: "Save the district" }));
+  await expect(l.getByText("Drew St Lawrence.")).toBeVisible();
+  form = await draw([[30, 40], [120, 40], [75, 120]]);
+  await tap(form.getByRole("radio", { name: "Claim" }));
+  await form.getByLabel("Name", { exact: true }).fill("Barony of Yonge");
+  await form.getByLabel("Claimed by").selectOption("named");
+  await form.getByLabel("Who").fill("The Wharf Rats");
+  await tap(form.getByRole("button", { name: "Save the domain claim" }));
+  await expect(l.getByText("Drew Barony of Yonge.")).toBeVisible();
+  await l.screenshot(shots("world-map-drawn"));
+
+  // Both are in longitude and latitude, inside the city.
+  type Area = { name: string; kind: string; points: [number, number][] };
+  const map = (await send(l, "GET", `/api/maps/${new URL(l.url()).searchParams.get("map")}`)) as { id: string; areas: Area[] };
+  expect(map.areas.map((a) => [a.name, a.kind]).sort()).toEqual([["Barony of Yonge", "claim"], ["St Lawrence", "district"]]);
+  for (const [lon, lat] of map.areas.flatMap((a) => a.points)) {
+    expect(lon).toBeGreaterThan(-79.6);
+    expect(lon).toBeLessThan(-79.1);
+    expect(lat).toBeGreaterThan(43.5);
+    expect(lat).toBeLessThan(43.8);
+  }
+
+  // A pin for the station, where the map is tapped; then dragged, which moves it, not the map.
+  await tap(tools.getByRole("button", { name: "Add a pin" }));
+  await expect(tools.getByText("Tap the map where the pin goes.")).toBeVisible();
+  await tapAt(0, 60);
+  await tap(l.getByRole("region", { name: "The new pin" }).getByRole("button", { name: /Union Station/ }));
+  await expect(l.getByText("Placed Union Station's pin.")).toBeVisible();
+  const pinned = (await pinOf(l, map.id, "Union Station"))!;
+  const from = await at(0, 60);
+  await l.mouse.move(from.x, from.y);
+  await l.mouse.down();
+  await l.mouse.move(from.x + 40, from.y + 30, { steps: 5 });
+  await l.mouse.up();
+  await expect(l.getByText("Moved Union Station.")).toBeVisible();
+  const moved = (await pinOf(l, map.id, "Union Station"))!;
+  expect(moved.x).toBeGreaterThan(pinned.x);
+  expect(moved.y).toBeLessThan(pinned.y);
+  await tap(tools.getByRole("button", { name: "Done" }));
+  await expect(tools).toBeHidden();
 });
 
 /** The player's troupe tabs in sight: the row holding The setting on a wide screen, the section picker's sheet on a phone. */
@@ -465,8 +592,8 @@ test("maps: a Haven is placed from its address on a real-world map, follows it, 
   const owner = await person(browser, "mapaddr-owner");
   const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Address Court ${run}`, lead_handle: lead.handle });
   await backstoryOptional(custodian.page, troupe.id);
-  // A real-world map. Addresses are looked up in the e2e stack's made-up gazetteer
-  // (HORATIO_FAKE_ADDRESSES), not Nominatim; its tiles are off, so it shows as a List.
+  // A real-world map with no part of the world chosen, so it shows as a List. Addresses are
+  // looked up in the e2e stack's made-up gazetteer (HORATIO_FAKE_ADDRESSES), not Nominatim.
   const world = await send(lead.page, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Pin Toronto", kind: "world", view: { lat: 43.65, lon: -79.38, zoom: 13 } });
   const petra = await havenVampire(owner.page, lead.page, troupe.id, "Petra Lune");
 
@@ -515,4 +642,94 @@ test("maps: a Haven is placed from its address on a real-world map, follows it, 
   const havenId = (await send(o, "GET", `/api/characters/${petra}/haven`)).haven.id;
   await expect(onMap.getByRole("link", { name: "Place it by hand" })).toHaveAttribute("href", `/troupes/${troupe.id}/map?map=${world.id}&place=${havenId}`);
   await o.screenshot(shots("map-haven-not-found"));
+});
+
+/** Where a longitude and latitude are on the page, on a world map that shows `view` in the middle of `region`: as MapLibre projects them, in Web Mercator with 512 px tiles. */
+async function onScreen(region: Locator, view: { lat: number; lon: number; zoom: number }, lon: number, lat: number) {
+  const size = 512 * 2 ** view.zoom;
+  const x = (lo: number) => ((lo + 180) / 360) * size;
+  const y = (la: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360)) / Math.PI) / 2) * size;
+  await region.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const box = (await region.boundingBox())!;
+  return { x: box.x + box.width / 2 + x(lon) - x(view.lon), y: box.y + box.height / 2 + y(lat) - y(view.lat) };
+}
+
+test("maps: a player's Haven is pinned on a real-world map from its address, they drag it, and they see their own layers alone (#1534)", async ({ browser }) => {
+  const custodian = await person(browser, "worldpin-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "worldpin-lead");
+  const owner = await person(browser, "worldpin-owner");
+  const rival = await person(browser, "worldpin-rival");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Haven Streets ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+
+  // The lead's real-world map, through the API, on tiles from the e2e stack's file of Toronto.
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const map = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Lantern Wards", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
+  // A district, a public claim and a secret one; a location of staff's.
+  for (const drawn of [
+    { kind: "district", name: "Cabbagetown", points: [[-79.37, 43.66], [-79.36, 43.66], [-79.36, 43.67]] },
+    { kind: "claim", name: "Harbour Barony", claimant: "named", claimant_name: "Baron Ash", points: [[-79.39, 43.64], [-79.38, 43.64], [-79.38, 43.645]] },
+    { kind: "claim", name: "Sabbat Docks", claimant: "sect", claimant_name: "Sabbat", public: false, points: [[-79.36, 43.64], [-79.35, 43.64], [-79.35, 43.645]] },
+  ])
+    await send(l, "POST", `/api/maps/${map.id}/areas`, drawn);
+  const depot = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Tram Depot" });
+  await send(l, "POST", `/api/maps/${map.id}/pins`, { x: -79.37, y: 43.65, location_id: depot.id });
+
+  // Each player names their character's Haven with its address; Horatio places both from the
+  // made-up gazetteer, inside the tiles.
+  const lark = await havenVampire(owner.page, l, troupe.id, "Lark Ashby");
+  const quill = await havenVampire(rival.page, l, troupe.id, "Quill Darrow");
+  await send(owner.page, "POST", `/api/characters/${lark}/haven`, { name: "The Lantern", address: "40 Front Street" });
+  await send(rival.page, "POST", `/api/characters/${quill}/haven`, { name: "Quill's Attic", address: "9 Sumach Street" });
+  await expect.poll(async () => (await pinOf(l, map.id, "The Lantern"))?.auto, { timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => (await pinOf(l, map.id, "Quill's Attic"))?.auto, { timeout: 15_000 }).toBe(true);
+  // The map opens on the Lantern.
+  const placed = (await pinOf(l, map.id, "The Lantern"))!;
+  const view = { lat: placed.y, lon: placed.x, zoom: 14 };
+  await send(l, "PATCH", `/api/maps/${map.id}`, { view });
+
+  // The player sees the streets, and on them their own Haven.
+  const o = owner.page;
+  if (isPhone(o)) await o.setViewportSize({ width: 390, height: 844 });
+  const tiles = tilesFrom(o);
+  await o.goto(`/troupes/${troupe.id}/map`);
+  const drawn = o.getByRole("region", { name: "Map: Lantern Wards" });
+  await expectStreets(drawn, tiles);
+  await o.screenshot(shots("world-map-player"));
+  const pin = await onScreen(drawn, view, placed.x, placed.y);
+  if (isPhone(o)) await o.touchscreen.tap(pin.x, pin.y);
+  else await o.mouse.click(pin.x, pin.y);
+  const card = o.getByRole("region", { name: "The Lantern" });
+  await expect(card.getByText("Your character's Haven")).toBeVisible();
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+
+  // They drag it a street or two along; it stops following the address.
+  const from = await onScreen(drawn, view, placed.x, placed.y);
+  await o.mouse.move(from.x, from.y);
+  await o.mouse.down();
+  await o.mouse.move(from.x + 30, from.y, { steps: 3 });
+  await o.mouse.move(from.x + 60, from.y, { steps: 3 });
+  await o.mouse.up();
+  await expect.poll(async () => (await pinOf(o, map.id, "The Lantern"))!.x).toBeGreaterThan(placed.x);
+  const moved = (await pinOf(o, map.id, "The Lantern"))!;
+  expect(moved.auto).toBe(false);
+  expect(moved.y).toBeCloseTo(placed.y, 3);
+
+  // Their layers alone: the district, the public claim and their Haven; nothing of staff's, the
+  // secret claim or the other player's Haven.
+  let layers = o.getByRole("group", { name: "Layers" });
+  if (isNarrow(o)) {
+    await o.getByRole("button", { name: "Layers" }).click();
+    layers = o.getByRole("dialog", { name: "Layers" }).getByRole("group", { name: "Layers" });
+  }
+  await expect(layers.getByRole("switch")).toHaveCount(3);
+  for (const name of ["Districts", "Domain claims", "Havens"]) await expect(layers.getByRole("switch", { name })).toBeVisible();
+  if (isNarrow(o)) await o.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }).click();
+  await o.getByRole("radio", { name: "List" }).click();
+  for (const shown of ["Cabbagetown", "Harbour Barony", "The Lantern"]) await expect(o.getByRole("listitem", { name: shown })).toBeVisible();
+  for (const hidden of ["Sabbat Docks", "Tram Depot", "Quill's Attic"]) await expect(o.getByRole("listitem", { name: hidden })).toHaveCount(0);
 });

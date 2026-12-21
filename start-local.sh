@@ -116,6 +116,25 @@ if [[ -z "${HORATIO_DARK_PACK_DIR:-}" ]] && ! grep -qs '^HORATIO_DARK_PACK_DIR='
   export HORATIO_DARK_PACK_DIR="$ROOT/dark-pack"
 fi
 
+# World maps (#1534): their fonts, icons and the pmtiles program are fetched once
+# (deploy/map-files.sh, about 40 MB) into a folder every checkout shares, and the
+# cities' tiles are kept under .local/, unless backend/.env says elsewhere. Without
+# them (offline, say) world maps say they aren't set up here, and the rest works.
+if [[ -z "${HORATIO_MAP_FILES_DIR:-}" ]] && ! grep -qs '^HORATIO_MAP_FILES_DIR=' .env; then
+  map_files="${XDG_CACHE_HOME:-$HOME/.cache}/horatio/map-files"
+  mkdir -p "$map_files"
+  say "Checking world maps' fonts, icons and pmtiles"
+  if flock "$map_files.lock" sh "$ROOT/deploy/map-files.sh" "$map_files" >"$LOGS/map-files.log" 2>&1; then
+    export HORATIO_MAP_FILES_DIR="$map_files"
+  else
+    say "They couldn't be fetched (see $LOGS/map-files.log), so world maps aren't set up this time."
+  fi
+fi
+if [[ -z "${HORATIO_MAP_TILES_DIR:-}" ]] && ! grep -qs '^HORATIO_MAP_TILES_DIR=' .env; then
+  export HORATIO_MAP_TILES_DIR="$STATE/map-tiles"
+  mkdir -p "$HORATIO_MAP_TILES_DIR"
+fi
+
 say "Starting the API on :$API_PORT"
 # setsid gives each server its own process group, so stop-local.sh can stop it
 # together with its children (uvicorn's reloader, Vite's workers).
