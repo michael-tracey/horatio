@@ -155,6 +155,12 @@ describe("finding a setting", () => {
     expect(find("two-step")[0]).toBe("Two-step sign-in");
   });
 
+  it("finds the troupe's maps by the words staff use for them (#1522)", () => {
+    expect(find("map")[0]).toBe("Maps");
+    expect(find("domain map")[0]).toBe("Maps");
+    expect(settingLink("t1", "maps")).toBe("/troupes/t1/setup/world#setting-maps");
+  });
+
   it("finds part of a name in any case, and every word in any order, in the name, the place or the line", () => {
     expect(find("FLOOR")[0]).toBe("XP floor and ceiling");
     expect(find("night’s status")).toContain("The night's status");

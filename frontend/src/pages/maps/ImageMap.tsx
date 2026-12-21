@@ -1,6 +1,6 @@
 import { pointer, select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { areaLayer, centre, placeWhat, type Chosen } from "./mapLayers";
 import { colourVar, PinMark, ZoomButtons } from "./mapParts";
@@ -13,6 +13,13 @@ const MARK = 8;
 const TARGET = 22;
 // Wider on the screen than this, the 1024 px copy blurs, and the whole picture loads.
 const SHARP = 1100;
+
+/** For the staff's tools (#1522), drawn over the map in the picture's own pixels: its size,
+ * one screen pixel at this zoom, and where on the picture a point of the screen is (0 to 1). */
+export type ImageOverlay = { w: number; h: number; px: number; at: (clientX: number, clientY: number) => [number, number] | null };
+
+/** Marks what the tools drag (`data-map-drag`): pressing it drags it, not the map. */
+const DRAGGED = "[data-map-drag]";
 
 const press = (choose: () => void) => (e: KeyboardEvent) => {
   if (e.key !== "Enter" && e.key !== " ") return;
@@ -38,6 +45,8 @@ export function ImageMap({
   onChoose,
   onPoint,
   onDrag,
+  editing = false,
+  overlay,
 }: {
   name: string;
   image: MapImageOut;
@@ -49,9 +58,15 @@ export function ImageMap({
   onPoint?: (x: number, y: number) => void;
   /** A pin the viewer may move, dragged to a new spot, as fractions of the picture. */
   onDrag?: (pin: MapPinOut, x: number, y: number) => void;
+  /** Staff are editing it (#1522): a double tap doesn't zoom, as taps add points. */
+  editing?: boolean;
+  /** The staff's tools, drawn over the places. */
+  overlay?: (o: ImageOverlay) => ReactNode;
 }) {
   const { width: w, height: h } = image;
   const svg = useRef<SVGSVGElement>(null);
+  const editingNow = useRef(editing);
+  editingNow.current = editing;
   const [at, setAt] = useState<ZoomTransform>(zoomIdentity);
   // Screen pixels to one of the picture's, before zooming: the picture fits the box.
   const [fit, setFit] = useState(1);
@@ -68,11 +83,13 @@ export function ImageMap({
         // A finger moves a little in a tap: it is still a tap, not a pan.
         .clickDistance(6)
         .tapDistance(12)
-        // A pin being dragged moves, not the map; the wheel zooms over one all the same.
+        // A pin being dragged, or a point of the staff's tools (#1522), moves, not the map;
+        // the wheel zooms over one all the same. While editing, a double tap is two taps.
         .filter((event: Event & { ctrlKey?: boolean; button?: number }) => {
           if (event.type === "wheel") return true;
           if (event.ctrlKey || event.button) return false;
-          return !(event.target instanceof Element && event.target.closest(`[${DRAGGABLE}]`));
+          if (editingNow.current && (event.type === "dblclick" || event.type === "touchend")) return false;
+          return !(event.target instanceof Element && event.target.closest(`[${DRAGGABLE}], ${DRAGGED}`));
         })
         .on("zoom", (event: { transform: ZoomTransform }) => setAt(event.transform)),
     [w, h],
@@ -241,6 +258,7 @@ export function ImageMap({
               </g>
             );
           })}
+          {overlay?.({ w, h, px, at: toPoint })}
         </g>
       </svg>
       <div className="absolute top-2 right-2">

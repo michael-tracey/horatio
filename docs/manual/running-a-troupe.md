@@ -576,6 +576,28 @@ On the map:
 
 The troupe's house options for locations are under [Location rules](#location-rules).
 
+### Domain maps
+
+A troupe can keep maps of its domain: districts, domain claims, feeding territories' shapes and pins for its locations and Havens. Storytellers and assistant storytellers keep them and see all of each; every other member sees only what they already may (the districts, the public claims that hold now, the feeding territories, the Elysiums and the venue, the plain pins you make public, and their own characters' Havens and locations).
+
+**Setup › The world › Maps** holds the maps themselves:
+
+- **Add a map**: a **picture** (a period map, a screenshot, one drawn by hand), which you can upload now or later, or a **real-world map**, where you say which city. Real-world maps work only where the server has them switched on; otherwise the card says so.
+- For a picture map, **Upload a picture** or **Replace the picture**. Shapes and pins keep their places on it as fractions of the picture.
+- For a real-world map, Horatio fetches the streets around the place you named, which takes a minute or two. Move and zoom the small map to where it should open and choose **Use this view**. **Choose another place** fetches another part of the world.
+- **Make it the main map** (the one the Map page opens on), **Rename**, the **↑** and **↓** buttons to reorder, and **Players see its public domain claims**.
+- **Delete** asks first: everything drawn on the map goes with it, though the locations and territories stay.
+
+On the map itself, **Edit the map** opens the tools. While editing, a drag still moves the map, and a tap does what the tool says:
+
+- **Draw an area**: tap the map at each corner, then tap the first point to finish. **Take back a point** undoes the last. Then say what it is: a **district** with its name; a **domain claim**, with who claims it (a sect, a character with the title it's claimed under, someone named such as an NPC group, or no one), whether it's public or secret, and when it began; or a **feeding territory**'s shape, picking the territory.
+- Tap an area to change it: drag its points, tap one and **Take out this point**, change its details and **Save**, **End the claim**, or **Rub out** a shape drawn by mistake.
+- **Ending a claim** keeps it as the domain's history, and its ending goes in the troupe log. Ended claims leave the map; switch on **Show past claims** among the layers to see them again.
+- **Add a pin**: tap where it goes, then pick one of the troupe's locations or Havens (those with no pin on this map come first; one that has a pin moves here) or give a plain label, which players see only if you say so.
+- Drag a pin to move it. Tap one to relabel a plain one, **Move** it with a tap on the map, **Lock where it is** so its player can't move it, or **Take the pin off**.
+
+Each change saves as you make it, with **Undo** in the message that says so. **Done** leaves the tools.
+
 ### Feeding territories
 
 **City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. A territory revoked or lost leaves the list. Its **Settings ›** link opens the Feeding card in Setup.
@@ -657,7 +679,7 @@ The troupe log shows what has happened in the troupe, newest first, for storytel
 
 **Setup** holds every option for the troupe in one place, by what you're doing: what is decided once a season, while what changes in play stays on its working tab. Everything in it can stay as the book (or a new troupe) has it. Storytellers and the lead change it; assistant storytellers can read it all, and write the setting document. The custodian reads it too, as the storytellers see it, but for the players stopped from conversations and letters, and the connectors.
 
-Its sections are **At a glance**, then **Troupe** (name, abbreviation, time zone, staff and two-step sign-in, connectors, export and import, archiving), **The world** (the setting document, the name of the clan of Haqim, specialisation lists), **Joining & creation** (splats and sects, starting XP, the New Character Incentive, starting points, clan rarity, default bloodlines, backstories, free changes), **Advancement** (XP awarded, the XP floor and ceiling, catch-up XP, the game XP chart, costs, teachers), **Rules played differently** (checks, house merits and flaws, book trait changes, languages, written rules, clan weaknesses, diablerie, Golconda, Stock NPCs, Retainers), **Game nights** (Play View tabs, the night's status, asking the storytellers, blood at the start of a game, badges, throw pictures), **Between games** (downtime actions and keywords, rare disciplines, influence lookups, feeding, quests, production, items that expire, locations), **Court** (status and titles on sheets, status bans, seats at court, boons, blood bonds, the Who's Who, the court over time for players) and **Community** (news agencies, the chronicle for players, Player Nominations, Remembrances, private conversations, letters, players stopped). Each has its own address, such as `setup/court`.
+Its sections are **At a glance**, then **Troupe** (name, abbreviation, time zone, staff and two-step sign-in, connectors, export and import, archiving), **The world** (the setting document, the name of the clan of Haqim, specialisation lists, the domain maps), **Joining & creation** (splats and sects, starting XP, the New Character Incentive, starting points, clan rarity, default bloodlines, backstories, free changes), **Advancement** (XP awarded, the XP floor and ceiling, catch-up XP, the game XP chart, costs, teachers), **Rules played differently** (checks, house merits and flaws, book trait changes, languages, written rules, clan weaknesses, diablerie, Golconda, Stock NPCs, Retainers), **Game nights** (Play View tabs, the night's status, asking the storytellers, blood at the start of a game, badges, throw pictures), **Between games** (downtime actions and keywords, rare disciplines, influence lookups, feeding, quests, production, items that expire, locations), **Court** (status and titles on sheets, status bans, seats at court, boons, blood bonds, the Who's Who, the court over time for players) and **Community** (news agencies, the chronicle for players, Player Nominations, Remembrances, private conversations, letters, players stopped). Each has its own address, such as `setup/court`.
 
 Each section says how many of its settings differ from a new troupe or the book, and each card that does is marked **Changed**, with what the book or a new troupe has (**Book: as written**, **Default: off**). **At a glance** shows the troupe's whole setup on one page: Getting ready, **What the troupe uses** (a chip for each feature, on or off), and every section's settings with their values, those that differ marked. **Preview the house rules as players read them** opens the players' **House rules** page.
 

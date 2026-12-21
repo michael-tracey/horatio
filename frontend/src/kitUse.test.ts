@@ -32,10 +32,11 @@ const raw: { what: string; pattern: RegExp; max: number; use: string }[] = [
   // 128: the tick for each item on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
   // 130: the two ticks on a cycle archive's print bar (#1430), unanswered actions and a page per character, as the item cards'.
   // 131: the file chooser for a picture in a message in a conversation held in Horatio (#1510), which `Input` doesn't take.
+  // 133: a map's picture in Setup's Maps card (#1522): the chooser in Add a map, and the hidden one Replace the picture opens.
   {
     what: "<input",
     pattern: /<input\b/g,
-    max: 131,
+    max: 133,
     use: "`Input` (components/ui.tsx), or `Checkbox`, `Toggle`, `RadioList` or `Segmented` for a checkbox or radio",
   },
   // 8: the size on the item cards' print bar (#1377), black on white outside the app's kit as the badges' is.
