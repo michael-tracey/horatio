@@ -574,7 +574,7 @@ On the map itself, **Edit the map** opens the tools. While editing, a drag still
 - Tap an area to change it: drag its points, tap one and **Take out this point**, change its details and **Save**, **End the claim**, or **Rub out** a shape drawn by mistake.
 - **Ending a claim** keeps it as the domain's history, and its ending goes in the troupe log. Ended claims leave the map; switch on **Show past claims** among the layers to see them again.
 - **Add a pin**: tap where it goes, then pick one of the troupe's locations or Havens (those with no pin on this map come first; one that has a pin moves here) or give a plain label, which players see only if you say so.
-- Tap a pin to drag it, relabel a plain one, or **Take the pin off**.
+- Drag a pin to move it. Tap one to relabel a plain one, **Move** it with a tap on the map, **Lock where it is** so its player can't move it, or **Take the pin off**.
 
 Each change saves as you make it, with **Undo** in the message that says so. **Done** leaves the tools.
 
