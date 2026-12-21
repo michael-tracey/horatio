@@ -621,7 +621,10 @@ def test_a_refresh_that_fails_leaves_the_map_as_it_was(
 
 
 def test_staff_ask_for_newer_data_once_a_day(
-    world: tuple[Pmtiles, Protomaps], troupe: Troupe, monkeypatch: pytest.MonkeyPatch
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    connection: Connection,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pmtiles, _ = world
     area = ask(troupe).json()
@@ -632,10 +635,25 @@ def test_staff_ask_for_newer_data_once_a_day(
     for who in ("narrator", "player", "stranger"):
         assert getattr(troupe, who).client.post(url).status_code == 403, who
 
+    # While its tiles are being taken again, it shows as being refreshed, so the card
+    # keeps asking till the new ones are there. (Read straight from the connection.)
+    during: list[bool] = []
+
+    def taking(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        asked_at, tried_at = connection.execute(
+            select(MapTileArea.refresh_asked_at, MapTileArea.refresh_tried_at).where(
+                MapTileArea.id == uuid.UUID(area["id"])
+            )
+        ).one()
+        during.append(asked_at is not None and (tried_at is None or asked_at > tried_at))
+        return pmtiles(args, **kwargs)
+
+    monkeypatch.setattr(map_tiles, "run", taking)
     asked = troupe.assistant.client.post(url)
     assert asked.status_code == 202, asked.text
     # Taken again straight away here (in the background on a server).
     assert len(pmtiles.asked) == 2
+    assert during == [True]
     done = asked.json()
     assert (done["id"], done["state"], done["refreshing"]) == (area["id"], "ready", False)
     assert done["ask_again_at"] is not None

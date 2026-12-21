@@ -338,9 +338,19 @@ test("maps: a storyteller makes a real-world map of the city in Setup, sees its 
     else await l.mouse.click(point.x, point.y);
   };
   const tools = l.getByRole("toolbar", { name: "Map tools" });
+  // Each tap is counted before the next. Under load (another world map drawing in the other worker),
+  // a tap made as the map is still settling after Edit the map is swallowed by MapLibre: it is made
+  // again until it counts. A tap that counts does so at once, so none is counted twice.
+  const corners = (n: number) => l.getByText(new RegExp(n < 3 ? `^Tap the map at each corner of the area: ${n} of ` : `^${n} points\\. Tap the first point`));
   const draw = async (points: [number, number][]) => {
     await tap(tools.getByRole("button", { name: "Draw an area" }));
-    for (const [dx, dy] of points) await tapAt(dx, dy);
+    await expect(corners(0)).toBeVisible();
+    for (const [i, [dx, dy]] of points.entries()) {
+      await expect(async () => {
+        if (!(await corners(i + 1).isVisible())) await tapAt(dx, dy);
+        await expect(corners(i + 1)).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+    }
     await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
     return l.getByRole("form", { name: "The new area" });
   };

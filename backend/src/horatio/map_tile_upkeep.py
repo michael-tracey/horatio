@@ -352,7 +352,8 @@ def _due(at: datetime) -> ColumnElement[bool]:
 
 
 def refresh_due() -> None:
-    """Take the areas due again, one at a time, staff's asks first."""
+    """Take the areas due again, one at a time, staff's asks first. Each is marked
+    tried only once its taking has ended, so it shows as being refreshed till then."""
     tried: set[uuid.UUID] = set()
     while True:
         at = now()
@@ -362,42 +363,43 @@ def refresh_due() -> None:
                 .where(_due(at), MapTileArea.id.not_in(tried) if tried else true())
                 .order_by(_asked().desc(), MapTileArea.finished_at, MapTileArea.id)
                 .limit(1)
-                .with_for_update(skip_locked=True)
             ).first()
             if area is None:
                 return
             tried.add(area.id)
-            area.refresh_tried_at = at
-            db.commit()
             refresh(db, area)
 
 
 def refresh(db: Session, area: MapTileArea) -> None:
     """Take the area's tiles again from the newest build, as the same area. Its file
     is replaced only once the new one is whole; if taking fails, it stays as it was."""
-    was_build, was_size = area.build, area.size
+    area_id, was_build, was_size = area.id, area.build, area.size
     began = time.monotonic()
+    build, size = None, None
     try:
         address, build = map_tiles.source()
         size = map_tiles.extract(area, address, writing="refresh")
     except Exception as error:
         if isinstance(error, fetching.Failed):
-            log.warning("Map tiles: refreshing area %s failed: %s", area.id, error)
+            log.warning("Map tiles: refreshing area %s failed: %s", area_id, error)
         else:
-            log.exception("Map tiles: refreshing area %s", area.id)
+            log.exception("Map tiles: refreshing area %s", area_id)
         db.rollback()
-        return
     # The row as it is now, locked: a stop between the file and this leaves the file
-    # newer than the row says, which is harmless.
+    # newer than the row says, which is harmless, and the area due again.
     found = db.scalars(
-        select(MapTileArea).where(MapTileArea.id == area.id).with_for_update()
+        select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
     ).first()
-    if found is not None and found.state == "ready":
-        found.build, found.size, found.finished_at = build, size, now()
+    if found is not None:
+        found.refresh_tried_at = now()
+        if size is not None and found.state == "ready":
+            found.build, found.size, found.finished_at = build, size, now()
         db.commit()
+    if size is None:
+        return
     log.info(
         "Map tiles: refreshed area %s from %s (was %s), %s (was %s), in %.0f s",
-        area.id,
+        area_id,
         build,
         was_build,
         fetching.megabytes(size),
