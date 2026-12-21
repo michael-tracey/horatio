@@ -1,0 +1,219 @@
+import { select } from "d3-selection";
+import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
+import { areaLayer, centre, placeWhat, type Chosen } from "./mapLayers";
+import { colourVar, PinMark, ZoomButtons } from "./mapParts";
+
+// How far in a picture map zooms: sixteen times is street by street on a city's picture.
+const MOST = 16;
+// A pin's mark and its tap target, in screen pixels at any zoom: the target is 44 px across.
+const MARK = 8;
+const TARGET = 22;
+// Wider on the screen than this, the 1024 px copy blurs, and the whole picture loads.
+const SHARP = 1100;
+
+const press = (choose: () => void) => (e: KeyboardEvent) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  choose();
+};
+
+/**
+ * A picture map (#1521): the uploaded picture with its areas and pins drawn over it
+ * in SVG, in the picture's own pixels (points are fractions of it). Drag to pan,
+ * pinch or the wheel to zoom, double-tap or double-click to zoom in, or the
+ * buttons. Pins stay the same size on the screen as it zooms. Tapping a place
+ * chooses it; tapping the picture elsewhere lets it go.
+ */
+export function ImageMap({
+  name,
+  image,
+  areas,
+  pins,
+  chosen,
+  onChoose,
+}: {
+  name: string;
+  image: MapImageOut;
+  areas: MapAreaOut[];
+  pins: MapPinOut[];
+  chosen: Chosen | null;
+  onChoose: (chosen: Chosen | null) => void;
+}) {
+  const { width: w, height: h } = image;
+  const svg = useRef<SVGSVGElement>(null);
+  const [at, setAt] = useState<ZoomTransform>(zoomIdentity);
+  // Screen pixels to one of the picture's, before zooming: the picture fits the box.
+  const [fit, setFit] = useState(1);
+  const [sharp, setSharp] = useState(false);
+
+  const behaviour = useMemo(
+    () =>
+      zoom<SVGSVGElement, unknown>()
+        .scaleExtent([1, MOST])
+        .translateExtent([
+          [0, 0],
+          [w, h],
+        ])
+        // A finger moves a little in a tap: it is still a tap, not a pan.
+        .clickDistance(6)
+        .tapDistance(12)
+        .on("zoom", (event: { transform: ZoomTransform }) => setAt(event.transform)),
+    [w, h],
+  );
+
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const s = select(el);
+    s.call(behaviour);
+    return () => {
+      s.on(".zoom", null);
+    };
+  }, [behaviour]);
+
+  useEffect(() => {
+    const el = svg.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) setFit(Math.min(box.width / w, box.height / h));
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [w, h]);
+
+  // Once the picture is shown wider than its small copy, the whole one loads, and stays.
+  const shownWide = w * fit * at.k;
+  useEffect(() => {
+    if (!sharp && shownWide > SHARP && w > 1024) setSharp(true);
+  }, [sharp, shownWide, w]);
+
+  const by = (k: number) => {
+    if (svg.current) behaviour.scaleBy(select(svg.current), k);
+  };
+  const whole = () => {
+    if (svg.current) behaviour.transform(select(svg.current), zoomIdentity);
+  };
+
+  // One screen pixel, in the picture's pixels, at this zoom.
+  const px = 1 / (fit * at.k);
+  const isChosen = (what: Chosen["what"], id: string) => chosen?.what === what && chosen.id === id;
+  const labels = at.k >= 2;
+
+  return (
+    <div className="relative h-full w-full">
+      <svg
+        ref={svg}
+        role="group"
+        aria-label={`Map: ${name}`}
+        viewBox={`0 0 ${w} ${h}`}
+        className="block h-full w-full cursor-grab touch-none bg-night select-none active:cursor-grabbing"
+        onClick={(e) => {
+          if (e.target === e.currentTarget || (e.target as Element).tagName === "image") onChoose(null);
+        }}
+      >
+        <g transform={at.toString()}>
+          <image href={`${image.url}/1024.webp`} width={w} height={h} preserveAspectRatio="none" />
+          {sharp && <image href={`${image.url}/full.webp`} width={w} height={h} preserveAspectRatio="none" />}
+          {areas.map((a) => {
+            const layer = areaLayer(a);
+            const on = isChosen("area", a.id);
+            const choose = () => onChoose({ what: "area", id: a.id });
+            return (
+              <polygon
+                key={a.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${a.name || "Unnamed"}, ${placeWhat({ what: "area", area: a })}`}
+                aria-pressed={on}
+                points={a.points.map(([x, y]) => `${x * w},${y * h}`).join(" ")}
+                fill={colourVar(layer)}
+                fillOpacity={layer === "districts" ? 0.08 : on ? 0.35 : 0.2}
+                stroke={on ? "var(--color-parchment)" : colourVar(layer)}
+                strokeWidth={on ? 3 : 2}
+                strokeDasharray={layer === "districts" || (a.kind === "claim" && !a.public) ? "6 4" : undefined}
+                vectorEffect="non-scaling-stroke"
+                className="cursor-pointer focus:outline-none focus-visible:stroke-parchment"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  choose();
+                }}
+                onKeyDown={press(choose)}
+              />
+            );
+          })}
+          {areas.map((a) => {
+            if (!a.name || a.points.length < 3) return null;
+            const [x, y] = centre(a.points);
+            return (
+              <text
+                key={`name-${a.id}`}
+                aria-hidden
+                x={x * w}
+                y={y * h}
+                fontSize={12 * px}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="var(--color-parchment)"
+                stroke="var(--color-night)"
+                strokeWidth={3 * px}
+                paintOrder="stroke"
+                className="pointer-events-none"
+              >
+                {a.name}
+              </text>
+            );
+          })}
+          {pins.map((p) => {
+            const on = isChosen("pin", p.id);
+            const choose = () => onChoose({ what: "pin", id: p.id });
+            const x = p.x * w;
+            const y = p.y * h;
+            return (
+              <g
+                key={p.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`${p.name || "Unnamed"}, ${placeWhat({ what: "pin", pin: p })}`}
+                aria-pressed={on}
+                className="cursor-pointer focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  choose();
+                }}
+                onKeyDown={press(choose)}
+              >
+                {/* The tap target, 44 px across, unseen but for the keyboard's focus ring. */}
+                <circle cx={x} cy={y} r={TARGET * px} fill="transparent" stroke="transparent" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                <PinMark layer={p.layer} x={x} y={y} r={MARK * px} chosen={on} />
+                {(labels || on) && p.name && (
+                  <text
+                    x={x + (MARK + 4) * px}
+                    y={y}
+                    fontSize={12 * px}
+                    dominantBaseline="middle"
+                    fill="var(--color-parchment)"
+                    stroke="var(--color-night)"
+                    strokeWidth={3 * px}
+                    paintOrder="stroke"
+                    className="pointer-events-none"
+                    aria-hidden
+                  >
+                    {p.name}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+      <div className="absolute top-2 right-2">
+        <ZoomButtons onIn={() => by(1.5)} onOut={() => by(1 / 1.5)} onFit={whole} />
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,186 @@
+import { addProtocol, AttributionControl, Map as Maplibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type LngLatBoundsLike } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { Protocol } from "pmtiles";
+import { useEffect, useRef, useState } from "react";
+import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import { Notice } from "../../components/ui";
+import { areaFeatures, LAYERS, pinFeatures, type Chosen, type LayerKey } from "./mapLayers";
+import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
+
+/*
+ * A real-world map (#1521): MapLibre GL drawing the tiles Horatio keeps for the map's
+ * part of the world (#1520), in their style from our own server, with the map's areas
+ * and pins on top. This module, MapLibre and pmtiles with it, loads only when a world
+ * map is opened (MapPage imports it lazily), so they add nothing to the app's first load.
+ */
+
+let setUp = false;
+/** Once: MapLibre's worker from our own build, and the pmtiles protocol for the tiles. */
+function setUpMapLibre() {
+  if (setUp) return;
+  setUp = true;
+  setWorkerUrl(workerUrl);
+  addProtocol("pmtiles", new Protocol().tile);
+}
+
+/** A theme colour, as MapLibre needs it written out. */
+function colour(token: string): string {
+  const value = typeof getComputedStyle === "function" ? getComputedStyle(document.documentElement).getPropertyValue(`--color-${token}`).trim() : "";
+  return value || "#999999";
+}
+
+/** A paint value by the feature's layer. */
+function byLayer(values: (layer: LayerKey) => string | number, fallback: string | number): ExpressionSpecification {
+  return ["match", ["get", "layer"], ...LAYERS.flatMap((l) => [l.key, values(l.key)]), fallback] as unknown as ExpressionSpecification;
+}
+
+const DASHED: ExpressionSpecification = ["any", ["==", ["get", "layer"], "districts"], ["get", "secret"]];
+const FONT = ["Noto Sans Regular"];
+
+type View = Pick<MapOut, "view" | "bounds"> & { box: [number, number, number, number] };
+
+export default function WorldMap({
+  name,
+  style,
+  where,
+  areas,
+  pins,
+  chosen,
+  onChoose,
+}: {
+  name: string;
+  /** The tile area's style (`AreaOut.style`). */
+  style: string;
+  where: View;
+  areas: MapAreaOut[];
+  pins: MapPinOut[];
+  chosen: Chosen | null;
+  onChoose: (chosen: Chosen | null) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<Maplibre | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // What the map shows, for its load and its taps, which run outside React's renders.
+  const latest = useRef({ areas, pins, onChoose });
+  latest.current = { areas, pins, onChoose };
+  const whole = (m: Maplibre) => {
+    if (where.view) m.jumpTo({ center: [where.view.lon, where.view.lat], zoom: where.view.zoom });
+    else m.fitBounds((where.bounds ?? where.box) as LngLatBoundsLike, { animate: false });
+  };
+  const whereRef = useRef(whole);
+  whereRef.current = whole;
+
+  useEffect(() => {
+    if (!box.current) return;
+    setUpMapLibre();
+    const m = new Maplibre({
+      container: box.current,
+      style: `${style}?flavor=dark`,
+      ...(where.view ? { center: [where.view.lon, where.view.lat] as [number, number], zoom: where.view.zoom } : { bounds: (where.bounds ?? where.box) as LngLatBoundsLike }),
+      // Its tiles go no further than its part of the world.
+      maxBounds: where.box as LngLatBoundsLike,
+      // Its credits always show, in full (#1520): OpenStreetMap's and Protomaps'.
+      attributionControl: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+    });
+    m.touchZoomRotate.disableRotation();
+    m.addControl(new AttributionControl({ compact: false }), "bottom-right");
+    map.current = m;
+    // A tile or a font that fails now and then is nothing; the style failing is the whole map.
+    let styled = false;
+    m.once("styledata", () => {
+      styled = true;
+    });
+    m.on("error", (e) => {
+      if (!styled) setFailed(true);
+      console.warn("World map:", e.error);
+    });
+    m.on("load", () => {
+      const { areas: a, pins: p } = latest.current;
+      m.addSource("areas", { type: "geojson", data: areaFeatures(a) });
+      m.addSource("pins", { type: "geojson", data: pinFeatures(p) });
+      const tint = byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist"));
+      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": byLayer((l) => (l === "districts" ? 0.08 : 0.2), 0.2) } });
+      m.addLayer({ id: "areas-line", type: "line", source: "areas", filter: ["!", DASHED], paint: { "line-color": tint, "line-width": 2 } });
+      m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-width": 2, "line-dasharray": [3, 2] } });
+      m.addLayer({ id: "areas-chosen", type: "line", source: "areas", filter: ["==", ["get", "id"], ""], paint: { "line-color": colour("parchment"), "line-width": 3 } });
+      m.addLayer({
+        id: "areas-names",
+        type: "symbol",
+        source: "areas",
+        layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "symbol-placement": "point" },
+        paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
+      });
+      // The tap target, 44 px across, unseen.
+      m.addLayer({ id: "pins-hit", type: "circle", source: "pins", paint: { "circle-radius": 22, "circle-opacity": 0 } });
+      m.addLayer({
+        id: "pins",
+        type: "circle",
+        source: "pins",
+        paint: {
+          "circle-radius": byLayer((l) => (l === "labels" ? 6 : l === "elysiums" ? 9 : 8), 8),
+          "circle-color": byLayer((l) => (l === "labels" ? colour("night") : colour(LAYER_COLOUR[l])), colour("mist")),
+          "circle-stroke-color": byLayer((l) => (l === "labels" ? colour("mist") : colour("night")), colour("night")),
+          "circle-stroke-width": byLayer((l) => (l === "labels" ? 2.5 : 1.5), 1.5),
+        },
+      });
+      m.addLayer({ id: "pins-chosen", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": 11, "circle-opacity": 0, "circle-stroke-color": colour("parchment"), "circle-stroke-width": 3 } });
+      m.addLayer({
+        id: "pins-names",
+        type: "symbol",
+        source: "pins",
+        layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-anchor": "left", "text-offset": [1, 0], "text-optional": true },
+        paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
+      });
+      setLoaded(true);
+    });
+    m.on("click", (e) => {
+      const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
+      const pin = hit.find((f) => f.properties?.what === "pin");
+      const found = pin ?? hit.find((f) => f.properties?.what === "area");
+      latest.current.onChoose(found ? { what: found.properties.what as Chosen["what"], id: String(found.properties.id) } : null);
+    });
+    return () => {
+      m.remove();
+      map.current = null;
+      setLoaded(false);
+    };
+    // The map is made once for each style and place; what is on it changes below.
+  }, [style, where.box.join(","), where.bounds?.join(","), where.view?.lat, where.view?.lon, where.view?.zoom]);
+
+  // The layers switched on, as they change.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !loaded) return;
+    (m.getSource("areas") as GeoJSONSource | undefined)?.setData(areaFeatures(areas));
+    (m.getSource("pins") as GeoJSONSource | undefined)?.setData(pinFeatures(pins));
+  }, [areas, pins, loaded]);
+
+  // The chosen place, outlined.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !loaded) return;
+    m.setFilter("areas-chosen", ["==", ["get", "id"], chosen?.what === "area" ? chosen.id : ""]);
+    m.setFilter("pins-chosen", ["==", ["get", "id"], chosen?.what === "pin" ? chosen.id : ""]);
+  }, [chosen, loaded]);
+
+  if (failed) return <Notice>This map couldn't be drawn just now. Its places are in the List.</Notice>;
+  return (
+    <div className="relative h-full w-full">
+      <div ref={box} role="region" aria-label={`Map: ${name}`} className="h-full w-full bg-night" />
+      <div className="absolute top-2 right-2">
+        <ZoomButtons
+          onIn={() => map.current?.zoomIn()}
+          onOut={() => map.current?.zoomOut()}
+          onFit={() => {
+            if (map.current) whereRef.current(map.current);
+          }}
+        />
+      </div>
+    </div>
+  );
+}

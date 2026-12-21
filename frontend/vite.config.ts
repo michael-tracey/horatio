@@ -55,7 +55,19 @@ export default defineConfig({
         // d3 is only for staff's charts, which need a connection anyway (#706), and so
         // are the boon statistics page that draws with it (#702) and the web of
         // obligation (#709), with the boon statistics' shaping that only they use.
-        globIgnores: ["preview.jpg", "logo.png", "assets/d3-*.js", "assets/BoonStatisticsPage-*.js", "assets/ObligationWeb-*.js", "assets/boonStatistics-*.js"],
+        // Nor is MapLibre, which only a real-world map loads (#1521).
+        globIgnores: [
+          "preview.jpg",
+          "logo.png",
+          "assets/d3-*.js",
+          "assets/BoonStatisticsPage-*.js",
+          "assets/ObligationWeb-*.js",
+          "assets/boonStatistics-*.js",
+          "assets/maplibre-*.js",
+          "assets/maplibre-*.css",
+          "assets/WorldMap-*.js",
+          "assets/WorldMap-*.css",
+        ],
         navigateFallback: "index.html",
         // The API, and what the API answers beside the app's pages (#1162): the blog's
         // feeds, the sitemap and robots.txt, which are never the app.
@@ -81,7 +93,13 @@ export default defineConfig({
       output: {
         // The chart kit's d3 (#706) in one chunk of its own, loaded only by the
         // pages that draw charts, and named so the service worker can leave it out.
-        codeSplitting: { groups: [{ name: "d3", test: /[\\/]node_modules[\\/](d3-[a-z-]+|internmap)[\\/]/ }] },
+        // MapLibre GL and pmtiles (#1521) likewise, loaded only by a real-world map.
+        codeSplitting: {
+          groups: [
+            { name: "d3", test: /[\\/]node_modules[\\/](d3-[a-z-]+|internmap)[\\/]/ },
+            { name: "maplibre", test: /[\\/]node_modules[\\/](maplibre-gl|pmtiles|fflate)[\\/]/ },
+          ],
+        },
       },
     },
   },

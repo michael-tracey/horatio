@@ -64,6 +64,8 @@ const ChronicleTab = lazy(() => import("./ChronicleTab").then((m) => ({ default:
 const CyclePage = lazy(() => import("./CyclePage").then((m) => ({ default: m.CyclePage })));
 // The web of obligation (#709) draws with the chart kit too.
 const ObligationWeb = lazy(() => import("./ObligationWeb").then((m) => ({ default: m.ObligationWeb })));
+// The domain's maps (#1521), apart: a world map brings MapLibre with it.
+const MapPage = lazy(() => import("../maps/MapPage").then((m) => ({ default: m.MapPage })));
 
 export function TroupePage() {
   const { troupeId = "" } = useParams();
@@ -305,6 +307,7 @@ export function TroupePage() {
             }
           />
         )}
+        <Route path="map" element={<Suspense fallback={<Loading />}><MapPage troupeId={t.id} running={can.running} /></Suspense>} />
         {can.staff && t.quests_enabled && (
           <Route
             path="quests/*"
