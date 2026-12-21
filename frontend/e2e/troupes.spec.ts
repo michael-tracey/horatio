@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, settingsPart, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
+import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, setupSection, setupPage, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
 
@@ -306,7 +306,7 @@ test("a troupe's or character's tab that isn't there, or isn't open to them, say
   await expect(p).toHaveURL(new RegExp(`/characters/${characterId}/create$`));
 });
 
-test("Settings open on a Features list: each optional feature on or off, and switching one on brings its tab, its settings behind its Settings button (#783, #784, #909)", async ({ browser }) => {
+test("Setup opens on At a glance, and a feature's switch is in its card's header: switched on, its card unfolds and its tab comes (#1515)", async ({ browser }) => {
   const custodian = await person(browser, "switch-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "switch-lead");
@@ -325,78 +325,73 @@ test("Settings open on a Features list: each optional feature on or off, and swi
   await expect(court.getByRole("link", { name: "Boons", exact: true })).toHaveCount(0);
   await shutSections(l);
 
-  // Settings list every feature, on or off, before the groups of settings.
-  await l.goto(`/troupes/${troupeId}/settings`);
-  const list = l.getByRole("list", { name: "Features" });
-  const boons = list.getByRole("listitem", { name: "Boons" });
-  await expect(boons.getByText("Off", { exact: true })).toBeVisible();
-  await expect(boons.getByRole("link", { name: "Open Boons" })).toHaveCount(0);
-  await expect(list.getByRole("listitem", { name: "Feeding" }).getByRole("switch", { name: "Feeding" })).toHaveAttribute("aria-checked", "true");
-  // Who's Who is always on: its switch is held on, so its row lines up with the rest (#908).
-  await expect(list.getByRole("listitem", { name: "Who's Who" }).getByRole("switch", { name: "Who's Who" })).toBeDisabled();
-  await expect(list.getByRole("listitem", { name: "Who's Who" }).getByRole("switch", { name: "Who's Who" })).toHaveAttribute("aria-checked", "true");
+  // At a glance: getting ready, what the troupe uses, and every section's settings with their values.
+  const glance = await setupSection(l, troupeId);
+  await expect(glance.getByRole("list", { name: "Getting your troupe ready" })).toBeVisible();
+  const uses = glance.getByRole("list", { name: "What the troupe uses" });
+  await expect(uses.getByRole("link", { name: "Feeding · On" })).toBeVisible();
+  const courtRows = glance.getByRole("list", { name: "Court", exact: true });
+  await expect(courtRows.getByRole("link", { name: /^Boons Off$/ })).toBeVisible();
+  await expect(courtRows.getByText("Changed")).toHaveCount(0);
 
-  // The lead switches Boons on from the list, the one place it is switched (#784): no card below has a switch of its own.
-  await boons.getByRole("switch", { name: "Boons" }).click();
-  await expect(boons.getByRole("switch", { name: "Boons" })).toHaveAttribute("aria-checked", "true");
-  await expect(l.getByRole("checkbox", { name: /^Keep a boon ledger/ })).toHaveCount(0);
-  await expect(l.getByRole("heading", { name: "Boons", exact: true })).toHaveCount(0);
-  // Its Settings link lands on its tab, under Court, with its Settings dialog open (#909).
-  await boons.getByRole("link", { name: "Settings for Boons" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/boons#settings$`));
-  let settings = await tabSettings(l, "Boons");
-  await expect(settings.getByRole("radio", { name: /^Also what they're owed/ })).toBeVisible();
-  // Closed, the ledger is there, and the address no longer opens them.
-  await closeTabSettings(settings);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/boons$`));
+  // Its chip opens the card in Setup › Court: off, the card says so, its settings folded away.
+  await uses.getByRole("link", { name: "Boons · Off" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/court#setting-boon-ledger$`));
+  const boons = l.locator("main").getByRole("region", { name: "Boons", exact: true });
+  await expect(boons).toBeInViewport();
+  await expect(boons.getByText("Off. Switch it on to set it up.")).toBeVisible();
+  await expect(boons.getByRole("radio")).toHaveCount(0);
+
+  // The lead switches Boons on in the card's header, the one place it is switched.
+  await boons.getByRole("switch", { name: "Boons", exact: true }).click();
+  await expect(l.getByText("Boons: switched on.")).toBeVisible();
+  await expect(boons.getByRole("switch", { name: "Boons", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(boons.getByRole("radio", { name: /^Also what they're owed/ })).toBeVisible();
+  // It differs from a new troupe now: marked, with what a new troupe has.
+  await expect(boons.getByText("Changed", { exact: true })).toBeVisible();
+  await expect(boons.getByText("Default: off")).toBeVisible();
+
+  // Its tab is under Court, with the way back to its settings.
+  await l.goto(`/troupes/${troupeId}/boons`);
   court = await groupTabs(l, "Court");
   await expect(court.getByRole("link", { name: "Boons", exact: true })).toBeVisible();
   await shutSections(l);
   await expect(l.getByRole("button", { name: "Register boons" })).toBeVisible();
-  // Opened from the list, the tab has them behind its Settings button, nothing folded above the ledger.
-  await l.goto(`/troupes/${troupeId}/settings`);
-  await boons.getByRole("link", { name: "Open Boons" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/boons$`));
-  await expect(l.getByRole("radio", { name: /^Also what they're owed/ })).toHaveCount(0);
-  await expect(l.locator("summary", { hasText: "Settings" })).toHaveCount(0);
-  settings = await tabSettings(l, "Boons");
+  const settings = await tabSettings(l, "Court");
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/court#setting-boon-ledger$`));
   await expect(settings.getByRole("radio", { name: /^Also what they're owed/ })).toBeVisible();
   await closeTabSettings(settings);
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/boons$`));
 
-  // Each group of settings is a part of its own (#908): an old anchor from the one long page lands on its card, wherever it is now.
-  await l.goto(`/troupes/${troupeId}/settings#feature-feeding`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/blood#feature-feeding$`));
-  await expectPartOpen(l, "Blood, diablerie and feeding", "Settings");
-  await expect(l.locator("#feature-feeding").getByRole("heading", { name: "Feeding", exact: true })).toBeInViewport();
-  await l.goto(`/troupes/${troupeId}/settings#feature-boons`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/boons#settings$`));
-  await closeTabSettings(await tabSettings(l, "Boons"));
-  // A part that isn't one goes back to the Features list.
-  await l.goto(`/troupes/${troupeId}/settings/nonsense`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings$`));
-  await expectPartOpen(l, "Features", "Settings");
+  // At a glance marks it changed.
+  await setupSection(l, troupeId);
+  await expect(courtRows.getByRole("link", { name: /^Boons On Changed$/ })).toBeVisible();
 
-  // Quests: switched on, a Quests tab under Between games; switched off again, it goes.
-  await l.goto(`/troupes/${troupeId}/settings`);
-  const quests = list.getByRole("listitem", { name: "Quests" });
-  await quests.getByRole("switch", { name: "Quests" }).click();
-  await expect(quests.getByText("On, 1 request a character each cycle")).toBeVisible();
-  await quests.getByRole("link", { name: "Open Quests" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests`));
+  // Quests: switched on in Setup › Between games, a Quests tab under Between games; switched off again, it goes.
+  const between = await setupSection(l, troupeId, "between-games");
+  const quests = between.getByRole("region", { name: "Quests", exact: true });
+  await quests.getByRole("switch", { name: "Quests", exact: true }).click();
+  await expect(quests.getByLabel("Requests per character per cycle")).toBeVisible();
+  await l.goto(`/troupes/${troupeId}/quests`);
   let downtimes = await groupTabs(l, "Between games");
   await expect(downtimes.getByRole("link", { name: "Quests", exact: true })).toBeVisible();
   await shutSections(l);
-  await l.goto(`/troupes/${troupeId}/settings`);
-  await quests.getByRole("switch", { name: "Quests" }).click();
-  await expect(quests.getByRole("switch", { name: "Quests" })).toHaveAttribute("aria-checked", "false");
-  await expect(quests.getByRole("link", { name: "Open Quests" })).toHaveCount(0);
+  await setupSection(l, troupeId, "between-games");
+  await quests.getByRole("switch", { name: "Quests", exact: true }).click();
+  await expect(quests.getByRole("switch", { name: "Quests", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(quests.getByLabel("Requests per character per cycle")).toHaveCount(0);
   await l.goto(`/troupes/${troupeId}/downtimes`);
   downtimes = await groupTabs(l, "Between games");
   await expect(downtimes.getByRole("link", { name: "Downtimes", exact: true })).toBeVisible();
   await expect(downtimes.getByRole("link", { name: "Quests", exact: true })).toHaveCount(0);
+  await shutSections(l);
+
+  // A section that isn't one goes back to Setup.
+  await l.goto(`/troupes/${troupeId}/setup/nonsense`);
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup(/at-a-glance)?$`));
 });
 
-test("a tab's own settings are behind one Settings button, not folded above its content, and an assistant storyteller reads them there (#909)", async ({ browser }) => {
+test("a working tab's settings are a Settings › link into Setup, and an assistant storyteller reads them there (#1515)", async ({ browser }) => {
   const custodian = await person(browser, "cogs-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "cogs-lead");
@@ -414,33 +409,81 @@ test("a tab's own settings are behind one Settings button, not folded above its 
     expect(done.status(), await done.text()).toBeLessThan(300);
   }
 
-  // Approvals opens on what waits: no folded box above it, and the button at the right.
+  // Approvals opens on what waits: its Settings › link at the right, no settings above it.
   const a = assistant.page;
   await a.goto(`/troupes/${troupeId}/approvals`);
-  const button = a.locator("main").getByRole("button", { name: "Settings", exact: true });
-  await expect(button).toBeVisible();
-  await expect(a.locator("summary", { hasText: "Settings" })).toHaveCount(0);
-  await expect(a.getByRole("region", { name: "Teachers" })).toHaveCount(0);
+  const link = a.locator("main").getByRole("link", { name: "Settings ›", exact: true });
+  await expect(link).toBeVisible();
+  await expect(a.getByRole("region", { name: "Backstories" })).toHaveCount(0);
   const main = (await a.locator("main").boundingBox())!;
-  const at = (await button.boundingBox())!;
+  const at = (await link.boundingBox())!;
   expect(main.x + main.width - (at.x + at.width)).toBeLessThan(40);
+  expect(at.height).toBeGreaterThanOrEqual(44);
 
-  // The assistant reads them, read-only, in a dialog named after the tab: the whole screen on a phone.
-  const settings = await tabSettings(a, "Approvals");
-  const teachers = settings.getByRole("region", { name: "Teachers" });
+  // It opens Setup › Joining & creation at the backstories, which the assistant reads, read-only.
+  const joining = await tabSettings(a, "Joining & creation");
+  await expect(a).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining#setting-backstory-rules$`));
+  await expect(joining.getByRole("region", { name: "Backstories", exact: true })).toBeVisible();
+  const splats = joining.getByRole("region", { name: "Splats", exact: true });
+  await expect(splats).toContainText("The troupe's storytellers change this.");
+  await expect(splats.getByRole("checkbox")).toHaveCount(0);
+
+  // Teachers are under Advancement now, read-only for them too.
+  const teachers = (await setupSection(a, troupeId, "advancement")).getByRole("region", { name: "Teachers", exact: true });
   await expect(teachers).toContainText("The troupe's storytellers change this.");
   await expect(teachers.getByRole("button", { name: "Add a rule" })).toHaveCount(0);
-  if (isPhone(a)) expect((await settings.boundingBox())!.width).toBe(a.viewportSize()!.width);
-  await closeTabSettings(settings);
-  await expect(button).toBeFocused();
 
-  // The Features list links them to a feature's settings too, which open on its tab, read-only.
-  await a.goto(`/troupes/${troupeId}/settings`);
-  await a.getByRole("list", { name: "Features" }).getByRole("link", { name: "Settings for Boons" }).click();
-  await expect(a).toHaveURL(new RegExp(`/troupes/${troupeId}/boons#settings$`));
-  const boons = await tabSettings(a, "Boons");
-  await expect(boons.getByRole("region", { name: "Boons" })).toContainText("The troupe's storytellers change this.");
+  // A feature's card shows them whether it is on, with no switch to change it.
+  const boons = (await setupSection(a, troupeId, "court")).getByRole("region", { name: "Boons", exact: true });
+  await expect(boons.getByText("On", { exact: true })).toBeVisible();
+  await expect(boons.getByRole("switch", { name: "Boons", exact: true })).toHaveCount(0);
   await expect(boons.getByRole("radio")).toHaveCount(0);
+});
+
+test("on a phone Setup opens on its sections, each with how many of its settings differ, and a section opens on a screen of its own with the way back (#1515)", async ({ browser }) => {
+  const custodian = await person(browser, "setlist-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "setlist-lead", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await custodian.page.reload();
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `House of Lists ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const l = lead.page;
+  const xp = await l.request.patch(`/api/troupes/${troupeId}`, { headers, data: { session_xp: 5 } });
+  expect(xp.status(), await xp.text()).toBe(200);
+
+  // The list, At a glance first: Advancement has one setting that differs.
+  await l.goto(`/troupes/${troupeId}/setup`);
+  const list = l.getByRole("navigation", { name: "Setup sections" });
+  const sections = list.getByRole("link");
+  await expect(sections.first()).toHaveText(/^At a glance/);
+  await expect(sections).toHaveCount(10);
+  await expect(list.getByRole("link", { name: /^Advancement/ })).toContainText("1 changed");
+  await expect(list.getByRole("link", { name: /^Court/ })).not.toContainText("changed");
+  expect((await list.getByRole("link", { name: /^Court/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+  // A section opens on its own: its cards in one column, and the way back to the list.
+  await list.getByRole("link", { name: /^Advancement/ }).tap();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/advancement$`));
+  const advancement = l.locator("main").getByRole("group", { name: "Advancement", exact: true });
+  const awarded = advancement.getByRole("region", { name: "XP awarded", exact: true });
+  await expect(awarded.getByText("Changed", { exact: true })).toBeVisible();
+  await expect(awarded.getByText("Default: 8 a game, 2 a downtime")).toBeVisible();
+  const range = advancement.getByRole("region", { name: "XP floor and ceiling", exact: true });
+  expect((await awarded.boundingBox())!.x).toBe((await range.boundingBox())!.x);
+  const back = l.locator("main").getByRole("link", { name: "Setup", exact: true });
+  expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await back.tap();
+  await expect(list).toBeVisible();
+
+  // A setting with a page of its own opens it from its card, with the way back to its section.
+  await list.getByRole("link", { name: /^Rules played differently/ }).tap();
+  await l.locator("main").getByRole("link", { name: "Open Checks" }).tap();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules/checks$`));
+  await expect(l.getByRole("searchbox", { name: "Search checks" })).toBeVisible();
+  await l.locator("main").getByRole("link", { name: "Rules played differently", exact: true }).tap();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules$`));
 });
 
 test("the lead builds a check of the troupe's own from blocks, and it refuses a purchase (#432)", async ({ browser }) => {

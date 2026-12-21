@@ -21,13 +21,28 @@ export async function undoInHeader(page: Page, tap: string | RegExp) {
   return undo;
 }
 
+/** Which section of Setup each optional feature's card is in (#1515), by the card's title. */
+const FEATURE_SECTIONS: Record<string, SetupSection> = {
+  Boons: "court",
+  "Blood bonds": "court",
+  "Court over time, for players": "court",
+  "Player Nominations": "community",
+  Remembrances: "community",
+  "Chronicle, for players": "community",
+  Quests: "between-games",
+  Feeding: "between-games",
+  "Characters produce items": "between-games",
+  "Items that expire": "between-games",
+  "Golconda and Enlightened": "rules",
+};
+
 /**
- * Switches one of a troupe's optional features on or off, by its row in the Features list
- * of Settings (#783), the one place each is switched (#784). Waits for the toast.
+ * Switches one of a troupe's optional features on or off, by the switch in its card's header
+ * in Setup (#1515), the one place each is switched. Waits for the toast.
  */
 export async function switchFeature(page: Page, troupeId: string, name: string, on: boolean) {
-  await settingsPart(page, troupeId);
-  const toggle = page.getByRole("list", { name: "Features" }).getByRole("switch", { name, exact: true });
+  await setupSection(page, troupeId, FEATURE_SECTIONS[name]!);
+  const toggle = page.locator("main").getByRole("switch", { name, exact: true });
   await expect(toggle).toHaveAttribute("aria-checked", String(!on));
   await toggle.click();
   await expect(page.getByText(`${name}: switched ${on ? "on" : "off"}.`)).toBeVisible();
@@ -35,21 +50,20 @@ export async function switchFeature(page: Page, troupeId: string, name: string, 
 }
 
 /**
- * A troupe tab's own settings (#909): the dialog its Settings button opens, named
- * "<tab> settings" ("Boons settings", "Approvals settings"). An address ending `#settings`
- * or `#settings-<part>` opens it already, so the button is pressed only without one.
+ * A working tab's settings (#1515): its "Settings ›" link opens the card that holds them in
+ * Setup. Gives the section of Setup it opened, `section` naming it ("Court", "Game nights").
  */
-export async function tabSettings(page: Page, tab: string): Promise<Locator> {
-  const dialog = page.getByRole("dialog", { name: `${tab} settings` });
-  if (!/#settings(-[a-z-]+)?$/.test(page.url())) await page.locator("main").getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(dialog).toBeVisible();
-  return dialog;
+export async function tabSettings(page: Page, section: string): Promise<Locator> {
+  await page.locator("main").getByRole("link", { name: "Settings ›", exact: true }).click();
+  const opened = page.locator("main").getByRole("group", { name: section, exact: true });
+  await expect(opened).toBeVisible();
+  return opened;
 }
 
-/** Closes a tab's settings dialog (`tabSettings`), back to the tab: its ×, or Close across its foot on a phone. */
-export async function closeTabSettings(dialog: Locator) {
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
+/** Back from a tab's settings in Setup (`tabSettings`) to the tab. */
+export async function closeTabSettings(opened: Locator) {
+  await opened.page().goBack();
+  await expect(opened).toBeHidden();
 }
 
 /**
@@ -220,7 +234,7 @@ const TROUPE_GROUPS: Record<string, string[]> = {
   Nominations: ["Troupe"],
   Remembrances: ["Troupe"],
   Chronicle: ["Troupe"],
-  "House rules": ["Setting up", "Troupe"],
+  "House rules": ["Troupe"],
   Staff: ["Troupe"],
   Approvals: ["Characters"],
   Roster: ["Characters"],
@@ -244,10 +258,7 @@ const TROUPE_GROUPS: Record<string, string[]> = {
   "Influence log": ["Between games"],
   Locations: ["Between games"],
   Quests: ["Between games"],
-  Settings: ["Setting up"],
-  Specialisations: ["Setting up"],
-  Connectors: ["Setting up"],
-  "Export and import": ["Setting up"],
+  Setup: ["Setup"],
 };
 
 /**
@@ -359,26 +370,42 @@ export async function partNames(page: Page, nav: string): Promise<string[]> {
   return names;
 }
 
-/** The parts of Settings (#908), by their address under `settings/`; the Features list has none. */
-const SETTINGS_PARTS = {
-  features: "Features",
-  "getting-ready": "Getting ready",
-  setting: "The setting",
-  joining: "Who may join",
-  xp: "XP",
-  status: "Status and titles",
-  blood: "Blood, diablerie and feeding",
-  names: "Names",
-  "time-zone": "Time zone",
+/** Setup's sections (#1515), by their address under `setup/`, with At a glance first. */
+export const SETUP_SECTIONS = {
+  "at-a-glance": "At a glance",
+  troupe: "Troupe",
+  world: "The world",
+  joining: "Joining & creation",
+  advancement: "Advancement",
+  rules: "Rules played differently",
+  "game-nights": "Game nights",
+  "between-games": "Between games",
+  court: "Court",
+  community: "Community",
 } as const;
 
+export type SetupSection = keyof typeof SETUP_SECTIONS;
+
 /**
- * Goes to a part of a troupe's Settings (#908) at its own address, `settings/xp` say,
- * or to the Features list it opens on, and waits until it is the open part.
+ * Goes to a section of a troupe's Setup (#1515) at its own address, `setup/court` say, or
+ * At a glance, and waits for it. Gives the section, to find its cards in.
  */
-export async function settingsPart(page: Page, troupeId: string, part: keyof typeof SETTINGS_PARTS = "features") {
-  await page.goto(`/troupes/${troupeId}/settings${part === "features" ? "" : `/${part}`}`);
-  await expectPartOpen(page, SETTINGS_PARTS[part], "Settings");
+export async function setupSection(page: Page, troupeId: string, section: SetupSection = "at-a-glance"): Promise<Locator> {
+  await page.goto(`/troupes/${troupeId}/setup/${section}`);
+  const opened = page.locator("main").getByRole("group", { name: SETUP_SECTIONS[section], exact: true });
+  await expect(opened).toBeVisible();
+  return opened;
+}
+
+/**
+ * Goes to a setting of Setup with a page of its own (#1515), `setup/rules/checks` say, and
+ * waits for it: `title` names it ("Checks", "Costs", "Setting document").
+ */
+export async function setupPage(page: Page, troupeId: string, path: string, title: string): Promise<Locator> {
+  await page.goto(`/troupes/${troupeId}/setup/${path}`);
+  const opened = page.locator("main").getByRole("group", { name: title, exact: true });
+  await expect(opened).toBeVisible();
+  return opened;
 }
 
 export async function person(browser: Browser, name: string, options: BrowserContextOptions = {}): Promise<{ page: Page; email: string; handle: string }> {
