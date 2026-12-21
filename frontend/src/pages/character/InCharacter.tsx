@@ -39,7 +39,7 @@ function CantPost({ found, name }: { found: InCharacter; name: string }) {
       {found.needs_channel && (
         <>
           The In-Character channel is set in{" "}
-          <Link to={`/troupes/${found.troupe_id}/connectors`} className="underline">
+          <Link to={`/troupes/${found.troupe_id}/setup/troupe/connectors`} className="underline">
             Connectors › Discord
           </Link>
           {found.can_choose_channel ? "" : ", by a storyteller"}. Once it is, {name} can post there.

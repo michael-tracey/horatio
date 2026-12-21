@@ -482,7 +482,8 @@ def test_connecting_a_server_and_choosing_channels(
     back = connect_server(scene)
 
     assert back.status_code == 303
-    assert back.headers["location"] == f"/troupes/{troupe.id}/connectors?discord=connected"
+    connectors = f"/troupes/{troupe.id}/setup/troupe/connectors"
+    assert back.headers["location"] == f"{connectors}?discord=connected"
     setup = troupe.assistant.client.get(f"/troupes/{troupe.id}/discord").json()
     assert (setup["guild_id"], setup["guild_name"]) == (GUILD, "Court of Ash")
     assert [(c["name"], c["category"], c["private"]) for c in setup["channels"]] == [
@@ -578,7 +579,8 @@ def test_adding_the_bot_again_to_the_same_server_updates_its_permissions(
 
     # An update: the same server, with everything chosen there kept.
     assert back.status_code == 303
-    assert back.headers["location"] == f"/troupes/{troupe.id}/connectors?discord=updated"
+    connectors = f"/troupes/{troupe.id}/setup/troupe/connectors"
+    assert back.headers["location"] == f"{connectors}?discord=updated"
     listed = next(
         c
         for c in troupe.storyteller.client.get(f"/troupes/{troupe.id}/connectors").json()

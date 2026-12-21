@@ -67,7 +67,7 @@ test("players write Player Nominations in their downtime, staff review, star and
   expect(parts).toContain("Responses");
   expect(parts).not.toContain("Nominations");
 
-  // The lead switches them on in the Features list, under Setting up › Settings.
+  // The lead switches them on in their card in Setup › Community.
   await switchFeature(l, troupe.id, "Player Nominations", true);
 
   // The writer adds two to their downtime: one about Bel, one about no one.
@@ -138,7 +138,7 @@ test("a character retires with remembrances, the next downtime asks for a memory
   // The lead switches Remembrances on; Player Nominations stay off.
   const l = lead.page;
   await switchFeature(l, troupe.id, "Remembrances", true);
-  await expect(l.getByRole("list", { name: "Features" }).getByRole("switch", { name: "Player Nominations", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(l.locator("main").getByRole("switch", { name: "Player Nominations", exact: true })).toHaveAttribute("aria-checked", "false");
 
   // Vera's player retires her, Final Death, and asks for remembrances.
   const g = gone.page;

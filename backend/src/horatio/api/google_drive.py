@@ -150,7 +150,9 @@ def google_callback(
     def back(outcome: str) -> RedirectResponse:
         db.commit()
         query = urlencode({"google": outcome})
-        return RedirectResponse(f"/troupes/{troupe.id}/connectors?{query}", status_code=303)
+        return RedirectResponse(
+            f"/troupes/{troupe.id}/setup/troupe/connectors?{query}", status_code=303
+        )
 
     if error or not code:
         return back("cancelled")

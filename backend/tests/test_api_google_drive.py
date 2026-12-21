@@ -160,7 +160,8 @@ def connect(person: Person, troupe_id: str, code: str = "good") -> httpx2.Respon
 def connected(scene: Scene) -> None:
     back = connect(scene.troupe.storyteller, scene.troupe.id)
     assert back.status_code == 303, back.text
-    assert back.headers["location"] == f"/troupes/{scene.troupe.id}/connectors?google=connected"
+    connectors = f"/troupes/{scene.troupe.id}/setup/troupe/connectors"
+    assert back.headers["location"] == f"{connectors}?google=connected"
 
 
 def export(person: Person, scene: Scene, **body: Any) -> httpx2.Response:

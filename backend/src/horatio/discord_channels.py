@@ -1022,7 +1022,7 @@ def flag(
             staff_for(db, troupe, TroupeAction.MANAGE_CONNECTORS),
             "discord.channel_problem",
             f"{about}: {note}",
-            f"/troupes/{troupe.id}/connectors",
+            f"/troupes/{troupe.id}/setup/troupe/connectors",
             troupe_id=troupe.id,
             character_id=character.id if character else None,
         )

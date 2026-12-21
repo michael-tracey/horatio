@@ -36,7 +36,7 @@ It guards only what could give you a boost as a player. Custodian access is need
 
 Everything else works without it, as soon as you're signed in:
 
-- reading any troupe's **Settings** and **House rules** tabs, as its storytellers see them (its players read the most of them in its ruleset anyway). Saving a change there asks you to switch it on;
+- reading any troupe's **Setup**, as its storytellers see it (its players read the most of them in its ruleset anyway). Saving a change there asks you to switch it on;
 - troupe admin: making a troupe, the requests for new troupes, the archived troupes' list, and settling or reopening one;
 - the Tools tab's Dark Pack resources, VTES symbols and crypt templates;
 - the Site tab: Horatio's emails, mail and Discord, the loading animation, Getting your troupe ready and the server's details; and the clan logos;
@@ -120,7 +120,7 @@ Anyone signed in can ask for a troupe of their own, from **Ask for a new troupe*
 
 ### Making a troupe yourself
 
-You can also make a troupe without a request. On **Custodian › Troupe management**, under **New troupe**, give its **Name**, a **Description** and its **Lead storyteller**, who needs an account already, then choose **Create troupe**. It starts in your time zone (or your device's), which its storytellers can change under **Settings › Time zone**; a troupe made from a request starts in the time zone of whoever asked. The **Troupes** page points you there too.
+You can also make a troupe without a request. On **Custodian › Troupe management**, under **New troupe**, give its **Name**, a **Description** and its **Lead storyteller**, who needs an account already, then choose **Create troupe**. It starts in your time zone (or your device's), which its storytellers can change under **Setup › Troupe**; a troupe made from a request starts in the time zone of whoever asked. The **Troupes** page points you there too.
 
 ### Appointing a lead storyteller
 
@@ -134,9 +134,9 @@ The new lead takes over at once. If they were already on the troupe's staff, the
 
 ### Renaming a troupe
 
-A troupe's lead storyteller renames it under **Setting up › Settings › Names**. With custodian access on, you can rename any troupe, archived ones included:
+A troupe's lead storyteller renames it under **Setup › Troupe**. With custodian access on, you can rename any troupe, archived ones included:
 
-1. On **Custodian › Troupe management**, choose **Rename…** on the troupe's row under **Troupes**, or on its card under **Archived troupes**. (Or open the troupe, then **Setting up › Settings › Names**, and choose **Rename…** on the **Name** card.)
+1. On **Custodian › Troupe management**, choose **Rename…** on the troupe's row under **Troupes**, or on its card under **Archived troupes**. (Or open the troupe, then **Setup › Troupe**, and choose **Rename…** on the **Name** card.)
 2. Type the **New name**. The dialog says what follows the name, warns if another troupe has it already, and, where the troupe goes by an abbreviation made from its name, offers to **Keep** it.
 3. Choose **Rename**.
 
@@ -422,7 +422,7 @@ The very first screen shows before the app has asked the server anything, so it 
 
 ### Getting your troupe ready
 
-A new troupe's lead storyteller and storytellers see **Getting your troupe ready** on its Overview and in Settings › Getting ready: the steps a new troupe takes, each ticked from what the troupe holds (see [Getting ready](running-a-troupe.md#getting-ready)). The last step, **Invite players**, leaves the list once the troupe is a number of days old, counted from the day it was made, whether it was ticked or not. By then a troupe has players or knows how to find them, and a visit left behind by a declined request no longer keeps the step ticked.
+A new troupe's lead storyteller and storytellers see **Getting your troupe ready** on its Overview and in Setup › At a glance: the steps a new troupe takes, each ticked from what the troupe holds (see [Getting ready](running-a-troupe.md#getting-ready)). The last step, **Invite players**, leaves the list once the troupe is a number of days old, counted from the day it was made, whether it was ticked or not. By then a troupe has players or knows how to find them, and a visit left behind by a declined request no longer keeps the step ticked.
 
 The **Getting your troupe ready** card says the number of days now, and sets it under **Change the number of days**, from 1 to 365; it's 30 until you change it. It applies to every troupe at once, old and new. Once the step has left, the list's count leaves it out too: "5 of 7 done", not "5 of 8". Changing the number goes in the audit log.
 
@@ -454,7 +454,7 @@ Leave a box as it was to keep Horatio's own: its name, night and gold. **Put bac
 The **Discord** card says whether the Horatio bot can work, and if not, which of the three settings are missing (see [Discord: the Horatio app and its bot](#discord-the-horatio-app-and-its-bot)), and how many troupes have connected a server. What it uses, the links for Discord's developer portal and the troupes connected are under **Details, and the troupes connected**.
 
 - **What it uses:** the client ID. The client secret and bot token only show as **Set** or **Not set**, never their values.
-- **For Discord's developer portal:** the **OAuth2 redirect** to register, made from `HORATIO_PUBLIC_URL`, and an **Invite link for the bot**, each with **Copy**. The invite adds the bot to a server by hand, asking for [every permission the bot uses](#discord-the-horatio-app-and-its-bot) (opened again for a server the bot is in already, it updates the bot's permissions there); troupes connect their own servers from **Setting up › Connectors**, which tells Horatio which server is theirs.
+- **For Discord's developer portal:** the **OAuth2 redirect** to register, made from `HORATIO_PUBLIC_URL`, and an **Invite link for the bot**, each with **Copy**. The invite adds the bot to a server by hand, asking for [every permission the bot uses](#discord-the-horatio-app-and-its-bot) (opened again for a server the bot is in already, it updates the bot's permissions there); troupes connect their own servers from **Setup › Troupe › Connectors**, which tells Horatio which server is theirs.
 - **Check the bot:** asks Discord who the bot is, with the server's token, and shows its name and how many servers it's in. A refused token says so, naming the setting.
 - **Troupes connected:** each troupe that has connected a Discord server, its server's name, how many characters have a channel for their results, whether it has a test channel, and which posts have a channel.
 - **Discord posts that failed lately:** listed only when something has failed. Results, quests' news and posts to Discord that failed or are being tried again, each with when and why, and **Retry** for one Horatio gave up on.
@@ -754,7 +754,7 @@ An address shows in full only while **Show IP addresses** is ticked; otherwise o
 
 ## Setting up Discord and email
 
-Troupes can send downtime results, news and announcements to Discord, and results to players by email (see [Connectors](running-a-troupe.md#connectors-discord-and-email)). Neither works until you set it up for the whole server, once. Until then, a troupe's **Setting up › Connectors** page says it isn't set up, and shows you, as the custodian, the settings it needs.
+Troupes can send downtime results, news and announcements to Discord, and results to players by email (see [Connectors](running-a-troupe.md#connectors-discord-and-email)). Neither works until you set it up for the whole server, once. Until then, a troupe's **Setup › Troupe › Connectors** page says it isn't set up, and shows you, as the custodian, the settings it needs.
 
 Both are server settings: environment variables starting `HORATIO_`. On a server deployed with `deploy/deploy.sh` they go in `deploy/production.env`; on your own computer, in `backend/.env`. No troupe ever sees or stores them.
 
@@ -792,7 +792,7 @@ You don't need to make an invite link in the portal: Horatio makes its own, aski
 
 Discord's screen lets whoever adds the bot untick any of them. Horatio then says, where a feature needs one, that the bot lacks it. It never asks for Administrator or Manage Expressions (which would let it change anyone's emoji, not just its own). **Create Invite**, which lets Horatio invite a player who isn't on a server yet, isn't asked for; a troupe can give it to the bot's role if it wants.
 
-A server that added the bot before Horatio asked for all of these can update it: **Update the bot's permissions** under Discord on the troupe's **Setting up › Connectors** goes through Discord's screen again for that server (see [Adding the Horatio bot](running-a-troupe.md#adding-the-horatio-bot)).
+A server that added the bot before Horatio asked for all of these can update it: **Update the bot's permissions** under Discord on the troupe's **Setup › Troupe › Connectors** goes through Discord's screen again for that server (see [Adding the Horatio bot](running-a-troupe.md#adding-the-horatio-bot)).
 
 If you set **Installation** in the portal too, choose **Guild Install** only, with the `bot` scope and these permissions.
 
@@ -863,7 +863,7 @@ Phones only take notifications from a site over HTTPS, which a server deployed w
 
 ### Setting up Google Drive
 
-A troupe's storytellers can connect a Google account, and Horatio then saves each downtime cycle's archive as a Google Doc in a folder there (see [Exporting a cycle](running-a-troupe.md#exporting-a-cycle)). It needs one Google OAuth client for the whole server, which you make once in Google Cloud. Until all three settings below are set, the troupe's **Setting up › Connectors** page says Google Drive isn't set up, and shows you, as the custodian, the settings it needs.
+A troupe's storytellers can connect a Google account, and Horatio then saves each downtime cycle's archive as a Google Doc in a folder there (see [Exporting a cycle](running-a-troupe.md#exporting-a-cycle)). It needs one Google OAuth client for the whole server, which you make once in Google Cloud. Until all three settings below are set, the troupe's **Setup › Troupe › Connectors** page says Google Drive isn't set up, and shows you, as the custodian, the settings it needs.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), choose a project for Horatio, or make one.
 2. Under **APIs & Services › Library**, find **Google Drive API** and choose **Enable**.
@@ -884,7 +884,7 @@ The client secret and the key are secrets, like the passwords above: keep them i
 
 ### Putting the settings live
 
-Horatio reads its settings when it starts, so redeploy after changing them: `deploy/deploy.sh --no-build` on the server (see [Updating the server](#updating-the-server)), or restart `./start-local.sh` on your own computer. Then open any troupe's **Setting up › Connectors**: Discord, email and Google Drive no longer say they aren't set up, and the troupe's staff can [add the bot to their server](running-a-troupe.md#adding-the-horatio-bot).
+Horatio reads its settings when it starts, so redeploy after changing them: `deploy/deploy.sh --no-build` on the server (see [Updating the server](#updating-the-server)), or restart `./start-local.sh` on your own computer. Then open any troupe's **Setup › Troupe › Connectors**: Discord, email and Google Drive no longer say they aren't set up, and the troupe's staff can [add the bot to their server](running-a-troupe.md#adding-the-horatio-bot).
 
 ## Updating the server
 

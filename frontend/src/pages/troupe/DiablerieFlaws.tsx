@@ -3,7 +3,7 @@ import { api, unwrap } from "../../api/client";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { ErrorText } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Setting = "leave" | "remove" | "keep_xp";
 

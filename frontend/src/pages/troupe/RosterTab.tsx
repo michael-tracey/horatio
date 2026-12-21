@@ -41,7 +41,7 @@ const SHOW_NAMES: Record<Show, [string, string]> = {
 /**
  * The troupe's Roster, its player characters (`list` "characters"), or its NPCs (`list`
  * "npcs"), each a page of its own in the troupe's navigation (#1516). `settings` is the
- * page's Settings button, above the list.
+ * page's "Settings ›" link into Setup (#1515), above the list.
  */
 export function RosterPage({
   troupeId,

@@ -583,8 +583,8 @@ function AwardCard({ night }: { night: GameNight }) {
               {ceiling === null ? (
                 <>
                   This troupe has set no XP ceiling, so nothing is capped{catchUp ? " and there is no catch-up XP" : ""}. Storytellers can set the floor and ceiling under{" "}
-                  <Link to={`/troupes/${night.troupe_id}/settings/xp`} className="text-gold hover:underline">
-                    Settings › XP
+                  <Link to={`/troupes/${night.troupe_id}/setup/advancement`} className="text-gold hover:underline">
+                    Setup › Advancement
                   </Link>
                   .
                 </>

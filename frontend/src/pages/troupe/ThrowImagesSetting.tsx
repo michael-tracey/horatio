@@ -9,7 +9,7 @@ import { useAction } from "../../hooks";
 import { THEME_NAMES, THROW_PANEL, THEMES, type Theme } from "../../theme";
 import { ThrowFace, troupeImages } from "../play/throwImages";
 import { THROW_NAMES, THROWS, type Throw } from "../play/throws";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";

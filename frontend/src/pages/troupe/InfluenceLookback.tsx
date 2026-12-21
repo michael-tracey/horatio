@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
-import { Button, Card, ErrorText, Input } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
+import { Button, ErrorText, Input } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { SETTINGS } from "./setupRegistry";
 
 /** House rule: how far back Gossip and Insider Trading and Word on the Street look in the influence log. */
 export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
@@ -16,8 +18,9 @@ export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; can
   if (!troupe.data) return null;
   const now = troupe.data.influence_lookback_days;
   return (
-    <Card
-      title="Influence lookups"
+    <SettingCard
+      setting={SETTINGS.influenceLookups}
+      readOnly={!canEdit}
       actions={
         canEdit &&
         days === null && (
@@ -27,10 +30,6 @@ export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; can
         )
       }
     >
-      <p className="mb-3 text-sm text-mist">
-        How far back Gossip and Insider Trading and Word on the Street look in the influence log, counted to the minute from when their cycle closes. The rules say
-        three months.
-      </p>
       {days === null ? (
         <p className="text-sm">{now === 1 ? "1 day" : `${now} days`}</p>
       ) : (
@@ -54,6 +53,6 @@ export function InfluenceLookback({ troupeId, canEdit }: { troupeId: string; can
           <ErrorText error={save.error} />
         </form>
       )}
-    </Card>
+    </SettingCard>
   );
 }

@@ -13,7 +13,7 @@ Every troupe has exactly one **lead storyteller**, and as many **storytellers**,
 | Rename the troupe, change its description, archive it | Yes | No | No | No |
 | Rename or remove any staff member's scene, clear old scenes | Yes | No | No | No |
 | Add, change and remove staff | Yes | Yes | No | No |
-| Change the house rules and settings (Setting up) | Yes | Yes | No (can read them) | No |
+| Change the house rules and settings (Setup) | Yes | Yes | No (can read them) | No |
 | Write the setting: its teaser, scope, themes, moods and storyteller notes (Settings) | Yes | Yes | Yes | No |
 | Show the setting on the troupe's profile | Yes | Yes | No | No |
 | Read and keep the story bible | Yes | Yes | Yes | No |
@@ -98,14 +98,14 @@ The rest of the staff are told in the bell as you turn it on. Anyone on the staf
 
 Only the lead storyteller (and the custodian) can do these:
 
-- **Rename the troupe**: under **Setting up › Settings › Names**, choose **Rename…** on the **Name** card (see [Names](#names)). Typing *rename* in **Find a setting** finds it.
+- **Rename the troupe**: under **Setup › Troupe**, choose **Rename…** on the **Name** card (see [Names](#names)). Typing *rename* in **Find a setting** finds it.
 - **Description**: on the troupe's **Overview**, choose **Edit profile** on the **Profile** card, then **Edit** on **Name and description**; change it and choose **Save**. The description is the first thing on the profile, and its first lines show on the troupe list. The name can be changed there too.
-- **Abbreviation**: the troupe's short name, under **Setting up › Settings › Names** (see [Names](#names)).
+- **Abbreviation**: the troupe's short name, under **Setup › Troupe** (see [Names](#names)).
 - **Archive the troupe**, at the foot of the Overview: choose **Archive troupe…**. Horatio first lists what archiving settles: the characters it is home to are left with no home troupe, visits end, an open downtime cycle ends without being answered, and games under way end. Give a **Reason**: everyone affected sees it. The troupe's history is kept, and the custodian can reopen it (see [Custodian](custodian.md#archived-troupes)).
 
 ## Finding your way around a troupe
 
-A troupe's page has its tabs in groups, one for each job. Which tabs you see depends on your role, but a tab is always in the same group: players who may read the troupe's Court over time find it under **Court** too. The one exception is **House rules**, the same page read and changed: players and narrators find it under **Troupe**, storytellers and assistant storytellers under **Setting up**, where they change it.
+A troupe's page has its tabs in groups, one for each job. Which tabs you see depends on your role, but a tab is always in the same group: players who may read the troupe's Court over time find it under **Court** too. The one exception is **House rules**: players and narrators read it under **Troupe**; storytellers and assistant storytellers change the house rules in **Setup**, and preview the page from there.
 
 | Group | Tabs |
 | --- | --- |
@@ -114,9 +114,9 @@ A troupe's page has its tabs in groups, one for each job. Which tabs you see dep
 | Game night | At game, Scenes ↗ (opens the scenes page), Requests, Conversations, Letters, Award XP |
 | Court | Titles, Court over time, Boons, Bonds, Web of obligation |
 | Between games | Downtimes, My work, Fill tables, Influence log, Locations, Quests |
-| Setting up | Settings, House rules, Specialisations, Connectors, Export and import |
+| Setup | Setup: every option for the troupe, by section (see [Setup](#setting-up-settings)) |
 
-**Characters** opens on its **Roster**. Some tabs have parts of their own: **The setting** has the [Story bible](#the-story-bible), **News** its [Agencies](#news-agencies), **Approvals** what is [Being built](#being-built), and **Settings** [Getting ready](#getting-ready). The [troupe log](#the-troupe-log) opens from the Overview.
+**Characters** opens on its **Roster**. Some tabs have parts of their own: **The setting** has the [Story bible](#the-story-bible), **News** its [Agencies](#news-agencies), **Approvals** what is [Being built](#being-built), and **Setup** its sections, from **At a glance**. The [troupe log](#the-troupe-log) opens from the Overview.
 
 Each part has its own address, so **Back** returns to the part you came from. Past the part a tab opens on, a trail above the page leads back up: *Troupe* › Bonds › above **Bonds › Web**, for instance, and the same above Approvals' **Being built**, The setting's **Story bible**, the Influence log's **Effects and blocks** and **Charts**, every part of Quests but **Requests**, and every part of Boons but the ledger. On a phone it's one button back to the tab, such as **← Bonds**. The [Roster](#the-roster), the [Who's Who](#the-whos-who) and a [downtime cycle](#downtime-cycles) have trails of their own.
 
@@ -126,7 +126,7 @@ If you see only one group, as most players do, there is no row of groups: the ta
 
 On a narrow screen a row of tabs can run past the edge. A small round arrow at that edge says there are more: choose it, or scroll the row sideways, to see them.
 
-On a phone, the groups and their tabs give way to one button at the top that says where you are, such as **Setting up › Settings** (only the tab, if you see one group), with how much waits on you in all at its right. Tap it for a list of every group with its tabs under it, and tap a tab to go there. If you see more than one group, the list starts with **Recent**: the last three tabs you opened in this troupe, not counting the one you're on. They're kept with your account, so they follow you from phone to computer.
+On a phone, the groups and their tabs give way to one button at the top that says where you are, such as **Court › Boons** (only the tab, if you see one group), with how much waits on you in all at its right. Tap it for a list of every group with its tabs under it, and tap a tab to go there. If you see more than one group, the list starts with **Recent**: the last three tabs you opened in this troupe, not counting the one you're on. They're kept with your account, so they follow you from phone to computer.
 
 Each tab's address is its name, such as `/troupes/…/award-xp` or `/troupes/…/web-of-obligation`. Old addresses and bookmarks still work: they take you to the new ones.
 
@@ -134,7 +134,7 @@ Each tab's address is its name, such as `/troupes/…/award-xp` or `/troupes/…
 
 ![The troupe's Overview for a lead storyteller: Waiting on you, the games to come, and the start of the profile.](images/running-a-troupe/overview.png)
 
-The troupe's **Overview** is the troupe at a glance, and where it opens. For a new troupe, its lead storyteller and storytellers see **Getting your troupe ready** first: how many of its steps are done and the next one, with **Every step** to unfold the list (see [Getting ready](#getting-ready)). **Hide** takes it off the Overview for every storyteller; **Settings › Getting ready** brings it back. A troupe that had already opened a downtime cycle when the card came in starts with it hidden. For staff the Overview then starts with **Waiting on you**: one line for each kind of work, each a link straight to it. The lines you may see are:
+The troupe's **Overview** is the troupe at a glance, and where it opens. For a new troupe, its lead storyteller and storytellers see **Getting your troupe ready** first: how many of its steps are done and the next one, with **Every step** to unfold the list (see [Getting ready](#getting-ready)). **Hide** takes it off the Overview for every storyteller; **Setup › At a glance** brings it back. A troupe that had already opened a downtime cycle when the card came in starts with it hidden. For staff the Overview then starts with **Waiting on you**: one line for each kind of work, each a link straight to it. The lines you may see are:
 
 - **Approvals waiting** and **Backstories to read**;
 - the open cycle, with how many have submitted and when it is **Due**, its day and time, such as "Due Sat 14 Nov, 6:00 pm (in 7 days)";
@@ -371,7 +371,7 @@ When a player's character turns villain, or its player can no longer run it, sta
 
 Storytellers and assistant storytellers can speak as an NPC in the troupe's **In-Character channel** on Discord: a public channel for in-world talk. The message shows under the NPC's name and picture, as if the NPC wrote it, not as the Horatio bot or as you.
 
-First, a storyteller chooses the channel: on **Setting up › Connectors**, under Discord, pick it as the **In-Character channel**. It saves straight away. The bot needs **Manage Webhooks** there, as well as View Channels and Send Messages, since it posts through the channel's webhook; Horatio says beside the channel if any is missing.
+First, a storyteller chooses the channel: on **Setup › Troupe › Connectors**, under Discord, pick it as the **In-Character channel**. It saves straight away. The bot needs **Manage Webhooks** there, as well as View Channels and Send Messages, since it posts through the channel's webhook; Horatio says beside the channel if any is missing.
 
 Then, on the NPC's own page:
 
@@ -392,13 +392,13 @@ The NPC's **IC chat** tab lists its recent messages, newest first, with when eac
 - **Court order of our titles** sets where the troupe's own titles come in the Who's Who's court, after the rule set's.
 - **Seats at court** chooses which clans have a seat. Until you choose, the clans whose Primogen is held here have one. Characters of other clans are listed under Other on the Who's Who, each with who represents them.
 
-You can also give a title from **Titles…** on a character's ⋯ on the [Roster](#each-characters-actions), or from the character's Status & Titles tab. Whether players choose their own titles, and keep their own status, is set under [Settings › Status and titles](#status-and-titles-settings).
+You can also give a title from **Titles…** on a character's ⋯ on the [Roster](#each-characters-actions), or from the character's Status & Titles tab. Whether players choose their own titles, and keep their own status, is set under [Setup › Court](#status-and-titles-settings).
 
 What each status does is in the **Rulebook**, under **Status**, with the troupe chosen under **As played in**: every status of the sects the troupe takes, what it does and where it comes from here. Anyone can read it, and there is nothing to set there. **Rulebook's Status** under Court › Titles and **How status works here** on a character's Status & Titles tab open it with the troupe chosen; old links to the troupe's Status tab lead there too.
 
 ## Boons
 
-A boon is a debt one character owes another, registered with the Harpy (MET: VTM pp. 395-397): trivial, minor, major, blood or life. When the troupe keeps a boon ledger (switch it on in the [Features list](#features) of Settings), storytellers and assistant storytellers keep it under **Court › Boons**, in tabs: **Ledger** (the boons themselves), **To review** (what waits for review or a ruling; with its count, and only while something waits unless the troupe holds reports for review), **Standings**, **Statistics**, **Boonbreakers** (with how many are marked) and **Audits**. On a phone the row of tabs scrolls sideways. **Ledger** opens on the boons: what the ledger is sits behind the ⓘ beside its heading. A boon made off the record isn't in the ledger, and isn't enforced.
+A boon is a debt one character owes another, registered with the Harpy (MET: VTM pp. 395-397): trivial, minor, major, blood or life. When the troupe keeps a boon ledger (switch it on in its card in [Setup](#features) of Settings), storytellers and assistant storytellers keep it under **Court › Boons**, in tabs: **Ledger** (the boons themselves), **To review** (what waits for review or a ruling; with its count, and only while something waits unless the troupe holds reports for review), **Standings**, **Statistics**, **Boonbreakers** (with how many are marked) and **Audits**. On a phone the row of tabs scrolls sideways. **Ledger** opens on the boons: what the ledger is sits behind the ⓘ beside its heading. A boon made off the record isn't in the ledger, and isn't enforced.
 
 - **Register boons**, at the right of the search row, opens a form over the ledger (the whole screen on a phone). It takes one boon or a whole game's: a row for each, with its debtor and creditor (a character of the troupe, retired ones too, or, last in the list, **Someone not in Horatio…** for anyone else: a name, or any text the ledger should say, such as an NPC with no sheet, a mortal or the Moon, up to 2,000 characters for staff and 200 for the Harpy; the player of the character on its other side sees it as written), its kind, the in-game date, the reason and any conditions ("Cannot be traded"). **How many** makes that many alike, for "1 of 3, 2 of 3…". **Where they come from** goes in each boon's log. They all register together, or none do, and the form closes; if the search or a filter hides them, **Show them** on the message clears it. Closing the form with rows started asks first.
 - A strip at the top counts the whole ledger, whatever the search: how many boons are **Open**, **Departed** and **Settled**, how many wait under **To review**, then the open boons by kind (**Trivial** to **Life**). Press a number to see just those boons: it picks that view or kind and clears the search and filters; **To review**'s opens its tab.
@@ -444,7 +444,7 @@ Each story is one-off: there are no repeating stories. For a regular bulletin, *
 - its **Name**, and a line of **Description** for staff;
 - its **Masthead colour**, shown behind its name, beside its stories and down the side of its Discord posts.
 
-An agency's stories go to the troupe's news channel on Discord, unless it has a channel of its own. Both are chosen under **Setting up › Connectors** (see [The news channel on Discord](#the-news-channel-on-discord)). Where an agency has its own channel, the list names it, with **Edit in Connectors**.
+An agency's stories go to the troupe's news channel on Discord, unless it has a channel of its own. Both are chosen under **Setup › Troupe › Connectors** (see [The news channel on Discord](#the-news-channel-on-discord)). Where an agency has its own channel, the list names it, with **Edit in Connectors**.
 
 Its **⋯** has **Edit…**, **Masthead picture…** (a nameplate or logo shown in place of its name), **Portrait…** and **Retire**. A retired agency is no longer offered for new stories; its old stories stay, and **Bring back** returns it.
 
@@ -452,7 +452,7 @@ An agency's **portrait** is a square picture, such as its logo, separate from it
 
 ### The news channel on Discord
 
-Under Discord on **Setting up › Connectors**, **Channels for the whole troupe** holds the troupe's own channels (see [Connectors](#connectors-discord-and-email)). There a storyteller picks **The troupe's news channel** from the connected server's text channels. Stories from agencies without a channel of their own go there. Under **Each news agency's channel**, a storyteller gives an agency a channel of its own instead, or sets it back to **The troupe's news channel**. With no Discord server connected, or no channel chosen, news is in the app only, and the desk says so beside each story. The Discord switches for downtime results (on or off, test mode, alert or full) don't apply to news.
+Under Discord on **Setup › Troupe › Connectors**, **Channels for the whole troupe** holds the troupe's own channels (see [Connectors](#connectors-discord-and-email)). There a storyteller picks **The troupe's news channel** from the connected server's text channels. Stories from agencies without a channel of their own go there. Under **Each news agency's channel**, a storyteller gives an agency a channel of its own instead, or sets it back to **The troupe's news channel**. With no Discord server connected, or no channel chosen, news is in the app only, and the desk says so beside each story. The Discord switches for downtime results (on or off, test mode, alert or full) don't apply to news.
 
 ### Writing a story
 
@@ -520,7 +520,7 @@ The email carries the whole announcement, in the site's email design: its title,
 
 ### Announcements on Discord
 
-Under Discord on **Setting up › Connectors**, in **Channels for the whole troupe**, **The troupe's announcements channel** picks where announcements go, separately from the news channel. An announcement goes there as a plain embed with its title, byline, message (split over several posts if it's long), picture and a **Read in Horatio** link. Editing it edits the post, and unpublishing deletes it. With no Discord server connected, or no announcements channel chosen, it's in the app only, and the desk says so.
+Under Discord on **Setup › Troupe › Connectors**, in **Channels for the whole troupe**, **The troupe's announcements channel** picks where announcements go, separately from the news channel. An announcement goes there as a plain embed with its title, byline, message (split over several posts if it's long), picture and a **Read in Horatio** link. Editing it edits the post, and unpublishing deletes it. With no Discord server connected, or no announcements channel chosen, it's in the app only, and the desk says so.
 
 Publishing, editing a published announcement, pinning and unpinning, unpublishing and using Important go in the [troupe log](#the-troupe-log).
 
@@ -535,11 +535,11 @@ Publishing, editing a published announcement, pinning and unpinning, unpublishin
 - **Find items** searches by words, holder, kind, quality, grade, who gave it and when, held or discarded.
 - **Export CSV** downloads the list; **Find these characters** opens the Roster on the holders.
 
-> **If your troupe uses this:** with **Items that expire** switched on in the Features list of Settings, you can give an item an expiry: on a day, after a number of the holder's games, or at the end of the downtime cycle. A player character's games are the ones it checks in to; an NPC never checks in, so its games are the troupe's. An expired item is taken back, and its history kept.
+> **If your troupe uses this:** with **Items that expire** switched on in its card in Setup, you can give an item an expiry: on a day, after a number of the holder's games, or at the end of the downtime cycle. A player character's games are the ones it checks in to; an NPC never checks in, so its games are the troupe's. An expired item is taken back, and its history kept.
 
 An item can have **uses left**: a vial's doses, a Hand of Glory's five uses, a point of kept blood. Set them in the item editor, or leave them blank for an item that isn't used up. At a game its holder taps **Use one** on the Play View's Equipment tab, with Undo; at none left it shows as used up and stays held.
 
-> **If your troupe uses this:** with **Characters produce items in downtime** switched on in the Features list, the downtime form has a **Produce** action for a character whose powers, rituals or skills make things: a Sanguine Harvest, vials of Abyssal Ichor, a Dark Vessel's wraith, a Hand of Glory, Milk of Set, Oubliette and Mnemosyne crystals, and blood kept with Medicine. It spends a general action. On the response you see what the book makes of it for that character: how many items, each one's uses, when they spoil, and the most the character can keep. **Approve** (change the numbers first if you need to) puts the items on the response, to arrive with the results; **Refuse** makes none. Where the book says the oldest goes past the most kept, it does, with the reason in its history; where it names a most and no more, approving past it is refused. Spoil dates are the items' expiry, so they count while Items that expire is on. Blood kept says whose it is; **Who holds whose blood** on the Equipment tab lists it.
+> **If your troupe uses this:** with **Characters produce items** switched on in its card in Setup, the downtime form has a **Produce** action for a character whose powers, rituals or skills make things: a Sanguine Harvest, vials of Abyssal Ichor, a Dark Vessel's wraith, a Hand of Glory, Milk of Set, Oubliette and Mnemosyne crystals, and blood kept with Medicine. It spends a general action. On the response you see what the book makes of it for that character: how many items, each one's uses, when they spoil, and the most the character can keep. **Approve** (change the numbers first if you need to) puts the items on the response, to arrive with the results; **Refuse** makes none. Where the book says the oldest goes past the most kept, it does, with the reason in its history; where it names a most and no more, approving past it is refused. Spoil dates are the items' expiry, so they count while Items that expire is on. Blood kept says whose it is; **Who holds whose blood** on the Equipment tab lists it.
 
 ## Locations and quests
 
@@ -558,7 +558,7 @@ The troupe's house options for locations are under [Location rules](#location-ru
 
 ### Quests
 
-> **If your troupe uses this:** quests are off until a storyteller switches them on in the [Features list](#features). How many each character may ask for is under [Quest settings](#quest-settings).
+> **If your troupe uses this:** quests are off until a storyteller switches them on in its card in [Setup](#features). How many each character may ask for is under [Quest settings](#quest-settings).
 
 **Between games › Quests** has two tabs:
 
@@ -631,34 +631,33 @@ The troupe log shows what has happened in the troupe, newest first, for storytel
 
 ## Setting up: settings
 
-Everything under **Setting up** can stay as the book has it. Storytellers and the lead change it; assistant storytellers can read it all.
+**Setup** holds every option for the troupe in one place, by what you're doing: what is decided once a season, while what changes in play stays on its working tab. Everything in it can stay as the book (or a new troupe) has it. Storytellers and the lead change it; assistant storytellers can read it all, and write the setting document. The custodian reads it too, as the storytellers see it, but for the players stopped from conversations and letters, and the connectors.
 
-**Find a setting**, at the top of every Setting up tab, finds a setting by its name or by a word of what it does. Type part of it, such as `ceiling` or `stickers`, and choose a setting from the list, or press Enter for the first. It opens where the setting is: its tab or its part, or the **Settings** of the tab it belongs to, with its card scrolled to and lit gold for a moment. It finds the Setting up tabs, the parts of Settings and House rules, each feature's switch, each tab's Settings and every settings card, such as **Settings › XP**. The search in the top bar finds them too, under **Settings**, while you're on the troupe's pages or the page of a character whose home troupe it is, but only for its storytellers and the custodian, and only the troupe they're on. Assistant storytellers find a setting here, on Setting up, but not from the top bar.
+Its sections are **At a glance**, then **Troupe** (name, abbreviation, time zone, staff and two-step sign-in, connectors, export and import, archiving), **The world** (the setting document, the name of the clan of Haqim, specialisation lists), **Joining & creation** (splats and sects, starting XP, the New Character Incentive, starting points, clan rarity, default bloodlines, backstories, free changes), **Advancement** (XP awarded, the XP floor and ceiling, catch-up XP, the game XP chart, costs, teachers), **Rules played differently** (checks, house merits and flaws, book trait changes, languages, written rules, clan weaknesses, diablerie, Golconda, Stock NPCs, Retainers), **Game nights** (Play View tabs, the night's status, asking the storytellers, blood at the start of a game, badges, throw pictures), **Between games** (downtime actions and keywords, rare disciplines, influence lookups, feeding, quests, production, items that expire, locations), **Court** (status and titles on sheets, status bans, seats at court, boons, blood bonds, the Who's Who, the court over time for players) and **Community** (news agencies, the chronicle for players, Player Nominations, Remembrances, private conversations, letters, players stopped). Each has its own address, such as `setup/court`.
 
-**Setting up › Settings** holds the settings for the whole troupe, in parts, one page each: **Features** (the list of its features, which the tab opens on), **Getting ready**, **The setting**, **Who may join**, **XP**, **Status and titles**, **Blood, diablerie and feeding**, **Names**, **Time zone** and **Between characters**. On a wide screen the parts are listed down the left of the page, with the open one beside them. On a phone or a tablet, one button above the page names the open part, such as **XP**; tap it for them all. Each part has its own address (`settings/xp`, say), so a link can go straight to it; a link to a card's old place on the one long page, such as `settings#feature-feeding`, still lands on that card. A feature with a tab of its own keeps the rest of its settings behind the **Settings** button of that tab (see [A feature's own settings](#a-features-own-settings)).
+Each section says how many of its settings differ from a new troupe or the book, and each card that does is marked **Changed**, with what the book or a new troupe has (**Book: as written**, **Default: off**). **At a glance** shows the troupe's whole setup on one page: Getting ready, **What the troupe uses** (a chip for each feature, on or off), and every section's settings with their values, those that differ marked. **Preview the house rules as players read them** opens the players' **House rules** page.
 
-Every settings card saves the same way, here and in a feature's own settings. Switches, ticks and choices save as you make them, and Horatio says **Saved.** each time. A card with fields to type in, such as **Experience**, is always open: change what you like, then choose its **Save**, at the bottom of the card. Until you do, it says **Not saved yet**, and leaving the page asks first. A card you can only read says who changes it.
+On a wide screen the sections open under **Setup** in the troupe's sidebar, each with how many of its settings differ. On a phone, Setup opens on the list of its sections, At a glance first, each with its count; tap one to open it, its cards in one column, and the back arrow in the top bar takes you back to the list. A setting with a page of its own, such as **Checks** or **Costs**, has a card in its section with its value and **Open ›**.
+
+**Find a setting**, at the top of Setup, finds a setting by its name or by a word of what it does. Type part of it, such as `ceiling` or `stickers`, and choose a setting from the list, or press Enter for the first. It opens where the setting is: its card in its section, scrolled to and lit gold for a moment, or its page. It finds every section and every setting of Setup, by its name, its section or its line. The search in the top bar finds them too, under **Settings**, while you're on the troupe's pages or the page of a character whose home troupe it is, but only for its storytellers and the custodian, and only the troupe they're on. Assistant storytellers find a setting here, in Setup, but not from the top bar.
+
+
+Every settings card saves the same way. Switches, ticks and choices save as you make them, and Horatio says **Saved.** each time. A card with fields to type in, such as **XP awarded**, is always open: change what you like, then choose its **Save**, at the bottom of the card. Until you do, it says **Not saved yet**, and leaving the page asks first. A card you can only read says who changes it.
 
 ### Features
 
-The **Features** list, the first part, has a row for each optional feature: Who's Who, News and announcements, the Play View, Boons, Blood bonds, Player Nominations, Remembrances, the court over time and the chronicle for players, Quests, Feeding, Golconda and Enlightened, Items that expire, and Characters produce items in downtime. Each row says whether it's on, what it adds and which tabs appear with it, with **Open** to go to its tab once it's on, and **Settings** for the rest of its settings where it has more.
-
-Storytellers switch a feature on or off with the switch at the start of its row. This is the one place each is switched. A feature switched off has no tab, and what was recorded with it is kept for when it's on again. Blood bonds switched on here are kept by staff; choose another way under its **Settings**. Feeding switched on here is feeding as the book has it, with its Vol. 2 options as they were. Who's Who and News are always on, and the Play View is switched tab by tab, so their switches are greyed out, held as they are. Assistant storytellers see the list without the switches.
+Each optional feature is switched on and off in the header of its own card, beside the settings it unlocks: **Boons**, **Blood bonds** and **Court over time, for players** under Court; **Player Nominations**, **Remembrances** and **Chronicle, for players** under Community; **Quests**, **Feeding**, **Characters produce items** and **Items that expire** under Between games; and **Golconda and Enlightened** under Rules played differently. This is the one place each is switched. A card switched off says so and folds its settings away. A feature switched off has no tab, and what was recorded with it is kept for when it's on again. Blood bonds switched on are kept by staff; choose another way in the card. Feeding switched on is feeding as the book has it, with its Vol. 2 options as they were. Who's Who and News are always on, and the Play View is switched tab by tab (**Play View tabs**, under Game nights). Assistant storytellers see whether each is on, without the switches. **At a glance** lists them all under **What the troupe uses**.
 
 - **Player Nominations**: players praise each other's roleplaying in their downtimes, for you to review and publish each month (see [Player Nominations](#player-nominations)). Switched off, none of it shows anywhere; what was written and published is kept for when it's on again.
 - **Remembrances**: ask the troupe for memories of a character who leaves play (see [Remembrances](#remembrances)). Independent of Player Nominations. Switched off, none can be opened or written and nothing of them shows, except those already published: they stay on the characters' pages and the Who's Who, because they belong to the people remembered.
 - **The court over time** and **the chronicle**, for players: staff always see them; switched on, players see who held each title and when, and the chronicle's public events, never Embraces, diablerie or status.
 - **Golconda and Enlightened**: a house option for a sect that recognises the pursuit of Golconda, so Golconda Seekers hold the innate status Enlightened (Vol. 2, p. 267).
 - **Items that expire**: let staff give items with an expiry (see [Equipment](#equipment)).
-- **Characters produce items in downtime**: a Produce action on the downtime form, which you approve (see [Equipment](#equipment)). Switched off, it leaves the form and the responses; items made stay as they are.
-
-![Settings › Features, as a new troupe has them: Who's Who, News, the Play View and Feeding on, the rest off.](images/running-a-troupe/troupe-features.png)
+- **Characters produce items**: a Produce action on the downtime form, which you approve (see [Equipment](#equipment)). Switched off, it leaves the form and the responses; items made stay as they are.
 
 ### Getting ready
 
-![Settings › Getting ready: the steps of getting the troupe ready, each ticked or not, with the button that shows them on the Overview or hides them.](images/running-a-troupe/getting-ready.png)
-
-**Settings › Getting ready** lists **Getting your troupe ready**, the steps a new troupe takes, in order, each linked to where you do it. Each ticks itself from what the troupe holds now; nothing is ticked by hand:
+**Setup › At a glance** starts with **Getting your troupe ready**, the steps a new troupe takes, in order, each linked to where you do it. Each ticks itself from what the troupe holds now; nothing is ticked by hand:
 
 1. **Profile**: the troupe has a description, and a profile that says more than its name (a portrait, a contact, or any of its text).
 2. **Features**: any optional feature is set otherwise than a new troupe has it.
@@ -669,11 +668,11 @@ Storytellers switch a feature on or off with the switch at the start of its row.
 7. **First game**: a game is on the calendar.
 8. **Invite players**: a player's character is or has been in the troupe, at home or visiting, or has asked to make it home. A request counts while it waits. Asking also starts the character visiting, and it stays a visitor if the request is declined or withdrawn, so the step stays done. Once the troupe is 30 days old, the step leaves the list, done or not, and the count leaves it out; the custodian can change the number of days.
 
-Features, Who may join and Starting points tick only once something differs from how a new troupe starts: a troupe that keeps the defaults can hide the list instead. The same steps are a card at the top of the Overview for the lead storyteller and storytellers (see [The Overview](#the-overview-and-whats-waiting-on-you)). **Hide from the Overview** here takes the card away for every storyteller, and **Show on the Overview** brings it back. Hiding it with **Hide** on the Overview says where it went: "Hidden. Bring it back from Settings › Getting ready."
+Features, Who may join and Starting points tick only once something differs from how a new troupe starts: a troupe that keeps the defaults can hide the list instead. The same steps are a card at the top of the Overview for the lead storyteller and storytellers (see [The Overview](#the-overview-and-whats-waiting-on-you)). **Hide from the Overview** here takes the card away for every storyteller, and **Show on the Overview** brings it back. Hiding it with **Hide** on the Overview says where it went: "Hidden. Bring it back from Setup › At a glance."
 
 ### The setting
 
-The parts of the chronicle's Setting Style Document (MET: VTM pp. 331–336) that you write yourselves, for your players to read. Storytellers and assistant storytellers write it, and each change goes in the troupe log.
+**Setup › The world › Setting document**: the parts of the chronicle's Setting Style Document (MET: VTM pp. 331–336) that you write yourselves, for your players to read. Storytellers and assistant storytellers write it, and each change goes in the troupe log.
 
 - **Title and teaser**: a subtitle under the chronicle's name from the profile ("A City Under Siege"), and the teaser, the chronicle as its characters know it, in Markdown. The troupe's description stays the short blurb on the troupe list.
 - **Scope**: the locale is the profile's city; say how powerful the characters are and how far they can change the story.
@@ -683,7 +682,7 @@ The parts of the chronicle's Setting Style Document (MET: VTM pp. 331–336) tha
 The rest of the document is built from the troupe's own settings, so it's never typed twice and changes when they do:
 
 - **Setting**: from **Sects** under [Who may join](#who-may-join). One sect is the chronicle's setting for every character. With several, each is a faction: its characters are built by their own sect's costs and clan rarities, and play by this chronicle's mechanics (MET: VTM p. 334).
-- **Clan rarity adjustments**: the clans you rate yourselves under **House rules › Starting points › Clan rarity**, each beside the book's rarity for the setting, with the reason you give it there ("due to story"). Common, uncommon and rare clans with none say **Settings default**.
+- **Clan rarity adjustments**: the clans you rate yourselves under **Setup › Joining & creation › Clan rarity**, each beside the book's rarity for the setting, with the reason you give it there ("due to story"). Common, uncommon and rare clans with none say **Settings default**.
 - **Cost modifications**: your prices, your own merits and flaws that characters can take, and the book traits you ban or class differently.
 - **Setting-specific mechanics**: what a new character starts with, your changes to starting points, the checks that limit creation (your own and the book's you play differently), the game XP chart and monthly cap, and your other house rules. **Graduated XP cap** says **Yes** when the game XP chart gives less as a character earns more (p. 349).
 
@@ -710,9 +709,7 @@ The **Story bible** is the setting's staff-only companion (MET: VTM p. 336). For
 
 ### A feature's own settings
 
-Who's Who, At game, Boons and Bonds each have a **Settings** button at the right, above the tab's content. It opens the feature's settings in a box over the tab, named after it (**Boons settings**), the whole screen on a phone; **Close** (or **×**) takes you back to the tab. Storytellers change them there, and assistant storytellers read them. A feature's **Settings** link in the Features list opens the box on its tab.
-
-The house rules that set up a feature rather than a rule are behind the same button on the tab where you meet that feature: Locations on **Between games › Locations**, quest requests on **Between games › Quests**, Retainers on **Characters › Roster**, and Backstories, Teachers and Free changes on **Characters › Approvals**, where what they ask for is reviewed. Storytellers change them there and assistant storytellers read them, as before under House rules; links to their old House rules addresses open the box at that setting (see [Settings moved from House rules](#settings-moved-from-house-rules)).
+A working tab whose feature has settings, such as Who's Who, At game, Boons, Bonds, Locations, Quests, the Roster, Approvals, Titles and Staff, has a **Settings ›** link at the right, above the tab's content. It opens Setup at the card that holds them: Who's Who, Boons, Bonds and seats at court under **Court**; the At game settings under **Game nights**; Locations and Quests under **Between games**; Retainers and Stock NPCs under **Rules played differently**; Backstories and Free changes under **Joining & creation**, and Teachers under **Advancement**; two-step sign-in under **Troupe**. What changes in play stays on the tab: who holds which feeding territory is on **Between games › Locations**.
 
 - **Who's Who**: whether it also shows the negative status each character carries into a game here, and whether players see its sire lines.
 - **At game** (**Game night › At game**), for the Play View and the game itself:
@@ -725,17 +722,17 @@ The house rules that set up a feature rather than a rule are behind the same but
 
 ### Settings moved from House rules
 
-Each of these is behind the **Settings** button of its tab.
+Each of these is in Setup, under the section named.
 
 #### Location rules
 
-**Between games › Locations** has the troupe's location rules in its Settings: the **House options** for the book's Stock Locations (each on unless you switch it off), what going over the **Control limit** does (**Refuse** or **Only note it**), the troupe's own location qualities, and **The catalogue** as played here.
+**Setup › Between games** has the troupe's location rules: the **House options** for the book's Stock Locations (each on unless you switch it off), what going over the **Control limit** does (**Refuse** or **Only note it**), the troupe's own location qualities, and **The catalogue** as played here.
 
 #### Quest settings
 
 > **If your troupe uses this:** quests are off by default.
 
-Quests are switched on in the [Features list](#features). While they're off, players see nothing of them. With them on, **Between games › Quests** has **Quest requests** in its Settings: set the **Requests per character per cycle** and choose **Save**.
+Quests are switched on in its card in [Setup](#features). While they're off, players see nothing of them. With them on, **Between games › Quests** has **Quest requests** in its Settings: set the **Requests per character per cycle** and choose **Save**.
 
 #### Retainers
 
@@ -794,7 +791,7 @@ NPCs are never limited by either.
 
 #### Feeding
 
-**Feeding**, switched on in the Features list (its **Settings** link opens this part at its card), is feeding as the book has it: each clan needs a number of feeding actions a cycle, Herd and some traits change it, and staff answer full or half Blood for the next game. Clan weaknesses count too: Herd counts for nothing for a Salubri, a Nagaraja or a Creep, a Salubri Healer needs one feeding action more unless they feed from Herd, and each character's card says what their weakness means for feeding (a Giovanni's painful bite, a Ventrue's one kind of prey). Switched off, there's no Feeding section on the downtime form, no Feeding tab on a cycle, nothing in the results, and no half Blood at the next game.
+**Feeding**, switched on in its card in Setup (its **Settings** link opens this part at its card), is feeding as the book has it: each clan needs a number of feeding actions a cycle, Herd and some traits change it, and staff answer full or half Blood for the next game. Clan weaknesses count too: Herd counts for nothing for a Salubri, a Nagaraja or a Creep, a Salubri Healer needs one feeding action more unless they feed from Herd, and each character's card says what their weakness means for feeding (a Giovanni's painful bite, a Ventrue's one kind of prey). Switched off, there's no Feeding section on the downtime form, no Feeding tab on a cycle, nothing in the results, and no half Blood at the next game.
 
 > **If your troupe uses this:** with feeding on, you can switch on the optional Vol. 2 rules, each on its own:
 >
@@ -835,7 +832,7 @@ A troupe that hasn't chosen one uses its lead storyteller's time zone, or UTC if
 
 ### Between characters
 
-**Settings › Between characters** holds every way the troupe's characters reach each other. Each is turned on apart, so a troupe can use either or both:
+**Setup › Community** holds every way the troupe's characters reach each other. Each is turned on apart, so a troupe can use either or both:
 
 - **Private conversations**: between characters, held on the troupe's Discord (which needs a connected server, and says so when there isn't one) or in Horatio itself (see [Private conversations between characters](#private-conversations-between-characters)).
 - **Letters**: letters characters write each other in Horatio (see [Letters between characters](#letters-between-characters)).
@@ -859,7 +856,7 @@ When letters arrive, each recipient's player hears once for all of a character's
 
 ## Setting up: house rules
 
-**Setting up › House rules** holds the troupe's changes to the rule set. It opens on **As players read it**: the troupe's **House rules** tab exactly as its players see it, everything the troupe plays differently from the book in one page. After it come the parts, one page each, where storytellers change the rules and assistant storytellers read them: Checks, Costs, Starting points, Downtime actions, Downtime keywords, Languages, House merits and flaws, Written rules and Book traits. Locations, Quests, Retainers, Backstories, Free changes and Teachers set up a feature rather than a rule, so they're behind the **Settings** button of that feature's tab (see [Settings moved from House rules](#settings-moved-from-house-rules)). A house rule applies to characters whose home troupe this is, and those being built for it.
+**Setup** holds the troupe's changes to the rule set. It opens on **As players read it**: the troupe's **House rules** tab exactly as its players see it, everything the troupe plays differently from the book in one page. After it come the parts, one page each, where storytellers change the rules and assistant storytellers read them: Checks, Costs, Starting points, Downtime actions, Downtime keywords, Languages, House merits and flaws, Written rules and Book traits. Locations, Quests, Retainers, Backstories, Free changes and Teachers set up a feature rather than a rule, so they're behind the **Settings** button of that feature's tab (see [Settings moved from House rules](#settings-moved-from-house-rules)). A house rule applies to characters whose home troupe this is, and those being built for it.
 
 For storytellers and assistant storytellers, **As players read it** starts with a card, **Played differently from the book**: each part of the rules the troupe plays differently (checks, costs, starting points, downtime actions, house merits and flaws, and other house rules), with how many, each linked to where it's set. While there are none, it says everything plays as the book has it.
 
@@ -871,7 +868,7 @@ Some pages (Costs, Starting points, Downtime actions, Book traits) have a picker
 
 ### Checks
 
-![Setting up › House rules › Checks, showing the troupe's house rules, with one check played differently.](images/running-a-troupe/rules-checks.png)
+![Setup › Rules played differently › Checks, showing the troupe's house rules, with one check played differently.](images/running-a-troupe/rules-checks.png)
 
 A check is a rule about what a sheet may hold, such as a clan-only merit or two flaws that cannot go together. **Checks** opens on the troupe's **House rules**, the checks it plays differently; choose **All checks** to see every one, folded in groups by kind, or search them all.
 
@@ -923,7 +920,7 @@ The same page has:
 - **Clan rarity**: how rare each clan is in the troupe's setting. A character built here takes the rarity merit its clan's rarity names. By default each clan goes by the book for the setting's sect.
 - **Default bloodlines**: the bloodline each clan plays as by default, or the plain clan. By default, the book's for the setting.
 
-Starting XP and the XP floor and ceiling are under **Settings › XP** (see [XP settings](#xp-settings)), and blood at the start of a game under **Settings › Blood, diablerie and feeding**.
+Starting XP and the XP floor and ceiling are under **Setup › Advancement** (see [XP settings](#xp-settings)), and blood at the start of a game under **Setup › Game nights**.
 
 ### Downtime actions
 
@@ -982,7 +979,7 @@ Choose **Add a written rule**, then give it a **Title**, a **Section** (such as 
 
 ### Book traits
 
-![Setting up › House rules › Book traits, with a merit opened to ban it and give it the troupe's own wording.](images/running-a-troupe/book-trait.png)
+![Setup › Rules played differently › Book trait changes, with a merit opened to ban it and give it the troupe's own wording.](images/running-a-troupe/book-trait.png)
 
 **Book traits** changes traits from the book. Search or browse under **Find a book trait**, open one, and in one panel:
 
@@ -994,13 +991,13 @@ Choose **Add a written rule**, then give it a **Title**, a **Section** (such as 
 
 ### Specialisations
 
-**Setting up › Specialisations** holds the troupe's own lists of specialisations, one kind at a time: the areas its influences cover, the notable people Contacts can be, and so on. The kinds are listed as the House rules parts are, under **Skills** and **Backgrounds**. Where a kind has a list, characters choose from it. Choose **Make our own list** (or **Edit our list**), one a line, then **Save**.
+**Setup › The world › Specialisation lists** holds the troupe's own lists of specialisations, one kind at a time: the areas its influences cover, the notable people Contacts can be, and so on. The kinds are listed as the House rules parts are, under **Skills** and **Backgrounds**. Where a kind has a list, characters choose from it. Choose **Make our own list** (or **Edit our list**), one a line, then **Save**.
 
 **NPCs choose from these lists**, at the top, holds the troupe's NPCs to its lists too, as its player characters are. It's off at first: staff building an NPC are offered the list and may also name their own. Either way, what an NPC holds already stays.
 
 ### Connectors: Discord and email
 
-**Setting up › Connectors** sets how downtime results reach players. They always appear in Horatio (**In Horatio**, always on). Each connector the troupe switches on also carries a copy.
+**Setup › Troupe › Connectors** sets how downtime results reach players. They always appear in Horatio (**In Horatio**, always on). Each connector the troupe switches on also carries a copy.
 
 - Tick **Send downtime results through** Discord or email.
 - **What to send**: **An alert with a link** to the character's Results tab, or **The full results**.
@@ -1015,7 +1012,7 @@ Once a Discord server is connected, **Channels for the whole troupe**, under Dis
 
 Discord results are posted by the Horatio bot, which the troupe adds to its own Discord server once. Two things are needed, by the same person: being a storyteller of the troupe in Horatio, and having the **Manage Server** permission on the troupe's Discord server (its owner has it, and often its admins). If no storyteller has it, a server admin can give one of you a role with it for long enough to add the bot.
 
-1. On **Setting up › Connectors**, under Discord, choose **Add Horatio to your Discord**.
+1. On **Setup › Troupe › Connectors**, under Discord, choose **Add Horatio to your Discord**.
 2. Discord asks which server to add the bot to, and shows what it may do. Pick the troupe's server and accept.
 3. Discord sends you back to Connectors, which says the server is connected and names it.
 
@@ -1037,7 +1034,7 @@ A server that added the bot before Horatio asked for all of these, or where some
 
 #### Overflow servers
 
-Discord allows 500 channels in a server, counting categories, and 50 channels in a category. A troupe with many players can outgrow one server, so as well as its **main server** (the one connected first) it can add **overflow servers**. Under Discord on **Setting up › Connectors**, **Servers** lists the main server, then each overflow server in order, with how many channels each has of its 500, and how many each of Horatio's categories holds of its 50.
+Discord allows 500 channels in a server, counting categories, and 50 channels in a category. A troupe with many players can outgrow one server, so as well as its **main server** (the one connected first) it can add **overflow servers**. Under Discord on **Setup › Troupe › Connectors**, **Servers** lists the main server, then each overflow server in order, with how many channels each has of its 500, and how many each of Horatio's categories holds of its 50.
 
 - **Add an overflow server** takes you through Discord's add-bot screen, as adding the bot did: pick the other server and accept. Back on Connectors, it's listed after the others.
 - **Up** and **Down** put the overflow servers in order. The main server always stays first.
@@ -1063,7 +1060,7 @@ Make a **test channel** that only staff can see, with the bot let in, too. Putti
 
 #### Letting Horatio make the channels
 
-Instead of making each channel by hand, a storyteller can tick **Let Horatio make each character's private channel** under Discord on **Setting up › Connectors**. Horatio then makes each one in a **Horatio · Characters** category on the troupe's server. Everyone in the server is kept out of it, except:
+Instead of making each channel by hand, a storyteller can tick **Let Horatio make each character's private channel** under Discord on **Setup › Troupe › Connectors**. Horatio then makes each one in a **Horatio · Characters** category on the troupe's server. Everyone in the server is kept out of it, except:
 
 - the character's player;
 - the Horatio bot;
@@ -1117,7 +1114,7 @@ The troupe's storytellers hear of each new problem once in their notifications, 
 
 #### Private conversations between characters
 
-Players can ask Horatio for a private conversation between their character and others of the troupe (see [Talking privately](players.md#talking-privately)). **Private conversations**, under **Setting up › Settings › Between characters** (see [Between characters](#between-characters)), sets where they are held and whether players can ask, and the troupe's storytellers change it.
+Players can ask Horatio for a private conversation between their character and others of the troupe (see [Talking privately](players.md#talking-privately)). **Private conversations**, under **Setup › Community** (see [Between characters](#between-characters)), sets where they are held and whether players can ask, and the troupe's storytellers change it.
 
 **Where conversations are held**, with an (i):
 
@@ -1190,7 +1187,7 @@ Closing needs **Manage Channels**, to delete the channel, and **Manage Threads**
 
 #### Clan and discipline emoji
 
-Horatio can add the clan, discipline and path symbols the Jyhad card uses to the troupe's server as custom emoji, so players can write `:brujah:` or `:aus_sup:` in their own messages. They're KRCG's symbols, which the custodian fetches (Custodian › Tools); until they have, there's nothing to add. Under Discord on **Setting up › Connectors**, tick **Let Horatio add the clan and discipline symbols to the server as emoji**. The bot then needs **Create Expressions** on the server too, which adding it asks for; Horatio says beside the switch if it's missing, and you can [update the bot's permissions](#updating-the-bots-permissions).
+Horatio can add the clan, discipline and path symbols the Jyhad card uses to the troupe's server as custom emoji, so players can write `:brujah:` or `:aus_sup:` in their own messages. They're KRCG's symbols, which the custodian fetches (Custodian › Tools); until they have, there's nothing to add. Under Discord on **Setup › Troupe › Connectors**, tick **Let Horatio add the clan and discipline symbols to the server as emoji**. The bot then needs **Create Expressions** on the server too, which adding it asks for; Horatio says beside the switch if it's missing, and you can [update the bot's permissions](#updating-the-bots-permissions).
 
 - **Style:** **White-bordered, as on the cards** (they read well on Discord's dark theme) or **Plain**.
 - **Names:** a clan by its name (`:brujah:`, `:banuhaqim:`), an inferior discipline by its three letters (`:aus:`), a superior one with `_sup` (`:aus_sup:`), a path with `path_` (`:path_caine:`). If the server already has an emoji of that name that Horatio didn't add, Horatio leaves it alone and skips that symbol.
@@ -1202,7 +1199,7 @@ For what doesn't fit, you can tick **use Horatio's own emoji**: Discord lets the
 
 #### Choosing each character's channel
 
-Back under Discord on **Setting up › Connectors**:
+Back under Discord on **Setup › Troupe › Connectors**:
 
 1. Choose the **Test channel**.
 2. Under **Each character's channel**, choose one for each of the troupe's characters. A channel everyone in the server can see is marked **Not private**: check it before results go there. Horatio can tell whether everyone is kept out, but not who else a role lets in.
@@ -1210,7 +1207,7 @@ Back under Discord on **Setting up › Connectors**:
 
 Where a channel's name matches a character's, Horatio suggests it: **Suggested: #agnes-wren**, with **Use** to take it. Case, spaces, dashes, underscores and accents don't matter, so `#agnes-wren`, `#Agnes_Wren` and `#agnès-wren` all match Agnes Wren. A channel named for the first name alone, such as `#agnes`, matches too, as long as no other character shares it; and a private channel is suggested before one everyone can see. **Use the suggestions** takes them all at once. Nothing is chosen until you use a suggestion and save.
 
-![Setting up › Connectors: Discord connected, with the troupe's news, announcements and agency channels, the test channel, each character's channel, and a suggestion to use.](images/running-a-troupe/connectors-discord.png)
+![Setup › Troupe › Connectors: Discord connected, with the troupe's news, announcements and agency channels, the test channel, each character's channel, and a suggestion to use.](images/running-a-troupe/connectors-discord.png)
 
 The list above the characters names any with no channel yet. They still get their results in Horatio, and by email if it's on, but nothing on Discord until one is chosen. Delivering a cycle warns of them too (see [Delivering results](#delivering-results)).
 
@@ -1226,7 +1223,7 @@ For **email**, set where **Replies go to** (the storytellers' address) and a **T
 
 ## Setting up: export and import
 
-**Setting up › Export and import** carries a troupe's customisation to another troupe: to start a new chronicle from rules you already have, or to give your rules to another storyteller, even one on another Horatio server.
+**Setup › Troupe › Export and import** carries a troupe's customisation to another troupe: to start a new chronicle from rules you already have, or to give your rules to another storyteller, even one on another Horatio server.
 
 ### Exporting
 
@@ -1330,7 +1327,7 @@ A player can say their character committed diablerie, marked **Diablerie**. Befo
 
 Where the troupe's **Blood bonds** setting (in the Bonds tab's **Settings**) is **Players report and staff approves**, each drink of vampire blood a player reports for their character waits here, marked **Blood bond**: who drank whose blood, on which night, at a game or in a downtime. Approving adds the drink to the bond's log, starting the bond if there isn't one; a drink the regnant's player reported also marks the bond known to its regnant. Declining tells the player your note. Horatio warns you when the thrall holds a full bond to someone else, which makes them immune to other bonds (Errata, p. 295), and won't approve it.
 
-Blood bonds are switched on and off in the [Features list](#features) (off by default: no bonds anywhere; what was recorded, and any drink still waiting, is kept and comes back when it's switched on). Switched on, they're kept one of three ways:
+Blood bonds are switched on and off in its card in [Setup](#features) (off by default: no bonds anywhere; what was recorded, and any drink still waiting, is kept and comes back when it's switched on). Switched on, they're kept one of three ways:
 
 - **Staff manages**, as they start: running staff record every drink on **Court › Bonds**.
 - **Players report and staff approves**: players report their characters' drinks from the sheet or the Play View, and you approve them here.
@@ -1572,7 +1569,7 @@ Exporting changes nothing in the cycle. A download, and each save to Drive, goes
 
 #### Connecting Google Drive
 
-Under **Setting up › Connectors**, the **Google Drive** card shows where the troupe's archives go. Only storytellers change it; assistant storytellers can see it and save to it.
+Under **Setup › Troupe › Connectors**, the **Google Drive** card shows where the troupe's archives go. Only storytellers change it; assistant storytellers can see it and save to it.
 
 - **Connect Google Drive** takes you to Google, to choose an account and let Horatio make files in its Drive. Horatio can see and change only the files it makes itself, nothing else in that Drive. Back in Horatio, it has made a folder, "Horatio – *troupe*", and the card names the account and links the folder. Share the folder with your staff in Drive as you would any other.
 - **New folder…** makes another folder in the same account, with the name you give: cycles saved from then on get new docs there, and the old folder stays as it is.
@@ -1583,7 +1580,7 @@ If someone takes back Horatio's access from their Google account, saving says th
 
 ### Player Nominations
 
-> **If your troupe uses this:** switch on **Player Nominations** in the [Features list](#features) of Setting up › Settings.
+> **If your troupe uses this:** switch on **Player Nominations** in its card in [Setup](#features).
 
 Each downtime form gets a **Player Nominations** section, where players write short notes praising someone's roleplaying, each optionally linked to a character in the troupe or one of its staff. They don't use actions. You read them on the cycle's **Nominations** tab, open to storytellers and assistant storytellers, once a player submits their downtime.
 
@@ -1597,7 +1594,7 @@ Every starred nomination, from every month, rotates in a quiet line at the foot 
 
 ### Remembrances
 
-> **If your troupe uses this:** switch on **Remembrances** in the [Features list](#features) of Setting up › Settings.
+> **If your troupe uses this:** switch on **Remembrances** in its card in [Setup](#features).
 
 When a character leaves play, the troupe can ask everyone in the next downtime for a memory of them.
 
@@ -1692,7 +1689,7 @@ A conversation's own page shows who is in it and who left, where it stands, and 
 
 Under **By hand**, staff can **Close it now** (Horatio keeps its history, then deletes its channel, within a minute or two; held in Horatio, nobody can write in it from then on), **Keep it open** when it's marked to close for any reason, or **Reopen it** once closed, in a new channel that starts with a link to its history. A conversation left with one character, or whose characters have another, can't be reopened: ask for a new one.
 
-A storyteller stops one player asking for conversations (and sending letters) under **Settings › Between characters** (see [Between characters](#between-characters)).
+A storyteller stops one player asking for conversations (and sending letters) under **Setup › Community** (see [Between characters](#between-characters)).
 
 Once a conversation has closed, its page has its **History**, for the players of every character that was ever in it, those who left too, and the troupe's staff. It shows a part of 1,000 messages at a time (**Earlier** and **Later**), each thread under the message it started from, with pins, edits, reactions and pictures. **Search this conversation** finds the messages holding every word you give (at most 50), and **Show** opens one where it is. **Print or save as PDF** opens it as a page to print, as a downtime cycle's archive is; **Download as Markdown** saves it as a file, its pictures linked to Horatio, where only those who may read it can open them. A conversation closed more than once has a history for each time.
 
@@ -1790,7 +1787,7 @@ There are three ways:
 - **A game's XP**, from its night after check-in (see [Awarding a game's XP](#awarding-a-games-xp)).
 - **Game night › Award XP**, for the whole troupe at once without check-in: set what **Everyone gets**, raise or lower it per character with the arrows (0 for someone who missed it), write the **Note everyone gets**, and choose **Award…**. Tick **Also add to floor and ceiling** to raise them by the amount everyone gets.
 
-  No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling): one already at or above it gets nothing. With **Also add to floor and ceiling** ticked, the ceiling goes up first. Before you confirm, each character the ceiling holds back shows what it gets, such as *4 of 6: at the ceiling*, and the total held back is beside the sum. Afterwards Horatio says who was held back and by how much, and each such entry in the character's XP history says so after your note. A troupe that has never had a floor and ceiling (a chronicle that began before Horatio with nothing set) caps nothing, and the page says so: set them under Settings › XP first.
+  No character's award takes it past the troupe's [XP ceiling](#the-xp-floor-and-ceiling): one already at or above it gets nothing. With **Also add to floor and ceiling** ticked, the ceiling goes up first. Before you confirm, each character the ceiling holds back shows what it gets, such as *4 of 6: at the ceiling*, and the total held back is beside the sum. Afterwards Horatio says who was held back and by how much, and each such entry in the character's XP history says so after your note. A troupe that has never had a floor and ceiling (a chronicle that began before Horatio with nothing set) caps nothing, and the page says so: set them under Setup › Advancement first.
 
   With [catch-up XP](#xp-settings) on, each row of a character well below the ceiling shows what it gets on top, such as *+3 catch-up*, and the sum says how much catch-up XP goes to how many. It is worked out from what each character gets once held to the ceiling.
 - **Award XP…** on one character's ⋯ on the [Roster](#each-characters-actions).
@@ -1799,12 +1796,12 @@ Completing a downtime gives the cycle's completion XP by itself, as the characte
 
 ### The XP floor and ceiling
 
-The **XP floor and ceiling** card (on the Overview and in Settings › XP) shows:
+The **XP floor and ceiling** card (on the Overview and in Setup › Advancement) shows:
 
 - **Ceiling**: the most XP a character here could have by now: the starting XP, every game's XP and every downtime's XP.
 - **Floor**: the same without the downtimes. New characters built for the troupe start at the floor, unless the troupe uses the [New Character Incentive](#xp-settings).
 
-Awarding a game's XP and closing a cycle can add to them (the tick boxes above). **What changed them** lists each change. For a chronicle that began before Horatio, storytellers can set either figure by hand on the card in Settings › XP: change it, say **Why**, and choose **Save**. Games and downtimes still add to them afterwards.
+Awarding a game's XP and closing a cycle can add to them (the tick boxes above). **What changed them** lists each change. For a chronicle that began before Horatio, storytellers can set either figure by hand on the card in Setup › Advancement: change it, say **Why**, and choose **Save**. Games and downtimes still add to them afterwards.
 
 When a character asks to join, Horatio sets its XP against these figures: below the floor it is offered a top-up, and above the ceiling staff choose to keep or take away the excess (see [Characters asking to join](#characters-asking-to-join)).
 
@@ -1818,9 +1815,9 @@ A character's **XP debt** card, on its Experience tab, shows what it owes, from 
 
 ### The game XP chart
 
-![Settings › XP › Game XP chart, being changed to taper by XP earned in play.](images/running-a-troupe/game-xp-chart.png)
+![Setup › Advancement › Game XP chart, being changed to taper by XP earned in play.](images/running-a-troupe/game-xp-chart.png)
 
-With nothing set, a game gives everyone there the same XP, and staff are warned past 10 a month, as the book has it. Storytellers can change that under **Setting up › Settings › XP › Game XP chart**:
+With nothing set, a game gives everyone there the same XP, and staff are warned past 10 a month, as the book has it. Storytellers can change that under **Setting up › Setup › Advancement › Game XP chart**:
 
 - **By XP earned in play**: bands of [XP earned in play](glossary.md#xp-earned-in-play), each with XP for a game attended (and an absentee game). **Start from** *Flat* or *Tapering* (less XP a game as XP earned in play grows), **Add a band**, or remove one. XP earned in play doesn't count starting XP, what joining gave, catch-up XP or self-entered XP, so it is less than the sheet's **Total XP**.
 - **Adjustments**: extras staff tick for a character when awarding, such as "Helped +1, once a month", each with an optional limit a month.

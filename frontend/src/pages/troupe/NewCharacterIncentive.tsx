@@ -4,7 +4,7 @@ import type { TroupeOut } from "../../api/types";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
 import { ErrorText } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /** What a new character built for the troupe starts with, in words. */
 export function startingText(t: Pick<TroupeOut, "new_character_incentive" | "new_character_xp" | "starting_xp" | "xp_floor">): string {

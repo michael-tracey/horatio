@@ -6,7 +6,7 @@ import { SettingCard, SettingForm, useSettingForm } from "../../components/Setti
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useCatalogue } from "../../catalogue";
 import { SectionLabel } from "../../components/Headings";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Kind = "none" | "date" | "games";
 type Excluded = { category: string; name: string };

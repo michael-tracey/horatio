@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, makeCustodian, person, run } from "./support";
+import { closeContextsAfterEach, makeCustodian, person, run, setupPage, setupSection } from "./support";
 
 /**
  * Searching everything from the top bar (#1046): a character and a boon found and
@@ -74,9 +74,9 @@ test("the top bar finds a character and a boon, each opening its page (#1046)", 
   const panel = onPhone() ? l.getByRole("dialog", { name: `${word} Marsh owes The Harbourmaster` }) : l.getByRole("complementary", { name: `${word} Marsh owes The Harbourmaster` });
   await expect(panel).toBeVisible();
 
-  // Its lead gives the troupe an abbreviation, beside its name in Settings › Names (#1153).
+  // Its lead gives the troupe an abbreviation, beside its name in Setup › Troupe (#1153).
   const abbreviation = `Q${run.slice(-9)}`;
-  await l.goto(`/troupes/${troupe.id}/settings/names`);
+  await setupSection(l, troupe.id, "troupe");
   await expect(l.getByRole("region", { name: "Name", exact: true })).toContainText(court);
   const setting = l.getByRole("region", { name: "Abbreviation" });
   await setting.getByRole("textbox", { name: "Abbreviation" }).fill(abbreviation);
@@ -100,7 +100,7 @@ test("the top bar finds a character and a boon, each opening its page (#1046)", 
   expect(await l.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
 
-test("the troupe's search in the sidebar (on a phone, its top bar) and the site's top bar open a setting where it is (#1047, #1133, #1517)", async ({ browser }) => {
+test("the troupe's search in the sidebar (on a phone, its top bar) and the site's top bar open a setting where it is in Setup (#1047, #1133, #1517, #1515)", async ({ browser }) => {
   const custodian = await person(browser, "findset-custodian");
   makeCustodian(custodian.email);
   await custodian.page.reload();
@@ -120,8 +120,8 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
     return page.getByRole("searchbox", { name: "Find a page or setting" });
   };
 
-  // From Settings › Getting ready: part of a card's name, and the card is scrolled to and glows on its part of Settings.
-  await l.goto(`${base}/settings/getting-ready`);
+  // From Setup › At a glance: part of a card's name, and the card is scrolled to and glows in its section of Setup.
+  await setupSection(l, troupe.id);
   let find = await troupeFind(l);
   await find.fill("ceiling");
   const found = l.getByRole("list", { name: "Settings found" });
@@ -131,7 +131,7 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
   expect(await l.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   expect((await hit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await hit.click();
-  await expect(l).toHaveURL(new RegExp(`${base}/settings/xp#settings-xp-range$`));
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/advancement#setting-xp-range$`));
   const card = l.getByRole("region", { name: "XP floor and ceiling" });
   await expect(card).toBeInViewport();
   await expect(card).toHaveAttribute("data-found", "");
@@ -139,17 +139,16 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
   if (onPhone()) await expect(find).toHaveCount(0);
   else await expect(find).toHaveValue("");
 
-  // From another page, a word of what it does: Enter opens the first, its tab's Settings open at its card.
-  await l.goto(`${base}/specialisations`);
+  // From a setting's own page in Setup, a word of what it does: Enter opens the first, at its card in its section.
+  await setupPage(l, troupe.id, "world/specialisations", "Specialisation lists");
+  // Once it has gone on to its first kind: a change of page puts a phone's search box away.
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/world/specialisations/[a-z-]+$`));
   find = await troupeFind(l);
   await find.fill("stickers");
   await expect(found.getByRole("link").first()).toContainText("Badges");
   await find.press("Enter");
-  await expect(l).toHaveURL(new RegExp(`${base}/at-game#settings-badges$`));
-  const dialog = l.getByRole("dialog", { name: "At game settings" });
-  await expect(dialog.getByRole("region", { name: "Badges" })).toBeInViewport();
-  await l.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/game-nights#setting-badges$`));
+  await expect(l.getByRole("region", { name: "Badges", exact: true })).toBeInViewport();
 
   // The top bar finds them too, on the troupe's pages.
   await l.goto(base);
@@ -161,12 +160,12 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
   await l.getByRole("searchbox", { name: "Search for" }).fill("throw pictures");
   const settings = l.getByRole("dialog", { name: "Search" }).getByRole("region", { name: "Settings" });
   await settings.getByRole("link", { name: /^Throw pictures/ }).click();
-  await expect(l).toHaveURL(new RegExp(`${base}/at-game#settings-throw-pictures$`));
-  await expect(l.getByRole("dialog", { name: "At game settings" }).getByRole("region", { name: "Throw pictures" })).toBeVisible();
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/game-nights#setting-throw-pictures$`));
+  await expect(l.getByRole("region", { name: "Throw pictures", exact: true })).toBeInViewport();
 
-  // An assistant storyteller finds a setting on Setting up, but not from the top bar (#1133).
+  // An assistant storyteller finds a setting in Setup, but not from the top bar (#1133).
   const a = assistant.page;
-  await a.goto(`${base}/settings/getting-ready`);
+  await setupSection(a, troupe.id);
   await (await troupeFind(a)).fill("ceiling");
   await expect(a.getByRole("list", { name: "Settings found" }).getByRole("link", { name: /^XP floor and ceiling/ })).toBeVisible();
   await a.goto(base);
@@ -180,7 +179,7 @@ test("the troupe's search in the sidebar (on a phone, its top bar) and the site'
   await expect(assistantSearch.getByRole("region", { name: "Help" })).toBeVisible();
   await expect(assistantSearch.getByRole("region", { name: "Settings" })).toHaveCount(0);
 
-  // A narrator has no Setting up, and finds no settings: the troupe's search finds them pages alone.
+  // A narrator has no Setup, and finds no settings: the troupe's search finds them pages alone.
   const n = narrator.page;
   await n.goto(base);
   await (await troupeFind(n)).fill("work");

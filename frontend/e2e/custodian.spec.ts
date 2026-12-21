@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, PASSWORD, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, openNewTroupe, settingsPart, topBar } from "./support";
+import { closeContextsAfterEach, run, PASSWORD, shots, person, makeCustodian, builtVampire, ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, openNewTroupe, setupSection, topBar } from "./support";
 
 /** What the custodian does with people's accounts and characters. */
 
@@ -486,8 +486,8 @@ test("a custodian without custodian access looks after the site and reads a trou
   expect(backup.status(), await backup.text()).toBe(409);
   expect(backup.headers()["x-horatio-custodian-access"]).toBeUndefined();
 
-  // The troupe's settings, as its storytellers see them.
-  await settingsPart(k, troupeId, "xp");
+  // The troupe's Setup, as its storytellers see it.
+  await setupSection(k, troupeId, "joining");
   const incentive = k.getByRole("switch", { name: "Use the New Character Incentive" });
   await expect(incentive).not.toBeChecked();
   await expect(offer).toHaveCount(0);
@@ -533,7 +533,8 @@ test("the custodian switches on custodian access from the Custodian page's menu 
   const workOn = k.getByRole("button", { name: "Work on this troupe as custodian…" });
   await expect(workOn).toBeVisible();
   await expect(k.getByText(/stays on for an hour after you last use it, and if you play in this troupe its lead is told/)).toBeVisible();
-  await expect(k.getByRole("heading", { name: "Archive the troupe" })).toHaveCount(0);
+  const editInSetup = k.locator("main").getByRole("link", { name: "Edit in Setup" });
+  await expect(editInSetup).toHaveCount(0);
   await k.screenshot(shots("custodian-work-on-troupe"));
   await workOn.click();
   await expect(offer.getByLabel("Reason")).toHaveValue(`Working on ${name}`);
@@ -543,10 +544,13 @@ test("the custodian switches on custodian access from the Custodian page's menu 
   // On, with the lead's controls, without a reload; the button goes.
   await expect(banner).toContainText("Custodian access is on.");
   await expect(banner).toContainText(`Working on ${name}`);
-  await expect(k.getByRole("heading", { name: "Archive the troupe" })).toBeVisible();
+  await expect(editInSetup.first()).toBeVisible();
   // The last: the Overview's own, after the sidebar's (#1517).
   await expect(k.locator("main").getByRole("link", { name: "Award XP" }).last()).toBeVisible();
   await expect(workOn).toHaveCount(0);
+  // The lead's archiving is in Setup › Troupe.
+  const troupeSetup = await setupSection(k, troupeId, "troupe");
+  await expect(troupeSetup.getByRole("region", { name: "Archive the troupe", exact: true })).toBeVisible();
 
   // And the Custodian page's button goes while it is on.
   await (await topBar(k)).getByRole("link", { name: "Custodian", exact: true }).click();

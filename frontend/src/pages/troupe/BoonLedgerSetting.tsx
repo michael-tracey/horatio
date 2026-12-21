@@ -11,12 +11,12 @@ import { ApprovalKinds } from "./BoonApproval";
 import { approvalSummary } from "./boonApproval";
 import { ToldOfReports } from "./BoonReportsTold";
 import { TalonsSetting } from "./BoonTalons";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /**
  * How the troupe keeps its boon ledger (#685): what players see, review, the Harpy, talons
  * and the ban. In the Boons tab's Settings (#784, #909); the ledger itself is switched on
- * and off in Settings' Features list. Switched off, it's hidden everywhere; what was
+ * and off in its card's header in Setup (#1515). Switched off, it's hidden everywhere; what was
  * registered is kept, and comes back when it is switched on again.
  */
 export function BoonLedgerSetting({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boolean }) {

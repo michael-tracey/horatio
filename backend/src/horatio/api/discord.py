@@ -270,7 +270,9 @@ def discord_callback(
 
     def back(outcome: str) -> RedirectResponse:
         query = urlencode({"discord": outcome})
-        return RedirectResponse(f"/troupes/{troupe.id}/connectors?{query}", status_code=303)
+        return RedirectResponse(
+            f"/troupes/{troupe.id}/setup/troupe/connectors?{query}", status_code=303
+        )
 
     overflow = bool(row.settings.get("pending_overflow"))
     settings = {

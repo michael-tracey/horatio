@@ -9,7 +9,7 @@ import { BondsTab } from "./BondsTab";
 const BondWeb = lazy(() => import("./BondWeb").then((m) => ({ default: m.BondWeb })));
 
 /** The troupe's blood bonds, for its running staff: the list, and the same bonds as a web
- * (#708), with the trail back to Bonds above it (#1344). `settings` is the tab's Settings button. */
+ * (#708), with the trail back to Bonds above it (#1344). `settings` is the tab's "Settings ›" link into Setup (#1515). */
 export function BondsPages({ troupeId, troupeName, settings }: { troupeId: string; troupeName: string; settings?: ReactNode }) {
   const base = `/troupes/${troupeId}/bonds`;
   return (

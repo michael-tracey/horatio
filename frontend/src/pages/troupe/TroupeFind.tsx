@@ -3,10 +3,11 @@ import { Link, useNavigate } from "react-router";
 import type { TroupeOut } from "../../api/types";
 import { Icon } from "../../components/Icon";
 import { cx, Input } from "../../components/ui";
+import { useCustodian } from "../../custodianAccess";
 import { SHORTEST } from "../../search/search";
 import type { abilities } from "./roles";
 import { findPages, troupeSettings } from "./troupeFind";
-import { findSettings } from "./settingsIndex";
+import { findSettings } from "./setupRegistry";
 import type { TabGroup } from "./troupeTabs";
 
 /** Pages, and settings, shown at once; a word more narrows them. */
@@ -43,7 +44,8 @@ export function TroupeFind({
   const words = text.trim();
   const searching = words.length >= SHORTEST;
   const pages = searching ? findPages(groups, words) : [];
-  const settings = searching ? findSettings(troupeSettings(troupe, can), words) : [];
+  const custodian = useCustodian();
+  const settings = searching ? findSettings(troupeSettings(troupe, can, custodian), words) : [];
   const showing = open && searching;
   const first = pages[0]?.tab.to ?? settings[0]?.to;
   const count = pages.length + settings.length;

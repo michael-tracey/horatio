@@ -4,13 +4,13 @@ import { BOND_SETTINGS, type BondSetting } from "../../bonds";
 import { RadioList } from "../../components/RadioList";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { ErrorText } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /**
  * How Horatio tracks the troupe's blood bonds, once they're on: with its running staff
  * recording them; with players reporting drinks for staff to approve; or with players
  * recording them (#661). In the Bonds tab's Settings (#784, #909); bonds are switched on
- * and off in Settings' Features list, which hides every bond and every drink
+ * and off in its card's header in Setup (#1515), which hides every bond and every drink
  * waiting while keeping what was recorded.
  */
 export function BloodBondsSetting({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boolean }) {
@@ -38,7 +38,7 @@ export function BloodBondsSetting({ troupe, canEdit }: { troupe: TroupeOut; canE
             label="How Horatio tracks blood bonds"
             hideLabel
             value={now}
-            // Off is the Features list's switch, the one place it is set.
+            // Off is the card's switch, in its header , the one place it is set.
             options={BOND_SETTINGS.filter((s) => s.value !== "off").map((s) => ({ value: s.value, label: s.label, hint: s.meaning }))}
             disabled={save.isPending}
             onChange={(setting) => save.mutate(setting)}

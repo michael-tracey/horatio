@@ -7,8 +7,6 @@ import { RowEditor, useRowEditor } from "../../components/RowEditor";
 import { Badge, Button, Card, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
 import { useHouseSplat } from "./HouseSplat";
-import { InfluenceLookback } from "./InfluenceLookback";
-import { RareDisciplinesSetting } from "./RareDisciplinesSetting";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading, SectionLabel } from "../../components/Headings";
 
@@ -136,8 +134,6 @@ export function AllowancesSection({ troupeId, canEdit }: { troupeId: string; can
         </div>
         <ErrorText error={remove.error} />
       </Card>
-      <RareDisciplinesSetting troupeId={troupeId} canEdit={canEdit} />
-      <InfluenceLookback troupeId={troupeId} canEdit={canEdit} />
     </div>
   );
 }

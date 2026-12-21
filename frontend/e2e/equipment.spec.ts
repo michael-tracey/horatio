@@ -370,7 +370,7 @@ test("a storyteller gives a blessing that expires with the downtime cycle, its p
   });
   await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
 
-  // Items don't expire until the lead switches it on, in the Features list of the troupe's settings.
+  // Items don't expire until the lead switches it on, in its card in Setup › Between games.
   const l = lead.page;
   await switchFeature(l, troupe.id, "Items that expire", true);
 

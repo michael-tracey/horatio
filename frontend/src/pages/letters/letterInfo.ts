@@ -1,5 +1,5 @@
 /**
- * What each of the troupe's letters options does, for its (i) under Settings › Between
+ * What each of the troupe's letters options does, for its (i) under Setup ›
  * characters (#1493): what turning it on or off changes, who sees it, and its default.
  *
  * Keyed by the troupe's letters settings (`LetterSettingsOut`), so a new option has to

@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { DefaultBloodlinesOut } from "../../api/types";
-import { Button, Card, ErrorText, Loading, Select } from "../../components/ui";
+import { Button, ErrorText, Loading, Select } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
 import { useRulesAction } from "../../hooks";
+import { SETTINGS } from "./setupRegistry";
 
 type Row = DefaultBloodlinesOut["clans"][number];
 
@@ -68,8 +70,9 @@ export function DefaultBloodlinesCard({
     }
   };
   return (
-    <Card
-      title="Default bloodlines"
+    <SettingCard
+      setting={SETTINGS.defaultBloodlines}
+      about={null}
       actions={
         canEdit &&
         editing === null && (
@@ -138,6 +141,6 @@ export function DefaultBloodlinesCard({
           </div>
         </form>
       )}
-    </Card>
+    </SettingCard>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, PASSWORD, run, shots, person, makeCustodian, topBar, expectPartOpen } from "./support";
+import { closeContextsAfterEach, PASSWORD, run, shots, person, makeCustodian, topBar, setupPage } from "./support";
 
 /** The app itself: About, the Help pages, signing in on the way to a link, and reloading after a deploy. */
 
@@ -441,8 +441,7 @@ test("the browser tab names the page: the tab open, then the troupe or character
   await p.goto(`/troupes/${troupeId}/players`);
   await expect(p).toHaveTitle(`Players · ${troupe} · Horatio`);
   // A tab's own tabs come first.
-  await p.goto(`/troupes/${troupeId}/house-rules/costs`);
-  await expectPartOpen(p, "Costs");
+  await setupPage(p, troupeId, "advancement/costs", "Costs");
   expect(await p.title()).toMatch(new RegExp(`^Costs · .+ · ${troupe} · Horatio$`));
 
   const character = await p.request.post("/api/characters", { headers: { "X-Horatio": "1" }, data: { splat: "vampire", name: "Tabitha Tallis" } });

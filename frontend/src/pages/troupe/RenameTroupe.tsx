@@ -10,7 +10,7 @@ import { Button, ErrorText, Field, Input, Loading, Notice } from "../../componen
 import { useCustodianOn } from "../../custodianAccess";
 import { useAction } from "../../hooks";
 import { abilities } from "./roles";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /** The longest name a troupe may have, as the server has it (api/troupes.py). */
 const LONGEST_NAME = 200;
@@ -28,7 +28,7 @@ export function sameName(name: string, troupe: Pick<TroupeOut, "id">, others: Pi
 }
 
 /**
- * The troupe's name (#1405), first of Settings › Names: Rename… for its lead storyteller and
+ * The troupe's name (#1405), first of Setup › Troupe: Rename… for its lead storyteller and
  * the custodian with custodian access on; read-only for its other running staff. The
  * profile's Name and description on the Overview renames it too.
  */

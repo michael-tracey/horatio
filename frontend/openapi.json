@@ -65000,6 +65000,14 @@
             "title": "Actions",
             "type": "integer"
           },
+          "changed": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
           "checks": {
             "title": "Checks",
             "type": "integer"
@@ -65038,6 +65046,14 @@
           "profile": {
             "title": "Profile",
             "type": "boolean"
+          },
+          "rows": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Rows",
+            "type": "object"
           },
           "staff": {
             "title": "Staff",

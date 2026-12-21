@@ -5,7 +5,7 @@ import { RadioList } from "../../components/RadioList";
 import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { ErrorText, Loading } from "../../components/ui";
 import { pageText } from "./bookPage";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Row = ClanWeaknessesOut["clans"][number];
 type Book = Row["chosen"];

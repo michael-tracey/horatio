@@ -5,7 +5,7 @@ import { Checkbox } from "../../components/Checkbox";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { ErrorText, Loading } from "../../components/ui";
 import { kindPages } from "./npcKinds";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 type Draft = { epic: boolean; vol2: string[] };
 

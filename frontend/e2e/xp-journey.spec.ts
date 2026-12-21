@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, creatingVampire, goToStep, makeCustodian, person, run, settingsPart, troupeTab } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, characterTab, closeContextsAfterEach, creatingVampire, goToStep, makeCustodian, person, run, setupSection, troupeTab } from "./support";
 
 /**
  * A troupe's XP through a stretch of play (#1237), as its players and staff see it: a
@@ -298,7 +298,7 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
   });
 
   await test.step("6. With the New Character Incentive, Nell starts with the starting 40 and a quarter of the 31 a character could have earned: 47", async () => {
-    await settingsPart(l, troupeId, "xp");
+    await setupSection(l, troupeId, "joining");
     const incentive = l.getByRole("switch", { name: "Use the New Character Incentive" });
     await expect(l.getByText("New characters start with 47 XP: the starting 40 XP and the New Character Incentive.")).toBeVisible();
     await incentive.click();
@@ -350,7 +350,7 @@ test("a troupe's XP through games, downtimes, Award XP, new characters, a move a
   });
 
   await test.step("8. Catch-up XP: 3 more with each award for a character more than 5 below the ceiling", async () => {
-    await settingsPart(l, troupeId, "xp");
+    await setupSection(l, troupeId, "advancement");
     const card = l.getByRole("region", { name: "Catch-up XP" });
     await card.getByRole("checkbox", { name: /Give catch-up XP/ }).check();
     await card.getByLabel("Gap below the ceiling").fill("5");

@@ -223,15 +223,19 @@ test("no screen is wider than a phone", async ({ browser }) => {
   await crawl(narrator.page, "narrator", [base], [base], wide, seen);
 
   // The storyteller, who is the custodian too.
-  const staffSeeds = [base, "/custodian", `/characters/${pc}`, `${base}/games/${game.id}`, `${base}/downtimes/${cycle.id}`, `${base}/npcs/${npcs[0]}`, `/characters/${npcs[0]}`];
+  // Setup's settings with a page of their own open from "Open ›" in their cards, not from a tab or picker, so the walk starts at each (#1515).
+  const setupPages = ["troupe/connectors", "troupe/export-and-import", "world/setting", "world/specialisations", "joining/starting-points", "advancement/costs", "rules/checks", "rules/house-traits", "rules/book-traits", "rules/languages", "rules/written-rules", "between-games/downtime-actions", "between-games/keywords"];
+  const staffSeeds = [base, "/custodian", `/characters/${pc}`, `${base}/games/${game.id}`, `${base}/downtimes/${cycle.id}`, `${base}/npcs/${npcs[0]}`, `/characters/${npcs[0]}`, ...setupPages.map((page) => `${base}/setup/${page}`)];
   await crawl(l, "staff", staffSeeds, [base, "/custodian", `/characters/${pc}`, `/characters/${npcs[0]}`], wide, seen);
   for (const url of [`/play/troupes/${troupeId}/scenes`, `/play/troupes/${troupeId}/scenes/${scene.id}`, "/charts"]) {
     seen.push(`staff ${screen(url)}`);
     await visit(l, "staff", url, wide);
   }
 
-  // The walk reached the troupe's tabs at the back of its picker, not only the first few.
-  expect(seen).toContain(`staff ${screen(`${base}/export-and-import`)}`);
+  // The walk reached the troupe's tabs at the back of its picker, not only the first few, and Setup's last section from its list.
+  expect(seen).toContain(`staff ${screen(`${base}/setup/community`)}`);
+  // And the parts of Setup's Specialisation lists, from its picker.
+  expect(seen).toContain(`staff ${screen(`${base}/setup/world/specialisations/influence-elite`)}`);
   expect(seen).toContain(`player ${screen(`/characters/${pc}/results`)}`);
   // And an NPC's, now in a picker too (#1220).
   expect(seen).toContain(`staff ${screen(`/characters/${npcs[0]}/ic-chat`)}`);
@@ -289,7 +293,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
-  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/npcs`, `/troupes/${troupeId}/setup/rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
   for (const size of ["normal", "large"]) {
     await send(l, "PATCH", "/api/preferences", { text_size: size });
     for (const width of [320, 360]) {
@@ -499,7 +503,7 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
   // Both make "FC" and the first digit of `run`, so each goes by its full name.
   await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue-Cholmondeley ${run}`, lead_handle: custodian.handle });
   expect((await send(l, "GET", `/api/troupes/${troupeId}`)).abbreviation).toBe(troupeName);
-  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/house-rules/checks`, `/t/${troupeId}`];
+  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/setup/rules/checks`, `/t/${troupeId}`];
   await send(l, "PATCH", "/api/preferences", { text_size: "large" });
 
   const wrong: string[] = [];
@@ -515,7 +519,8 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
       await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
       const at = `${state}, ${screen(url)}`;
       // On a troupe's own pages a phone's top bar names the troupe for its staff, the heading kept for screen readers (#1517).
-      const menu = l.getByRole("button", { name: "Open the troupe menu" });
+      // In a Setup section its menu button is a back arrow to Setup's list (#1515).
+      const menu = l.getByRole("button", { name: "Open the troupe menu" }).or(l.getByRole("link", { name: "Back to Setup", exact: true }));
       const named = (await menu.isVisible()) ? menu.locator("..").getByText(troupeName, { exact: true }) : heading;
       const box = (await named.boundingBox())!;
       if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
