@@ -889,6 +889,11 @@ html[data-theme="goblet"] {
   }
 }
 
+/* No troupe bottom bar: nothing at the foot of the screen needs lifting (#1539). */
+:root {
+  --troupe-bar-h: 0px;
+}
+
 /* A troupe's top bar and bottom bar of shortcuts for its staff, on a phone (#1517): the
    page's foot, and the site's, scroll clear of the bottom bar, and whatever is scrolled to
    (a field the focus moves to, a menu's last item) stops clear of both bars. */
@@ -896,6 +901,10 @@ html[data-theme="goblet"] {
   html.troupe-bottom-bar {
     scroll-padding-top: 4.5rem;
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+    /* The bottom bar's height: its shortcuts (`min-h-15`) and its border, over the home
+       indicator. A bar stuck or fixed at the foot of the screen on a troupe's page sits on
+       top of it with `bottom-(--troupe-bar-h)` (#1539). */
+    --troupe-bar-h: calc(3.75rem + 1px + env(safe-area-inset-bottom, 0px));
   }
   html.troupe-bottom-bar body {
     padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
