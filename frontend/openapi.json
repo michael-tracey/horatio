@@ -15387,6 +15387,31 @@
         "title": "CharacterListOut",
         "type": "object"
       },
+      "CharacterNameOut": {
+        "description": "One of the troupe's characters, by name only (#1542): who may hold a personal\ndomain, for a domain's editor to choose from.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "CharacterNameOut",
+        "type": "object"
+      },
       "CharacterNextOut": {
         "description": "What is next for one character: its player's steps, then staff's, then what is\ncoming up. No steps when there is nothing.",
         "properties": {
@@ -23888,6 +23913,99 @@
           "note"
         ],
         "title": "DisputeIn",
+        "type": "object"
+      },
+      "DomainEditingOut": {
+        "description": "A domain on the map the viewer edits (#1542), and how far.",
+        "properties": {
+          "domain_id": {
+            "format": "uuid",
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "feeding",
+              "borders"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_id",
+          "level"
+        ],
+        "title": "DomainEditingOut",
+        "type": "object"
+      },
+      "DomainEditorIn": {
+        "properties": {
+          "level": {
+            "enum": [
+              "feeding",
+              "borders"
+            ],
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "title": "DomainEditorIn",
+        "type": "object"
+      },
+      "DomainEditorOut": {
+        "description": "A character staff let edit a domain (#1542; horatio.domain_editors).",
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "ended_why": {
+            "title": "Ended Why",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "feeding",
+              "borders"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id",
+          "name",
+          "kind",
+          "level",
+          "ended_at",
+          "ended_why"
+        ],
+        "title": "DomainEditorOut",
         "type": "object"
       },
       "DomitorChoiceOut": {
@@ -43387,6 +43505,14 @@
             "title": "Current",
             "type": "boolean"
           },
+          "editors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DomainEditorOut"
+            },
+            "title": "Editors",
+            "type": "array"
+          },
           "ends_on": {
             "anyOf": [
               {
@@ -43736,6 +43862,14 @@
           "claims_shown": {
             "title": "Claims Shown",
             "type": "boolean"
+          },
+          "editing": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DomainEditingOut"
+            },
+            "title": "Editing",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -106337,7 +106471,7 @@
         ]
       },
       "patch": {
-        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history.",
+        "description": "Change an area: its shape, or what it is. Ending a claim keeps it, as history.\nA domain's editor at the borders level moves its border's points (#1542).",
         "operationId": "change_area_api_maps__map_id__areas__area_id__patch",
         "parameters": [
           {
@@ -106394,6 +106528,190 @@
           }
         },
         "summary": "Change Area",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/areas/{area_id}/editors/{character_id}": {
+      "delete": {
+        "description": "Take a domain's tools from a character. What it recorded stays as it is.",
+        "operationId": "remove_editor_api_maps__map_id__areas__area_id__editors__character_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Editor",
+        "tags": [
+          "maps"
+        ]
+      },
+      "put": {
+        "description": "Let a character, a PC or an NPC, edit a domain (#1542): its feeding grounds, or\nits borders too. Its player gets the tools; an NPC's, those it is assigned to.",
+        "operationId": "grant_editor_api_maps__map_id__areas__area_id__editors__character_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainEditorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Editor",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/characters": {
+      "get": {
+        "description": "The troupe's characters a domain's editor may give a personal domain to (#1542):\nthose on its Who's Who, its PCs and the NPCs players know of, by name and nothing\nelse. For staff, and for those who edit a domain on the map.",
+        "operationId": "character_names_api_maps__map_id__characters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CharacterNameOut"
+                  },
+                  "title": "Response Character Names Api Maps  Map Id  Characters Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Character Names",
         "tags": [
           "maps"
         ]

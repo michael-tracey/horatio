@@ -12,6 +12,7 @@ import { Button, Card, ErrorText, Loading, Notice, Select } from "../../componen
 import { useWidePage } from "../../components/widePage";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
 import { setupLink } from "../troupe/setupRegistry";
+import { editsDomain } from "./domainEdit";
 import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
 import { today, withPast } from "./mapEdit";
@@ -245,6 +246,11 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         {map.can_edit && view === "map" && canvas === "ready" && !tools.on && (
           <Button variant="secondary" className="min-h-11" onClick={tools.start}>
             Edit the map
+          </Button>
+        )}
+        {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && (
+          <Button variant="secondary" className="min-h-11" onClick={tools.start}>
+            Edit my domain
           </Button>
         )}
         {!side && (

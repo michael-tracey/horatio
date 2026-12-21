@@ -40,6 +40,7 @@ const area = (over: Partial<MapAreaOut>): MapAreaOut => ({
   current: false,
   territory_id: null,
   territory_archived: false,
+  editors: [],
   notes: "",
   ...over,
 });
@@ -75,6 +76,7 @@ const map = (over: Partial<MapOut> = {}): MapOut => ({
   tile_area: null,
   claims_shown: true,
   can_edit: true,
+  editing: [],
   areas: [area({})],
   pins: [pin({})],
   placeable: [],
@@ -247,5 +249,74 @@ describe("the staff's map tools (#1522)", () => {
     expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } });
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { x: 0.7, y: 0.7 } }));
+  });
+});
+
+describe("domain editors (#1542)", () => {
+  const domain = area({
+    id: "c1",
+    kind: "claim",
+    name: "The Docks",
+    claimant: { kind: "sect", character_id: null, name: "Camarilla", title: "" },
+    current: true,
+  });
+
+  it("staff add a character as a domain's editor, at a level, with Undo", async () => {
+    const roster = [{ character_id: "k1", character_name: "Lucretia", kind: "pc", retired: false, active_title: "Prince", titles: ["Prince"] }];
+    answering(map({ areas: [domain] }), { "/api/troupes/{troupe_id}/characters": roster });
+    const puts: Call[] = [];
+    vi.spyOn(api, "PUT").mockImplementation((async (path: string, init: { params: { path: Record<string, string> }; body?: unknown }) => {
+      puts.push({ method: "PUT", path, ids: init.params.path, body: init.body });
+      const editors = [{ character_id: "k1", name: "Lucretia", kind: "pc", level: "borders", ended_at: null, ended_why: "" }];
+      return { data: map({ areas: [{ ...domain, editors } as MapAreaOut] }), response: new Response(null, { status: 200 }) };
+    }) as never);
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by Camarilla" }));
+    const form = await screen.findByRole("form", { name: "Add a domain editor" });
+    fireEvent.focus(within(form).getByRole("combobox", { name: "Add a character" }));
+    fireEvent.click(await within(form).findByRole("option", { name: /Lucretia/ }));
+    fireEvent.change(within(form).getByRole("combobox", { name: "May edit" }), { target: { value: "borders" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Add the editor" }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ ids: { map_id: "m1", area_id: "c1", character_id: "k1" }, body: { level: "borders" } });
+    const editors = await screen.findByRole("list", { name: "Editors" });
+    expect(within(editors).getByText("Lucretia")).toBeTruthy();
+    expect(within(editors).getByRole("combobox", { name: "What Lucretia edits" })).toHaveProperty("value", "borders");
+  });
+
+  it("give an editor 'Edit my domain', and tools for their own border alone", async () => {
+    const calls = answering(map({ can_edit: false, editing: [{ domain_id: "c1", level: "borders" }], areas: [domain, area({})] }));
+    show();
+    await screen.findByRole("group", { name: "Map: The city" });
+    expect(screen.queryByRole("button", { name: "Edit the map" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit my domain" }));
+    const tools = screen.getByRole("toolbar", { name: "Map tools" });
+    expect(within(tools).queryByRole("button", { name: "Draw an area" })).toBeNull();
+    expect(within(tools).queryByRole("button", { name: "Add a pin" })).toBeNull();
+
+    // A district is staff's: no points to drag.
+    fireEvent.click(screen.getByRole("button", { name: "Old Town, District" }));
+    expect(screen.getByText("Only staff change this.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Point 1 of Old Town" })).toBeNull();
+
+    // Their own border: add a point after a chosen one.
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by Camarilla" }));
+    const point = screen.getByRole("button", { name: "Point 1 of The Docks" });
+    fireEvent.pointerDown(point, { pointerId: 3, clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(point, { pointerId: 3, clientX: 200, clientY: 100 });
+    fireEvent.click(screen.getByRole("button", { name: "Add a point after it" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { area_id: "c1" } });
+    expect((calls[0]!.body as { points: number[][] }).points).toHaveLength(5);
+  });
+
+  it("leave a feeding-grounds editor's border to staff", async () => {
+    answering(map({ can_edit: false, editing: [{ domain_id: "c1", level: "feeding" }], areas: [domain] }));
+    show();
+    await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit my domain" }));
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by Camarilla" }));
+    expect(screen.getByText("This is your domain. Its border is staff's to move.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Point 1 of The Docks" })).toBeNull();
   });
 });
