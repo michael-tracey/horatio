@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, pagePart, tabSettings, closeTabSettings, setupSection, setupPage, expectPartOpen, addList, chooseIn, makeChanges, openSections } from "./support";
+import { expectTrail, ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, chooseDots, choosePick, closeContextsAfterEach, makeCustodian, openNewTroupe, PASSWORD, person, run, shots, tapMid, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, shutSections, groupTabs, tabSettings, closeTabSettings, setupSection, setupPage, addList, chooseIn, makeChanges, openSections } from "./support";
 
 /** A troupe's setup: its rules, XP range, staff, profile and archiving, and asking for one. */
 
@@ -27,15 +27,16 @@ test("a troupe changes what new characters start with and their downtime actions
   const l = lead.page;
   await (await topBar(l)).getByRole("link", { name: "Troupes" }).click();
   await l.getByRole("link", { name: troupeName }).click();
-  await troupeTab(l, "House rules");
-  await pagePart(l, "Starting points");
+  await expect(l.getByRole("heading", { name: troupeName })).toBeVisible();
+  const troupeId = new URL(l.url()).pathname.split("/")[2]!;
+  await setupPage(l, troupeId, "joining/starting-points", "Starting points");
   await l.getByRole("button", { name: "Edit starting Merits" }).click();
   await l.getByLabel("Points for merits").fill("9");
   await l.getByRole("button", { name: "Save", exact: true }).click();
   await expect(l.getByText("The rule set's: 7 points")).toBeVisible();
   await l.screenshot(shots("starting"));
   // …and four downtime actions a cycle instead of three.
-  await pagePart(l, "Downtime actions");
+  await setupPage(l, troupeId, "between-games/downtime-actions", "Downtime actions");
   await l.getByRole("button", { name: "Edit actions for Everyone" }).click();
   await l.getByLabel("Downtime actions each cycle").fill("4");
   await l.getByRole("button", { name: "Save", exact: true }).click();
@@ -60,7 +61,7 @@ test("a troupe changes what new characters start with and their downtime actions
   await expect(p.getByText("0 of 9 points")).toBeVisible();
 });
 
-test("Settings › Getting ready lists the steps, House rules opens on what plays differently from the book, and Checks come in folded groups that a search looks through (#377, #1048)", async ({ browser }) => {
+test("Setup's At a glance lists the steps of getting ready and what plays differently, and Checks come in folded groups that a search looks through (#377, #1048, #1515)", async ({ browser }) => {
   const custodian = await person(browser, "tally-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "tally-lead");
@@ -70,31 +71,23 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   expect(made.status(), await made.text()).toBe(201);
   const troupeId: string = (await made.json()).id;
 
-  // Settings opens on its Features; Getting ready has the steps: nothing is set up yet.
+  // At a glance has the steps: nothing is set up yet.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}`);
-  await troupeTab(l, "Settings");
-  await expectPartOpen(l, "Features", "Settings");
-  await pagePart(l, "Getting ready", "Settings");
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/getting-ready$`));
-  const steps = l.getByRole("list", { name: "Getting your troupe ready" });
+  const glance = await setupSection(l, troupeId);
+  const steps = glance.getByRole("list", { name: "Getting your troupe ready" });
   await expect(steps.getByRole("listitem")).toHaveCount(8);
-  await expect(l.getByText("0 of 8 done")).toBeVisible();
-  await expect(l.locator("main").getByRole("switch")).toHaveCount(0);
+  await expect(glance.getByText("0 of 8 done")).toBeVisible();
   await l.screenshot(shots("getting-ready-settings"));
-  // House rules open, for running staff, on where the troupe plays differently: nowhere yet.
-  await troupeTab(l, "House rules");
-  const houseRules = l.locator("section").filter({ has: l.getByRole("heading", { name: "Played differently from the book", exact: true }) });
-  await expect(houseRules.getByText("Everything plays as the book has it.")).toBeVisible();
-  await expect(houseRules.getByRole("list", { name: "Played differently" })).toHaveCount(0);
-
-  // The old address of Setup lands on Getting ready.
-  await l.goto(`/troupes/${troupeId}/customise`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/getting-ready$`));
+  // Its rules played differently: every check as written, nothing changed.
+  const rulesRows = glance.getByRole("list", { name: "Rules played differently", exact: true });
+  await expect(rulesRows.getByRole("link", { name: /^Checks Every check as written$/ })).toBeVisible();
+  await expect(rulesRows.getByText("Changed", { exact: true })).toHaveCount(0);
 
   // Checks open on the troupe's house rules, of which there are none yet.
   await steps.getByRole("link", { name: /^House rules\W+to do/ }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/house-rules/checks$`));
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules$`));
+  await l.locator("main").getByRole("link", { name: "Open Checks" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules/checks$`));
   await expect(l.getByText("No house rules yet.")).toBeVisible();
   // All of them come in groups, folded, each with its count.
   await l.getByRole("radio", { name: /^All checks/ }).click();
@@ -115,17 +108,14 @@ test("Settings › Getting ready lists the steps, House rules opens on what play
   await expect(l.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
   await l.screenshot(shots("customise-checks"));
 
-  // Getting ready counts it.
-  await settingsPart(l, troupeId, "getting-ready");
+  // Getting ready counts it, and At a glance lists Checks as changed, linked into them.
+  await setupSection(l, troupeId);
   await expect(steps.getByRole("link", { name: /^House rules\W+done/ })).toBeVisible();
-  // The house rules now list Checks, linked into them.
-  await troupeTab(l, "House rules");
-  const differently = houseRules.getByRole("list", { name: "Played differently" });
-  await expect(differently.getByRole("listitem")).toHaveCount(1);
-  await expect(differently.getByRole("link", { name: /^Checks\s*1 of \d+ played differently$/ })).toHaveAttribute("href", `/troupes/${troupeId}/house-rules/checks`);
+  await expect(rulesRows.getByText("Changed", { exact: true })).toHaveCount(1);
+  await expect(rulesRows.getByRole("link", { name: /^Checks 1 played differently Changed$/ })).toHaveAttribute("href", `/troupes/${troupeId}/setup/rules/checks`);
 });
 
-test("a new troupe's Overview shows its storytellers getting it ready, each step ticking itself as it is done, and the card hides and comes back from Settings › Getting ready (#1049, #1048)", async ({ browser }) => {
+test("a new troupe's Overview shows its storytellers getting it ready, each step ticking itself as it is done, and the card hides and comes back from Setup's At a glance (#1049, #1048, #1515)", async ({ browser }) => {
   const custodian = await person(browser, "ready-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "ready-lead");
@@ -150,7 +140,7 @@ test("a new troupe's Overview shows its storytellers getting it ready, each step
 
   // Who may join: the step's link opens it; choosing a sect ticks it, back on the Overview.
   await steps.getByRole("link", { name: /^Who may join\W+to do/ }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/joining$`));
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining$`));
   // The box follows the troupe as saved, so it ticks once the change is in.
   const camarilla = l.locator("section").filter({ has: l.getByRole("heading", { name: "Sects", exact: true }) }).getByRole("checkbox", { name: "Camarilla" });
   await camarilla.click();
@@ -172,16 +162,15 @@ test("a new troupe's Overview shows its storytellers getting it ready, each step
   await expect(steps.getByRole("link", { name: /^Who may join\W+done/ })).toBeVisible();
   await expect(steps.getByRole("link", { name: /^Staff\W+to do/ })).toBeVisible();
 
-  // Hidden, it is gone from the Overview, and Settings › Getting ready brings it back.
+  // Hidden, it is gone from the Overview, and Setup's At a glance brings it back.
   await card.getByRole("button", { name: "Hide", exact: true }).click();
-  await expect(l.getByText("Hidden. Bring it back from Settings › Getting ready.")).toBeVisible();
+  await expect(l.getByText("Hidden. Bring it back from Setup › At a glance.")).toBeVisible();
   await expect(card).toHaveCount(0);
-  await troupeTab(l, "Settings");
-  await pagePart(l, "Getting ready", "Settings");
-  await expect(l.getByText("Hidden from the Overview.")).toBeVisible();
-  await expect(l.getByRole("list", { name: "Getting your troupe ready" }).getByRole("link", { name: /^First game\W+done/ })).toBeVisible();
-  await l.getByRole("button", { name: "Show on the Overview" }).click();
-  await expect(l.getByRole("button", { name: "Hide from the Overview" })).toBeVisible();
+  const glance = await setupSection(l, troupeId);
+  await expect(glance.getByText("Hidden from the Overview.")).toBeVisible();
+  await expect(glance.getByRole("list", { name: "Getting your troupe ready" }).getByRole("link", { name: /^First game\W+done/ })).toBeVisible();
+  await glance.getByRole("button", { name: "Show on the Overview" }).click();
+  await expect(glance.getByRole("button", { name: "Hide from the Overview" })).toBeVisible();
   await troupeTab(l, "Overview");
   await expect(card.getByText("2 of 8 done")).toBeVisible();
 });
@@ -204,15 +193,16 @@ test("a lead storyteller asks the staff to sign in with two steps, and a storyte
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
-  await lead.goto(`/troupes/${troupeId}/staff`);
-  const card = lead.locator("section", { has: lead.getByRole("heading", { name: "Two-step sign-in", exact: true }) });
+  // Its card is in Setup › Troupe (#1515).
+  await lead.goto(`/troupes/${troupeId}/setup/troupe#setting-two-step`);
+  const card = lead.locator("main").getByRole("region", { name: "Two-step sign-in", exact: true });
   await card.getByRole("switch", { name: "Staff must sign in with two steps" }).click();
   await expect(card.getByText(/Set up two-step sign-in yourself first/)).toBeVisible();
   await lead.goto("/account/sign-in");
   await lead.getByLabel("Your password").fill(PASSWORD);
   await lead.getByRole("button", { name: "Add a passkey" }).click();
   await lead.getByRole("button", { name: "I've kept them" }).click();
-  await lead.goto(`/troupes/${troupeId}/staff`);
+  await lead.goto(`/troupes/${troupeId}/setup/troupe#setting-two-step`);
   await card.getByRole("switch", { name: "Staff must sign in with two steps" }).click();
   await expect(card.getByRole("switch", { name: "Staff must sign in with two steps" })).toBeChecked();
   await expect(card.getByText(/Not set up yet: twostep-st\. They're asked to set it up/)).toBeVisible();
@@ -289,9 +279,9 @@ test("a troupe's or character's tab that isn't there, or isn't open to them, say
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}$`));
   await expect(l.getByText(notOpen)).toHaveCount(0);
 
-  // Someone not on its staff, at the staff's Settings.
+  // Someone not on its staff, at the staff's Setup.
   const p = player.page;
-  await p.goto(`/troupes/${troupeId}/settings`);
+  await p.goto(`/troupes/${troupeId}/setup/court`);
   await expect(p.getByText(notOpen)).toBeVisible();
   await p.screenshot(shots("troupe-tab-not-open"));
 
@@ -499,7 +489,7 @@ test("the lead builds a check of the troupe's own from blocks, and it refuses a 
 
   // The lead keeps Iron Will for the Ventrue: a trait from the catalogue, and a clan block.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/checks`);
+  await setupPage(l, troupeId, "rules/checks", "Checks");
   await l.getByRole("button", { name: "Add a check" }).click();
   const form = l.getByRole("region", { name: "A new check" });
   await form.getByLabel("Kind of trait", { exact: true }).selectOption({ label: "Merits" });
@@ -546,16 +536,17 @@ test("a teacher rule asks for a teacher, and a Lore specialisation is bought fro
   await backstoryOptional(lead.page, troupeId);
 
   // The lead adds the first example: Lore specialisations after creation, with a downtime action.
-  // Teachers moved from House rules to Approvals' Settings (#785, #909): the old address opens them there.
+  // Teachers are in Setup › Advancement (#1515).
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/teachers`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/approvals#settings-teachers$`));
-  await expect((await tabSettings(l, "Approvals")).getByText("No teacher rules.")).toBeVisible();
-  await l.getByRole("button", { name: "Add a rule" }).click();
+  const teachers = (await setupSection(l, troupeId, "advancement")).getByRole("region", { name: "Teachers", exact: true });
+  await expect(teachers.getByText("No teacher rules.")).toBeVisible();
+  await teachers.getByRole("button", { name: "Add a rule" }).click();
   const form = l.getByRole("region", { name: "A new teacher rule" });
   await form.getByLabel("Start from an example (optional)").selectOption({ label: "Lore specialisations after creation, with a downtime action" });
   const rule = "Lore Specialisations need a teacher who holds it at the rating learned and 1 downtime action, once creation is finished.";
   await expect(form.getByRole("region", { name: "Preview" })).toContainText(rule);
+  // Open in its card, the form fits the screen: nothing runs off the side of a phone.
+  expect(await l.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(l.viewportSize()!.width);
   await form.getByRole("button", { name: "Add the rule" }).click();
   await expect(l.getByRole("list", { name: "Teacher rules" })).toContainText(rule);
   await l.screenshot(shots("customise-teacher-rule"));
@@ -612,7 +603,7 @@ test("a troupe's players read its house rules: a price the lead changes shows th
 
   // The lead prices attributes at 4 XP a dot, with a note for players.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/costs`);
+  await setupPage(l, troupeId, "advancement/costs", "Costs");
   await l.getByRole("button", { name: "Edit the price for All Attributes" }).click();
   await l.getByLabel("How it's priced").selectOption({ label: "The same for each dot" });
   await l.getByLabel("XP per dot").fill("4");
@@ -642,56 +633,43 @@ test("a troupe's players read its house rules: a price the lead changes shows th
   await p.screenshot(shots("house-rules"));
 });
 
-test("House rules and Specialisations pick their parts from one list: down the side on a wide screen, behind one button on a phone (#906)", async ({ browser }) => {
+test("Setup and Specialisations pick their parts from one list down the side on a wide screen, and Specialisations' kinds are behind one button on a phone (#906, #1515)", async ({ browser }) => {
   const custodian = await person(browser, "partpick-custodian");
   makeCustodian(custodian.email);
   const lead = await person(browser, "partpick-lead", { viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true });
   const made = await custodian.page.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name: `Picked Parts ${run}`, lead_handle: lead.handle } });
   expect(made.status(), await made.text()).toBe(201);
   const base = `/troupes/${(await made.json()).id}`;
-  const parts = ["As players read it", "Checks", "Costs", "Starting points", "Downtime actions", "Downtime keywords", "Languages", "House merits and flaws", "Written rules", "Book traits"];
+  const sections = ["At a glance", "Troupe", "The world", "Joining & creation", "Advancement", "Rules played differently", "Game nights", "Between games", "Court", "Community"];
 
-  // On a phone: no row of parts, one button naming the open one.
+  // On a phone, Specialisations: no row of kinds, one button naming the open one, under Skills or Backgrounds.
   const l = lead.page;
-  // Customise › Rules became the House rules tab (#782): its old address opens Checks there.
-  await l.goto(`${base}/rules`);
-  await expect(l).toHaveURL(new RegExp(`${base}/house-rules/checks$`));
-  const picker = l.locator("main").getByRole("navigation", { name: "House rules", exact: true });
-  const button = picker.getByRole("button");
-  await expect(button).toHaveAccessibleName("Checks");
-  await expect(picker.getByRole("link")).toHaveCount(0);
+  await l.goto(`${base}/setup/world/specialisations`);
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/world/specialisations/lore$`));
+  const kinds = l.locator("main").getByRole("navigation", { name: "Specialisations", exact: true });
+  const button = kinds.getByRole("button");
+  await expect(button).toHaveAccessibleName(/^Skills\W+Lore$/);
+  await expect(kinds.getByRole("link")).toHaveCount(0);
   expect((await button.boundingBox())!.height).toBeLessThan(50);
   expect(await l.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // It opens every part, one a line; the parts that set up a feature moved to that feature's tab (#785).
+  // It opens every kind, one a line, under its heading.
   await button.click();
-  const sheet = l.getByRole("dialog", { name: "House rules" });
-  await expect(sheet.getByRole("link")).toHaveText(parts);
-  await expect(sheet.getByRole("link", { name: "Checks", exact: true })).toHaveAttribute("aria-current", "page");
-  await l.screenshot(shots("house-rules-parts-sheet"));
-  await sheet.getByRole("link", { name: "Book traits", exact: true }).click();
-  await expect(sheet).toBeHidden();
-  await expect(l).toHaveURL(new RegExp(`${base}/house-rules/book-traits$`));
-  await expect(button).toHaveAccessibleName("Book traits");
-  await l.screenshot(shots("house-rules-parts-phone"));
-
-  // Specialisations: the same picker, its kinds under Skills and Backgrounds.
-  await l.goto(`${base}/specialisations`);
-  await expect(l).toHaveURL(new RegExp(`${base}/specialisations/lore$`));
-  const kinds = l.locator("main").getByRole("navigation", { name: "Specialisations", exact: true });
-  await expect(kinds.getByRole("button")).toHaveAccessibleName(/^Skills\W+Lore$/);
-  await kinds.getByRole("button").click();
   const kindSheet = l.getByRole("dialog", { name: "Specialisations" });
   await expect(kindSheet.getByRole("heading", { level: 3 })).toHaveText(["Skills", "Backgrounds"]);
+  await expect(kindSheet.getByRole("link", { name: "Lore", exact: true })).toHaveAttribute("aria-current", "page");
+  await l.screenshot(shots("specializations-parts-sheet"));
   await kindSheet.getByRole("list", { name: "Backgrounds" }).getByRole("link", { name: "Haven", exact: true }).click();
-  await expect(l).toHaveURL(new RegExp(`${base}/specialisations/haven$`));
-  await expect(kinds.getByRole("button")).toHaveAccessibleName(/^Backgrounds\W+Haven$/);
+  await expect(kindSheet).toBeHidden();
+  await expect(l).toHaveURL(new RegExp(`${base}/setup/world/specialisations/haven$`));
+  await expect(button).toHaveAccessibleName(/^Backgrounds\W+Haven$/);
+  await l.screenshot(shots("specializations-parts-phone"));
 
-  // On a desktop: the parts in one column down the left, the open part beside them.
+  // On a desktop: Setup's sections in one column down the left, the open one beside them.
   const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
-  await desk.goto(`${base}/house-rules/checks`);
-  const list = desk.locator("main").getByRole("navigation", { name: "House rules", exact: true });
+  await desk.goto(`${base}/setup/rules`);
+  const list = desk.locator("main").getByRole("navigation", { name: "Setup", exact: true });
   await expect(list.getByRole("button")).toBeHidden();
-  await expect(list.getByRole("link")).toHaveText(parts);
+  await expect(list.getByRole("link")).toHaveText(sections);
   const boxes = await Promise.all((await list.getByRole("link").all()).map(async (link) => (await link.boundingBox())!));
   for (const [i, box] of boxes.entries()) {
     expect(box.x).toBe(boxes[0]!.x);
@@ -699,15 +677,16 @@ test("House rules and Specialisations pick their parts from one list: down the s
     expect(box.height).toBeLessThan(40);
     if (i > 0) expect(box.y).toBeGreaterThan(boxes[i - 1]!.y + boxes[i - 1]!.height - 1);
   }
-  const search = (await desk.getByLabel("Search checks").boundingBox())!;
-  expect(search.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width);
+  const checks = (await desk.locator("main").getByRole("region", { name: "Checks", exact: true }).boundingBox())!;
+  expect(checks.x).toBeGreaterThan(boxes[0]!.x + boxes[0]!.width);
   expect(await desk.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await list.getByRole("link", { name: "Costs", exact: true }).click();
-  await expect(desk).toHaveURL(new RegExp(`${base}/house-rules/costs$`));
-  await expect(list.getByRole("link", { name: "Costs", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(desk.getByRole("button", { name: "Add a price" })).toBeVisible();
-  await desk.screenshot(shots("house-rules-parts-desktop"));
-  await desk.goto(`${base}/specialisations/lore`);
+  await list.getByRole("link", { name: "Advancement", exact: true }).click();
+  await expect(desk).toHaveURL(new RegExp(`${base}/setup/advancement$`));
+  await expect(list.getByRole("link", { name: "Advancement", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(desk.locator("main").getByRole("link", { name: "Open Costs" })).toBeVisible();
+  await desk.screenshot(shots("setup-parts-desktop"));
+  // Specialisations' kinds, the same: down the side, under their headings.
+  await desk.goto(`${base}/setup/world/specialisations/lore`);
   const kindList = desk.locator("main").getByRole("navigation", { name: "Specialisations", exact: true });
   await expect(kindList.getByRole("heading", { level: 3 })).toHaveText(["Skills", "Backgrounds"]);
   await expect(kindList.getByRole("link", { name: "Lore", exact: true })).toHaveAttribute("aria-current", "page");
@@ -718,7 +697,7 @@ test("House rules and Specialisations pick their parts from one list: down the s
   await desk.screenshot(shots("specializations-parts-desktop"));
 });
 
-test("on a touch screen the page tabs, info buttons, ⋯ menus and feature links are at least 40 px, and a mouse keeps them small (#903)", async ({ browser }) => {
+test("on a touch screen the page tabs, info buttons, ⋯ menus and Setup's feature chips and links are at least 40 px, and a mouse keeps them small (#903)", async ({ browser }) => {
   const custodian = await person(browser, "tapsize-custodian");
   makeCustodian(custodian.email);
   const touch = { viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true };
@@ -737,11 +716,11 @@ test("on a touch screen the page tabs, info buttons, ⋯ menus and feature links
     expect(height, await target.textContent()).toBeGreaterThanOrEqual(40);
   };
 
-  // House rules' part picker (#906): its button, and each part in its sheet.
-  await l.goto(`${base}/house-rules/checks`);
-  await tappable(l.locator("main").getByRole("navigation", { name: "House rules", exact: true }).getByRole("button"));
-  await l.locator("main").getByRole("navigation", { name: "House rules", exact: true }).getByRole("button").click();
-  const parts = l.getByRole("dialog", { name: "House rules" }).getByRole("link");
+  // Specialisations' part picker (#906): its button, and each part in its sheet.
+  await l.goto(`${base}/setup/world/specialisations/lore`);
+  await tappable(l.locator("main").getByRole("navigation", { name: "Specialisations", exact: true }).getByRole("button"));
+  await l.locator("main").getByRole("navigation", { name: "Specialisations", exact: true }).getByRole("button").click();
+  const parts = l.getByRole("dialog", { name: "Specialisations" }).getByRole("link");
   await expect(parts.first()).toBeVisible();
   for (const part of await parts.all()) await tappable(part);
   await l.keyboard.press("Escape");
@@ -755,21 +734,19 @@ test("on a touch screen the page tabs, info buttons, ⋯ menus and feature links
   await tappable(info);
   expect((await box(info.locator(".."))).height).toBeLessThanOrEqual(20);
 
-  // A feature's links, 16 px apart.
-  await l.goto(`${base}/settings`);
-  const open = await box(l.getByRole("link", { name: "Open Who's Who" }));
-  const settings = await box(l.getByRole("link", { name: "Settings for Who's Who" }));
-  expect(open.height).toBeGreaterThanOrEqual(40);
-  expect(settings.height).toBeGreaterThanOrEqual(40);
-  if (settings.y === open.y) expect(settings.x - (open.x + open.width)).toBeGreaterThanOrEqual(16);
+  // Setup's chips of what the troupe uses, and a setting's way into its own page (#1515).
+  await l.goto(`${base}/setup/at-a-glance`);
+  await tappable(l.getByRole("list", { name: "What the troupe uses" }).getByRole("link", { name: "Boons · Off" }));
+  await l.goto(`${base}/setup/rules`);
+  await tappable(l.locator("main").getByRole("link", { name: "Open Checks" }));
 
   // With a mouse they stay as small as they were.
   const desk = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false })).newPage();
   await desk.goto(`${base}/equipment`);
   const small = await box(desk.getByRole("button", { name: "About equipment" }));
   expect(small.width).toBe(20);
-  await desk.goto(`${base}/house-rules/checks`);
-  expect((await box(desk.getByRole("navigation", { name: "House rules" }).getByRole("link", { name: "Checks", exact: true }))).height).toBeLessThan(40);
+  await desk.goto(`${base}/setup/world/specialisations/lore`);
+  expect((await box(desk.getByRole("navigation", { name: "Specialisations" }).getByRole("link", { name: "Lore", exact: true }))).height).toBeLessThan(40);
 });
 
 test("at 700 px a player's troupe tab row that scrolls shows a chevron at the edge with more, and pressing it brings the rest into view (#921)", async ({ browser }) => {
@@ -887,9 +864,9 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
     await expectTabOpen(l, group, tab);
   }
   answer();
-  // The save with Settings first, not one sent before it.
-  const saved = l.waitForResponse((r) => r.url().endsWith(`/api${base}/recent-tabs`) && r.request().method() === "PUT" && r.request().postDataJSON()?.tabs?.[0] === "/settings");
-  await troupeTab(l, "Settings");
+  // The save with Setup first, not one sent before it.
+  const saved = l.waitForResponse((r) => r.url().endsWith(`/api${base}/recent-tabs`) && r.request().method() === "PUT" && r.request().postDataJSON()?.tabs?.[0] === "/setup");
+  await troupeTab(l, "Setup");
   expect((await saved).status()).toBe(200);
   // A wide screen has no Recent row.
   if (!isPhone(l)) await expect(l.getByText("Recent", { exact: true })).toHaveCount(0);
@@ -898,7 +875,7 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
   const phone = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 375, height: 800 }, isMobile: true, hasTouch: true })).newPage();
   await phone.goto(base);
   const sheet = await openSections(phone);
-  await expect(sheet.getByRole("list", { name: "Recent", exact: true }).getByRole("link")).toHaveText(["Settings", "Downtimes", "Roster"]);
+  await expect(sheet.getByRole("list", { name: "Recent", exact: true }).getByRole("link")).toHaveText(["Setup", "Downtimes", "Roster"]);
   await phone.screenshot(shots("troupe-tabs-recent"));
   await shutSections(phone);
   await phone.close();
@@ -915,8 +892,6 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
     ["work", "my-work"],
     ["tables", "fill-tables"],
     ["influence/effects", "influence-log/effects"],
-    ["specializations/lore", "specialisations/lore"],
-    ["share", "export-and-import"],
     ["news-agencies", "news/agencies"],
     ["log", "log"],
   ];
@@ -1040,7 +1015,7 @@ test("a lead prices skills at 1× for Generation background 2, and a Generation 
 
   // The lead adds a price only for Generation background 2, with no JSON: rising, at 1 XP.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/costs`);
+  await setupPage(l, troupeId, "advancement/costs", "Costs");
   await l.getByRole("button", { name: "Add a price" }).click();
   await l.getByLabel("Category").selectOption({ label: "Skills" });
   await l.getByRole("button", { name: "Add a condition" }).click();
@@ -1089,9 +1064,9 @@ test("a lead chooses the accelerated chart of languages, and the House rules tab
   expect(made.status(), await made.text()).toBe(201);
   const troupeId: string = (await made.json()).id;
 
-  // Setting up › House rules › Languages: the book's one per dot until the lead picks a chart.
+  // Setup › Rules played differently › Languages: the book's one per dot until the lead picks a chart.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/languages`);
+  await setupPage(l, troupeId, "rules/languages", "Languages");
   const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Languages from Linguistics" }) });
   await expect(card.getByLabel(/^Book/)).toBeChecked();
   await card.getByLabel(/Accelerated chart/).click();
@@ -1123,10 +1098,9 @@ test("a troupe's written rules: the lead adds and orders them, and a player read
   expect(made.status(), await made.text()).toBe(201);
   const troupeId: string = (await made.json()).id;
 
-  // The lead writes three rules under Setting up › House rules › Written rules, one about a merit.
+  // The lead writes three rules under Setup › Rules played differently › Written rules, one about a merit.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/checks`);
-  await pagePart(l, "Written rules");
+  await setupPage(l, troupeId, "rules/written-rules", "Written rules");
   const add = async (title: string, section: string, body: string, trait?: [string, string]) => {
     await l.getByRole("button", { name: "Add a rule" }).click();
     const dialog = l.getByRole("dialog", { name: "Add a written rule" });
@@ -1198,8 +1172,7 @@ test("staff write the setting: a theme from the book, a mood of their own, put i
 
   // The lead starts a theme from the book's Betrayal, and changes its questions.
   const l = lead.page;
-  await settingsPart(l, troupeId, "setting");
-  const setting = l.getByRole("group", { name: "The setting" });
+  const setting = await setupPage(l, troupeId, "world/setting", "Setting document");
   const card = (title: string) => setting.locator("section").filter({ has: l.getByRole("heading", { name: title, exact: true }) });
   await card("Themes").getByRole("button", { name: "Add a theme" }).click();
   const theme = l.getByRole("dialog", { name: "Add a theme" });
@@ -1241,8 +1214,7 @@ test("staff write the setting: a theme from the book, a mood of their own, put i
 
   // An assistant storyteller writes a storyteller note and the scope.
   const a = assistant.page;
-  await settingsPart(a, troupeId, "setting");
-  const theirs = a.getByRole("group", { name: "The setting" }).locator("section");
+  const theirs = (await setupPage(a, troupeId, "world/setting", "Setting document")).locator("section");
   const notes = theirs.filter({ has: a.getByRole("heading", { name: "Storyteller notes", exact: true }) });
   await notes.getByRole("button", { name: "Add a note" }).click();
   const note = a.getByRole("dialog", { name: "Add a note" });
@@ -1279,9 +1251,8 @@ test("players read the whole setting on its tab, in print, on the profile when s
   await send(l, "POST", `/api/troupes/${troupeId}/setting/entries`, { kind: "theme", name: "Chaos", description: "" });
   await send(l, "POST", `/api/troupes/${troupeId}/setting/entries`, { kind: "mood", name: "Brooding", description: "" });
 
-  // The lead gives a clan rarity a reason, under Rules' starting points.
-  await l.goto(`/troupes/${troupeId}/house-rules/starting`);
-  const rarity = l.locator("section").filter({ has: l.getByRole("heading", { name: "Clan rarity", exact: true }) });
+  // The lead gives a clan rarity a reason, under Setup › Joining & creation.
+  const rarity = (await setupSection(l, troupeId, "joining")).getByRole("region", { name: "Clan rarity", exact: true });
   await rarity.getByRole("button", { name: "Edit clan rarity" }).click();
   await rarity.getByLabel("Lasombra rarity").selectOption("uncommon");
   await rarity.getByLabel("Why the Lasombra are uncommon").fill("due to story");
@@ -1300,16 +1271,16 @@ test("players read the whole setting on its tab, in print, on the profile when s
   await expect(doc.getByRole("region", { name: "Clan rarity adjustments" })).toContainText("Lasombra, from rare, due to story");
   await expect(doc.getByRole("region", { name: "Cost modifications" })).toContainText("Settings default");
   await expect(doc.getByRole("region", { name: "Setting-specific mechanics" })).toContainText("Initial XP is 30 XP.");
-  await expect(doc.getByRole("link", { name: "Edit in Settings" })).toHaveCount(0);
+  await expect(doc.getByRole("link", { name: "Edit in Setup" })).toHaveCount(0);
 
   // The lead switches on the New Character Incentive; the document gives its working.
-  await settingsPart(l, troupeId, "xp");
+  await setupSection(l, troupeId, "joining");
   await l.getByRole("switch", { name: /Use the New Character Incentive/ }).click();
   await expect(l.getByRole("switch", { name: /Use the New Character Incentive/ })).toBeChecked();
   await expect(l.getByText("Saved.", { exact: true })).toBeVisible();
   await l.goto(`/troupes/${troupeId}/setting`);
   await expect(l.getByRole("region", { name: "Setting-specific mechanics" })).toContainText("+ the New Character Incentive");
-  await expect(l.getByRole("link", { name: "Edit in Settings" })).toHaveAttribute("href", `/troupes/${troupeId}/settings/joining`);
+  await expect(l.getByRole("region", { name: "Setting", exact: true }).getByRole("link", { name: "Edit in Setup" })).toHaveAttribute("href", `/troupes/${troupeId}/setup/joining`);
 
   // Printed, black on white, for the Storyteller table.
   await p.goto(`/print/setting/${troupeId}`);
@@ -1322,7 +1293,7 @@ test("players read the whole setting on its tab, in print, on the profile when s
   await visitor.goto(`/t/${troupeId}`);
   await expect(visitor.getByRole("heading", { name: troupeName })).toBeVisible();
   await expect(visitor.getByRole("article", { name: "Setting Style Document" })).toHaveCount(0);
-  await settingsPart(l, troupeId, "setting");
+  await setupPage(l, troupeId, "world/setting", "Setting document");
   await l.getByRole("switch", { name: /Show it on the troupe's profile/ }).click();
   await expect(l.getByRole("switch", { name: /Show it on the troupe's profile/ })).toBeChecked();
   await visitor.reload();
@@ -1360,10 +1331,9 @@ test("a burst of changes to the setting rings one bell for the troupe's players,
   const asked = await send(player.page, "POST", `/api/characters/${id}/home-troupe`, { troupe_id: troupeId });
   await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`, {});
 
-  // The lead adds a theme under Settings, then rewrites the teaser: one notice, naming both.
+  // The lead adds a theme under Setup › The world, then rewrites the teaser: one notice, naming both.
   const l = lead.page;
-  await settingsPart(l, troupeId, "setting");
-  const setting = l.getByRole("group", { name: "The setting" });
+  const setting = await setupPage(l, troupeId, "world/setting", "Setting document");
   const themes = setting.locator("section").filter({ has: l.getByRole("heading", { name: "Themes", exact: true }) });
   await themes.getByRole("button", { name: "Add a theme" }).click();
   const dialog = l.getByRole("dialog", { name: "Add a theme" });
@@ -1546,7 +1516,7 @@ test("a lead bans a merit on the Book traits page: it is greyed out with the rea
 
   // The lead finds Lucky in the catalogue and bans it, with a reason.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/book-traits`);
+  await setupPage(l, troupeId, "rules/book-traits", "Book trait changes");
   await l.getByRole("searchbox", { name: "Search book traits" }).fill("lucky");
   await l.getByRole("list", { name: "Book traits found" }).getByRole("button", { name: /^Lucky/ }).click();
   await l.getByLabel("Banned in this troupe").check();
@@ -1619,9 +1589,8 @@ test("staff call the clan Banu Haqim or Assamite, and the sheet and the rules fo
   await search.fill("assamite vizier");
   await expect(entry("Banu Haqim: Vizier")).toBeVisible();
 
-  // The lead calls it Assamite instead, in Settings.
-  await settingsPart(l, troupeId, "names");
-  const names = l.locator("section").filter({ has: l.getByRole("heading", { name: "Banu Haqim or Assamite" }) });
+  // The lead calls it Assamite instead, in Setup › The world.
+  const names = (await setupSection(l, troupeId, "world")).getByRole("region", { name: "Banu Haqim or Assamite", exact: true });
   await expect(names.getByRole("radio", { name: /^Banu Haqim/ })).toBeChecked();
   await names.getByRole("radio", { name: /^Assamite/ }).click();
   await expect(l.getByText("The clan is called the Assamites here now.")).toBeVisible();
@@ -1660,9 +1629,8 @@ test("staff choose the core book's Tremere weakness and Volume 2's Brujah, and t
   await search.fill("tremere");
   await expect(tremere).toContainText("Weakness: Their blood bonds other vampires only to the first stage; ghouls are bound as usual. Vol. 2, p. 22");
 
-  // The lead chooses the core book's, in Settings.
-  await settingsPart(l, troupeId, "blood");
-  const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Clan weaknesses" }) });
+  // The lead chooses the core book's, in Setup › Rules played differently.
+  const card = (await setupSection(l, troupeId, "rules")).getByRole("region", { name: "Clan weaknesses", exact: true });
   const tremereChoice = card.getByRole("radiogroup", { name: "The Tremere weakness" });
   await expect(tremereChoice.getByRole("radio", { name: /^Volume 2's \(the default\)/ })).toBeChecked();
   await tremereChoice.getByRole("radio", { name: /^Core book's/ }).click();
@@ -1700,7 +1668,7 @@ test("a lead makes Soul Shard a general flaw on the Book traits page, and a play
 
   // The lead opens Soul Shard, a Sabbat flaw by the book, and makes it General here.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/book-traits`);
+  await setupPage(l, troupeId, "rules/book-traits", "Book trait changes");
   await l.getByLabel("Category", { exact: true }).selectOption({ label: "Flaws" });
   await l.getByRole("searchbox", { name: "Search book traits" }).fill("soul shard");
   await l.getByRole("list", { name: "Book traits found" }).getByRole("button", { name: /^Soul Shard/ }).click();
@@ -1752,7 +1720,7 @@ test("a lead opens a book trait from far down the list: its panel opens under it
 
   // Every merit, forty of them shown: the lead opens the last.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/book-traits`);
+  await setupPage(l, troupeId, "rules/book-traits", "Book trait changes");
   await l.getByLabel("Category", { exact: true }).selectOption({ label: "Merits" });
   await expect(l.getByText(/^Showing 40 of \d+\./)).toBeVisible();
   const found = l.getByRole("list", { name: "Book traits found" });
@@ -1812,7 +1780,7 @@ test("a lead exports one troupe's settings and imports them into another, leavin
   expect(xp.status(), await xp.text()).toBe(200);
 
   // The lead exports Ashen Court's settings: every section that differs, ticked.
-  await l.goto(`/troupes/${ashenId}/export-and-import`);
+  await setupPage(l, ashenId, "troupe/export-and-import", "Export and import");
   const exporting = l.locator("section").filter({ has: l.getByRole("heading", { name: "Export", exact: true }) });
   await expect(exporting.getByRole("checkbox", { name: /^Book traits/ })).toBeChecked();
   await expect(exporting.getByRole("checkbox", { name: /^XP/ })).toBeChecked();
@@ -1821,7 +1789,7 @@ test("a lead exports one troupe's settings and imports them into another, leavin
   const file = await download.path();
 
   // …and imports the file into Briar Court, leaving out the XP.
-  await l.goto(`/troupes/${briarId}/export-and-import`);
+  await setupPage(l, briarId, "troupe/export-and-import", "Export and import");
   await l.getByLabel("Settings file").setInputFiles(file);
   await expect(l.getByText(`From ${ashen}`)).toBeVisible();
   const choosing = l.getByRole("group", { name: "What to import" });
@@ -1870,13 +1838,13 @@ test("a troupe's XP floor and ceiling: new characters start at the floor, and st
   await expect(custodian.page.getByRole("link", { name: troupeName })).toBeVisible();
   await backstoryOptional(custodian.page, troupeName);
 
-  // The chronicle began before Horatio: the lead sets the floor and ceiling by hand, in Settings.
+  // The chronicle began before Horatio: the lead sets the floor and ceiling by hand, in Setup › Advancement.
   const l = lead.page;
   await (await topBar(l)).getByRole("link", { name: "Troupes" }).click();
   await l.getByRole("link", { name: troupeName }).click();
-  await troupeTab(l, "Settings");
-  await pagePart(l, "XP", "Settings");
-  const range = l.getByRole("region", { name: "XP floor and ceiling" });
+  await expect(l.getByRole("heading", { name: troupeName })).toBeVisible();
+  const troupeId = new URL(l.url()).pathname.split("/")[2]!;
+  const range = (await setupSection(l, troupeId, "advancement")).getByRole("region", { name: "XP floor and ceiling" });
   await range.getByLabel("Floor", { exact: true }).fill("100");
   await range.getByLabel("Ceiling", { exact: true }).fill("120");
   await range.getByLabel("Why", { exact: true }).fill("Chronicle began in 2019");
@@ -2399,7 +2367,7 @@ test("the troupe list says what each troupe is, whether it takes new players and
   await expect(theirs.getByText("You play here", { exact: true })).toHaveCount(0);
 });
 
-test("the lead renames the troupe from Settings › Names: the new name shows on its Overview, the troupe list and its log, and the custodian hears of it (#1405)", async ({ browser }) => {
+test("the lead renames the troupe from Setup › Troupe: the new name shows on its Overview, the troupe list and its log, and the custodian hears of it (#1405)", async ({ browser }) => {
   const custodian = await person(browser, "trename-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "trename-lead");
@@ -2409,14 +2377,14 @@ test("the lead renames the troupe from Settings › Names: the new name shows on
   expect(made.status(), await made.text()).toBe(201);
   const troupeId = (await made.json()).id;
 
-  // Settings finds the Name card under "rename", first of Names, beside the abbreviation.
+  // Setup finds the Name card under "rename", in Setup › Troupe beside the abbreviation.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings`);
+  await setupSection(l, troupeId);
   // The troupe's search: in the sidebar, or on a phone under its top bar's search button (#1517).
   if (isPhone(l)) await l.getByRole("button", { name: "Find a page or setting" }).click();
   await l.getByRole("searchbox", { name: "Find a page or setting" }).fill("rename");
   await l.getByRole("list", { name: "Settings found" }).getByRole("link", { name: /^Name\b/ }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/names#`));
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/troupe#setting-name$`));
   const card = l.getByRole("region", { name: "Name", exact: true });
   await expect(card).toContainText(before);
 
@@ -2544,10 +2512,10 @@ test("archiving a troupe lets its characters go and ends its cycle, and the cust
   });
   await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`, {});
 
-  // The lead archives it from the Overview, seeing first what that settles.
+  // The lead archives it from Setup › Troupe, seeing first what that settles.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}`);
-  await l.getByRole("button", { name: "Archive troupe…" }).click();
+  await l.goto(`/troupes/${troupeId}/setup/troupe#setting-archive`);
+  await l.getByRole("region", { name: "Archive the troupe", exact: true }).getByRole("button", { name: "Archive troupe…" }).click();
   const dialog = l.getByRole("dialog", { name: `Archive ${troupeName}` });
   await expect(dialog.getByText("leave these characters with no home troupe: Mireille (closing-player)")).toBeVisible();
   await expect(dialog.getByText("end these characters' visits: Tobias (closing-visit)")).toBeVisible();
@@ -3667,12 +3635,10 @@ test("with Retainer upkeep on, checking in starts the night with the upkeep as i
   const asked = await send(p, "POST", `/api/characters/${perpetua}/home-troupe`, { troupe_id: troupeId });
   await send(lead.page, "POST", `/api/approvals/${asked.id}/approve`);
 
-  // The lead switches upkeep on in the Roster's Settings: 1 Blood a game. The
-  // Rules tab's old address for Retainers opens them there (#782, #785, #909).
+  // The lead switches upkeep on from the Roster's Settings ›, in Setup › Rules played differently: 1 Blood a game.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/rules/retainers`);
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/roster#settings-retainers$`));
-  const retainers = (await tabSettings(l, "Roster")).getByRole("region", { name: "Retainers", exact: true });
+  await l.goto(`/troupes/${troupeId}/roster`);
+  const retainers = (await tabSettings(l, "Rules played differently")).getByRole("region", { name: "Retainers", exact: true });
   await expect(retainers.getByLabel("Retainers cost upkeep")).not.toBeChecked();
   await retainers.getByLabel("Retainers cost upkeep").check();
   await expect(retainers.getByText("Not saved yet")).toBeVisible();
@@ -3773,14 +3739,10 @@ test("with requests on, a player at the game asks through Contacts and a narrato
     p.getByRole("region", { name: "Ask the storytellers" }),
   ).toHaveCount(0);
 
-  // The lead switches it on in At game's settings.
+  // The lead switches it on from At game's Settings ›, in Setup › Game nights.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const card = (await tabSettings(l, "At game"))
-    .locator("section")
-    .filter({
-      has: l.getByRole("heading", { name: "Asking the storytellers" }),
-    });
+  await l.goto(`/troupes/${troupeId}/at-game`);
+  const card = (await tabSettings(l, "Game nights")).getByRole("region", { name: "Asking the storytellers", exact: true });
   await card.getByLabel("Players can ask the storytellers at game").click();
   await expect(
     card.getByLabel("Players can ask the storytellers at game"),
@@ -3868,10 +3830,10 @@ test("storytellers have private conversations wait for approval, a player asks f
     );
   };
 
-  // The lead has requests wait for a storyteller, under Settings › Between characters.
+  // The lead has requests wait for a storyteller, under Setup › Community.
   const l = lead.page;
   await connected(l);
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByRole("radio", { name: "Yes, made at once" })).toBeChecked();
   // With no server really connected, Horatio would hold them itself (#1510): on Discord, here.
@@ -3918,9 +3880,9 @@ test("storytellers have private conversations wait for approval, a player asks f
   await expect(listed.getByRole("link", { name: "#agnes-wren-marcus-vale" })).toBeVisible();
   await expect(listed.getByText("Queued")).toBeVisible();
 
-  // The lead stops Marcus's player asking, with a reason only staff see, under Settings ›
-  // Between characters, which stops their letters too.
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  // The lead stops Marcus's player asking, with a reason only staff see, under Setup ›
+  // Community, which stops their letters too.
+  await setupSection(l, troupeId, "community");
   const stop = l.getByRole("form", { name: "Stop a player" });
   await stop.getByLabel("Player").selectOption({ label: `talk-vale (@${vale.handle})` });
   await stop.getByLabel("Why").fill("Asked for twenty in one night.");
@@ -4031,7 +3993,7 @@ test("characters write letters: one waits to be delivered, the allowance runs ou
 
   // The lead turns letters on, one a cycle, delivered by hand.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await expect(settings.getByRole("radio", { name: "No", exact: true })).toBeChecked();
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
@@ -4152,7 +4114,7 @@ test("letters' in-world touches, each with an (i): one in a language the recipie
 
   // The lead turns letters on, delivered by hand, with every touch.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("radio", { name: "By hand" }).check();
@@ -4285,7 +4247,7 @@ test("a character burns a letter it received: gone from its letters, and staff s
 
   // The lead turns letters on, and lets characters destroy them, reading its (i) first.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   const burning = settings.getByRole("checkbox", { name: "Characters may destroy letters" });
@@ -4361,7 +4323,7 @@ test("a hidden letter: staff award it from a downtime, the player hides one, and
 
   // The lead turns letters on, and hidden letters, which say what they do in their (i).
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("button", { name: "About hidden letters" }).click();
@@ -4467,7 +4429,7 @@ test("secret writing: staff offer it from a downtime, the player writes it givin
 
   // The lead turns letters on, with secret writing to award from a downtime.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("checkbox", { name: "Secret writing" }).check();
@@ -4576,7 +4538,7 @@ test("a package: a character sends an item in a downtime, staff accept it, and i
   const items = async (p: Page, id: string) => ((await send(p, "GET", `/api/characters/${id}/equipment`)).items as { name: string }[]).map((i) => i.name);
 
   // The lead turns letters on, delivered by hand, and packages, each saying what it does in its (i).
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("radio", { name: "Yes", exact: true }).check();
   await settings.getByRole("radio", { name: "By hand" }).check();
@@ -4732,7 +4694,7 @@ test("a forged letter: staff award forgery from a downtime, the player writes as
   // Letters on, delivered at once with no approval; the lead turns forged letters on.
   const l = lead.page;
   await send(l, "PUT", `/api/troupes/${troupeId}/letters/settings`, { mode: "open" });
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Letters" });
   await settings.getByRole("checkbox", { name: "Forged letters" }).check();
   await settings.getByRole("button", { name: "Save" }).click();
@@ -4917,7 +4879,7 @@ test("in a troupe without Discord, two players' characters hold a conversation i
 
   // With no Discord server, the troupe holds its conversations in Horatio.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByRole("radio", { name: "In Horatio" })).toBeChecked();
   await expect(settings.getByText("Conversations need a connected Discord server")).toHaveCount(0);
@@ -5027,7 +4989,7 @@ test("a narrator's NPC asks for a busy character, whose player joins now: their 
   // Held in Horatio, with one open conversation for each character; the lead sets the
   // most on hold and how long a request waits, each with an (i).
   await send(l, "PUT", `/api/troupes/${troupeId}/conversations/settings`, { place: "horatio", mode: "open", most_characters: 8, most_open: 1, idle_days: 30 });
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByLabel("Most on hold for one character")).toHaveValue("1");
   await expect(settings.getByLabel("Hours a request waits for a busy character")).toHaveValue("24");
@@ -5116,9 +5078,9 @@ test("a player ends a conversation from Horatio with a summary, and staff read i
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Lantern Quay ${run}`, lead_handle: lead.handle });
   const l = lead.page;
 
-  // The lead has characters wait 12 hours after a conversation ends, under Settings ›
-  // Between characters, with an (i) saying what it does.
-  await l.goto(`/troupes/${troupeId}/settings/between-characters`);
+  // The lead has characters wait 12 hours after a conversation ends, under Setup ›
+  // Community, with an (i) saying what it does.
+  await setupSection(l, troupeId, "community");
   const settings = l.getByRole("region", { name: "Private conversations" });
   await expect(settings.getByLabel("Wait after a conversation ends (hours)")).toHaveValue("0");
   await settings.getByRole("button", { name: "About the wait after a conversation ends" }).click();
@@ -5215,8 +5177,7 @@ test("staff set a tapering game XP chart and award a game by it, with an absente
 
   // The lead starts from the Tapering chart, records absentee games, adds an adjustment, and switches the monthly cap off.
   const l = lead.page;
-  await settingsPart(l, troupeId, "xp");
-  const card = l.locator("section").filter({ has: l.getByRole("heading", { name: "Game XP chart", exact: true }) });
+  const card = (await setupSection(l, troupeId, "advancement")).getByRole("region", { name: "Game XP chart", exact: true });
   await expect(card.getByText(/^Flat: everyone there gets the same XP/)).toBeVisible();
   await card.getByRole("button", { name: "Tapering" }).click();
   await expect(card.getByLabel("Band 2: XP earned in play up to")).toHaveValue("300");
@@ -5325,8 +5286,7 @@ test("staff switch on catch-up XP and award a game: a new character well below t
 
   // The lead switches catch-up XP on, beside the floor and ceiling: 2 XP more, more than 20 below.
   const l = lead.page;
-  await settingsPart(l, troupeId, "xp");
-  const card = l.getByRole("region", { name: "Catch-up XP" });
+  const card = (await setupSection(l, troupeId, "advancement")).getByRole("region", { name: "Catch-up XP" });
   await expect(card.getByText("Off", { exact: true })).toBeVisible();
   await card.getByRole("checkbox", { name: /Give catch-up XP/ }).check();
   await card.getByLabel("Gap below the ceiling").fill("20");
@@ -5525,8 +5485,7 @@ test("storytellers set the troupe's time zone, games are entered in it, and the 
   expect(zoned.status(), await zoned.text()).toBe(200);
 
   // None of its own yet: the lead's.
-  await settingsPart(l, troupeId, "time-zone");
-  const card = l.getByRole("region", { name: "Time zone" });
+  const card = (await setupSection(l, troupeId, "troupe")).getByRole("region", { name: "Time zone" });
   await expect(card).toContainText(/Now: Asia\/Tokyo \(.+\) \(the lead storyteller's\)/);
   // The rules count their days and months in it once chosen, in UTC until then (#1215).
   await expect(card).toContainText("The rules count their days and months in it too");
@@ -5538,8 +5497,7 @@ test("storytellers set the troupe's time zone, games are entered in it, and the 
   await expect(card.getByRole("button", { name: "Use the lead storyteller's" })).toBeVisible();
 
   // The assistant storyteller reads it.
-  await settingsPart(assistant.page, troupeId, "time-zone");
-  const read = assistant.page.getByRole("region", { name: "Time zone" });
+  const read = (await setupSection(assistant.page, troupeId, "troupe")).getByRole("region", { name: "Time zone" });
   await expect(read).toContainText("The troupe's storytellers change this.");
   await expect(read).toContainText("Now: America/New York");
   await expect(read.getByRole("combobox")).toHaveCount(0);
@@ -5608,14 +5566,14 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   await expect(l.getByRole("switch", { name: "Public" })).toBeChecked();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: troupeName })).toBeVisible();
-  // The lead's name and description are under Edit profile too (#912), and archiving under its own heading.
+  // The lead's name and description are under Edit profile too (#912); archiving is in Setup (#1515).
   await l.getByRole("button", { name: "Edit name and description" }).click();
   await l.getByLabel("Description").fill("A court that meets where the roads cross.");
   await l.getByRole("button", { name: "Save", exact: true }).click();
   await expect(l.getByRole("button", { name: "Edit name and description" })).toBeVisible();
   await l.getByRole("button", { name: "Done" }).click();
   await expect(l.getByRole("region", { name: "Profile" }).getByText("A court that meets where the roads cross.")).toBeVisible();
-  await expect(l.getByRole("heading", { name: "Archive the troupe" })).toBeVisible();
+  await expect(l.getByRole("heading", { name: "Archive the troupe" })).toHaveCount(0);
   await l.screenshot(shots("troupe-profile-tab"));
 
   // The XP floor and ceiling are to read here, with Award XP beside them, and no settings.
@@ -5624,25 +5582,21 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   await expect(l.getByText("Player characters from any sect may join.")).toBeVisible();
   await expect(l.getByRole("checkbox")).toHaveCount(0);
   await expect(l.getByLabel("Floor", { exact: true })).toHaveCount(0);
-  // The lead sets them by hand in Settings, each in its part (#908): who may join, and XP.
-  await l.getByRole("link", { name: "Edit in Settings" }).first().click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/joining$`));
-  await expect(l.getByRole("group", { name: "Who may join", exact: true })).toBeVisible();
+  // The lead sets them by hand in Setup, each in its section (#908, #1515): who may join, and advancement.
+  await l.getByRole("link", { name: "Edit in Setup" }).first().click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining$`));
+  await expect(l.locator("main").getByRole("group", { name: "Joining & creation", exact: true }).getByRole("region", { name: "Sects", exact: true })).toBeVisible();
   await l.goBack();
-  await l.getByRole("link", { name: "Edit in Settings" }).last().click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/xp$`));
-  await expect(l.getByRole("group", { name: "XP", exact: true })).toBeVisible();
-  const range = l.getByRole("region", { name: "XP floor and ceiling" });
+  await l.getByRole("link", { name: "Edit in Setup" }).last().click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/advancement$`));
+  const range = l.locator("main").getByRole("group", { name: "Advancement", exact: true }).getByRole("region", { name: "XP floor and ceiling" });
   await range.getByLabel("Floor", { exact: true }).fill("60");
   await range.getByLabel("Ceiling", { exact: true }).fill("75");
   await range.getByLabel("Why", { exact: true }).fill("Chronicle began in 2021");
   await range.getByRole("button", { name: "Save", exact: true }).click();
   await expect(range.getByText("30 starting + 30 set by hand")).toBeVisible();
   await expect(range.getByText("30 starting + 45 set by hand")).toBeVisible();
-  // Starting points leads there for them, and the log on About has the change.
-  await l.goto(`/troupes/${troupeId}/house-rules/starting`);
-  await expect(l.getByRole("heading", { name: "XP floor and ceiling" })).toHaveCount(0);
-  await expect(l.locator("main").getByRole("link", { name: "XP", exact: true }).last()).toHaveAttribute("href", `/troupes/${troupeId}/settings/xp`);
+  // The log on the Overview has the change.
   await l.goto(`/troupes/${troupeId}`);
   await expect(waiting).toBeVisible();
   await expect(l.getByRole("heading", { name: "Latest in the log" })).toBeVisible();
