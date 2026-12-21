@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # The Nominatim service addresses are asked of. Only change it for one of your own:
     # OpenStreetMap's allows a request a second at most, which Horatio keeps to.
     nominatim_url: str = "https://nominatim.openstreetmap.org"
+    # The e2e suite's only (e2e-local.sh, .github/workflows/frontend.yml): addresses
+    # are looked up in a made-up gazetteer inside the API (horatio.address_lookups.fake)
+    # rather than asked of Nominatim, and lookups count as switched on while world maps'
+    # tiles stay off. Never on a real server: its places are made up.
+    fake_addresses: bool = False
 
     # Where people reach the app, for links in messages sent outside it.
     public_url: str = "http://localhost:5173"

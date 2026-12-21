@@ -1,9 +1,10 @@
-import { select } from "d3-selection";
+import { pointer, select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { areaLayer, centre, placeWhat, type Chosen } from "./mapLayers";
 import { colourVar, PinMark, ZoomButtons } from "./mapParts";
+import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
 // How far in a picture map zooms: sixteen times is street by street on a city's picture.
 const MOST = 16;
@@ -31,7 +32,9 @@ const press = (choose: () => void) => (e: KeyboardEvent) => {
  * in SVG, in the picture's own pixels (points are fractions of it). Drag to pan,
  * pinch or the wheel to zoom, double-tap or double-click to zoom in, or the
  * buttons. Pins stay the same size on the screen as it zooms. Tapping a place
- * chooses it; tapping the picture elsewhere lets it go.
+ * chooses it; tapping the picture elsewhere lets it go, or, while a pin is being
+ * placed (`onPoint`, #1523), says where it goes. A pin the viewer may move is dragged
+ * (`onDrag`, pinDrag.ts).
  */
 export function ImageMap({
   name,
@@ -40,6 +43,8 @@ export function ImageMap({
   pins,
   chosen,
   onChoose,
+  onPoint,
+  onDrag,
   editing = false,
   overlay,
 }: {
@@ -49,6 +54,10 @@ export function ImageMap({
   pins: MapPinOut[];
   chosen: Chosen | null;
   onChoose: (chosen: Chosen | null) => void;
+  /** While a pin is being placed: a tap on the picture, as fractions of it. */
+  onPoint?: (x: number, y: number) => void;
+  /** A pin the viewer may move, dragged to a new spot, as fractions of the picture. */
+  onDrag?: (pin: MapPinOut, x: number, y: number) => void;
   /** Staff are editing it (#1522): a double tap doesn't zoom, as taps add points. */
   editing?: boolean;
   /** The staff's tools, drawn over the places. */
@@ -56,7 +65,6 @@ export function ImageMap({
 }) {
   const { width: w, height: h } = image;
   const svg = useRef<SVGSVGElement>(null);
-  const layer = useRef<SVGGElement>(null);
   const editingNow = useRef(editing);
   editingNow.current = editing;
   const [at, setAt] = useState<ZoomTransform>(zoomIdentity);
@@ -75,11 +83,13 @@ export function ImageMap({
         // A finger moves a little in a tap: it is still a tap, not a pan.
         .clickDistance(6)
         .tapDistance(12)
-        // What the tools drag isn't the map; and while editing, a double tap is two taps.
-        .filter((event: MouseEvent) => {
-          if (event.type !== "wheel" && (event.target as Element | null)?.closest?.(DRAGGED)) return false;
+        // A pin being dragged, or a point of the staff's tools (#1522), moves, not the map;
+        // the wheel zooms over one all the same. While editing, a double tap is two taps.
+        .filter((event: Event & { ctrlKey?: boolean; button?: number }) => {
+          if (event.type === "wheel") return true;
+          if (event.ctrlKey || event.button) return false;
           if (editingNow.current && (event.type === "dblclick" || event.type === "touchend")) return false;
-          return (!event.ctrlKey || event.type === "wheel") && !event.button;
+          return !(event.target instanceof Element && event.target.closest(`[${DRAGGABLE}], ${DRAGGED}`));
         })
         .on("zoom", (event: { transform: ZoomTransform }) => setAt(event.transform)),
     [w, h],
@@ -121,15 +131,20 @@ export function ImageMap({
     if (svg.current) behaviour.transform(select(svg.current), zoomIdentity);
   };
 
+  // A point on the screen, as fractions of the picture, from the top left.
+  const toPoint = (clientX: number, clientY: number): [number, number] | null => {
+    const el = svg.current;
+    if (!el) return null;
+    const [x, y] = at.invert(pointer({ clientX, clientY }, el));
+    return [Math.min(1, Math.max(0, x / w)), Math.min(1, Math.max(0, y / h))];
+  };
+  const drag = usePinDrag({ toPoint, onDrag });
+  useSettle(pins, drag.settle);
+
   // One screen pixel, in the picture's pixels, at this zoom.
   const px = 1 / (fit * at.k);
   const isChosen = (what: Chosen["what"], id: string) => chosen?.what === what && chosen.id === id;
   const labels = at.k >= 2;
-  const onPicture = (clientX: number, clientY: number): [number, number] | null => {
-    const m = layer.current?.getScreenCTM?.()?.inverse();
-    if (!m) return null;
-    return [(m.a * clientX + m.c * clientY + m.e) / w, (m.b * clientX + m.d * clientY + m.f) / h];
-  };
 
   return (
     <div className="relative h-full w-full">
@@ -138,12 +153,15 @@ export function ImageMap({
         role="group"
         aria-label={`Map: ${name}`}
         viewBox={`0 0 ${w} ${h}`}
-        className="block h-full w-full cursor-grab touch-none bg-night select-none active:cursor-grabbing"
+        className={`block h-full w-full touch-none bg-night select-none ${onPoint ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
         onClick={(e) => {
-          if (e.target === e.currentTarget || (e.target as Element).tagName === "image") onChoose(null);
+          if (e.target !== e.currentTarget && (e.target as Element).tagName !== "image") return;
+          const point = onPoint && toPoint(e.clientX, e.clientY);
+          if (point) onPoint(point[0], point[1]);
+          else onChoose(null);
         }}
       >
-        <g ref={layer} transform={at.toString()}>
+        <g transform={at.toString()}>
           <image href={`${image.url}/1024.webp`} width={w} height={h} preserveAspectRatio="none" />
           {sharp && <image href={`${image.url}/full.webp`} width={w} height={h} preserveAspectRatio="none" />}
           {areas.map((a) => {
@@ -198,8 +216,10 @@ export function ImageMap({
           {pins.map((p) => {
             const on = isChosen("pin", p.id);
             const choose = () => onChoose({ what: "pin", id: p.id });
-            const x = p.x * w;
-            const y = p.y * h;
+            const [fx, fy] = drag.where(p);
+            const x = fx * w;
+            const y = fy * h;
+            const handlers = drag.handlers(p);
             return (
               <g
                 key={p.id}
@@ -207,9 +227,11 @@ export function ImageMap({
                 tabIndex={0}
                 aria-label={`${p.name || "Unnamed"}, ${placeWhat({ what: "pin", pin: p })}`}
                 aria-pressed={on}
-                className="cursor-pointer focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment"
+                className={`focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment ${DRAGGABLE in handlers ? "cursor-move" : "cursor-pointer"}`}
+                {...handlers}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (drag.wasDrag(e)) return;
                   choose();
                 }}
                 onKeyDown={press(choose)}
@@ -236,7 +258,7 @@ export function ImageMap({
               </g>
             );
           })}
-          {overlay?.({ w, h, px, at: onPicture })}
+          {overlay?.({ w, h, px, at: toPoint })}
         </g>
       </svg>
       <div className="absolute top-2 right-2">

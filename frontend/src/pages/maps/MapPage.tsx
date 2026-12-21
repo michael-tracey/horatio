@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Map as Maplibre } from "maplibre-gl";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import type { MapOut, MapSummaryOut } from "../../api/types";
+import type { MapOut, MapPinOut, MapSummaryOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { LinkButton } from "../../components/LinkButton";
@@ -19,6 +19,7 @@ import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, opening, shown, switched, type Chosen, type LayerKey } from "./mapLayers";
 import { PlaceCard } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
+import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map.
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -112,7 +113,19 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   // Staff's: ended claims, kept as history, are off the map unless shown.
   const [past, setPast] = useState(false);
   const [world, setWorld] = useState<Maplibre | null>(null);
-  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past });
+  // Players' own pins, and staff's any (#1523): placed with a tap, dragged, locked.
+  const pins = usePinPlacing(map);
+  const pinActions = (pin: MapPinOut) => (
+    <PinActions
+      map={map}
+      pin={pin}
+      onMove={(p) => {
+        setChosen(null);
+        pins.start(p);
+      }}
+    />
+  );
+  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, pinActions });
   const side = useSideBySide();
   const worldMaps = useQuery({
     queryKey: ["world-maps"],
@@ -127,6 +140,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const canvas = drawable(map, worldMaps.data);
   const onSwitch = (key: LayerKey, on: boolean) => setHidden((h) => switched(h, key, on));
   const choose = tools.choosing ? setChosen : () => {};
+  // A pin dragged while editing saves with Undo, as the tools' other changes do; not while drawing.
+  const onDrag = tools.on ? tools.movePin : pins.onDrag;
 
   const layers = (
     <>
@@ -175,6 +190,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             pins={drawn.pins}
             chosen={chosen}
             onChoose={choose}
+            onPoint={pins.onPoint}
+            onDrag={onDrag}
             editing={tools.on}
             overlay={tools.on ? (o) => <ImageMapTools o={o} editing={tools.editing} /> : undefined}
           />
@@ -189,6 +206,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 pins={drawn.pins}
                 chosen={chosen}
                 onChoose={choose}
+                onPoint={pins.onPoint}
+                onDrag={onDrag}
                 onReady={setWorld}
               />
               {world && tools.on && (
@@ -201,7 +220,9 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         )}
         {place && !tools.on && (
           <div aria-live="polite" className="absolute top-2 right-16 left-2 sm:right-auto sm:w-80">
-            <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
+            <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
+              {place.what === "pin" && pinActions(place.pin)}
+            </PlaceCard>
           </div>
         )}
       </div>
@@ -233,6 +254,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         )}
       </div>
       {view === "map" && tools.toolbar}
+      {view === "map" && canvas === "ready" && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
+      <ErrorText error={pins.error} />
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-3">
           {body}

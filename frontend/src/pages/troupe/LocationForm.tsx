@@ -4,6 +4,7 @@ import type { LocationCatalogueOut, LocationIn, LocationOut } from "../../api/ty
 import { InfoButton } from "../../components/InfoButton";
 import { Button, Empty, ErrorText, Field, Input, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { AddressPlacement } from "../maps/AddressPlacement";
 import { WhoPicker } from "./WhoPicker";
 
 type Kind = LocationIn["kind"];
@@ -211,9 +212,13 @@ export function LocationForm({
             </Select>
           </Field>
         )}
-        <Field label="Address">
-          <Input value={d.address} onChange={(e) => set({ address: e.target.value })} />
-        </Field>
+        <div className="flex flex-col gap-1">
+          <Field label="Address">
+            <Input value={d.address} onChange={(e) => set({ address: e.target.value })} />
+          </Field>
+          {/* Where the saved address put it on the troupe's maps (#1523). */}
+          {location && d.address === location.address && <AddressPlacement locationId={location.id} />}
+        </div>
         <div className="sm:col-span-2">
           <Field label="Description" hint={d.haven_of_id ? "What it is like. The Haven's player sees and edits this too." : "What it is like."}>
             <Textarea value={d.description} onChange={(e) => set({ description: e.target.value })} />

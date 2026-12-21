@@ -61,19 +61,22 @@ describe("the staff's map tools' parts (#1522)", () => {
     expect(onPicture([-0.2, 1.4])).toEqual([0, 1]);
   });
 
-  it("lists the locations to pin with those not on the map first, by name, and searches names and addresses", () => {
-    const locations = [
-      { id: "l1", name: "Opera House", kind: "standard" as const, address: "1 Front St" },
-      { id: "l2", name: "Blue Haven", kind: "haven" as const, address: "" },
-      { id: "l3", name: "Archive", kind: "standard" as const, address: "9 Front St" },
-    ];
-    const pins = [{ location_id: "l3" }, { location_id: null }];
-    expect(pinChoices(locations, pins, "").map((c) => [c.location.name, c.pinned])).toEqual([
+  it("lists the locations to pin with those not on the map first, by name, and searches their names", () => {
+    const pinned = { id: "p3", layer: "locations", location_id: "l3", name: "Archive House" } as MapPinOut;
+    const label = { id: "p4", layer: "labels", location_id: null, name: "Lighthouse" } as MapPinOut;
+    const map = {
+      placeable: [
+        { location_id: "l1", name: "Opera House", layer: "elysiums" as const },
+        { location_id: "l2", name: "Blue Haven", layer: "havens" as const },
+      ],
+      pins: [pinned, label],
+    };
+    expect(pinChoices(map, "").map((c) => [c.name, !!c.pin])).toEqual([
       ["Blue Haven", false],
       ["Opera House", false],
-      ["Archive", true],
+      ["Archive House", true],
     ]);
-    expect(pinChoices(locations, pins, "front").map((c) => c.location.id)).toEqual(["l1", "l3"]);
+    expect(pinChoices(map, "house").map((c) => c.id)).toEqual(["l1", "l3"]);
   });
 
   it("gives an area and a pin back as the API takes them, for Undo", () => {

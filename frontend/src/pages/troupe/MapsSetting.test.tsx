@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 const summary = (over: Partial<MapSummaryOut>): MapSummaryOut => ({ id: "m1", troupe_id: "t1", name: "The city", kind: "image", main: true, position: 0, image: null, ...over });
-const full = (s: MapSummaryOut, over: Partial<MapOut> = {}): MapOut => ({ ...s, view: null, bounds: null, tile_area: null, claims_shown: true, areas: [], pins: [], can_edit: true, ...over });
+const full = (s: MapSummaryOut, over: Partial<MapOut> = {}): MapOut => ({ ...s, view: null, bounds: null, tile_area: null, claims_shown: true, areas: [], pins: [], placeable: [], can_edit: true, ...over });
 
 type Call = { method: string; path: string; body: unknown };
 

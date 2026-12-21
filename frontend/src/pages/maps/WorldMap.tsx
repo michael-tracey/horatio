@@ -7,6 +7,7 @@ import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
 import { areaFeatures, LAYERS, pinFeatures, type Chosen, type LayerKey } from "./mapLayers";
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
+import { dragPins } from "./worldPinDrag";
 
 /*
  * A real-world map (#1521): MapLibre GL drawing the tiles Horatio keeps for the map's
@@ -48,6 +49,8 @@ export default function WorldMap({
   pins,
   chosen,
   onChoose,
+  onPoint,
+  onDrag,
   onReady,
 }: {
   name: string;
@@ -58,6 +61,10 @@ export default function WorldMap({
   pins: MapPinOut[];
   chosen: Chosen | null;
   onChoose: (chosen: Chosen | null) => void;
+  /** While a pin is being placed (#1523): a tap on the map, as longitude and latitude. */
+  onPoint?: (lon: number, lat: number) => void;
+  /** A pin the viewer may move, dragged to a new spot (worldPinDrag.ts). */
+  onDrag?: (pin: MapPinOut, lon: number, lat: number) => void;
   /** The map once it has loaded, and null once it goes: for the staff's tools (#1522) and "Use this view". */
   onReady?: (map: Maplibre | null) => void;
 }) {
@@ -66,8 +73,8 @@ export default function WorldMap({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   // What the map shows, for its load and its taps, which run outside React's renders.
-  const latest = useRef({ areas, pins, onChoose, onReady });
-  latest.current = { areas, pins, onChoose, onReady };
+  const latest = useRef({ areas, pins, onChoose, onPoint, onDrag, onReady });
+  latest.current = { areas, pins, onChoose, onPoint, onDrag, onReady };
   const whole = (m: Maplibre) => {
     if (where.view) m.jumpTo({ center: [where.view.lon, where.view.lat], zoom: where.view.zoom });
     else m.fitBounds((where.bounds ?? where.box) as LngLatBoundsLike, { animate: false });
@@ -139,10 +146,16 @@ export default function WorldMap({
         layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-anchor": "left", "text-offset": [1, 0], "text-optional": true },
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
+      dragPins(m, () => latest.current);
       setLoaded(true);
       latest.current.onReady?.(m);
     });
     m.on("click", (e) => {
+      const { onPoint: placing } = latest.current;
+      if (placing) {
+        placing(e.lngLat.lng, e.lngLat.lat);
+        return;
+      }
       const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
       const pin = hit.find((f) => f.properties?.what === "pin");
       const found = pin ?? hit.find((f) => f.properties?.what === "area");
@@ -164,6 +177,13 @@ export default function WorldMap({
     (m.getSource("areas") as GeoJSONSource | undefined)?.setData(areaFeatures(areas));
     (m.getSource("pins") as GeoJSONSource | undefined)?.setData(pinFeatures(pins));
   }, [areas, pins, loaded]);
+
+  // A crosshair while a pin is being placed.
+  const placing = !!onPoint;
+  useEffect(() => {
+    const m = map.current;
+    if (m && loaded) m.getCanvas().style.cursor = placing ? "crosshair" : "";
+  }, [placing, loaded]);
 
   // The chosen place, outlined.
   useEffect(() => {

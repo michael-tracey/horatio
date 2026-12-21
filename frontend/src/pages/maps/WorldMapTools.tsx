@@ -5,8 +5,8 @@ import type { Editing, Point } from "./mapEdit";
 /*
  * The staff's tools on a real-world map (#1522), on the MapLibre map WorldMap made: taps
  * on the map while drawing or placing a pin, the shape being drawn as a dashed line, and
- * handles (MapLibre markers, 44 px across) for its points, the chosen area's points and
- * the chosen pin, each dragged by MapLibre itself. Loaded with MapLibre, only for a world map.
+ * handles (MapLibre markers, 44 px across) for its points and the chosen area's points,
+ * each dragged by MapLibre itself. Pins are dragged as players' are (worldPinDrag.ts, #1523). Loaded with MapLibre, only for a world map.
  */
 
 type HandleSpec = {
@@ -21,7 +21,7 @@ type HandleSpec = {
 
 /** The handles to show for what is being done. */
 export function handles(editing: Editing): HandleSpec[] {
-  const { tool, area, pin } = editing;
+  const { tool, area } = editing;
   if (tool.kind === "draw" || tool.kind === "drawn") {
     return tool.points.map((p, i) => {
       const closes = i === 0 && tool.kind === "draw" && tool.points.length >= 3;
@@ -47,7 +47,6 @@ export function handles(editing: Editing): HandleSpec[] {
       onDrag: (q, done) => editing.dragPoint(i, q, done),
     }),
   );
-  if (pin) out.push({ key: `pin-${pin.id}`, at: pin.at, label: `Move ${pin.name || "the pin"}`, onDrag: (q, done) => editing.dragPin(q, done) });
   return out;
 }
 

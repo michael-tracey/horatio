@@ -43,7 +43,7 @@ import { claimDates, placeWhat, recordLink, type Chosen } from "./mapLayers";
  */
 
 /** A point being dragged and not yet let go of: shown where it is, saved once let go. */
-type Moving = { what: "point"; id: string; at: number; to: Point } | { what: "pin"; id: string; to: Point };
+type Moving = { what: "point"; id: string; at: number; to: Point };
 
 const small = "min-h-11";
 
@@ -58,6 +58,7 @@ export function useMapTools({
   chosen,
   choose,
   past,
+  pinActions,
 }: {
   map: MapOut;
   troupeId: string;
@@ -65,6 +66,8 @@ export function useMapTools({
   choose: (c: Chosen | null) => void;
   /** Past claims are shown: one hidden can't be chosen. */
   past: boolean;
+  /** A pin's Move and Lock (#1523), on its panel as on its card. */
+  pinActions?: (pin: MapPinOut) => ReactNode;
 }) {
   const [on, setOn] = useState(false);
   const [tool, setTool] = useState<Tool>({ kind: "look" });
@@ -77,11 +80,9 @@ export function useMapTools({
 
   const preview = (m: MapOut): MapOut => {
     if (!moving) return m;
-    if (moving.what === "point") return { ...m, areas: m.areas.map((a) => (a.id === moving.id ? { ...a, points: movePoint(a.points, moving.at, moving.to) } : a)) };
-    return { ...m, pins: m.pins.map((p) => (p.id === moving.id ? { ...p, x: moving.to[0], y: moving.to[1] } : p)) };
+    return { ...m, areas: m.areas.map((a) => (a.id === moving.id ? { ...a, points: movePoint(a.points, moving.at, moving.to) } : a)) };
   };
   const shownArea = area && preview({ ...map, areas: [area] }).areas[0]!;
-  const shownPin = pin && preview({ ...map, pins: [pin] }).pins[0]!;
 
   const begin = (next: Tool) => {
     choose(null);
@@ -93,7 +94,6 @@ export function useMapTools({
   const editing: Editing = {
     tool,
     area: shownArea && { id: shownArea.id, name: shownArea.name, points: shownArea.points, vertex },
-    pin: shownPin && { id: shownPin.id, name: shownPin.name, at: [shownPin.x, shownPin.y] },
     tap: (p) => {
       if (tool.kind === "draw") setTool({ kind: "draw", points: [...tool.points, p] });
       else if (tool.kind === "pin") setTool({ kind: "pin", at: p });
@@ -119,20 +119,21 @@ export function useMapTools({
         undo: () => drawing.changeArea(map.id, area.id, { points: before }),
       });
     },
-    dragPin: (p, done) => {
-      if (!pin) return;
-      if (!done) return setMoving({ what: "pin", id: pin.id, to: p });
-      setMoving(null);
-      const [x, y] = p;
-      const was = { x: pin.x, y: pin.y };
-      void changes.run({
-        optimistic: (m) => ({ ...m, pins: m.pins.map((q) => (q.id === pin.id ? { ...q, x, y } : q)) }),
-        save: () => drawing.changePin(map.id, pin.id, { x, y }),
-        message: `Moved ${pin.name}.`,
-        undo: () => drawing.changePin(map.id, pin.id, was),
-      });
-    },
   };
+
+  /** A pin dragged while editing (pinDrag.ts), saved with Undo; not while drawing or placing one. */
+  const movePin =
+    tool.kind === "look"
+      ? (moved: MapPinOut, x: number, y: number) => {
+          const was = { x: moved.x, y: moved.y };
+          void changes.run({
+            optimistic: (m) => ({ ...m, pins: m.pins.map((q) => (q.id === moved.id ? { ...q, x, y } : q)) }),
+            save: () => drawing.changePin(map.id, moved.id, { x, y }),
+            message: `Moved ${moved.name}.`,
+            undo: () => drawing.changePin(map.id, moved.id, was),
+          });
+        }
+      : undefined;
 
   const stop = () => {
     setOn(false);
@@ -174,7 +175,6 @@ export function useMapTools({
       panel = (
         <NewPin
           map={map}
-          troupeId={troupeId}
           at={at}
           changes={changes}
           onDone={(id) => {
@@ -185,7 +185,7 @@ export function useMapTools({
       );
     } else if (tool.kind === "look" && area)
       panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} />;
-    else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} onClose={() => choose(null)} />;
+    else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} actions={pinActions?.(pin)} onClose={() => choose(null)} />;
     else if (tool.kind === "look") panel = <p className="text-sm text-mist">Tap an area or a pin to change it, or draw an area or add a pin with the buttons above.</p>;
   }
 
@@ -200,6 +200,7 @@ export function useMapTools({
     choosing: !on || tool.kind === "look",
     preview,
     editing,
+    movePin,
     toolbar,
     panel: panel && <Panel tool={tool}>{panel}</Panel>,
   };
@@ -726,17 +727,14 @@ function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapO
 // --- pins -------------------------------------------------------------------------------
 
 /** Where a new pin goes is chosen; now what it is: one of the troupe's locations, or a label. */
-function NewPin({ map, troupeId, at, changes, onDone }: { map: MapOut; troupeId: string; at: Point; changes: MapChanges; onDone: (id: string) => void }) {
+function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes: MapChanges; onDone: (id: string) => void }) {
   const [what, setWhat] = useState<"location" | "label">("location");
   const [typed, setTyped] = useState("");
   const [label, setLabel] = useState("");
   const [shown, setShown] = useState(false);
-  const locations = useQuery({
-    queryKey: ["locations", troupeId],
-    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/locations", { params: { path: { troupe_id: troupeId } } })),
-  });
   const [x, y] = at;
-  const choices = pinChoices(locations.data ?? [], map.pins, typed).slice(0, 8);
+  const choices = pinChoices(map, typed).slice(0, 8);
+  const none = map.placeable.length === 0 && !map.pins.some((p) => p.location_id);
 
   const place = async (body: { location_id?: string; label?: string; public?: boolean }, name: string) => {
     const before = map.pins;
@@ -774,30 +772,23 @@ function NewPin({ map, troupeId, at, changes, onDone }: { map: MapOut; troupeId:
       {what === "location" ? (
         <>
           <Field label="Search the troupe's locations and Havens" hint="Those with no pin on this map come first.">
-            <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="A name or an address" />
+            <Input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="A name" />
           </Field>
-          <ErrorText error={locations.error} />
-          {locations.data && choices.length === 0 && <p className="text-mist">{locations.data.length ? "No location matches." : "The troupe has no locations yet."}</p>}
+          {choices.length === 0 && <p className="text-mist">{none ? "The troupe has no locations yet." : "No location matches."}</p>}
           <ul aria-label="Locations" className="flex flex-col gap-1">
-            {choices.map(({ location, pinned }) => {
-              const pin = pinned ? map.pins.find((p) => p.location_id === location.id) : undefined;
-              return (
-                <li key={location.id}>
-                  <Button
-                    variant="secondary"
-                    disabled={changes.saving}
-                    className="min-h-11 w-full justify-start gap-2 py-2 text-left"
-                    onClick={() => (pin ? void move(pin) : void place({ location_id: location.id }, location.name))}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-parchment">{location.name}</span>
-                      {location.address && <span className="block truncate text-xs text-mist">{location.address}</span>}
-                    </span>
-                    <span className="shrink-0 text-xs text-mist">{pin ? "Has a pin: move it here" : location.kind === "haven" ? "Haven" : ""}</span>
-                  </Button>
-                </li>
-              );
-            })}
+            {choices.map(({ id, name, layer, pin }) => (
+              <li key={id}>
+                <Button
+                  variant="secondary"
+                  disabled={changes.saving}
+                  className="min-h-11 w-full justify-start gap-2 py-2 text-left"
+                  onClick={() => (pin ? void move(pin) : void place({ location_id: id }, name))}
+                >
+                  <span className="min-w-0 flex-1 text-parchment">{name}</span>
+                  <span className="shrink-0 text-xs text-mist">{pin ? "Has a pin: move it here" : layer === "havens" ? "Haven" : layer === "elysiums" ? "Elysium" : ""}</span>
+                </Button>
+              </li>
+            ))}
           </ul>
         </>
       ) : (
@@ -825,7 +816,21 @@ function NewPin({ map, troupeId, at, changes, onDone }: { map: MapOut; troupeId:
 }
 
 /** A chosen pin: drag it on the map; a labelled one's label and who sees it; take it off. */
-function PinPanel({ map, pin, troupeId, changes, onClose }: { map: MapOut; pin: MapPinOut; troupeId: string; changes: MapChanges; onClose: () => void }) {
+function PinPanel({
+  map,
+  pin,
+  troupeId,
+  changes,
+  actions,
+  onClose,
+}: {
+  map: MapOut;
+  pin: MapPinOut;
+  troupeId: string;
+  changes: MapChanges;
+  actions?: ReactNode;
+  onClose: () => void;
+}) {
   const [label, setLabel] = useState(pin.name);
   const plain = !pin.location_id;
   const name = pin.name || "Unnamed";
@@ -871,6 +876,7 @@ function PinPanel({ map, pin, troupeId, changes, onClose }: { map: MapOut; pin: 
         </Button>
       </header>
       <p className="text-mist">Drag the pin on the map to move it.</p>
+      {actions}
       {plain && (
         <>
           <form aria-label={`Label of ${name}`} className="flex flex-wrap items-end gap-2" onSubmit={relabel}>

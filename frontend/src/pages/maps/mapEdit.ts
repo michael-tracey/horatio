@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import type { LocationOut, MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 
 /*
  * The staff's map tools (#1522), the parts with no screen: past claims, a shape's points,
@@ -64,20 +64,21 @@ export function onPicture([x, y]: Point): Point {
   return [clamp(x), clamp(y)];
 }
 
-/** A location or Haven to pin, and whether it already has a pin on this map. */
-export type PinChoice = { location: Pick<LocationOut, "id" | "name" | "kind" | "address">; pinned: boolean };
+/** A location or Haven to pin: one with no pin on this map yet, or the pin it has, to move. */
+export type PinChoice = { id: string; name: string; layer: MapPinOut["layer"]; pin: MapPinOut | null };
 
 /**
- * The troupe's locations to pin, those with every word typed in their name or address:
- * the ones with no pin on this map yet first, then the rest, each by name.
+ * The troupe's locations to pin, those with every word typed in their name: the ones
+ * with no pin on this map yet (the map's `placeable`, #1523) first, then those with
+ * one, each by name.
  */
-export function pinChoices(locations: readonly PinChoice["location"][], pins: readonly Pick<MapPinOut, "location_id">[], typed: string): PinChoice[] {
-  const pinned = new Set(pins.map((p) => p.location_id).filter(Boolean));
+export function pinChoices(map: Pick<MapOut, "placeable" | "pins">, typed: string): PinChoice[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  return locations
-    .filter((l) => words.every((w) => `${l.name} ${l.address ?? ""}`.toLowerCase().includes(w)))
-    .map((location) => ({ location, pinned: pinned.has(location.id) }))
-    .sort((a, b) => Number(a.pinned) - Number(b.pinned) || a.location.name.localeCompare(b.location.name));
+  const open: PinChoice[] = map.placeable.map((p) => ({ id: p.location_id, name: p.name, layer: p.layer, pin: null }));
+  const pinned: PinChoice[] = map.pins.filter((p) => p.location_id).map((p) => ({ id: p.location_id!, name: p.name, layer: p.layer, pin: p }));
+  return [...open, ...pinned]
+    .filter((c) => words.every((w) => c.name.toLowerCase().includes(w)))
+    .sort((a, b) => Number(!!a.pin) - Number(!!b.pin) || a.name.localeCompare(b.name));
 }
 
 /** An area as the API takes it, to draw it again: Undo of rubbing it out. */
@@ -161,8 +162,6 @@ export type Editing = {
   tool: Tool;
   /** The chosen area's points, to drag, or to tap one to choose it (`vertex`). */
   area: { id: string; name: string; points: Point[]; vertex: number | null } | null;
-  /** The chosen pin, to drag. */
-  pin: { id: string; name: string; at: Point } | null;
   /** A tap on the map itself, while drawing or placing a pin. */
   tap: (p: Point) => void;
   /** A tap on one of the shape's points as it is drawn: the first finishes it. */
@@ -171,5 +170,4 @@ export type Editing = {
   tapPoint: (at: number) => void;
   /** A point dragged, and let go of once `done`. */
   dragPoint: (at: number, p: Point, done: boolean) => void;
-  dragPin: (p: Point, done: boolean) => void;
 };

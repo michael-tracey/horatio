@@ -15,12 +15,12 @@ const NUDGE = 10;
  * The staff's tools on a picture map (#1522), drawn over its places in the picture's
  * pixels (ImageMap's `overlay`): while drawing or placing a pin, a layer over the whole
  * picture takes each tap; the shape being drawn, with its points; and the chosen area's
- * points and the chosen pin, each a handle to drag. Pressing a handle drags it rather than
+ * points, each a handle to drag. Pins are dragged as players' are (pinDrag.ts, #1523). Pressing a handle drags it rather than
  * the map (`data-map-drag`); a drag anywhere else still pans.
  */
 export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editing }) {
   const { w, h, px } = o;
-  const { tool, area, pin } = editing;
+  const { tool, area } = editing;
   const xy = ([x, y]: Point) => [x * w, y * h] as const;
   // A drag in screen pixels, to the picture: kept on it.
   const to = (clientX: number, clientY: number) => {
@@ -96,19 +96,6 @@ export function ImageMapTools({ o, editing }: { o: ImageOverlay; editing: Editin
             onNudge={(dx, dy) => editing.dragPoint(i, nudged(p, dx, dy), true)}
           />
         ))}
-      {tool.kind === "look" && pin && (
-        <Handle
-          at={xy(pin.at)}
-          px={px}
-          ring
-          label={`Move ${pin.name || "the pin"}`}
-          onDrag={(x, y, done) => {
-            const q = to(x, y);
-            if (q) editing.dragPin(q, done);
-          }}
-          onNudge={(dx, dy) => editing.dragPin(nudged(pin.at, dx, dy), true)}
-        />
-      )}
     </g>
   );
 }
@@ -124,7 +111,6 @@ function Handle({
   label,
   strong = false,
   chosen = false,
-  ring = false,
   onTap,
   onDrag,
   onNudge,
@@ -135,8 +121,6 @@ function Handle({
   /** The point that finishes the shape: drawn larger. */
   strong?: boolean;
   chosen?: boolean;
-  /** A ring round a pin, which shows through. */
-  ring?: boolean;
   onTap?: () => void;
   onDrag: (clientX: number, clientY: number, done: boolean) => void;
   onNudge: (dx: number, dy: number) => void;
@@ -188,19 +172,15 @@ function Handle({
       onKeyDown={keys}
     >
       <circle cx={x} cy={y} r={TARGET * px} fill="transparent" />
-      {ring ? (
-        <circle cx={x} cy={y} r={14 * px} fill="none" stroke="var(--color-parchment)" strokeWidth={2} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-      ) : (
-        <circle
-          cx={x}
-          cy={y}
-          r={r}
-          fill={chosen || strong ? "var(--color-gold)" : "var(--color-parchment)"}
-          stroke="var(--color-night)"
-          strokeWidth={chosen ? 3 : 1.5}
-          vectorEffect="non-scaling-stroke"
-        />
-      )}
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill={chosen || strong ? "var(--color-gold)" : "var(--color-parchment)"}
+        stroke="var(--color-night)"
+        strokeWidth={chosen ? 3 : 1.5}
+        vectorEffect="non-scaling-stroke"
+      />
     </g>
   );
 }

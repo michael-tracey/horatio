@@ -91,13 +91,11 @@ function editing(tool: Tool, over: Partial<Editing> = {}): Editing {
   return {
     tool,
     area: null,
-    pin: null,
     tap: vi.fn(),
     tapDraft: vi.fn(),
     dragDraft: vi.fn(),
     tapPoint: vi.fn(),
     dragPoint: vi.fn(),
-    dragPin: vi.fn(),
     ...over,
   };
 }
@@ -136,7 +134,7 @@ describe("the staff's tools on a real-world map (#1522)", () => {
     expect(markers.every((m) => m.removed)).toBe(true);
   });
 
-  it("let the chosen area's points and the chosen pin be dragged, and leave taps to choose places while looking", async () => {
+  it("let the chosen area's points be dragged, and leave taps to choose places while looking", async () => {
     const map = new FakeMap();
     const e = editing(
       { kind: "look" },
@@ -151,7 +149,6 @@ describe("the staff's tools on a real-world map (#1522)", () => {
           ],
           vertex: 1,
         },
-        pin: { id: "p1", name: "Opera House", at: [-79.38, 43.65] },
       },
     );
     await tools(map, e);
@@ -160,7 +157,6 @@ describe("the staff's tools on a real-world map (#1522)", () => {
       ["Point 1 of Harbourfront", "false"],
       ["Point 2 of Harbourfront", "true"],
       ["Point 3 of Harbourfront", "false"],
-      ["Move Opera House", null],
     ]);
     expect(markers.every((m) => m.draggable)).toBe(true);
     markers[2]!.drag([-79.36, 43.646]);
@@ -168,7 +164,5 @@ describe("the staff's tools on a real-world map (#1522)", () => {
     // The click that ends a drag isn't a tap.
     markers[2]!.element.click();
     expect(e.tapPoint).not.toHaveBeenCalled();
-    markers[3]!.drag([-79.381, 43.651]);
-    expect(e.dragPin).toHaveBeenLastCalledWith([-79.381, 43.651], true);
   });
 });

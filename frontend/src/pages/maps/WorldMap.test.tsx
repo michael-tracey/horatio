@@ -21,12 +21,22 @@ class FakeMap {
     this.options = options;
     made.push(this);
   }
-  on(event: string, handler: (e: unknown) => void) {
-    (this.handlers[event] ??= []).push(handler);
+  canvas = { style: { cursor: "" } };
+  getCanvas() {
+    return this.canvas;
+  }
+  // A handler for one of its layers is kept as "event:layer".
+  on(event: string, layerOrHandler: string | ((e: unknown) => void), handler?: (e: unknown) => void) {
+    const key = typeof layerOrHandler === "string" ? `${event}:${layerOrHandler}` : event;
+    (this.handlers[key] ??= []).push(typeof layerOrHandler === "string" ? handler! : layerOrHandler);
     return this;
   }
   once(event: string, handler: (e: unknown) => void) {
     return this.on(event, handler);
+  }
+  off(event: string, handler: (e: unknown) => void) {
+    this.handlers[event] = (this.handlers[event] ?? []).filter((h) => h !== handler);
+    return this;
   }
   fire(event: string, e: unknown = {}) {
     for (const h of this.handlers[event] ?? []) h(e);
@@ -200,5 +210,50 @@ describe("a real-world map (#1521)", () => {
     const { map, unmount } = draw();
     unmount();
     expect(map.removed).toBe(true);
+  });
+});
+
+describe("players' pins on a real-world map (#1523)", () => {
+  const press = (id: string) => ({ features: [{ properties: { id } }], points: [{ x: 1, y: 1 }], preventDefault: vi.fn() });
+  const at = (lng: number, lat: number) => ({ lngLat: { lng, lat } });
+
+  it("drags a pin the viewer may move, without panning, and says where it was let go", () => {
+    const onDrag = vi.fn();
+    const movable = { ...haven, movable: true };
+    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    const down = press("h1");
+    map.fire("mousedown:pins-hit", down);
+    expect(down.preventDefault).toHaveBeenCalled();
+    map.fire("mousemove", at(-79.37, 43.66));
+    const shown = map.sources.pins!.data as { features: { geometry: { coordinates: number[] } }[] };
+    expect(shown.features[0]!.geometry.coordinates).toEqual([-79.37, 43.66]);
+    map.fire("mouseup", at(-79.37, 43.66));
+    expect(onDrag).toHaveBeenCalledWith(movable, -79.37, 43.66);
+  });
+
+  it("leaves a pin the viewer may not move to the map's pan", () => {
+    const onDrag = vi.fn();
+    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    const down = press("h1");
+    map.fire("mousedown:pins-hit", down);
+    expect(down.preventDefault).not.toHaveBeenCalled();
+    map.fire("mouseup", at(-79.37, 43.66));
+    expect(onDrag).not.toHaveBeenCalled();
+  });
+
+  it("while placing, a tap says where, as longitude and latitude, and chooses nothing", () => {
+    const onPoint = vi.fn();
+    const onChoose = vi.fn();
+    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[]} chosen={null} onChoose={onChoose} onPoint={onPoint} />);
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    expect(map.canvas.style.cursor).toBe("crosshair");
+    map.fire("click", { point: { x: 1, y: 1 }, ...at(-79.39, 43.64) });
+    expect(onPoint).toHaveBeenCalledWith(-79.39, 43.64);
+    expect(onChoose).not.toHaveBeenCalled();
   });
 });

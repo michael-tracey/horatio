@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -77,6 +77,7 @@ const map = (over: Partial<MapOut> = {}): MapOut => ({
   can_edit: true,
   areas: [area({})],
   pins: [pin({})],
+  placeable: [],
   ...over,
 });
 
@@ -219,19 +220,15 @@ describe("the staff's map tools (#1522)", () => {
   });
 
   it("place a pin for a location, with those not on the map yet listed first", async () => {
-    const calls = answering(map(), {
-      "/api/troupes/{troupe_id}/locations": [
-        { id: "l1", name: "Opera House", kind: "standard", address: "" },
-        { id: "l2", name: "The Velvet Haven", kind: "haven", address: "4 Elm St" },
-      ],
-    });
+    // The map's `placeable` (#1523): for staff, every location with no pin on it yet.
+    const calls = answering(map({ placeable: [{ location_id: "l2", name: "The Velvet Haven", layer: "havens" }] }));
     const tools = await editing();
     fireEvent.click(within(tools).getByRole("button", { name: "Add a pin" }));
     expect(screen.getByText("Tap the map where the pin goes.")).toBeTruthy();
     fireEvent.click(screen.getByTestId("map-taps"), { clientX: 600, clientY: 300 });
     const choices = await screen.findByRole("list", { name: "Locations" });
-    await waitFor(() => expect(within(choices).getAllByRole("button")).toHaveLength(2));
     const [first, second] = within(choices).getAllByRole("button");
+    expect(first!.textContent).toContain("Haven");
     expect(first!.textContent).toContain("The Velvet Haven");
     expect(second!.textContent).toContain("Has a pin: move it here");
     fireEvent.click(first!);
@@ -239,15 +236,16 @@ describe("the staff's map tools (#1522)", () => {
     expect(calls[0]).toMatchObject({ method: "POST", body: { x: 0.3, y: 0.3, location_id: "l2", label: "" } });
   });
 
-  it("drag a chosen pin, from the keyboard too", async () => {
+  it("drag a pin as players drag theirs (#1523), saved with Undo", async () => {
     const calls = answering(map());
     await editing();
-    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium" }));
-    const handle = screen.getByRole("button", { name: "Move Opera House" });
-    act(() => handle.focus());
-    fireEvent.keyDown(handle, { key: "ArrowRight" });
+    const pinned = screen.getByRole("button", { name: "Opera House, Elysium" });
+    fireEvent.pointerDown(pinned, { pointerId: 1, button: 0, clientX: 1400, clientY: 700 });
+    fireEvent.pointerMove(pinned, { pointerId: 1, clientX: 1200, clientY: 600 });
+    fireEvent.pointerUp(pinned, { pointerId: 1, clientX: 1000, clientY: 500 });
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" } });
-    expect((calls[0]!.body as { x: number }).x).toBeCloseTo(0.705);
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { x: 0.7, y: 0.7 } }));
   });
 });
