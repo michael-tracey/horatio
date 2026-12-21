@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapAreaOut, MapPinOut } from "../../api/types";
+import type { Editing } from "./mapEdit";
 
 // MapLibre draws with WebGL, which jsdom hasn't: a stand-in records what the map is
 // asked to do, and plays its events back when the test says.
@@ -17,6 +18,7 @@ class FakeMap {
   removed = false;
   zoomedIn = 0;
   touchZoomRotate = { disableRotation: vi.fn() };
+  doubleClickZoom = { disable: vi.fn(), enable: vi.fn() };
   constructor(options: Record<string, unknown>) {
     this.options = options;
     made.push(this);
@@ -53,6 +55,15 @@ class FakeMap {
   }
   addLayer(layer: { id: string }) {
     this.layers.push(layer);
+  }
+  getLayer(id: string) {
+    return this.layers.find((l) => l.id === id);
+  }
+  removeLayer(id: string) {
+    this.layers = this.layers.filter((l) => l.id !== id);
+  }
+  removeSource(id: string) {
+    delete this.sources[id];
   }
   setFilter(id: string, filter: unknown) {
     this.filters[id] = filter;
@@ -255,5 +266,25 @@ describe("players' pins on a real-world map (#1523)", () => {
     map.fire("click", { point: { x: 1, y: 1 }, ...at(-79.39, 43.64) });
     expect(onPoint).toHaveBeenCalledWith(-79.39, 43.64);
     expect(onChoose).not.toHaveBeenCalled();
+  });
+});
+
+describe("staff's tools on a real-world map (#1522)", () => {
+  it("are on the map from the moment it has loaded, so the first tap while drawing counts (#1541)", () => {
+    const tap = vi.fn();
+    const editing: Editing = { tool: { kind: "draw", points: [] }, area: null, tap, tapDraft: vi.fn(), dragDraft: vi.fn(), tapPoint: vi.fn(), dragPoint: vi.fn() };
+    const { rerender } = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[]} chosen={null} onChoose={vi.fn()} editing={editing} />);
+    const map = made[made.length - 1]!;
+    // Nothing of theirs on a map still loading; then on it, with no part of the app still to fetch.
+    expect(map.handlers.click).toHaveLength(1);
+    act(() => map.fire("load"));
+    expect(map.layers.map((l) => l.id)).toContain("edit-draft");
+    map.fire("click", { point: { x: 1, y: 1 }, lngLat: { lng: -79.39, lat: 43.64 } });
+    expect(tap).toHaveBeenCalledWith([-79.39, 43.64]);
+    // Done: they go, and the map stays.
+    rerender(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[]} chosen={null} onChoose={vi.fn()} />);
+    expect(map.layers.map((l) => l.id)).not.toContain("edit-draft");
+    expect(map.handlers.click).toHaveLength(1);
+    expect(made).toHaveLength(1);
   });
 });
