@@ -10,12 +10,14 @@ import { Segmented } from "../../components/Segmented";
 import { Toggle } from "../../components/Toggle";
 import { Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { SIZES } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import {
   added,
   areaDetails,
   areaIn,
   areaName,
+  domainHolding,
   dropPoint,
   endsOn,
   FEWEST_POINTS,
@@ -31,7 +33,8 @@ import {
   type Tool,
   withPast,
 } from "./mapEdit";
-import { claimDates, placeWhat, recordLink, type Chosen } from "./mapLayers";
+import { claimDates, domainName, isDomain, placeWhat, recordLink, type Chosen } from "./mapLayers";
+import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
  * The staff's tools on the map screen (#1522): an explicit edit mode, so a drag pans
@@ -336,8 +339,16 @@ type AreaDraft = {
   starts_on: string;
   ends_on: string;
   territory_id: string;
+  /** A territory's (#1543): a new one or one on the list, the new one's name and size, the domain it is in, and who holds it. */
+  territory_new: boolean;
+  new_name: string;
+  new_size: TerritorySize;
+  domain_id: string;
+  holder: HolderDraft;
   notes: string;
 };
+
+type TerritorySize = (typeof SIZES)[number]["value"];
 
 const BLANK: AreaDraft = {
   name: "",
@@ -349,6 +360,11 @@ const BLANK: AreaDraft = {
   starts_on: "",
   ends_on: "",
   territory_id: "",
+  territory_new: true,
+  new_name: "",
+  new_size: "small",
+  domain_id: "",
+  holder: NO_HOLDER,
   notes: "",
 };
 
@@ -364,14 +380,34 @@ function draftOf(area: MapAreaOut): AreaDraft {
     starts_on: area.starts_on ?? "",
     ends_on: area.ends_on ?? "",
     territory_id: area.territory_id ?? "",
+    territory_new: false,
+    new_name: "",
+    new_size: "small",
+    domain_id: area.domain_id ?? "",
+    holder: area.holder ? holderOf({ holder_kind: area.holder.kind, holder_clan: area.holder.clan, holder_ids: area.holder.kind === "character" && area.holder.character_id ? [area.holder.character_id] : (area.holder.holder_ids ?? []), held_by: area.holder.held_by ?? "" }) : NO_HOLDER,
     notes: area.notes,
   };
 }
 
-/** The details as the API takes them, for the area's kind: to draw it, or to change it. */
-function detailsOf(kind: AreaKind, d: AreaDraft): Omit<MapAreaIn, "kind" | "points"> & MapAreaChange {
+/** A holder as the API takes it. */
+function holderBody(h: HolderDraft) {
+  return { kind: h.kind, clan: h.kind === "clan" ? h.clan : "", character_id: h.kind === "character" ? h.character_id : null, held_by: h.kind === "named" ? h.held_by : "", holder_ids: h.kind === "named" ? h.holder_ids : [] };
+}
+
+/**
+ * The details as the API takes them, for the area's kind: to draw it, or to change it.
+ * A territory's holder goes only when it changed (`holderChanged`), as it is its
+ * territory's on every map; a new territory takes its name and size.
+ */
+function detailsOf(kind: AreaKind, d: AreaDraft, holderChanged = true): Omit<MapAreaIn, "kind" | "points"> & MapAreaChange {
   if (kind === "district") return { name: d.name, notes: d.notes };
-  if (kind === "territory") return { territory_id: d.territory_id || null, notes: d.notes };
+  if (kind === "territory")
+    return {
+      ...(d.territory_new ? { new_territory: { name: d.new_name.trim(), size: d.new_size } } : { territory_id: d.territory_id || null }),
+      domain_id: d.domain_id || null,
+      ...(holderChanged ? { holder: holderBody(d.holder) } : {}),
+      notes: d.notes,
+    };
   return {
     name: d.name,
     claimant: d.claimant,
@@ -404,14 +440,26 @@ function NewArea({
   onDone: (id: string) => void;
 }) {
   const [kind, setKind] = useState<AreaKind>("district");
-  const [draft, setDraft] = useState<AreaDraft>(BLANK);
+  // A territory is offered first the domain whose border holds it (#1543).
+  const [draft, setDraft] = useState<AreaDraft>(() => ({ ...BLANK, domain_id: domainHolding(domainsOf(map), points)?.id ?? "" }));
+  // Who holds the territory chosen from the list, as it is: sent only if changed.
+  const [listedHolder, setListedHolder] = useState<HolderDraft | null>(null);
+  const territory = kind === "territory";
+  const newTerritory = territory && draft.territory_new;
+  const holderChanged = newTerritory || !listedHolder || !sameHolder(listedHolder, draft.holder);
+  const ready = !territory || ((draft.territory_new ? !!draft.new_name.trim() : !!draft.territory_id) && holderReady(draft.holder));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const before = map.areas;
     const after = await changes.run({
-      save: () => drawing.addArea(map.id, { ...detailsOf(kind, draft), kind, points }),
+      save: () => drawing.addArea(map.id, { ...detailsOf(kind, draft, holderChanged), kind, points }),
       message: (m) => `Drew ${areaName(added(before, m.areas) ?? { kind, name: draft.name })}.`,
-      undo: (m) => drawing.removeArea(map.id, added(before, m.areas)!.id),
+      undo: async (m) => {
+        const made = added(before, m.areas)!;
+        // A territory made with its shape leaves the list with it.
+        if (newTerritory) await drawing.changeArea(map.id, made.id, { revoked: true });
+        return drawing.removeArea(map.id, made.id);
+      },
     });
     const made = after && added(before, after.areas);
     if (made) onDone(made.id);
@@ -430,9 +478,19 @@ function NewArea({
         onChange={setKind}
         className="[&>button]:min-h-11 [&>button]:px-3"
       />
-      <AreaFields kind={kind} draft={draft} set={(c) => setDraft((d) => ({ ...d, ...c }))} map={map} troupeId={troupeId} />
+      <AreaFields
+        kind={kind}
+        draft={draft}
+        set={(c) => setDraft((d) => ({ ...d, ...c }))}
+        map={map}
+        troupeId={troupeId}
+        onListed={(h) => {
+          setListedHolder(h);
+          setDraft((d) => ({ ...d, holder: h }));
+        }}
+      />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className={small} disabled={changes.saving}>
+        <Button type="submit" className={small} disabled={changes.saving || !ready}>
           Save the {KIND_WORDS[kind]}
         </Button>
         <Button type="button" variant="ghost" className={small} onClick={onCancel}>
@@ -465,18 +523,19 @@ function AreaPanel({
   const saved = draftOf(area);
   const [edits, setEdits] = useState<Partial<AreaDraft>>({});
   const draft = { ...saved, ...edits };
-  const unsaved = (Object.keys(edits) as (keyof AreaDraft)[]).some((k) => edits[k] !== saved[k]);
+  const unsaved = (Object.keys(edits) as (keyof AreaDraft)[]).some((k) => (k === "holder" ? !sameHolder(edits.holder!, saved.holder) : edits[k] !== saved[k]));
   const { day } = useDates();
   const name = area.name || "Unnamed";
   const link = recordLink({ what: "area", area }, troupeId, true);
   const dates = claimDates(area, day);
 
+  const holderChanged = area.kind === "territory" && !sameHolder(saved.holder, draft.holder);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const before = areaDetails(area);
     void changes
       .run({
-        save: () => drawing.changeArea(map.id, area.id, detailsOf(area.kind, draft)),
+        save: () => drawing.changeArea(map.id, area.id, detailsOf(area.kind, draft, holderChanged)),
         message: `Saved ${areaName({ kind: area.kind, name: draft.name || area.name })}.`,
         undo: () => drawing.changeArea(map.id, area.id, before),
       })
@@ -502,6 +561,12 @@ function AreaPanel({
       undo: () => drawing.changeArea(map.id, area.id, { ends_on: null }),
     });
   };
+  const revoke = (off: boolean) =>
+    void changes.run({
+      save: () => drawing.changeArea(map.id, area.id, { revoked: off }),
+      message: off ? `Revoked ${areaName(area)}: it's off the list of feeding territories.` : `Put ${areaName(area)} back on the list of feeding territories.`,
+      undo: () => drawing.changeArea(map.id, area.id, { revoked: !off }),
+    });
   const rubOut = () => {
     const again = areaIn(area);
     onClose();
@@ -563,11 +628,23 @@ function AreaPanel({
         </div>
       </form>
 
+      {area.kind === "territory" && area.territory_id && (
+        <div className="border-t border-ash pt-3">
+          <Button variant="secondary" className={small} disabled={changes.saving} onClick={() => revoke(!area.territory_archived)}>
+            {area.territory_archived ? "Put it back on the list" : "Revoke the territory"}
+          </Button>
+          <p className="mt-1 text-xs text-mist">
+            {area.territory_archived ? "It's off the list of feeding territories: no one feeds there as its holder." : "The Authority takes it back, or it's lost: it leaves the list of feeding territories, and staff still see its shape."}
+          </p>
+        </div>
+      )}
+
       <div className="border-t border-ash pt-3">
         <Button variant="danger" className={small} disabled={changes.saving} onClick={rubOut}>
-          {area.kind === "claim" ? "Rub out the claim" : `Rub out the ${KIND_WORDS[area.kind]}`}
+          {area.kind === "claim" ? "Rub out the claim" : area.kind === "territory" ? "Rub out the shape" : `Rub out the ${KIND_WORDS[area.kind]}`}
         </Button>
         {area.kind === "claim" && <p className="mt-1 text-xs text-mist">For a claim drawn by mistake. A claim that ended is ended, to keep the domain's history.</p>}
+        {area.kind === "territory" && <p className="mt-1 text-xs text-mist">The territory stays on the list; only its shape on this map goes.</p>}
       </div>
     </section>
   );
@@ -581,6 +658,7 @@ function AreaFields({
   map,
   troupeId,
   areaId,
+  onListed,
 }: {
   kind: AreaKind;
   draft: AreaDraft;
@@ -588,6 +666,8 @@ function AreaFields({
   map: MapOut;
   troupeId: string;
   areaId?: string;
+  /** A territory on the list was chosen for a new shape: who holds it now. */
+  onListed?: (holder: HolderDraft) => void;
 }) {
   const notes = (
     <Field label="Staff notes" hint="Only staff see these.">
@@ -606,7 +686,38 @@ function AreaFields({
   if (kind === "territory")
     return (
       <>
-        <TerritoryChoice map={map} troupeId={troupeId} areaId={areaId} value={draft.territory_id} onChange={(territory_id) => set({ territory_id })} />
+        {!areaId && (
+          <Segmented
+            label="The territory"
+            value={draft.territory_new}
+            options={[
+              { value: true, label: "A new one" },
+              { value: false, label: "One on the list" },
+            ]}
+            onChange={(territory_new) => set({ territory_new })}
+            className="[&>button]:min-h-11 [&>button]:px-4"
+          />
+        )}
+        {!areaId && draft.territory_new ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Territory name">
+              <Input required maxLength={120} placeholder="The Rose Quarter" value={draft.new_name} onChange={(e) => set({ new_name: e.target.value })} />
+            </Field>
+            <Field label="Size" hint="Changed later on the list of feeding territories.">
+              <Select className={small} value={draft.new_size} onChange={(e) => set({ new_size: e.target.value as TerritorySize })}>
+                {SIZES.map((z) => (
+                  <option key={z.value} value={z.value}>
+                    {z.label}, {z.vessels} vessels
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        ) : (
+          !areaId && <TerritoryChoice map={map} troupeId={troupeId} value={draft.territory_id} onChange={(territory_id, holder) => (set({ territory_id }), onListed?.(holder))} />
+        )}
+        <DomainChoice map={map} value={draft.domain_id} onChange={(domain_id) => set({ domain_id })} />
+        <HolderFields troupeId={troupeId} value={draft.holder} onChange={(holder) => set({ holder })} named={false} />
         {notes}
       </>
     );
@@ -699,8 +810,31 @@ function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: Are
   );
 }
 
+/** The domains on the map a territory can be in (#1543): its claims on land someone holds, but past ones. */
+function domainsOf(map: MapOut) {
+  return map.areas.filter((a) => isDomain(a) && !(a.ends_on && !a.current && a.ends_on <= today()));
+}
+
+/** Which domain a territory's shape is in: the server refuses a shape that reaches outside its border. */
+function DomainChoice({ map, value, onChange }: { map: MapOut; value: string; onChange: (id: string) => void }) {
+  const domains = domainsOf(map);
+  const kept = value && !domains.some((d) => d.id === value) ? map.areas.find((a) => a.id === value) : undefined;
+  return (
+    <Field label="Domain" hint="The domain claim whose border holds it. Its shape must stay inside that border.">
+      <Select className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">In no domain</option>
+        {[...domains, ...(kept ? [kept] : [])].map((d) => (
+          <option key={d.id} value={d.id}>
+            {domainName(d)}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
 /** Which feeding territory a shape is: those not drawn on this map yet, and its own. */
-function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapOut; troupeId: string; areaId?: string; value: string; onChange: (id: string) => void }) {
+function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapOut; troupeId: string; areaId?: string; value: string; onChange: (id: string, holder: HolderDraft) => void }) {
   const list = useQuery({
     queryKey: ["feeding-territories", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/feeding-territories", { params: { path: { troupe_id: troupeId } } })),
@@ -712,7 +846,15 @@ function TerritoryChoice({ map, troupeId, areaId, value, onChange }: { map: MapO
     return <p className="text-mist">{list.data.length ? "Every feeding territory is drawn on this map already." : "The troupe has no feeding territories yet: they're added under City › Feeding territories."}</p>;
   return (
     <Field label="Feeding territory">
-      <Select required className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select
+        required
+        className={small}
+        value={value}
+        onChange={(e) => {
+          const t = open.find((o) => o.id === e.target.value);
+          onChange(e.target.value, t ? holderOf(t) : NO_HOLDER);
+        }}
+      >
         <option value="">{list.isPending ? "Loading…" : "Choose a territory"}</option>
         {open.map((t) => (
           <option key={t.id} value={t.id}>

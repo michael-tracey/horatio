@@ -21,6 +21,7 @@ from horatio.models import AuditEvent, Character, MapPin, MapTileArea, Scheduled
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character
+from tests.test_api_feeding import set_feeding
 from tests.test_api_pictures import photo
 
 SQUARE = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]]
@@ -398,6 +399,221 @@ def test_a_territory_has_one_shape_on_a_map(troupe: Troupe, session: Session) ->
     assert draw(troupe, city, kind="territory", territory_id=docks).status_code == 409
     assert draw(troupe, city, kind="territory", territory_id=str(uuid.uuid4())).status_code == 422
     assert draw(troupe, city, kind="territory").status_code == 422
+
+
+# A Prince's domain on the left of the picture, a Baron's on the right (#1543).
+WEST = [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
+EAST = [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]
+EAST_SQUARE = [[0.6, 0.1], [0.9, 0.1], [0.9, 0.4], [0.6, 0.4]]
+LOW_SQUARE = [[0.1, 0.6], [0.4, 0.6], [0.4, 0.9], [0.1, 0.9]]
+
+
+def area_named(seen: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(a for a in seen["areas"] if a["name"] == name)
+
+
+def test_domains_hold_their_own_clan_territories_personal_domains_and_racks(
+    troupe: Troupe, session: Session
+) -> None:
+    set_feeding(troupe, feeding="book", territories=True)
+    member_character(troupe, troupe.player, "Agnes")
+    city = made_map(troupe)["id"]
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/npcs", json={"name": "Jacques", "wizard": False}
+    )
+    jacques = made.json()["id"]
+    camarilla = {"kind": "claim", "claimant": "sect", "claimant_name": "Camarilla"}
+    prince = area_named(
+        drawn(troupe, city, **camarilla, name="Prince's domain", points=WEST), "Prince's domain"
+    )["id"]
+    baron = {"claimant": "character", "claimant_id": jacques, "claimant_title": "Baron"}
+    barony = area_named(
+        drawn(troupe, city, kind="claim", **baron, name="The Barony", points=EAST), "The Barony"
+    )["id"]
+    unclaimed = drawn(troupe, city, kind="claim", claimant="unclaimed", points=SQUARE)
+    nobody = next(a["id"] for a in unclaimed["areas"] if a["claimant"]["kind"] == "unclaimed")
+
+    def territory(name: str, domain: str, holder: dict[str, Any], **body: Any) -> Any:
+        new = {"name": name, "size": "small"}
+        return draw(
+            troupe,
+            city,
+            kind="territory",
+            new_territory=new,
+            holder=holder,
+            domain_id=domain,
+            **body,
+        )
+
+    # A clan's territory in the Prince's domain, in the clan's colour.
+    made = territory("Rose Quarter", prince, {"kind": "clan", "clan": "Toreador"})
+    assert made.status_code == 201, made.text
+    rose = area_named(made.json(), "Rose Quarter")
+    assert rose["domain_id"] == prince
+    assert rose["holder"] == {
+        "kind": "clan",
+        "clan": "Toreador",
+        "character_id": None,
+        "words": "the Toreador",
+        "colour": "#e72b99",
+        "held_by": "",
+        "holder_ids": [],
+    }
+    # A shape reaching out of the domain is refused, and so is land no one claims.
+    outside = territory(
+        "Across", prince, {"kind": "unassigned"}, points=[[0.4, 0.1], [0.6, 0.1], [0.5, 0.3]]
+    )
+    assert outside.status_code == 422
+    assert "outside the border of Prince's domain" in outside.json()["detail"]
+    assert territory("Nowhere", nobody, {"kind": "unassigned"}).status_code == 422
+
+    # The Baron's personal domain, in the barony; a Rack in each domain, and one only.
+    made = territory(
+        "Jacques's Docks",
+        barony,
+        {"kind": "character", "character_id": jacques},
+        points=EAST_SQUARE,
+    )
+    assert made.status_code == 201, made.text
+    docks = area_named(made.json(), "Jacques's Docks")
+    assert (docks["domain_id"], docks["holder"]["kind"], docks["holder"]["words"]) == (
+        barony,
+        "character",
+        "Jacques",
+    )
+    assert docks["holder"]["character_id"] == jacques
+    rack = territory("Union Square", prince, {"kind": "rack"}, points=LOW_SQUARE)
+    assert rack.status_code == 201, rack.text
+    second = territory("Second Rack", prince, {"kind": "rack"}, points=LOW_SQUARE)
+    assert second.status_code == 409
+    assert "Prince's domain has its Rack already: Union Square." in second.json()["detail"]
+    east_rack = [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9], [0.6, 0.9]]
+    assert territory("Fish Market", barony, {"kind": "rack"}, points=east_rack).status_code == 201
+
+    # Each domain keeps its own territories.
+    seen = read(troupe.storyteller, city)
+    held = {a["name"]: a["domain_id"] for a in seen["areas"] if a["kind"] == "territory"}
+    assert held == {
+        "Rose Quarter": prince,
+        "Union Square": prince,
+        "Jacques's Docks": barony,
+        "Fish Market": barony,
+    }
+
+    # Reassigned: to another clan; then the Rack, which the domain has already.
+    url = f"/maps/{city}/areas/{rose['id']}"
+    to_ventrue = troupe.assistant.client.patch(
+        url, json={"holder": {"kind": "clan", "clan": "Ventrue"}}
+    )
+    assert to_ventrue.status_code == 200, to_ventrue.text
+    assert area_named(to_ventrue.json(), "Rose Quarter")["holder"]["colour"] == "#5177ec"
+    to_rack = troupe.assistant.client.patch(url, json={"holder": {"kind": "rack"}})
+    assert to_rack.status_code == 409
+    # Moved out of its domain, or its domain's border moved off it: refused, by name.
+    moved = troupe.assistant.client.patch(url, json={"points": EAST_SQUARE})
+    assert moved.status_code == 422
+    shrunk = troupe.assistant.client.patch(
+        f"/maps/{city}/areas/{prince}",
+        json={"points": [[0.0, 0.5], [0.5, 0.5], [0.5, 1.0], [0.0, 1.0]]},
+    )
+    assert shrunk.status_code == 422
+    assert "would leave Rose Quarter outside Prince's domain" in shrunk.json()["detail"]
+    given_up = troupe.assistant.client.patch(
+        f"/maps/{city}/areas/{prince}", json={"claimant": "unclaimed"}
+    )
+    assert given_up.status_code == 422
+    # Into no domain, then back into one.
+    loose = troupe.assistant.client.patch(url, json={"domain_id": None})
+    assert area_named(loose.json(), "Rose Quarter")["domain_id"] is None
+    back = troupe.assistant.client.patch(url, json={"domain_id": prince})
+    assert area_named(back.json(), "Rose Quarter")["domain_id"] == prince
+
+    # Revoked, it leaves the list and staff still see its shape; and back again.
+    list_url = f"/troupes/{troupe.id}/feeding-territories"
+    revoked = troupe.assistant.client.patch(url, json={"revoked": True})
+    assert area_named(revoked.json(), "Rose Quarter")["territory_archived"] is True
+    assert "Rose Quarter" not in {t["name"] for t in troupe.assistant.client.get(list_url).json()}
+    restored = troupe.assistant.client.patch(url, json={"revoked": False})
+    assert area_named(restored.json(), "Rose Quarter")["territory_archived"] is False
+    # Only a territory has a holder; players draw none of it.
+    assert (
+        troupe.assistant.client.patch(
+            f"/maps/{city}/areas/{prince}", json={"revoked": True}
+        ).status_code
+        == 422
+    )
+    assert territory_by(troupe, city, troupe.player).status_code == 403
+
+    # The list says who holds each, as the map does.
+    listed = {t["name"]: t["holder_words"] for t in troupe.assistant.client.get(list_url).json()}
+    assert listed == {
+        "Fish Market": "the Rack",
+        "Jacques's Docks": "Jacques",
+        "Rose Quarter": "the Ventrue",
+        "Union Square": "the Rack",
+    }
+
+    # A player sees the territories and who holds them, but not which domain a territory is
+    # in when its claim is secret.
+    troupe.assistant.client.patch(f"/maps/{city}/areas/{barony}", json={"public": False})
+    theirs = read(troupe.player, city)
+    domains = {a["name"]: a["domain_id"] for a in theirs["areas"] if a["kind"] == "territory"}
+    assert domains == {
+        "Rose Quarter": prince,
+        "Union Square": prince,
+        "Jacques's Docks": None,
+        "Fish Market": None,
+    }
+    assert area_named(theirs, "Jacques's Docks")["holder"]["words"] == "Jacques"
+
+
+def territory_by(troupe: Troupe, city: str, person: Person) -> Any:
+    return draw(
+        troupe,
+        city,
+        by=person,
+        kind="territory",
+        new_territory={"name": "Players' ground", "size": "small"},
+    )
+
+
+def test_staff_choose_the_colours_of_clan_territories(troupe: Troupe) -> None:
+    url = f"/troupes/{troupe.id}/clan-colours"
+    member_character(troupe, troupe.player, "Agnes")
+    colours = troupe.player.client.get(url).json()
+    assert colours["can_edit"] is False
+    toreador = next(c for c in colours["clans"] if c["clan"] == "Toreador")
+    assert toreador == {
+        "clan": "Toreador",
+        "colour": "#e72b99",
+        "default": "#e72b99",
+        "changed": False,
+    }
+    assert all(":" not in c["clan"] for c in colours["clans"])
+    assert troupe.stranger.client.get(url).status_code == 404
+
+    body = {"clan": "Toreador", "colour": "#3366CC"}
+    assert troupe.player.client.put(url, json=body).status_code == 403
+    changed = troupe.storyteller.client.put(url, json=body)
+    assert changed.status_code == 200, changed.text
+    toreador = next(c for c in changed.json()["clans"] if c["clan"] == "Toreador")
+    assert (toreador["colour"], toreador["changed"]) == ("#3366cc", True)
+    assert (
+        troupe.storyteller.client.put(
+            url, json={"clan": "Pirates", "colour": "#000000"}
+        ).status_code
+        == 422
+    )
+    assert (
+        troupe.storyteller.client.put(url, json={"clan": "Toreador", "colour": "red"}).status_code
+        == 422
+    )
+    setup = troupe.storyteller.client.get(f"/troupes/{troupe.id}/setup").json()
+    assert "clan_colours" in setup["changed"]
+
+    back = troupe.storyteller.client.put(url, json={"clan": "Toreador", "colour": None})
+    toreador = next(c for c in back.json()["clans"] if c["clan"] == "Toreador")
+    assert (toreador["colour"], toreador["changed"]) == ("#e72b99", False)
 
 
 def test_pins_are_placed_for_locations_or_labelled(troupe: Troupe, session: Session) -> None:

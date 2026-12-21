@@ -28,6 +28,7 @@ const CHECKED: Record<string, number> = {
   "pages/letters/WriteLetter.tsx": 1, // the picker's `loading`
   "pages/maps/MapPage.tsx": 1, // isPending first: the map to open, once the troupe's maps are in
   "pages/maps/MapTools.tsx": 2, // the claimant picker's `loading`; "no territories" only once answered
+  "pages/maps/TerritoryHolder.tsx": 2, // the clans' and characters' choices say "Loading…" first
   "pages/blog/WritePage.tsx": 1, // the tags' chips, none shown until they're in
   "pages/custodian/BlogTab.tsx": 1, // the tags' chips, none shown until they're in
   "pages/news/PostsSection.tsx": 1, // isPending first
@@ -42,7 +43,7 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/BoonsTab.tsx": 1, // a menu's options (At a game)
   "pages/troupe/CyclePage.tsx": 1, // facts, once the cycle is in
   "pages/troupe/EquipmentEditor.tsx": 1, // shown when there are some
-  "pages/troupe/FeedingTerritories.tsx": 2, // isPending first
+  "pages/troupe/FeedingTerritories.tsx": 1, // isPending first
   "pages/troupe/HouseSplat.tsx": 1, // a picker, shown for two or more
   "pages/troupe/JoiningCards.tsx": 1, // isPending beside it
   "pages/troupe/MapsSetting.tsx": 1, // isPending first

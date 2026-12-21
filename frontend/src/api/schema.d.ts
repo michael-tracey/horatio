@@ -8755,7 +8755,8 @@ export interface paths {
         put?: never;
         /**
          * Add Area
-         * @description Draw a district, a domain claim or a feeding territory's shape.
+         * @description Draw a district, a domain claim or a feeding territory's shape: a territory on
+         *     the list, or a new one, in a domain or none, and assigned as staff choose (#1543).
          */
         post: operations["add_area_api_maps__map_id__areas_post"];
         delete?: never;
@@ -8784,7 +8785,9 @@ export interface paths {
         head?: never;
         /**
          * Change Area
-         * @description Change an area: its shape, or what it is. Ending a claim keeps it, as history.
+         * @description Change an area: its shape, or what it is. Ending a claim keeps it, as history. A
+         *     territory's shape is assigned, moved to another domain, or revoked here too (#1543);
+         *     who holds a territory, and whether it is on the list, is the same on every map.
          */
         patch: operations["change_area_api_maps__map_id__areas__area_id__patch"];
         trace?: never;
@@ -13488,6 +13491,30 @@ export interface paths {
         /** Troupe Chronicle */
         get: operations["troupe_chronicle_api_troupes__troupe_id__chronicle_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/clan-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Clan Colours
+         * @description The colours the troupe's maps show the clans' territories in, for its members.
+         */
+        get: operations["read_clan_colours_api_troupes__troupe_id__clan_colours_get"];
+        /**
+         * Change Clan Colour
+         * @description Show a clan's territories in a colour of the troupe's own, or in Horatio's again.
+         */
+        put: operations["change_clan_colour_api_troupes__troupe_id__clan_colours_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25439,6 +25466,34 @@ export interface components {
             /** Page */
             page: string | null;
         };
+        /** ClanColourIn */
+        ClanColourIn: {
+            /** Clan */
+            clan: string;
+            /** Colour */
+            colour?: string | null;
+        };
+        /** ClanColourOut */
+        ClanColourOut: {
+            /** Changed */
+            changed: boolean;
+            /** Clan */
+            clan: string;
+            /** Colour */
+            colour: string;
+            /** Default */
+            default: string;
+        };
+        /**
+         * ClanColoursOut
+         * @description The colours of the clans' territories on the troupe's maps (#1543).
+         */
+        ClanColoursOut: {
+            /** Can Edit */
+            can_edit: boolean;
+            /** Clans */
+            clans: components["schemas"]["ClanColourOut"][];
+        };
         /** ClanCountOut */
         ClanCountOut: {
             /** Clan */
@@ -35424,8 +35479,11 @@ export interface components {
             claimant_name?: string | null;
             /** Claimant Title */
             claimant_title?: string | null;
+            /** Domain Id */
+            domain_id?: string | null;
             /** Ends On */
             ends_on?: string | null;
+            holder?: components["schemas"]["TerritoryHolderIn"] | null;
             /** Name */
             name?: string | null;
             /** Notes */
@@ -35437,6 +35495,8 @@ export interface components {
             ][] | null;
             /** Public */
             public?: boolean | null;
+            /** Revoked */
+            revoked?: boolean | null;
             /** Starts On */
             starts_on?: string | null;
             /** Territory Id */
@@ -35458,8 +35518,11 @@ export interface components {
              * @default
              */
             claimant_title: string;
+            /** Domain Id */
+            domain_id?: string | null;
             /** Ends On */
             ends_on?: string | null;
+            holder?: components["schemas"]["TerritoryHolderIn"] | null;
             /**
              * Kind
              * @enum {string}
@@ -35470,6 +35533,7 @@ export interface components {
              * @default
              */
             name: string;
+            new_territory?: components["schemas"]["NewTerritoryIn"] | null;
             /**
              * Notes
              * @default
@@ -35495,8 +35559,11 @@ export interface components {
             claimant: components["schemas"]["ClaimantOut"] | null;
             /** Current */
             current: boolean;
+            /** Domain Id */
+            domain_id?: string | null;
             /** Ends On */
             ends_on: string | null;
+            holder?: components["schemas"]["TerritoryHolderOut"] | null;
             /**
              * Id
              * Format: uuid
@@ -36740,6 +36807,20 @@ export interface components {
              * @default []
              */
             specializations: components["schemas"]["Specialization"][];
+        };
+        /**
+         * NewTerritoryIn
+         * @description A feeding territory made with its shape on the map (#1543).
+         */
+        NewTerritoryIn: {
+            /** Name */
+            name: string;
+            /**
+             * Size
+             * @default small
+             * @enum {string}
+             */
+            size: "small" | "moderate" | "notable" | "significant" | "large";
         };
         /** NewTitle */
         NewTitle: {
@@ -46830,6 +46911,67 @@ export interface components {
              */
             source: string;
         };
+        /**
+         * TerritoryHolderIn
+         * @description Who a territory is assigned to (#1543): a clan, by clan without the bloodline; a
+         *     character, as a personal domain; the Rack, one in a domain at most; someone named
+         *     in words, with the characters chosen to feed there; or no one.
+         */
+        TerritoryHolderIn: {
+            /** Character Id */
+            character_id?: string | null;
+            /**
+             * Clan
+             * @default
+             */
+            clan: string;
+            /**
+             * Held By
+             * @default
+             */
+            held_by: string;
+            /**
+             * Holder Ids
+             * @default []
+             */
+            holder_ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "unassigned" | "clan" | "character" | "rack" | "named";
+        };
+        /**
+         * TerritoryHolderOut
+         * @description Who a feeding territory's shape is assigned to (#1543), as the territories' list
+         *     says it: a clan, a character as a personal domain, the Rack, someone named in
+         *     words, or no one yet.
+         */
+        TerritoryHolderOut: {
+            /** Character Id */
+            character_id: string | null;
+            /** Clan */
+            clan: string;
+            /** Colour */
+            colour: string | null;
+            /**
+             * Held By
+             * @default
+             */
+            held_by: string;
+            /**
+             * Holder Ids
+             * @default []
+             */
+            holder_ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "unassigned" | "clan" | "character" | "rack" | "named";
+            /** Words */
+            words: string;
+        };
         /** TerritoryIn */
         TerritoryIn: {
             /**
@@ -46843,10 +46985,17 @@ export interface components {
              */
             held_by: string;
             /**
+             * Holder Clan
+             * @default
+             */
+            holder_clan: string;
+            /**
              * Holder Ids
              * @default []
              */
             holder_ids: string[];
+            /** Holder Kind */
+            holder_kind?: ("unassigned" | "clan" | "character" | "rack" | "named") | null;
             /** Name */
             name: string;
             /**
@@ -46864,8 +47013,24 @@ export interface components {
             area: string;
             /** Held By */
             held_by: string;
+            /**
+             * Holder Clan
+             * @default
+             */
+            holder_clan: string;
             /** Holder Ids */
             holder_ids: string[];
+            /**
+             * Holder Kind
+             * @default unassigned
+             * @enum {string}
+             */
+            holder_kind: "unassigned" | "clan" | "character" | "rack" | "named";
+            /**
+             * Holder Words
+             * @default
+             */
+            holder_words: string;
             /** Holders */
             holders: string[];
             /**
@@ -46901,8 +47066,24 @@ export interface components {
             feeding: string[];
             /** Held By */
             held_by: string;
+            /**
+             * Holder Clan
+             * @default
+             */
+            holder_clan: string;
             /** Holder Ids */
             holder_ids: string[];
+            /**
+             * Holder Kind
+             * @default unassigned
+             * @enum {string}
+             */
+            holder_kind: "unassigned" | "clan" | "character" | "rack" | "named";
+            /**
+             * Holder Words
+             * @default
+             */
+            holder_words: string;
             /** Holders */
             holders: string[];
             /**
@@ -75352,6 +75533,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChronicleOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_clan_colours_api_troupes__troupe_id__clan_colours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClanColoursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_clan_colour_api_troupes__troupe_id__clan_colours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClanColourIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClanColoursOut"];
                 };
             };
             /** @description Validation Error */

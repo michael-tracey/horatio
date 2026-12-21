@@ -271,6 +271,141 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await expect(p.getByRole("switch", { name: "Show past claims" })).toHaveCount(0);
 });
 
+test("maps: staff draw a clan territory, a personal domain and the Rack inside two domains, reassign them, and a clan's colour changed in Setup shows on the map (#1543)", async ({ browser }) => {
+  const custodian = await person(browser, "domterr-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "domterr-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Two Domains ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  // Feeding territories are played; a Baron, an NPC, holds the east of the city, and the Camarilla the west.
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  const baron = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Jacques Thibodeaux", wizard: false });
+  const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Two Courts", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const half = (from: number) => [[from, 0.02], [from + 0.48, 0.02], [from + 0.48, 0.98], [from, 0.98]];
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "Prince's domain", claimant: "sect", claimant_name: "Camarilla", points: half(0.01) });
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "The Barony", claimant: "character", claimant_id: baron.id, claimant_title: "Baron", points: half(0.51) });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: Two Courts" });
+  await expect(drawn).toBeVisible();
+  const at = async (x: number, y: number) => {
+    await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await drawn.locator("image").first().boundingBox())!;
+    const point = { x: box.x + x * box.width, y: box.y + y * box.height };
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+  };
+  const tools = l.getByRole("toolbar", { name: "Map tools" });
+  const corners = (n: number) => tools.getByText(new RegExp(n < 3 ? `: ${n} of at least 3\\.$` : `^${n} points\\.`));
+  // A shape, point by point, each tap counted before the next; then what it is: a territory.
+  const territory = async (points: [number, number][]) => {
+    await tap(tools.getByRole("button", { name: "Draw an area" }));
+    for (const [i, [x, y]] of points.entries()) {
+      await at(x, y);
+      await expect(corners(i + 1)).toBeVisible();
+    }
+    await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+    const form = l.getByRole("form", { name: "The new area" });
+    await tap(form.getByRole("radio", { name: "Territory" }));
+    return form;
+  };
+  const square = (x: number, y: number): [number, number][] => [[x, y], [x + 0.25, y], [x + 0.25, y + 0.2], [x, y + 0.2]];
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+
+  // A clan's territory in the Prince's domain, which is offered first, as its border holds it.
+  let form = await territory(square(0.1, 0.1));
+  await form.getByLabel("Territory name").fill("Rose Quarter");
+  await expect(form.getByLabel("Domain").locator("option:checked")).toHaveText("Prince's domain");
+  await form.getByLabel("Assigned to").selectOption("clan");
+  await form.getByLabel("Clan").selectOption("Toreador");
+  for (const control of [form.getByLabel("Assigned to"), form.getByLabel("Clan"), form.getByLabel("Domain")]) {
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await l.screenshot(shots("map-clan-territory"));
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Rose Quarter.")).toBeVisible();
+  const rose = drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Toreador" });
+  await expect(rose).toHaveAttribute("data-colour", "#e72b99");
+
+  // One reaching across the border into the barony is refused, and says why.
+  form = await territory([[0.35, 0.5], [0.65, 0.5], [0.5, 0.65]]);
+  await form.getByLabel("Territory name").fill("Over the Line");
+  await expect(form.getByLabel("Domain").locator("option:checked")).toHaveText("In no domain");
+  await form.getByLabel("Domain").selectOption({ label: "Prince's domain" });
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(tools.getByRole("alert")).toContainText("The territory reaches outside the border of Prince's domain.");
+  await tap(form.getByRole("button", { name: "Cancel" }));
+
+  // The Baron's personal domain, in the barony; and the Rack, in the Prince's domain.
+  // Clear of the zoom buttons, at the top right on a phone.
+  form = await territory(square(0.55, 0.4));
+  await form.getByLabel("Territory name").fill("Thibodeaux Wharf");
+  await expect(form.getByLabel("Domain").locator("option:checked")).toHaveText("The Barony");
+  await form.getByLabel("Assigned to").selectOption("character");
+  await form.getByLabel("Character").selectOption({ label: "Jacques Thibodeaux (NPC)" });
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Thibodeaux Wharf.")).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Thibodeaux Wharf, Personal domain of Jacques Thibodeaux" })).toHaveAttribute("data-style", "personal");
+  form = await territory(square(0.1, 0.6));
+  await form.getByLabel("Territory name").fill("Union Market");
+  await form.getByLabel("Assigned to").selectOption("rack");
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Union Market.")).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Union Market, The Rack, the domain's best feeding ground" })).toHaveAttribute("data-style", "rack");
+  await l.screenshot(shots("map-domains"));
+
+  // Reassigned: the Rose Quarter goes to the Ventrue.
+  await tap(rose);
+  const panel = l.getByRole("region", { name: "Rose Quarter" });
+  await panel.getByLabel("Assigned to").selectOption("clan");
+  await panel.getByLabel("Clan").selectOption("Ventrue");
+  await tap(panel.getByRole("button", { name: "Save", exact: true }));
+  await expect(l.getByText("Saved Rose Quarter.")).toBeVisible();
+  const ventrue = drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Ventrue" });
+  await expect(ventrue).toHaveAttribute("data-colour", "#5177ec");
+  await tap(tools.getByRole("button", { name: "Done" }));
+
+  // Feeding sees the new holders: the list of territories says who holds each.
+  const listed = await send(l, "GET", `/api/troupes/${troupe.id}/feeding-territories`);
+  expect(listed.map((t: { name: string; holder_words: string }) => [t.name, t.holder_words])).toEqual([
+    ["Rose Quarter", "the Ventrue"],
+    ["Thibodeaux Wharf", "Jacques Thibodeaux"],
+    ["Union Market", "the Rack"],
+  ]);
+
+  // Each domain's territories switch apart, and the List groups them by domain.
+  let layers = l.getByRole("main");
+  if (isNarrow(l)) {
+    await tap(l.getByRole("button", { name: "Layers" }));
+    layers = l.getByRole("dialog", { name: "Layers" });
+  }
+  await layers.getByRole("switch", { name: "Feeding territories: The Barony" }).click();
+  if (isNarrow(l)) await tap(l.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }));
+  await expect(drawn.getByRole("button", { name: /^Thibodeaux Wharf,/ })).toHaveCount(0);
+  await expect(ventrue).toBeVisible();
+  await tap(l.getByRole("radio", { name: "List" }));
+  await expect(l.getByRole("heading", { name: "Feeding territories: Prince's domain" })).toBeVisible();
+  await expect(l.getByRole("heading", { name: "Feeding territories: The Barony" })).toHaveCount(0);
+
+  // Setup › The world: the Ventrue's colour, changed for the troupe, is the map's.
+  const world = await setupSection(l, troupe.id, "world");
+  const colours = world.getByRole("region", { name: "Clan colours" });
+  await colours.getByLabel("Ventrue's colour").fill("#22aa66");
+  await expect(l.getByText("Ventrue territories are shown in #22aa66 now.")).toBeVisible();
+  await expect(colours.getByRole("listitem", { name: "Ventrue" }).getByText("The troupe's own")).toBeVisible();
+  await l.screenshot(shots("setup-clan-colours"));
+  await l.goto(`/troupes/${troupe.id}/map`);
+  await expect(drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Ventrue" })).toHaveAttribute("data-colour", "#22aa66");
+});
+
 /** A real-world map's canvas, drawn: the tiles from Horatio's own server, and enough of the city on it to be more than a blank. */
 async function expectStreets(region: Locator, tiles: Promise<unknown>) {
   await tiles;

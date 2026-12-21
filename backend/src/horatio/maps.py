@@ -48,7 +48,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, map_tiles, territories, troupe_zones
+from horatio import audit, map_tiles, shapes, territories, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -477,6 +477,8 @@ class AreaSpec:
     starts_on: date | None = None
     ends_on: date | None = None
     territory_id: uuid.UUID | None = None
+    # A territory's shape: the domain claim, on the same map, whose border holds it.
+    domain_id: uuid.UUID | None = None
     notes: str = ""
 
 
@@ -493,6 +495,7 @@ def spec_of(area: MapArea) -> AreaSpec:
         starts_on=area.starts_on,
         ends_on=area.ends_on,
         territory_id=area.territory_id,
+        domain_id=area.domain_id,
         notes=area.notes,
     )
 
@@ -563,7 +566,71 @@ def check_area(
         if clash is not None and (area is None or clash != area.id):
             raise conflict("That territory is already drawn on this map.")
         clean.territory_id = spec.territory_id
+        if spec.domain_id is not None:
+            domain = domain_of(db, the_map, spec.domain_id)
+            if not shapes.inside(clean.points, domain.points):
+                raise unprocessable(
+                    f"The territory reaches outside the border of {domain_words(db, domain)}."
+                    " Draw it inside the border."
+                )
+            clean.domain_id = domain.id
+    if spec.kind == "claim" and area is not None:
+        check_border(db, area, clean)
     return clean
+
+
+# --- domains ----------------------------------------------------------------------------
+
+
+def is_domain(area: MapArea) -> bool:
+    """A domain (#1543): a domain claim held by a sect, a character or someone named,
+    whose border holds feeding territories. Land declared unclaimed is no one's."""
+    return area.kind == "claim" and area.claimant not in (None, "unclaimed")
+
+
+def domain_of(db: Session, the_map: Map, domain_id: uuid.UUID) -> MapArea:
+    found = db.get(MapArea, domain_id)
+    if found is None or found.map_id != the_map.id or not is_domain(found):
+        raise unprocessable("A territory's domain is a domain claim on the same map.")
+    return found
+
+
+def domain_words(db: Session, domain: MapArea) -> str:
+    """A domain by its name, or by who claims it: "the Barony of the Docks", "the
+    Camarilla", "Baron Jacques"."""
+    return domain.name or claimant_words(db, domain)
+
+
+def territories_in(db: Session, domain: MapArea) -> list[tuple[MapArea, FeedingTerritory]]:
+    """The territories' shapes in the domain, by name."""
+    return [
+        (a, t)
+        for a, t in db.execute(
+            select(MapArea, FeedingTerritory)
+            .join(FeedingTerritory, MapArea.territory_id == FeedingTerritory.id)
+            .where(MapArea.domain_id == domain.id)
+            .order_by(FeedingTerritory.name, MapArea.id)
+        )
+    ]
+
+
+def check_border(db: Session, domain: MapArea, clean: AreaSpec) -> None:
+    """A domain's border, moved or redrawn, still holds its territories; and land
+    declared unclaimed holds none."""
+    held = territories_in(db, domain)
+    if not held:
+        return
+    if clean.claimant == "unclaimed":
+        raise unprocessable(
+            f"{domain_words(db, domain)} holds feeding territories: "
+            f"{', '.join(t.name for _, t in held)}. Move them out of it first."
+        )
+    outside = [t.name for a, t in held if not shapes.inside(a.points, clean.points)]
+    if outside:
+        raise unprocessable(
+            f"That border would leave {', '.join(outside)} outside "
+            f"{domain_words(db, domain)}. Move the territory first."
+        )
 
 
 def claimant_words(db: Session, area: MapArea) -> str:
@@ -601,6 +668,8 @@ def save_area(
     if area is None:
         db.add(found)
     db.flush()
+    if found.territory_id is not None:
+        territories.check_rack(db, db.get_one(FeedingTerritory, found.territory_id))
     if found.kind == "claim":
         action = "map.claim_added" if area is None else "map.claim_changed"
         if ended:

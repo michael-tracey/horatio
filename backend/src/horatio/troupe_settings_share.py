@@ -1081,6 +1081,7 @@ NOT_EXPORTED_COLUMNS: dict[str, str] = {
     "contact_id": "its staff are its own",
     "getting_ready_hidden": "whether its own Overview shows Getting your troupe ready (#1049)",
     "seated_clans": "its court is its own (titles and seats aren't carried)",
+    "clan_colours": "its maps are its world, with the colours they show clans' territories in",
     "free_changes_since": "set to the time of import when free changes are switched on",
     "rules_version": "kept by the database, changing with the troupe's rules",
     "bond_clock_from": "the day its own bonds' clocks start from, not a setting (#665)",

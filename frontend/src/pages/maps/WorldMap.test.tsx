@@ -157,7 +157,7 @@ describe("a real-world map (#1521)", () => {
   it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
     const { map, rerender } = draw();
     act(() => map.fire("load"));
-    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-chosen", "pins-names"]);
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-chosen", "pins-names"]);
     expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
     expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
     rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);

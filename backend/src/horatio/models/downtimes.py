@@ -189,6 +189,11 @@ class FeedingTerritory(Record):
         CheckConstraint(
             "size in ('small', 'moderate', 'notable', 'significant', 'large')", name="size"
         ),
+        CheckConstraint(
+            "holder_kind in ('unassigned', 'clan', 'character', 'rack', 'named')",
+            name="holder_kind",
+        ),
+        CheckConstraint("(holder_kind = 'clan') = (holder_clan <> '')", name="holder_clan"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -200,6 +205,13 @@ class FeedingTerritory(Record):
     held_by: Mapped[str] = mapped_column(default="", server_default="")
     # The characters who may feed there, by id; none until it is assigned.
     holder_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Who it is assigned to (#1543): no one yet; a clan (`holder_clan`, by clan without
+    # the bloodline), whose vampires at home in the troupe feed there; a character, as
+    # their personal domain (its one id in `holder_ids`); the Rack, the domain's best
+    # feeding ground, open to all; or someone named in words (`held_by`), a pack or the
+    # Authority's own reserve, with the characters chosen to feed there.
+    holder_kind: Mapped[str] = mapped_column(default="unassigned", server_default="unassigned")
+    holder_clan: Mapped[str] = mapped_column(default="", server_default="")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

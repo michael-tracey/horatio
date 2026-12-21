@@ -3169,6 +3169,7 @@ test("feeding territories: a holder patrols hers, a poacher is caught there, and
   await territories.getByRole("button", { name: "Add a territory" }).click();
   await territories.getByLabel("Name").fill("Docks");
   await expect(territories.getByText("2 vessels; usually 1 to 2 vampires (p. 304).")).toBeVisible();
+  await territories.getByLabel("Assigned to").selectOption("named");
   await territories.getByLabel("Proclaimed for").fill("the Harbour Coterie");
   await territories.getByRole("checkbox", { name: "Agnes" }).check();
   await territories.getByRole("button", { name: "Add", exact: true }).click();

@@ -5,7 +5,7 @@ import { Protocol } from "pmtiles";
 import { useEffect, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
-import { areaFeatures, LAYERS, pinFeatures, type Chosen, type LayerKey } from "./mapLayers";
+import { areaFeatures, LAYERS, pinFeatures, type BaseLayer, type Chosen } from "./mapLayers";
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
 import { dragPins } from "./worldPinDrag";
 
@@ -32,11 +32,16 @@ function colour(token: string): string {
 }
 
 /** A paint value by the feature's layer. */
-function byLayer(values: (layer: LayerKey) => string | number, fallback: string | number): ExpressionSpecification {
+function byLayer(values: (layer: BaseLayer) => string | number, fallback: string | number): ExpressionSpecification {
   return ["match", ["get", "layer"], ...LAYERS.flatMap((l) => [l.key, values(l.key)]), fallback] as unknown as ExpressionSpecification;
 }
 
 const DASHED: ExpressionSpecification = ["any", ["==", ["get", "layer"], "districts"], ["get", "secret"]];
+// A personal domain's border is dotted, and the Rack's heavy (#1543).
+const DOTTED: ExpressionSpecification = ["==", ["get", "style"], "personal"];
+const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
+/** A clan territory's colour where it has one (#1543), else the layer's. */
+const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
 
 type View = Pick<MapOut, "view" | "bounds"> & { box: [number, number, number, number] };
@@ -113,16 +118,23 @@ export default function WorldMap({
       const { areas: a, pins: p } = latest.current;
       m.addSource("areas", { type: "geojson", data: areaFeatures(a) });
       m.addSource("pins", { type: "geojson", data: pinFeatures(p) });
-      const tint = byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist"));
+      const tint = clanOr(byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist")));
       m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": byLayer((l) => (l === "districts" ? 0.08 : 0.2), 0.2) } });
-      m.addLayer({ id: "areas-line", type: "line", source: "areas", filter: ["!", DASHED], paint: { "line-color": tint, "line-width": 2 } });
+      m.addLayer({
+        id: "areas-line",
+        type: "line",
+        source: "areas",
+        filter: ["all", ["!", DASHED], ["!", DOTTED]],
+        paint: { "line-color": tint, "line-width": ["case", RACK, 4, 2] },
+      });
       m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-width": 2, "line-dasharray": [3, 2] } });
+      m.addLayer({ id: "areas-dotted", type: "line", source: "areas", filter: DOTTED, paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [1, 1.5] } });
       m.addLayer({ id: "areas-chosen", type: "line", source: "areas", filter: ["==", ["get", "id"], ""], paint: { "line-color": colour("parchment"), "line-width": 3 } });
       m.addLayer({
         id: "areas-names",
         type: "symbol",
         source: "areas",
-        layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "symbol-placement": "point" },
+        layout: { "text-field": ["coalesce", ["get", "label"], ["get", "name"]], "text-font": FONT, "text-size": 12, "symbol-placement": "point" },
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
       // The tap target, 44 px across, unseen.

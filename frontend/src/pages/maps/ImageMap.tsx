@@ -2,7 +2,7 @@ import { pointer, select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
-import { areaLayer, centre, placeWhat, type Chosen } from "./mapLayers";
+import { areaLabel, areaLayer, areaStyle, centre, placeWhat, type Chosen } from "./mapLayers";
 import { colourVar, PinMark, ZoomButtons } from "./mapParts";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
@@ -168,6 +168,9 @@ export function ImageMap({
             const layer = areaLayer(a);
             const on = isChosen("area", a.id);
             const choose = () => onChoose({ what: "area", id: a.id });
+            // A clan territory in its clan's colour, a personal domain dotted, the Rack heavy (#1543).
+            const { style, colour } = areaStyle(a);
+            const tint = colour ?? colourVar(layer);
             return (
               <polygon
                 key={a.id}
@@ -176,11 +179,13 @@ export function ImageMap({
                 aria-label={`${a.name || "Unnamed"}, ${placeWhat({ what: "area", area: a })}`}
                 aria-pressed={on}
                 points={a.points.map(([x, y]) => `${x * w},${y * h}`).join(" ")}
-                fill={colourVar(layer)}
+                fill={tint}
                 fillOpacity={layer === "districts" ? 0.08 : on ? 0.35 : 0.2}
-                stroke={on ? "var(--color-parchment)" : colourVar(layer)}
-                strokeWidth={on ? 3 : 2}
-                strokeDasharray={layer === "districts" || (a.kind === "claim" && !a.public) ? "6 4" : undefined}
+                stroke={on ? "var(--color-parchment)" : tint}
+                strokeWidth={style === "rack" ? 4 : on ? 3 : 2}
+                strokeDasharray={layer === "districts" || (a.kind === "claim" && !a.public) ? "6 4" : style === "personal" ? "2 3" : undefined}
+                data-style={style}
+                data-colour={colour ?? undefined}
                 vectorEffect="non-scaling-stroke"
                 className="cursor-pointer focus:outline-none focus-visible:stroke-parchment"
                 onClick={(e) => {
@@ -192,7 +197,8 @@ export function ImageMap({
             );
           })}
           {areas.map((a) => {
-            if (!a.name || a.points.length < 3) return null;
+            const lines = areaLabel(a);
+            if (!lines.length || a.points.length < 3) return null;
             const [x, y] = centre(a.points);
             return (
               <text
@@ -209,7 +215,12 @@ export function ImageMap({
                 paintOrder="stroke"
                 className="pointer-events-none"
               >
-                {a.name}
+                {/* A territory's holder under its name (#1543). */}
+                {lines.map((line, i) => (
+                  <tspan key={i} x={x * w} dy={i === 0 ? `${-(lines.length - 1) * 0.6}em` : "1.2em"}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             );
           })}
