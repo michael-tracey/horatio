@@ -1,0 +1,109 @@
+import { Link } from "react-router";
+import { Button } from "../../components/ui";
+import { useDates } from "../../dates";
+import { claimDates, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
+
+/*
+ * What both kinds of map share (#1521): each layer's colour and mark, the zoom buttons,
+ * and the card a tapped place opens. Colours are the theme's own tokens, so a map
+ * changes with the theme as the rest of the app does.
+ */
+
+type Token = "mist" | "gold" | "blood-bright" | "parchment" | "line";
+
+/** Each layer's colour: districts faint, claims gold, feeding red; the pins likewise. */
+export const LAYER_COLOUR: Record<LayerKey, Token> = {
+  districts: "mist",
+  claims: "gold",
+  territories: "blood-bright",
+  elysiums: "gold",
+  locations: "parchment",
+  havens: "blood-bright",
+  labels: "mist",
+};
+
+export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[layer]})`;
+
+/** A pin's mark, so the layers differ by shape as well as colour: a diamond for an
+ * Elysium, a square for a Haven, a dot for a location, a ring for a labelled point. */
+export function PinMark({ layer, x, y, r, chosen = false }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean }) {
+  const colour = colourVar(layer);
+  const stroke = chosen ? "var(--color-parchment)" : "var(--color-night)";
+  const common = { stroke, strokeWidth: chosen ? 3 : 1.5, vectorEffect: "non-scaling-stroke" as const };
+  if (layer === "elysiums") return <polygon points={`${x},${y - r * 1.3} ${x + r * 1.3},${y} ${x},${y + r * 1.3} ${x - r * 1.3},${y}`} fill={colour} {...common} />;
+  if (layer === "havens") return <rect x={x - r} y={y - r} width={r * 2} height={r * 2} rx={r * 0.25} fill={colour} {...common} />;
+  if (layer === "labels") return <circle cx={x} cy={y} r={r * 0.8} fill="var(--color-night)" {...common} stroke={chosen ? "var(--color-parchment)" : colour} strokeWidth={chosen ? 3 : 2.5} />;
+  return <circle cx={x} cy={y} r={r} fill={colour} {...common} />;
+}
+
+/** A layer's mark at the size of a line of text, for the switches and the List. */
+export function Swatch({ layer }: { layer: LayerKey }) {
+  const area = layer === "districts" || layer === "claims" || layer === "territories";
+  return (
+    <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="shrink-0">
+      {area ? (
+        <rect
+          x="2"
+          y="2"
+          width="12"
+          height="12"
+          rx="2"
+          fill={colourVar(layer)}
+          fillOpacity={layer === "districts" ? 0.15 : 0.3}
+          stroke={colourVar(layer)}
+          strokeWidth="1.5"
+          strokeDasharray={layer === "districts" ? "3 2" : undefined}
+        />
+      ) : (
+        <PinMark layer={layer} x={8} y={8} r={5} />
+      )}
+    </svg>
+  );
+}
+
+/** Zoom in, out and back to the whole map: for anyone without a pinch or a wheel. */
+export function ZoomButtons({ onIn, onOut, onFit }: { onIn: () => void; onOut: () => void; onFit: () => void }) {
+  const button = "min-h-11 min-w-11 px-0 shadow";
+  return (
+    <div role="group" aria-label="Zoom" className="flex flex-col gap-1">
+      <Button variant="secondary" className={button} aria-label="Zoom in" onClick={onIn}>
+        +
+      </Button>
+      <Button variant="secondary" className={button} aria-label="Zoom out" onClick={onOut}>
+        −
+      </Button>
+      <Button variant="secondary" className={button} aria-label="Show the whole map" onClick={onFit}>
+        <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4" />
+        </svg>
+      </Button>
+    </div>
+  );
+}
+
+/** The card a tapped place opens: its name, what it is, and its record where the viewer may open it. */
+export function PlaceCard({ place, troupeId, staff, onClose }: { place: Place; troupeId: string; staff: boolean; onClose: () => void }) {
+  const name = placeName(place) || "Unnamed";
+  const link = recordLink(place, troupeId, staff);
+  const { day } = useDates();
+  const dates = place.what === "area" ? claimDates(place.area, day) : "";
+  const notes = place.what === "area" ? place.area.notes : place.pin.notes;
+  return (
+    <section aria-label={name} className="flex items-start gap-2 rounded-lg border border-ash bg-dusk p-3 text-sm text-parchment shadow-xl">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
+        <p className="text-mist">{placeWhat(place)}</p>
+        {dates && <p className="text-mist">{dates}</p>}
+        {notes && <p className="whitespace-pre-line">{notes}</p>}
+        {link && (
+          <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">
+            {link.label}
+          </Link>
+        )}
+      </div>
+      <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+        ×
+      </Button>
+    </section>
+  );
+}

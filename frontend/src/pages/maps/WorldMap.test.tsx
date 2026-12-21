@@ -1,0 +1,204 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MapAreaOut, MapPinOut } from "../../api/types";
+
+// MapLibre draws with WebGL, which jsdom hasn't: a stand-in records what the map is
+// asked to do, and plays its events back when the test says.
+const made: FakeMap[] = [];
+const protocols: string[] = [];
+class FakeMap {
+  options: Record<string, unknown>;
+  handlers: Record<string, ((e: unknown) => void)[]> = {};
+  sources: Record<string, { data: unknown; setData: (d: unknown) => void }> = {};
+  layers: { id: string; filter?: unknown }[] = [];
+  controls: unknown[] = [];
+  filters: Record<string, unknown> = {};
+  hits: unknown[] = [];
+  removed = false;
+  zoomedIn = 0;
+  touchZoomRotate = { disableRotation: vi.fn() };
+  constructor(options: Record<string, unknown>) {
+    this.options = options;
+    made.push(this);
+  }
+  on(event: string, handler: (e: unknown) => void) {
+    (this.handlers[event] ??= []).push(handler);
+    return this;
+  }
+  once(event: string, handler: (e: unknown) => void) {
+    return this.on(event, handler);
+  }
+  fire(event: string, e: unknown = {}) {
+    for (const h of this.handlers[event] ?? []) h(e);
+  }
+  addControl(control: unknown) {
+    this.controls.push(control);
+  }
+  addSource(id: string, source: { data: unknown }) {
+    const entry = { data: source.data, setData: (d: unknown) => (entry.data = d) };
+    this.sources[id] = entry;
+  }
+  getSource(id: string) {
+    return this.sources[id];
+  }
+  addLayer(layer: { id: string }) {
+    this.layers.push(layer);
+  }
+  setFilter(id: string, filter: unknown) {
+    this.filters[id] = filter;
+  }
+  queryRenderedFeatures() {
+    return this.hits;
+  }
+  isStyleLoaded() {
+    return true;
+  }
+  zoomIn() {
+    this.zoomedIn++;
+  }
+  zoomOut() {}
+  jumpTo() {}
+  fitBounds() {}
+  remove() {
+    this.removed = true;
+  }
+}
+class FakeAttribution {
+  options: unknown;
+  constructor(options: unknown) {
+    this.options = options;
+  }
+}
+
+vi.mock("maplibre-gl", () => ({
+  Map: FakeMap,
+  AttributionControl: FakeAttribution,
+  addProtocol: (name: string) => protocols.push(name),
+  setWorkerUrl: vi.fn(),
+}));
+vi.mock("pmtiles", () => ({ Protocol: class { tile = () => undefined; } }));
+
+const { default: WorldMap } = await import("./WorldMap");
+
+const district: MapAreaOut = {
+  id: "d1",
+  kind: "district",
+  name: "Old Town",
+  points: [
+    [-79.4, 43.6],
+    [-79.3, 43.6],
+    [-79.3, 43.7],
+  ],
+  claimant: null,
+  public: true,
+  starts_on: null,
+  ends_on: null,
+  current: false,
+  territory_id: null,
+  territory_archived: false,
+  notes: "",
+};
+const haven: MapPinOut = {
+  id: "h1",
+  layer: "havens",
+  location_id: "l1",
+  name: "Agnes's flat",
+  x: -79.38,
+  y: 43.65,
+  venue: false,
+  mine: true,
+  public: false,
+  auto: true,
+  placed_from: "",
+  locked: false,
+  movable: false,
+  notes: "",
+};
+
+const where = { view: { lat: 43.65, lon: -79.38, zoom: 13 }, bounds: null, box: [-79.6, 43.5, -79.1, 43.9] as [number, number, number, number] };
+
+beforeEach(() => {
+  made.length = 0;
+});
+afterEach(cleanup);
+
+function draw(chosen: { what: "area" | "pin"; id: string } | null = null, onChoose = vi.fn()) {
+  const shown = render(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[district]} pins={[haven]} chosen={chosen} onChoose={onChoose} />);
+  return { ...shown, map: made[made.length - 1]!, onChoose };
+}
+
+describe("a real-world map (#1521)", () => {
+  it("loads its tiles' dark style from our server, where the map opens, with the pmtiles protocol", () => {
+    const { map } = draw();
+    expect(map.options.style).toBe("/api/world-maps/areas/a1/style.json?flavor=dark");
+    expect(map.options.center).toEqual([-79.38, 43.65]);
+    expect(map.options.zoom).toBe(13);
+    expect(map.options.maxBounds).toEqual([-79.6, 43.5, -79.1, 43.9]);
+    expect(protocols).toContain("pmtiles");
+  });
+
+  it("always shows its credits in full", () => {
+    const { map } = draw();
+    expect(map.options.attributionControl).toBe(false);
+    expect(map.controls).toHaveLength(1);
+    expect((map.controls[0] as FakeAttribution).options).toEqual({ compact: false });
+  });
+
+  it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
+    const { map, rerender } = draw();
+    act(() => map.fire("load"));
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-chosen", "pins-names"]);
+    expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
+    expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
+    rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);
+    expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(0);
+    // The same map: only what is on it changed.
+    expect(made).toHaveLength(1);
+  });
+
+  it("chooses the pin tapped before the area under it, and nothing where there is nothing", () => {
+    const { map, onChoose } = draw();
+    act(() => map.fire("load"));
+    map.hits = [{ properties: { what: "area", id: "d1" } }, { properties: { what: "pin", id: "h1" } }];
+    map.fire("click", { point: { x: 1, y: 1 } });
+    expect(onChoose).toHaveBeenLastCalledWith({ what: "pin", id: "h1" });
+    map.hits = [];
+    map.fire("click", { point: { x: 1, y: 1 } });
+    expect(onChoose).toHaveBeenLastCalledWith(null);
+  });
+
+  it("outlines the chosen place", () => {
+    const { map, rerender } = draw();
+    act(() => map.fire("load"));
+    rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[district]} pins={[haven]} chosen={{ what: "area", id: "d1" }} onChoose={vi.fn()} />);
+    expect(map.filters["areas-chosen"]).toEqual(["==", ["get", "id"], "d1"]);
+    expect(map.filters["pins-chosen"]).toEqual(["==", ["get", "id"], ""]);
+  });
+
+  it("zooms with its buttons, each 44 px", () => {
+    const { map } = draw();
+    const zoomIn = screen.getByRole("button", { name: "Zoom in" });
+    expect(zoomIn.className).toContain("min-h-11");
+    expect(zoomIn.className).toContain("min-w-11");
+    fireEvent.click(zoomIn);
+    expect(map.zoomedIn).toBe(1);
+  });
+
+  it("says so when its style can't be had, but not for a tile that fails later", () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const later = draw();
+    act(() => later.map.fire("styledata"));
+    act(() => later.map.fire("error", { error: new Error("tile") }));
+    expect(screen.queryByText(/couldn't be drawn/)).toBeNull();
+    cleanup();
+    const broken = draw();
+    act(() => broken.map.fire("error", { error: new Error("style") }));
+    expect(screen.getByText("This map couldn't be drawn just now. Its places are in the List.")).toBeTruthy();
+  });
+
+  it("is taken down with the page", () => {
+    const { map, unmount } = draw();
+    unmount();
+    expect(map.removed).toBe(true);
+  });
+});
