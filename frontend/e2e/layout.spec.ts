@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, closeContextsAfterEach, creatingVampire, makeCustodian, person, run, shots } from "./support";
 
 /**
@@ -242,6 +242,134 @@ test("no screen is wider than a phone", async ({ browser }) => {
   // The boons screen's own tabs (#982): To review, Boonbreakers and Audits each at an address of its own.
   for (const part of ["review", "boonbreakers", "audits"]) expect(seen).toContain(`staff ${screen(`${base}/boons/${part}`)}`);
   expect(wide, `Wider than a ${viewport.width}px phone, of ${seen.length} screens`).toEqual([]);
+});
+
+type Insets = { top: number; right: number; bottom: number; left: number };
+
+/**
+ * The room an iPhone leaves for its notch or Dynamic Island, its rounded corners and its
+ * home indicator, as `env(safe-area-inset-*)` (#1535). Chromium draws none of them, but
+ * can be told the insets; the page only gets them with viewport-fit=cover.
+ */
+async function iPhone(browser: Browser, storageState: Awaited<ReturnType<BrowserContext["storageState"]>>, sideways: boolean, insets: Insets): Promise<Page> {
+  const viewport = sideways ? { width: 844, height: 390 } : { width: 390, height: 844 };
+  const page = await (await browser.newContext({ storageState, viewport, isMobile: true, hasTouch: true })).newPage();
+  await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets });
+  return page;
+}
+
+/** A screenshot with the screen's unsafe edges in red, to see what is under them. */
+async function shotWithInsets(page: Page, name: string, insets: Insets) {
+  await page.evaluate((i) => {
+    for (const [edge, size] of Object.entries(i)) {
+      if (!size) continue;
+      const bar = document.createElement("div");
+      bar.className = "e2e-inset";
+      const across = edge === "top" || edge === "bottom";
+      bar.style.cssText = `position:fixed;${edge}:0;${across ? "left:0;right:0" : "top:0;bottom:0"};${across ? "height" : "width"}:${size}px;background:rgb(255 0 0 / 0.35);z-index:2147483647;pointer-events:none`;
+      document.body.append(bar);
+    }
+  }, insets);
+  await page.screenshot({ ...shots(name), fullPage: false });
+  await page.evaluate(() => document.querySelectorAll(".e2e-inset").forEach((bar) => bar.remove()));
+}
+
+/**
+ * On an iPhone with a notch and a home indicator, installed to the home screen (#1535): the
+ * header's ground goes under the status bar and its buttons below it; a troupe's bottom bar
+ * reaches the foot of the screen with its shortcuts above the home indicator; its top bar,
+ * its menu and a full-screen dialog keep below the status bar; Back to top stays above the
+ * home indicator. Sideways, the page, the sidebar and a dialog keep clear of the notch.
+ */
+test("on an iPhone with a notch and a home indicator, the header, a troupe's bars and menu, dialogs and Back to top keep clear of them, upright and sideways (#1535)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "phone", "phone only: it sets its own screens");
+  const custodian = await person(browser, "notch-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "notch-lead");
+  const troupeName = `Court of Notches ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const base = `/troupes/${(await made.json()).id}`;
+  const state = await lead.page.context().storageState();
+
+  // Upright: the status bar's 47 px at the top, the home indicator's 34 px at the foot.
+  const upright = { top: 47, right: 0, bottom: 34, left: 0 };
+  const phone = await iPhone(browser, state, false, upright);
+  await phone.goto(`${base}/at-game`);
+  const shortcuts = phone.getByRole("navigation", { name: "Shortcuts" });
+  await expect(shortcuts.getByRole("link", { name: "Home" })).toBeVisible();
+  expect((await phone.getByRole("banner").boundingBox())!.y).toBe(0);
+  expect((await phone.getByRole("button", { name: "Search everything" }).boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  const bar = (await shortcuts.boundingBox())!;
+  expect(Math.round(bar.y + bar.height)).toBe(844);
+  for (const target of [...(await shortcuts.getByRole("link").all()), shortcuts.getByRole("button", { name: "Menu" })]) {
+    const box = (await target.boundingBox())!;
+    expect(box.y + box.height, (await target.textContent()) ?? "").toBeLessThanOrEqual(844 - 34);
+  }
+  // The page's foot scrolls clear of the bar, and the bar's top stays below the status bar,
+  // whose ground is solid, as the page scrolls under it.
+  expect(await phone.evaluate(() => getComputedStyle(document.body).paddingBottom)).toBe(`${64 + 34}px`);
+  const menuButton = phone.getByRole("button", { name: "Open the troupe menu" });
+  const topBar = menuButton.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' sticky ')][1]");
+  expect(await topBar.evaluate((el) => getComputedStyle(el).top)).toBe("47px");
+  expect(await phone.evaluate(() => getComputedStyle(document.body, "::after").height)).toBe("47px");
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await shotWithInsets(phone, "notch-troupe-bars", upright);
+
+  // The troupe menu fills the screen, its × below the status bar and its last link above the home indicator.
+  await menuButton.click();
+  const menu = phone.getByRole("dialog", { name: "Troupe menu" });
+  await expect(menu).toBeVisible();
+  expect((await menu.boundingBox())!.y).toBe(0);
+  expect((await menu.getByRole("button", { name: "Close the menu" }).boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  const links = menu.getByRole("navigation", { name: "Troupe", exact: true });
+  await links.evaluate((nav) => (nav.scrollTop = nav.scrollHeight));
+  const last = (await links.getByRole("link").last().boundingBox())!;
+  expect(last.y + last.height).toBeLessThanOrEqual(844 - 34);
+  await shotWithInsets(phone, "notch-troupe-menu", upright);
+  await phone.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  // A full-screen dialog on a phone: its title below the status bar, Close above the home indicator.
+  await phone.getByRole("button", { name: "Search everything" }).click();
+  const search = phone.getByRole("dialog", { name: "Search" });
+  await expect(search).toBeVisible();
+  expect((await search.getByRole("heading", { name: "Search", exact: true }).boundingBox())!.y).toBeGreaterThanOrEqual(47);
+  const close = (await search.getByRole("button", { name: "Close", exact: true }).boundingBox())!;
+  expect(close.y + close.height).toBeLessThanOrEqual(844 - 34);
+  await shotWithInsets(phone, "notch-search", upright);
+  await phone.keyboard.press("Escape");
+
+  // Back to top, on the manual, scrolled down: above the home indicator.
+  await phone.goto("/help/players");
+  await expect(phone.getByRole("heading", { name: "Players", level: 1 })).toBeVisible();
+  await phone.evaluate(() => window.scrollTo(0, window.innerHeight * 3));
+  const top = phone.getByRole("button", { name: "Back to the top" });
+  await expect(top).toBeVisible();
+  const topBox = (await top.boundingBox())!;
+  expect(topBox.y + topBox.height).toBeLessThanOrEqual(844 - 34 - 16);
+
+  // Sideways: the notch on the left, as much room kept on the right, the home indicator's 21 px at the foot.
+  const sideways = { top: 0, right: 47, bottom: 21, left: 47 };
+  const wide = await iPhone(browser, state, true, sideways);
+  await wide.goto(base);
+  const aside = wide.getByRole("complementary");
+  await expect(aside).toContainText(troupeName);
+  expect((await aside.boundingBox())!.x).toBeGreaterThanOrEqual(47);
+  const main = (await wide.locator("main").boundingBox())!;
+  expect(main.x).toBeGreaterThanOrEqual(47);
+  expect(main.x + main.width).toBeLessThanOrEqual(844 - 47);
+  const bell = (await wide.getByRole("button", { name: "Search everything" }).boundingBox())!;
+  expect(bell.x + bell.width).toBeLessThanOrEqual(844 - 47);
+  expect(await wide.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+  await shotWithInsets(wide, "notch-sideways", sideways);
+  // A dialog in the middle keeps clear of the notch and the home indicator.
+  await wide.getByRole("button", { name: "Search everything" }).click();
+  const dialog = (await wide.getByRole("dialog", { name: "Search" }).boundingBox())!;
+  expect(dialog.x).toBeGreaterThanOrEqual(47);
+  expect(dialog.x + dialog.width).toBeLessThanOrEqual(844 - 47);
+  expect(dialog.y + dialog.height).toBeLessThanOrEqual(390 - 21);
+  await shotWithInsets(wide, "notch-sideways-search", sideways);
 });
 
 /** Each choice row (Segmented) that hides some of itself: an option past the row's edge, or its words cut. */

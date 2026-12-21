@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: drawn to the screen's edges on an iPhone, under the notch and the
+         home indicator, with the safe-area utilities in src/index.css keeping clear of them (#1535). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#141016" />
     <!-- The theme last shown on this device, set before anything shows (src/theme.ts). -->
     <!-- theme -->
@@ -11,6 +13,11 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <!-- Installed to an iPhone's home screen: the page goes under the status bar, which shows
+         white on the header's dark colour (#1535). -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!-- Link previews. The API fills in the site's address (HORATIO_PUBLIC_URL). -->
     <meta property="og:title" content="Horatio" />
     <meta property="og:description" content="Characters, troupes and downtimes for Mind's Eye Theatre LARP." />

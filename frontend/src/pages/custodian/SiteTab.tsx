@@ -163,7 +163,7 @@ function FullScreenPreview({ motif, onClose }: { motif: Motif; onClose: () => vo
       className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-night p-0 backdrop:bg-night"
     >
       <SplashScreen motif={motif} />
-      <Button variant="secondary" autoFocus className="absolute top-4 right-4" onClick={() => ref.current?.close()}>
+      <Button variant="secondary" autoFocus className="absolute top-safe-4 right-safe-4" onClick={() => ref.current?.close()}>
         Close
       </Button>
     </dialog>

@@ -66,7 +66,7 @@ export function JyhadCardPage() {
   const clanName = named(c.clan);
 
   return (
-    <div className="jyhad-card min-h-screen bg-night px-4 py-6 text-parchment print:min-h-0 print:bg-white print:p-0">
+    <div className="jyhad-card min-h-screen bg-night px-4 py-6 pt-safe-6 text-parchment print:min-h-0 print:bg-white print:p-0">
       <style>{SIZING + pageRule(prefs.paper, "12mm")}</style>
       <div className="mx-auto flex max-w-xl flex-col items-center gap-5">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 print:hidden">
