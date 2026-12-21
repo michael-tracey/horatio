@@ -53,6 +53,7 @@ from horatio.models import (
     Map,
     MapArea,
     MapPin,
+    MapTileArea,
     ScheduledGame,
     Troupe,
     TroupeMembership,
@@ -240,6 +241,13 @@ def checked_bounds(bounds: Sequence[float] | None) -> list[float] | None:
     return [west, south, east, north]
 
 
+def checked_tiles(db: Session, tile_area_id: uuid.UUID | None) -> uuid.UUID | None:
+    """One of the parts of the world Horatio keeps tiles for (horatio.map_tiles)."""
+    if tile_area_id is not None and db.get(MapTileArea, tile_area_id) is None:
+        raise unprocessable("No such map area.")
+    return tile_area_id
+
+
 def clean_name(db: Session, troupe: Troupe, name: str, the_map: Map | None) -> str:
     name = " ".join(name.split())
     if not name:
@@ -259,13 +267,14 @@ def add(
     kind: str,
     view: View | None,
     bounds: Sequence[float] | None,
+    tile_area_id: uuid.UUID | None = None,
 ) -> Map:
     """A new map, last in the troupe's order; its first is its main map."""
     if kind not in KINDS:
         raise unprocessable("A map is a picture or a real-world map.")
     if kind == "world" and view is None:
         raise unprocessable("Say where a real-world map opens: its centre and zoom.")
-    if kind == "image" and (view is not None or bounds is not None):
+    if kind == "image" and (view is not None or bounds is not None or tile_area_id is not None):
         raise unprocessable("Only a real-world map has a centre, a zoom and an area.")
     others = listed(db, troupe)
     found = Map(
@@ -275,6 +284,7 @@ def add(
         main=not others,
         position=max((m.position for m in others), default=-1) + 1,
         bounds=checked_bounds(bounds),
+        tile_area_id=checked_tiles(db, tile_area_id),
         created_by=user.id,
     )
     if view is not None:
@@ -295,6 +305,8 @@ def change(
     view: View | None = None,
     bounds: Sequence[float] | None = None,
     clear_bounds: bool = False,
+    tile_area_id: uuid.UUID | None = None,
+    clear_tiles: bool = False,
     claims_shown: bool | None = None,
 ) -> None:
     """Rename a map, move a world map's view or area, or show or hide its claims."""
@@ -304,7 +316,10 @@ def change(
         if name != the_map.name:
             changed.append(f"renamed from {the_map.name}")
             the_map.name = name
-    if (view is not None or bounds is not None or clear_bounds) and the_map.kind != "world":
+    world = (view, bounds, tile_area_id)
+    if (any(w is not None for w in world) or clear_bounds or clear_tiles) and (
+        the_map.kind != "world"
+    ):
         raise unprocessable("Only a real-world map has a centre, a zoom and an area.")
     if view is not None:
         the_map.centre_lat, the_map.centre_lon, the_map.zoom = view.lat, view.lon, view.zoom
@@ -312,6 +327,9 @@ def change(
     if bounds is not None or clear_bounds:
         the_map.bounds = checked_bounds(bounds)
         changed.append("its area")
+    if (tile_area_id is not None or clear_tiles) and tile_area_id != the_map.tile_area_id:
+        the_map.tile_area_id = checked_tiles(db, tile_area_id)
+        changed.append("its tiles")
     if claims_shown is not None and claims_shown != the_map.claims_shown:
         the_map.claims_shown = claims_shown
         changed.append("claims shown to players" if claims_shown else "claims hidden from players")

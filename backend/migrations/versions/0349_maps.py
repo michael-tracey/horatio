@@ -1,10 +1,10 @@
 """Domain maps (#1519): a troupe's maps (`maps`, an uploaded picture or a real-world
-map, one of them its main map), the shapes on them (`map_areas`: districts, domain
+map showing one of #1520's tile areas, one of them its main map), the shapes on them (`map_areas`: districts, domain
 claims with their claimant and dates, and feeding territories' shapes) and their pins
 (`map_pins`: a location's, or a plain labelled point).
 
-Revision ID: 0346
-Revises: 0343
+Revision ID: 0349
+Revises: 0348
 Create Date: 2026-12-20 12:00:00.000000
 """
 
@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0346"
-down_revision: str | None = "0343"
+revision: str = "0349"
+down_revision: str | None = "0348"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -54,6 +54,7 @@ def upgrade() -> None:
         sa.Column("centre_lon", sa.Float(), nullable=True),
         sa.Column("zoom", sa.Float(), nullable=True),
         sa.Column("bounds", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+        sa.Column("tile_area_id", sa.Uuid(), nullable=True),
         sa.Column("claims_shown", sa.Boolean(), server_default="true", nullable=False),
         sa.Column("created_by", sa.Uuid(), nullable=True),
         *record_columns(),
@@ -64,6 +65,15 @@ def upgrade() -> None:
             name=op.f("ck_maps_world_centre"),
         ),
         sa.CheckConstraint("(kind = 'image') or image_id is null", name=op.f("ck_maps_image_only")),
+        sa.CheckConstraint(
+            "(kind = 'world') or tile_area_id is null", name=op.f("ck_maps_tiles_world_only")
+        ),
+        sa.ForeignKeyConstraint(
+            ["tile_area_id"],
+            ["map_tile_areas.id"],
+            name=op.f("fk_maps_tile_area_id_map_tile_areas"),
+            ondelete="SET NULL",
+        ),
         sa.ForeignKeyConstraint(
             ["troupe_id"], ["troupes.id"], name=op.f("fk_maps_troupe_id_troupes")
         ),
@@ -74,6 +84,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("troupe_id", "name", name="uq_maps_name"),
     )
     op.create_index(op.f("ix_maps_troupe_id"), "maps", ["troupe_id"])
+    op.create_index(op.f("ix_maps_tile_area_id"), "maps", ["tile_area_id"])
     op.create_index(
         "uq_maps_main", "maps", ["troupe_id"], unique=True, postgresql_where=sa.text("main")
     )

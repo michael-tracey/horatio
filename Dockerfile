@@ -10,6 +10,12 @@ COPY frontend/ ./
 COPY docs/manual /docs/manual
 RUN npm run build
 
+# What world maps need besides their tiles (#1520): the fonts and icons of their
+# style, and the pmtiles program, each pinned and checked (deploy/map-files.sh).
+FROM alpine:3.22 AS map-files
+COPY deploy/map-files.sh /map-files.sh
+RUN sh /map-files.sh /map-files
+
 FROM python:3.12-slim
 # pg_dump for the custodian's backups (horatio.backups), from PostgreSQL's own
 # repository: it must be at least the server's version, 18.
@@ -42,9 +48,11 @@ RUN uv sync --locked --no-dev
 # the deploy's `alembic upgrade head`.
 RUN .venv/bin/python -m compileall -q src migrations
 COPY --from=frontend /frontend/dist ./frontend
+COPY --from=map-files /map-files ./map-files
 
 ENV PATH="/app/.venv/bin:$PATH" \
-    HORATIO_FRONTEND_DIST=/app/frontend
+    HORATIO_FRONTEND_DIST=/app/frontend \
+    HORATIO_MAP_FILES_DIR=/app/map-files
 # A fixed uid, which owns the backups directory mounted from the host.
 RUN useradd --system --uid 10001 --no-create-home horatio
 # What was built and when, for the custodian's System tab (horatio.api.system).

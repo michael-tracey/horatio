@@ -25,6 +25,7 @@ class Map(Record):
             name="world_centre",
         ),
         CheckConstraint("(kind = 'image') or image_id is null", name="image_only"),
+        CheckConstraint("(kind = 'world') or tile_area_id is null", name="tiles_world_only"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -48,6 +49,11 @@ class Map(Record):
     zoom: Mapped[float | None]
     # A world map's area, as [west, south, east, north]: what its tiles cover (#1520).
     bounds: Mapped[list[float] | None] = mapped_column(JSONB)
+    # The part of the world whose tiles a world map shows (horatio.map_tiles): kept by
+    # Horatio for any troupe there, so it outlives no map and no map needs it.
+    tile_area_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("map_tile_areas.id", ondelete="SET NULL"), index=True
+    )
     # Whether its players see the public domain claims on it (Setup › The world).
     claims_shown: Mapped[bool] = mapped_column(default=True, server_default="true")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))

@@ -93,6 +93,7 @@ from horatio.models.letters import (
     LetterSecretReader,
 )
 from horatio.models.locations import Location, TroupeLocationQuality
+from horatio.models.map_services import AddressLookup, MapTileArea
 from horatio.models.maps import Map, MapArea, MapPin
 from horatio.models.motif_tags import MotifTag
 from horatio.models.nominations import Nomination, Remembrance
@@ -194,6 +195,7 @@ from horatio.models.written_rules import WrittenRule
 from horatio.models.yorick_imports import YorickImport
 
 __all__ = [
+    "AddressLookup",
     "BlogPost",
     "BlogPostPicture",
     "BlogHeroPicture",
@@ -259,6 +261,7 @@ __all__ = [
     "Map",
     "MapArea",
     "MapPin",
+    "MapTileArea",
     "MotifTag",
     "TroupeLocationQuality",
     "RandomTable",

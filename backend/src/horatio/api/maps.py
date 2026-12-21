@@ -15,6 +15,8 @@ from horatio import maps, pictures
 from horatio.api.pictures import uploads
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import image_response, read_upload
+from horatio.api.world_maps import AreaOut
+from horatio.api.world_maps import area_out as tiles_out
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Character,
@@ -23,6 +25,7 @@ from horatio.models import (
     Map,
     MapArea,
     MapPin,
+    MapTileArea,
     Troupe,
     User,
 )
@@ -125,6 +128,9 @@ class MapPinOut(BaseModel):
 class MapOut(MapSummaryOut):
     view: WorldView | None
     bounds: Bounds | None
+    # The part of the world whose tiles a world map shows, with its style and tiles
+    # once they are ready (#1520).
+    tile_area: AreaOut | None
     # Players see the public domain claims on it.
     claims_shown: bool
     areas: list[MapAreaOut]
@@ -139,6 +145,8 @@ class MapIn(BaseModel):
     # A real-world map's: where it opens, and the area its tiles cover.
     view: WorldView | None = None
     bounds: Bounds | None = None
+    # One of the parts of the world Horatio keeps tiles for (/world-maps/areas).
+    tile_area_id: uuid.UUID | None = None
 
 
 class MapChange(BaseModel):
@@ -148,6 +156,8 @@ class MapChange(BaseModel):
     view: WorldView | None = None
     # null clears it.
     bounds: Bounds | None = None
+    # null clears it.
+    tile_area_id: uuid.UUID | None = None
     claims_shown: bool | None = None
     # Make it the troupe's main map; the one that was main no longer is.
     main: Literal[True] | None = None
@@ -295,10 +305,12 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
     ):
         view = WorldView(lat=the_map.centre_lat, lon=the_map.centre_lon, zoom=the_map.zoom)
     bounds = the_map.bounds
+    tiles = db.get(MapTileArea, the_map.tile_area_id) if the_map.tile_area_id else None
     return MapOut(
         **summary_out(the_map).model_dump(),
         view=view,
         bounds=(bounds[0], bounds[1], bounds[2], bounds[3]) if bounds else None,
+        tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
         areas=[area_out(db, who, a, t) for a, t in shown.areas],
         pins=[pin_out(who, p, loc) for p, loc in shown.pins],
@@ -389,6 +401,7 @@ def add_map(troupe_id: uuid.UUID, body: MapIn, db: DbSession, user: CurrentUser)
         kind=body.kind,
         view=view_of(body.view),
         bounds=body.bounds,
+        tile_area_id=body.tile_area_id,
     )
     db.commit()
     return map_out(db, who, made)
@@ -421,6 +434,8 @@ def change_map(map_id: uuid.UUID, body: MapChange, db: DbSession, user: CurrentU
         view=view_of(body.view),
         bounds=body.bounds,
         clear_bounds="bounds" in given and body.bounds is None,
+        tile_area_id=body.tile_area_id,
+        clear_tiles="tile_area_id" in given and body.tile_area_id is None,
         claims_shown=body.claims_shown,
     )
     if body.main:

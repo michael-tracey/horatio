@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from horatio import troupe_zones
 from horatio.config import get_settings
-from horatio.models import AuditEvent, Character, MapPin, ScheduledGame
+from horatio.models import AuditEvent, Character, MapPin, MapTileArea, ScheduledGame
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character
@@ -180,6 +180,31 @@ def test_running_staff_keep_the_maps_and_the_first_is_main(troupe: Troupe) -> No
     assert any("added the map The city" in m for m in messages)
     assert any("made Outside the city the troupe's main map" in m for m in messages)
     assert any("removed the map The county" in m for m in messages)
+
+
+def test_a_world_map_shows_one_of_horatios_tile_areas(troupe: Troupe, session: Session) -> None:
+    area = MapTileArea(west=-2.7, south=51.4, east=-2.5, north=51.5, max_zoom=15, state="ready")
+    session.add(area)
+    session.flush()
+    world = made_map(troupe, "Bristol", kind="world", view={"lat": 51.45, "lon": -2.59, "zoom": 12})
+    assert world["tile_area"] is None
+    linked = troupe.assistant.client.patch(
+        f"/maps/{world['id']}", json={"tile_area_id": str(area.id)}
+    ).json()
+    assert linked["tile_area"]["id"] == str(area.id)
+    assert linked["tile_area"]["style"] and linked["tile_area"]["credits"]
+    member_character(troupe, troupe.player, "Agnes")
+    assert read(troupe.player, world["id"])["tile_area"]["id"] == str(area.id)
+
+    missing = {"tile_area_id": str(uuid.uuid4())}
+    assert troupe.assistant.client.patch(f"/maps/{world['id']}", json=missing).status_code == 422
+    picture = made_map(troupe)
+    tiled = troupe.assistant.client.patch(
+        f"/maps/{picture['id']}", json={"tile_area_id": str(area.id)}
+    )
+    assert tiled.status_code == 422
+    cleared = troupe.assistant.client.patch(f"/maps/{world['id']}", json={"tile_area_id": None})
+    assert cleared.json()["tile_area"] is None
 
 
 def test_only_running_staff_keep_maps_and_only_members_see_them(troupe: Troupe) -> None:

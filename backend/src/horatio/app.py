@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from horatio import delivery, link_previews, nul_text, secret_links
+from horatio import delivery, link_previews, map_tiles, nul_text, secret_links
 from horatio.api import (
     account_merges,
     account_security,
@@ -153,6 +153,7 @@ from horatio.api import (
     vtes_symbols,
     waiting,
     whos_who,
+    world_maps,
     written_rules,
     xp_awards,
     xp_plans,
@@ -179,6 +180,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if interval > 0
         else []
     )
+    # World maps' tiles a restart left half taken (horatio.map_tiles).
+    try:
+        await asyncio.to_thread(map_tiles.resume)
+    except Exception:
+        logging.getLogger(__name__).exception("Taking up world maps' tiles again")
     yield
     for worker in workers:
         worker.cancel()
@@ -450,6 +456,7 @@ for module in (
     public_troupes,
     cycle_archive,
     google_drive,
+    world_maps,
 ):
     api.include_router(module.router)
 # The signed-in person's choice of throw pictures (#671), beside the troupe's own.
@@ -466,6 +473,9 @@ def health() -> dict[str, str]:
 
 
 app.include_router(api, prefix="/api")
+# World maps' tiles, fonts and icons (#1520): files anyone may read, as nginx serves
+# the tiles, so without the API's checks, each of which asks the database.
+app.include_router(world_maps.files_router, prefix="/api")
 # The blog's feeds, the sitemap and robots.txt (#1162), at the site's top level and
 # before the frontend's catch-all below.
 app.include_router(sharing.router)
