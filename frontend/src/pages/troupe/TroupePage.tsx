@@ -36,7 +36,7 @@ import { TroupeConversations } from "../conversations/TroupeConversations";
 import { TroupeLetters } from "../letters/TroupeLetters";
 import { abilities, roleLabel } from "./roles";
 import { RosterPage } from "./RosterTab";
-import { ASSIGNED_SHOWS, ROSTER_LEVELS, rosterLink, seesRoster, SHOWS, type Show } from "./roster";
+import { seesRoster } from "./roster";
 import { TroupeImportPage } from "./TroupeImport";
 import { OldRulesLink, RulesTab } from "./RulesTab";
 import { SettingsTab } from "./SettingsTab";
@@ -123,17 +123,6 @@ export function TroupePage() {
   // as its storytellers see them: saving a change asks to switch it on (#1320).
   const readsSettings = can.running || (custodian && !t.archived);
   const changesSettings = can.storyteller || (custodian && !t.archived);
-  // The Roster, or one of its levels (#1342), with its Settings button.
-  const roster = (show: Show, home: boolean) => (
-    <RosterPage
-      troupeId={t.id}
-      troupeName={t.name}
-      show={show}
-      home={home}
-      settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />}
-      canEmail={can.storyteller}
-    />
-  );
   // On any Setting up tab, Find a setting is at the top (#1047).
   const settingUp = groups.some((g) => g.label === "Setting up" && g.tabs.some((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`)));
 
@@ -207,16 +196,16 @@ export function TroupePage() {
             }
           />
         )}
-        {/* The Roster, on its player characters, and its Characters, NPCs and Everyone each a level below it (#1342). */}
-        {can.running && <Route path="roster" element={roster("pcs", true)} />}
-        {can.running && SHOWS.map((show) => <Route key={show} path={`roster${ROSTER_LEVELS[show].path}`} element={roster(show, false)} />)}
-        {/* A narrator or player with NPCs assigned to them sees those alone, under NPCs (#1341). */}
-        {!can.running && !t.archived && seesRoster(false, t.my_npcs) && (
-          <>
-            <Route path="roster" element={<Navigate to={rosterLink(t.id, "npcs")} replace />} />
-            <Route path={`roster${ROSTER_LEVELS.npcs.path}`} element={<RosterPage troupeId={t.id} troupeName={t.name} show="npcs" levels={ASSIGNED_SHOWS} assigned />} />
-          </>
+        {/* The Roster, the troupe's player characters, with its Settings button; and the NPCs, a page of their own (#1516). */}
+        {can.running && (
+          <Route
+            path="roster"
+            element={<RosterPage troupeId={t.id} list="characters" settings={<PartSettings troupeId={t.id} place="characters" canEdit={can.storyteller} />} canEmail={can.storyteller} />}
+          />
         )}
+        {can.running && <Route path="npcs" element={<RosterPage troupeId={t.id} list="npcs" canEmail={can.storyteller} />} />}
+        {/* A narrator or player with NPCs assigned to them sees those alone (#1341). */}
+        {!can.running && !t.archived && seesRoster(false, t.my_npcs) && <Route path="npcs" element={<RosterPage troupeId={t.id} list="npcs" assigned />} />}
         {can.running && !t.archived && <Route path="roster/import" element={<TroupeImportPage troupeId={t.id} />} />}
         {can.running && <Route path="players" element={<PlayersTab troupeId={t.id} />} />}
         {can.staff && <Route path="lines-and-veils" element={<LinesVeilsTab troupeId={t.id} />} />}
@@ -329,8 +318,6 @@ export function TroupePage() {
         <Route path="rules/status" element={<Navigate to={statusLink(t.id)} replace />} />
         {/* Customise › Rules became the House rules tab (#782): an old address goes to the same part of it. */}
         <Route path="rules/*" element={<OldRulesLink troupeId={t.id} />} />
-        {/* NPCs were a tab of their own until they joined the Roster (#556), where they are a level now (#1342). */}
-        <Route path="npcs" element={<Navigate to={rosterLink(t.id, "npcs")} replace />} />
         {/* An old work/:cycleId link goes to the cycle's own My work (#789). */}
         {can.staff && <Route path="work/:cycleId" element={<OldWorkLink troupeId={t.id} />} />}
         {/* Every tab's address became its name, and four tabs became parts of others (#1048): the old addresses, kept for good. */}

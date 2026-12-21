@@ -207,8 +207,8 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await l.getByRole("button", { name: /^Print…/ }).click();
   await shot(l, "characters", undefined, 900);
 
-  // The same list showing NPCs, with the New NPC form open.
-  await l.goto(`${base}/roster/npcs`);
+  // The NPCs, with the New NPC form open.
+  await l.goto(`${base}/npcs`);
   await expect(l.getByRole("row", { name: "Aurelia Vance" })).toBeVisible();
   await l.getByRole("button", { name: "New NPC" }).click();
   await expect(l.getByRole("heading", { name: "New NPC" })).toBeVisible();

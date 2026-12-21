@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
-import { rosterLevelCrumbs } from "../pages/troupe/roster";
+import { npcCrumbs } from "../pages/troupe/roster";
 import { atGameCrumbs, Breadcrumb, SubPageTrail, tabCrumbs, troupeCrumbs } from "./Breadcrumb";
 
 afterEach(cleanup);
@@ -40,22 +40,22 @@ describe("Breadcrumb", () => {
   it("takes a trail of any depth, each level built on the one above, the chip going one level up (#1342)", () => {
     render(
       <MemoryRouter>
-        <Breadcrumb crumbs={rosterLevelCrumbs("t1", "The Night Court", "npcs")} />
+        <Breadcrumb crumbs={[...npcCrumbs("t1", "The Night Court"), { label: "Ottaviano", to: "/characters/n1" }]} />
       </MemoryRouter>,
     );
     const nav = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
     expect(within(nav.getByRole("list")).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["The Night Court", "/troupes/t1"],
-      ["Roster", "/troupes/t1/roster"],
-      ["NPCs", "/troupes/t1/roster/npcs"],
+      ["NPCs", "/troupes/t1/npcs"],
+      ["Ottaviano", "/characters/n1"],
     ]);
-    expect(nav.getByRole("link", { name: "← NPCs" }).getAttribute("href")).toBe("/troupes/t1/roster/npcs");
+    expect(nav.getByRole("link", { name: "← Ottaviano" }).getAttribute("href")).toBe("/characters/n1");
   });
 
   it("on a print page, black on grey with underlined links and no chip, as BackLink's there (#1345)", () => {
     render(
       <MemoryRouter>
-        <Breadcrumb print crumbs={[...rosterLevelCrumbs("t1", "The Night Court", "npcs"), { label: "Ottaviano", to: "/characters/n1" }]} />
+        <Breadcrumb print crumbs={[...npcCrumbs("t1", "The Night Court"), { label: "Ottaviano", to: "/characters/n1" }]} />
       </MemoryRouter>,
     );
     const nav = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
@@ -64,7 +64,7 @@ describe("Breadcrumb", () => {
     expect(back.className).not.toContain("max-sm:border");
     const list = nav.getByRole("list");
     expect(list.className.split(" ")).not.toContain("text-mist");
-    expect(within(list).getAllByRole("link").map((l) => l.className.split(" ").includes("underline"))).toEqual([true, true, true, true]);
+    expect(within(list).getAllByRole("link").map((l) => l.className.split(" ").includes("underline"))).toEqual([true, true, true]);
   });
 
   it("names the troupe plainly until its name has loaded", () => {

@@ -272,7 +272,7 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await printed.close();
 
   // The troupe page's Characters group holds Approvals, the Characters list and Players; NPCs
-  // are on its Characters list rather than a tab of their own (#556), At game and Award XP
+  // are a group of their own (#1516), At game and Award XP
   // sit under Game night (#779, #1048), and Players lists the player with their character, linking to their profile.
   // On a phone, the groups are lists in the section picker's sheet (#904).
   const sections = isPhone(lead.page) ? await openSections(lead.page) : lead.page.getByRole("navigation", { name: "Troupe sections" });

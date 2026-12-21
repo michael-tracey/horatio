@@ -24,10 +24,9 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   const p = lead.page;
   await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
   await p.getByRole("link", { name: troupeName }).click();
-  await troupeTab(p, "Roster");
-  // NPCs share the Roster (#556): it opens on player characters, and NPCs are a level of it with an address of its own (#1342).
-  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" }).click();
-  await expect(p).toHaveURL(/\/roster\/npcs$/);
+  // The NPCs are a group of the troupe's own, apart from the player characters (#1516).
+  await troupeTab(p, "All NPCs");
+  await expect(p).toHaveURL(/\/npcs$/);
   await p.getByRole("button", { name: "New NPC" }).click();
   await expect(p.getByRole("heading", { name: "New NPC" })).toBeVisible();
   await p.getByLabel("Name").fill("Prince Vasquez");
@@ -83,13 +82,15 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   await npcBadge.close();
   await p.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
-  // Titles are given on the troupe's Roster tab, where Everyone shows NPCs beside player characters.
+  // Titles are given on the troupe's Roster tab, where Show NPCs too shows NPCs beside player characters (#1516).
   await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
   await p.getByRole("link", { name: troupeName }).click();
   await troupeTab(p, "Roster");
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "Everyone" }).click();
-  await expect(p).toHaveURL(/\/roster\/everyone$/);
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).toBeChecked();
+  await expect(p).toHaveURL(/\/roster\?npcs=1$/);
   await p.getByRole("button", { name: "Actions for Prince Vasquez" }).click();
   await p.getByRole("menuitem", { name: "Titles…" }).click();
   const titles = p.getByRole("dialog", { name: "Prince Vasquez's titles" });
@@ -106,14 +107,12 @@ test("storytellers build an NPC quickly and give it a title", async ({ browser }
   await troupeLog(p);
   await expect(p.getByText("npc-lead gave Prince Vasquez the title Prince.")).toBeVisible();
 
-  // The NPCs: badges for those ticked or for every NPC, and each one's Play View. The NPCs
-  // tab's old address opens the Roster's NPCs.
+  // The NPCs: badges for those ticked or for every NPC, and each one's Play View.
   const troupeId = new URL(p.url()).pathname.split("/")[2]!;
   const another = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers: { "X-Horatio": "1" }, data: { name: "Sheriff Ilse", wizard: false } });
   expect(another.status(), await another.text()).toBe(201);
   await p.goto(`/troupes/${troupeId}/npcs`);
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
-  await expect(p.getByRole("navigation", { name: "Show" }).getByRole("link", { name: "NPCs" })).toHaveAttribute("aria-current", "page");
+  await expect(p.getByRole("heading", { name: "NPCs", exact: true })).toBeVisible();
   await p.getByLabel("Select Prince Vasquez").check();
   await p.getByRole("button", { name: /^Print…/ }).click();
   let badgesTab = p.context().waitForEvent("page");
@@ -480,9 +479,9 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: narrator.handle, role: "narrator" } });
   expect(staffed.status(), await staffed.text()).toBe(200);
 
-  // From the NPC's ⋯ on the Roster: narrators first, then players, under headings.
+  // From the NPC's ⋯ under NPCs: narrators first, then players, under headings.
   const p = lead.page;
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "Actions for Corvin Hale" }).click();
   await p.getByRole("menuitem", { name: "Assign to someone…" }).click();
   const dialog = p.getByRole("dialog", { name: "Assign Corvin Hale" });
@@ -495,10 +494,11 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   await expect(assignedTo.getByText(`@${narrator.handle}`)).toBeVisible();
   await expect(assignedTo.getByText("· Narrator", { exact: true })).toBeVisible();
 
-  // The narrator's Roster shows that NPC alone, and its page its sheet to read and Play.
+  // The narrator's My NPCs, under NPCs (#1516), shows that NPC alone, and its page its sheet to read and Play.
   const n = narrator.page;
-  await n.goto(`/troupes/${troupeId}/roster`);
-  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+  await n.goto(`/troupes/${troupeId}`);
+  await troupeTab(n, "My NPCs");
+  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs$`));
   await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
   await expect(n.getByRole("link", { name: "Mirela Voss" })).toHaveCount(0);
   await expect(n.getByRole("button", { name: "New NPC" })).toHaveCount(0);
@@ -508,20 +508,13 @@ test("a storyteller assigns an NPC to a narrator, who sees and plays it alone, t
   // Its picture is the troupe's to change.
   await expect(n.getByRole("button", { name: /picture/ })).toHaveCount(0);
   await n.screenshot(shots("assigned-npc"));
-  // Its trail leads to where it lives, the Roster's NPCs, which shows them theirs (#1345); each crumb opens for them.
+  // Its trail leads to where it lives, the NPCs, which shows them theirs (#1345, #1516); each crumb opens for them.
   const masks = `Court of Borrowed Masks ${run}`;
-  await expectTrail(n, [masks, "Roster", "NPCs"]);
+  await expectTrail(n, [masks, "NPCs"]);
   const trail = n.getByRole("navigation", { name: "Breadcrumb" });
   await trail.getByRole("link", { name: isPhone(n) ? "← NPCs" : "NPCs", exact: true }).click();
-  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
+  await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs$`));
   await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
-  if (!isPhone(n)) {
-    await n.goBack();
-    // The Roster, for them its NPCs.
-    await trail.getByRole("link", { name: "Roster", exact: true }).click();
-    await expect(n).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs$`));
-    await expect(n.getByRole("link", { name: "Corvin Hale" })).toBeVisible();
-  }
   await n.goto(`/characters/${npcId}`);
   await n.getByRole("link", { name: "Play", exact: true }).first().click();
   await expect(n).toHaveURL(new RegExp(`/play/characters/${npcId}`));
@@ -570,7 +563,7 @@ test("a storyteller archives an NPC: it leaves the NPC list, search and the sire
   await p.screenshot(shots("archived-npc"));
 
   // Gone from the NPCs, until Show archived is ticked.
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await expect(p.getByRole("link", { name: `Linus ${word}` })).toBeVisible();
   await expect(p.getByRole("link", { name: philippa })).toHaveCount(0);
   // A click, not check(): the tick goes in the address, which redraws the list.
@@ -603,7 +596,7 @@ test("a storyteller archives an NPC: it leaves the NPC list, search and the sire
   await p.goto(`/characters/${npcId}`);
   await banner.getByRole("button", { name: "Unarchive" }).click();
   await expect(banner).toBeHidden();
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await expect(p.getByRole("link", { name: philippa })).toBeVisible();
   await expect(p.getByRole("checkbox", { name: "Show archived" })).not.toBeChecked();
 });
@@ -641,7 +634,7 @@ test("a storyteller deletes an NPC that owes a boon and has a ghoul: the dialog 
   await expect(dialog.getByRole("button", { name: "Archive instead" })).toBeFocused();
   await p.screenshot(shots("delete-npc"));
   await dialog.getByRole("button", { name: "Delete Ambrose Kettle for good" }).click();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs`));
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs`));
 
   // The boon and the ghoul still name it.
   await p.goto(`/troupes/${troupeId}/boons`);
@@ -748,7 +741,7 @@ test("a storyteller exports the troupe's characters and NPCs as a .zip, with ema
   const { troupeId } = await troupeWithNpc(custodian.page, lead.handle, "Court of Ledgers", "Archivist Bel");
 
   const p = lead.page;
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "More for the troupe's characters" }).click();
   await p.getByRole("menuitem", { name: "Export characters and NPCs…" }).click();
   const dialog = p.getByRole("dialog", { name: "Export characters and NPCs" });
@@ -786,7 +779,7 @@ test("a storyteller imports the troupe's export, choosing what to do with an NPC
   const rifle = { name: "Hunting rifle", kind: "ranged", grade: "standard", qualities: [{ name: "Accurate" }, { name: "Long Range" }] };
   const second = await p.request.post(`/api/troupes/${troupeId}/equipment`, { headers: { "X-Horatio": "1" }, data: { character_id: npcId, ...rifle } });
   expect(second.status(), await second.text()).toBe(201);
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "More for the troupe's characters" }).click();
   await p.getByRole("menuitem", { name: "Import characters and NPCs…" }).click();
   await p.getByLabel("Files to import").setInputFiles({ name: "court.zip", mimeType: "application/zip", buffer: await zip.body() });
@@ -811,7 +804,7 @@ test("a storyteller imports the troupe's export, choosing what to do with an NPC
   await expect(p.getByText("1 new NPC.", { exact: true })).toBeVisible();
 
   await expect(p.getByRole("link", { name: "Keeper Anselm" })).toBeVisible();
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await expect(p.getByRole("row", { name: /Keeper Anselm/ })).toHaveCount(2);
 });
 
@@ -869,7 +862,7 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   const troupeId = (await made.json()).id;
 
   const p = lead.page;
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await expect(p.getByText("No NPCs yet.")).toBeVisible();
   await p.getByRole("button", { name: "New NPC" }).click();
   await expect(p.getByRole("heading", { name: "New NPC" })).toBeVisible();
@@ -894,7 +887,7 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await expect(p.getByRole("heading", { name: "Bites-the-Hand", level: 1 })).toBeVisible();
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs/`));
   await expect(p.getByLabel("Rating")).toHaveValue("3");
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   const wolf = p.getByRole("row", { name: "Bites-the-Hand" });
   // On a phone the kind, form and rating fold in under the name.
   const shows = (row: typeof wolf, text: string | RegExp) => row.getByText(text, { exact: true }).filter({ visible: true });
@@ -917,7 +910,7 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await p.getByRole("button", { name: "Quick build" }).click();
   await expect(p.getByRole("heading", { name: "Sarah Juniper" })).toBeVisible();
 
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   const mage = p.getByRole("row", { name: "Sarah Juniper" });
   await expect(shows(mage, "Mage")).toBeVisible();
   await expect(shows(mage, "Sheeted")).toBeVisible();
@@ -937,39 +930,30 @@ test("storytellers make NPCs of other kinds, sheeted or Stock, and filter the li
   await p.getByLabel("Show form").selectOption("stock");
   await expect(p.getByText("No NPCs of that kind.")).toBeVisible();
   // Kept in the address with the rest.
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage&form=stock$`));
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs\\?kind=mage&form=stock$`));
 
-  // Each of the Roster's levels has its own address (#1342), and the filters go with them, and come back with Back.
+  // The NPCs are a page of their own, with no trail: the troupe's heading and its open tab say where it is (#1516).
   await p.getByLabel("Show form").selectOption("");
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage$`));
-  const show = p.getByRole("navigation", { name: "Show" });
-  await show.getByRole("link", { name: "Everyone" }).click();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone\\?kind=mage$`));
-  await expect(p.getByLabel("Show kind")).toHaveValue("mage");
-  await expect(mage).toBeVisible();
-  await expect(wolf).toHaveCount(0);
-  await show.getByRole("link", { name: "NPCs" }).click();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage$`));
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/npcs\\?kind=mage$`));
   await expect(p.getByRole("heading", { name: "NPCs", exact: true })).toBeVisible();
-  // Below the Roster, the way back up: on a phone a chip to the Roster, from sm up the whole trail.
-  const trail = p.getByRole("navigation", { name: "Breadcrumb" });
-  if (isPhone(p)) await expect(trail.getByRole("link", { name: "← Roster" })).toHaveAttribute("href", `/troupes/${troupeId}/roster`);
-  else await expect(trail.getByRole("list").getByRole("link")).toHaveText([antlers, "Roster"]);
+  await expect(p.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   await p.screenshot(shots("roster-npcs-level"));
-  await p.goBack();
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/everyone\\?kind=mage$`));
-  await expect(p.getByLabel("Show kind")).toHaveValue("mage");
-  await expect(mage).toBeVisible();
-  await expect(wolf).toHaveCount(0);
-  // The Roster itself opens on player characters, with no trail: the troupe's heading and its open tab say where it is.
+  // The Roster opens on player characters; Show NPCs too puts the NPCs beside them, and their filters with them.
   await p.goto(`/troupes/${troupeId}/roster`);
   await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
-  await expect(show.getByRole("link", { name: "Player characters" })).toHaveAttribute("aria-current", "page");
   await expect(p.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
-  // An old ?show= link goes to its level's own address, keeping its other filters.
-  await p.goto(`/troupes/${troupeId}/roster?show=npcs&kind=mage&form=stock`);
-  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster/npcs\\?kind=mage&form=stock$`));
-  await expect(p.getByText("No NPCs of that kind.")).toBeVisible();
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).toBeChecked();
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/roster\\?npcs=1$`));
+  await expect(p.getByRole("heading", { name: "Characters and NPCs", exact: true })).toBeVisible();
+  await p.getByLabel("Show kind").selectOption("mage");
+  await expect(mage).toBeVisible();
+  await expect(wolf).toHaveCount(0);
+  // A click, not check(): the tick goes in the address, which redraws the list.
+  await p.getByRole("checkbox", { name: "Show NPCs too" }).click();
+  await expect(p.getByRole("checkbox", { name: "Show NPCs too" })).not.toBeChecked();
+  await expect(p.getByText("No player characters have joined this troupe yet.")).toBeVisible();
 });
 
 test("storytellers build a Stock NPC from the NPCs tab and see the book's stat block", async ({ browser }) => {
@@ -982,7 +966,7 @@ test("storytellers build a Stock NPC from the NPCs tab and see the book's stat b
   const troupeId = (await made.json()).id;
 
   const p = lead.page;
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "New NPC" }).click();
   await p.getByLabel("Name").fill("Gnashes-the-Moon");
   await p.getByLabel("Kind", { exact: true }).selectOption("werewolf");
@@ -1042,7 +1026,7 @@ test("staff switch on Epic Stock NPCs and Volume 2's hunters, and a rating-8 hun
   await closeTabSettings(dialog);
 
   // A rating-8 hunter of faith: Volume 2's, rated past 5.
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "New NPC" }).click();
   await p.getByLabel("Name").fill("Father Ignatius");
   await p.getByLabel("Kind", { exact: true }).selectOption({ label: "Vampire Hunter: Faith" });
@@ -1533,7 +1517,7 @@ test("a Sabbat NPC in a Camarilla troupe is given Sabbat titles, and its sheet's
   await p.screenshot(shots("npc-sabbat-title"));
 
   // The roster's Titles dialog offers it the same.
-  await p.goto(`/troupes/${troupeId}/roster/npcs`);
+  await p.goto(`/troupes/${troupeId}/npcs`);
   await p.getByRole("button", { name: "Actions for Bishop Oriol" }).click();
   await p.getByRole("menuitem", { name: "Titles…" }).click();
   const dialog = p.getByRole("dialog", { name: "Bishop Oriol's titles" });

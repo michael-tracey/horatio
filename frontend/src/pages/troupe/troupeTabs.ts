@@ -1,7 +1,7 @@
 import type { GroupedTabs } from "../../components/ui";
 import type { TroupeOut } from "../../api/types";
 import type { abilities } from "./roles";
-import { rosterLink, seesRoster } from "./roster";
+import { npcsLink, seesRoster } from "./roster";
 
 export type TabGroup = Parameters<typeof GroupedTabs>[0]["groups"][number];
 
@@ -25,7 +25,7 @@ export type TroupeTabCounts = {
 
 /**
  * A troupe's tabs, grouped by what staff are doing (#779, #1048): what everyone reads,
- * the characters, a game night, the court, between games, and setting up. A tab sits
+ * the player characters, the NPCs (#1516), a game night, the court, between games, and setting up. A tab sits
  * in the same group whoever is looking, but for House rules (#782); each sees only
  * the tabs they may open, and a group with none is left out. Each tab's address is
  * its name (#1048); the old ones go to the new (`TroupePage`). The `custodian`, with
@@ -38,6 +38,8 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
   const settings = can.running || (custodian && live);
   const bonds = (t.blood_bonds ?? "off") !== "off";
   const houseRules = { to: `${base}/house-rules`, label: "House rules" };
+  // NPCs assigned to a narrator or player, which they see alone (#1341).
+  const assignedNpcs = !can.running && live && seesRoster(false, t.my_npcs);
   return [
     {
       // What everyone in the troupe reads.
@@ -62,19 +64,28 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
       ],
     },
     {
-      // The people and their records, any time. Approvals first, as what most often waits,
+      // The players and their characters, any time. Approvals first, as what most often waits,
       // with what is being built as a part of it (#774); the group still opens on the roster.
       label: "Characters",
-      to: can.running ? `${base}/roster` : rosterLink(t.id, "npcs"),
+      ...(can.running ? { to: `${base}/roster` } : {}),
       tabs: [
         ...(can.running ? [{ to: `${base}/approvals`, label: "Approvals", count: counts.approvals }] : []),
         ...(can.running ? [{ to: `${base}/roster`, label: "Roster", count: counts.characters }] : []),
-        // A narrator or player sees there only the NPCs assigned to them (#1341).
-        ...(!can.running && live && seesRoster(false, t.my_npcs) ? [{ to: rosterLink(t.id, "npcs"), label: "Roster" }] : []),
+        // A player sees there the NPCs assigned to them (#1341), as they always have.
+        ...(!can.staff && assignedNpcs ? [{ to: npcsLink(t.id), label: "Roster" }] : []),
         ...(can.running ? [{ to: `${base}/players`, label: "Players" }] : []),
         ...(can.staff ? [{ to: `${base}/lines-and-veils`, label: "Lines and veils" }] : []),
-        ...(can.running ? [{ to: `${base}/equipment`, label: "Equipment" }] : []),
         ...(can.running ? [{ to: `${base}/shared-backgrounds`, label: "Shared backgrounds" }] : []),
+        ...(can.running ? [{ to: `${base}/equipment`, label: "Equipment" }] : []),
+      ],
+    },
+    {
+      // Running NPCs is a job of its own, often a narrator's (#1516): running staff see every
+      // NPC, with Quick NPCs and who plays each; a narrator sees those assigned to them (#1341).
+      label: "NPCs",
+      tabs: [
+        ...(can.running ? [{ to: npcsLink(t.id), label: "All NPCs" }] : []),
+        ...(!can.running && can.staff && assignedNpcs ? [{ to: npcsLink(t.id), label: "My NPCs" }] : []),
       ],
     },
     {

@@ -10,19 +10,17 @@ const assignee: TrailViewer = { mine: false, running: false, assigned: true };
 const trail = (crumbs: { label: string; to: string }[] | null) => crumbs?.map((c) => [c.label, c.to]) ?? null;
 
 describe("characterCrumbs: where it lives, not the way the person came (#1345)", () => {
-  it("leads the troupe's staff to an NPC through the Roster's NPCs", () => {
+  it("leads the troupe's staff to an NPC through its NPCs (#1516)", () => {
     expect(trail(characterCrumbs(npc, staff, "The Night Court"))).toEqual([
       ["The Night Court", "/troupes/t1"],
-      ["Roster", "/troupes/t1/roster"],
-      ["NPCs", "/troupes/t1/roster/npcs"],
+      ["NPCs", "/troupes/t1/npcs"],
     ]);
   });
 
-  it("leads its home troupe's staff to a player character through the Roster's Characters", () => {
+  it("leads its home troupe's staff to a player character through the Roster", () => {
     expect(trail(characterCrumbs(pc, staff, "The Night Court"))).toEqual([
       ["The Night Court", "/troupes/t1"],
       ["Roster", "/troupes/t1/roster"],
-      ["Characters", "/troupes/t1/roster/characters"],
     ]);
   });
 
@@ -35,8 +33,8 @@ describe("characterCrumbs: where it lives, not the way the person came (#1345)",
     expect(characterCrumbs(pc, visitor, "The Night Court")).toBeNull();
   });
 
-  it("leads someone assigned an NPC to it through the Roster's NPCs, which shows them theirs (#1341)", () => {
-    expect(trail(characterCrumbs(npc, assignee, "The Night Court"))?.at(-1)).toEqual(["NPCs", "/troupes/t1/roster/npcs"]);
+  it("leads someone assigned an NPC to it through the NPCs, which shows them theirs (#1341)", () => {
+    expect(trail(characterCrumbs(npc, assignee, "The Night Court"))?.at(-1)).toEqual(["NPCs", "/troupes/t1/npcs"]);
     // Only an NPC is ever assigned.
     expect(characterCrumbs(pc, assignee, "The Night Court")).toBeNull();
   });
@@ -55,8 +53,7 @@ describe("characterPageCrumbs", () => {
   it("leads from a character's own sub-page through its page's trail, then the character", () => {
     expect(trail(characterPageCrumbs(npc, staff, "The Night Court"))).toEqual([
       ["The Night Court", "/troupes/t1"],
-      ["Roster", "/troupes/t1/roster"],
-      ["NPCs", "/troupes/t1/roster/npcs"],
+      ["NPCs", "/troupes/t1/npcs"],
       ["Ottaviano", "/characters/n1"],
     ]);
   });

@@ -185,6 +185,8 @@ const TROUPE_GROUPS: Record<string, string[]> = {
   "Lines and veils": ["Characters"],
   Equipment: ["Characters"],
   "Shared backgrounds": ["Characters"],
+  "All NPCs": ["NPCs"],
+  "My NPCs": ["NPCs"],
   "At game": ["Game night"],
   Scenes: ["Game night"],
   "Award XP": ["Game night"],
