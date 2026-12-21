@@ -43744,6 +43744,13 @@
             "title": "Pins",
             "type": "array"
           },
+          "placeable": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceableOut"
+            },
+            "title": "Placeable",
+            "type": "array"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -43788,6 +43795,7 @@
           "claims_shown",
           "areas",
           "pins",
+          "placeable",
           "can_edit"
         ],
         "title": "MapOut",
@@ -51094,6 +51102,37 @@
         "title": "PictureSizeOut",
         "type": "object"
       },
+      "PlaceableOut": {
+        "description": "A location the viewer may put on the map by hand, not on it yet (#1523).",
+        "properties": {
+          "layer": {
+            "enum": [
+              "elysiums",
+              "havens",
+              "locations",
+              "labels"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location_id",
+          "name",
+          "layer"
+        ],
+        "title": "PlaceableOut",
+        "type": "object"
+      },
       "PlacedDots": {
         "properties": {
           "detail": {
@@ -51115,6 +51154,100 @@
           "rating"
         ],
         "title": "PlacedDots",
+        "type": "object"
+      },
+      "PlacementMapOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "world"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "PlacementMapOut",
+        "type": "object"
+      },
+      "PlacementOut": {
+        "properties": {
+          "by_hand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlacementMapOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "lookup": {
+            "enum": [
+              "",
+              "waiting",
+              "found",
+              "not_found",
+              "outside",
+              "failed",
+              "busy"
+            ],
+            "title": "Lookup",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "moved": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementMapOut"
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "troupe_id": {
+            "format": "uuid",
+            "title": "Troupe Id",
+            "type": "string"
+          },
+          "unplaced": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementMapOut"
+            },
+            "title": "Unplaced",
+            "type": "array"
+          }
+        },
+        "required": [
+          "location_id",
+          "troupe_id",
+          "lookup",
+          "message",
+          "by_hand",
+          "unplaced",
+          "moved"
+        ],
+        "title": "PlacementOut",
         "type": "object"
       },
       "PlanIn": {
@@ -105661,6 +105794,94 @@
         ]
       }
     },
+    "/api/locations/{location_id}/placement": {
+      "get": {
+        "description": "Where the location is on the troupe's maps, as its form shows it: for staff, and\nfor the player whose Haven or location it is.",
+        "operationId": "read_placement_api_locations__location_id__placement_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Placement",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/placement/from-address": {
+      "post": {
+        "description": "Place from the new address: its pins on real-world maps that were moved by hand\nbefore its address changed go where the new address is, and follow it again. Only\nthose the viewer may move; a locked one stays, for a player.",
+        "operationId": "place_from_address_api_locations__location_id__placement_from_address_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Place From Address",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
     "/api/locations/{location_id}/quest-plan": {
       "post": {
         "description": "The quest a change to the location takes: its category and difficulty, with\nthe reasons, the requirements its qualities suggest, and why it can't be built,\nif it can't.",
@@ -106243,7 +106464,7 @@
     },
     "/api/maps/{map_id}/pins": {
       "post": {
-        "description": "Place a location's pin, a Haven's among them, or a plain labelled one.",
+        "description": "Place a location's pin, a Haven's among them, or a plain labelled one. A player\nplaces their own by hand (#1523): their character's Haven, and on a real-world map\na location their character controls, giving only where it goes.",
         "operationId": "add_pin_api_maps__map_id__pins_post",
         "parameters": [
           {
@@ -106348,7 +106569,7 @@
         ]
       },
       "patch": {
-        "description": "Move a pin, or change what it is. Only staff, for now: players moving their own\npins come with #1523, through horatio.maps.may_move.",
+        "description": "Move a pin, or change what it is. A player moves their own (horatio.maps.may_move,\n#1523), giving only where it goes, unless staff locked it; anything else is staff's.",
         "operationId": "change_pin_api_maps__map_id__pins__pin_id__patch",
         "parameters": [
           {

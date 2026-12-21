@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
-from horatio import delivery, link_previews, map_tiles, nul_text, secret_links
+from horatio import delivery, link_previews, map_placement, map_tiles, nul_text, secret_links
 from horatio.api import (
     account_merges,
     account_security,
@@ -101,6 +101,7 @@ from horatio.api import (
     npc_influence,
     npcs,
     pictures,
+    placement,
     play,
     play_others,
     players,
@@ -185,6 +186,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(map_tiles.resume)
     except Exception:
         logging.getLogger(__name__).exception("Taking up world maps' tiles again")
+    # Addresses a restart left waiting to be placed on world maps (horatio.map_placement).
+    try:
+        await asyncio.to_thread(map_placement.resume)
+    except Exception:
+        logging.getLogger(__name__).exception("Placing addresses left waiting")
     yield
     for worker in workers:
         worker.cancel()
@@ -370,6 +376,7 @@ for module in (
     location_quests,
     havens,
     maps,
+    placement,
     specializations,
     connectors,
     discord,

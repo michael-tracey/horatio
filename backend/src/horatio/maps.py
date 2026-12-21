@@ -32,8 +32,11 @@ of the records, never a way round their rules:
   a controller's player learnt only their names (horatio.location_quests); and
   plain pins staff make public.
 
-Players' own pins, placed from an address or by hand and moved by their players, are
-#1523: `may_move` is where they come in.
+Players' own pins (#1523; horatio.map_placement places them from addresses): a player
+moves the pins of their own characters' Havens, and on a real-world map those of the
+locations their characters control, unless staff lock one (`may_move`). With none yet,
+they place one by hand where they may move it (`may_place`). Running staff move and
+place any.
 """
 
 import uuid
@@ -105,6 +108,10 @@ class Viewer:
             if c is not None
         )
 
+    def haven(self, location: Location) -> bool:
+        """The location is one of their characters' Havens."""
+        return location.haven_of_id is not None and location.haven_of_id in self.characters
+
 
 def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
     """How `user` sees the troupe's maps; None if they are no member of it, to whom its
@@ -158,10 +165,46 @@ def sees_pin(who: Viewer, pin: MapPin, location: Location | None) -> bool:
     return location.elysium_since is not None or location.id in who.venues or who.owns(location)
 
 
-def may_move(who: Viewer, pin: MapPin, location: Location | None) -> bool:
-    """Whether they may move the pin: staff, any. Players moving their own (#1523) are
-    to come, unless staff lock the pin."""
-    return who.staff
+def may_place(who: Viewer, the_map: Map, location: Location) -> bool:
+    """Whether they may put the location's pin on the map by hand (#1523): staff, any;
+    a player, their own Haven's, and on a real-world map the locations their characters
+    control too. On a picture there are no streets to find an address on, and staff
+    place the locations there."""
+    if who.staff:
+        return True
+    return who.haven(location) or (the_map.kind == "world" and who.owns(location))
+
+
+def may_move(who: Viewer, the_map: Map, pin: MapPin, location: Location | None) -> bool:
+    """Whether they may move the pin: staff, any; a player, one they may place, unless
+    staff lock it."""
+    if who.staff:
+        return True
+    return location is not None and not pin.locked and may_place(who, the_map, location)
+
+
+def placeable(db: Session, who: Viewer, the_map: Map) -> list[Location]:
+    """The locations they may put on the map by hand that aren't on it yet: a player's
+    own (`may_place`); for staff, any of the troupe's."""
+    pinned = select(MapPin.location_id).where(
+        MapPin.map_id == the_map.id, MapPin.location_id.is_not(None)
+    )
+    query = select(Location).where(
+        Location.troupe_id == the_map.troupe_id, Location.id.not_in(pinned)
+    )
+    if not who.staff:
+        if not who.characters:
+            return []
+        mine = list(who.characters)
+        query = query.where(
+            or_(
+                Location.haven_of_id.in_(mine),
+                Location.controller_id.in_(mine),
+                Location.joint_id.in_(mine),
+            )
+        )
+    found = db.scalars(query.order_by(Location.name, Location.id))
+    return [loc for loc in found if may_place(who, the_map, loc)]
 
 
 def layer(who: Viewer, location: Location | None) -> Layer:
@@ -615,9 +658,11 @@ def save_pin(
     db: Session, user: User, troupe: Troupe, the_map: Map, spec: PinSpec, pin: MapPin | None
 ) -> MapPin:
     """Place a pin, or change one. One placed or moved by hand no longer follows its
-    location's address (#1523)."""
+    location's address (#1523), but remembers the address it had then, so a new one
+    can be offered (horatio.map_placement)."""
     x, y = checked_point(the_map, spec.x, spec.y)
     label = " ".join(spec.label.split())
+    location = None
     if spec.location_id is not None:
         location = db.get(Location, spec.location_id)
         if location is None or location.troupe_id != troupe.id:
@@ -637,7 +682,8 @@ def save_pin(
         public = spec.public
     found = pin or MapPin(map_id=the_map.id)
     if pin is None or (x, y) != (pin.x, pin.y) or spec.location_id != pin.location_id:
-        found.placed_by, found.auto, found.placed_from = user.id, False, ""
+        found.placed_by, found.auto = user.id, False
+        found.placed_from = " ".join(location.address.split()) if location else ""
     found.x, found.y = x, y
     found.location_id = spec.location_id
     found.label, found.public = label, public

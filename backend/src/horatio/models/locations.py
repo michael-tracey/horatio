@@ -32,6 +32,10 @@ class Location(Record):
             name="influence_type",
         ),
         CheckConstraint("(kind = 'haven') <= (haven_of_id is not null)", name="haven_has_owner"),
+        CheckConstraint(
+            "address_lookup in ('', 'waiting', 'found', 'not_found', 'outside', 'failed', 'busy')",
+            name="address_lookup",
+        ),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -70,6 +74,11 @@ class Location(Record):
     influence_type: Mapped[str | None]
     influence_area: Mapped[str] = mapped_column(default="", server_default="")
     address: Mapped[str] = mapped_column(default="", server_default="")
+    # What looking its address up last said, for a location whose pins follow it on
+    # the troupe's real-world maps (horatio.map_placement, #1523): '' for nothing to
+    # say, waiting while Horatio looks it up in the background, found, not_found,
+    # outside (found, but on none of the maps), failed or busy.
+    address_lookup: Mapped[str] = mapped_column(default="", server_default="")
     # What it is like: a Haven's owner writes it; staff see it too.
     description: Mapped[str] = mapped_column(default="", server_default="")
     web_address: Mapped[str] = mapped_column(default="", server_default="")

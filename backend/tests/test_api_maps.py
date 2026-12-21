@@ -581,9 +581,11 @@ def test_a_player_sees_the_public_layers_and_their_own_places(domain: Domain) ->
     assert seen["can_edit"] is False
     mine = {p["name"] for p in seen["pins"] if p["mine"]}
     assert mine == {"Agnes's Haven", "The Docks", "The Club"}
-    # Staff's notes aren't theirs, nor are pins theirs to move yet (#1523).
+    # Staff's notes aren't theirs. On a picture map they move only their own Haven's
+    # pin (#1523): staff place the rest.
     assert all(a["notes"] == "" for a in seen["areas"])
-    assert all(p["notes"] == "" and p["movable"] is False for p in seen["pins"])
+    assert all(p["notes"] == "" for p in seen["pins"])
+    assert {p["name"] for p in seen["pins"] if p["movable"]} == {"Agnes's Haven"}
 
     other = read(domain.other, domain.map)
     assert names(other) == (PUBLIC_AREAS, PUBLIC_PINS | {"Bella's Haven"})
@@ -597,12 +599,13 @@ def test_players_never_reach_what_they_cant_see(domain: Domain) -> None:
     troupe = domain.troupe
     staff = read(troupe.assistant, domain.map)
     hidden = next(p for p in staff["pins"] if p["name"] == "The Bank")
-    own = next(p for p in staff["pins"] if p["name"] == "Agnes's Haven")
-    for which in (hidden, own):
+    controlled = next(p for p in staff["pins"] if p["name"] == "The Docks")
+    for which in (hidden, controlled):
         moved = troupe.player.client.patch(
             f"/maps/{domain.map}/pins/{which['id']}", json={"x": 0.9, "y": 0.9}
         )
-        # Not seen: not there. Their own: not theirs to move until #1523.
+        # Not seen: not there. A location they control, on a picture: staff's to place
+        # (#1523, tests/test_map_placement.py).
         assert moved.status_code == (404 if which is hidden else 403), moved.text
 
 
