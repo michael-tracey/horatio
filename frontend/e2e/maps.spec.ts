@@ -228,7 +228,8 @@ test("maps: a player's Map tab comes once the troupe has a map, beside The setti
   // Now the player has Map, beside The setting.
   await p.reload();
   tabs = await playerTabs(p);
-  await expect(tabs.getByRole("link", { name: "The setting" }).last()).toBeVisible();
+  // Once the troupe's maps have loaded.
+  await expect(tabs.getByRole("link", { name: "Map", exact: true }).last()).toBeVisible();
   const names = (await tabs.getByRole("link").allTextContents()).map((name) => name.trim());
   expect(names[names.lastIndexOf("The setting") + 1]).toBe("Map");
   await shutSections(p);

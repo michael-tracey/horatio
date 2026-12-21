@@ -90,11 +90,13 @@ export function TroupePage() {
   });
 
   // Whether the troupe has a map yet (#1524): those who don't keep its maps get a Map tab once it
-  // has one. The map page reads the same list.
+  // has one. The map page reads the same list. Not for the custodian reading a troupe they aren't
+  // in with custodian access off, to whom its maps aren't open: asking would offer to switch it on.
+  const member = !!troupe.data && (!!troupe.data.my_role || troupe.data.my_characters.length > 0);
   const maps = useQuery({
     queryKey: ["maps", troupeId],
     queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", { params: { path: { troupe_id: troupeId } } })),
-    enabled: !!troupe.data && !running && (!troupe.data.archived || custodianOn),
+    enabled: !!troupe.data && !running && (!troupe.data.archived || custodianOn) && (!custodian || member),
   });
 
   // Setup's sections, nested under it in the sidebar with how many of their settings differ (#1515).
