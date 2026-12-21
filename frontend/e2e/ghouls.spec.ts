@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, slotsAt, topBar, troupeTab, goToStep, pagePart, makeChanges } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, characterTab, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, slotsAt, topBar, troupeTab, goToStep, makeChanges } from "./support";
 
 /** Ghouls: building, playing and Embracing them. */
 
@@ -34,12 +34,13 @@ test("a troupe takes ghouls once its storytellers tick Ghoul on About, and a gho
   expect(refused.status()).toBe(409);
   expect((await refused.json()).detail).toBe(`${troupeName} does not take ghoul characters.`);
 
-  // The lead ticks Ghoul, in Setting up › Settings. Vampire, the only splat ticked until then, could not be unticked.
-  await troupeTab(l, "Settings");
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings$`));
-  await pagePart(l, "Who may join", "Settings");
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/settings/joining$`));
-  const splats = l.locator("section").filter({ has: l.getByRole("heading", { name: "Splats", exact: true }) });
+  // The lead ticks Ghoul, in Setup › Joining & creation. Vampire, the only splat ticked until then, could not be unticked.
+  await troupeTab(l, "Setup");
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup(/at-a-glance)?$`));
+  // Beside the page on a wide screen; on a phone, Setup's list of sections.
+  await l.locator("main").getByRole("link", { name: /^Joining & creation/ }).first().click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining$`));
+  const splats = l.locator("main").getByRole("group", { name: "Joining & creation", exact: true }).getByRole("region", { name: "Splats", exact: true });
   await expect(splats.getByRole("checkbox", { name: "Vampire" })).toBeChecked();
   await expect(splats.getByRole("checkbox", { name: "Vampire" })).toBeDisabled();
   await expect(splats.getByRole("checkbox", { name: "Ghoul" })).not.toBeChecked();

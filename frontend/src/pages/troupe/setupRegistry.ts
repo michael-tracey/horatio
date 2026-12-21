@@ -123,6 +123,9 @@ const houseRules =
     return n ? plural(n, one, many) : "As written";
   };
 
+/** Only for its running staff: what the custodian reading the troupe doesn't see (#1320). */
+const running = (_t: TroupeOut, can: Can) => can.running;
+
 const SETTING_DEFS = {
   // --- Troupe ------------------------------------------------------------------------------
   name: {
@@ -338,6 +341,8 @@ const SETTING_DEFS = {
       const mode = setup?.changed.includes("backstory_mode") ? "With the troupe's questions" : "Written freely";
       return `${mode}, ${troupe.backstory_required ? "approved before acceptance" : "accepted without approval"}`;
     },
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   backstoryQuestions: {
     title: "Questions",
@@ -349,6 +354,8 @@ const SETTING_DEFS = {
       const n = rowCount(d, ["backstory_question_set"]);
       return n ? plural(n, "set") : "None yet";
     },
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   freeChangeRules: {
     title: "Free changes for new characters",
@@ -358,6 +365,8 @@ const SETTING_DEFS = {
     columns: ["free_changes", "free_changes_days", "free_changes_games", "free_changes_excluded"],
     was: "off",
     value: ({ setup }) => (setup?.changed.includes("free_changes") ? "On" : "Off"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
 
   // --- Advancement -------------------------------------------------------------------------
@@ -412,6 +421,8 @@ const SETTING_DEFS = {
     basis: "book",
     was: "disciplines only",
     value: houseRules(["teacher_rule"], "rule"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
 
   // --- Rules played differently -------------------------------------------------------------
@@ -533,6 +544,8 @@ const SETTING_DEFS = {
     basis: "book",
     was: "neither upkeep nor growth",
     value: ({ setup }) => (setup?.changed.includes("retainer_rules") ? "The troupe's own" : "As written"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
 
   // --- Game nights -------------------------------------------------------------------------
@@ -691,6 +704,8 @@ const SETTING_DEFS = {
     columns: ["location_options_off"],
     was: "every one on",
     value: ({ setup }) => (setup?.changed.includes("location_options_off") ? "Some switched off" : "Every one on"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   controlLimit: {
     title: "Control limit",
@@ -701,6 +716,8 @@ const SETTING_DEFS = {
     basis: "book",
     was: "going over is refused",
     value: ({ setup }) => (setup?.changed.includes("location_limit") ? "Going over is allowed, and shown to staff" : "Going over is refused"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   ownQualities: {
     title: "The troupe's location qualities",
@@ -712,6 +729,8 @@ const SETTING_DEFS = {
       const n = rowCount(d, ["location_quality"]);
       return n ? plural(n, "quality", "qualities") : "None";
     },
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   qualityCatalogue: {
     title: "The catalogue",
@@ -719,6 +738,8 @@ const SETTING_DEFS = {
       "Each quality as played here, with its page and what a quest for it should ask for, by the location's rating. A standard location has up to its rating in qualities, a prestige or iconic one twice that; only an iconic one has iconic qualities, and no location more than one supernatural quality.",
     section: "between-games",
     within: "ownQualities",
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
 
   // --- Court -------------------------------------------------------------------------------

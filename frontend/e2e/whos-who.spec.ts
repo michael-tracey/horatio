@@ -384,9 +384,9 @@ test("sire lines: a player gives a sire from the menu, staff see the sire and bo
   await p.goto(`/troupes/${troupeId}/whos-who/sire-lines`);
   await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/whos-who$`));
   await expect(p.getByText("The troupe’s characters, for its players and staff. It is never public.")).toBeVisible();
-  // The Who's Who's own settings, behind its tab's Settings button (#784, #909).
-  await l.goto(`/troupes/${troupeId}/whos-who#settings`);
-  const settings = await tabSettings(l, "Who's Who");
+  // The Who's Who's own settings, in Setup › Court through its tab's Settings › link (#784, #909, #1515).
+  await l.goto(`/troupes/${troupeId}/whos-who`);
+  const settings = (await tabSettings(l, "Court")).getByRole("region", { name: "Who's Who", exact: true });
   // It changes once the troupe is saved, so click and wait for it.
   await settings.getByRole("switch", { name: /Show the sire lines to players/ }).click();
   await expect(settings.getByRole("switch", { name: /Show the sire lines to players/ })).toBeChecked();
@@ -553,9 +553,9 @@ test("pronouns: a player gives their own and their character's, the Who's Who sh
   const badge = l.getByRole("article", { name: "Badge for Ines" });
   await expect(badge.getByText("Neonate", { exact: false })).toBeVisible();
   await expect(badge.getByText("she/her")).toHaveCount(0);
-  // Badges are At game's settings, behind its tab's Settings button (#784, #909).
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const setting = (await tabSettings(l, "At game")).locator("section").filter({ has: l.getByRole("heading", { name: "Badges", exact: true }) });
+  // Badges are in Setup › Game nights, through At game's Settings › link (#784, #909, #1515).
+  await l.goto(`/troupes/${troupeId}/at-game`);
+  const setting = (await tabSettings(l, "Game nights")).getByRole("region", { name: "Badges", exact: true });
   await expect(setting.getByLabel(/^Print character pronouns/)).not.toBeChecked();
   await setting.getByLabel(/^Print character pronouns/).click();
   await expect(setting.getByLabel(/^Print character pronouns/)).toBeChecked();

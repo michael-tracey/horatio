@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTrail, backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, run, shots, topBar, undoInHeader, chooseIn } from "./support";
+import { expectTrail, backstoryOptional, characterTab, chooseDots, closeContextsAfterEach, makeCustodian, openNewTroupe, pagePart, person, setupSection, run, shots, topBar, undoInHeader, chooseIn } from "./support";
 
 /** Influence: the troupe's log, Gossip, and attacks. */
 
@@ -528,12 +528,12 @@ test("Gossip is filled from the influence log, and a discovery block hides an en
   await expect(e3.getByText(/Blocked by Agnes in Winter, accepted by gossip-lead/)).toBeVisible();
 
   // A longer lookback finds the action from 100 days back.
-  await l.goto(`/troupes/${troupeId}/house-rules/actions`);
-  await expect(l.getByText("90 days", { exact: true })).toBeVisible();
-  await l.getByRole("button", { name: "Edit how far lookups look back" }).click();
-  await l.getByLabel("Days to look back").fill("120");
-  await l.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(l.getByText("120 days", { exact: true })).toBeVisible();
+  const lookups = (await setupSection(l, troupeId, "between-games")).getByRole("region", { name: "Influence lookups", exact: true });
+  await expect(lookups.getByText("90 days", { exact: true })).toBeVisible();
+  await lookups.getByRole("button", { name: "Edit how far lookups look back" }).click();
+  await lookups.getByLabel("Days to look back").fill("120");
+  await lookups.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(lookups.getByText("120 days", { exact: true })).toBeVisible();
   await l.goto(`/troupes/${troupeId}/downtimes/${cycleId}/responses`);
   await l.getByRole("button", { name: "Fill from the log" }).first().click();
   await expect(l.getByRole("textbox", { name: "Combined response: Ask again at the Herald." })).toHaveValue(/To keep the press out of the gala \(E2\)/);

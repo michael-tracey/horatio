@@ -13,6 +13,7 @@ import {
   expectTabOpen,
   tabSettings,
   closeTabSettings,
+  setupSection,
   characterTab,
 } from "./support";
 
@@ -72,21 +73,23 @@ test("staff record three drinks and the thrall's player sees a full bond; the re
   const odile = await home(thrall.page, "Odile Marchand");
   const lucien = await home(regnant.page, "Lucien Vasse");
 
-  // Bonds are off by default: no Bonds screen. The lead switches them on in the Features list, which starts them as Staff manages.
+  // Bonds are off by default: no Bonds screen. The lead switches them on in their card's header in Setup › Court, which starts them as Staff manages.
   const l = lead.page;
-  await l.goto(`/troupes/${troupe.id}/settings`);
-  const bonds = l.getByRole("list", { name: "Features" }).getByRole("listitem", { name: "Blood bonds" });
-  await expect(bonds.getByRole("switch", { name: "Blood bonds" })).toHaveAttribute("aria-checked", "false");
-  await bonds.getByRole("switch", { name: "Blood bonds" }).click();
+  const court = await setupSection(l, troupe.id, "court");
+  const bonds = court.getByRole("region", { name: "Blood bonds", exact: true });
+  await expect(bonds.getByRole("switch", { name: "Blood bonds", exact: true })).toHaveAttribute("aria-checked", "false");
+  await bonds.getByRole("switch", { name: "Blood bonds", exact: true }).click();
   await expect(l.getByText("Blood bonds: switched on.")).toBeVisible();
-  await expect(bonds).toContainText("Staff manages");
-  // Their Settings, behind the Bonds tab's Settings button, choose how they're kept: off is the switch's alone.
-  await bonds.getByRole("link", { name: "Settings for Blood bonds" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/bonds#settings$`));
-  const settings = await tabSettings(l, "Bonds");
-  await expect(settings.getByRole("radio", { name: /^Staff manages/ })).toBeChecked();
-  await expect(settings.getByRole("radio", { name: /^Players manage/ })).toBeEnabled();
-  await expect(settings.getByRole("radio", { name: /^Off/ })).toHaveCount(0);
+  // The card chooses how they're kept: off is the switch's alone.
+  await expect(bonds.getByRole("radio", { name: /^Staff manages/ })).toBeChecked();
+  await expect(bonds.getByRole("radio", { name: /^Players manage/ })).toBeEnabled();
+  await expect(bonds.getByRole("radio", { name: /^Off/ })).toHaveCount(0);
+
+  // The Bonds tab's Settings › link opens the card again.
+  await l.goto(`/troupes/${troupe.id}/bonds`);
+  const settings = await tabSettings(l, "Court");
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/setup/court#setting-blood-bonds$`));
+  await expect(settings.getByRole("region", { name: "Blood bonds", exact: true }).getByRole("radio", { name: /^Staff manages/ })).toBeChecked();
   await closeTabSettings(settings);
 
   // The first drink, on the Bonds screen under Court, where its Settings are.

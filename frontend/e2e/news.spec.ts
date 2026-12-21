@@ -44,7 +44,7 @@ test("news: a storyteller makes an agency and schedules a story, it goes out, an
   await dialog.getByRole("button", { name: "Add the agency" }).click();
   await expect(l.getByRole("table", { name: "News agencies" }).getByText("The Evening Gazette", { exact: true })).toBeVisible();
   // Its Discord channel, and the troupe's news channel, are chosen under Connectors › Discord (#882).
-  await expect(l.getByRole("link", { name: "Connectors › Discord" })).toHaveAttribute("href", `/troupes/${troupe.id}/connectors`);
+  await expect(l.getByRole("link", { name: "Connectors › Discord" })).toHaveAttribute("href", `/troupes/${troupe.id}/setup/troupe/connectors`);
 
   // It writes a story on the News tab and schedules it for the next minute.
   await l.goto(`/troupes/${troupe.id}`);

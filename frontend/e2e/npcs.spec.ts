@@ -324,7 +324,7 @@ test("staff give a quick NPC Elite specialisations from the troupe's list, namin
   await expect(p.getByRole("button", { name: "Remove Police" })).toBeVisible();
 
   // The troupe holds its NPCs to its lists.
-  await p.goto(`/troupes/${troupeId}/specialisations/influence-elite`);
+  await p.goto(`/troupes/${troupeId}/setup/world/specialisations/influence-elite`);
   const toggle = p.getByRole("switch", { name: /^NPCs choose from these lists/ });
   await expect(toggle).not.toBeChecked();
   await toggle.click();
@@ -699,7 +699,7 @@ test("a storyteller opens Post in IC chat as NPC, told where to choose the chann
   // No In-Character channel is chosen (e2e has no Discord), so the composer says where it is set.
   const dialog = p.getByRole("dialog", { name: "Post in IC chat as Bastien Moreau" });
   await expect(dialog.getByText(/The In-Character channel is set in/)).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Connectors › Discord" })).toHaveAttribute("href", `/troupes/${troupeId}/connectors`);
+  await expect(dialog.getByRole("link", { name: "Connectors › Discord" })).toHaveAttribute("href", `/troupes/${troupeId}/setup/troupe/connectors`);
   await expect(dialog.getByRole("button", { name: "Post as Bastien Moreau" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -1014,9 +1014,10 @@ test("staff switch on Epic Stock NPCs and Volume 2's hunters, and a rating-8 hun
   const troupeId = (await made.json()).id;
   const p = lead.page;
 
-  // The Roster's Settings, at the Stock NPCs card: both off until chosen.
-  await p.goto(`/troupes/${troupeId}/roster#settings-stock-npcs`);
-  const dialog = await tabSettings(p, "Roster");
+  // The Roster's Settings › opens Setup › Rules played differently at the Stock NPCs card: both off until chosen.
+  await p.goto(`/troupes/${troupeId}/roster`);
+  const dialog = await tabSettings(p, "Rules played differently");
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules#setting-stock-npcs$`));
   const options = dialog.getByRole("region", { name: "Stock NPCs", exact: true });
   await expect(options.getByLabel("Epic Stock NPCs")).not.toBeChecked();
   await options.getByLabel("Epic Stock NPCs").check();

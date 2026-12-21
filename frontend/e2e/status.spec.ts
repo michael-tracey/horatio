@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, builtVampire, ATTRIBUTES_AND_FOCUSES, switchFeature, troupeTab, tabSettings, settingsPart } from "./support";
+import { closeContextsAfterEach, run, shots, person, makeCustodian, backstoryOptional, characterTab, builtVampire, ATTRIBUTES_AND_FOCUSES, switchFeature, troupeTab, tabSettings, setupSection } from "./support";
 
 /** Status and titles, on the sheet, on badges and at a game. */
 
@@ -81,9 +81,9 @@ test("a player keeps their own sect status, naming its patron from the home trou
   await expect(p.getByText("status-player gave Celestine the fleeting status Loyal, from Prince Aurelio (Prince at the time).")).toBeVisible();
   await expect(p.getByText("status-player removed Celestine's Loyal (from Prince Aurelio (Prince at the time)).")).toBeVisible();
 
-  // The lead gives status to staff only, in the troupe's settings.
+  // The lead gives status to staff only, in Setup › Court.
   const l = lead.page;
-  await settingsPart(l, troupeId, "status");
+  await setupSection(l, troupeId, "court");
   const setting = l.locator("section").filter({ has: l.getByRole("heading", { name: "Status on sheets" }) });
   await expect(setting.getByRole("radio", { name: "Players keep their own" })).toBeChecked();
   await setting.getByLabel(/Staff only/).click();
@@ -312,7 +312,7 @@ test("Enlightened: a Sabbat follower of an Accepted path holds it, and a Camaril
   await expect(card.getByRole("listitem", { name: "Acknowledged" })).toBeVisible();
   await expect(card.getByRole("listitem", { name: "Enlightened" })).toHaveCount(0);
 
-  // The lead switches on the optional rule, in the Features list of the troupe's settings.
+  // The lead switches on the optional rule, in its card in Setup.
   await switchFeature(l, troupeId, "Golconda and Enlightened", true);
   await l.screenshot(shots("golconda-setting"));
 
@@ -329,7 +329,7 @@ test("Enlightened: a Sabbat follower of an Accepted path holds it, and a Camaril
   await expect(rule).toContainText("Vol. 2, p. 267");
 });
 
-test("a troupe names the Gangrel a pillar clan in Setting up, and the Camarilla's lesser status ban on its Gangrel goes (#553)", async ({ browser }) => {
+test("a troupe names the Gangrel a pillar clan in Setup, and the Camarilla's lesser status ban on its Gangrel goes (#553)", async ({ browser }) => {
   const custodian = await person(browser, "pillar-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "pillar-lead");
@@ -355,8 +355,8 @@ test("a troupe names the Gangrel a pillar clan in Setting up, and the Camarilla'
   await expect(pillarBan).toContainText("applies");
   await expect(card.getByText("Fleeting: 0 of 3")).toBeVisible();
 
-  // The lead ticks the Gangrel among the Camarilla's pillar clans, in the troupe's settings.
-  await settingsPart(l, troupeId, "status");
+  // The lead ticks the Gangrel among the Camarilla's pillar clans, in Setup › Court.
+  await setupSection(l, troupeId, "court");
   const setting = l.locator("section").filter({ has: l.getByRole("heading", { name: "Status bans on clans" }) });
   const pillars = setting.getByRole("region", { name: "Camarilla: Pillar clans" });
   await expect(pillars).toContainText("Not Embraced into a pillar clan: Banu Haqim, Malkavian, Nosferatu, Toreador, Tremere or Ventrue.");
@@ -375,7 +375,7 @@ test("a troupe names the Gangrel a pillar clan in Setting up, and the Camarilla'
   await expect(pillarBan).toContainText("does not apply");
 
   // The core book's list, a preset, keeps the Gangrel out and the Brujah in.
-  await settingsPart(l, troupeId, "status");
+  await setupSection(l, troupeId, "court");
   await pillars.getByText("Edit the clans").click();
   await pillars.getByRole("button", { name: "As the core book (2013)" }).click();
   await expect(pillars.getByLabel("Brujah", { exact: true })).toBeChecked();
@@ -414,8 +414,8 @@ test("with a boon ledger, the ban on no boons registered with the Harpy is judge
   await expect(card.getByText("Fleeting: 0 of 5")).toBeVisible();
 
   // The lead has the ledger judge it, in the Boons tab's settings (#784, #909).
-  await l.goto(`/troupes/${troupeId}/boons#settings`);
-  const judge = (await tabSettings(l, "Boons")).getByRole("switch", { name: /Judge “No boons registered” from the boon ledger/ });
+  await l.goto(`/troupes/${troupeId}/boons`);
+  const judge = (await tabSettings(l, "Court")).getByRole("switch", { name: /Judge “No boons registered” from the boon ledger/ });
   await judge.check();
   await expect(l.getByText("The boon ledger now judges the ban on no boons registered with the Harpy.")).toBeVisible();
   await expect(judge).toBeChecked();
@@ -716,8 +716,8 @@ test("a troupe chooses whether its badges print titles and status: by default al
   await l.screenshot(shots("badges-status"));
 
   // In At game's settings (#784), the lead turns titles off and prints negative status only.
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const setting = (await tabSettings(l, "At game")).locator("section").filter({ has: l.getByRole("heading", { name: "Badges", exact: true }) });
+  await l.goto(`/troupes/${troupeId}/at-game`);
+  const setting = (await tabSettings(l, "Game nights")).locator("section").filter({ has: l.getByRole("heading", { name: "Badges", exact: true }) });
   await expect(setting.getByLabel("Print titles")).toBeChecked();
   await expect(setting.getByLabel(/^All/)).toBeChecked();
   // Each saves as it is clicked, and shows once saved.
@@ -895,8 +895,8 @@ test("where the troupe chooses the night's status at check-in, an elder Senescha
 
   // The lead switches the house rule on in At game's settings (#784), and the players' House rules tab says so.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const card = (await tabSettings(l, "At game")).locator("section").filter({ has: l.getByRole("heading", { name: "The night's status" }) });
+  await l.goto(`/troupes/${troupeId}/at-game`);
+  const card = (await tabSettings(l, "Game nights")).locator("section").filter({ has: l.getByRole("heading", { name: "The night's status" }) });
   await card.getByLabel("Choose the night's status at check-in").click();
   await expect(card.getByLabel("Choose the night's status at check-in")).toBeChecked();
   await p.goto(`/troupes/${troupeId}/house-rules`);
@@ -1281,7 +1281,7 @@ test("the court over time: staff give a Prince and take it away, and see one fin
   // Staff see it all; the troupe can let its players see the titles too.
   const shown = await p.request.get(`/api/troupes/${troupeId}/court-history`);
   expect((await shown.json()).full).toBe(true);
-  await switchFeature(p, troupeId, "The court over time, for players", true);
+  await switchFeature(p, troupeId, "Court over time, for players", true);
   const saved = await p.request.get(`/api/troupes/${troupeId}/court-history`);
   expect((await saved.json()).players_see).toBe(true);
 });
@@ -1363,7 +1363,7 @@ test("the chronicle: staff see an Embrace and a diablerie on the troupe's timeli
 
   // The players see it once the troupe lets them, and only what is public.
   expect((await p.request.get(`/api/troupes/${troupeId}/chronicle`)).status()).toBe(403);
-  await switchFeature(l, troupeId, "The chronicle, for players", true);
+  await switchFeature(l, troupeId, "Chronicle, for players", true);
   const seen = await (await p.request.get(`/api/troupes/${troupeId}/chronicle`)).json();
   expect(seen.full).toBe(false);
   expect(seen.events.map((e: { kind: string }) => e.kind)).not.toContain("diablerie");
