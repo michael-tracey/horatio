@@ -34,7 +34,7 @@ const SireLines = lazy(() => import("./SireLines").then((m) => ({ default: m.Sir
  * The troupe's Who's Who, or a level of it (#1344): Characters and Sire lines each at an
  * address of its own under the tab's, with the trail back to the Who's Who ("‹Troupe› ›
  * Who's Who ›") above them. The tab's own address shows its characters with no trail, as the
- * Roster's does (#1342). `settings` is the tab's Settings button, under the trail. One the tab
+ * Roster's does (#1342). `settings` is the tab's "Settings ›" link into Setup (#1515), under the trail. One the tab
  * doesn't have goes to the tab's own.
  */
 export function WhosWhoPage({ troupeId, troupeName, settings }: { troupeId: string; troupeName: string; settings?: ReactNode }) {

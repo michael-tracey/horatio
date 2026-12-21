@@ -59,6 +59,31 @@ def test_setup_follows_what_the_lead_does(troupe: Troupe) -> None:
     )
 
 
+def test_a_new_troupe_has_no_setting_changed(troupe: Troupe) -> None:
+    setup = troupe.lead.client.get(f"/troupes/{troupe.id}/setup").json()
+
+    # The fixture asks no approved backstory of its characters, unlike a new troupe.
+    assert setup["changed"] == ["backstory_required"]
+    assert set(setup["rows"].values()) == {0}
+    assert {"cost", "check", "house_trait", "motif", "location_quality"} <= set(setup["rows"])
+
+
+def test_setup_marks_the_settings_that_differ_from_a_new_troupe(troupe: Troupe) -> None:
+    """What Setup's Changed marks and counts read (#1515): the settings that differ from a
+    new troupe's, Export's and the few it leaves out, and the troupe's own rows by kind."""
+    lead = troupe.lead.client
+    lead.patch(f"/troupes/{troupe.id}", json={"session_xp": 7, "time_zone": "Europe/London"})
+    lead.put(f"/troupes/{troupe.id}/boon-ledger", json={"on": True})
+    lead.put(f"/troupes/{troupe.id}/checks/merits/Calm Heart/1", json={"strength": "off"})
+
+    setup = lead.get(f"/troupes/{troupe.id}/setup").json()
+
+    assert {"session_xp", "time_zone", "boons"} <= set(setup["changed"])
+    assert "downtime_xp" not in setup["changed"]
+    assert setup["rows"]["check"] == 1
+    assert setup["rows"]["cost"] == 0
+
+
 def test_only_running_staff_see_the_setup(troupe: Troupe) -> None:
     assert troupe.narrator.client.get(f"/troupes/{troupe.id}/setup").status_code == 403
     assert troupe.player.client.get(f"/troupes/{troupe.id}/setup").status_code == 403

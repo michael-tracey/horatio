@@ -3,7 +3,7 @@ import type { TroupeOut } from "../../api/types";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Field, Input } from "../../components/ui";
 import { abilities } from "./roles";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 import { useCustodianOn } from "../../custodianAccess";
 
 /** The most an abbreviation may be, as the server has it (horatio.troupe_abbreviations). */

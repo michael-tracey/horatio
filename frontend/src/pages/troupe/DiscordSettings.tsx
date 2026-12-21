@@ -233,8 +233,8 @@ export function DiscordSettings({
       )}
       <p className="text-xs text-mist">
         Private conversations between characters, made on this server, are set under{" "}
-        <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
-          Settings › Between characters
+        <Link to={`/troupes/${troupeId}/setup/community#setting-conversations`} className="underline hover:text-parchment">
+          Setup › Community
         </Link>
         .
       </p>

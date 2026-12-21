@@ -43,6 +43,7 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/EquipmentEditor.tsx": 1, // shown when there are some
   "pages/troupe/FeedingTerritories.tsx": 2, // isPending first
   "pages/troupe/HouseSplat.tsx": 1, // a picker, shown for two or more
+  "pages/troupe/JoiningCards.tsx": 1, // isPending beside it
   "pages/troupe/NewNpc.tsx": 1, // a menu's options
   "pages/troupe/PlayersTab.tsx": 1, // staff roles beside names
   "pages/troupe/ProfileEditor.tsx": 1, // a menu's options
@@ -53,7 +54,6 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/ResponsesTab.tsx": 1, // menus' options
   "pages/troupe/RosterTab.tsx": 1, // only once the search has answered
   "pages/troupe/SettingStyle.tsx": 1, // a menu's options
-  "pages/troupe/SettingsTab.tsx": 1, // isPending beside it
   "pages/troupe/ShareSettingsTab.tsx": 1, // shown when there are some
   "pages/troupe/TitlesTab.tsx": 1, // isPending first
 };

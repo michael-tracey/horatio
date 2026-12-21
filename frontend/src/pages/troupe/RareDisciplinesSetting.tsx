@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 import { Toggle } from "../../components/Toggle";
-import { Card, ErrorText } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
+import { ErrorText } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
+import { SETTINGS } from "./setupRegistry";
 
 /** Optional rule: a dot of a rare discipline, learned from a teacher, takes two downtime actions (MET: VtM core p. 113). Off unless switched on. */
 export function RareDisciplinesSetting({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
@@ -12,10 +14,9 @@ export function RareDisciplinesSetting({ troupeId, canEdit }: { troupeId: string
   if (!troupe.data) return null;
   const on = troupe.data.rare_disciplines_two_actions;
   return (
-    <Card title="Rare disciplines">
+    <SettingCard setting={SETTINGS.rareDisciplines} readOnly={!canEdit}>
       <p className="mb-3 text-sm text-mist">
-        Learning a discipline dot takes a downtime action. As an optional rule, a rare discipline is harder to teach and learn (MET: VtM core p. 113). Every discipline but
-        Animalism, Auspex, Celerity, Dominate, Fortitude, Obfuscate, Potence and Presence is rare (p. 111).
+        Every discipline but Animalism, Auspex, Celerity, Dominate, Fortitude, Obfuscate, Potence and Presence is rare (p. 111).
       </p>
       {!canEdit ? (
         <p className="text-sm">{on ? "A dot of a rare discipline takes two downtime actions here." : "A dot of a rare discipline takes one downtime action here, as any other."}</p>
@@ -31,6 +32,6 @@ export function RareDisciplinesSetting({ troupeId, canEdit }: { troupeId: string
           <ErrorText error={save.error} />
         </div>
       )}
-    </Card>
+    </SettingCard>
   );
 }

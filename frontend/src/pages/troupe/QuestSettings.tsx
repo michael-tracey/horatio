@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { ErrorText, Field, Input, Loading } from "../../components/ui";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /**
- * How many quests a character may ask for each cycle, in the Quests tab's Settings (#785, #909).
- * Quests are switched on and off in the Features list, on Settings (#784), the one place.
+ * How many quests a character may ask for each cycle, in Setup › Between games (#1515), where
+ * Quests are switched on and off in the card's header, the one place.
  */
 export function QuestSettings({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const path = { params: { path: { troupe_id: troupeId } } };
@@ -21,7 +21,7 @@ export function QuestSettings({ troupeId, canEdit }: { troupeId: string; canEdit
 
   return (
     <SettingCard
-      setting={SETTINGS.questRequests}
+      setting={SETTINGS.quests}
       readOnly={!canEdit}
     >
       {canEdit ? (

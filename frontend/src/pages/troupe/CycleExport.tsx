@@ -68,7 +68,7 @@ function DriveExport({ cycle, include }: { cycle: CycleOut; include: boolean }) 
     return (
       <p className="mt-3 text-sm text-mist">
         To save it as a Google Doc, a storyteller connects Google Drive under{" "}
-        <Link to={`/troupes/${cycle.troupe_id}/connectors`} className="underline hover:text-parchment">
+        <Link to={`/troupes/${cycle.troupe_id}/setup/troupe/connectors`} className="underline hover:text-parchment">
           Connectors
         </Link>
         .

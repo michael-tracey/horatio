@@ -7,7 +7,7 @@ import { SettingCard, SettingForm, useSettingForm } from "../../components/Setti
 import { Button, Card, ErrorText, Input } from "../../components/ui";
 import { addBand, adjustmentText, bandLabel, BOOK_MONTHLY, capText, DEFAULTS, fromRows, PRESETS, removeBand, toRows, type BandRow } from "./gameXp";
 import { SectionLabel } from "../../components/Headings";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /** Said wherever absentee games are: Horatio doesn't take payments. */
 export const PAYMENTS_NOTE = "Payments aren't tracked in Horatio: marking a character absentee is the record, paid or not.";

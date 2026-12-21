@@ -5,7 +5,7 @@ import { SettingCard, SettingForm, useSettingForm } from "../../components/Setti
 import { ErrorText, Field, Input } from "../../components/ui";
 import { makeUp } from "./xpRange";
 import { SectionLabel } from "../../components/Headings";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 const KINDS: Record<string, string> = { game: "Game", downtime: "Downtime", set: "Set by hand" };
 

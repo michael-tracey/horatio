@@ -44144,6 +44144,11 @@ export interface components {
         SetupOut: {
             /** Actions */
             actions: number;
+            /**
+             * Changed
+             * @default []
+             */
+            changed: string[];
             /** Checks */
             checks: number;
             /** Checks Total */
@@ -44162,6 +44167,13 @@ export interface components {
             other: number;
             /** Profile */
             profile: boolean;
+            /**
+             * Rows
+             * @default {}
+             */
+            rows: {
+                [key: string]: number;
+            };
             /** Staff */
             staff: number;
             /** Starting */

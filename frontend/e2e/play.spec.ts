@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, settingsPart } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, backstoryOptional, builtVampire, characterTab, closeContextsAfterEach, creatingVampire, makeCustodian, openNewTroupe, openScene, person, run, shots, topBar, undoInHeader, tabSettings, setupSection } from "./support";
 
 /** The Play View at a game: blood, feeding, the Beast and derangements. */
 
@@ -61,7 +61,7 @@ test("a troupe's house wording on a power shows on the Play View, marked as the 
 
   // The lead gives Presence the troupe's own wording, added to the book's.
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/house-rules/book-traits`);
+  await l.goto(`/troupes/${troupeId}/setup/rules/book-traits`);
   await l.getByLabel("Category").selectOption({ label: "Disciplines" });
   await l.getByRole("searchbox", { name: "Search book traits" }).fill("presence");
   await l.getByRole("list", { name: "Book traits found" }).getByRole("button", { name: /^Presence/ }).click();
@@ -135,9 +135,9 @@ test("a troupe switches Play View tabs off: Pools goes from a player's Play View
   const tabs = p.getByRole("tablist", { name: "Play View" });
   await expect(tabs.getByRole("tab", { name: "Pools" })).toBeVisible();
 
-  // The lead switches Pools off in At game's settings, behind its tab's Settings button (#784, #909).
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const setting = (await tabSettings(l, "At game")).locator("section").filter({ has: l.getByRole("heading", { name: "Play View tabs", exact: true }) });
+  // The lead switches Pools off in Setup › Game nights, through At game's Settings › link (#784, #909, #1515).
+  await l.goto(`/troupes/${troupeId}/at-game`);
+  const setting = (await tabSettings(l, "Game nights")).getByRole("region", { name: "Play View tabs", exact: true });
   const pools = setting.getByRole("switch", { name: "Pools", exact: true });
   await expect(pools).toBeChecked();
   await pools.click();
@@ -160,7 +160,8 @@ test("a troupe switches Play View tabs off: Pools goes from a player's Play View
   const asking = setting.getByRole("alertdialog", { name: "Turn the Play View off for players" });
   await expect(asking).toContainText("the troupe doesn't use the Play View for players: their characters have no Play");
   await expect(asking).toContainText("Staff still run NPCs and scenes");
-  await l.screenshot(shots("play-tabs-last-off"));
+  // The card alone: a full-page screenshot can flip Setup's wide layout and remount the card, losing the question.
+  await setting.screenshot({ path: shots("play-tabs-last-off").path });
   await asking.getByRole("button", { name: "Turn the Play View off for players" }).click();
   await expect(setting.getByText("The Play View is off for players.")).toBeVisible();
 
@@ -293,7 +294,7 @@ test("at a game, the Play View tracks blood and uses, offline too, and the story
   }
 
   // A house rule: characters start a game with 8 blood.
-  await settingsPart(p, troupeId, "blood");
+  await setupSection(p, troupeId, "game-nights");
   const startingBlood = p.getByRole("region", { name: "Blood at the start of a game" });
   await startingBlood.getByRole("radio", { name: "This much" }).check();
   await startingBlood.getByLabel("Starting blood").fill("8");
@@ -2094,8 +2095,7 @@ test("a troupe uploads its own rock, paper and scissors, names the set and previ
   const troupeId: string = (await made.json()).id;
 
   const l = lead.page;
-  await l.goto(`/troupes/${troupeId}/at-game#settings`);
-  const card = (await tabSettings(l, "At game")).locator("section").filter({ has: l.getByRole("heading", { name: "Throw pictures", exact: true }) });
+  const card = (await setupSection(l, troupeId, "game-nights")).getByRole("region", { name: "Throw pictures", exact: true });
   await expect(card.getByText("None yet")).toHaveCount(3);
 
   // A small PNG for each: Horatio keeps it whole on a transparent square.

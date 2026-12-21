@@ -130,7 +130,7 @@ export function ProfilePartEditor({ profile, part, onDone }: { profile: TroupePr
               <Input maxLength={200} value={setting.era} onChange={(e) => set({ setting: { ...setting, era: e.target.value } })} />
             </Field>
           </div>
-          <p className="text-xs text-mist">Its themes, moods and the rest of its Setting Style Document are under Settings › The setting.</p>
+          <p className="text-xs text-mist">Its themes, moods and the rest of its Setting Style Document are in Setup › The world.</p>
         </>
       )}
       {part === "newcomers" && (
@@ -250,7 +250,7 @@ export function Games({ profile }: { profile: TroupeProfileOut }) {
       <p className="text-xs text-mist">
         {profile.time_zone
           ? `Times are in ${zoneWords(dates.zone)} (${dates.zoneName()}), the troupe's time zone. Everyone else sees them in their own.`
-          : `Times are in your time zone, ${zoneWords(dates.zone)} (${dates.zoneName()}), as the troupe has none of its own (Settings › Time zone). Everyone sees them in their own.`}
+          : `Times are in your time zone, ${zoneWords(dates.zone)} (${dates.zoneName()}), as the troupe has none of its own (Setup › Troupe). Everyone sees them in their own.`}
       </p>
       <ErrorText error={add.error ?? remove.error} />
     </div>

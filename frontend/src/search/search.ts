@@ -49,10 +49,10 @@ export const manualSource: LocalSource = {
 };
 
 /**
- * The settings of the troupe the person is on, as Setting up's Find a setting finds them (#1047):
- * only for its storytellers (the lead too) and the custodian, and only that troupe's. Its
- * assistant storytellers open Setting up, and find a setting there, but not here (#1133).
- * Each opens the setting: its tab or part, its tab's Settings, or its card.
+ * The settings of the troupe the person is on, as Setup's Find a setting finds them (#1047,
+ * #1515): only for its storytellers (the lead too) and the custodian, and only that troupe's.
+ * Its assistant storytellers open Setup, and find a setting there, but not here (#1133).
+ * Each opens the setting: its card in its section of Setup, or its page.
  */
 export const settingsSource: LocalSource = {
   kind: "settings",
@@ -61,7 +61,7 @@ export const settingsSource: LocalSource = {
     if (!troupe) return [];
     const can = abilities(troupe.my_role, custodian);
     if (!can.storyteller) return [];
-    const { findSettings, settingsIndex } = await import("../pages/troupe/settingsIndex");
+    const { findSettings, settingsIndex } = await import("../pages/troupe/setupRegistry");
     return findSettings(settingsIndex(troupe, can), query)
       .slice(0, LIMIT + 1)
       .map((s) => ({

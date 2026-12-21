@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type FormEvent, type ReactNode } from "react";
 import type { QueryKey } from "@tanstack/react-query";
 import { useAction, useLeaveWarning } from "../hooks";
 import { useToast } from "./Toast";
@@ -10,6 +10,21 @@ function cx(...classes: (string | false | null | undefined)[]): string {
 
 /** What a read-only card says by default: who can change it. */
 export const STORYTELLERS_CHANGE = "The troupe's storytellers change this.";
+
+/**
+ * What Setup says of a setting's card (#1515), by its anchor: whether it differs from a new
+ * troupe or the book, and what that was ("Book: 2 a cycle"); for a feature, its switch, set in
+ * the header, and whether it is off, which folds the card's settings away.
+ */
+export type SetupMark = { changed?: boolean; was?: string; control?: ReactNode; off?: boolean };
+
+/** Setup's marks for the cards inside it; none elsewhere. */
+export const SetupMarks = createContext<(anchor: string) => SetupMark | undefined>(() => undefined);
+
+/** A small gold "Changed": a setting that differs from a new troupe or the book (#1515). */
+export function ChangedMark() {
+  return <Badge tone="gold">Changed</Badge>;
+}
 
 /**
  * A settings card (#900): every settings card has the same parts in the same places. Its
@@ -64,7 +79,9 @@ export function SettingCard({
   children?: ReactNode;
 }) {
   const id = useId();
-  const badge = typeof state === "string" ? <Badge tone={state === "On" ? "gold" : "mist"}>{state}</Badge> : state;
+  const mark = useContext(SetupMarks)(setting?.anchor ?? "");
+  // A feature's switch says whether it is on, in place of the state.
+  const badge = mark?.control ?? (typeof state === "string" ? <Badge tone={state === "On" ? "gold" : "mist"}>{state}</Badge> : state);
   return (
     <section id={setting?.anchor} aria-labelledby={id} className={cx("scroll-mt-4 rounded-lg border border-ash bg-dusk p-4 sm:p-5", className)}>
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -73,6 +90,7 @@ export function SettingCard({
             {title}
           </h2>
           {info}
+          {mark?.changed && <ChangedMark />}
         </div>
         {(actions || badge) && (
           <div className="flex flex-wrap items-center gap-2">
@@ -82,7 +100,8 @@ export function SettingCard({
         )}
       </header>
       {about && <p className="mb-3 text-sm text-mist">{about}</p>}
-      {children}
+      {mark?.changed && mark.was && <p className="-mt-2 mb-3 text-xs text-mist">{mark.was}</p>}
+      {mark?.off ? <p className="text-sm text-mist">Off.{readOnly ? "" : " Switch it on to set it up."}</p> : children}
       {readOnly && <p className="mt-3 text-xs text-mist">{readOnly === true ? STORYTELLERS_CHANGE : readOnly}</p>}
     </section>
   );

@@ -12,7 +12,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { LETTER_INFO, type LetterOption } from "../letters/letterInfo";
 import { allowanceWords, deliveryWords, LETTER_AWARDS, LETTER_BURNING, LETTER_MODES, LETTER_PACKAGES, LETTER_TOUCHES } from "../letters/letters";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 export function useBetweenCharacters(troupeId: string) {
   return useQuery({
@@ -22,7 +22,7 @@ export function useBetweenCharacters(troupeId: string) {
 }
 
 /**
- * Settings › Between characters (#1473): every way the troupe's characters reach each other,
+ * Setup › Community (#1473, #1515): every way the troupe's characters reach each other,
  * each turned on apart. Private conversations on Discord (#1465), moved here from Connectors ›
  * Discord, which need a connected server and say so; letters in Horatio; and the one list of
  * players stopped from both, with a reason only staff see. Its storytellers change them; its
@@ -142,7 +142,7 @@ function ConversationsCard({ troupeId, data, canEdit }: { troupeId: string; data
   const needs = c.needs && c.place === "discord" && (
     <Notice>
       {c.needs} Conversations need a connected Discord server:{" "}
-      <Link to={`/troupes/${troupeId}/connectors`} className="underline hover:text-parchment">
+      <Link to={`/troupes/${troupeId}/setup/troupe/connectors`} className="underline hover:text-parchment">
         Connectors › Discord
       </Link>
       .

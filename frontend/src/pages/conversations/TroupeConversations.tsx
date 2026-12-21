@@ -23,7 +23,7 @@ function useStaffConversations(troupeId: string) {
  * the requests waiting for a storyteller's approval, oldest first, each approved or
  * refused with a reason its asker reads; every conversation not closed, the quietest
  * first; and how full each server is, and those closed with their histories (#1466). Who can
- * ask, the limits and the players stopped from asking are set under Settings › Between
+ * ask, the limits and the players stopped from asking are set under Setup ›
  * characters (#1473).
  */
 export function TroupeConversations({ troupeId }: { troupeId: string }) {
@@ -38,8 +38,8 @@ export function TroupeConversations({ troupeId }: { troupeId: string }) {
         <p className="text-sm text-mist">
           {data.settings.place === "horatio" ? "Private conversations in Horatio between characters" : "Private channels on the troupe's Discord between characters"}, which players ask for
           from the Play View and the character page. Staff can ask on behalf of any character, whatever the setting. Players can ask: <span className="text-parchment">{MODE_SHORT[data.settings.mode]}</span>.{" "}
-          <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
-            Change it, and stop a player asking, under Settings › Between characters
+          <Link to={`/troupes/${troupeId}/setup/community#setting-conversations`} className="underline hover:text-parchment">
+            Change it, and stop a player asking, under Setup › Community
           </Link>
           .
         </p>

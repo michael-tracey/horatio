@@ -11,7 +11,7 @@ import { Button, Card, ErrorText, Field, Input, Loading, Textarea } from "../../
 import { useAction } from "../../hooks";
 import { typeText } from "./locations";
 import { FORM_NAMES, type NpcForm } from "./npcKinds";
-import { rosterLink } from "./roster";
+import { npcsLink } from "./roster";
 import { moved } from "./settingStyle";
 import { LEFT } from "./sireLines";
 import { chronology, type Entry } from "./storyBible";
@@ -109,8 +109,8 @@ export function StoryBibleParts({ bible, troupeId, print = false }: { bible: Sto
         tone={tone}
         more={
           !print && {
-            to: rosterLink(troupeId, "npcs"),
-            label: "Keep them on the Roster",
+            to: npcsLink(troupeId),
+            label: "Keep them under NPCs",
           }
         }
       >

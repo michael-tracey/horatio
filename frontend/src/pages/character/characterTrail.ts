@@ -5,7 +5,7 @@ import type { Crumb } from "../../components/Breadcrumb";
 import { useCustodianOn } from "../../custodianAccess";
 import { useMe } from "../../hooks";
 import { abilities } from "../troupe/roles";
-import { rosterLevelCrumbs } from "../troupe/roster";
+import { npcCrumbs, rosterCrumbs } from "../troupe/roster";
 
 type TrailCharacter = Pick<CharacterOut, "id" | "name" | "kind" | "player_id" | "home_troupe_id" | "owner_troupe_id" | "assigned_to_you">;
 
@@ -24,10 +24,10 @@ export type TrailViewer = {
   /** A PC's own player. */
   mine: boolean;
   /** The running staff of the troupe it lives in (or the custodian, access on): they open
-   * its Roster and each of the Roster's levels. */
+   * its Roster and its NPCs. */
   running: boolean;
-  /** An NPC assigned to them to view and play (#1341): they open its troupe's Roster on its
-   * NPCs, which shows them their own. */
+  /** An NPC assigned to them to view and play (#1341): they open its troupe's NPCs, which
+   * shows them their own. */
   assigned: boolean;
 };
 
@@ -44,10 +44,10 @@ export function trailViewer(c: Pick<CharacterOut, "kind" | "player_id" | "assign
 /**
  * The trail above a character's page (#1345): where it lives, not the way the person came,
  * whether from the Roster, Who's Who, a scene or a search. A map, not a history.
- * - An NPC: its troupe › Roster › NPCs.
- * - A PC, to its home troupe's running staff: the troupe › Roster › Characters.
+ * - An NPC: its troupe › NPCs (#1516).
+ * - A PC, to its home troupe's running staff: the troupe › Roster.
  * - Its own player: none. Players don't see the Roster, so they keep the way back they have.
- * - An NPC assigned to them (#1341): its troupe › Roster › NPCs, which shows them theirs.
+ * - An NPC assigned to them (#1341): its troupe › NPCs, which shows them theirs.
  * - Anyone else (a visiting troupe's staff, who see the character and not its home troupe's
  *   court, #1289): none, as the Roster above it isn't theirs to open.
  * Null where there is none, and the page keeps its own way back.
@@ -55,8 +55,8 @@ export function trailViewer(c: Pick<CharacterOut, "kind" | "player_id" | "assign
 export function characterCrumbs(c: TrailCharacter, viewer: TrailViewer, troupeName: string | undefined): Crumb[] | null {
   const home = homeOf(c);
   if (!home || viewer.mine) return null;
-  if (viewer.running) return rosterLevelCrumbs(home, troupeName, c.kind === "npc" ? "npcs" : "pcs");
-  if (viewer.assigned && c.kind === "npc") return rosterLevelCrumbs(home, troupeName, "npcs");
+  if (c.kind === "npc" && (viewer.running || viewer.assigned)) return npcCrumbs(home, troupeName);
+  if (viewer.running) return rosterCrumbs(home, troupeName);
   return null;
 }
 

@@ -5,7 +5,7 @@ import { RadioList } from "../../components/RadioList";
 import { SettingCard, SettingForm, useSettingForm } from "../../components/SettingCard";
 import { Field, Input } from "../../components/ui";
 import { CATCH_UP_DEFAULTS, catchUpText } from "./catchUp";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /**
  * Catch-up XP (#1235), off unless switched on: a character more than the gap below the XP

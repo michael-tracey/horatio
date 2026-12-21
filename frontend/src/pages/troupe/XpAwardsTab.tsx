@@ -120,8 +120,8 @@ export function XpAwardsTab({ troupeId }: { troupeId: string }) {
           {ceiling === null ? (
             <>
               This troupe has set no XP ceiling, so nothing is capped. Storytellers can set the floor and ceiling under{" "}
-              <Link to={`/troupes/${troupeId}/settings/xp`} className="text-gold hover:underline">
-                Settings › XP
+              <Link to={`/troupes/${troupeId}/setup/advancement`} className="text-gold hover:underline">
+                Setup › Advancement
               </Link>
               .
             </>

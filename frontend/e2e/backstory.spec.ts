@@ -46,9 +46,9 @@ test("a troupe asks its questions only: the lead loads the template and rewords 
 
   // The lead chooses the questions only, and loads the template.
   const l = lead.page;
-  // Backstories are set in Approvals' Settings, where they're approved (#785, #909).
-  await l.goto(`/troupes/${troupe.id}/approvals#settings-backstories`);
-  await tabSettings(l, "Approvals");
+  // Backstories are set in Setup › Joining & creation, through Approvals' Settings ›, where they're approved (#785, #909, #1515).
+  await l.goto(`/troupes/${troupe.id}/approvals`);
+  await tabSettings(l, "Joining & creation");
   await l.getByRole("radio", { name: /The questions only/ }).click();
   await expect(l.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(l.getByRole("radio", { name: /The questions only/ })).toBeChecked();

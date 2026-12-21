@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { ATTRIBUTES_AND_FOCUSES, PASSWORD, backstoryOptional, builtVampire, closeContextsAfterEach, makeCustodian, settingsPart } from "./support";
+import { ATTRIBUTES_AND_FOCUSES, PASSWORD, backstoryOptional, builtVampire, closeContextsAfterEach, makeCustodian, setupPage, setupSection } from "./support";
 
 /**
  * The screenshots for the manual's Running a troupe part (docs/manual/running-a-troupe.md,
@@ -194,8 +194,8 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await expect(l.getByRole("link", { name: "Oren Pike" })).toBeVisible();
   await shot(l, "staff", undefined, 900);
 
-  // Settings › Getting ready.
-  await l.goto(`${base}/settings/getting-ready`);
+  // Setup › At a glance, with Getting your troupe ready.
+  await setupSection(l, troupeId);
   await expect(l.getByRole("list", { name: "Getting your troupe ready" })).toBeVisible();
   await shot(l, "getting-ready", undefined, 1750);
 
@@ -207,15 +207,15 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await l.getByRole("button", { name: /^Print…/ }).click();
   await shot(l, "characters", undefined, 900);
 
-  // The same list showing NPCs, with the New NPC form open.
-  await l.goto(`${base}/roster/npcs`);
+  // The NPCs, with the New NPC form open.
+  await l.goto(`${base}/npcs`);
   await expect(l.getByRole("row", { name: "Aurelia Vance" })).toBeVisible();
   await l.getByRole("button", { name: "New NPC" }).click();
   await expect(l.getByRole("heading", { name: "New NPC" })).toBeVisible();
   await shot(l, "npcs", undefined, 1100);
 
-  // House rules › Checks, on the troupe's house rules.
-  await l.goto(`${base}/house-rules/checks`);
+  // Setup › Rules played differently › Checks.
+  await setupPage(l, troupeId, "rules/checks", "Checks");
   await expect(l.getByRole("radio", { name: /^House rules \(2\)/ })).toBeVisible();
   await shot(l, "rules-checks", undefined, 1200);
 
@@ -231,8 +231,8 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await expect(form.getByRole("region", { name: "Preview" })).toContainText("Iron Will: refused unless the clan is Ventrue");
   await shot(l, "own-check", form, 1200);
 
-  // House rules › Book traits: a merit banned, with the troupe's wording.
-  await l.goto(`${base}/house-rules/book-traits`);
+  // Setup › Rules played differently › Book trait changes: a merit banned, with the troupe's wording.
+  await setupPage(l, troupeId, "rules/book-traits", "Book trait changes");
   await l.getByRole("searchbox", { name: "Search book traits" }).fill("lucky");
   await l.getByRole("list", { name: "Book traits found" }).getByRole("button", { name: /^Lucky/ }).click();
   await l.getByLabel("Banned in this troupe").check();
@@ -293,17 +293,17 @@ test("screenshots for Running a troupe", async ({ browser }) => {
   await l.getByRole("button", { name: "Less XP for Wren Halloway" }).click();
   await shot(l, "award-xp", undefined, 900);
 
-  // Settings › Features (#783), as a new troupe has them.
-  await l.goto(`${base}/settings`);
-  await shot(l, "troupe-features", card(l, "Features"), 1600);
+  // What the troupe uses (#783), on Setup › At a glance, as a new troupe has them.
+  await setupSection(l, troupeId);
+  await shot(l, "troupe-features", card(l, "What the troupe uses"), 1600);
 
-  // Settings › XP › Game XP chart, being changed to a taper.
-  await settingsPart(l, troupeId, "xp");
+  // Setup › Advancement › Game XP chart, being changed to a taper.
+  await setupSection(l, troupeId, "advancement");
   const chart = card(l, "Game XP chart");
   await chart.getByRole("group", { name: "Start from a preset" }).getByRole("button").nth(1).click();
   await shot(l, "game-xp-chart", chart, 1300);
 
-  // Setting up › Connectors with Discord connected. This server has no Discord, so the
+  // Setup › Troupe › Connectors with Discord connected. This server has no Discord, so the
   // page is shown a connected one: Celestine has her channel, and Ezra's and Wren's
   // names suggest theirs.
   const discordSettings = { guild_id: "111", guild_name: "Court of Ashes", channels: { [celestine]: "201" }, test_channel: "205" };
@@ -359,7 +359,7 @@ test("screenshots for Running a troupe", async ({ browser }) => {
       ],
     }),
   );
-  await l.goto(`${base}/connectors`);
+  await setupPage(l, troupeId, "troupe/connectors", "Connectors");
   await expect(l.getByText("Suggested: #ezra-vale")).toBeVisible();
   await expect(l.getByLabel("The Ashen Courier's channel")).toHaveValue("208");
   await shot(l, "connectors-discord", card(l, "Discord"), 1900);

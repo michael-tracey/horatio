@@ -19,7 +19,7 @@ import { allowanceWords, burnedLines, deliveryWords, goesOutWords, LETTER_MODES,
  * Deliver now for them all; hidden ones (#1494) among them, with their trigger and how they're
  * hidden, each delivered by hand, its trigger changed, or ended; those delivered;
  * and those refused, stopped or returned. And extra letters for a character this period.
- * The settings are under Settings › Between characters.
+ * The settings are under Setup › Community.
  */
 export function TroupeLetters({ troupeId }: { troupeId: string }) {
   const [characterId, setCharacterId] = useState("");
@@ -39,8 +39,8 @@ export function TroupeLetters({ troupeId }: { troupeId: string }) {
         <p className="text-sm text-mist">
           Letters characters write each other in Horatio, from the character page and the Play View. Staff read every letter sent, and write on behalf of any character, whatever the setting.
           Characters write: <span className="text-parchment">{LETTER_MODES.find((m) => m.value === s.mode)?.label}</span>; {allowanceWords(s).toLowerCase()}; delivered {deliveryWords(s)}.{" "}
-          <Link to={`/troupes/${troupeId}/settings/between-characters`} className="underline hover:text-parchment">
-            Change it under Settings › Between characters
+          <Link to={`/troupes/${troupeId}/setup/community#setting-conversations`} className="underline hover:text-parchment">
+            Change it under Setup › Community
           </Link>
           .
         </p>

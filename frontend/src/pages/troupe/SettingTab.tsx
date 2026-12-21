@@ -1,7 +1,6 @@
 import { Link, Navigate, Route, Routes } from "react-router";
 import { SubPageTrail } from "../../components/Breadcrumb";
 import { Card, PageTabs } from "../../components/ui";
-import { troupeSettings } from "./features";
 import { MotifsTouched } from "./MotifTags";
 import { SettingDocumentFor } from "./SettingDocument";
 import { StoryBibleTab } from "./StoryBible";
@@ -51,7 +50,7 @@ export function SettingTab({ troupeId, staff }: { troupeId: string; staff: boole
         {staff && (
           <>
             Write the title, teaser, scope, themes, moods and notes under{" "}
-            <Link to={`${base}/${troupeSettings("setting")}`} className="underline hover:text-parchment">
+            <Link to={`${base}/setup/world/setting`} className="underline hover:text-parchment">
               Settings
             </Link>
             ; the rest follows the troupe's settings. Keep what players mustn't read in the{" "}

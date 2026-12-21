@@ -3,8 +3,8 @@ import { repeatedLabels } from "../character/characterTabs";
 import { openTab } from "../../title";
 import { tabAddress } from "./recentTabs";
 import { abilities } from "./roles";
-import { rosterHome, rosterLink, SHOWS } from "./roster";
-import { troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
+import { everyoneLink, npcsLink, rosterHome } from "./roster";
+import { shortcuts, troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
 import { WHOS_WHO_VIEWS, whosWhoHome, whosWhoLink } from "./whosWho";
 
 // Every optional part switched on, so each role's whole set shows.
@@ -46,27 +46,29 @@ function layout(can: ReturnType<typeof abilities>, t: TroupeTabsTroupe = troupe,
 
 const storytellerLayout = {
   Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "Staff"],
-  Characters: ["Approvals", "Roster", "Players", "Lines and veils", "Equipment", "Shared backgrounds"],
+  Characters: ["Approvals", "Roster", "Players", "Lines and veils", "Shared backgrounds", "Equipment"],
+  NPCs: ["All NPCs"],
   "Game night": ["At game", "Scenes ↗", "Requests", "Conversations", "Letters", "Award XP"],
   Court: ["Titles", "Court over time", "Boons", "Bonds", "Web of obligation"],
   "Between games": ["Downtimes", "My work", "Fill tables", "Influence log", "Locations", "Quests"],
-  "Setting up": ["Settings", "House rules", "Specialisations", "Connectors", "Export and import"],
+  // Every option in one place (#1515), a link of its own, as the sidebar has it (#1517).
+  Setup: ["Setup"],
 };
 
 describe("troupeTabGroups (#779, #1048)", () => {
-  it("groups a lead storyteller's tabs by what staff are doing: 36 tabs in six groups", () => {
-    expect(Object.values(storytellerLayout).flat()).toHaveLength(36);
+  it("groups a lead storyteller's tabs by what staff are doing: 33 tabs in seven groups, the NPCs apart from the characters (#1516, #1515)", () => {
+    expect(Object.values(storytellerLayout).flat()).toHaveLength(33);
     expect(layout(abilities("lead_storyteller", false))).toEqual(storytellerLayout);
   });
 
-  it("never shows two tabs with one label, nor a tab named as its group (#905)", () => {
+  it("never shows two tabs with one label, nor a tab named as its group (#905), but Setup, a group of its one tab (#1515)", () => {
     for (const t of everyTroupe()) {
       for (const role of roles) {
         for (const [on, custodian] of [[false, false], [false, true], [true, true]] as const) {
           const groups = troupeTabGroups(t, abilities(role, on), {}, custodian);
           const why = JSON.stringify({ role, on, custodian, ...t });
           expect(repeatedLabels(groups), why).toEqual([]);
-          expect(groups.flatMap((g) => g.tabs.filter((tab) => tab.label === g.label).map((tab) => `${g.label} › ${tab.label}`)), why).toEqual([]);
+          expect(groups.filter((g) => g.tabs.length > 1).flatMap((g) => g.tabs.filter((tab) => tab.label === g.label).map((tab) => `${g.label} › ${tab.label}`)), why).toEqual([]);
         }
       }
     }
@@ -88,14 +90,23 @@ describe("troupeTabGroups (#779, #1048)", () => {
     });
   });
 
-  it("gives a narrator or player with NPCs assigned to them the Roster, open on its NPCs (#1341)", () => {
+  it("gives a narrator with NPCs assigned to them My NPCs, under NPCs (#1341, #1516)", () => {
     const holding = { ...troupe, my_npcs: 2 };
-    expect(layout(abilities("narrator", false), holding).Characters).toEqual(["Roster", "Lines and veils"]);
-    expect(layout(abilities(null, false), holding).Characters).toEqual(["Roster"]);
-    const roster = troupeTabGroups(holding, abilities(null, false)).find((g) => g.label === "Characters");
-    expect(roster?.to).toBe(rosterLink("t1", "npcs"));
-    expect(roster?.tabs[0]?.to).toBe(rosterLink("t1", "npcs"));
+    const narrator = layout(abilities("narrator", false), holding);
+    expect(narrator.Characters).toEqual(["Lines and veils"]);
+    expect(narrator.NPCs).toEqual(["My NPCs"]);
+    const npcs = troupeTabGroups(holding, abilities("narrator", false)).find((g) => g.label === "NPCs");
+    expect(npcs?.tabs[0]?.to).toBe(npcsLink("t1"));
     // Not in an archived troupe, which is closed to them.
+    expect(layout(abilities("narrator", false), { ...holding, archived: true }).NPCs).toBeUndefined();
+  });
+
+  it("keeps a player's Roster tab for the NPCs assigned to them, under Characters, as it was (#1341)", () => {
+    const holding = { ...troupe, my_npcs: 2 };
+    expect(layout(abilities(null, false), holding).Characters).toEqual(["Roster"]);
+    expect(layout(abilities(null, false), holding).NPCs).toBeUndefined();
+    const roster = troupeTabGroups(holding, abilities(null, false)).find((g) => g.label === "Characters");
+    expect(roster?.tabs[0]?.to).toBe(npcsLink("t1"));
     expect(layout(abilities(null, false), { ...holding, archived: true }).Characters).toBeUndefined();
   });
 
@@ -106,14 +117,14 @@ describe("troupeTabGroups (#779, #1048)", () => {
     });
   });
 
-  it("gives the custodian with custodian access off a troupe's Settings and House rules, as its staff read them (#1320)", () => {
+  it("gives the custodian with custodian access off a troupe's Setup, as its staff read it (#1320, #1515)", () => {
     expect(layout(abilities(null, false), troupe, true)).toEqual({
       Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle"],
       Court: ["Court over time"],
-      "Setting up": ["Settings", "House rules"],
+      Setup: ["Setup"],
     });
     // An archived troupe's are its contents: only with custodian access on.
-    expect(layout(abilities(null, false), { ...troupe, archived: true }, true)["Setting up"]).toBeUndefined();
+    expect(layout(abilities(null, false), { ...troupe, archived: true }, true).Setup).toBeUndefined();
   });
 
   it("leaves a player's Court group out when the troupe doesn't share its court over time, so they see one group", () => {
@@ -136,8 +147,9 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/troupes/t1/roster",
       "/troupes/t1/players",
       "/troupes/t1/lines-and-veils",
-      "/troupes/t1/equipment",
       "/troupes/t1/shared-backgrounds",
+      "/troupes/t1/equipment",
+      "/troupes/t1/npcs",
       "/troupes/t1/at-game",
       "/play/troupes/t1/scenes",
       "/troupes/t1/requests",
@@ -155,11 +167,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
       "/troupes/t1/influence-log",
       "/troupes/t1/locations",
       "/troupes/t1/quests",
-      "/troupes/t1/settings",
-      "/troupes/t1/house-rules",
-      "/troupes/t1/specialisations",
-      "/troupes/t1/connectors",
-      "/troupes/t1/export-and-import",
+      "/troupes/t1/setup",
     ]);
   });
 
@@ -181,11 +189,11 @@ describe("troupeTabGroups (#779, #1048)", () => {
     }
   });
 
-  it("puts House rules under Setting up for running staff, where they change it, and under Troupe for the rest (#782)", () => {
+  it("gives House rules a tab under Troupe for those who read it, and none for running staff, who change it in Setup (#782, #1515)", () => {
     const houseRulesIn = (role: Parameters<typeof abilities>[0]) =>
       troupeTabGroups(troupe, abilities(role, false)).find((g) => g.tabs.some((tab) => tab.to === "/troupes/t1/house-rules"))?.label;
-    expect(houseRulesIn("lead_storyteller")).toBe("Setting up");
-    expect(houseRulesIn("assistant_storyteller")).toBe("Setting up");
+    expect(houseRulesIn("lead_storyteller")).toBeUndefined();
+    expect(houseRulesIn("assistant_storyteller")).toBeUndefined();
     expect(houseRulesIn("narrator")).toBe("Troupe");
     expect(houseRulesIn(null)).toBe("Troupe");
   });
@@ -206,12 +214,17 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(scenes).toMatchObject({ label: "Scenes ↗", ariaLabel: "Scenes (opens the scenes page)" });
   });
 
-  it("keeps the Roster tab open on each of its levels, and remembers it as the Roster among the tabs opened last (#1342)", () => {
+  it("keeps the Roster open with its NPCs too, and All NPCs open on a Stock NPC's builder (#1516)", () => {
     const tabs = troupeTabGroups(troupe, abilities("storyteller", false)).flatMap((g) => g.tabs);
-    for (const at of [rosterHome("t1"), ...SHOWS.map((show) => rosterLink("t1", show))]) {
+    for (const at of [rosterHome("t1"), everyoneLink("t1").replace(/\?.*$/, ""), `${rosterHome("t1")}/import`]) {
       const open = openTab(tabs, at);
       expect(open?.label, at).toBe("Roster");
       expect(tabAddress(open!, "/troupes/t1")).toBe("/roster");
+    }
+    for (const at of [npcsLink("t1"), `${npcsLink("t1")}/n1`]) {
+      const open = openTab(tabs, at);
+      expect(open?.label, at).toBe("All NPCs");
+      expect(tabAddress(open!, "/troupes/t1")).toBe("/npcs");
     }
   });
 
@@ -222,5 +235,37 @@ describe("troupeTabGroups (#779, #1048)", () => {
       expect(open?.label, at).toBe("Who's Who");
       expect(tabAddress(open!, "/troupes/t1")).toBe("/whos-who");
     }
+  });
+
+  it("gives every tab an icon and a line on what it is, for the sidebar's tooltips and the search (#1517)", () => {
+    for (const role of roles) {
+      for (const tab of troupeTabGroups(troupe, abilities(role, false), {}, true).flatMap((g) => g.tabs)) {
+        expect(tab.icon, tab.label).toBeTruthy();
+        expect(tab.about.length, tab.label).toBeGreaterThan(10);
+      }
+    }
+  });
+});
+
+describe("shortcuts: the phone's bottom bar for staff (#1517)", () => {
+  const bar = (role: Parameters<typeof abilities>[0], t: TroupeTabsTroupe = troupe, custodian = false) => {
+    const can = abilities(role, false);
+    return shortcuts(troupeTabGroups(t, can, { approvals: 3 }, custodian), t.id, can).map((s) => `${s.short} ${s.tab.to}`);
+  };
+
+  it("gives storytellers and assistants Home, Approvals, Game and Downtimes, Approvals with its count", () => {
+    const want = ["Home /troupes/t1", "Approvals /troupes/t1/approvals", "Game /troupes/t1/at-game", "Downtimes /troupes/t1/downtimes"];
+    for (const role of ["lead_storyteller", "storyteller", "assistant_storyteller"] as const) expect(bar(role)).toEqual(want);
+    const can = abilities("storyteller", false);
+    expect(shortcuts(troupeTabGroups(troupe, can, { approvals: 3 }), "t1", can)[1]?.tab.count).toBe(3);
+  });
+
+  it("gives a narrator Home, My work, the game's Requests and their NPCs, leaving out what they don't have", () => {
+    expect(bar("narrator", { ...troupe, my_npcs: 1 })).toEqual(["Home /troupes/t1", "My work /troupes/t1/my-work", "Game /troupes/t1/requests", "NPCs /troupes/t1/npcs"]);
+    expect(bar("narrator", { ...troupe, at_game_requests: false })).toEqual(["Home /troupes/t1", "My work /troupes/t1/my-work"]);
+  });
+
+  it("gives the custodian reading a troupe they don't run Home alone", () => {
+    expect(bar(null, troupe, true)).toEqual(["Home /troupes/t1"]);
   });
 });

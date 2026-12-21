@@ -5,9 +5,11 @@ import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import type { TroupeOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
-import { Button, Card, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { Button, ErrorText, Field, Loading, Textarea } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
 import { useAction } from "../../hooks";
 import { useCustodianOn } from "../../custodianAccess";
+import { SETTINGS } from "./setupRegistry";
 
 type ClosingCharacter = components["schemas"]["ClosingCharacter"];
 
@@ -20,7 +22,7 @@ type ClosingCharacter = components["schemas"]["ClosingCharacter"];
 export function ArchiveTroupe({ troupe }: { troupe: TroupeOut }) {
   const [open, setOpen] = useState(false);
   return (
-    <Card title="Archive the troupe">
+    <SettingCard setting={SETTINGS.archive} about={null}>
       <p className="mb-3 text-sm text-mist">
         Archiving closes the troupe to everyone, its staff and players included. Its characters are let go, so their players can ask another troupe to
         accept them. Its history is kept.
@@ -31,7 +33,7 @@ export function ArchiveTroupe({ troupe }: { troupe: TroupeOut }) {
       <Dialog title={`Archive ${troupe.name}`} open={open} onClose={() => setOpen(false)} wide>
         <Confirm troupe={troupe} onCancel={() => setOpen(false)} />
       </Dialog>
-    </Card>
+    </SettingCard>
   );
 }
 

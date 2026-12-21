@@ -14,7 +14,7 @@ import { TitlesCard } from "../character/StatusTitlesTab";
 import { ConditionsCard } from "../../components/Conditions";
 import { type NpcKind, amountText, groupedKinds, kindPages, resourceText } from "./npcKinds";
 import { NpcAssignmentsCard } from "./NpcAssignments";
-import { rosterLevelCrumbs } from "./roster";
+import { npcCrumbs } from "./roster";
 import { useStaffing } from "./StaffActions";
 import { allowedPowers, attacksText, ELDER, expandPower, GROUP_MAX, INFERNAL_INVESTMENT, SIZES } from "./stockNpcs";
 import { useCatalogue } from "../../catalogue";
@@ -27,7 +27,7 @@ type Specialization = components["schemas"]["Specialization"];
  * notes and picture, with the book's stat block as the server works it out. Every
  * change is saved as it is made, so the stat block is always the saved NPC's. It
  * can stand for a group of identical ones (#1056), played on one card. It sits under the
- * Roster's NPCs, and its trail leads back there (#1342).
+ * NPCs, and its trail leads back there (#1342, #1516).
  */
 export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; troupeName: string }) {
   const { characterId = "" } = useParams();
@@ -42,7 +42,7 @@ export function StockNpcBuilder({ troupeId, troupeName }: { troupeId: string; tr
     staleTime: Infinity,
   });
   const catalogue = useCatalogue("vampire", troupeId);
-  const back = <Breadcrumb crumbs={rosterLevelCrumbs(troupeId, troupeName, "npcs")} />;
+  const back = <Breadcrumb crumbs={npcCrumbs(troupeId, troupeName)} />;
   if (character.isPending || stock.isPending || kinds.isPending || catalogue.isPending) return <Loading />;
   const error = character.error ?? stock.error ?? kinds.error ?? catalogue.error;
   if (error || !character.data || !stock.data || !kinds.data || !catalogue.data) {

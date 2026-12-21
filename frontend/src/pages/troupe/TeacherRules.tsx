@@ -14,7 +14,7 @@ import { namesIn } from "./ownChecks";
 import { EMPTY, EXAMPLES, draftOf, teachable, toBody, topOf, type Draft, type WhichHow } from "./teacherRules";
 import { useCatalogue } from "../../catalogue";
 import { CardHeading } from "../../components/Headings";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 function numbers(from: number, to: number): number[] {
   return Array.from({ length: to - from + 1 }, (_, i) => from + i);

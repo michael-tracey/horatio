@@ -52,7 +52,7 @@ export function AgenciesTab({ troupeId, archived }: { troupeId: string; archived
         </p>
         <p className="mb-3 text-sm text-mist">
           Their Discord channels, and the troupe's news and announcements channels, are chosen under{" "}
-          <Link to={`/troupes/${troupeId}/connectors`} className="underline hover:text-parchment">
+          <Link to={`/troupes/${troupeId}/setup/troupe/connectors`} className="underline hover:text-parchment">
             Connectors › Discord
           </Link>
           .
@@ -106,7 +106,7 @@ function AgencyChannel({ troupeId, agency, channels }: { troupeId: string; agenc
   return (
     <>
       {channelName(channels, agency.discord_channel)}{" "}
-      <Link to={`/troupes/${troupeId}/connectors`} className="underline hover:text-parchment">
+      <Link to={`/troupes/${troupeId}/setup/troupe/connectors`} className="underline hover:text-parchment">
         Edit in Connectors
       </Link>
     </>

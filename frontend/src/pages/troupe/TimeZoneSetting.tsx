@@ -4,7 +4,7 @@ import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
 import { ErrorText } from "../../components/ui";
 import { ZonePicker, zoneWords } from "../../components/ZonePicker";
 import { zoneName } from "../../dates";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 /** What the troupe uses with no zone of its own, in a line. */
 export function zoneDefaultText(troupe: Pick<TroupeOut, "time_zone_default">): string {
@@ -12,7 +12,7 @@ export function zoneDefaultText(troupe: Pick<TroupeOut, "time_zone_default">): s
 }
 
 /**
- * The troupe's time zone (#1211), Settings › Time zone: where its games are entered on the
+ * The troupe's time zone (#1211), Setup › Troupe: where its games are entered on the
  * schedule and the day each falls on, for the directory's Day, and where its NPCs' items
  * expire; once chosen, the rules' days and months, and records' days, too (#1215, #1226).
  * Its storytellers choose one from the IANA list, as each person does in Settings; left

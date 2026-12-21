@@ -39,7 +39,7 @@ const KINDS: Record<Kind, string> = {
  * Approvals in two parts (#1048): what waits to be decided, and in a troupe still open,
  * the characters being built to its rules whose players haven't asked to join yet (#774),
  * counted on their part. One queue, before and after the player asks. Being built has the
- * trail back to Approvals above it (#1344); `settings` is the tab's Settings button, under it.
+ * trail back to Approvals above it (#1344); `settings` is the tab's "Settings ›" link into Setup (#1515), under it.
  */
 export function ApprovalsPages({
   troupeId,

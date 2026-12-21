@@ -1,37 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { CheckOut, TroupeOut } from "../../api/types";
+import type { CheckOut } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { Explainer } from "../../components/Explainer";
 import { useToast } from "../../components/Toast";
 import { withClanNames } from "../../clanNames";
 import { useClanName } from "../../components/ClanNames";
-import { PartPicker } from "../../components/PartPicker";
 import { Segmented } from "../../components/Segmented";
 import { Badge, Button, ErrorText, Input, Loading, Select } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
-import { AllowancesSection } from "./AllowancesSection";
-import { BookTraitsSection } from "./BookTraitsSection";
 import { pageText } from "./bookPage";
-import { CostsSection } from "./CostsSection";
-import { partHome, PART_HOMES, type SettingsPart } from "./features";
-import { HouseRulesTab } from "./HouseRulesTab";
-import { HouseTraitsSection } from "./HouseTraitsSection";
-import { RULE_SECTIONS } from "./settingsIndex";
-import { KeywordsSection } from "./KeywordsSection";
-import { LanguagesSection } from "./LanguagesSection";
 import { OwnChecks } from "./OwnChecks";
-import { PlayedDifferently } from "./PlayedDifferently";
 import { writtenStrength } from "./checkStrength";
-import { StartingSection } from "./StartingSection";
-import { WrittenRulesSection } from "./WrittenRulesSection";
 
 type Strength = "refuse" | "complete" | "review" | "note" | "off";
 
 /** What each setting does to a player's sheet, in the order of strictness. */
-const STRENGTHS: { value: Strength; label: string; meaning: string; tone: "blood" | "gold" | "mist" }[] = [
+const STRENGTHS: {
+  value: Strength;
+  label: string;
+  meaning: string;
+  tone: "blood" | "gold" | "mist";
+}[] = [
   {
     value: "refuse",
     label: "Refuse",
@@ -41,8 +32,7 @@ const STRENGTHS: { value: Strength; label: string; meaning: string; tone: "blood
   {
     value: "complete",
     label: "Needed to finish",
-    meaning:
-      "Allowed while the character is being built, but creation cannot be finished until the rule is met. Afterwards it refuses, like Refuse.",
+    meaning: "Allowed while the character is being built, but creation cannot be finished until the rule is met. Afterwards it refuses, like Refuse.",
     tone: "blood",
   },
   {
@@ -58,79 +48,14 @@ const STRENGTHS: { value: Strength; label: string; meaning: string; tone: "blood
     meaning: "Allowed. The sheet lists it under “Against the rules” so storytellers can see it.",
     tone: "mist",
   },
-  { value: "off", label: "Off", meaning: "The rule does not apply in this troupe at all.", tone: "mist" },
+  {
+    value: "off",
+    label: "Off",
+    meaning: "The rule does not apply in this troupe at all.",
+    tone: "mist",
+  },
 ];
 const strength = (value: string) => STRENGTHS.find((s) => s.value === value);
-
-/**
- * The House rules tab for running staff (#782): where the troupe plays differently from
- * the book over what players read (#1048), then the troupe's house rules part by part:
- * how it plays the rule set's checks, what traits cost
- * here, what new characters start with, how many downtime actions characters get,
- * how many languages Linguistics gives, and the troupe's own merits and flaws.
- * Storytellers change them here; assistant storytellers read them. The status of
- * each sect is a reference of its own, in the Rulebook's Status (#787). The parts that
- * set up a feature rather than a rule (Locations, Quests, Retainers, Backstories, Free
- * changes, Teachers) are folded at the top of the tab where staff meet that feature
- * (#785); their old addresses go there.
- */
-export function RulesTab({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boolean }) {
-  const troupeId = troupe.id;
-  const base = `/troupes/${troupeId}/house-rules`;
-  return (
-    <PartPicker
-      label="House rules"
-      parts={[{ to: base, label: "As players read it", end: true }, ...RULE_SECTIONS.map((s) => ({ to: `${base}/${s.path}`, label: s.label }))]}
-    >
-      <Routes>
-        <Route
-          index
-          element={
-            <div className="flex flex-col gap-6">
-              <PlayedDifferently troupeId={troupeId} canEdit={canEdit} />
-              <HouseRulesTab troupe={troupe} staff />
-            </div>
-          }
-        />
-        <Route path="checks" element={<ChecksSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="costs" element={<CostsSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="starting" element={<StartingSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="actions" element={<AllowancesSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="keywords" element={<KeywordsSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="languages" element={<LanguagesSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="house-traits" element={<HouseTraitsSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="written" element={<WrittenRulesSection troupeId={troupeId} canEdit={canEdit} />} />
-        <Route path="book-traits" element={<BookTraitsSection troupeId={troupeId} canEdit={canEdit} />} />
-        {(Object.keys(PART_HOMES) as SettingsPart[]).map((part) => (
-          <Route key={part} path={part} element={<Navigate to={movedPart(troupe, part)} replace />} />
-        ))}
-        {/* A part that isn't one: back to what players read. */}
-        <Route path="*" element={<Navigate to={base} replace />} />
-      </Routes>
-    </PartPicker>
-  );
-}
-
-/**
- * Where a part moved by #785 now lives. Quests' tab is there only while quests are on, so
- * with them off its address goes to the Features list, where they're switched on.
- */
-function movedPart(troupe: TroupeOut, part: SettingsPart): string {
-  const base = `/troupes/${troupe.id}`;
-  if (part === "quests" && !troupe.quests_enabled) return `${base}/settings`;
-  return `${base}/${partHome(part)}`;
-}
-
-/**
- * An old Customise › Rules address (`rules`, `rules/costs`, ...) goes to the same part
- * of the House rules tab, keeping its query and anchor (#782). `rules` itself opened on
- * Checks, so it goes there.
- */
-export function OldRulesLink({ troupeId }: { troupeId: string }) {
-  const rest = useParams()["*"] ?? "";
-  const { search, hash } = useLocation();
-  return <Navigate to={`/troupes/${troupeId}/house-rules/${rest || "checks"}${search}${hash}`} replace />;
-}
 
 /**
  * The rule set's checks and how this troupe plays them. Storytellers can make a
@@ -138,9 +63,10 @@ export function OldRulesLink({ troupeId }: { troupeId: string }) {
  * to characters whose home troupe this is. There are hundreds, so they come in
  * groups by kind, folded, and the page opens on the troupe's house rules alone; a
  * search looks through them all. A change saves at once, like the other settings
- * on House rules, and says so with a toast that can undo it.
+ * in Setup, and says so with a toast that can undo it. Setup › Rules played differently
+ * › Checks (#1515).
  */
-function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
+export function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"house" | "all">("house");
   // Checks changed on this visit stay in the house rules view, even once back as written.
@@ -150,7 +76,12 @@ function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boole
   const toast = useToast();
   const checks = useQuery({
     queryKey: ["checks", troupeId],
-    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/checks", { params: { path: { troupe_id: troupeId } } })),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/troupes/{troupe_id}/checks", {
+          params: { path: { troupe_id: troupeId } },
+        }),
+      ),
   });
   const change = useRulesAction((body: { key: string; strength: Strength | null }) =>
     unwrap(
@@ -187,7 +118,10 @@ function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boole
         onSuccess: () =>
           toast({
             message: `Saved: ${what} ${strength ? `is now ${strengthLabel(strength)}` : "is back as written"}`,
-            action: { label: "Undo", onClick: () => change.mutate({ key: rule.key, strength: before }) },
+            action: {
+              label: "Undo",
+              onClick: () => change.mutate({ key: rule.key, strength: before }),
+            },
           }),
       },
     );
@@ -197,8 +131,7 @@ function ChecksSection({ troupeId, canEdit }: { troupeId: string; canEdit: boole
     <div className="flex flex-col gap-6">
       <Explainer id="rules-checks" title="How checks work">
         <p className="mb-3 text-sm">
-          Each check comes from the rule set and says what a sheet may hold, with the book page, and how this troupe
-          plays it.{" "}
+          Each check comes from the rule set and says what a sheet may hold, with the book page, and how this troupe plays it.{" "}
           {canEdit
             ? "Choose another setting to play it differently here; “As written” goes back to the rule set's. A change saves at once."
             : "Storytellers can play a check differently here."}{" "}

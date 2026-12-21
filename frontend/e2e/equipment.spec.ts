@@ -370,7 +370,7 @@ test("a storyteller gives a blessing that expires with the downtime cycle, its p
   });
   await send(lead.page, "POST", `/api/cycles/${cycle.id}/open`);
 
-  // Items don't expire until the lead switches it on, in the Features list of the troupe's settings.
+  // Items don't expire until the lead switches it on, in its card in Setup › Between games.
   const l = lead.page;
   await switchFeature(l, troupe.id, "Items that expire", true);
 
@@ -757,7 +757,7 @@ test("staff find who holds what in the Characters filter, and items on the Equip
 
   // Camarilla characters holding a staking item: only Ilse, with her stake shown.
   const l = lead.page;
-  await l.goto(`/troupes/${troupe.id}/roster/everyone`);
+  await l.goto(`/troupes/${troupe.id}/roster?npcs=1`);
   await expect(l.getByText("4 of 4 characters")).toBeVisible();
   await l.getByRole("button", { name: "Filter" }).click();
   await l.getByRole("button", { name: "+ Condition", exact: true }).click();
@@ -789,7 +789,7 @@ test("staff find who holds what in the Characters filter, and items on the Equip
   await expect(found.getByRole("row", { name: "Flak Vest, held by Ilse" })).toBeVisible();
 
   // Those with no protective gear: Pell and Rhea, with what they do hold.
-  await l.goto(`/troupes/${troupe.id}/roster/everyone`);
+  await l.goto(`/troupes/${troupe.id}/roster?npcs=1`);
   await l.getByRole("button", { name: "Filter" }).click();
   await l.getByRole("button", { name: "+ Condition", exact: true }).click();
   const armour = l.getByRole("group", { name: "Condition" }).nth(1);

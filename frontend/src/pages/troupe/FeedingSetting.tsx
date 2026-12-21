@@ -6,7 +6,7 @@ import { Toggle } from "../../components/Toggle";
 import { SettingCard } from "../../components/SettingCard";
 import { ErrorText } from "../../components/ui";
 import { useRulesAction } from "../../hooks";
-import { SETTINGS } from "./settingsIndex";
+import { SETTINGS } from "./setupRegistry";
 
 export type Setting = { feeding: TroupeOut["feeding"]; resonance: boolean; territories: boolean; rack: boolean };
 
@@ -42,7 +42,7 @@ export function feedingChangeText(before: Setting, after: Setting): string {
 /**
  * How Horatio handles feeding between games, once it's on: as the core book has it (the
  * default), or with the optional Vol. 2 rules, each its own switch. Feeding is switched on
- * and off in the Features list above (#784); off only hides it: what was recorded stays and
+ * and off in its card's header in Setup (#1515); off only hides it: what was recorded stays and
  * comes back.
  */
 export function FeedingSetting({ troupeId, canEdit }: { troupeId: string; canEdit: boolean }) {

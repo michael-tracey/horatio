@@ -7,7 +7,6 @@ import { useClanName } from "../../components/ClanNames";
 import { CardHeading } from "../../components/Headings";
 import { Markdown } from "../../components/Markdown";
 import { ErrorText, Loading } from "../../components/ui";
-import { troupeSettings } from "./features";
 import { initialXpText, rarityTiers, settingText } from "./settingDocument";
 
 /** The troupe's Setting Style Document, asked for once by every reader. */
@@ -57,7 +56,7 @@ export function SettingDocument({ setting: s, editBase, print = false }: { setti
         </Item>
       </dl>
 
-      <Part tone={tone} title="Setting" edit={editBase && { to: `${editBase}/${troupeSettings("joining")}`, label: "Edit in Settings" }}>
+      <Part tone={tone} title="Setting" edit={editBase && { to: `${editBase}/setup/joining`, label: "Edit in Setup" }}>
         <p className="text-sm">{settingText(g)}</p>
       </Part>
 
@@ -67,7 +66,7 @@ export function SettingDocument({ setting: s, editBase, print = false }: { setti
         </Part>
       )}
 
-      <Part tone={tone} title="Clan rarity adjustments" edit={editBase && { to: `${editBase}/house-rules/starting`, label: "Edit under House rules" }}>
+      <Part tone={tone} title="Clan rarity adjustments" edit={editBase && { to: `${editBase}/setup/joining#setting-clan-rarity`, label: "Edit in Setup" }}>
         <dl className="flex flex-col gap-2 text-sm">
           {rarityTiers(g.clan_rarity).map((tier) => (
             <div key={tier.rarity} className="grid gap-1 sm:grid-cols-[10rem_1fr]">
@@ -92,11 +91,11 @@ export function SettingDocument({ setting: s, editBase, print = false }: { setti
         </dl>
       </Part>
 
-      <Part tone={tone} title="Cost modifications" edit={editBase && { to: `${editBase}/house-rules/costs`, label: "Edit under House rules" }}>
+      <Part tone={tone} title="Cost modifications" edit={editBase && { to: `${editBase}/setup/advancement/costs`, label: "Edit in Setup" }}>
         <Lines lines={g.costs} />
       </Part>
 
-      <Part tone={tone} title="Setting-specific mechanics" edit={editBase && { to: `${editBase}/house-rules/checks`, label: "Edit under House rules" }}>
+      <Part tone={tone} title="Setting-specific mechanics" edit={editBase && { to: `${editBase}/setup/rules/checks`, label: "Edit in Setup" }}>
         <Lines lines={[initialXpText(g), ...g.mechanics]} />
       </Part>
 

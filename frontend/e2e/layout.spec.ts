@@ -85,7 +85,8 @@ async function links(page: Page): Promise<string[]> {
   for (const picker of await page.locator('main nav button[aria-haspopup="dialog"]').all()) {
     if (!(await picker.isVisible())) continue;
     await picker.click();
-    const sheet = page.locator("main nav dialog[open]");
+    // A picker's sheet, or the troupe menu that a staff member's bottom bar opens (#1517).
+    const sheet = page.locator("main dialog[open]");
     await expect(sheet).toBeVisible();
     for (const href of await sheet.locator("a[href]").evaluateAll((as) => as.map((a) => a.getAttribute("href")!))) found.add(href);
     await page.keyboard.press("Escape");
@@ -222,15 +223,19 @@ test("no screen is wider than a phone", async ({ browser }) => {
   await crawl(narrator.page, "narrator", [base], [base], wide, seen);
 
   // The storyteller, who is the custodian too.
-  const staffSeeds = [base, "/custodian", `/characters/${pc}`, `${base}/games/${game.id}`, `${base}/downtimes/${cycle.id}`, `${base}/npcs/${npcs[0]}`, `/characters/${npcs[0]}`];
+  // Setup's settings with a page of their own open from "Open ›" in their cards, not from a tab or picker, so the walk starts at each (#1515).
+  const setupPages = ["troupe/connectors", "troupe/export-and-import", "world/setting", "world/specialisations", "joining/starting-points", "advancement/costs", "rules/checks", "rules/house-traits", "rules/book-traits", "rules/languages", "rules/written-rules", "between-games/downtime-actions", "between-games/keywords"];
+  const staffSeeds = [base, "/custodian", `/characters/${pc}`, `${base}/games/${game.id}`, `${base}/downtimes/${cycle.id}`, `${base}/npcs/${npcs[0]}`, `/characters/${npcs[0]}`, ...setupPages.map((page) => `${base}/setup/${page}`)];
   await crawl(l, "staff", staffSeeds, [base, "/custodian", `/characters/${pc}`, `/characters/${npcs[0]}`], wide, seen);
   for (const url of [`/play/troupes/${troupeId}/scenes`, `/play/troupes/${troupeId}/scenes/${scene.id}`, "/charts"]) {
     seen.push(`staff ${screen(url)}`);
     await visit(l, "staff", url, wide);
   }
 
-  // The walk reached the troupe's tabs at the back of its picker, not only the first few.
-  expect(seen).toContain(`staff ${screen(`${base}/export-and-import`)}`);
+  // The walk reached the troupe's tabs at the back of its picker, not only the first few, and Setup's last section from its list.
+  expect(seen).toContain(`staff ${screen(`${base}/setup/community`)}`);
+  // And the parts of Setup's Specialisation lists, from its picker.
+  expect(seen).toContain(`staff ${screen(`${base}/setup/world/specialisations/influence-elite`)}`);
   expect(seen).toContain(`player ${screen(`/characters/${pc}/results`)}`);
   // And an NPC's, now in a picker too (#1220).
   expect(seen).toContain(`staff ${screen(`/characters/${npcs[0]}/ic-chat`)}`);
@@ -288,7 +293,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   const { id: troupeId } = await send(custodian.page, "POST", "/api/troupes", { name: `Court of Narrow Screens ${run}`, lead_handle: lead.handle });
   const npc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Ottaviano Montefeltro della Rovere", wizard: false });
   const stock = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: "Doorman of the Narrow Gate", npc_form: "stock" });
-  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/roster/npcs`, `/troupes/${troupeId}/house-rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
+  const screens = [`/troupes/${troupeId}/roster`, `/troupes/${troupeId}/npcs`, `/troupes/${troupeId}/setup/rules/checks`, `/play/characters/${npc.id}`, `/play/characters/${stock.id}`];
   for (const size of ["normal", "large"]) {
     await send(l, "PATCH", "/api/preferences", { text_size: size });
     for (const width of [320, 360]) {
@@ -296,7 +301,8 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
       for (const url of screens) {
         await l.goto(url);
         if (url.startsWith("/play/")) await expect(l.getByRole("button", { name: "Add note" })).toBeVisible();
-        else if (url.includes("/roster")) await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
+        else if (url.includes("/roster")) await expect(l.getByLabel("Show NPCs too")).toBeVisible();
+        else if (url.endsWith("/npcs")) await expect(l.getByLabel("Show archived")).toBeVisible();
         else await expect(l.getByRole("radiogroup").first()).toBeVisible();
         await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
         const at = `${size} text, ${width}px, ${screen(url)}`;
@@ -312,7 +318,7 @@ test("at 320px and 360px the signed-out top bar, the Play View's notes and choic
   }
   await l.setViewportSize(small);
   await l.goto(`/troupes/${troupeId}/roster`);
-  await expect(l.getByRole("navigation", { name: "Show" })).toBeVisible();
+  await expect(l.getByLabel("Show NPCs too")).toBeVisible();
   await l.screenshot(shots("roster-show-large-text-320"));
   expect(wide, "Wider than a narrow phone, or cut").toEqual([]);
 });
@@ -350,7 +356,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     closes_at: new Date(Date.now() + 14 * 86400e3).toISOString(),
     grace_ends_at: new Date(Date.now() + 16 * 86400e3).toISOString(),
   });
-  // An NPC and a player's character at home in the troupe, each with a long name, under the Roster's levels (#1345).
+  // An NPC and a player's character at home in the troupe, each with a long name, under NPCs and the Roster (#1345, #1516).
   const longName = "Ottaviano Benedetto Castellucci della Rovere di Montefeltro";
   const longNpc = await send(l, "POST", `/api/troupes/${troupeId}/npcs`, { name: longName, wizard: false });
   await backstoryOptional(l, troupeId);
@@ -373,16 +379,15 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
     { name: "scene", url: `/play/troupes/${troupeId}/scenes/${scene.id}`, back: "← Scenes", to: `/play/troupes/${troupeId}/scenes`, crumb: true },
     { name: "scenes", url: `/play/troupes/${troupeId}/scenes`, back: "← At game", to: `${base}/at-game`, crumb: true },
     { name: "game-night", url: `${base}/games/${game.id}`, back: "← At game", to: `${base}/at-game`, crumb: true },
-    // A level of the Roster, and a page under one of them (#1342).
-    { name: "roster-npcs", url: `${base}/roster/npcs`, back: "← Roster", to: `${base}/roster`, crumb: true },
-    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
+    // A page under the NPCs (#1342, #1516).
+    { name: "stock-npc", url: `${base}/npcs/${stock.id}`, back: "← NPCs", to: `${base}/npcs`, crumb: true },
     // A tab's sub-page, a level of the Who's Who, and a cycle's part three levels down (#1344).
     { name: "influence-effects", url: `${base}/influence-log/effects`, back: "← Influence log", to: `${base}/influence-log`, crumb: true },
     { name: "whos-who-characters", url: `${base}/whos-who/characters`, back: "← Who's Who", to: `${base}/whos-who`, crumb: true },
     { name: "cycle-part", url: `${base}/downtimes/${cycle.id}/form`, back: `← ${cycleName}`, to: `${base}/downtimes/${cycle.id}`, crumb: true },
-    // A character, under the Roster's level it lives in, and its Jyhad card a level deeper, under it (#1345).
-    { name: "npc", url: `/characters/${longNpc.id}`, back: "← NPCs", to: `${base}/roster/npcs`, crumb: true },
-    { name: "pc-home", url: `/characters/${home}`, back: "← Characters", to: `${base}/roster/characters`, crumb: true },
+    // A character, under the NPCs or the Roster where it lives, and its Jyhad card a level deeper, under it (#1345).
+    { name: "npc", url: `/characters/${longNpc.id}`, back: "← NPCs", to: `${base}/npcs`, crumb: true },
+    { name: "pc-home", url: `/characters/${home}`, back: "← Roster", to: `${base}/roster`, crumb: true },
     { name: "jyhad-npc", url: `/print/characters/${longNpc.id}/jyhad`, back: `← ${longName}`, to: `/characters/${longNpc.id}`, crumb: true },
     // Named by `?troupe=`, as the log links it: back to Approvals while it asks to join, or the roster.
     { name: "character", url: `/characters/${pc.id}?troupe=${troupeId}`, back: `← ${troupeName}`, to: new RegExp(`^${base}/(approvals|characters)$`) },
@@ -452,16 +457,16 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.goto(pages[0]!.url);
   await expect(crumbs.getByRole("link")).toHaveText([troupeName, "At game", "Scenes"]);
   await desk.screenshot({ ...shots("back-chip-scene-desktop"), fullPage: false });
-  // The Roster's trail, a level deeper under NPCs (#1342): at sm with Large text, the long
+  // The NPCs' trail, a level deeper (#1342, #1516): at sm with Large text, the long
   // troupe name wraps onto lines of its own, nothing wider than the window.
   await desk.goto(`${base}/npcs/${stock.id}`);
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs"]);
   await send(l, "PATCH", "/api/preferences", { text_size: "large" });
   await desk.setViewportSize({ width: 640, height: 900 });
   await desk.reload();
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs"]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs"]);
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
-  expect(await overflow(desk), "The Roster's trail at sm with Large text").toBeFalsy();
+  expect(await overflow(desk), "The NPCs' trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("roster-trail-sm-large"), fullPage: false });
   // A cycle's part, three levels down (#1344): the long troupe and cycle names wrap, at sm with Large text.
   await desk.goto(`${base}/downtimes/${cycle.id}/form`);
@@ -471,7 +476,7 @@ test("on a phone the way back is a chip naming the page above, one line at 320px
   await desk.screenshot({ ...shots("cycle-trail-sm-large"), fullPage: false });
   // A character's sub-page, four levels down (#1345): the long troupe and character names wrap, at sm with Large text.
   await desk.goto(`/print/characters/${longNpc.id}/jyhad`);
-  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "Roster", "NPCs", longName]);
+  await expect(crumbs.getByRole("link")).toHaveText([troupeName, "NPCs", longName]);
   await desk.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
   expect(await overflow(desk), "A character's sub-page trail at sm with Large text").toBeFalsy();
   await desk.screenshot({ ...shots("character-trail-sm-large"), fullPage: false });
@@ -498,7 +503,7 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
   // Both make "FC" and the first digit of `run`, so each goes by its full name.
   await send(custodian.page, "POST", "/api/troupes", { name: `Fortescue-Cholmondeley ${run}`, lead_handle: custodian.handle });
   expect((await send(l, "GET", `/api/troupes/${troupeId}`)).abbreviation).toBe(troupeName);
-  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/house-rules/checks`, `/t/${troupeId}`];
+  const urls = [`/troupes/${troupeId}`, `/troupes/${troupeId}/setup/rules/checks`, `/t/${troupeId}`];
   await send(l, "PATCH", "/api/preferences", { text_size: "large" });
 
   const wrong: string[] = [];
@@ -513,7 +518,11 @@ test("a troupe's heading shows its abbreviation where a word of its name won't f
       await expect(l).toHaveTitle(new RegExp(troupeName));
       await l.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
       const at = `${state}, ${screen(url)}`;
-      const box = (await heading.boundingBox())!;
+      // On a troupe's own pages a phone's top bar names the troupe for its staff, the heading kept for screen readers (#1517).
+      // In a Setup section its menu button is a back arrow to Setup's list (#1515).
+      const menu = l.getByRole("button", { name: "Open the troupe menu" }).or(l.getByRole("link", { name: "Back to Setup", exact: true }));
+      const named = (await menu.isVisible()) ? menu.locator("..").getByText(troupeName, { exact: true }) : heading;
+      const box = (await named.boundingBox())!;
       if (box.x + box.width > small.width + 1) wrong.push(`${at}: the heading ends at ${Math.round(box.x + box.width)}px`);
       const over = await overflow(l);
       if (over) wrong.push(`${at}: ${over}`);

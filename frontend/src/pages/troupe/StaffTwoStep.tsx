@@ -3,8 +3,10 @@ import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
 import { Toggle } from "../../components/Toggle";
-import { Card, ErrorText, Loaded } from "../../components/ui";
+import { ErrorText, Loaded } from "../../components/ui";
+import { SettingCard } from "../../components/SettingCard";
 import { useAction } from "../../hooks";
+import { SETTINGS } from "./setupRegistry";
 
 type StaffMember = components["schemas"]["StaffMember"];
 
@@ -20,7 +22,7 @@ export function StaffTwoStep({ troupeId, staff }: { troupeId: string; staff: Sta
   const state = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/staff-two-step", path)) });
   const set = useAction((required: boolean) => unwrap(api.PUT("/api/troupes/{troupe_id}/staff-two-step", { ...path, body: { required } })), [key]);
   return (
-    <Card title="Two-step sign-in">
+    <SettingCard setting={SETTINGS.twoStep} about={null}>
       <Loaded query={state}>
         {(s) => {
           const without = staff.filter((m) => !s.staff.find((h) => h.user_id === m.user_id)?.two_step);
@@ -56,6 +58,6 @@ export function StaffTwoStep({ troupeId, staff }: { troupeId: string; staff: Sta
           );
         }}
       </Loaded>
-    </Card>
+    </SettingCard>
   );
 }

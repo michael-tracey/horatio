@@ -14,7 +14,7 @@ import { Toggle } from "../../components/Toggle";
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { statusLink } from "../rules/rulesBrowser";
-import { SeatsSetting } from "./SeatsSetting";
+import { SettingsLink } from "./SettingsLink";
 import { pageLabel } from "../../components/TraitInfo";
 import { aliasText, titleGives, titleGroups, titleStatusWords } from "./titleGroups";
 
@@ -37,6 +37,8 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
   const vacantCount = vacant.reduce((n, [, list]) => n + list.length, 0);
   return (
     <div className="flex flex-col gap-6">
+      {/* Which clans have a seat at court is in Setup › Court (#1515). */}
+      <SettingsLink troupeId={troupeId} setting="seats" />
       {flagged.length > 0 && (
         <Card title="Held out of sect">
           <p className="mb-2 text-sm text-mist">
@@ -87,7 +89,6 @@ export function TitlesTab({ troupeId }: { troupeId: string }) {
         </Card>
       )}
       {titles.data.court_order.length > 1 && <CourtOrder troupeId={troupeId} order={titles.data.court_order} />}
-      <SeatsSetting troupeId={troupeId} />
       <Card title="Add a title">
         <TitleFields
           data={titles.data}

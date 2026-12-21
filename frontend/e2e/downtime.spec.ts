@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, pagePart, expectPartOpen, partNames, settingsPart, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
+import { expectTrail, backstoryOptional, characterTab, inSteps, choosePick, choosePicks, closeContextsAfterEach, makeCustodian, openNewTroupe, openSlot, person, pickedAt, run, shots, switchFeature, topBar, troupeTab, expectTabOpen, expectTabCount, isPhone, openSections, groupTabs, pagePart, expectPartOpen, partNames, setupPage, setupSection, addList, aboutChoice, chooseIn, makeChanges, troupeLog } from "./support";
 
 /** Downtime: a troupe's whole month, and feeding in a downtime. */
 
@@ -11,6 +11,9 @@ function pdfPages(pdf: Buffer): { count: number; size: string } {
   const box = text.match(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/)!;
   return { count: text.match(/\/Type \/Page\b/g)?.length ?? 0, size: `${Math.round(Number(box[1]))} × ${Math.round(Number(box[2]))}` };
 }
+
+/** The id of the troupe whose page `page` is on. */
+const troupeOf = (page: Page) => new URL(page.url()).pathname.split("/")[2]!;
 
 /**
  * One troupe's month, end to end: the custodian sets up a troupe, a player
@@ -259,7 +262,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
 
   // The troupe's characters and log show what happened.
   await troupeTab(lead.page, "Roster");
-  await expect(lead.page.getByText("Home", { exact: true }).filter({ visible: true })).toBeVisible();
+  // The first: the roster's badge, before the phone's bottom bar's Home (#1517).
+  await expect(lead.page.getByText("Home", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   // Ticked characters print together, in a new tab, from the Print… menu.
   await lead.page.getByRole("button", { name: "Print…" }).click();
   await expect(lead.page.getByRole("button", { name: "Print selected (0)" })).toBeDisabled();
@@ -272,18 +276,10 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await printed.close();
 
   // The troupe page's Characters group holds Approvals, the Characters list and Players; NPCs
-  // are on its Characters list rather than a tab of their own (#556), At game and Award XP
+  // are a group of their own (#1516), At game and Award XP
   // sit under Game night (#779, #1048), and Players lists the player with their character, linking to their profile.
-  // On a phone, the groups are lists in the section picker's sheet (#904).
-  const sections = isPhone(lead.page) ? await openSections(lead.page) : lead.page.getByRole("navigation", { name: "Troupe sections" });
-  if (isPhone(lead.page)) await expect(sections.getByRole("list", { name: "Game night", exact: true })).toBeVisible();
-  else {
-    await expect(sections.getByRole("link", { name: "Game night", exact: true })).toBeVisible();
-    await expect(sections.getByRole("link", { name: "Players", exact: true })).toHaveCount(0);
-  }
-  const characterTabs = isPhone(lead.page)
-    ? sections.getByRole("list", { name: "Characters", exact: true })
-    : lead.page.getByRole("navigation", { name: "Characters", exact: true });
+  // The groups are lists in the staff's sidebar, or on a phone their troupe menu (#904, #1517).
+  const characterTabs = await groupTabs(lead.page, "Characters");
   for (const tab of ["Approvals", "Roster", "Players"]) await expect(characterTabs.getByRole("link", { name: tab, exact: true })).toBeVisible();
   for (const tab of ["NPCs", "At game", "Award XP"]) await expect(characterTabs.getByRole("link", { name: tab })).toHaveCount(0);
   await characterTabs.getByRole("link", { name: "Players", exact: true }).click();
@@ -384,15 +380,14 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await expect(lead.page.getByText("Agnes (player) started visiting the troupe.")).toBeHidden();
   await expect(lead.page.getByText(/lead approved Agnes \(player\)'s Celerity/)).toBeVisible();
   await lead.page.screenshot(shots("log"));
-  // The troupe's rules: the lead can play a check differently.
-  await troupeTab(lead.page, "House rules");
-  await pagePart(lead.page, "Checks");
+  // The troupe's rules: the lead can play a check differently, in Setup › Rules played differently.
+  await setupPage(lead.page, troupeOf(lead.page), "rules/checks", "Checks");
   await lead.page.getByLabel("Search checks").fill("Calm Heart");
   await lead.page.getByLabel(/Setting for: Brujah cannot take Calm Heart/).selectOption({ label: "Allow, for our review" });
   await expect(lead.page.getByRole("radio", { name: "House rules (1)" })).toBeVisible();
   await lead.page.screenshot(shots("rules"));
-  // …and set its own price: Generation 1 skills at a flat 1 XP a dot, which Agnes pays.
-  await pagePart(lead.page, "Costs");
+  // …and set its own price, in Setup › Advancement: Generation 1 skills at a flat 1 XP a dot, which Agnes pays.
+  await setupPage(lead.page, troupeOf(lead.page), "advancement/costs", "Costs");
   await lead.page.getByRole("button", { name: "Edit the price for All Skills, Generation background 1" }).click();
   await lead.page.getByLabel("How it's priced").selectOption({ label: "The same for each dot" });
   await lead.page.getByLabel("XP per dot").fill("1");
@@ -421,10 +416,10 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   await characterTab(p, "Log");
   await expect(p.getByText("raised Agnes's Investigation from 1 to 2 (1 XP).", { exact: false })).toBeVisible();
 
-  // The troupe lists the areas its Elite influence covers; Agnes picks one.
-  await troupeTab(lead.page, "Specialisations");
+  // The troupe lists the areas its Elite influence covers, in Setup › The world; Agnes picks one.
+  await setupPage(lead.page, troupeOf(lead.page), "world/specialisations", "Specialisation lists");
   await pagePart(lead.page, "Influence: Elite", "Specialisations");
-  await expect(lead.page).toHaveURL(/\/specialisations\/influence-elite$/);
+  await expect(lead.page).toHaveURL(/\/setup\/world\/specialisations\/influence-elite$/);
   await lead.page.screenshot(shots("troupe-specializations"));
   const elite = lead.page.locator("section").filter({ has: lead.page.getByRole("heading", { name: "Influence: Elite", exact: true }) });
   await elite.getByRole("button", { name: "Make our own list" }).click();
@@ -602,8 +597,8 @@ test("a troupe's month, from new character to downtime results", async ({ browse
   // Results always go out in Horatio; Discord needs the server set up first.
   await (await topBar(lead.page)).getByRole("link", { name: "Troupes" }).click();
   await lead.page.getByRole("link", { name: troupeName }).click();
-  await troupeTab(lead.page, "Connectors");
-  // The Features list in Settings says "Always on" too: look in Connectors' own card.
+  await expect(lead.page).toHaveURL(/\/troupes\/[^/]+$/);
+  await setupPage(lead.page, troupeOf(lead.page), "troupe/connectors", "Connectors");
   const inHoratio = lead.page.locator("section").filter({ has: lead.page.getByRole("heading", { name: "In Horatio", exact: true }) });
   await expect(inHoratio.getByText("Always on")).toBeVisible();
   // In plain words, with no server settings named and nothing to fill in.
@@ -845,7 +840,7 @@ test("staff use the Discord channels names suggest, and delivering warns of a ch
   });
 
   // Nothing is chosen until staff use a suggestion.
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   await expect(l.getByText("Connected to Court of Ash.")).toBeVisible();
   await expect(l.getByText("2 characters have no channel: Cassius Thorne, Léontine Marsh.", { exact: false })).toBeVisible();
   await expect(l.getByText("Suggested: #leontine-marsh")).toBeVisible();
@@ -876,7 +871,7 @@ test("staff use the Discord channels names suggest, and delivering warns of a ch
   await expect(warning.getByText("Some results won't go out on Discord")).toBeVisible();
   await expect(warning.getByText("Cassius Thorne: no Discord channel")).toBeVisible();
   await expect(warning.getByText(/Léontine/)).toHaveCount(0);
-  await expect(warning.getByRole("link", { name: "Choose their channels" })).toHaveAttribute("href", `/troupes/${troupe.id}/connectors`);
+  await expect(warning.getByRole("link", { name: "Choose their channels" })).toHaveAttribute("href", `/troupes/${troupe.id}/setup/troupe/connectors`);
   await warning.getByRole("button", { name: "Cancel" }).click();
   await expect(warning).toHaveCount(0);
   await deliverCard.getByRole("button", { name: "Deliver 2 downtimes" }).click();
@@ -1004,7 +999,7 @@ test("a player turns off their character's own Discord channel, and staff see it
       json: { ...real, guild_id: "111", guild_name: "Court of Ash", channels: [{ id: "201", name: "vesna-kral", category: "Players", private: true }], suggestions: {} },
     });
   });
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   const row = l.getByRole("listitem").filter({ has: l.getByLabel("Discord channel for Vesna Kral") });
   await expect(row.getByText("Player turned it off")).toBeVisible();
   await expect(l.getByText(/A player can turn off what Horatio posts to their character's channel/)).toBeVisible();
@@ -1105,7 +1100,7 @@ test("staff let Horatio make character channels, confirming a typed Discord user
     await route.fulfill({ json: { status: "no_discord", note: bram.note, channel: null } });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   const offer = l.getByRole("checkbox", { name: "Let Horatio make each character's private channel" });
   await expect(offer).not.toBeChecked();
   await expect(l.getByRole("button", { name: "Make a channel for Agnes Wren" })).toHaveCount(0);
@@ -1182,7 +1177,7 @@ test("staff check the channels Horatio made, and fix what a check found (#856)",
     await route.fulfill({ json: { status: "made", note: "Horatio renamed #my-own-name to #agnes-wren.", channel: "301" } });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   await expect(l.getByText("Not checked yet. Horatio checks once a day.")).toBeVisible();
   await l.getByRole("button", { name: "Check channels" }).click();
   await expect(l.getByText(/Last checked/)).toBeVisible();
@@ -1243,7 +1238,7 @@ test("staff add the clan and discipline symbols to the troupe's Discord server a
     await route.fulfill({ json: { adding: 2, removing: 0, fits: 1 } });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   const offer = l.getByRole("checkbox", { name: "Let Horatio add the clan and discipline symbols to the server as emoji" });
   await expect(offer).not.toBeChecked();
   await offer.check();
@@ -1284,10 +1279,10 @@ test("staff update the Horatio bot's permissions on a server it's in already (#8
   await l.route(`**/api/troupes/${troupe.id}/discord/invite`, async (route) => {
     invited += 1;
     lacks = [];
-    await route.fulfill({ json: { url: `/troupes/${troupe.id}/connectors?discord=updated` } });
+    await route.fulfill({ json: { url: `/troupes/${troupe.id}/setup/troupe/connectors?discord=updated` } });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   await expect(l.getByText("The Horatio bot lacks Manage Webhooks and Create Expressions on this server", { exact: false })).toBeVisible();
   await expect(l.getByRole("link", { name: "What each is for" })).toHaveAttribute("href", /adding-the-horatio-bot/);
   await l.getByRole("button", { name: "Update the bot's permissions" }).click();
@@ -1327,7 +1322,7 @@ test("staff add, order and remove the troupe's overflow Discord servers (#1464)"
   await l.route(`**/api/troupes/${troupe.id}/discord/servers/invite`, async (route) => {
     expect(route.request().postDataJSON()).toEqual({ guild_id: null });
     servers = [...servers, server("333", "Court of Ash III", 3)];
-    await route.fulfill({ json: { url: `/troupes/${troupe.id}/connectors?discord=server_added` } });
+    await route.fulfill({ json: { url: `/troupes/${troupe.id}/setup/troupe/connectors?discord=server_added` } });
   });
   const ordered: unknown[] = [];
   await l.route(`**/api/troupes/${troupe.id}/discord/servers`, async (route) => {
@@ -1342,7 +1337,7 @@ test("staff add, order and remove the troupe's overflow Discord servers (#1464)"
     await route.fulfill({ status: 204 });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   const list = l.getByRole("list", { name: "The troupe's Discord servers" });
   await expect(list).toContainText("Court of AshMain server497 of 500 channels");
   await expect(l.getByRole("list", { name: "Horatio's categories on Court of Ash" })).toHaveText("Horatio · Characters: 50 of 50 channels");
@@ -1423,7 +1418,7 @@ test("staff choose the news, announcements and agency channels under Connectors 
     await route.fulfill({ json: real.map((a) => (a.id === agency.id ? { ...a, discord_channel: own } : a)) });
   });
 
-  await l.goto(`/troupes/${troupe.id}/connectors`);
+  await l.goto(`/troupes/${troupe.id}/setup/troupe/connectors`);
   const troupeChannels = l.getByRole("region", { name: "Channels for the whole troupe" });
   await troupeChannels.getByLabel("The troupe's news channel, on Court of Ash").selectOption("301");
   await expect(l.getByText("Channel chosen.")).toBeVisible();
@@ -1454,7 +1449,7 @@ test("staff choose the news, announcements and agency channels under Connectors 
   await expect(l.getByRole("dialog", { name: "Edit The Harbour Crier" }).getByLabel("Discord channel")).toHaveCount(0);
   await l.keyboard.press("Escape");
   await row.getByRole("link", { name: "Edit in Connectors" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/connectors$`));
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/setup/troupe/connectors$`));
   await expect(l.getByRole("region", { name: "Channels for the whole troupe" }).getByLabel("The Harbour Crier's channel")).toHaveValue("303");
   // A refetch still in a handler as the test ends would fail it when the page closes.
   await l.unrouteAll({ behavior: "ignoreErrors" });
@@ -2473,7 +2468,7 @@ test("a player produces an item in downtime, staff approve it, and the player us
 
   // Off at first: the lead switches it on with the troupe's features.
   const l = lead.page;
-  await switchFeature(l, troupe.id, "Characters produce items in downtime", true);
+  await switchFeature(l, troupe.id, "Characters produce items", true);
   const now = Date.now();
   const cycle = await send(lead.page, "POST", `/api/troupes/${troupe.id}/cycles`, {
     name: "Harvest month",
@@ -2962,8 +2957,8 @@ async function feedingTroupe(custodian: Person, lead: Person, player: Person, tr
   return { lead: lead.page, player: player.page, troupe: troupe.id as string, bram, agnes, cycle: cycle.id as string, send, open };
 }
 
-/** The Feeding card of Settings, in its Blood, diablerie and feeding part (#908). */
-const feedingCard = (page: Page) => page.locator("#feature-feeding");
+/** The Feeding card of Setup, in Between games (#908, #1515). */
+const feedingCard = (page: Page) => page.locator("#setting-feeding");
 
 test("a troupe that doesn't track feeding sees none of it, and switching it back on brings back what was recorded", async ({ browser }) => {
   const people = [await person(browser, "dtoff-custodian"), await person(browser, "dtoff-lead"), await person(browser, "dtoff-player")] as const;
@@ -2980,13 +2975,15 @@ test("a troupe that doesn't track feeding sees none of it, and switching it back
   const fed = await send(l, "GET", `/api/cycles/${cycle}/feeding`);
   await send(l, "PUT", `/api/cycles/${cycle}/participants/${fed.characters[0].participant_id}/feeding-answer`, { result: "half" });
 
-  // The lead switches feeding off in the Features list of Settings; its options wait for it.
+  // The lead switches feeding off in its card in Setup; its options are folded away until it is on.
   await switchFeature(l, troupe, "Feeding", false);
-  // Its row's Settings link lands on its card, in the part of Settings it is in now (#908).
-  await l.getByRole("list", { name: "Features" }).getByRole("link", { name: "Settings for Feeding" }).click();
-  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe}/settings/blood#feature-feeding$`));
+  await expect(feedingCard(l).getByText("Off. Switch it on to set it up.")).toBeVisible();
+  await expect(feedingCard(l).getByRole("switch", { name: /^Blood Resonance/ })).toHaveCount(0);
+  // At a glance lists it off, and its chip lands on its card (#908).
+  const uses = (await setupSection(l, troupe)).getByRole("list", { name: "What the troupe uses" });
+  await uses.getByRole("link", { name: "Feeding · Off" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe}/setup/between-games#setting-feeding$`));
   await expect(feedingCard(l)).toBeInViewport();
-  await expect(feedingCard(l).getByRole("switch", { name: /^Blood Resonance/ })).toBeDisabled();
   await l.screenshot(shots("settings-feeding-off"));
   await l.goto(`/troupes/${troupe}/house-rules`);
   await expect(l.getByText("Not tracked: no feeding in downtimes, results or at the next game")).toBeVisible();
@@ -3030,7 +3027,7 @@ test("with Blood Resonance, the player hunts for a humor and staff answer with t
   const people = [await person(browser, "dtres-custodian"), await person(browser, "dtres-lead"), await person(browser, "dtres-player")] as const;
   const { lead: l, player: b, troupe, bram, cycle, send } = await feedingTroupe(...people, `Humoral Court ${run}`);
 
-  await settingsPart(l, troupe, "blood");
+  await setupSection(l, troupe, "between-games");
   await feedingCard(l).getByRole("switch", { name: /^Blood Resonance/ }).click();
   await expect(feedingCard(l).getByRole("switch", { name: /^Blood Resonance/ })).toBeChecked();
   await expect(l.getByText("Blood Resonance: on.")).toBeVisible();
@@ -3124,7 +3121,7 @@ test("staff reorder the troupe's keywords, and filter and order the responses by
   await send(b, "POST", `/api/characters/${bram}/downtime/submit`);
 
   // The lead moves Narrative to the top, and renames Perform.
-  await l.goto(`/troupes/${troupe}/house-rules/keywords`);
+  await setupPage(l, troupe, "between-games/keywords", "Downtime keywords");
   const table = l.getByRole("table", { name: "Downtime keywords" });
   await expect(table.getByRole("row").nth(1)).toContainText("Feed");
   for (let i = 0; i < 8; i++) {
@@ -3161,10 +3158,11 @@ test("feeding territories: a holder patrols hers, a poacher is caught there, and
   const { lead: l, player: b, troupe, bram, agnes, cycle, send, open } = await feedingTroupe(...people, `Docklands Court ${run}`, holder);
   const a = holder.page;
 
-  // The lead switches feeding territories on and assigns the Docks to Agnes.
-  await settingsPart(l, troupe, "blood");
+  // The lead switches feeding territories on in Setup, and assigns the Docks to Agnes on the Locations tab.
+  await setupSection(l, troupe, "between-games");
   await feedingCard(l).getByRole("switch", { name: /^Feeding territories/ }).click();
   await expect(feedingCard(l).getByRole("switch", { name: /^Feeding territories/ })).toBeChecked();
+  await l.goto(`/troupes/${troupe}/locations`);
   const territories = l.locator("section").filter({ has: l.getByRole("heading", { name: "Feeding territories" }) });
   await territories.getByRole("button", { name: "Add a territory" }).click();
   await territories.getByLabel("Name").fill("Docks");
@@ -3231,7 +3229,7 @@ test("with the Rack, staff lay out the cycle's vessels and a player takes one in
   const { lead: l, player: b, troupe, bram, cycle, send } = await feedingTroupe(...people, `Rack Court ${run}`);
 
   // The Rack needs Blood Resonance: it is offered once that is on.
-  await settingsPart(l, troupe, "blood");
+  await setupSection(l, troupe, "between-games");
   const rackBox = feedingCard(l).getByRole("switch", { name: /^The Rack/ });
   await expect(rackBox).toBeDisabled();
   await feedingCard(l).getByRole("switch", { name: /^Blood Resonance/ }).click();
