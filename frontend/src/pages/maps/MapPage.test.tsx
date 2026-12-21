@@ -52,6 +52,7 @@ const picture: MapOut = {
   tile_area: null,
   claims_shown: true,
   can_edit: false,
+  editing: [],
   placeable: [],
   areas: [
     {
@@ -70,6 +71,7 @@ const picture: MapOut = {
       current: false,
       territory_id: null,
       territory_archived: false,
+      editors: [],
       notes: "",
     },
   ],

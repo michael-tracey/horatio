@@ -1365,6 +1365,11 @@ MESSAGES: dict[str, str] = {
     "map.claim_changed": "{actor} changed a domain claim on {map}: {claim}.",
     "map.claim_ended": "{actor} ended a domain claim on {map} on {ends_on}: {claim}.",
     "map.claim_removed": "{actor} rubbed out a domain claim on {map}: {claim}.",
+    "map.editor_granted": "{actor} let {character} edit {domain} on {map}: {level}.",
+    "map.editor_changed": "{actor} changed what {character} edits of {domain} on {map}: {level}.",
+    "map.editor_removed": "{actor} took {character}'s tools for {domain} on {map} away.",
+    "map.editor_ended": "{character} no longer edits {domain} on {map}: {why}.",
+    "map.domain_edited": "{actor}, as {character}, changed {domain} on {map}: {change}.",
     "map.clan_colour": "{actor} changed the colour of {clan} territories on the troupe's maps to"
     " {colour}.",
     "location.added": "{actor} added the location {location}.",

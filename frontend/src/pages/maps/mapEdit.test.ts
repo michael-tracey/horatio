@@ -18,6 +18,7 @@ const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
   current: true,
   territory_id: null,
   territory_archived: false,
+  editors: [],
   notes: "Watch him.",
   ...over,
 });

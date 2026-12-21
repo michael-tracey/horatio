@@ -286,6 +286,10 @@ def end_membership(
         approval.decided_at = datetime.now(UTC)
     bonds.left_troupe(db, character, troupe)
     db.flush()
+    # It edits no domain on the troupe's maps any more (#1542).
+    from horatio import domain_editors  # imports horatio.maps
+
+    domain_editors.character_left(db, actor, character, "left the troupe", troupe)
     if character.kind == "pc":
         # Its player may be a member no longer: NPCs assigned to them as one end (#1341).
         from horatio import npc_assignments  # imports horatio.notifications

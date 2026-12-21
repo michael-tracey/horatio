@@ -79,7 +79,20 @@ const small = "min-h-11";
  * words and the characters who may feed there. `named` offers someone named in words,
  * which the map's tools leave to the list unless a territory is held so already.
  */
-export function HolderFields({ troupeId, value, onChange, named = true }: { troupeId: string; value: HolderDraft; onChange: (h: HolderDraft) => void; named?: boolean }) {
+export function HolderFields({
+  troupeId,
+  value,
+  onChange,
+  named = true,
+  mapId,
+}: {
+  troupeId: string;
+  value: HolderDraft;
+  onChange: (h: HolderDraft) => void;
+  named?: boolean;
+  /** A domain's editor's (#1542): the characters come by name alone, from the map's own list. */
+  mapId?: string;
+}) {
   const set = (change: Partial<HolderDraft>) => onChange({ ...value, ...change });
   const kinds = KINDS.filter((k) => named || k.value !== "named" || value.kind === "named");
   return (
@@ -94,7 +107,7 @@ export function HolderFields({ troupeId, value, onChange, named = true }: { trou
         </Select>
       </Field>
       {value.kind === "clan" && <ClanChoice troupeId={troupeId} value={value.clan} onChange={(clan) => set({ clan })} />}
-      {value.kind === "character" && <CharacterChoice troupeId={troupeId} value={value.character_id} onChange={(character_id) => set({ character_id })} />}
+      {value.kind === "character" && <CharacterChoice troupeId={troupeId} mapId={mapId} value={value.character_id} onChange={(character_id) => set({ character_id })} />}
       {value.kind === "named" && <NamedFields troupeId={troupeId} value={value} set={set} />}
     </div>
   );
@@ -124,17 +137,34 @@ function ClanChoice({ troupeId, value, onChange }: { troupeId: string; value: st
   );
 }
 
-function CharacterChoice({ troupeId, value, onChange }: { troupeId: string; value: string | null; onChange: (id: string | null) => void }) {
-  const roster = useHome(troupeId);
-  const home = (roster.data ?? []).filter((c) => c.home).sort((a, b) => a.character_name.localeCompare(b.character_name));
-  if (roster.error) return <ErrorText error={roster.error} />;
+function CharacterChoice({ troupeId, mapId, value, onChange }: { troupeId: string; mapId?: string; value: string | null; onChange: (id: string | null) => void }) {
+  const roster = useQuery({
+    queryKey: ["roster", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/characters", { params: { path: { troupe_id: troupeId } } })),
+    enabled: !mapId,
+  });
+  // An editor's: the troupe's characters by name alone (horatio.api.maps.character_names).
+  const names = useQuery({
+    queryKey: ["map-characters", mapId],
+    queryFn: () => unwrap(api.GET("/api/maps/{map_id}/characters", { params: { path: { map_id: mapId! } } })),
+    enabled: !!mapId,
+  });
+  const source = mapId ? names : roster;
+  const home = mapId
+    ? (names.data ?? []).map((c) => ({ id: c.id, name: c.name, kind: c.kind }))
+    : (roster.data ?? []).filter((c) => c.home).map((c) => ({ id: c.character_id, name: c.character_name, kind: c.kind }));
+  home.sort((a, b) => a.name.localeCompare(b.name));
+  if (source.error) return <ErrorText error={source.error} />;
+  // One staff chose who isn't on the editor's list keeps their place.
+  const kept = value && source.data && !home.some((c) => c.id === value);
   return (
     <Field label="Character" hint="One of the troupe's PCs or NPCs, at home here.">
       <Select required className={small} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
-        <option value="">{roster.isPending ? "Loading…" : "Choose a character"}</option>
+        <option value="">{source.isPending ? "Loading…" : "Choose a character"}</option>
+        {kept && <option value={value}>The character it's assigned to now</option>}
         {home.map((c) => (
-          <option key={c.character_id} value={c.character_id}>
-            {c.kind === "npc" ? `${c.character_name} (NPC)` : c.character_name}
+          <option key={c.id} value={c.id}>
+            {c.kind === "npc" ? `${c.name} (NPC)` : c.name}
           </option>
         ))}
       </Select>

@@ -10,6 +10,8 @@ import { Segmented } from "../../components/Segmented";
 import { Toggle } from "../../components/Toggle";
 import { Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
 import { useDates } from "../../dates";
+import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions } from "./DomainEditors";
+import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import {
@@ -18,7 +20,6 @@ import {
   areaIn,
   areaName,
   domainHolding,
-  dropPoint,
   endsOn,
   FEWEST_POINTS,
   movePoint,
@@ -72,20 +73,25 @@ export function useMapTools({
   /** A pin's Move and Lock (#1523), on its panel as on its card. */
   pinActions?: (pin: MapPinOut) => ReactNode;
 }) {
-  const [on, setOn] = useState(false);
+  const [wanted, setOn] = useState(false);
+  // Tools for those who keep the map or edit a domain on it; taken away with a grant (#1542).
+  const on = wanted && (map.can_edit || map.editing.length > 0);
   const [tool, setTool] = useState<Tool>({ kind: "look" });
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const changes = useMapChanges(map.id);
   const area = on && chosen?.what === "area" ? (withPast(map, past, today()).areas.find((a) => a.id === chosen.id) ?? null) : null;
   const pin = on && chosen?.what === "pin" ? (map.pins.find((p) => p.id === chosen.id) ?? null) : null;
+  // A domain's editor (#1542): their tools change only what their grant allows.
+  const editor = editsDomain(map);
+  const editable = area && mayEditArea(map, area) ? area : null;
   useEffect(() => setVertex(null), [chosen?.id]);
 
   const preview = (m: MapOut): MapOut => {
     if (!moving) return m;
     return { ...m, areas: m.areas.map((a) => (a.id === moving.id ? { ...a, points: movePoint(a.points, moving.at, moving.to) } : a)) };
   };
-  const shownArea = area && preview({ ...map, areas: [area] }).areas[0]!;
+  const shownArea = editable && preview({ ...map, areas: [editable] }).areas[0]!;
 
   const begin = (next: Tool) => {
     choose(null);
@@ -109,24 +115,24 @@ export function useMapTools({
     },
     tapPoint: (i) => setVertex((v) => (v === i ? null : i)),
     dragPoint: (i, p, done) => {
-      if (!area) return;
-      if (!done) return setMoving({ what: "point", id: area.id, at: i, to: p });
+      if (!editable) return;
+      if (!done) return setMoving({ what: "point", id: editable.id, at: i, to: p });
       setMoving(null);
       setVertex(i);
-      const before = area.points;
+      const before = editable.points;
       const points = movePoint(before, i, p);
       void changes.run({
-        optimistic: (m) => ({ ...m, areas: m.areas.map((a) => (a.id === area.id ? { ...a, points } : a)) }),
-        save: () => drawing.changeArea(map.id, area.id, { points }),
-        message: `Moved a point of ${areaName(area)}.`,
-        undo: () => drawing.changeArea(map.id, area.id, { points: before }),
+        optimistic: (m) => ({ ...m, areas: m.areas.map((a) => (a.id === editable.id ? { ...a, points } : a)) }),
+        save: () => drawing.changeArea(map.id, editable.id, { points }),
+        message: `Moved a point of ${areaName(editable)}.`,
+        undo: () => drawing.changeArea(map.id, editable.id, { points: before }),
       });
     },
   };
 
   /** A pin dragged while editing (pinDrag.ts), saved with Undo; not while drawing or placing one. */
   const movePin =
-    tool.kind === "look"
+    tool.kind === "look" && !editor
       ? (moved: MapPinOut, x: number, y: number) => {
           const was = { x: moved.x, y: moved.y };
           void changes.run({
@@ -148,6 +154,7 @@ export function useMapTools({
   const toolbar = on ? (
     <Toolbar
       tool={tool}
+      editor={editor}
       error={changes.error}
       onDraw={() => begin({ kind: "draw", points: [] })}
       onPin={() => begin({ kind: "pin", at: null })}
@@ -159,7 +166,21 @@ export function useMapTools({
 
   let panel: ReactNode = null;
   if (on) {
-    if (tool.kind === "drawn")
+    if (tool.kind === "drawn" && editor)
+      panel = (
+        <NewDomainTerritory
+          map={map}
+          troupeId={troupeId}
+          points={tool.points}
+          changes={changes}
+          onCancel={look}
+          onDone={(id) => {
+            look();
+            choose({ what: "area", id });
+          }}
+        />
+      );
+    else if (tool.kind === "drawn")
       panel = (
         <NewArea
           map={map}
@@ -186,7 +207,22 @@ export function useMapTools({
           }}
         />
       );
-    } else if (tool.kind === "look" && area)
+    } else if (editor && tool.kind === "look" && area)
+      panel = (
+        <DomainAreaPanel
+          key={area.id}
+          map={map}
+          area={area}
+          troupeId={troupeId}
+          vertex={vertex}
+          changes={changes}
+          save={(points) => drawing.changeArea(map.id, area.id, { points })}
+          onVertex={setVertex}
+          onClose={() => choose(null)}
+        />
+      );
+    else if (editor && tool.kind === "look") panel = <p className="text-sm text-mist">Tap your domain on the map to change it. Only staff change the rest.</p>;
+    else if (tool.kind === "look" && area)
       panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} />;
     else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} actions={pinActions?.(pin)} onClose={() => choose(null)} />;
     else if (tool.kind === "look") panel = <p className="text-sm text-mist">Tap an area or a pin to change it, or draw an area or add a pin with the buttons above.</p>;
@@ -245,6 +281,7 @@ export function PastClaimsSwitch({ map, on, onChange }: { map: Pick<MapOut, "are
 
 function Toolbar({
   tool,
+  editor,
   error,
   onDraw,
   onPin,
@@ -253,6 +290,8 @@ function Toolbar({
   onDone,
 }: {
   tool: Tool;
+  /** A domain's editor (#1542), who neither draws districts or claims nor places pins. */
+  editor: boolean;
   error: unknown;
   onDraw: () => void;
   onPin: () => void;
@@ -290,6 +329,13 @@ function Toolbar({
     buttons = (
       <Button variant="ghost" className={small} onClick={onCancel}>
         Cancel
+      </Button>
+    );
+  } else if (editor) {
+    say = "";
+    buttons = (
+      <Button variant="secondary" className={small} onClick={onDraw}>
+        Draw a territory
       </Button>
     );
   } else {
@@ -541,18 +587,6 @@ function AreaPanel({
       })
       .then((after) => after && setEdits({}));
   };
-  const dropOne = () => {
-    if (vertex === null) return;
-    const points = dropPoint(area.points, vertex);
-    if (!points) return;
-    const before = area.points;
-    onVertex(null);
-    void changes.run({
-      save: () => drawing.changeArea(map.id, area.id, { points }),
-      message: `Took a point out of ${areaName(area)}.`,
-      undo: () => drawing.changeArea(map.id, area.id, { points: before }),
-    });
-  };
   const end = () => {
     const ends_on = endsOn(area, today());
     void changes.run({
@@ -600,14 +634,7 @@ function AreaPanel({
           Drag a point on the map to move it.{" "}
           {vertex === null ? "Tap one to choose it." : `Point ${vertex + 1} of ${area.points.length} is chosen.`}
         </p>
-        {vertex !== null && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" className={small} disabled={area.points.length <= FEWEST_POINTS || changes.saving} onClick={dropOne}>
-              Take out this point
-            </Button>
-            {area.points.length <= FEWEST_POINTS && <span className="self-center text-xs text-mist">An area keeps at least {FEWEST_POINTS} points.</span>}
-          </div>
-        )}
+        <PointActions area={area} vertex={vertex} changes={changes} save={(points) => drawing.changeArea(map.id, area.id, { points })} onVertex={onVertex} />
       </div>
 
       {area.kind === "claim" && !area.ends_on && (
@@ -628,6 +655,7 @@ function AreaPanel({
         </div>
       </form>
 
+      {isDomain(area) && <DomainEditorsSection map={map} area={area} troupeId={troupeId} changes={changes} />}
       {area.kind === "territory" && area.territory_id && (
         <div className="border-t border-ash pt-3">
           <Button variant="secondary" className={small} disabled={changes.saving} onClick={() => revoke(!area.territory_archived)}>

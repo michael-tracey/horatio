@@ -36,6 +36,7 @@ function area(over: Partial<MapAreaOut>): MapAreaOut {
     current: false,
     territory_id: null,
     territory_archived: false,
+    editors: [],
     notes: "",
     ...over,
   };

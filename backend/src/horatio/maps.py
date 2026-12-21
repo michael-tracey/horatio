@@ -37,10 +37,15 @@ moves the pins of their own characters' Havens, and on a real-world map those of
 locations their characters control, unless staff lock one (`may_move`). With none yet,
 they place one by hand where they may move it (`may_place`). Running staff move and
 place any.
+
+Domain editors (#1542; horatio.domain_editors): staff let a character edit a domain,
+its feeding territories inside its border, or its border too (`may_edit_domain`,
+`may_change_area`). Its player sees the map as a player does, but for that domain,
+shown to them while it holds, though it is secret.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
@@ -48,7 +53,7 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, map_tiles, shapes, territories, troupe_zones
+from horatio import audit, domain_editors, map_tiles, shapes, territories, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -98,6 +103,15 @@ class Viewer:
     venues: frozenset[uuid.UUID] = field(default_factory=frozenset[uuid.UUID])
     # Today, on the troupe's clock: which claims are current.
     today: date = date.min
+    # The domains they edit (#1542; horatio.domain_editors), each at its highest level:
+    # "feeding" or "borders". Never staff's, who edit every domain.
+    domains: frozenset[tuple[uuid.UUID, str]] = field(
+        default_factory=frozenset[tuple[uuid.UUID, str]]
+    )
+
+    def level(self, domain_id: uuid.UUID | None) -> str | None:
+        """How far they edit the domain: "feeding", "borders", or None."""
+        return next((lv for d, lv in self.domains if d == domain_id), None)
 
     def owns(self, location: Location) -> bool:
         """The location is one of their characters' Havens, or one they control."""
@@ -130,12 +144,16 @@ def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
             ScheduledGame.ends_at > troupe_zones.now(),
         )
     )
+    domains: dict[uuid.UUID, domain_editors.Level] = {}
+    if not staff:
+        domains = domain_editors.levels(domain_editors.held(db, user, troupe))
     return Viewer(
         staff=staff,
         characters=frozenset(characters),
         territories=territories.on(troupe),
         venues=frozenset(v for v in venues if v is not None),
         today=troupe_zones.rule_day(troupe),
+        domains=frozenset(domains.items()),
     )
 
 
@@ -152,6 +170,9 @@ def sees_area(who: Viewer, the_map: Map, area: MapArea, territory: FeedingTerrit
     if area.kind == "district":
         return True
     if area.kind == "claim":
+        # A domain they edit, while it holds, though it is secret (#1542).
+        if who.level(area.id) is not None and current(area, who.today):
+            return True
         return the_map.claims_shown and area.public and current(area, who.today)
     return who.territories and territory is not None and territory.archived_at is None
 
@@ -180,6 +201,78 @@ def may_move(who: Viewer, the_map: Map, pin: MapPin, location: Location | None) 
     if who.staff:
         return True
     return location is not None and not pin.locked and may_place(who, the_map, location)
+
+
+def may_edit_domain(who: Viewer, domain_id: uuid.UUID | None, level: str = "feeding") -> bool:
+    """Whether they may edit the domain at `level` (#1542; horatio.domain_editors):
+    staff, any; an editor, their own, as far as their grant goes."""
+    if who.staff:
+        return True
+    return domain_id is not None and domain_editors.rank(who.level(domain_id)) >= (
+        domain_editors.rank(level)
+    )
+
+
+# What an editor may change of their domain's border: its points, and nothing else.
+BORDER_FIELDS = frozenset({"points"})
+# What an editor gives drawing a feeding territory in their domain, a new one; and
+# changing one there: its shape, who holds it, the domain (another of theirs), and
+# whether it is revoked.
+DRAWING_FIELDS = frozenset({"kind", "points", "domain_id", "new_territory", "holder"})
+TERRITORY_CHANGES = frozenset({"points", "domain_id", "holder", "revoked"})
+# Whom an editor assigns a territory to: a clan, a character as a personal domain, the
+# Rack, or no one. Words for a pack are the Feeding territories list's, which is staff's.
+EDITOR_HOLDERS = frozenset({"unassigned", "clan", "character", "rack"})
+
+
+def may_draw_area(
+    who: Viewer,
+    kind: str,
+    domain_id: uuid.UUID | None,
+    fields: Iterable[str],
+    holder_kind: str | None = None,
+) -> bool:
+    """Whether they may draw the area, giving these `fields`: staff, any; an editor, a
+    new feeding territory in a domain they edit, assigned to a clan, a character, the
+    Rack or no one."""
+    if who.staff:
+        return True
+    given = set(fields)
+    return (
+        kind == "territory"
+        and given <= DRAWING_FIELDS
+        and "new_territory" in given
+        and (holder_kind is None or holder_kind in EDITOR_HOLDERS)
+        and may_edit_domain(who, domain_id)
+    )
+
+
+def may_change_area(
+    who: Viewer,
+    area: MapArea,
+    fields: Iterable[str],
+    *,
+    domain_to: uuid.UUID | None = None,
+    holder_kind: str | None = None,
+) -> bool:
+    """Whether they may make the change, giving these `fields`, to the area: staff, any;
+    an editor at the borders level, the points of their own domain's border; and any
+    editor, a feeding territory's shape in a domain they edit, kept in one they edit
+    (`domain_to`, if it moves), and whom it is assigned to. Districts, pins, and claims
+    for other sects and holders are staff's."""
+    if who.staff:
+        return True
+    given = set(fields)
+    if area.kind == "claim":
+        return given <= BORDER_FIELDS and may_edit_domain(who, area.id, "borders")
+    if area.kind == "territory":
+        return (
+            given <= TERRITORY_CHANGES
+            and may_edit_domain(who, area.domain_id)
+            and ("domain_id" not in given or may_edit_domain(who, domain_to))
+            and (holder_kind is None or holder_kind in EDITOR_HOLDERS)
+        )
+    return False
 
 
 def placeable(db: Session, who: Viewer, the_map: Map) -> list[Location]:

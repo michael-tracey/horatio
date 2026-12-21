@@ -117,6 +117,7 @@ const district: MapAreaOut = {
   current: false,
   territory_id: null,
   territory_archived: false,
+  editors: [],
   notes: "",
 };
 const haven: MapPinOut = {

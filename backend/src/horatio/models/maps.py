@@ -1,7 +1,7 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -145,3 +145,30 @@ class MapPin(Record):
     locked: Mapped[bool] = mapped_column(default=False, server_default="false")
     # For staff only.
     notes: Mapped[str] = mapped_column(default="", server_default="")
+
+
+class DomainEditor(Record):
+    """A character staff let edit a domain on the map (#1542; horatio.domain_editors):
+    a domain claim's feeding territories, inside its border, or its border too. Its
+    player edits it, or for an NPC, those it is assigned to. It ends when the character
+    leaves play, and staff see that it did."""
+
+    __tablename__ = "domain_editors"
+    __table_args__ = (
+        CheckConstraint("level in ('feeding', 'borders')", name="level"),
+        UniqueConstraint("domain_id", "character_id", name="uq_domain_editors"),
+    )
+
+    # The domain: a domain claim (MapArea, kind claim).
+    domain_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("map_areas.id", ondelete="CASCADE"), index=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("characters.id", ondelete="CASCADE"), index=True
+    )
+    # feeding: the feeding territories inside the border. borders: the border as well.
+    level: Mapped[str]
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    # When it ended, the character having left play, and why in a few words ("retired").
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_why: Mapped[str] = mapped_column(default="", server_default="")
