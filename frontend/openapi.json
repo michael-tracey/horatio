@@ -2050,6 +2050,18 @@
       },
       "AreaOut": {
         "properties": {
+          "ask_again_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Again At"
+          },
           "build": {
             "anyOf": [
               {
@@ -2067,6 +2079,18 @@
             },
             "title": "Credits",
             "type": "array"
+          },
+          "data_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data From"
           },
           "east": {
             "title": "East",
@@ -2095,6 +2119,10 @@
           "north": {
             "title": "North",
             "type": "number"
+          },
+          "refreshing": {
+            "title": "Refreshing",
+            "type": "boolean"
           },
           "size": {
             "anyOf": [
@@ -2161,7 +2189,10 @@
           "error",
           "tiles",
           "style",
-          "credits"
+          "credits",
+          "data_from",
+          "refreshing",
+          "ask_again_at"
         ],
         "title": "AreaOut",
         "type": "object"
@@ -134584,6 +134615,60 @@
           }
         },
         "summary": "Request Area",
+        "tags": [
+          "world maps"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh": {
+      "post": {
+        "description": "Take an area one of the troupe's maps shows again, for newer map data, in the\nbackground (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a\nday an area, as Protomaps' builds are daily and each taking is tens of MB.",
+        "operationId": "refresh_area_api_troupes__troupe_id__world_maps_areas__area_id__refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "area_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Area Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AreaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Refresh Area",
         "tags": [
           "world maps"
         ]

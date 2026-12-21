@@ -17914,6 +17914,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Area
+         * @description Take an area one of the troupe's maps shows again, for newer map data, in the
+         *     background (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a
+         *     day an area, as Protomaps' builds are daily and each taking is tens of MB.
+         */
+        post: operations["refresh_area_api_troupes__troupe_id__world_maps_areas__area_id__refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/written-rules": {
         parameters: {
             query?: never;
@@ -19580,10 +19602,14 @@ export interface components {
         };
         /** AreaOut */
         AreaOut: {
+            /** Ask Again At */
+            ask_again_at: string | null;
             /** Build */
             build: string | null;
             /** Credits */
             credits: components["schemas"]["CreditOut"][];
+            /** Data From */
+            data_from: string | null;
             /** East */
             east: number;
             /** Error */
@@ -19597,6 +19623,8 @@ export interface components {
             max_zoom: number;
             /** North */
             north: number;
+            /** Refreshing */
+            refreshing: boolean;
             /** Size */
             size: number | null;
             /** South */
@@ -84279,6 +84307,38 @@ export interface operations {
                 "application/json": components["schemas"]["AreaIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AreaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_area_api_troupes__troupe_id__world_maps_areas__area_id__refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                area_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             202: {

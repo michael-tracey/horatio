@@ -147,7 +147,7 @@ describe("the Maps card in Setup › The world (#1522)", () => {
       full: {
         w1: full(world, {
           view: { lat: 43.65, lon: -79.38, zoom: 12 },
-          tile_area: { id: "a1", state: "ready", west: -79.6, south: 43.55, east: -79.35, north: 43.75, max_zoom: 15, build: null, size: 1, error: null, tiles: "/t", style: "/s", credits: [] },
+          tile_area: { id: "a1", state: "ready", west: -79.6, south: 43.55, east: -79.35, north: 43.75, max_zoom: 15, build: null, size: 1, error: null, tiles: "/t", style: "/s", credits: [], data_from: null, refreshing: false, ask_again_at: null },
         }),
       },
     });
@@ -161,6 +161,33 @@ describe("the Maps card in Setup › The world (#1522)", () => {
     // Undo puts the view back.
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { view: { lat: 43.65, lon: -79.38, zoom: 12 }, bounds: null } }));
+  });
+
+  it("says when a real-world map's data is from, and gets newer data once a day", async () => {
+    const world = summary({ id: "w1", name: "Toronto", kind: "world" });
+    const area = { id: "a1", state: "ready" as const, west: -79.6, south: 43.55, east: -79.35, north: 43.75, max_zoom: 15, build: "20260315.pmtiles", size: 1, error: null, tiles: "/t", style: "/s", credits: [], data_from: "2026-03-15", refreshing: false, ask_again_at: null };
+    const calls = answering({ maps: [world], world: true, full: { w1: full(world, { view: { lat: 43.65, lon: -79.38, zoom: 12 }, tile_area: area }) } });
+    show();
+    expect(await screen.findByText("Map data from March 2026.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Get newer map data" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "POST", path: "/api/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh" });
+    expect(await screen.findByText("Getting newer map data for Toronto.")).toBeTruthy();
+  });
+
+  it("says newer data is on its way, or when it can be asked for again", async () => {
+    const world = summary({ id: "w1", name: "Toronto", kind: "world" });
+    const other = summary({ id: "w2", name: "Lakeside", kind: "world", main: false, position: 1 });
+    const area = { id: "a1", state: "ready" as const, west: -79.6, south: 43.55, east: -79.35, north: 43.75, max_zoom: 15, build: null, size: 1, error: null, tiles: "/t", style: "/s", credits: [], data_from: "2026-12-20", refreshing: true, ask_again_at: "2026-12-22T10:00:00Z" };
+    const view = { lat: 43.65, lon: -79.38, zoom: 12 };
+    answering({ maps: [world, other], world: true, full: { w1: full(world, { view, tile_area: area }), w2: full(other, { view, tile_area: { ...area, id: "a2", refreshing: false } }) } });
+    show();
+    const toronto = await screen.findByRole("listitem", { name: "Toronto" });
+    expect(await within(toronto).findByText("Getting newer map data. The map shows what it has till then.")).toBeTruthy();
+    expect(within(toronto).queryByRole("button", { name: "Get newer map data" })).toBeNull();
+    const lakeside = screen.getByRole("listitem", { name: "Lakeside" });
+    expect(((await within(lakeside).findByRole("button", { name: "Get newer map data" })) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(lakeside).getByText(/Newer map data can be asked for once a day: again from/)).toBeTruthy();
   });
 
   it("renames, reorders, makes main and switches claims off, each with Undo, and asks before deleting", async () => {

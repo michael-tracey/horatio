@@ -25,6 +25,7 @@ DB_PORT=54329
 LOG="$ROOT/.local/logs/e2e-api.log"
 UPLOADS="$ROOT/.local/e2e-uploads"
 HISTORIES="$ROOT/.local/e2e-conversations"
+TILES="$ROOT/.local/e2e-map-tiles"
 
 build=true
 parallel=false
@@ -43,6 +44,13 @@ done
 say() { printf '\033[1;33m==>\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# World maps' fonts, icons and pmtiles program (#1534), fetched once into a folder every
+# checkout shares, as start-local.sh does; the tests' tiles come from the repository.
+MAP_FILES="${XDG_CACHE_HOME:-$HOME/.cache}/horatio/map-files"
+mkdir -p "$MAP_FILES"
+flock "$MAP_FILES.lock" sh "$ROOT/deploy/map-files.sh" "$MAP_FILES" >/dev/null \
+  || fail "World maps' files couldn't be fetched into $MAP_FILES (deploy/map-files.sh)."
 
 if $parallel; then
   # Build before taking a slot, so a slot is held only while tests can run in it.
@@ -94,6 +102,7 @@ if $parallel; then
   LOG="$ROOT/.local/logs/e2e-api-slot-$slot.log"
   UPLOADS="$ROOT/.local/e2e-uploads-slot-$slot"
   HISTORIES="$ROOT/.local/e2e-conversations-slot-$slot"
+  TILES="$ROOT/.local/e2e-map-tiles-slot-$slot"
   export HORATIO_E2E_DB_PORT="$DB_PORT"
   stack() { docker compose -p "$PROJECT" -f "$ROOT/compose.e2e.yaml" "$@"; }
   remove_stack() { stack down -v --remove-orphans >/dev/null 2>&1 || true; }
@@ -153,11 +162,17 @@ cd "$ROOT/backend"
 # already signed in. Authenticator apps get a key of the suite's own, and passkeys
 # are signed for the address the suite opens. Nobody hears of new blog articles on
 # the bell (horatio.blog_bell): a notice to every account would change the bell's
-# count in whatever other test is running then. Addresses are placed on world maps
-# from a made-up gazetteer in the API (HORATIO_FAKE_ADDRESSES, #1523), so nothing asks
-# Nominatim; world maps' tiles stay off.
+# count in whatever other test is running then.
+# World maps are on (#1534), and reach nothing outside: a city's tiles are taken from
+# a small file of central Toronto's in the repository (frontend/e2e/world/), into a
+# fresh folder each run, and addresses are placed from a made-up gazetteer in the API
+# (HORATIO_FAKE_ADDRESSES, #1523), whose places all fall inside it. Every request the
+# API makes over HTTP goes to a proxy that isn't there (port 9), so one to Protomaps,
+# Nominatim or anywhere else fails at once, and with it the test that needed it.
 E2E_TOTP_KEY="ZTJlIG9ubHk6IG5vdCBhIHJlYWwga2V5ICEhISEhISE="
+NOWHERE=http://127.0.0.1:9
 rm -rf "$UPLOADS" && mkdir -p "$UPLOADS"
+rm -rf "$TILES" && mkdir -p "$TILES"
 # Closed conversations' histories (#1466) in a folder standing in for the bucket,
 # fresh each run like the pictures; the tests write made-up ones there too
 # (horatio.conversation_samples), so the suite sees it as well as the API.
@@ -167,8 +182,10 @@ HORATIO_COOKIE_SECURE=false HORATIO_FRONTEND_DIST="$ROOT/frontend/dist" HORATIO_
   HORATIO_AUTH_LIMITS=false HORATIO_TWO_STEP_FOR_CUSTODIANS=false HORATIO_TOTP_KEY="$E2E_TOTP_KEY" \
   HORATIO_WEBAUTHN_ORIGIN="http://localhost:$PORT" \
   HORATIO_DISCORD_BOT_TOKEN= HORATIO_SMTP_HOST= HORATIO_DARK_PACK_DIR= HORATIO_BLOG_BELL=false \
-  HORATIO_WORLD_MAPS=false HORATIO_FAKE_ADDRESSES=true \
-  setsid uv run uvicorn horatio.app:app --port "$PORT" --timeout-keep-alive 300 >"$LOG" 2>&1 < /dev/null 9>&- &
+  HORATIO_WORLD_MAPS=true HORATIO_MAP_FILES_DIR="$MAP_FILES" HORATIO_MAP_TILES_DIR="$TILES" \
+  HORATIO_MAP_TILES_SOURCE="$ROOT/frontend/e2e/world/toronto.pmtiles" HORATIO_FAKE_ADDRESSES=true \
+  setsid uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$NOWHERE HTTPS_PROXY=$NOWHERE http_proxy=$NOWHERE https_proxy=$NOWHERE \
+  uvicorn horatio.app:app --port "$PORT" --timeout-keep-alive 300 >"$LOG" 2>&1 < /dev/null 9>&- &
 api=$!
 stop_api() {
   kill -TERM -- "-$api" 2>/dev/null || kill -TERM "$api" 2>/dev/null || true

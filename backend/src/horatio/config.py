@@ -44,24 +44,36 @@ class Settings(BaseSettings):
     # World maps (horatio.map_tiles and horatio.address_lookups, #1520): real-world maps
     # of a troupe's city, and placing a Haven from its address. The server alone
     # reaches outside for them: it takes a city's tiles from Protomaps once, and asks
-    # OpenStreetMap's Nominatim for addresses; no one's browser ever does. Off, world
-    # maps aren't offered and nothing is asked of either. They also need somewhere to
-    # keep the tiles, and the map files (fonts, icons and the `pmtiles` program),
-    # which the image has at /app/map-files and deploy/map-files.sh fetches for
-    # development.
-    world_maps: bool = False
+    # OpenStreetMap's Nominatim for addresses; no one's browser ever does. On unless
+    # switched off (#1534), for a server that can't keep tiles or mustn't reach out:
+    # off, world maps aren't offered and nothing is asked of either. They also need
+    # somewhere to keep the tiles, and the map files (fonts, icons and the `pmtiles`
+    # program), which the image has at /app/map-files, and start-local.sh and
+    # e2e-local.sh fetch for development (deploy/map-files.sh); without those, world
+    # maps say they aren't set up here.
+    world_maps: bool = True
     map_tiles_dir: str | None = None
     map_files_dir: str | None = None
     # The PMTiles archive cities' tiles are taken from: an https address or a file on
-    # the server. Unset, the newest of Protomaps' daily builds of the whole world.
+    # the server. Unset, the newest of Protomaps' daily builds of the whole world. The
+    # e2e suite names a small file of central Toronto's (frontend/e2e/world/).
     map_tiles_source: str | None = None
+    # Keeping the tiles (horatio.map_tile_upkeep, #1536), at startup and then daily:
+    # an area no map has shown for `map_tiles_unused_days` is removed, and a failed
+    # one, or a half-written file, after `map_tiles_failed_days`; an area a map shows
+    # is taken again from the newest build once its data is `map_tiles_refresh_months`
+    # old (0: never by age; staff can still ask). Off, nothing is removed or refreshed.
+    map_tiles_upkeep: bool = True
+    map_tiles_unused_days: float = 30
+    map_tiles_failed_days: float = 1
+    map_tiles_refresh_months: float = 6
     # The Nominatim service addresses are asked of. Only change it for one of your own:
     # OpenStreetMap's allows a request a second at most, which Horatio keeps to.
     nominatim_url: str = "https://nominatim.openstreetmap.org"
     # The e2e suite's only (e2e-local.sh, .github/workflows/frontend.yml): addresses
     # are looked up in a made-up gazetteer inside the API (horatio.address_lookups.fake)
-    # rather than asked of Nominatim, and lookups count as switched on while world maps'
-    # tiles stay off. Never on a real server: its places are made up.
+    # rather than asked of Nominatim, and lookups count as switched on even with world
+    # maps off. Never on a real server: its places are made up.
     fake_addresses: bool = False
 
     # Where people reach the app, for links in messages sent outside it.

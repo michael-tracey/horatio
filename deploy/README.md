@@ -107,8 +107,8 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      `HORATIO_*` setting, the three go only in `production.env`: the playbook
      copies them into the container's `app.env`, and Cloud Build, which only builds
      the image, needs nothing new.
-   - **Optional, world maps** (#1520): `HORATIO_WORLD_MAPS=true`. Nothing else to
-     set up or install: see [World maps](#world-maps).
+   - **World maps** (#1520) are on, with nothing to set up or install; set
+     `HORATIO_WORLD_MAPS=false` to switch them off. See [World maps](#world-maps).
    - `HORATIO_PUBLIC_URL` must name the same host as `domain` in `playbook.yml`.
 
 ## Deploying
@@ -327,7 +327,9 @@ app's own, so the Tools tab can replace or remove it.
 A troupe's map can be a real-world map of its city (#1518). Everything a player's
 browser needs for one comes from Horatio itself, so no one's address reaches a third
 party: the map's tiles, its style, its fonts and its icons. Only the server reaches
-outside, and only while `HORATIO_WORLD_MAPS=true` (`production.env`):
+outside. World maps are on unless `HORATIO_WORLD_MAPS=false` is set in
+`production.env` (#1534); with it, they aren't offered and the server asks neither
+service anything:
 
 - **Tiles.** When staff set up a world map, the app takes that city's vector tiles,
   once, from [Protomaps](https://docs.protomaps.com/basemaps/downloads)' daily build
@@ -371,10 +373,31 @@ style are BSD-3-Clause.
 The tiles are not in the nightly backup: if the folder is lost, or the database is
 restored on a new host, the app takes every city's tiles again, under the same
 addresses, the next time it starts. A taking interrupted by a restart starts again
-too. A city's tiles stay as they were when they were taken. To try world maps in development, run
-`deploy/map-files.sh <folder>` and set `HORATIO_WORLD_MAPS=true`,
-`HORATIO_MAP_FILES_DIR=<folder>` and `HORATIO_MAP_TILES_DIR` to another folder in
-`backend/.env`.
+too.
+
+The app keeps the folder tidy by itself (#1536), when it starts and then once a day:
+a city's tiles that no map has shown for 30 days are deleted, as are tiles that failed
+to fetch, half-written files after a day, and any `<id>.pmtiles` the database doesn't
+know of (nothing else in the folder is touched). Tiles a map shows are fetched again
+from the newest build once their data is 6 months old, one city at a time, into a
+temporary file that replaces the old one only once it is whole, under the same
+address. A storyteller can ask for newer data from the map's card in Setup › The
+world, once a day per city. It logs what it removed and refreshed, with the sizes.
+The `HORATIO_MAP_TILES_UPKEEP`, `_UNUSED_DAYS`, `_FAILED_DAYS` and `_REFRESH_MONTHS`
+settings change this (`production.env.example`).
+
+In development, `start-local.sh` sets world maps up by itself: it runs `map-files.sh`
+into `~/.cache/horatio/map-files` when that is missing or out of date (once, about
+40 MB to download), and keeps the tiles in `.local/map-tiles`. `HORATIO_MAP_FILES_DIR`
+and `HORATIO_MAP_TILES_DIR` in `backend/.env` take their place;
+`HORATIO_WORLD_MAPS=false` there switches world maps off. Addresses are looked up with
+Nominatim from your machine.
+
+The e2e suite reaches neither service (`e2e-local.sh` and CI's `frontend.yml`): its
+tiles are taken from a small file of central Toronto's in the repository
+(`frontend/e2e/world/`, `HORATIO_MAP_TILES_SOURCE`), its addresses from a made-up
+gazetteer (`HORATIO_FAKE_ADDRESSES`), and the API's every outside request goes to a
+proxy that isn't there, so one that is made fails the test that needed it.
 
 ## Backups
 

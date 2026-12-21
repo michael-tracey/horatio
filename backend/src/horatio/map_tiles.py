@@ -6,12 +6,15 @@
 from Protomaps' build of the whole world, once, with the `pmtiles` program
 (`pmtiles extract`, which reads only the pieces of the ~140 GB build it needs, over
 HTTP range requests), into a PMTiles file of its own in HORATIO_MAP_TILES_DIR. A city
-is tens of MB. The file never changes after; a newer one would be another area. The
-browser reads it a piece at a time with range requests (MapLibre with the `pmtiles`
-protocol), from /api/map-files/tiles/<id>.pmtiles: in production nginx serves those
-straight from the folder (deploy/nginx-horatio.conf.j2), and elsewhere the API does
-(horatio.api.world_maps). An area that already covers the box asked for is used again,
-so two troupes in one city share one file.
+is tens of MB. The browser reads it a piece at a time with range requests (MapLibre
+with the `pmtiles` protocol), from /api/map-files/tiles/<id>.pmtiles: in production
+nginx serves those straight from the folder (deploy/nginx-horatio.conf.j2), and
+elsewhere the API does (horatio.api.world_maps). An area that already covers the box
+asked for is used again, so two troupes in one city share one file. Areas no map shows
+are cleared out in time, and those a map shows are taken again for newer data, as
+themselves (horatio.map_tile_upkeep, #1536): the address the style gives carries when
+the file was taken (`tiles_path`), so a browser never mixes the old file's pieces with
+the new one's.
 
 Taking tiles runs in the background, one area at a time, in a thread of the API
 process (as horatio.fetching's jobs do); each area's state is in the database, so a
@@ -35,18 +38,18 @@ import subprocess
 import threading
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
 from horatio import fetching
 from horatio.config import get_settings
-from horatio.models import MapTileArea, User
+from horatio.models import Map, MapTileArea, User
 
 log = logging.getLogger(__name__)
 
@@ -77,6 +80,11 @@ FONTS = (
     "Noto Sans Devanagari Regular v1",
 )
 TILE_FILE = re.compile(r"([0-9a-f-]{36})\.pmtiles")
+# A file being written, out of nginx's sight until it is whole: the first taking of an
+# area's tiles (.part), or a newer taking of them (.refresh, horatio.map_tile_upkeep).
+PART_FILE = re.compile(r"\.([0-9a-f-]{36})\.(part|refresh)")
+# Protomaps names each build for the day it was made.
+BUILD_DAY = re.compile(r"(\d{4})(\d{2})(\d{2})\.pmtiles")
 FONT_RANGE = re.compile(r"\d{1,5}-\d{1,5}\.pbf")
 SPRITE = re.compile(r"(light|dark)(@2x)?\.(json|png)")
 
@@ -127,9 +135,12 @@ def available() -> bool:
     return get_settings().world_maps and tiles_dir() is not None and program() is not None
 
 
-def tiles_path(area_id: uuid.UUID) -> str:
-    """Where the browser reads an area's tiles."""
-    return f"/api/map-files/tiles/{area_id}.pmtiles"
+def tiles_path(area: MapTileArea) -> str:
+    """Where the browser reads an area's tiles: with when they were taken, as tiles are
+    kept for a year in the browser's cache and a refresh writes the same file anew
+    (horatio.map_tile_upkeep). nginx and the API both ignore it."""
+    taken = f"?v={int(area.finished_at.timestamp() * 1000)}" if area.finished_at is not None else ""
+    return f"/api/map-files/tiles/{area.id}.pmtiles{taken}"
 
 
 def style_path(area_id: uuid.UUID) -> str:
@@ -197,7 +208,9 @@ def request(db: Session, user: User | None, box: Box) -> MapTileArea:
     made, that covers it, or a new one waiting to be taken (call `start` once it is
     committed)."""
     box = checked(box)
-    covering = db.scalars(
+    # Locked, and no longer unused, so the upkeep can't remove it before its map is
+    # saved; one it is removing as this asks is passed over.
+    area = db.scalars(
         select(MapTileArea)
         .where(
             MapTileArea.west <= box.west,
@@ -208,12 +221,14 @@ def request(db: Session, user: User | None, box: Box) -> MapTileArea:
             MapTileArea.state.in_(("waiting", "extracting", "ready")),
         )
         .order_by(MapTileArea.created_at.desc(), MapTileArea.id.desc())
-    )
-    area = covering.first()
+        .limit(1)
+        .with_for_update()
+    ).first()
     if area is not None:
+        area.unused_since = None
         if area.state == "ready" and tile_file(f"{area.id}.pmtiles") is None:
             _again(area)
-            db.flush()
+        db.flush()
         return area
     area = MapTileArea(
         west=box.west,
@@ -227,6 +242,49 @@ def request(db: Session, user: User | None, box: Box) -> MapTileArea:
     db.add(area)
     db.flush()
     return area
+
+
+def data_from(area: MapTileArea) -> date | None:
+    """The day an area's map data is from: its Protomaps build's, or else (a source of
+    the server's own) the day it was taken."""
+    found = BUILD_DAY.fullmatch(area.build or "")
+    if found is not None and area.state == "ready":
+        try:
+            return date(*(int(part) for part in found.groups()))
+        except ValueError:
+            pass
+    if area.state == "ready" and area.finished_at is not None:
+        return area.finished_at.date()
+    return None
+
+
+def taken_up(db: Session, area_id: uuid.UUID) -> bool:
+    """A map shows the area now: no longer unused (#1536). Locked till the map is
+    saved, so the upkeep can't remove it meanwhile. False if there is no such area."""
+    area = db.scalars(
+        select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
+    ).first()
+    if area is None:
+        return False
+    area.unused_since = None
+    return True
+
+
+def left(db: Session, area_id: uuid.UUID | None) -> None:
+    """A map no longer shows the area: if no other map does, it is unused from now, and
+    removed once it has been for long enough (horatio.map_tile_upkeep)."""
+    if area_id is None:
+        return
+    db.flush()
+    db.execute(
+        update(MapTileArea)
+        .where(
+            MapTileArea.id == area_id,
+            MapTileArea.unused_since.is_(None),
+            ~exists().where(Map.tile_area_id == area_id),
+        )
+        .values(unused_since=datetime.now(UTC))
+    )
 
 
 def _again(area: MapTileArea) -> None:
@@ -350,15 +408,17 @@ def source() -> tuple[str, str]:
     return BUILD + newest, newest
 
 
-def extract(area: MapTileArea, address: str) -> int:
-    """Take the area's tiles from the archive at `address` into its file. Its size."""
+def extract(area: MapTileArea, address: str, writing: str = "part") -> int:
+    """Take the area's tiles from the archive at `address` into its file. Its size. The
+    file is written under another name (`.<id>.<writing>`, see PART_FILE), then put in
+    place whole, in one step, so nginx never serves half of it."""
     root, pmtiles = tiles_dir(), program()
     if root is None or pmtiles is None:
         raise fetching.Failed("World maps aren't set up on this server.")
     root.mkdir(parents=True, exist_ok=True)
     final = root / f"{area.id}.pmtiles"
     # Out of nginx's sight until it is whole.
-    part = root / f".{area.id}.part"
+    part = root / f".{area.id}.{writing}"
     part.unlink(missing_ok=True)
     box = ",".join(f"{v:.6f}" for v in (area.west, area.south, area.east, area.north))
     try:
@@ -414,7 +474,7 @@ def style(area: MapTileArea, flavor: str, site: str) -> dict[str, Any]:
         "sources": {
             "protomaps": {
                 "type": "vector",
-                "url": f"pmtiles://{site}{tiles_path(area.id)}",
+                "url": f"pmtiles://{site}{tiles_path(area)}",
                 "attribution": CREDITS_HTML,
             }
         },

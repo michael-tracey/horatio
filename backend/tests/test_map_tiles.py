@@ -3,21 +3,23 @@ tiles taken once from Protomaps' build of the world, then read a piece at a time
 pmtiles program and Protomaps' list of builds are stood in for: no test reaches them."""
 
 import json
+import os
 import re
 import subprocess
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection, Engine, select, text
 from sqlalchemy.orm import Session
 
-from horatio import fetching, map_tiles
-from horatio.config import get_settings
+from horatio import fetching, map_tile_upkeep, map_tiles
+from horatio.config import Settings, get_settings
 from horatio.models import MapTileArea
 from tests.api_helpers import Troupe
 
@@ -91,6 +93,8 @@ def world(
     pmtiles, protomaps = Pmtiles(), Protomaps()
     monkeypatch.setattr(map_tiles, "run", pmtiles)
     monkeypatch.setattr(map_tiles, "_running", False)
+    for name, value in (("_running", False), ("_wanted", False), ("_clear_wanted", False)):
+        monkeypatch.setattr(map_tile_upkeep, name, value)
     monkeypatch.setattr(fetching, "transport", httpx.MockTransport(protomaps))
     monkeypatch.setattr(fetching, "launch", lambda work: work())
     monkeypatch.setattr(
@@ -110,6 +114,13 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
 
 def ask(troupe: Troupe, box: dict[str, float] = TORONTO, who: str = "storyteller") -> Any:
     return getattr(troupe, who).client.post(f"/troupes/{troupe.id}/world-maps/areas", json=box)
+
+
+def test_world_maps_are_on_unless_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    # On by default (#1534); the tests' own settings (conftest) have them off.
+    assert Settings.model_fields["world_maps"].default is True
+    monkeypatch.setenv("HORATIO_WORLD_MAPS", "false")
+    assert not Settings().world_maps
 
 
 def test_off_until_switched_on_and_always_credits_openstreetmap(troupe: Troupe) -> None:
@@ -136,7 +147,13 @@ def test_a_citys_tiles_are_taken_once_from_the_newest_build_and_served_by_horati
     area = made.json()
     assert area["state"] == "ready", area
     assert (area["build"], area["size"], area["max_zoom"]) == ("20261220.pmtiles", len(TILES), 15)
-    assert area["tiles"] == f"/api/map-files/tiles/{area['id']}.pmtiles"
+    # With when they were taken, as a refresh writes the same file anew (#1536).
+    assert re.fullmatch(rf"/api/map-files/tiles/{area['id']}\.pmtiles\?v=\d{{13}}", area["tiles"])
+    assert (area["data_from"], area["refreshing"], area["ask_again_at"]) == (
+        "2026-12-20",
+        False,
+        None,
+    )
     assert area["style"] == f"/api/world-maps/areas/{area['id']}/style.json"
 
     # The newest build whose tiles the style suits (version 4), its box and zoom.
@@ -196,7 +213,7 @@ def test_the_style_names_horatios_own_tiles_fonts_and_icons(
     assert found["glyphs"] == f"{site}/api/map-files/fonts/{{fontstack}}/{{range}}.pbf"
     assert found["sprite"] == f"{site}/api/map-files/sprites/light"
     source = found["sources"]["protomaps"]
-    assert source["url"] == f"pmtiles://{site}/api/map-files/tiles/{area['id']}.pmtiles"
+    assert source["url"] == f"pmtiles://{site}{area['tiles']}"
     assert "OpenStreetMap" in source["attribution"] and "Protomaps" in source["attribution"]
     assert len(found["layers"]) > 50
     # Every address in it is Horatio's own: none of a third party's.
@@ -337,3 +354,413 @@ def test_areas_a_restart_left_are_taken_up_again(
     assert len(pmtiles.asked) == 3
     assert troupe.player.client.get(f"/world-maps/areas/{left.id}").json()["state"] == "ready"
     assert troupe.player.client.get(f"/world-maps/areas/{uuid.uuid4()}").status_code == 404
+
+
+# --- keeping the tiles (#1536) -------------------------------------------------------------
+
+
+def world_map(troupe: Troupe, area_id: str, name: str = "The city") -> str:
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/maps",
+        json={
+            "name": name,
+            "kind": "world",
+            "view": {"lat": 43.65, "lon": -79.38, "zoom": 12},
+            "tile_area_id": area_id,
+        },
+    )
+    assert made.status_code == 201, made.text
+    return made.json()["id"]
+
+
+def later(monkeypatch: pytest.MonkeyPatch, **by: float) -> datetime:
+    """The upkeep's clock, moved on."""
+    at = datetime.now(UTC) + timedelta(**by)
+    monkeypatch.setattr(map_tile_upkeep, "now", lambda: at)
+    return at
+
+
+def area_row(session: Session, area_id: str) -> MapTileArea | None:
+    session.expire_all()
+    return session.get(MapTileArea, uuid.UUID(area_id))
+
+
+def test_an_unused_area_is_removed_only_after_its_grace_period(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = ask(troupe).json()
+    tiles = tmp_path / "tiles" / f"{area['id']}.pmtiles"
+    city = world_map(troupe, area["id"])
+
+    # A map shows it: never removed, however long the clock runs.
+    later(monkeypatch, days=400)
+    assert map_tile_upkeep.once()
+    found = area_row(session, area["id"])
+    assert found is not None and found.unused_since is None
+    assert tiles.is_file()
+
+    # Its map deleted, it is unused from then; kept through the grace period, so a map
+    # set up again by mistake doesn't fetch it again.
+    assert troupe.storyteller.client.delete(f"/maps/{city}").status_code == 204
+    found = area_row(session, area["id"])
+    assert found is not None and found.unused_since is not None
+    later(monkeypatch, days=29)
+    assert map_tile_upkeep.once()
+    assert area_row(session, area["id"]) is not None and tiles.is_file()
+
+    # Taken up again by another map: its clock starts again.
+    other = world_map(troupe, area["id"], "Again")
+    found = area_row(session, area["id"])
+    assert found is not None and found.unused_since is None
+    later(monkeypatch, days=60)
+    map_tile_upkeep.once()
+    assert area_row(session, area["id"]) is not None
+
+    # Moved to another area with "Use this view": unused, and after 30 days, gone.
+    elsewhere = ask(troupe, {"west": 2.2, "south": 48.8, "east": 2.4, "north": 48.9}).json()
+    moved = troupe.storyteller.client.patch(
+        f"/maps/{other}", json={"tile_area_id": elsewhere["id"]}
+    )
+    assert moved.status_code == 200, moved.text
+    later(monkeypatch, days=31)
+    assert map_tile_upkeep.once()
+    assert area_row(session, area["id"]) is None
+    assert not tiles.exists()
+    assert area_row(session, elsewhere["id"]) is not None
+    assert (tmp_path / "tiles" / f"{elsewhere['id']}.pmtiles").is_file()
+
+
+def test_the_upkeep_finds_areas_left_unused_by_any_path_and_never_touches_one_in_use(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = ask(troupe).json()
+    # Asked for, but no map saved with it: the upkeep starts its clock.
+    map_tile_upkeep.once()
+    found = area_row(session, area["id"])
+    assert found is not None and found.unused_since is not None
+    # A map points at it, though its clock was left running long ago (as by a path
+    # that doesn't stop it): still never removed, and its clock is stopped.
+    world_map(troupe, area["id"])
+    found = area_row(session, area["id"])
+    assert found is not None
+    found.unused_since = datetime.now(UTC) - timedelta(days=400)
+    session.commit()
+    later(monkeypatch, days=1)
+    map_tile_upkeep.once()
+    found = area_row(session, area["id"])
+    assert found is not None and found.unused_since is None
+    assert (tmp_path / "tiles" / f"{area['id']}.pmtiles").is_file()
+
+
+def test_an_area_being_fetched_is_never_removed(
+    world: tuple[Pmtiles, Protomaps], session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    long_ago = datetime.now(UTC) - timedelta(days=400)
+    waiting = MapTileArea(
+        west=-1.0, south=51.0, east=0.0, north=52.0, max_zoom=15, unused_since=long_ago
+    )
+    taking = MapTileArea(
+        west=2.0,
+        south=48.0,
+        east=2.5,
+        north=49.0,
+        max_zoom=15,
+        state="extracting",
+        unused_since=long_ago,
+    )
+    session.add_all([waiting, taking])
+    session.commit()
+    later(monkeypatch, days=1)
+    assert map_tile_upkeep.once()
+    assert area_row(session, str(waiting.id)) is not None
+    assert area_row(session, str(taking.id)) is not None
+
+
+def test_failed_areas_go_after_a_day_unless_a_map_shows_them(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, _ = world
+    pmtiles.fails = True
+    failed = ask(troupe).json()
+    shown = ask(troupe, {"west": 2.2, "south": 48.8, "east": 2.4, "north": 48.9}).json()
+    assert (failed["state"], shown["state"]) == ("failed", "failed")
+    world_map(troupe, shown["id"])
+
+    later(monkeypatch, hours=12)
+    map_tile_upkeep.once()
+    assert area_row(session, failed["id"]) is not None
+    later(monkeypatch, hours=25)
+    map_tile_upkeep.once()
+    assert area_row(session, failed["id"]) is None
+    assert area_row(session, shown["id"]) is not None
+
+
+def test_stray_and_half_written_files_go_and_nothing_else_does(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = ask(troupe).json()
+    folder = tmp_path / "tiles"
+    unknown = folder / f"{uuid.uuid4()}.pmtiles"
+    unknown.write_bytes(TILES)
+    old_part = folder / f".{uuid.uuid4()}.part"
+    old_part.write_bytes(b"half")
+    old_refresh = folder / f".{area['id']}.refresh"
+    old_refresh.write_bytes(b"half")
+    two_days_ago = (datetime.now(UTC) - timedelta(days=2)).timestamp()
+    for path in (old_part, old_refresh):
+        os.utime(path, (two_days_ago, two_days_ago))
+    # Being written now, by a taking or a refresh.
+    writing = folder / f".{uuid.uuid4()}.part"
+    writing.write_bytes(b"half")
+    # Not named as Horatio names its files: never touched.
+    notes = folder / "notes.txt"
+    notes.write_text("mine")
+    (folder / "keep").mkdir()
+
+    assert map_tile_upkeep.once()
+    assert sorted(p.name for p in folder.iterdir()) == sorted(
+        [f"{area['id']}.pmtiles", writing.name, "notes.txt", "keep"]
+    )
+
+
+def test_a_refresh_keeps_the_area_and_swaps_its_file_in_only_once_whole(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, protomaps = world
+    area = ask(troupe).json()
+    world_map(troupe, area["id"])
+    tiles = tmp_path / "tiles" / f"{area['id']}.pmtiles"
+    newer = b"PMTiles\x03" + b"newer" * 100
+    protomaps.builds = [*BUILDS, {"key": "20270701.pmtiles", "version": "4.16.0"}]
+    seen: list[bytes] = []
+
+    def taking(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        pmtiles.asked.append(args)
+        # Written beside the old file, out of nginx's sight; the old one is whole meanwhile.
+        assert Path(args[3]).name == f".{area['id']}.refresh"
+        Path(args[3]).write_bytes(newer[:10])
+        seen.append(tiles.read_bytes())
+        Path(args[3]).write_bytes(newer)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(map_tiles, "run", taking)
+    # Not due yet: 5 months old.
+    found = area_row(session, area["id"])
+    assert found is not None and found.finished_at is not None
+    found.finished_at -= timedelta(days=150)
+    session.commit()
+    assert map_tile_upkeep.once()
+    assert seen == []
+
+    # Over 6 months old: taken again from the newest build, as the same area.
+    later(monkeypatch, days=40)
+    assert map_tile_upkeep.once()
+    assert seen == [TILES]
+    assert tiles.read_bytes() == newer
+    assert sorted(p.name for p in tiles.parent.iterdir()) == [tiles.name]
+    again = troupe.player.client.get(f"/world-maps/areas/{area['id']}").json()
+    assert (again["id"], again["state"], again["build"]) == (
+        area["id"],
+        "ready",
+        "20270701.pmtiles",
+    )
+    assert (again["size"], again["data_from"]) == (len(newer), "2027-07-01")
+    # The same file, under a new version, so no browser mixes old pieces with new.
+    assert again["tiles"].split("?")[0] == area["tiles"].split("?")[0]
+    assert again["tiles"] != area["tiles"]
+    # Done for now: not again on the next day's run.
+    assert map_tile_upkeep.once()
+    assert len(seen) == 1
+
+
+def test_a_refresh_that_fails_leaves_the_map_as_it_was(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, _ = world
+    area = ask(troupe).json()
+    world_map(troupe, area["id"])
+    found = area_row(session, area["id"])
+    assert found is not None and found.finished_at is not None
+    found.finished_at -= timedelta(days=200)
+    session.commit()
+    before = troupe.player.client.get(f"/world-maps/areas/{area['id']}").json()
+    pmtiles.fails = True
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 2
+    after = troupe.player.client.get(f"/world-maps/areas/{area['id']}").json()
+    assert after == before
+    assert sorted(p.name for p in (tmp_path / "tiles").iterdir()) == [f"{area['id']}.pmtiles"]
+    # Tried again the next day, not over and over.
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 2
+    later(monkeypatch, days=1, hours=1)
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 3
+
+
+def test_staff_ask_for_newer_data_once_a_day(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    connection: Connection,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, _ = world
+    area = ask(troupe).json()
+    url = f"/troupes/{troupe.id}/world-maps/areas/{area['id']}/refresh"
+    # Only for an area one of the troupe's maps shows.
+    assert troupe.storyteller.client.post(url).status_code == 404
+    world_map(troupe, area["id"])
+    for who in ("narrator", "player", "stranger"):
+        assert getattr(troupe, who).client.post(url).status_code == 403, who
+
+    # While its tiles are being taken again, it shows as being refreshed, so the card
+    # keeps asking till the new ones are there. (Read straight from the connection.)
+    during: list[bool] = []
+
+    def taking(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        asked_at, tried_at = connection.execute(
+            select(MapTileArea.refresh_asked_at, MapTileArea.refresh_tried_at).where(
+                MapTileArea.id == uuid.UUID(area["id"])
+            )
+        ).one()
+        during.append(asked_at is not None and (tried_at is None or asked_at > tried_at))
+        return pmtiles(args, **kwargs)
+
+    monkeypatch.setattr(map_tiles, "run", taking)
+    asked = troupe.assistant.client.post(url)
+    assert asked.status_code == 202, asked.text
+    # Taken again straight away here (in the background on a server).
+    assert len(pmtiles.asked) == 2
+    assert during == [True]
+    done = asked.json()
+    assert (done["id"], done["state"], done["refreshing"]) == (area["id"], "ready", False)
+    assert done["ask_again_at"] is not None
+    assert done["tiles"] != area["tiles"]
+
+    # Once a day an area: Protomaps makes a build a day, and each is tens of MB.
+    again = troupe.storyteller.client.post(url)
+    assert again.status_code == 429
+    assert "try again tomorrow" in again.json()["detail"]
+    assert 0 < int(again.headers["retry-after"]) <= 24 * 3600
+    # Another troupe in the same city shares the area, and its limit.
+    other = troupe.custodian.client.post(
+        "/troupes", json={"name": "Princes of the Dawn", "lead_handle": troupe.lead.handle}
+    ).json()["id"]
+    made = troupe.lead.client.post(
+        f"/troupes/{other}/maps",
+        json={"name": "Dawn", "kind": "world", "view": {"lat": 43.6, "lon": -79.4, "zoom": 12}},
+    )
+    assert made.status_code == 201, made.text
+    shared = troupe.lead.client.patch(
+        f"/maps/{made.json()['id']}", json={"tile_area_id": area["id"]}
+    )
+    assert shared.status_code == 200, shared.text
+    refused = troupe.lead.client.post(f"/troupes/{other}/world-maps/areas/{area['id']}/refresh")
+    assert refused.status_code == 429
+    assert len(pmtiles.asked) == 2
+
+    later(monkeypatch, days=1, minutes=1)
+    assert troupe.storyteller.client.post(url).status_code == 202
+    assert len(pmtiles.asked) == 3
+
+
+def test_an_ask_waits_its_turn_while_a_run_is_under_way(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, _ = world
+    area = ask(troupe).json()
+    world_map(troupe, area["id"])
+    launched: list[Callable[[], None]] = []
+    monkeypatch.setattr(fetching, "launch", launched.append)
+    url = f"/troupes/{troupe.id}/world-maps/areas/{area['id']}/refresh"
+    asked = troupe.storyteller.client.post(url).json()
+    assert asked["refreshing"] is True
+    # A second start, as the daily run comes round meanwhile, launches nothing more.
+    map_tile_upkeep.start()
+    assert len(launched) == 1
+    launched[0]()
+    assert len(pmtiles.asked) == 2
+    session.expire_all()
+    assert troupe.player.client.get(f"/world-maps/areas/{area['id']}").json()["refreshing"] is False
+    # Finished, it starts again when asked.
+    map_tile_upkeep.start()
+    assert len(launched) == 2
+
+
+def test_only_one_upkeep_runs_at_a_time(
+    world: tuple[Pmtiles, Protomaps], troupe: Troupe, session: Session, engine: Engine
+) -> None:
+    area = ask(troupe).json()
+    # Unused long enough (set here: a run of this test's own would hold the lock till
+    # the test ends, and the other connection would wait for it).
+    found = area_row(session, area["id"])
+    assert found is not None
+    found.unused_since = datetime.now(UTC) - timedelta(days=31)
+    session.commit()
+    # Another process's run holds the lock: this one does nothing.
+    with engine.connect() as other:
+        other.execute(
+            text("select pg_advisory_lock(hashtext(:key))"), {"key": map_tile_upkeep.LOCK}
+        )
+        try:
+            assert map_tile_upkeep.once() is False
+            assert area_row(session, area["id"]) is not None
+        finally:
+            other.execute(
+                text("select pg_advisory_unlock(hashtext(:key))"), {"key": map_tile_upkeep.LOCK}
+            )
+    assert map_tile_upkeep.once() is True
+    assert area_row(session, area["id"]) is None
+
+
+def test_switched_off_the_upkeep_leaves_everything(
+    world: tuple[Pmtiles, Protomaps],
+    troupe: Troupe,
+    session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area = ask(troupe).json()
+    monkeypatch.setattr(get_settings(), "map_tiles_upkeep", False)
+    later(monkeypatch, days=400)
+    assert map_tile_upkeep.once() is False
+    assert area_row(session, area["id"]) is not None
+    defaults = Settings.model_fields
+    assert (
+        defaults["map_tiles_upkeep"].default,
+        defaults["map_tiles_unused_days"].default,
+        defaults["map_tiles_failed_days"].default,
+        defaults["map_tiles_refresh_months"].default,
+    ) == (True, 30, 1, 6)
+
+
+def test_data_from_a_source_of_its_own_is_the_day_it_was_taken(
+    world: tuple[Pmtiles, Protomaps], troupe: Troupe, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "map_tiles_source", "/srv/planet/world.pmtiles")
+    area = ask(troupe).json()
+    assert area["data_from"] == datetime.now(UTC).date().isoformat()
