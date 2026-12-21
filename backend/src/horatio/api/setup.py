@@ -1,23 +1,25 @@
 """How far a troupe is set up (issue #377): the few things a new lead does first,
-each done or not, and how many house rules it has in each part of House rules, which
-heads that tab for its running staff (#1048). In one request, from what the troupe already
-holds; its other settings are on the troupe itself.
+each done or not, and how many house rules it has in each part of House rules. In one
+request, from what the troupe already holds; its other settings are on the troupe itself.
+Setup (#1515) reads from it too which of the troupe's settings differ from a new troupe's,
+and how many rows of its own it keeps of each kind, for its "Changed" marks and counts.
 
 And Getting your troupe ready (#1049), the steps a new troupe takes in order, for
 its Overview: each done or not from what the troupe holds now, never ticked by
-hand. Its storytellers hide the card, and bring it back from Settings › Getting ready. Invite
+hand. Its storytellers hide the card, and bring it back from Setup › At a glance. Invite
 players leaves it once the troupe is as many days old as the custodian chooses (#1129)."""
 
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import exists, func, or_, select
 
 from horatio import audit
+from horatio import troupe_settings_share as share
 from horatio.api.connectors import connectors_out
 from horatio.api.downtimes import staff_troupe
 from horatio.api.house_rules import checks_out, other_settings, splat_house_rules
@@ -26,12 +28,15 @@ from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import (
     Approval,
+    BackstoryQuestionSet,
     Character,
+    ChronicleMotif,
     DowntimeCycle,
     HouseTrait,
     ScheduledGame,
     ServerSetting,
     Troupe,
+    TroupeLocationQuality,
     TroupeMembership,
     TroupeStaff,
     XpRangeEntry,
@@ -69,6 +74,58 @@ class SetupOut(BaseModel):
     house_traits: int
     other: int
     connectors: list[SetupConnector]
+    # The troupe's settings (columns of `troupes`, by name) that differ from what a new
+    # troupe has: every one Export carries, and the few it doesn't (#1515).
+    changed: list[str] = []
+    # How many rows of its own the troupe keeps of each kind: Export's kinds ("cost",
+    # "check", "house_trait"...), and its location qualities, backstory question sets
+    # and the entries of its setting document ("motif").
+    rows: dict[str, int] = {}
+
+
+# The troupe's own settings Export leaves out, which Setup still marks when they differ
+# from a new troupe's (#1515).
+SETUP_ONLY_SETTINGS = (
+    "time_zone",
+    "staff_two_step",
+    "seated_clans",
+    "contact_stopped",
+    "throw_images",
+    "setting_subtitle",
+    "setting_teaser",
+    "setting_power",
+    "setting_agency",
+)
+
+
+def changed_settings(troupe: Troupe) -> list[str]:
+    """The troupe's settings that differ from what a new troupe has, by column."""
+    keys = [*share.SETTINGS, *SETUP_ONLY_SETTINGS]
+    return [k for k in keys if share.setting_value(troupe, k) != share.setting_value_of_default(k)]
+
+
+def own_rows(db: DbSession, troupe: Troupe) -> dict[str, int]:
+    """How many rows of its own the troupe keeps of each kind: those Export carries, as it
+    finds them, and a few it doesn't."""
+    target = share.Target(db, troupe)
+    rows = {
+        kind: len(share.KINDS[kind].export(target))
+        for kinds in share.SECTION_KINDS.values()
+        for kind in kinds
+    }
+
+    def count(model: Any, *where: Any) -> int:
+        found = select(func.count()).select_from(model).where(model.troupe_id == troupe.id, *where)
+        return db.scalar(found) or 0
+
+    rows["location_quality"] = count(
+        TroupeLocationQuality, TroupeLocationQuality.archived_at.is_(None)
+    )
+    rows["backstory_question_set"] = count(
+        BackstoryQuestionSet, BackstoryQuestionSet.archived_at.is_(None)
+    )
+    rows["motif"] = count(ChronicleMotif)
+    return rows
 
 
 @dataclass(frozen=True)
@@ -161,6 +218,8 @@ def troupe_setup(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Setu
             )
             for c in connectors_out(db, troupe.id, user)
         ],
+        changed=changed_settings(troupe),
+        rows=own_rows(db, troupe),
     )
 
 
