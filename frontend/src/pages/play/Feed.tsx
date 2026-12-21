@@ -138,7 +138,7 @@ function StartSheet({
   const [chosen, setChosen] = useState(() => defaultPlan(herd));
   const full = blood.value >= blood.most;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 shadow-2xl" role="dialog" aria-label="Feed">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl" role="dialog" aria-label="Feed">
       <div className="mx-auto flex max-w-3xl flex-col gap-2">
         {choices.length === 1 ? (
           <>
@@ -199,7 +199,7 @@ function Countdown({
 }) {
   useWakeLock(true);
   return (
-    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-6 bg-night px-4 text-center" role="dialog" aria-modal="true" aria-label="Feeding">
+    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-6 bg-night px-safe-4 pt-safe pb-safe text-center" role="dialog" aria-modal="true" aria-label="Feeding">
       <div>
         <h2 className="text-xl text-gold">Feeding</h2>
         <p className="text-sm text-mist">
@@ -228,14 +228,14 @@ function Finished({ plan, result, onDone, onUndo }: { plan: Plan; result: NonNul
   const [motion] = useState(() => !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const { gained, rest } = resultText(plan, result);
   return (
-    <div className="fixed inset-0 z-30 overflow-hidden bg-night" role="dialog" aria-modal="true" aria-label="You fed">
+    <div className="fixed inset-0 z-30 overflow-hidden bg-night pt-safe pb-safe" role="dialog" aria-modal="true" aria-label="You fed">
       <div className={motion ? "feed-rise absolute inset-0" : "feed-fade absolute inset-0"} data-motion={motion ? "fill" : "fade"} data-testid="feed-fill">
         <svg className="absolute inset-x-0 top-0 h-6 w-full -translate-y-full text-blood-bright" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 10 Q 12.5 0 25 6 T 50 6 T 75 6 T 100 4 V10 Z" fill="currentColor" />
         </svg>
         <div className="h-full w-full bg-linear-to-b from-blood-bright via-blood to-[#4a0f1b]" />
       </div>
-      <div className={motion ? "feed-after relative flex h-full items-center justify-center px-4" : "relative flex h-full items-center justify-center px-4"}>
+      <div className={motion ? "feed-after relative flex h-full items-center justify-center px-safe-4" : "relative flex h-full items-center justify-center px-safe-4"}>
         <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-lg border border-parchment/30 bg-night/85 p-6 text-center shadow-2xl">
           <p className="font-display text-2xl text-parchment">You fed.</p>
           <p>

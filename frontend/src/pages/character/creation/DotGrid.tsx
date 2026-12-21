@@ -28,7 +28,7 @@ function useFiltered(traits: TraitOut[], picks: Picks) {
 }
 
 /** Holds the counters in view while a long list scrolls under them (on a phone, the page). */
-const STICKY = "sticky top-0 z-10 -mx-2 bg-dusk/95 px-2 py-2 backdrop-blur";
+const STICKY = "sticky top-safe z-10 -mx-2 bg-dusk/95 px-2 py-2 backdrop-blur";
 
 /** Ratings at which a trait cannot be picked, and why: Generation 2 for a Thin Blooded vampire. */
 export type RatingBar = { ratings: number[]; note: ReactNode };

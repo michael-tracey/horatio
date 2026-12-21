@@ -105,7 +105,7 @@ export function NotificationBell({ beforeSetup = false }: { beforeSetup?: boolea
         <div
           role="dialog"
           aria-label="Notifications"
-          className="fixed inset-x-4 top-16 z-20 max-h-[70vh] overflow-y-auto rounded-lg border border-ash bg-dusk whitespace-normal shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
+          className="fixed top-safe-16 right-safe-4 left-safe-4 z-20 max-h-[70vh] overflow-y-auto rounded-lg border border-ash bg-dusk whitespace-normal shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-96"
         >
           {items.length === 0 && (
             <div className="px-4 py-2">

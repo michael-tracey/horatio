@@ -178,7 +178,7 @@ function NavGroups({ groups, pathname, big, nested, onChoose }: { groups: TabGro
  */
 function TroupeSidebar({ troupe, can, role, groups, pathname }: { troupe: TroupeOut; can: ReturnType<typeof abilities>; role: string; groups: TabGroup[]; pathname: string }) {
   return (
-    <aside className="sticky top-4 z-10 flex max-h-[calc(100dvh-2rem)] w-56 shrink-0 flex-col rounded-lg border border-ash bg-dusk max-md:hidden lg:w-60 print:hidden">
+    <aside className="sticky top-safe-4 z-10 flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-56 shrink-0 flex-col rounded-lg border border-ash bg-dusk max-md:hidden lg:w-60 print:hidden">
       <div className="flex flex-col gap-0.5 px-4 pt-4 pb-3">
         <span className="font-display text-lg leading-tight text-gold wrap-anywhere">{troupe.name}</span>
         {role && <span className="text-xs text-mist">You: {role}</span>}
@@ -223,7 +223,7 @@ function TroupeTopBar({
   // Shut when the page changes underneath it.
   useEffect(() => setSearching(false), [pathname]);
   return (
-    <div className="sticky top-0 z-20 -mx-4 -mt-6 mb-4 border-b border-ash bg-dusk/95 backdrop-blur sm:-mt-8 md:hidden print:hidden">
+    <div className="sticky top-safe z-20 -mx-4 -mt-6 mb-4 border-b border-ash bg-dusk/95 backdrop-blur sm:-mt-8 md:hidden print:hidden">
       <div className="flex min-h-14 items-center gap-1 px-1">
         {back ? (
           <Link to={back.to} aria-label={`Back to ${back.label}`} className={BAR_BUTTON}>
@@ -274,7 +274,7 @@ function TroupeBottomBar({
   const cell = (on: boolean) =>
     cx("relative flex min-h-15 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px]", on ? "text-gold" : "text-mist hover:text-parchment");
   return (
-    <nav aria-label="Shortcuts" className="troupe-shortcuts fixed inset-x-0 bottom-0 z-30 flex border-t border-ash bg-dusk pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+    <nav aria-label="Shortcuts" className="troupe-shortcuts fixed inset-x-0 bottom-0 z-30 flex border-t border-ash bg-dusk px-safe pb-safe md:hidden print:hidden">
       {shortcuts(groups, troupe.id, can).map(({ tab, short }) => {
         const on = !menuOpen && tab === open;
         return (
@@ -337,7 +337,7 @@ function TroupeMenu({
       ref={ref}
       aria-label="Troupe menu"
       onClose={onClose}
-      className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-dusk p-0 text-parchment backdrop:bg-black/60 open:flex open:flex-col md:hidden"
+      className="m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-dusk p-0 px-safe pt-safe text-parchment backdrop:bg-black/60 open:flex open:flex-col md:hidden"
     >
       <div className="flex items-center gap-2 border-b border-ash py-1 pr-1 pl-4">
         <div className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -349,7 +349,7 @@ function TroupeMenu({
         </button>
       </div>
       {open && (
-        <nav aria-label="Troupe" className="flex-1 overflow-y-auto px-3 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+        <nav aria-label="Troupe" className="flex-1 overflow-y-auto px-3 pt-3 pb-safe-8">
           {recent.length > 0 && (
             <div className="mb-5">
               <p id={recentId} className={HEADING}>

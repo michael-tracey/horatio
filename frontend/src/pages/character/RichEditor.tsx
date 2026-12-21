@@ -171,7 +171,7 @@ function Toolbar({ editor, moreTools }: { editor: Editor | null; moreTools?: (ed
   };
 
   return (
-    <div className="sticky top-0 z-10 rounded-t-md border-b border-line bg-night">
+    <div className="sticky top-safe z-10 rounded-t-md border-b border-line bg-night">
       <div role="toolbar" aria-label="Formatting" className="flex flex-wrap gap-1 p-1" onKeyDown={move}>
         {tools.map((t, i) => (
           <button

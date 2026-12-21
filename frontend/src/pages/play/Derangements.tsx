@@ -149,7 +149,7 @@ function AddSheet({ onAdd, onCancel }: { onAdd: (name: string, source: string) =
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 shadow-2xl" role="dialog" aria-label="Temporary derangement">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl" role="dialog" aria-label="Temporary derangement">
       <form
         className="mx-auto flex max-w-3xl flex-col gap-2"
         onSubmit={(e) => {

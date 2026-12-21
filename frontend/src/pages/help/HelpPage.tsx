@@ -187,7 +187,7 @@ function Topic({ page }: { page: Page }) {
         {sections.length > 0 && (
           <>
             <aside className="hidden lg:block print:hidden">
-              <nav aria-label="On this page" className="sticky top-4 text-sm">
+              <nav aria-label="On this page" className="sticky top-safe-4 text-sm">
                 <SectionLabel as="h2" className="mb-2">On this page</SectionLabel>
                 <SectionList sections={sections} page={page.name} current={anchor} />
               </nav>

@@ -427,7 +427,7 @@ export function SheetTab({
   const available = lines.length > 0 && left != null ? left : Math.max(0, s.xp.balance);
 
   return (
-    <div className={`grid gap-4 lg:grid-cols-[1fr_18rem] ${showCart && lines.length ? "pb-16 lg:pb-0" : ""}`}>
+    <div className={`grid gap-4 lg:grid-cols-[1fr_18rem] ${showCart && lines.length ? "pb-safe-16 lg:pb-0" : ""}`}>
       <div className="flex flex-col gap-3">
         {character.kind === "pc" && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:hidden">

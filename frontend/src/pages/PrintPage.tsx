@@ -147,7 +147,7 @@ function PrintShell({ back, characterId, count, children }: { back: { label: str
   const paper = usePreferences().paper;
   const scale = useFitScale(PAPERS[paper].width);
   return (
-    <div className="min-h-screen bg-neutral-200 py-6 text-black print:min-h-0 print:bg-white print:py-0">
+    <div className="min-h-screen bg-neutral-200 py-6 pt-safe-6 text-black print:min-h-0 print:bg-white print:py-0">
       <style>{pageRule(paper, "0.45in")}</style>
       <div className="mx-auto mb-4 flex items-center justify-between gap-4 px-4 print:hidden" style={{ maxWidth: `${PAPERS[paper].width}in` }}>
         {characterId ? <CharacterWayBack print characterId={characterId} back={back} /> : <BackLink print label={back.label} to={back.to} />}

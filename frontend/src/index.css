@@ -200,6 +200,50 @@ html[data-theme="goblet"] .backdrop-blur {
   }
 }
 
+/* The screen's safe area (#1535). On an iPhone with a notch or Dynamic Island, rounded
+   corners and a home indicator, iOS says how much room to leave for them at each edge:
+   index.html's viewport tag asks for it with viewport-fit=cover, and the page is then
+   drawn under them. Everywhere else every inset is 0, so these change nothing there.
+   Each adds the inset to the spacing it is given: pb-safe-4 is 1rem above the home
+   indicator, pb-safe the inset alone. Paddings for the bars and sheets fixed or sticky at
+   an edge, whose colour goes on to the edge; offsets for what floats there, and for what
+   sticks below the status bar. safeArea.test.ts checks the key elements use them. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+@utility pt-safe-* {
+  padding-top: calc(var(--spacing) * --value(number) + env(safe-area-inset-top, 0px));
+}
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@utility pb-safe-* {
+  padding-bottom: calc(var(--spacing) * --value(number) + env(safe-area-inset-bottom, 0px));
+}
+@utility px-safe {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+@utility px-safe-* {
+  padding-left: calc(var(--spacing) * --value(number) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--spacing) * --value(number) + env(safe-area-inset-right, 0px));
+}
+@utility top-safe {
+  top: env(safe-area-inset-top, 0px);
+}
+@utility top-safe-* {
+  top: calc(var(--spacing) * --value(number) + env(safe-area-inset-top, 0px));
+}
+@utility bottom-safe-* {
+  bottom: calc(var(--spacing) * --value(number) + env(safe-area-inset-bottom, 0px));
+}
+@utility left-safe-* {
+  left: calc(var(--spacing) * --value(number) + env(safe-area-inset-left, 0px));
+}
+@utility right-safe-* {
+  right: calc(var(--spacing) * --value(number) + env(safe-area-inset-right, 0px));
+}
+
 /* A round tap button greyed out (+ at the most): no fill and a faint edge, so it
    can't pass for an empty box, but its sign still seen at 3:1 in line. */
 @utility tap-off {
@@ -219,6 +263,8 @@ html[data-theme="goblet"] .backdrop-blur {
    (#985) still holds; the glow and shadow take no room. */
 @utility play-header {
   @apply sticky top-0 z-10 border-b border-gold bg-night/95 backdrop-blur;
+  /* Its ground goes on under an installed iPhone app's status bar (#1535). */
+  padding-top: env(safe-area-inset-top, 0px);
   box-shadow:
     0 1px 4px color-mix(in oklab, var(--color-gold) 35%, transparent),
     0 6px 14px -2px color-mix(in oklab, var(--color-night) 90%, transparent);
@@ -228,7 +274,7 @@ html[data-theme="goblet"] .backdrop-blur {
    tabbed to stops above the bar rather than under it (#1459). */
 @media (width < 64rem) {
   html:has([data-cart-bar]) {
-    scroll-padding-bottom: 4rem;
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -237,9 +283,33 @@ html[data-theme="goblet"] .backdrop-blur {
     background: var(--color-night);
     color: var(--color-parchment);
   }
+  /* What is scrolled or tabbed to stops clear of the notch and the home indicator (#1535). */
+  html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+    scroll-padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* Sideways, on an iPhone, the page keeps clear of the notch and the rounded corners
+     (#1535): the bars fixed at an edge keep their colour to it, with px-safe. */
   body {
     font-family: var(--font-sans);
     min-height: 100vh;
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  /* Under an installed iPhone app's status bar, the night, so the page scrolled up under it
+     doesn't show through behind the time (#1535). The site's header is above it, so its
+     own ground goes on under the status bar; the sticky parts of a page stop below it
+     (top-safe). 0 high everywhere else. */
+  body::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 15;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--color-night);
+    pointer-events: none;
   }
   h1,
   h2,
@@ -894,7 +964,7 @@ html[data-theme="goblet"] {
    (a field the focus moves to, a menu's last item) stops clear of both bars. */
 @media (width < 48rem) {
   html.troupe-bottom-bar {
-    scroll-padding-top: 4.5rem;
+    scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
   html.troupe-bottom-bar body {
