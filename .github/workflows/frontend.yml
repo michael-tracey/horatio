@@ -82,23 +82,36 @@ jobs:
       # No browser install: the image keeps them in /ms-playwright (PLAYWRIGHT_BROWSERS_PATH).
       - run: npm ci && npm run build
         working-directory: frontend
+      # World maps' fonts, icons and pmtiles program (#1534), as the image has them: kept
+      # in the cache, and fetched only when deploy/map-files.sh changes their versions.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/horatio/map-files
+          key: map-files-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/map-files.sh') }}
+      - run: sh deploy/map-files.sh "$HOME/.cache/horatio/map-files"
       # Keep-alive as e2e-local.sh sets it: Playwright reuses idle connections with
       # no timeout of its own, and one uvicorn drops at 5 s fails with ECONNRESET.
       # No limits on sign-ins and sign-ups either: every test signs up from one address.
       # Nor two-step sign-in for the custodian: tests make custodians partway through,
       # already signed in (e2e-local.sh does the same). Nor bell notices of new blog
       # articles, which would reach every account and change the bell's count in other
-      # tests (e2e-local.sh does the same). Addresses are placed on world maps from a
-      # made-up gazetteer in the API, so nothing asks Nominatim (#1523).
+      # tests (e2e-local.sh does the same). World maps are on and reach nothing outside,
+      # as e2e-local.sh has them (#1534): tiles from the repository's file of central
+      # Toronto, addresses from a made-up gazetteer in the API (#1523), and every request
+      # the API makes over HTTP sent to a proxy that isn't there, so it fails at once.
       - name: Start Horatio
         working-directory: backend
         run: |
-          mkdir -p "$RUNNER_TEMP/uploads" "$RUNNER_TEMP/conversations"
+          mkdir -p "$RUNNER_TEMP/uploads" "$RUNNER_TEMP/conversations" "$RUNNER_TEMP/map-tiles"
+          nowhere=http://127.0.0.1:9
           HORATIO_FRONTEND_DIST=$GITHUB_WORKSPACE/frontend/dist HORATIO_UPLOAD_DIR=$RUNNER_TEMP/uploads HORATIO_AUTH_LIMITS=false \
             HORATIO_CONVERSATIONS_DIR=$RUNNER_TEMP/conversations \
             HORATIO_TWO_STEP_FOR_CUSTODIANS=false HORATIO_TOTP_KEY=ZTJlIG9ubHk6IG5vdCBhIHJlYWwga2V5ICEhISEhISE= \
             HORATIO_WEBAUTHN_ORIGIN=http://localhost:8766 HORATIO_BLOG_BELL=false HORATIO_FAKE_ADDRESSES=true \
-            uv run uvicorn horatio.app:app --port 8766 --timeout-keep-alive 300 > "$RUNNER_TEMP/horatio.log" 2>&1 &
+            HORATIO_WORLD_MAPS=true HORATIO_MAP_FILES_DIR=$HOME/.cache/horatio/map-files HORATIO_MAP_TILES_DIR=$RUNNER_TEMP/map-tiles \
+            HORATIO_MAP_TILES_SOURCE=$GITHUB_WORKSPACE/frontend/e2e/world/toronto.pmtiles \
+            uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$nowhere HTTPS_PROXY=$nowhere http_proxy=$nowhere https_proxy=$nowhere \
+            uvicorn horatio.app:app --port 8766 --timeout-keep-alive 300 > "$RUNNER_TEMP/horatio.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/horatio.pid"
           for i in $(seq 1 30); do curl -sf localhost:8766/api/health && break; sleep 1; done
       # The list reporter puts each test's time in the log, to weigh the shards by;

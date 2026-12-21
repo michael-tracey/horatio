@@ -582,7 +582,7 @@ A troupe can keep maps of its domain: districts, domain claims, feeding territor
 
 **Setup › The world › Maps** holds the maps themselves:
 
-- **Add a map**: a **picture** (a period map, a screenshot, one drawn by hand), which you can upload now or later, or a **real-world map**, where you say which city. Real-world maps work only where the server has them switched on; otherwise the card says so.
+- **Add a map**: a **picture** (a period map, a screenshot, one drawn by hand), which you can upload now or later, or a **real-world map**, where you say which city. Real-world maps are on unless the server has them switched off; then the card says so.
 - For a picture map, **Upload a picture** or **Replace the picture**. Shapes and pins keep their places on it as fractions of the picture.
 - For a real-world map, Horatio fetches the streets around the place you named, which takes a minute or two. Move and zoom the small map to where it should open and choose **Use this view**. **Choose another place** fetches another part of the world.
 - **Make it the main map** (the one the Map page opens on), **Rename**, the **↑** and **↓** buttons to reorder, and **Players see its public domain claims**.

@@ -72,8 +72,9 @@ def no_outside_services(monkeypatch: pytest.MonkeyPatch) -> None:
     # in; a test of two-step sign-in asks it of them (test_api_two_step).
     monkeypatch.setattr(settings, "two_step_for_custodians", False)
     monkeypatch.setattr(settings, "totp_key", TOTP_KEY)
-    # Nor Protomaps or Nominatim (#1520): world maps stay off, and a test that turns
-    # them on stubs both, as these stand-ins fail any test that reaches for them.
+    # Nor Protomaps or Nominatim (#1520): world maps, on by default (#1534), are off
+    # here, and a test that turns them on stubs both, as these stand-ins fail any test
+    # that reaches for them.
     monkeypatch.setattr(settings, "world_maps", False)
     monkeypatch.setattr(settings, "fake_addresses", False)
     for name in ("map_tiles_dir", "map_files_dir", "map_tiles_source"):

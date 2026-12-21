@@ -17,7 +17,7 @@ from sqlalchemy import Connection, select
 from sqlalchemy.orm import Session
 
 from horatio import fetching, map_tiles
-from horatio.config import get_settings
+from horatio.config import Settings, get_settings
 from horatio.models import MapTileArea
 from tests.api_helpers import Troupe
 
@@ -110,6 +110,13 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
 
 def ask(troupe: Troupe, box: dict[str, float] = TORONTO, who: str = "storyteller") -> Any:
     return getattr(troupe, who).client.post(f"/troupes/{troupe.id}/world-maps/areas", json=box)
+
+
+def test_world_maps_are_on_unless_switched_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    # On by default (#1534); the tests' own settings (conftest) have them off.
+    assert Settings.model_fields["world_maps"].default is True
+    monkeypatch.setenv("HORATIO_WORLD_MAPS", "false")
+    assert not Settings().world_maps
 
 
 def test_off_until_switched_on_and_always_credits_openstreetmap(troupe: Troupe) -> None:
