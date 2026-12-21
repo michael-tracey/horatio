@@ -7,6 +7,7 @@ import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { WebLink } from "../../components/WebLink";
 import { useAction } from "../../hooks";
+import { AddressPlacement } from "../maps/AddressPlacement";
 import { canChoose, countText } from "./haven";
 
 export function useHaven(characterId: string) {
@@ -48,6 +49,8 @@ export function HavenPanel({ character }: { character: CharacterOut }) {
               </>
             )}
           </p>
+          {/* Where it is on the troupe's maps, from its address (#1523). */}
+          <AddressPlacement locationId={haven.id} />
           {haven.description && <p className="whitespace-pre-wrap text-mist">{haven.description}</p>}
           <p className="text-mist">
             {haven.haven_advantages.length > 0

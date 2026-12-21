@@ -20,6 +20,7 @@ import { LocationForm, Warnings } from "./LocationForm";
 import { Breaches } from "./Breaches";
 import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
+import { AddressPlacement } from "../maps/AddressPlacement";
 
 /**
  * The troupe's locations, for its storytellers and assistants: the Stock
@@ -422,7 +423,18 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
     ...(l.parent ? [["Conglomerate", <Link key="p" to={`/troupes/${l.troupe_id}/locations/${l.parent.id}`} className="text-gold hover:text-parchment">{l.parent.name}</Link>] as [string, ReactNode]] : []),
     ...(influenceText(l) ? [["Influence", influenceText(l)] as [string, string]] : []),
     ...(l.feeding_block ? [["Feeding block", l.feeding_block] as [string, string]] : []),
-    ...(l.address ? [["Address", l.address] as [string, string]] : []),
+    ...(l.address
+      ? [
+          [
+            "Address",
+            <span key="a" className="flex flex-col gap-1">
+              {l.address}
+              {/* Where it put it on the troupe's maps (#1523). */}
+              <AddressPlacement locationId={l.id} />
+            </span>,
+          ] as [string, ReactNode],
+        ]
+      : []),
     ...(l.web_address ? [["Web", <WebLink key="w" url={l.web_address} className="text-gold hover:text-parchment break-all" />] as [string, ReactNode]] : []),
     ...(l.map_link ? [["Map", <WebLink key="m" url={l.map_link} className="text-gold hover:text-parchment">Open the map</WebLink>] as [string, ReactNode]] : []),
     ...(l.haven_of ? [["Haven of", l.haven_of.name] as [string, string]] : []),

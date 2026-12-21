@@ -19,6 +19,7 @@ up, with words for the last four. The places found are OpenStreetMap's data, so
 whatever shows them credits it (`CREDIT`).
 """
 
+import hashlib
 import threading
 import time
 from collections.abc import Callable
@@ -85,7 +86,8 @@ def key(address: str) -> str:
 
 
 def available() -> bool:
-    return get_settings().world_maps
+    settings = get_settings()
+    return settings.world_maps or settings.fake_addresses
 
 
 def kept(db: Session, address: str) -> Lookup | None:
@@ -177,10 +179,11 @@ def user_agent() -> str:
 def ask(address: str) -> tuple[float, float, str] | None:
     """Ask Nominatim where the address is: its latitude, longitude and name for it, or
     None if it found nothing."""
-    url = get_settings().nominatim_url.rstrip("/") + "/search"
+    settings = get_settings()
+    url = settings.nominatim_url.rstrip("/") + "/search"
     try:
         with httpx.Client(
-            transport=transport,
+            transport=httpx.MockTransport(fake) if settings.fake_addresses else transport,
             timeout=httpx.Timeout(10, connect=5),
             headers={"User-Agent": user_agent()},
         ) as http:
@@ -211,3 +214,21 @@ def ask(address: str) -> tuple[float, float, str] | None:
     if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise Failed("The address lookup's answer couldn't be read. Try again later.")
     return latitude, longitude, place
+
+
+# --- the e2e suite's stand-in ---------------------------------------------------------------
+
+
+def fake(request: httpx.Request) -> httpx.Response:
+    """Nominatim, as the e2e suite has it (Settings.fake_addresses): a made-up place in
+    Toronto for any address, the same one each time, and nothing for an address with
+    "Nowhere" in it. No request leaves the server."""
+    address = request.url.params.get("q", "")
+    if "nowhere" in address.casefold():
+        return httpx.Response(200, json=[])
+    digest = hashlib.sha256(address.casefold().encode()).digest()
+    lat = 43.64 + digest[0] / 255 * 0.03
+    lon = -79.40 + digest[1] / 255 * 0.04
+    return httpx.Response(
+        200, json=[{"lat": f"{lat:.6f}", "lon": f"{lon:.6f}", "display_name": address}]
+    )

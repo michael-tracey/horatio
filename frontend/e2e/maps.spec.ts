@@ -139,14 +139,17 @@ async function playerTabs(p: Page) {
   return main.getByRole("navigation").filter({ has: p.getByRole("link", { name: "The setting", exact: true }) });
 }
 
-/** An active character of `owner`'s, at home in the troupe with two dots of Haven, as the lead approved it. */
-async function homeCharacter(owner: Page, lead: Page, troupeId: string, name: string): Promise<string> {
-  const headers = { "X-Horatio": "1" };
-  const send = async (page: Page, method: "POST" | "PUT", url: string, data: object = {}) => {
-    const response = await page.request.fetch(url, { method, headers, data });
-    expect(response.status(), await response.text()).toBeLessThan(300);
-    return response.json();
-  };
+const HEADERS = { "X-Horatio": "1" };
+
+/** A request that must succeed, with its answer. */
+async function send(page: Page, method: "GET" | "POST" | "PUT" | "PATCH", url: string, data?: object) {
+  const response = await page.request.fetch(url, { method, headers: HEADERS, data: method === "GET" ? undefined : (data ?? {}) });
+  expect(response.status(), await response.text()).toBeLessThan(300);
+  return response.json();
+}
+
+/** A vampire with two dots of Haven, made by `owner` and accepted at home in the troupe by its lead. */
+async function havenVampire(owner: Page, lead: Page, troupeId: string, name: string): Promise<string> {
   const { id } = await send(owner, "POST", "/api/characters", { splat: "vampire", name });
   await send(owner, "PUT", `/api/characters/${id}/traits`, { category: "clan", name: "Brujah", rating: null });
   const picks: Record<string, [string, number][]> = {
@@ -178,8 +181,8 @@ test("maps: a player's Map tab comes once the troupe has a map, beside The setti
   const troupeId = (await made.json()).id;
   await backstoryOptional(custodian.page, troupeId);
   const l = lead.page;
-  const mira = await homeCharacter(player.page, l, troupeId, "Mira Vane");
-  const rook = await homeCharacter(rival.page, l, troupeId, "Rook Hale");
+  const mira = await havenVampire(player.page, l, troupeId, "Mira Vane");
+  const rook = await havenVampire(rival.page, l, troupeId, "Rook Hale");
 
   // No map yet: the player's tabs are as they were, with no Map among them.
   const p = player.page;
@@ -245,4 +248,141 @@ test("maps: a player's Map tab comes once the troupe has a map, beside The setti
   await l.goto(`/troupes/${troupeId}/map`);
   const all = l.getByRole("group", { name: "Map: The domain" });
   for (const shown of ["Sabbat Ground", "Rook's Cellar", "The Warehouse", "Stash"]) await expect(all.getByRole("button", { name: new RegExp(`^${shown},`) })).toBeVisible();
+});
+
+type Pin = { name: string; x: number; y: number; auto: boolean; placed_from: string; locked: boolean };
+const pinOf = async (page: Page, mapId: string, name: string): Promise<Pin | undefined> =>
+  ((await send(page, "GET", `/api/maps/${mapId}`)) as { pins: Pin[] }).pins.find((p) => p.name === name);
+
+test("maps: a player places their Haven's pin by hand on a picture map and moves it, until staff lock it where it is", async ({ browser }) => {
+  const custodian = await person(browser, "mappin-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mappin-lead");
+  const owner = await person(browser, "mappin-owner");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Pinned Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const map = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Pin city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${map.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const odile = await havenVampire(owner.page, l, troupe.id, "Odile Marsh");
+  await send(owner.page, "POST", `/api/characters/${odile}/haven`, { name: "The Belfry", address: "2 Steeple Row" });
+
+  const o = owner.page;
+  if (isPhone(o)) await o.setViewportSize({ width: 390, height: 844 });
+  const tap = async (x: number, y: number) => {
+    if (isPhone(o)) await o.touchscreen.tap(x, y);
+    else await o.mouse.click(x, y);
+  };
+  // On a picture there are no streets to find an address on: the player places their Haven by hand.
+  await o.goto(`/troupes/${troupe.id}/map`);
+  const drawn = o.getByRole("group", { name: "Map: Pin city" });
+  await expect(drawn).toBeVisible();
+  await o.getByRole("button", { name: "Place The Belfry" }).click();
+  await expect(o.getByRole("status").filter({ hasText: "Tap the map where The Belfry is." })).toBeVisible();
+  const box = (await drawn.boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await tap(middle.x, middle.y);
+  const pin = drawn.getByRole("button", { name: "The Belfry, Your character's Haven" });
+  await expect(pin).toBeVisible();
+  const placed = (await pinOf(o, map.id, "The Belfry"))!;
+  expect(placed.x).toBeCloseTo(0.5, 1);
+  expect([placed.auto, placed.placed_from]).toEqual([false, "2 Steeple Row"]);
+  await o.screenshot(shots("map-pin-placed"));
+
+  // They move it: dragged with a mouse, or with Move and a tap on a phone.
+  if (isPhone(o)) {
+    await pin.tap();
+    await o.getByRole("region", { name: "The Belfry" }).getByRole("button", { name: "Move" }).tap();
+    await expect(o.getByRole("status").filter({ hasText: "Tap the map where you'd move The Belfry to." })).toBeVisible();
+    await tap(middle.x + 60, middle.y);
+  } else {
+    // Where the pin is now: the bar over the map has gone, and the map moved up.
+    const at = (await pin.boundingBox())!;
+    const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
+    await o.mouse.move(from.x, from.y);
+    await o.mouse.down();
+    await o.mouse.move(from.x + 30, from.y, { steps: 3 });
+    await o.mouse.move(from.x + 60, from.y, { steps: 3 });
+    await o.mouse.up();
+  }
+  await expect.poll(async () => (await pinOf(o, map.id, "The Belfry"))!.x).toBeGreaterThan(placed.x + 0.01);
+
+  // The lead locks it where it is: its player can't move it any more.
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const staffPin = l.getByRole("group", { name: "Map: Pin city" }).getByRole("button", { name: "The Belfry, Haven" });
+  if (isPhone(l)) await staffPin.tap();
+  else await staffPin.click();
+  const staffCard = l.getByRole("region", { name: "The Belfry" });
+  await staffCard.getByRole("button", { name: "Lock where it is" }).click();
+  await expect(staffCard.getByRole("button", { name: "Unlock" })).toBeVisible();
+  await o.reload();
+  if (isPhone(o)) await pin.tap();
+  else await pin.click();
+  const card = o.getByRole("region", { name: "The Belfry" });
+  await expect(card.getByText("Staff have locked it where it is.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Move" })).toHaveCount(0);
+  expect((await pinOf(o, map.id, "The Belfry"))!.locked).toBe(true);
+});
+
+test("maps: a Haven is placed from its address on a real-world map, follows it, and an address not found says so with Place it by hand", async ({ browser }) => {
+  const custodian = await person(browser, "mapaddr-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapaddr-lead");
+  const owner = await person(browser, "mapaddr-owner");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Address Court ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  // A real-world map. Addresses are looked up in the e2e stack's made-up gazetteer
+  // (HORATIO_FAKE_ADDRESSES), not Nominatim; its tiles are off, so it shows as a List.
+  const world = await send(lead.page, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Pin Toronto", kind: "world", view: { lat: 43.65, lon: -79.38, zoom: 13 } });
+  const petra = await havenVampire(owner.page, lead.page, troupe.id, "Petra Lune");
+
+  // Petra's player names her Haven with its address; saving doesn't wait for the lookup.
+  const o = owner.page;
+  await o.goto(`/characters/${petra}`);
+  const panel = o.getByRole("region", { name: "Your Haven" });
+  await panel.getByRole("button", { name: "Name your Haven and choose its advantages" }).click();
+  const dialog = o.getByRole("dialog", { name: "Your Haven" });
+  await dialog.getByLabel("Name", { exact: true }).fill("The Larder");
+  await dialog.getByLabel("Address", { exact: true }).fill("12 Test Street");
+  await dialog.getByRole("button", { name: "Put it on the list" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(panel).toContainText("The Larder · 12 Test Street");
+
+  // Horatio places it from the address, in the background.
+  await expect.poll(async () => (await pinOf(o, world.id, "The Larder"))?.placed_from, { timeout: 15_000 }).toBe("12 Test Street");
+  const placed = (await pinOf(o, world.id, "The Larder"))!;
+  expect(placed.auto).toBe(true);
+  await o.goto(`/troupes/${troupe.id}/map?view=list`);
+  await expect(o.getByRole("listitem", { name: "The Larder" }).getByText("Your character's Haven")).toBeVisible();
+
+  // Moved by hand, it stays put when the address changes, and the panel offers to place it from the new one.
+  const pinId = ((await send(o, "GET", `/api/maps/${world.id}`)) as { pins: { id: string; name: string }[] }).pins.find((p) => p.name === "The Larder")!.id;
+  await send(o, "PATCH", `/api/maps/${world.id}/pins/${pinId}`, { x: -79.5, y: 43.7 });
+  await o.goto(`/characters/${petra}`);
+  await panel.getByRole("button", { name: "Edit your Haven" }).click();
+  await dialog.getByLabel("Address", { exact: true }).fill("14 Test Street");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  const onMap = panel.getByRole("group", { name: "On the map" });
+  await expect(onMap.getByText("Its pin on Pin Toronto was put there by hand, so it stayed where it was when the address changed.")).toBeVisible({ timeout: 15_000 });
+  expect((await pinOf(o, world.id, "The Larder"))!.x).toBe(-79.5);
+  await o.screenshot(shots("map-haven-new-address"));
+  await onMap.getByRole("button", { name: "Place from the new address" }).click();
+  await expect(onMap.getByRole("button", { name: "Place from the new address" })).toHaveCount(0);
+  const again = (await pinOf(o, world.id, "The Larder"))!;
+  expect([again.auto, again.placed_from]).toEqual([true, "14 Test Street"]);
+
+  // An address the lookup can't find says so, with Place it by hand.
+  await panel.getByRole("button", { name: "Edit your Haven" }).click();
+  await dialog.getByLabel("Address", { exact: true }).fill("1 Nowhere Lane");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(onMap.getByText("OpenStreetMap doesn't know this address. Check it, or place it by hand.")).toBeVisible({ timeout: 15_000 });
+  const havenId = (await send(o, "GET", `/api/characters/${petra}/haven`)).haven.id;
+  await expect(onMap.getByRole("link", { name: "Place it by hand" })).toHaveAttribute("href", `/troupes/${troupe.id}/map?map=${world.id}&place=${havenId}`);
+  await o.screenshot(shots("map-haven-not-found"));
 });

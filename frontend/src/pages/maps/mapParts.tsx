@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
@@ -82,7 +83,7 @@ export function ZoomButtons({ onIn, onOut, onFit }: { onIn: () => void; onOut: (
 }
 
 /** The card a tapped place opens: its name, what it is, and its record where the viewer may open it. */
-export function PlaceCard({ place, troupeId, staff, onClose }: { place: Place; troupeId: string; staff: boolean; onClose: () => void }) {
+export function PlaceCard({ place, troupeId, staff, onClose, children }: { place: Place; troupeId: string; staff: boolean; onClose: () => void; children?: ReactNode }) {
   const name = placeName(place) || "Unnamed";
   const link = recordLink(place, troupeId, staff);
   const { day } = useDates();
@@ -100,6 +101,7 @@ export function PlaceCard({ place, troupeId, staff, onClose }: { place: Place; t
             {link.label}
           </Link>
         )}
+        {children}
       </div>
       <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
         ×

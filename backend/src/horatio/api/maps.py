@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from horatio import maps, pictures
+from horatio import map_placement, maps, pictures
 from horatio.api.pictures import uploads
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import image_response, read_upload
@@ -114,15 +114,24 @@ class MapPinOut(BaseModel):
     mine: bool
     # A plain pin players see.
     public: bool
-    # Placed by Horatio from the location's address, and which (#1523): the address
-    # only for staff and the pin's own player.
+    # Placed by Horatio from the location's address, following it (#1523); and the
+    # address it was placed with, by Horatio or by hand: only for staff and the pin's
+    # own player.
     auto: bool
     placed_from: str
-    # Staff hold it where it is.
+    # Staff hold it where it is: its player can't move it.
     locked: bool
     # The viewer may move it.
     movable: bool
     notes: str
+
+
+class PlaceableOut(BaseModel):
+    """A location the viewer may put on the map by hand, not on it yet (#1523)."""
+
+    location_id: uuid.UUID
+    name: str
+    layer: maps.Layer
 
 
 class MapOut(MapSummaryOut):
@@ -135,6 +144,10 @@ class MapOut(MapSummaryOut):
     claims_shown: bool
     areas: list[MapAreaOut]
     pins: list[MapPinOut]
+    # The locations the viewer may place by hand that aren't on it yet: a player's
+    # own Haven, and on a real-world map the locations their characters control; for
+    # staff, any of the troupe's.
+    placeable: list[PlaceableOut]
     # The viewer keeps the troupe's maps: draws on this one, and sees all of it.
     can_edit: bool
 
@@ -274,7 +287,7 @@ def area_out(
     )
 
 
-def pin_out(who: maps.Viewer, pin: MapPin, location: Location | None) -> MapPinOut:
+def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | None) -> MapPinOut:
     mine = location is not None and who.owns(location)
     return MapPinOut(
         id=pin.id,
@@ -289,7 +302,7 @@ def pin_out(who: maps.Viewer, pin: MapPin, location: Location | None) -> MapPinO
         auto=pin.auto,
         placed_from=pin.placed_from if who.staff or mine else "",
         locked=pin.locked,
-        movable=maps.may_move(who, pin, location),
+        movable=maps.may_move(who, the_map, pin, location),
         notes=pin.notes if who.staff else "",
     )
 
@@ -313,7 +326,11 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         tile_area=tiles_out(tiles) if tiles else None,
         claims_shown=the_map.claims_shown,
         areas=[area_out(db, who, a, t) for a, t in shown.areas],
-        pins=[pin_out(who, p, loc) for p, loc in shown.pins],
+        pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
+        placeable=[
+            PlaceableOut(location_id=loc.id, name=loc.name, layer=maps.layer(who, loc))
+            for loc in maps.placeable(db, who, the_map)
+        ],
         can_edit=who.staff,
     )
 
@@ -403,6 +420,8 @@ def add_map(troupe_id: uuid.UUID, body: MapIn, db: DbSession, user: CurrentUser)
         bounds=body.bounds,
         tile_area_id=body.tile_area_id,
     )
+    # Its players' Havens and locations, placed from their addresses (#1523).
+    map_placement.set_up(db, made)
     db.commit()
     return map_out(db, who, made)
 
@@ -548,8 +567,20 @@ def remove_area(map_id: uuid.UUID, area_id: uuid.UUID, db: DbSession, user: Curr
 
 @router.post("/maps/{map_id}/pins", status_code=status.HTTP_201_CREATED)
 def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser) -> MapOut:
-    """Place a location's pin, a Haven's among them, or a plain labelled one."""
-    the_map, troupe, who = kept_map(db, user, map_id)
+    """Place a location's pin, a Haven's among them, or a plain labelled one. A player
+    places their own by hand (#1523): their character's Haven, and on a real-world map
+    a location their character controls, giving only where it goes."""
+    the_map, troupe, who = read_map(db, user, map_id)
+    location = db.get(Location, body.location_id) if body.location_id else None
+    # Where it goes, and nothing a player has no say in.
+    placing_only = not (body.label.strip() or body.public or body.locked or body.notes.strip())
+    if not (
+        placing_only
+        and location is not None
+        and location.troupe_id == troupe.id
+        and maps.may_place(who, the_map, location)
+    ):
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
     maps.save_pin(db, user, troupe, the_map, maps.PinSpec(**body.model_dump()), None)
     db.commit()
     return map_out(db, who, the_map)
@@ -559,8 +590,8 @@ def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser)
 def change_pin(
     map_id: uuid.UUID, pin_id: uuid.UUID, body: MapPinChange, db: DbSession, user: CurrentUser
 ) -> MapOut:
-    """Move a pin, or change what it is. Only staff, for now: players moving their own
-    pins come with #1523, through horatio.maps.may_move."""
+    """Move a pin, or change what it is. A player moves their own (horatio.maps.may_move,
+    #1523), giving only where it goes, unless staff locked it; anything else is staff's."""
     the_map, troupe, who = read_map(db, user, map_id)
     pin = pin_of(db, the_map, pin_id)
     location = db.get(Location, pin.location_id) if pin.location_id else None
@@ -568,7 +599,7 @@ def change_pin(
     moving_only = set(given) <= {"x", "y"}
     if not maps.sees_pin(who, pin, location):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pin on this map.")
-    if not (moving_only and maps.may_move(who, pin, location)):
+    if not (moving_only and maps.may_move(who, the_map, pin, location)):
         require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
     spec = maps.spec_of_pin(pin)
     for key, value in given.items():
