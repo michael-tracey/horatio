@@ -87,6 +87,7 @@ from horatio.models import (
     LetterRecipient,
     LetterSecretReader,
     Location,
+    MapArea,
     Nomination,
     Notification,
     NpcAssignment,
@@ -578,6 +579,13 @@ LINKS: tuple[Link, ...] = (
         "its havens, which stay as ordinary locations",
         _havens,
         name=Location.name,
+    ),
+    Link(
+        MapArea.claimant_id,
+        "kept",
+        "domain claims on the troupe's maps, which keep its name",
+        _kept(MapArea.claimant_id, MapArea.claimant_name, claimant="named"),
+        name=MapArea.name,
     ),
     # --- blood bonds and the Vaulderie ---
     Link(

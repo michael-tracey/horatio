@@ -2,7 +2,9 @@ import os
 from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
+from typing import NoReturn
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -14,6 +16,7 @@ from sqlalchemy import Connection, Engine, create_engine, select
 from sqlalchemy.orm import Session
 from testcontainers.community.postgres import PostgresContainer
 
+from horatio import address_lookups, map_tiles
 from horatio.app import app
 from horatio.auth import passwords
 from horatio.config import get_settings
@@ -69,6 +72,17 @@ def no_outside_services(monkeypatch: pytest.MonkeyPatch) -> None:
     # in; a test of two-step sign-in asks it of them (test_api_two_step).
     monkeypatch.setattr(settings, "two_step_for_custodians", False)
     monkeypatch.setattr(settings, "totp_key", TOTP_KEY)
+    # Nor Protomaps or Nominatim (#1520): world maps stay off, and a test that turns
+    # them on stubs both, as these stand-ins fail any test that reaches for them.
+    monkeypatch.setattr(settings, "world_maps", False)
+    for name in ("map_tiles_dir", "map_files_dir", "map_tiles_source"):
+        monkeypatch.setattr(settings, name, None)
+    monkeypatch.setattr(address_lookups, "transport", httpx.MockTransport(no_outside_service))
+    monkeypatch.setattr(map_tiles, "run", no_outside_service)
+
+
+def no_outside_service(*args: object, **kwargs: object) -> NoReturn:
+    raise AssertionError("A test reached for Nominatim or Protomaps; stub it.")
 
 
 # Postgres 18 from Docker Hub; CI names the same image on a mirror instead, as Docker

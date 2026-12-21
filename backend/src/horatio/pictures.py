@@ -28,6 +28,8 @@ Horatio shows, all WebP, in `HORATIO_UPLOAD_DIR`:
   them (#1158).
 - a picture in a blog article's words (issue #1163): as a post's, 1200 and 600 px
   wide, under `blog-pictures/<article id>/`.
+- a troupe's map (#1519): the whole picture up to 4096 px, so its streets can be
+  read zoomed in, and 1024 px to show it small; transparency kept.
 
 Each upload (and each new crop) is kept in a directory of its own, named by a new
 id, so its address changes and no cache ever shows the one it replaced.
@@ -88,6 +90,10 @@ AUTHOR_FILES = {*(f"{s}.webp" for s in AUTHOR_SQUARES), "full.webp"}
 # A post's picture or a masthead, at these widths, keeping its shape.
 POST_WIDTHS = (1200, 600)
 POST_FILES = {f"{w}.webp" for w in POST_WIDTHS}
+# A map's picture, kept whole: up to this size, and small to show it in a list.
+MAP_LONGEST = 4096
+MAP_SMALL = 1024
+MAP_FILES = {"full.webp", f"{MAP_SMALL}.webp"}
 # A blog article's hero picture is twice as wide as it is high (#1157).
 HERO_RATIO = 2
 
@@ -378,6 +384,17 @@ def write_throw_image(directory: Path, image: Image.Image) -> None:
         _webp(_on_square(picture, size), directory / f"{size}.webp")
 
 
+def write_map_image(directory: Path, image: Image.Image) -> tuple[int, int]:
+    """Write a map's files into `directory`, which must be new: the whole picture, never
+    made bigger, transparency kept. Returns the size of the whole copy, whose fractions
+    the map's shapes and pins are kept in."""
+    directory.mkdir(parents=True)
+    full = _shrunk(image, MAP_LONGEST)
+    _webp(full, directory / "full.webp")
+    _webp(_shrunk(full, MAP_SMALL), directory / f"{MAP_SMALL}.webp")
+    return full.width, full.height
+
+
 def _grown(image: Image.Image, longest: int) -> Image.Image:
     """A small logo scaled up to fill its square (logos are often small files)."""
     scale = longest / max(image.size)
@@ -484,6 +501,17 @@ def throw_image_file(
     if name not in THROW_FILES:
         return None
     path = throw_image_dir(root, troupe_id, image_id) / name
+    return path if path.is_file() else None
+
+
+def map_image_dir(root: Path, troupe_id: uuid.UUID, image_id: uuid.UUID) -> Path:
+    return troupe_dir(root, troupe_id) / "maps" / str(image_id)
+
+
+def map_image_file(root: Path, troupe_id: uuid.UUID, image_id: uuid.UUID, name: str) -> Path | None:
+    if name not in MAP_FILES:
+        return None
+    path = map_image_dir(root, troupe_id, image_id) / name
     return path if path.is_file() else None
 
 
@@ -602,3 +630,10 @@ def author_picture_url(author_id: uuid.UUID, picture_id: uuid.UUID | None) -> st
     if picture_id is None:
         return None
     return f"/api/blog/author-pictures/{author_id}/{picture_id}"
+
+
+def map_image_url(map_id: uuid.UUID, image_id: uuid.UUID | None) -> str | None:
+    """Where the app finds a map's picture: add "/full.webp" or "/1024.webp"."""
+    if image_id is None:
+        return None
+    return f"/api/maps/{map_id}/images/{image_id}"
