@@ -19,7 +19,7 @@ export function UpdatePrompt() {
   });
   if (!ready) return null;
   return (
-    <div aria-live="polite" className="fixed bottom-safe-3 left-safe-3 z-50 flex items-center gap-2 rounded-full border border-gold/50 bg-dusk px-3 py-1.5 text-xs text-parchment shadow-lg">
+    <div aria-live="polite" className="fixed bottom-[calc(0.75rem+max(var(--troupe-bar-h),env(safe-area-inset-bottom,0px)))] left-safe-3 z-50 flex items-center gap-2 rounded-full border border-gold/50 bg-dusk px-3 py-1.5 text-xs text-parchment shadow-lg">
       Update ready ·
       <button type="button" className="text-gold underline hover:text-parchment" onClick={() => void updateServiceWorker(true)}>
         Reload

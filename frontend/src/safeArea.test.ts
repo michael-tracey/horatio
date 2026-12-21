@@ -122,3 +122,48 @@ describe("the key fixed and sticky elements", () => {
     expect(read(file)).toMatch(pattern);
   });
 });
+
+// On a phone, staff's troupe pages have a bar of shortcuts fixed at the foot of the screen
+// (#1517). Anything else stuck or fixed at the foot of the screen there sits on top of it,
+// with `--troupe-bar-h` as its `bottom` (#1539): a `sticky bottom-0` still sticks to the
+// screen's foot, under the bar, whatever room the page leaves at its end. The variable
+// counts the home indicator's inset already, so what sits on the bar needs no `pb-safe`
+// of its own while the bar is there.
+describe("the troupe's bottom bar on a phone (#1539)", () => {
+  it("has its height as a variable, 0 where there is no bar", () => {
+    const css = read("index.css");
+    expect(css).toMatch(/:root \{\s*--troupe-bar-h: 0px;/);
+    expect(css).toContain("--troupe-bar-h: calc(3.75rem + 1px + env(safe-area-inset-bottom, 0px));");
+  });
+
+  // Left at the foot of the screen in the folders a troupe's page draws on, and why.
+  const allowed: [file: string, marker: string][] = [
+    // The bar itself.
+    ["pages/troupe/TroupeNav.tsx", "troupe-shortcuts"],
+    // A toast shown in a modal dialog, which covers the bar.
+    ["components/Toast.tsx", "bottom-safe-22"],
+    // Back to top: on Help and the Rulebook only, which have no troupe bar.
+    ["components/BackToTop.tsx", "bottom-safe-4"],
+  ];
+
+  it("lifts whatever else is stuck or fixed at the foot of the screen above it", () => {
+    const bad = classLists().filter(
+      ({ file, classes }) =>
+        /^(?:pages\/troupe|components|offline)\//.test(file) &&
+        (classes.includes("fixed") || classes.includes("sticky")) &&
+        classes.some((c) => c.startsWith("bottom-")) &&
+        !classes.some((c) => c.includes("--troupe-bar-h")) &&
+        !allowed.some(([f, marker]) => f === file && classes.includes(marker)),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it.each([
+    // Below md the bar is always under it, and clears the home indicator; from md up it pads the inset itself.
+    ["the responses' bar for the ticked ones", "pages/troupe/ResponsesTab.tsx", /data-toast-clear className="sticky bottom-\(--troupe-bar-h\) [^"]*\bmd:pb-safe-3"/],
+    // On the bar where there is one (the variable counts the inset), above the home indicator elsewhere.
+    ["the update prompt", "offline/UpdatePrompt.tsx", /className="fixed bottom-\[calc\(0\.75rem\+max\(var\(--troupe-bar-h\),env\(safe-area-inset-bottom,0px\)\)\)\] left-safe-3 /],
+  ])("%s", (_, file, pattern) => {
+    expect(read(file)).toMatch(pattern);
+  });
+});
