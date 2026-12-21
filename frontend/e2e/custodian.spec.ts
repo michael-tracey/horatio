@@ -544,7 +544,8 @@ test("the custodian switches on custodian access from the Custodian page's menu 
   await expect(banner).toContainText("Custodian access is on.");
   await expect(banner).toContainText(`Working on ${name}`);
   await expect(k.getByRole("heading", { name: "Archive the troupe" })).toBeVisible();
-  await expect(k.locator("main").getByRole("link", { name: "Award XP" })).toBeVisible();
+  // The last: the Overview's own, after the sidebar's (#1517).
+  await expect(k.locator("main").getByRole("link", { name: "Award XP" }).last()).toBeVisible();
   await expect(workOn).toHaveCount(0);
 
   // And the Custodian page's button goes while it is on.

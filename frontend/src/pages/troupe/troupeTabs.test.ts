@@ -4,7 +4,7 @@ import { openTab } from "../../title";
 import { tabAddress } from "./recentTabs";
 import { abilities } from "./roles";
 import { everyoneLink, npcsLink, rosterHome } from "./roster";
-import { troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
+import { shortcuts, troupeTabGroups, type TroupeTabsTroupe } from "./troupeTabs";
 import { WHOS_WHO_VIEWS, whosWhoHome, whosWhoLink } from "./whosWho";
 
 // Every optional part switched on, so each role's whole set shows.
@@ -238,5 +238,37 @@ describe("troupeTabGroups (#779, #1048)", () => {
       expect(open?.label, at).toBe("Who's Who");
       expect(tabAddress(open!, "/troupes/t1")).toBe("/whos-who");
     }
+  });
+
+  it("gives every tab an icon and a line on what it is, for the sidebar's tooltips and the search (#1517)", () => {
+    for (const role of roles) {
+      for (const tab of troupeTabGroups(troupe, abilities(role, false), {}, true).flatMap((g) => g.tabs)) {
+        expect(tab.icon, tab.label).toBeTruthy();
+        expect(tab.about.length, tab.label).toBeGreaterThan(10);
+      }
+    }
+  });
+});
+
+describe("shortcuts: the phone's bottom bar for staff (#1517)", () => {
+  const bar = (role: Parameters<typeof abilities>[0], t: TroupeTabsTroupe = troupe, custodian = false) => {
+    const can = abilities(role, false);
+    return shortcuts(troupeTabGroups(t, can, { approvals: 3 }, custodian), t.id, can).map((s) => `${s.short} ${s.tab.to}`);
+  };
+
+  it("gives storytellers and assistants Home, Approvals, Game and Downtimes, Approvals with its count", () => {
+    const want = ["Home /troupes/t1", "Approvals /troupes/t1/approvals", "Game /troupes/t1/at-game", "Downtimes /troupes/t1/downtimes"];
+    for (const role of ["lead_storyteller", "storyteller", "assistant_storyteller"] as const) expect(bar(role)).toEqual(want);
+    const can = abilities("storyteller", false);
+    expect(shortcuts(troupeTabGroups(troupe, can, { approvals: 3 }), "t1", can)[1]?.tab.count).toBe(3);
+  });
+
+  it("gives a narrator Home, My work, the game's Requests and their NPCs, leaving out what they don't have", () => {
+    expect(bar("narrator", { ...troupe, my_npcs: 1 })).toEqual(["Home /troupes/t1", "My work /troupes/t1/my-work", "Game /troupes/t1/requests", "NPCs /troupes/t1/npcs"]);
+    expect(bar("narrator", { ...troupe, at_game_requests: false })).toEqual(["Home /troupes/t1", "My work /troupes/t1/my-work"]);
+  });
+
+  it("gives the custodian reading a troupe they don't run Home alone", () => {
+    expect(bar(null, troupe, true)).toEqual(["Home /troupes/t1"]);
   });
 });

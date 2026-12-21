@@ -729,20 +729,36 @@ test("on a touch screen the page tabs, info buttons, ⋯ menus and feature links
   expect((await box(desk.getByRole("navigation", { name: "House rules" }).getByRole("link", { name: "Checks", exact: true }))).height).toBeLessThan(40);
 });
 
-test("at 700 px a troupe's tab row that scrolls shows a chevron at the edge with more, and pressing it brings the rest into view (#921)", async ({ browser }) => {
+test("at 700 px a player's troupe tab row that scrolls shows a chevron at the edge with more, and pressing it brings the rest into view (#921)", async ({ browser }) => {
   const custodian = await person(browser, "chevron-custodian");
   makeCustodian(custodian.email);
-  const lead = await person(browser, "chevron-lead", { viewport: { width: 700, height: 900 } });
-  const made = await custodian.page.request.post("/api/troupes", { headers: { "X-Horatio": "1" }, data: { name: `Chevron Row ${run}`, lead_handle: lead.handle } });
+  const lead = await person(browser, "chevron-lead");
+  // Staff find the troupe's pages in a sidebar (#1517); a player keeps the rows of tabs.
+  const player = await person(browser, "chevron-player", { viewport: { width: 700, height: 900 } });
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Chevron Row ${run}`, lead_handle: lead.handle } });
   expect(made.status(), await made.text()).toBe(201);
   const troupeId: string = (await made.json()).id;
+  // The court over time and the chronicle for players: a second group, and a long Troupe row.
+  const shared = await lead.page.request.patch(`/api/troupes/${troupeId}`, { headers, data: { court_history_players: true, chronicle_players: true } });
+  expect(shared.status(), await shared.text()).toBeLessThan(300);
+  await backstoryOptional(custodian.page, troupeId);
+  const id = await builtVampire(player.page, "Chevron Ottavia", "Brujah", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Herd", 3], ["Fame", 2], ["Generation", 1]],
+    disciplines: [["Celerity", 2], ["Potence", 1], ["Presence", 1]],
+  });
+  const asked = await player.page.request.post(`/api/characters/${id}/home-troupe`, { headers, data: { troupe_id: troupeId } });
+  expect(asked.status(), await asked.text()).toBeLessThan(300);
+  const approved = await lead.page.request.post(`/api/approvals/${(await asked.json()).id}/approve`, { headers, data: {} });
+  expect(approved.status(), await approved.text()).toBeLessThan(300);
 
-  const l = lead.page;
+  const l = player.page;
   await l.goto(`/troupes/${troupeId}`);
   const main = l.locator("main");
-  // The group row fits at 700 px, Setting up and all, so it has no chevron.
+  // The group row fits at 700 px, Court and all, so it has no chevron.
   const groups = main.getByRole("navigation", { name: "Troupe sections" });
-  await expect(groups.getByRole("link", { name: "Setting up", exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(groups.getByRole("link", { name: "Court", exact: true })).toBeInViewport({ ratio: 1 });
   await expect(groups.getByTestId(/^row-chevron/)).toHaveCount(0);
 
   // The Troupe group's tabs run on past the right edge: a chevron there, and none at the left.
@@ -867,6 +883,103 @@ test("a troupe's tabs: a player's one group is the only row, the phone's list st
   }
   // The log has no tab of its own: the Overview is open on it.
   await expectTabOpen(l, "Troupe", "Overview");
+});
+
+test("staff find a troupe's pages in a sidebar on a wide screen, and on a phone in a top bar, a bottom bar of shortcuts and a full-screen menu (#1517)", async ({ browser }) => {
+  const custodian = await person(browser, "sidebar-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "sidebar-lead", { viewport: { width: 1280, height: 900 } });
+  const narrator = await person(browser, "sidebar-narrator", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const headers = { "X-Horatio": "1" };
+  const troupeName = `Court of Sidebars ${run}`;
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: troupeName, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const base = `/troupes/${troupeId}`;
+  const staffed = await lead.page.request.put(`/api/troupes/${troupeId}/staff`, { headers, data: { handle: narrator.handle, role: "narrator" } });
+  expect(staffed.status(), await staffed.text()).toBe(200);
+
+  // On a wide screen: the troupe and who they are there, then every group under its heading at once, Setting up last.
+  const l = lead.page;
+  await l.goto(base);
+  const aside = l.getByRole("complementary");
+  await expect(aside).toContainText(troupeName);
+  await expect(aside).toContainText("You: Lead storyteller");
+  const sidebar = l.getByRole("navigation", { name: "Troupe", exact: true });
+  await expect(sidebar.locator("p")).toHaveText(["Troupe", "Characters", "NPCs", "Game night", "Court", "Between games", "Setting up"]);
+  await expect(sidebar.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  // Each link's line is its tooltip; choosing one goes there and marks it, and names the browser's tab.
+  const npcs = sidebar.getByRole("link", { name: "All NPCs" });
+  await expect(npcs).toHaveAttribute("title", /Quick NPCs/);
+  await npcs.click();
+  await expect(l).toHaveURL(new RegExp(`${base}/npcs$`));
+  await expect(npcs).toHaveAttribute("aria-current", "page");
+  await expect(l).toHaveTitle(new RegExp(`^All NPCs · ${troupeName}`));
+  // The phone's bars are not there.
+  await expect(l.getByRole("navigation", { name: "Shortcuts" })).toBeHidden();
+  await expect(l.getByRole("button", { name: "Open the troupe menu" })).toBeHidden();
+  // Its search finds pages and settings in one list; Enter opens the first.
+  const find = l.getByRole("searchbox", { name: "Find a page or setting" });
+  await find.fill("award");
+  await expect(l.getByRole("list", { name: "Pages found" }).getByRole("link", { name: /^Award XP/ })).toBeVisible();
+  await l.screenshot(shots("troupe-sidebar-search"));
+  await find.press("Enter");
+  await expect(l).toHaveURL(new RegExp(`${base}/award-xp$`));
+  await expect(find).toHaveValue("");
+  await l.screenshot(shots("troupe-sidebar"));
+
+  // On a phone: a top bar naming the troupe over the page, and a bottom bar of the role's shortcuts, every target 44 px or more.
+  const phone = await (await browser.newContext({ storageState: await l.context().storageState(), viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await phone.goto(`${base}/at-game`);
+  const menuButton = phone.getByRole("button", { name: "Open the troupe menu" });
+  await expect(menuButton.locator("..")).toContainText(`${troupeName}At game`);
+  await expect(phone.getByRole("navigation", { name: "Troupe", exact: true })).toHaveCount(0);
+  const shortcuts = phone.getByRole("navigation", { name: "Shortcuts" });
+  await expect(shortcuts.getByRole("link")).toHaveText(["Home", "Approvals", "Game", "Downtimes"]);
+  await expect(shortcuts.getByRole("link", { name: "Game" })).toHaveAttribute("aria-current", "page");
+  const searchButton = phone.getByRole("button", { name: "Find a page or setting" });
+  for (const target of [menuButton, searchButton, ...(await shortcuts.getByRole("link").all()), shortcuts.getByRole("button", { name: "Menu" })]) {
+    const box = (await target.boundingBox())!;
+    expect(Math.min(box.width, box.height), await target.textContent()).toBeGreaterThanOrEqual(44);
+  }
+  const bar = (await shortcuts.boundingBox())!;
+  expect(Math.round(bar.y + bar.height)).toBe(844);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await phone.screenshot(shots("troupe-phone-bars"));
+
+  // The menu fills the screen, its links in rows of 48 px; the focus stays in it, and Escape shuts it and gives the focus back.
+  await menuButton.click();
+  const menu = phone.getByRole("dialog", { name: "Troupe menu" });
+  await expect(menu).toBeVisible();
+  const sheet = (await menu.boundingBox())!;
+  expect([sheet.x, sheet.y, sheet.width, sheet.height].map(Math.round)).toEqual([0, 0, 390, 844]);
+  const titles = menu.getByRole("list", { name: "Court" }).getByRole("link", { name: "Titles" });
+  expect((await titles.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expect(menu.getByRole("button", { name: "Close the menu" })).toBeFocused();
+  await phone.keyboard.press("Tab");
+  expect(await menu.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  await phone.screenshot(shots("troupe-phone-menu"));
+  await phone.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(menuButton).toBeFocused();
+  // Choosing a link goes there and shuts it.
+  await menuButton.click();
+  await titles.click();
+  await expect(phone).toHaveURL(new RegExp(`${base}/titles$`));
+  await expect(menu).toBeHidden();
+  // The search opens across the screen, its text 16 px so the phone doesn't zoom in.
+  await searchButton.click();
+  const box = phone.getByRole("searchbox", { name: "Find a page or setting" });
+  await expect(box).toBeFocused();
+  expect(await box.evaluate((input) => getComputedStyle(input).fontSize)).toBe("16px");
+  await box.fill("downtimes");
+  await phone.getByRole("list", { name: "Pages found" }).getByRole("link", { name: /^Downtimes/ }).click();
+  await expect(phone).toHaveURL(new RegExp(`${base}/downtimes$`));
+  await phone.close();
+
+  // A narrator's shortcuts are their own: Home and My work, here, with no requests taken at games and no NPCs of theirs.
+  await narrator.page.goto(base);
+  await expect(narrator.page.getByRole("navigation", { name: "Shortcuts" }).getByRole("link")).toHaveText(["Home", "My work"]);
 });
 
 test("a lead prices skills at 1× for Generation background 2, and a Generation ●● character pays that in the cart (#522)", async ({ browser }) => {
@@ -2180,20 +2293,12 @@ test("staff award XP, give equipment and print from a character's ⋯ on the Cha
   await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Give equipment…", "Status…", "Titles…", "List on the Who’s Who", "Assign to someone…", "Print sheet", "Badge…"]);
 
   // A narrator never sees character sheets, so (with no NPCs assigned to them) has no Characters list at all: their
-  // Characters group holds only the troupe's lines and veils, and opens on them (#779).
+  // Characters group holds only the troupe's lines and veils (#779), in the sidebar or the phone's menu (#1517).
   const n = narrator.page;
   await n.goto(`/troupes/${troupe.id}`);
-  if (isPhone(n)) {
-    // On a phone, the section picker lists the group with that one tab.
-    const characters = await groupTabs(n, "Characters");
-    await expect(characters.getByRole("link")).toHaveText(["Lines and veils"]);
-    await characters.getByRole("link", { name: "Lines and veils" }).click();
-  } else {
-    const sections = n.getByRole("navigation", { name: "Troupe sections" });
-    await expect(sections.getByRole("link", { name: "Between games", exact: true })).toBeVisible();
-    await sections.getByRole("link", { name: "Characters", exact: true }).click();
-    await expect(n.getByRole("navigation", { name: "Characters", exact: true })).toHaveCount(0);
-  }
+  const characters = await groupTabs(n, "Characters");
+  await expect(characters.getByRole("link")).toHaveText(["Lines and veils"]);
+  await characters.getByRole("link", { name: "Lines and veils" }).click();
   await expect(n).toHaveURL(new RegExp(`/troupes/${troupe.id}/lines-and-veils$`));
   await n.goto(`/troupes/${troupe.id}/roster`);
   await expect(n.getByRole("heading", { name: troupeName })).toBeVisible();
@@ -2666,11 +2771,12 @@ test("staff see the characters being built to their rules, read a sheet, and one
   expect(begun.status(), await begun.text()).toBe(201);
 
   const l = lead.page;
-  // Nothing waits on staff yet, so the Characters group counts nothing; Approvals' Being built part counts them (#1048).
+  // Nothing waits on staff yet, so no link of the Characters group counts anything; Approvals' Being built part counts them (#1048).
   await l.goto(`/troupes/${troupeId}`);
-  await expect(l.getByRole("link", { name: /^Characters/ }).getByLabel(/waiting/)).toHaveCount(0);
-  // On a phone, the section picker counts nothing waiting either.
-  if (isPhone(l)) await expect(l.getByRole("navigation", { name: "Troupe sections" }).getByLabel(/waiting/)).toHaveCount(0);
+  const characters = await groupTabs(l, "Characters");
+  await expect(characters.getByRole("link", { name: /^Approvals/ })).toBeVisible();
+  await expect(characters.getByLabel(/waiting/)).toHaveCount(0);
+  await shutSections(l);
   await l.goto(`/troupes/${troupeId}/approvals`);
   const building = l.locator("main").getByRole("navigation", { name: "Approvals", exact: true }).getByRole("link", { name: /^Being built/ });
   await expect(building.getByLabel("2 being built")).toBeVisible();
@@ -5468,7 +5574,8 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   await l.screenshot(shots("troupe-profile-tab"));
 
   // The XP floor and ceiling are to read here, with Award XP beside them, and no settings.
-  await expect(l.locator("main").getByRole("link", { name: "Award XP", exact: true })).toBeVisible();
+  // The last: the Overview's own, after the sidebar's (#1517).
+  await expect(l.locator("main").getByRole("link", { name: "Award XP", exact: true }).last()).toBeVisible();
   await expect(l.getByText("Player characters from any sect may join.")).toBeVisible();
   await expect(l.getByRole("checkbox")).toHaveCount(0);
   await expect(l.getByLabel("Floor", { exact: true })).toHaveCount(0);
@@ -5532,17 +5639,9 @@ test("a troupe's Overview switches it public at once, shows its XP range, and Wa
   await expect(characterTabs.getByRole("link", { name: /Approvals/ }).getByLabel("1 waiting")).toBeVisible();
   // The characters' records are among them too (#1048), and the troupe's locations are with its downtimes.
   await expect(characterTabs.getByRole("link")).toHaveText([/^Approvals/, "Roster", "Players", "Lines and veils", "Shared backgrounds", "Equipment"]);
-  if (isPhone(l)) {
-    const between = l.getByRole("dialog", { name: "Troupe sections" }).getByRole("list", { name: "Between games", exact: true });
-    await expect(between.getByRole("link", { name: "Locations", exact: true })).toBeVisible();
-    await shutSections(l);
-  } else {
-    const sections = l.getByRole("navigation", { name: "Troupe sections" });
-    await sections.getByRole("link", { name: /^Characters/ }).click();
-    await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/roster$`));
-    await sections.getByRole("link", { name: "Between games", exact: true }).click();
-    await expect(l.getByRole("navigation", { name: "Between games", exact: true }).getByRole("link", { name: "Locations", exact: true })).toBeVisible();
-  }
+  const between = (await groupTabs(l, "Between games")).getByRole("link", { name: "Locations", exact: true });
+  await expect(between).toBeVisible();
+  await shutSections(l);
   // On Hollis's sheet the lead is told whose it is and as whom they look, with the way back.
   await l.goto(`/characters/${id}`);
   const viewing = l.getByLabel("Viewing as staff");
@@ -5609,20 +5708,10 @@ test("Waiting on you shows the open cycle, a quest request and a backstory waiti
   const waiting = l.getByRole("list", { name: "Waiting on you" });
   await expect(waiting.getByRole("link")).toHaveText([/^November downtime: 0 of 1 submitted · Due [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?, \d{1,2}:\d{2} [ap]m \(in \d+ days\)$/, /^Backstories to read\s*1$/, /^Quest requests to answer\s*1$/]);
   await l.screenshot(shots("troupe-about-waiting"));
-  // The tabs count the same: the backstory on the roster, the request on Quests.
-  // On a phone, the section picker's sheet has each on its tab.
-  const sections = l.getByRole("navigation", { name: "Troupe sections" });
-  if (isPhone(l)) {
-    await expectTabCount(l, "Quests", "1 waiting");
-    await expectTabCount(l, "Roster", "1 waiting");
-    await troupeTab(l, "Roster");
-  } else {
-    await expect(sections.getByRole("link", { name: /^Characters/ }).getByLabel("1 waiting")).toBeVisible();
-    await expect(sections.getByRole("link", { name: /^Between games/ }).getByLabel("1 waiting")).toBeVisible();
-    await sections.getByRole("link", { name: /^Characters/ }).click();
-    const characterTabs = l.getByRole("navigation", { name: "Characters", exact: true });
-    await expect(characterTabs.getByRole("link", { name: /^Roster/ }).getByLabel("1 waiting")).toBeVisible();
-  }
+  // The tabs count the same, in the sidebar or the phone's menu (#1517): the backstory on the roster, the request on Quests.
+  await expectTabCount(l, "Quests", "1 waiting");
+  await expectTabCount(l, "Roster", "1 waiting");
+  await troupeTab(l, "Roster");
   // The roster marks the backstory, and the mark opens it.
   await l.getByRole("link", { name: "Backstory to read" }).filter({ visible: true }).click();
   await expect(l).toHaveURL(new RegExp(`/characters/${id}/backstory`));
@@ -5632,6 +5721,5 @@ test("Waiting on you shows the open cycle, a quest request and a backstory waiti
   await waiting.getByRole("link", { name: /^Quest requests to answer/ }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/quests$`));
   await expect(l.getByText("Find the lost libretto")).toBeVisible();
-  if (isPhone(l)) await expectTabCount(l, "Quests", "1 waiting");
-  else await expect(sections.getByRole("link", { name: /^Between games/ }).getByLabel("1 waiting")).toBeVisible();
+  await expectTabCount(l, "Quests", "1 waiting");
 });

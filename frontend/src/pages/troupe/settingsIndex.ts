@@ -398,7 +398,7 @@ export function settingsIndex(troupe: TroupeOut, can: ReturnType<typeof abilitie
 }
 
 /** Words compared as people type them: any case, and a curly apostrophe as a straight one. */
-const plain = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'");
+export const plain = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'");
 
 /**
  * The settings that have every word typed, in their name, where they are or their line:

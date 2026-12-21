@@ -13,7 +13,6 @@ import { ConnectorsTab } from "./ConnectorsTab";
 import { DowntimesPage } from "./CyclesTab";
 import { EquipmentTab } from "./EquipmentTab";
 import { PartSettings, TabSettings } from "./FeatureSettings";
-import { FindSetting } from "./FindSetting";
 import { GameNightPage } from "./GameNight";
 import { HouseRulesTab } from "./HouseRulesTab";
 import { InfluenceLogTab } from "./InfluenceLogTab";
@@ -50,6 +49,7 @@ import { TablesTab } from "./TablesTab";
 import { TitlesTab } from "./TitlesTab";
 import { useRecentTabs } from "./recentTabs";
 import { troupeTabGroups } from "./troupeTabs";
+import { StaffTroupeFrame } from "./TroupeNav";
 import { useWaiting } from "./WaitingList";
 import { tabCounts } from "./waiting";
 import { WhosWhoPage } from "./WhosWhoTab";
@@ -121,28 +121,25 @@ export function TroupePage() {
   // as its storytellers see them: saving a change asks to switch it on (#1320).
   const readsSettings = can.running || (custodian && !t.archived);
   const changesSettings = can.storyteller || (custodian && !t.archived);
-  // On any Setting up tab, Find a setting is at the top (#1047).
-  const settingUp = groups.some((g) => g.label === "Setting up" && g.tabs.some((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`)));
-
-  return (
+  const banner = t.banner && (
+    <img
+      src={`${t.banner}/1500.webp`}
+      srcSet={`${t.banner}/750.webp 750w, ${t.banner}/1500.webp 1500w`}
+      sizes="(min-width: 64rem) 64rem, 100vw"
+      alt=""
+      className="mb-4 aspect-[3/1] w-full rounded-lg border border-ash object-cover"
+    />
+  );
+  const heading = (
+    <PageTitle actions={t.my_role && <Badge tone="gold">{roleLabel(t.my_role)}</Badge>} subtitle={t.archived ? "Archived" : undefined}>
+      <span className="inline-flex items-center gap-3">
+        {t.portrait && <Avatar name={t.name} picture={t.portrait} size="sm" />}
+        <HeadingName short={t.abbreviation}>{t.name}</HeadingName>
+      </span>
+    </PageTitle>
+  );
+  const page = (
     <>
-      {t.banner && (
-        <img
-          src={`${t.banner}/1500.webp`}
-          srcSet={`${t.banner}/750.webp 750w, ${t.banner}/1500.webp 1500w`}
-          sizes="(min-width: 64rem) 64rem, 100vw"
-          alt=""
-          className="mb-4 aspect-[3/1] w-full rounded-lg border border-ash object-cover"
-        />
-      )}
-      <PageTitle actions={t.my_role && <Badge tone="gold">{roleLabel(t.my_role)}</Badge>} subtitle={t.archived ? "Archived" : undefined}>
-        <span className="inline-flex items-center gap-3">
-          {t.portrait && <Avatar name={t.name} picture={t.portrait} size="sm" />}
-          <HeadingName short={t.abbreviation}>{t.name}</HeadingName>
-        </span>
-      </PageTitle>
-      <GroupedTabs label="Troupe sections" groups={groups} recent={recent} />
-      {settingUp && <FindSetting troupe={t} can={can} />}
       {!can.staff && !t.archived && <PlayHere troupe={t} />}
       <Routes>
         <Route index element={<OverviewTab troupe={t} can={can} />} />
@@ -326,6 +323,37 @@ export function TroupePage() {
       </Routes>
       {/* Every starred nomination, for the troupe's players and staff (#470). */}
       {t.nominations && t.player_nominations && <NominationsFooter troupeId={t.id} />}
+    </>
+  );
+
+  // Staff, and the custodian reading the troupe, find its pages in a sidebar, and on a phone
+  // in a top bar, a bottom bar and a menu (#1517). The banner is the Overview's alone there,
+  // and on a phone the top bar names the troupe in place of the heading.
+  if (can.staff || custodian)
+    return (
+      <StaffTroupeFrame
+        troupe={t}
+        can={can}
+        role={t.my_role ? roleLabel(t.my_role) : "Custodian"}
+        groups={groups}
+        recent={recent}
+        heading={
+          <>
+            {pathname.replace(/\/$/, "") === base && banner}
+            <div className="max-md:sr-only">{heading}</div>
+          </>
+        }
+      >
+        {page}
+      </StaffTroupeFrame>
+    );
+  // Players keep the troupe's tabs in groups, the section picker on a phone.
+  return (
+    <>
+      {banner}
+      {heading}
+      <GroupedTabs label="Troupe sections" groups={groups} recent={recent} />
+      {page}
     </>
   );
 }

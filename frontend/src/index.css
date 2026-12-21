@@ -888,3 +888,21 @@ html[data-theme="goblet"] {
     animation: none;
   }
 }
+
+/* A troupe's top bar and bottom bar of shortcuts for its staff, on a phone (#1517): the
+   page's foot, and the site's, scroll clear of the bottom bar, and whatever is scrolled to
+   (a field the focus moves to, a menu's last item) stops clear of both bars. */
+@media (width < 48rem) {
+  html.troupe-bottom-bar {
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  html.troupe-bottom-bar body {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Out of the way while a ⋯ menu or a drop-down list is open, which may reach the foot of
+     the screen. */
+  html:has([role="menu"], [role="combobox"][aria-expanded="true"]) .troupe-shortcuts {
+    display: none;
+  }
+}

@@ -61,7 +61,8 @@ export async function closeTabSettings(dialog: Locator) {
 export async function topBar(page: Page): Promise<Locator> {
   const nav = page.getByRole("navigation", { name: "Main" });
   if ((page.viewportSize()?.width ?? 1280) >= 1024) return nav;
-  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  // In the site's header: a troupe's bottom bar has a Menu of its own for staff (#1517).
+  const menu = page.getByRole("banner").getByRole("button", { name: "Menu", exact: true });
   if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
   return nav;
 }
@@ -82,33 +83,66 @@ const tabName = (name: string) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\
 export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
 
 /**
+ * The troupe's pages for its staff (#1517): from md up the sidebar, below it the top bar's
+ * menu button, which opens the troupe menu. A player's troupe pages keep "Troupe sections".
+ */
+const sidebar = (page: Page) => page.locator("main").getByRole("navigation", { name: "Troupe", exact: true });
+const menuButton = (page: Page) => page.getByRole("button", { name: "Open the troupe menu" });
+const troupeMenu = (page: Page) => page.getByRole("dialog", { name: "Troupe menu" });
+
+/** Which way a troupe's page shows its tabs, once it has drawn: the staff's sidebar, their phone menu, or the players' tabs. */
+async function troupeNav(page: Page): Promise<"sidebar" | "menu" | "tabs"> {
+  const tabs = page.locator("main").getByRole("navigation", { name: "Troupe sections", exact: true });
+  await sidebar(page).or(menuButton(page)).or(tabs).first().waitFor();
+  if (await sidebar(page).isVisible()) return "sidebar";
+  if (await menuButton(page).isVisible()) return "menu";
+  return "tabs";
+}
+
+/**
  * On a phone, opens the section picker named `nav` ("Troupe sections",
- * "Character tabs") and gives its sheet, where every tab is; Escape shuts it.
+ * "Character tabs") and gives its sheet, where every tab is; Escape shuts it. For a
+ * troupe's staff, "Troupe sections" is the troupe menu (#1517).
  */
 export async function openSections(page: Page, nav = "Troupe sections"): Promise<Locator> {
+  if (nav === "Troupe sections" && (await troupeNav(page)) === "menu") {
+    await menuButton(page).click();
+    await expect(troupeMenu(page)).toBeVisible();
+    return troupeMenu(page);
+  }
   await page.locator("main").getByRole("navigation", { name: nav, exact: true }).getByRole("button").click();
   const sheet = page.getByRole("dialog", { name: nav });
   await expect(sheet).toBeVisible();
   return sheet;
 }
 
-/** Shuts the section picker's sheet on a phone; nothing on a wide screen. */
+/** Shuts the section picker's sheet, or the troupe menu, on a phone; nothing on a wide screen. */
 export async function shutSections(page: Page, nav = "Troupe sections") {
+  if (nav === "Troupe sections" && (await troupeMenu(page).isVisible())) {
+    await page.keyboard.press("Escape");
+    return expect(troupeMenu(page)).toBeHidden();
+  }
   if (!isPhone(page)) return;
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: nav })).toBeHidden();
 }
 
 /**
- * A group's tabs: its own row on a wide screen, while the group is open; on a
- * phone, its list in the section picker's sheet, which this opens (`shutSections` shuts it).
+ * A group's tabs: for staff its list in the sidebar, or in the troupe menu on a phone
+ * (#1517); for a player its own row on a wide screen, while the group is open, and on a
+ * phone its list in the section picker's sheet. A sheet or menu this opens, `shutSections` shuts.
  */
 export async function groupTabs(page: Page, group: string, nav = "Troupe sections"): Promise<Locator> {
+  if (nav === "Troupe sections") {
+    const way = await troupeNav(page);
+    if (way === "sidebar") return sidebar(page).getByRole("list", { name: group, exact: true });
+    if (way === "menu") return (await openSections(page)).getByRole("list", { name: group, exact: true });
+  }
   if (!isPhone(page)) return page.locator("main").getByRole("navigation", { name: group, exact: true });
   return (await openSections(page, nav)).getByRole("list", { name: group, exact: true });
 }
 
-/** On a phone, opens a tab through the section picker named `nav`: in its group, below any Recent at the top (#1048). */
+/** On a phone, opens a tab through the section picker named `nav`, or the troupe menu: in its group, below any Recent at the top (#1048). */
 async function pickSection(page: Page, nav: string, name: string) {
   const sheet = await openSections(page, nav);
   await sheet.getByRole("link", { name: tabName(name) }).last().click();
@@ -142,6 +176,13 @@ export async function expectTrail(page: Page, crumbs: string[]) {
  */
 export async function expectTabOpen(page: Page, group: string, tab: string, nav = "Troupe sections") {
   const main = page.locator("main");
+  // For staff, marked in its group's list in the sidebar, or in the troupe menu on a phone (#1517).
+  const way = nav === "Troupe sections" ? await troupeNav(page) : "tabs";
+  if (way !== "tabs") {
+    const list = await groupTabs(page, group);
+    await expect(list.getByRole("link", { name: tabName(tab) })).toHaveAttribute("aria-current", "page");
+    return shutSections(page);
+  }
   if (isPhone(page)) {
     const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // Just the tab for someone who sees one group (#1048).
@@ -161,7 +202,9 @@ export async function expectTabCount(page: Page, tab: string, count: string | nu
   // The last: in its group, below any Recent at the top of a phone's sheet (#1048).
   const shown = (within: Locator) =>
     count === null ? within.getByRole("link", { name: tab, exact: true }).last() : within.getByRole("link", { name: tabName(tab) }).getByLabel(count).last();
-  if (!isPhone(page)) return expect(shown(page.locator("main"))).toBeVisible();
+  const way = nav === "Troupe sections" ? await troupeNav(page) : "tabs";
+  if (way === "sidebar") return expect(shown(sidebar(page))).toBeVisible();
+  if (way === "tabs" && !isPhone(page)) return expect(shown(page.locator("main"))).toBeVisible();
   const sheet = await openSections(page, nav);
   await expect(shown(sheet)).toBeVisible();
   await shutSections(page, nav);
@@ -213,7 +256,10 @@ const TROUPE_GROUPS: Record<string, string[]> = {
  * section picker (#904).
  */
 export async function troupeTab(page: Page, name: string) {
-  if (isPhone(page)) return pickSection(page, "Troupe sections", name);
+  // Staff's sidebar, or their phone's troupe menu (#1517).
+  const way = await troupeNav(page);
+  if (way === "sidebar") return sidebar(page).getByRole("link", { name: tabName(name) }).click();
+  if (way === "menu" || isPhone(page)) return pickSection(page, "Troupe sections", name);
   const main = page.locator("main");
   const sections = main.getByRole("navigation", { name: "Troupe sections" });
   await sections.waitFor();
