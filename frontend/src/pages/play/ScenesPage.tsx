@@ -77,7 +77,7 @@ export function ScenesPage() {
   useTitle(troupe.data ? `Scenes · ${troupe.data.name}` : "Scenes");
 
   return (
-    <div className="min-h-screen bg-night pb-16 text-parchment">
+    <div className="min-h-screen bg-night pb-safe-16 text-parchment">
       <header className="play-header">
         {/* On a phone the way back is a chip, a little apart from the heading (#1325); from sm up the trail's "›" leads into it. */}
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-1.5 px-4 py-1 max-sm:gap-x-3">

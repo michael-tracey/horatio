@@ -32,7 +32,7 @@ export function Layout() {
   // a list of them is (#1462), or that the page needs a connection.
   if (me.isPending && me.fetchStatus === "paused")
     return (
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto max-w-5xl px-4 py-6 pt-safe-6">
         <OfflineEntry />
       </main>
     );
@@ -40,7 +40,8 @@ export function Layout() {
 
   return (
     <div className="min-h-screen">
-      <header className="relative z-20 border-b border-ash bg-dusk/80 backdrop-blur">
+      {/* Its ground goes on under an installed iPhone app's status bar (#1535). */}
+      <header className="relative z-20 border-b border-ash bg-dusk/80 pt-safe backdrop-blur">
         <div className={`mx-auto flex ${page.width} items-center justify-between gap-3 px-4 py-3`}>
           <HomeLink className="flex items-center font-display text-xl tracking-wider text-parchment lg:shrink-0" />
           {/* Signed out: the manual, which is for anyone, and the ways in (#907). */}

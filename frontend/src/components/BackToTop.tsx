@@ -36,8 +36,7 @@ export function BackToTop() {
       type="button"
       aria-label="Back to the top"
       onClick={top}
-      className={buttonClasses("secondary", "fixed right-4 z-30 min-h-10 px-3 shadow-lg print:hidden")}
-      style={{ bottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+      className={buttonClasses("secondary", "fixed right-safe-4 bottom-safe-4 z-30 min-h-10 px-3 shadow-lg print:hidden")}
     >
       <span aria-hidden="true">↑</span> Top
     </button>

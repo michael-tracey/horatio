@@ -74,18 +74,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {/* Always in the page, so a screen reader hears each toast as it arrives. */}
+      {/* Always in the page, so a screen reader hears each toast as it arrives. 5.5rem above the
+          home indicator (#1535), or 8px above a sheet, whose height already clears it. */}
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-4"
-        style={{ bottom: `calc(max(5.5rem, ${(toast?.lift ?? 0) + 8}px) + env(safe-area-inset-bottom, 0px))` }}
+        className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-safe-4"
+        style={{ bottom: `max(5.5rem + env(safe-area-inset-bottom, 0px), ${(toast?.lift ?? 0) + 8}px)` }}
       >
         {toast && !toast.host && <ToastCard key={toast.id} toast={toast} onDone={() => setToast((now) => (now?.id === toast.id ? null : now))} />}
       </div>
       {toast?.host &&
         createPortal(
-          <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4">
+          <div role="status" className="pointer-events-none fixed inset-x-0 bottom-safe-22 z-40 flex justify-center px-safe-4">
             <ToastCard key={toast.id} toast={toast} onDone={() => setToast((now) => (now?.id === toast.id ? null : now))} />
           </div>,
           toast.host,

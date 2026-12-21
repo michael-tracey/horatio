@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import type { Map as Maplibre } from "maplibre-gl";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapPinOut, MapSummaryOut } from "../../api/types";
@@ -22,9 +21,8 @@ import { PlaceCard } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
 
-// MapLibre GL and pmtiles, about a megabyte, load only with a real-world map.
+// MapLibre GL and pmtiles, about a megabyte, load only with a real-world map; the tools come with them.
 const WorldMap = lazy(() => import("./WorldMap"));
-const WorldMapTools = lazy(() => import("./WorldMapTools"));
 
 /** Where staff keep the troupe's maps: the Maps card in Setup › The world (#1522). */
 const mapsSetup = (troupeId: string) => `${setupLink(troupeId, "world")}#setting-maps`;
@@ -113,7 +111,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [sheet, setSheet] = useState(false);
   // Staff's: ended claims, kept as history, are off the map unless shown.
   const [past, setPast] = useState(false);
-  const [world, setWorld] = useState<Maplibre | null>(null);
+  // A real-world map is edited once it has loaded, with its tools on it from the first tap (#1541).
+  const [worldReady, setWorldReady] = useState(false);
   // Players' own pins, and staff's any (#1523): placed with a tap, dragged, locked.
   const pins = usePinPlacing(map);
   const pinActions = (pin: MapPinOut) => (
@@ -209,13 +208,9 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 onChoose={choose}
                 onPoint={pins.onPoint}
                 onDrag={onDrag}
-                onReady={setWorld}
+                onReady={(m) => setWorldReady(!!m)}
+                editing={tools.on ? tools.editing : undefined}
               />
-              {world && tools.on && (
-                <Suspense fallback={null}>
-                  <WorldMapTools map={world} editing={tools.editing} />
-                </Suspense>
-              )}
             </Suspense>
           )
         )}
@@ -244,7 +239,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           className="[&>button]:min-h-11 [&>button]:px-4"
         />
         {map.can_edit && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" onClick={tools.start}>
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} onClick={tools.start}>
             Edit the map
           </Button>
         )}

@@ -100,7 +100,7 @@ function Cards({
     });
   const several = new Set(all.map((i) => i.character_id)).size > 1;
   return (
-    <div className="min-h-screen bg-neutral-200 py-6 text-black print:min-h-0 print:bg-white print:py-0">
+    <div className="min-h-screen bg-neutral-200 py-6 pt-safe-6 text-black print:min-h-0 print:bg-white print:py-0">
       {/* Cards fill the paper themselves: no page margin, no browser header. */}
       <style>{pageRule(prefs.paper, "0")}</style>
       <div className="mx-auto mb-4 flex max-w-[8.5in] flex-col gap-3 px-4 print:hidden">

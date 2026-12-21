@@ -303,7 +303,7 @@ export function CartBar({ characterId, cart }: { characterId: string; cart: Cart
   // What is left to spend after them, as the top of the sheet says it on a phone.
   const summary = `${plural(cart.lines.length, "change")}${net != null && net !== 0 ? ` · ${costText(net)}` : ""}${left == null ? "" : left < 0 ? ` · ${-left} XP short` : ` · ${left} XP left`}`;
   return (
-    <div data-cart-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-ash bg-night/95 px-4 py-2 backdrop-blur lg:hidden">
+    <div data-cart-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-ash bg-night/95 px-safe-4 py-2 pb-safe-2 backdrop-blur lg:hidden">
       <button
         aria-label={`${summary} · Review`}
         className="flex min-h-10 w-full items-center justify-between gap-2 text-sm"

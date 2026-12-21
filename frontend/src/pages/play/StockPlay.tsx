@@ -123,7 +123,7 @@ export function StockPlay({ characterId, play }: { characterId: string; play: Pl
 /** The page around it: back to the scene it was opened from, or to the NPC's builder, and whether taps are saved. */
 function StockShell({ back, builder, name, sync, awake, children }: { back: string | null; builder: string; name?: string; sync: Sync; awake: KeepAwake; children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-night pb-16 text-parchment">
+    <div className="min-h-screen bg-night pb-safe-16 text-parchment">
       <header className="play-header">
         <PlayBar scene={back} label={name ?? "The NPC"} to={builder}>
           <AwakeSwitch awake={awake} />

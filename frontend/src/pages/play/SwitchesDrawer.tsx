@@ -76,7 +76,7 @@ export function SwitchesDrawer({
 
   return (
     <>
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gold/50 bg-dusk/95 px-4 py-2 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-gold/50 bg-dusk/95 px-safe-4 py-2 pb-safe-2 backdrop-blur">
         <div className="mx-auto flex min-h-12 w-full max-w-3xl items-center justify-between gap-3">
           <span id={summary} className="min-w-0 truncate text-sm text-parchment">
             {inUse(powers, modifiers.modifiers, wearing)}
@@ -100,7 +100,7 @@ export function SwitchesDrawer({
           id={id}
           ref={sheet}
           tabIndex={-1}
-          className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 shadow-2xl outline-none"
+          className="fixed inset-x-0 bottom-0 z-20 max-h-[60vh] overflow-y-auto border-t border-gold/50 bg-dusk p-4 px-safe-4 pb-safe-4 shadow-2xl outline-none"
           role="dialog"
           aria-label="Forms, powers and modifiers"
           // A toast for a switch tapped here shows above the sheet, not over it.

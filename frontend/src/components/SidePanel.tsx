@@ -87,7 +87,7 @@ function DockedPanel({ title, actions, onClose, children }: { title: string; act
   return (
     <aside
       aria-labelledby={titleId}
-      className="sticky top-[calc(var(--sticky-top,0px)+1rem)] flex max-h-[calc(100dvh-var(--sticky-top,0px)-2rem)] flex-col rounded-lg border border-ash bg-dusk text-parchment shadow-xl"
+      className="sticky top-[calc(var(--sticky-top,0px)+1rem+env(safe-area-inset-top,0px))] flex max-h-[calc(100dvh-var(--sticky-top,0px)-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] flex-col rounded-lg border border-ash bg-dusk text-parchment shadow-xl"
     >
       <div className="flex items-center gap-3 border-b border-ash px-4 py-3">
         <h2 ref={heading} id={titleId} tabIndex={-1} className="min-w-0 font-display text-gold wrap-anywhere focus:outline-none">
