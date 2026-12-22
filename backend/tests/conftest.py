@@ -1,5 +1,6 @@
 import os
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
 from typing import NoReturn
@@ -57,6 +58,11 @@ OUTSIDE_SERVICES = (
 
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    keep_inside(monkeypatch)
+
+
+def keep_inside(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What `no_outside_services` does, for a fixture that outlasts one test."""
     settings = get_settings()
     for name in OUTSIDE_SERVICES:
         if name in type(settings).model_fields:
@@ -130,6 +136,13 @@ def connection(engine: Engine) -> Iterator[Connection]:
 @pytest.fixture
 def session(connection: Connection) -> Iterator[Session]:
     """A session whose work is rolled back after each test."""
+    with rolled_back(connection) as session:
+        yield session
+
+
+@contextmanager
+def rolled_back(connection: Connection) -> Iterator[Session]:
+    """The `session` fixture's, for one that outlasts one test."""
     transaction = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     # As a request's session does (horatio.db.get_session).
@@ -146,6 +159,13 @@ def client_for(session: Session) -> Iterator[Callable[[], TestClient]]:
     Each client keeps its own cookies, so each one is signed in as one person.
     The `X-Horatio` header is what the app requires on every change.
     """
+    with clients_on(session) as make:
+        yield make
+
+
+@contextmanager
+def clients_on(session: Session) -> Iterator[Callable[[], TestClient]]:
+    """The `client_for` fixture's, for one that outlasts one test."""
     app.dependency_overrides[get_session] = lambda: session
     clients: list[TestClient] = []
 
