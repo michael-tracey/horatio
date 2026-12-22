@@ -7,7 +7,7 @@ from httpx2 import Response
 
 
 def assert_unframeable(response: Response) -> None:
-    assert response.headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
     assert response.headers["x-frame-options"] == "DENY"
 
 

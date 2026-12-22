@@ -22,6 +22,15 @@ log_format horatio '$remote_addr - $remote_user [$time_local] '
                    '"$request_method $horatio_logged_uri $server_protocol" '
                    '$status $body_bytes_sent "$horatio_logged_referer" "$http_user_agent"';
 
+# What a page may load and run (issue #1563): the app's own policy, as it sent it
+# (horatio.content_security), which for its pages lets in the scripts built into them. An
+# answer nginx makes itself, such as a 502 while the app restarts, has none, and gets the
+# app's general one, which tests/test_content_security.py checks against this copy.
+map $upstream_http_content_security_policy $horatio_content_security_policy {
+    default $upstream_http_content_security_policy;
+    "" "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+}
+
 server {
     listen 80;
     server_name {{ domain }};
@@ -53,16 +62,19 @@ server {
 
     # No other site may show Horatio in a frame (issue #1061), and no page tells
     # anyone the address it was opened at, as that may be a link's secret (issue
-    # #1060). The app sends these too (horatio.app.SECURITY_HEADERS); nginx drops its
-    # copies and sends its own, `always`, so nginx's own error pages (a 502 while the
-    # app restarts, a 413 for too big an upload) carry them as well, and there is one
-    # of each.
+    # #1060). A page loads only what the policy above allows, and nothing is run as a
+    # script that wasn't sent as one (issue #1563). The app sends these too
+    # (horatio.app.SECURITY_HEADERS); nginx drops its copies and sends its own, `always`,
+    # so nginx's own error pages (a 502 while the app restarts, a 413 for too big an
+    # upload) carry them as well, and there is one of each.
     # Every location below inherits these and HSTS only while it has no add_header
     # of its own: a location that adds one must repeat them all.
     proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Content-Type-Options;
     proxy_hide_header X-Frame-Options;
     proxy_hide_header Referrer-Policy;
-    add_header Content-Security-Policy "frame-ancestors 'none'" always;
+    add_header Content-Security-Policy $horatio_content_security_policy always;
+    add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
     add_header Referrer-Policy "no-referrer" always;
 

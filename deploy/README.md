@@ -257,7 +257,7 @@ one address; nothing else should.
 ## Security headers
 
 No other site may show Horatio in a frame (#1061): every answer carries
-`Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`. And
+`frame-ancestors 'none'` in its `Content-Security-Policy`, and `X-Frame-Options: DENY`. And
 no page passes its address on (#1060, "Links with a secret in them" above): every
 answer carries `Referrer-Policy: no-referrer`. The app sends them (`horatio.app.SECURITY_HEADERS`), and nginx drops the app's copies and
 sends its own with `always`, so its own error pages (a 502 while the app restarts, a
@@ -266,8 +266,21 @@ only while it has none of its own, so a location that adds a header must repeat 
 all. To check it, after a deploy:
 
 ```bash
-curl -s -o /dev/null -D - https://horatio.lotslarp.org/ | grep -i -E 'frame|referrer|strict'
+curl -s -o /dev/null -D - https://horatio.lotslarp.org/ | grep -i -E 'content|frame|referrer|strict'
 ```
+
+**What a page may load and run (#1563).** The rest of `Content-Security-Policy` lists it,
+and says why, in `horatio.content_security`: scripts from Horatio's own files alone,
+never inline but for the two built into `index.html`, whose hashes the app works out as it
+starts. nginx passes on the policy the app sent, so a change to it needs only a new image;
+its own answers (error pages, world maps' tiles) get the copy in `nginx-horatio.conf.j2`,
+which `tests/test_content_security.py` keeps the same. `X-Content-Type-Options: nosniff`
+goes with it, so an uploaded file can't be run as a script.
+
+Something new that a page loads from another site (a picture host, a font) must be added
+to that list, or the browser refuses it and says so in its console; the e2e suite fails
+on any such refusal. The service worker keeps `index.html` with the policy it came with, so
+a device that has the app installed takes a new policy with the next build.
 
 ## What is live
 

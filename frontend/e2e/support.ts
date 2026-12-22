@@ -442,10 +442,35 @@ export async function person(browser: Browser, name: string, options: BrowserCon
 // load the one server the later tests wait on. Screenshots and traces of a failure
 // are taken before this, and as each context closes. A hook written here would
 // only reach the first spec a worker loads, so each spec calls this at its top.
+//
+// Whatever a page loads, it is also held to the Content-Security-Policy the app sends
+// (#1563, horatio.content_security): anything the browser refused fails the test.
 export function closeContextsAfterEach() {
+  test.beforeEach(({ browser }) => watchForRefusals(browser));
   test.afterEach(async ({ browser }) => {
     await Promise.all(browser.contexts().map((context) => context.close()));
+    expect(takeRefusals(), "what the browser refused under the Content-Security-Policy").toEqual([]);
   });
+}
+
+const refusals: string[] = [];
+const watched = new WeakSet<Browser>();
+
+/** What the browser has said it refused under the page's policy since this was last asked, and forgets it. */
+export const takeRefusals = () => refusals.splice(0);
+
+/** Listens to the console of every context made from `browser`, once for each browser. */
+function watchForRefusals(browser: Browser) {
+  if (watched.has(browser)) return;
+  watched.add(browser);
+  const make = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await make(options);
+    context.on("console", (message) => {
+      if (/Content Security Policy/i.test(message.text())) refusals.push(message.text());
+    });
+    return context;
+  };
 }
 
 /** Make the account the custodian, from the server, as the real one is made. Custodian
