@@ -4,6 +4,7 @@ import { Rating } from "../../components/ui";
 import { useDates } from "../../dates";
 import { backText, benefitsOverText, followersText, LOST_WORDS, retainerName, retainerSource } from "../character/retainers";
 import { HEALTH_NOTE, NO_WILLPOWER, SPECIALTY_BONUS, bloodNote } from "./retainerPools";
+import { retainerAt } from "./tracker";
 
 type Tap = (change: { tracker: string; amount: number; label: string }) => void;
 
@@ -20,7 +21,7 @@ export function RetainerPools({ retainers, tracks, tap }: { retainers: RetainerO
   return (
     <section aria-label="Retainers" className="grid gap-3 md:grid-cols-2">
       {retainers.map((r, i) => (
-        <RetainerBlock key={r.tracker || i} retainer={r} track={tracks.find((t) => t.key === r.tracker)} tap={tap} />
+        <RetainerBlock key={r.tracker || i} retainer={r} track={retainerAt(tracks, r.tracker ?? "")} tap={tap} />
       ))}
     </section>
   );

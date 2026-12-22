@@ -43429,6 +43429,11 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+            /**
+             * Was
+             * @default
+             */
+            was: string;
         };
         /** RetainersIn */
         RetainersIn: {

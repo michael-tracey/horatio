@@ -234,6 +234,8 @@ class RetainerTrack:
     blood: int
     # An animal (issue #854): only an animal ghoul takes Beast's Vigor's damage.
     animal: bool = False
+    # The key its taps had before it was saved, if another (retainers.was_tracker).
+    was: str = ""
 
     def trackers(self) -> dict[str, int]:
         found = {f"{self.key}/health": self.health}
@@ -436,6 +438,13 @@ class Limits:
     def retainer_trackers(self) -> dict[str, int]:
         return {k: most for r in self.retainers for k, most in r.trackers().items()}
 
+    def retainer_now(self, tracker: str) -> str:
+        """A Retainer's tracker as it is kept now: a tap made before the Retainer was
+        saved, or sent late by a phone that hadn't heard, has the old one (#1585)."""
+        key, _, what = tracker.rpartition("/")
+        found = next((r.key for r in self.retainers if r.was and r.was == key), None)
+        return f"{found}/{what}" if found else tracker
+
     def ally_slots(self) -> list[AllySlot]:
         """Every ally the character could have out at once, summon by summon."""
         return [
@@ -598,7 +607,7 @@ class Limits:
         if tracker.startswith(TEMPORARY):
             return 1 if any(t.key == tracker for t in self.temporary) else None
         if tracker.startswith(RETAINER):
-            return self.retainer_trackers().get(tracker)
+            return self.retainer_trackers().get(self.retainer_now(tracker))
         if tracker.startswith(ALLY):
             found = self.ally(tracker)
             if found is None:
@@ -712,7 +721,7 @@ class Limits:
             counter = self.charge(tracker)
             return counter.name if counter else tracker.removeprefix(reference.CHARGE)
         if tracker.startswith(RETAINER):
-            key, _, what = tracker.rpartition("/")
+            key, _, what = self.retainer_now(tracker).rpartition("/")
             found = next((r.name for r in self.retainers if r.key == key), None)
             name = found if found is not None else key.removeprefix(RETAINER)
             return f"{name or 'Retainer'}: {'Blood' if what == 'blood' else 'health'}"
@@ -1310,6 +1319,7 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
                 health=retainers.health(r),
                 blood=retainers.GHOUL_BLOOD if r.ghoul else 0,
                 animal=r.animal,
+                was=retainers.was_tracker(r),
             )
             for r in retainers.read(db, character)
         ),
@@ -1606,9 +1616,12 @@ def apply(
         least = limits.least(event.tracker, state.get("on", []))
         state[event.tracker] = max(least, min(before + event.amount, most))
         return before, state[event.tracker]
-    before = state["uses"].get(event.tracker, most)
-    state["uses"][event.tracker] = max(0, min(before + event.amount, most))
-    return before, state["uses"][event.tracker]
+    tracker = event.tracker
+    if tracker.startswith(RETAINER):
+        tracker = limits.retainer_now(tracker)
+    before = state["uses"].get(tracker, most)
+    state["uses"][tracker] = max(0, min(before + event.amount, most))
+    return before, state["uses"][tracker]
 
 
 def ally(

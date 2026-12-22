@@ -179,6 +179,20 @@ describe("withPending", () => {
     expect(withPending(malkavian, [...lifted, change("power:Atra Sacramentum", -1, 3)]).derangements.value).toBe(1);
   });
 
+  it("counts a waiting tap, and undoes a sent one, made on a merit's Retainer before it was saved (#1585)", () => {
+    const pool = (value: number, most: number) => ({ value, most, start: most });
+    const was = "retainer:from:Ardent Companion";
+    const rex = { key: "retainer:r1", was, name: "Rex", animal: true, health: pool(6, 7), blood: pool(5, 5) };
+    const waiting = withPending(view({ retainers: [rex] }), [change(`${was}/health`, -1, 1), change("retainer:r1/health", -1, 2)]);
+    expect(waiting.retainers[0]!.health.value).toBe(4);
+    expect(waiting.log.map((e) => e.text)).toEqual(["Rex: health 5 → 4", "Rex: health 6 → 5"]);
+
+    const sent = { ...waiting.log[1]!, before: 7, after: 6, text: "Rex: health 7 → 6", pending: false };
+    const undone = withPending(view({ retainers: [rex], log: [sent] }), [makeTap({ kind: "undo", undoes: sent.id }, "g1", at(3))]);
+    expect(undone.retainers[0]!.health.value).toBe(7);
+    expect(undone.log[0]!.text).toBe("Undid: Rex: health 7 → 6");
+  });
+
   it("adds a temporary derangement offline, and removes one the server has", () => {
     const fire = makeTap({ kind: "change", tracker: "derangement:d1", amount: 1, derangement: { name: "Phobia: fire", source: "Voice of Madness" } }, "g1", at(1));
     const added = withPending(view(), [fire]);

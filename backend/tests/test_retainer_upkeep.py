@@ -494,6 +494,31 @@ def test_a_retainer_neglected_as_a_cycle_closes_is_saved_once_and_still_grows(
     assert actions(session, troupe).count("retainer.grew") == 2
 
 
+def test_a_tap_on_a_merits_retainer_counts_though_neglect_then_saves_it(troupe: Troupe) -> None:
+    """Issue #1585: the night's first tap begins it, the upkeep goes unpaid, and neglect
+    keeps a row for a Retainer that had none, so what it is tapped under changes."""
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Ardent Companion", 3)
+    set_rules(troupe, upkeep=GAME | {"amount": 10, "pool": "willpower"})
+    [before] = view(troupe.player, character_id)["retainers"]
+
+    send(troupe.player, character_id, tap(f"{before['key']}/health", -1, datetime.now(UTC)))
+
+    played = view(troupe.player, character_id)
+    [after] = played["retainers"]
+    assert after["key"] != before["key"]
+    assert after["health"]["value"] == 6
+    assert [e["text"] for e in played["log"]] == [
+        "Ghouled animal: health 7 → 6",
+        "Retainer upkeep not paid: Ghouled animal not yet named neglected",
+    ]
+    # Tapped again as the phone still has it, then as it is kept now.
+    send(troupe.player, character_id, tap(f"{before['key']}/health", -1, datetime.now(UTC)))
+    send(troupe.player, character_id, tap(f"{after['key']}/health", -1, datetime.now(UTC)))
+    [after] = view(troupe.player, character_id)["retainers"]
+    assert after["health"]["value"] == 4
+
+
 def test_a_character_removed_from_the_cycle_pays_no_upkeep_and_gains_nothing(
     troupe: Troupe, session: Session
 ) -> None:
