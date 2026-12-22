@@ -398,6 +398,9 @@ def cycle_closed(db: Session, staff: User, cycle: DowntimeCycle) -> None:
         today = retainers.today(db, character, closed)
         if charges and upkeep is not None:
             charge(db, staff, cycle, character, listed, upkeep, month, today)
+            if any(e.row is None for e in listed):
+                # Neglect makes the rows missing: growth goes on those, not on new ones.
+                listed = retainers.read(db, character)
         if rules.growth:
             grow(db, staff, cycle, character, listed, rules.growth, month, today)
     db.flush()
