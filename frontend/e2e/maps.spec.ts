@@ -572,19 +572,69 @@ const STREETS_PNG = 30_000;
 const tilesFrom = (page: Page, besides?: string) =>
   page.waitForResponse((r) => /\/api\/map-files\/tiles\/[0-9a-f-]{36}\.pmtiles\?v=\d+$/.test(r.url()) && r.status() === 206 && r.url() !== besides);
 
-// The real-world maps drawn and worked in Setup, in order in one worker: drawn without a GPU, two at
-// once slow each other enough that MapLibre takes a tap or a drag made as the map settles for a pan.
+type Person = Awaited<ReturnType<typeof person>>;
+
+/**
+ * A storyteller at their troupe's real-world map, its streets drawn, and ways to tap it. The map is
+ * made through the API, on tiles from the e2e stack's file of Toronto: making one by hand in Setup
+ * has a test of its own (#1598). The test signs up the people and names the troupe itself, in full, so
+ * `e2eNames.test.ts` can check the names. `areas` are drawn on it, and `location` is there to pin.
+ */
+async function atWorldMap(custodian: Person, lead: Person, troupeName: string, { areas = [], location }: { areas?: object[]; location?: string } = {}) {
+  makeCustodian(custodian.email);
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
+  const l = lead.page;
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Toronto", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
+  for (const drawnOn of areas) await send(l, "POST", `/api/maps/${id}/areas`, drawnOn);
+  if (location) await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: location });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tiles = tilesFrom(l);
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("region", { name: "Map: Toronto" });
+  await expectStreets(drawn, tiles);
+
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  // A point on the map, from its middle, in screen pixels; measured each time, as the bars above
+  // the map change as the tools are used.
+  const at = async (dx: number, dy: number) => {
+    await toMiddle(drawn);
+    const box = (await drawn.boundingBox())!;
+    return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
+  };
+  const tapAt = async (dx: number, dy: number) => {
+    const point = await at(dx, dy);
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+  };
+  type Area = { name: string; kind: string; points: [number, number][] };
+  const saved = async () => (await send(l, "GET", `/api/maps/${id}`)) as { id: string; areas: Area[]; tile_area: { west: number; east: number } };
+  return { l, drawn, tools: l.getByRole("toolbar", { name: "Map tools" }), tap, at, tapAt, saved };
+}
+
+/** That a place, in longitude and latitude, is in the city. */
+function expectInTheCity(lon: number, lat: number) {
+  expect(lon).toBeGreaterThan(-79.6);
+  expect(lon).toBeLessThan(-79.1);
+  expect(lat).toBeGreaterThan(43.5);
+  expect(lat).toBeLessThan(43.8);
+}
+
+// The real-world maps made in Setup and worked with the tools, in order in one worker: drawn without a
+// GPU, two at once slow each other enough that MapLibre takes a tap or a drag made as the map settles
+// for a pan. Drawing one is slow work on CI, so each test does a part and none nears its time (#1598).
 test.describe("maps: real-world maps in Setup", () => {
   test.describe.configure({ mode: "default" });
 
-  test("maps: a storyteller makes a real-world map of the city in Setup, sees its streets drawn with their credits, and draws a district, a claim and a pin on it (#1534)", async ({ browser }) => {
+  test("maps: a storyteller makes a real-world map of the city in Setup, and sees its streets drawn with their credits, there and on the map screen (#1534)", async ({ browser }) => {
     const custodian = await person(browser, "worldmap-cust");
     makeCustodian(custodian.email);
     const lead = await person(browser, "worldmap-lead");
     const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `World Court ${run}`, lead_handle: lead.handle });
     await backstoryOptional(custodian.page, troupe.id);
     const l = lead.page;
-    await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Union Station" });
     if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
     const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
 
@@ -615,19 +665,15 @@ test.describe("maps: real-world maps in Setup", () => {
     await expectStreets(drawn, tiles);
     await l.screenshot(shots("world-map"));
 
-    // A tap at a point on the map, from its middle, in screen pixels; measured each time, as the
-    // bars above the map change as the tools are used.
-    const at = async (dx: number, dy: number) => {
-      await toMiddle(drawn);
-      const box = (await drawn.boundingBox())!;
-      return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
-    };
-    const tapAt = async (dx: number, dy: number) => {
-      const point = await at(dx, dy);
-      if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
-      else await l.mouse.click(point.x, point.y);
-    };
-    const tools = l.getByRole("toolbar", { name: "Map tools" });
+    // The view saved from Setup is in longitude and latitude, inside the city.
+    const map = await send(l, "GET", `/api/maps/${new URL(l.url()).searchParams.get("map")}`);
+    expectInTheCity(map.view.lon, map.view.lat);
+  });
+
+  test("maps: a storyteller draws a district and a domain claim on a real-world map's streets, point by point (#1534, #1541)", async ({ browser }) => {
+    const custodian = await person(browser, "worlddraw-cust");
+    const lead = await person(browser, "worlddraw-lead");
+    const { l, drawn, tools, tap, tapAt, saved } = await atWorldMap(custodian, lead, `Drawn Court ${run}`);
     // Each corner is tapped once, and counted before the next: the tools are on the map from the
     // moment Edit the map can be pressed, so not even the first tap is lost (#1541).
     const corners = (n: number) => l.getByText(new RegExp(n < 3 ? `^Tap the map at each corner of the area: ${n} of ` : `^${n} points\\. Tap the first point`));
@@ -664,19 +710,29 @@ test.describe("maps: real-world maps in Setup", () => {
     await l.screenshot(shots("world-map-drawn"));
 
     // Both are in longitude and latitude, inside the city.
-    type Area = { name: string; kind: string; points: [number, number][] };
-    const map = (await send(l, "GET", `/api/maps/${new URL(l.url()).searchParams.get("map")}`)) as { id: string; areas: Area[]; tile_area: { west: number; east: number } };
-    expect(map.areas.map((a) => [a.name, a.kind]).sort()).toEqual([["Barony of Yonge", "claim"], ["St Lawrence", "district"]]);
-    for (const [lon, lat] of map.areas.flatMap((a) => a.points)) {
-      expect(lon).toBeGreaterThan(-79.6);
-      expect(lon).toBeLessThan(-79.1);
-      expect(lat).toBeGreaterThan(43.5);
-      expect(lat).toBeLessThan(43.8);
-    }
+    const { areas } = await saved();
+    expect(areas.map((a) => [a.name, a.kind]).sort()).toEqual([["Barony of Yonge", "claim"], ["St Lawrence", "district"]]);
+    for (const [lon, lat] of areas.flatMap((a) => a.points)) expectInTheCity(lon, lat);
+  });
+
+  test("maps: a storyteller zooms a real-world map out past its part of the world and back, and puts a location's pin on it and drags it (#1534, #1548)", async ({ browser }) => {
+    const custodian = await person(browser, "worldzoom-cust");
+    const lead = await person(browser, "worldzoom-lead");
+    // A claim below the middle of the map and to its right, as the test above draws one.
+    const points = [[-79.3774, 43.6525], [-79.3697, 43.6525], [-79.3736, 43.6475]];
+    const { l, drawn, tools, tap, at, tapAt, saved } = await atWorldMap(custodian, lead, `Wide Court ${run}`, {
+      areas: [{ kind: "claim", name: "Barony of Yonge", claimant: "named", claimant_name: "The Wharf Rats", points }],
+      location: "Union Station",
+    });
+    await tap(l.getByRole("button", { name: "Edit the map" }));
+    await expect(tools).toBeVisible();
+    await tapAt(75, 65);
+    await expect(l.getByRole("region", { name: "Barony of Yonge" })).toBeVisible();
 
     // Zoomed out, the map goes past its part of the world, to what is around it (#1548). The
     // Barony's first two points, a known longitude apart, give the scale: its part of the world,
     // wider than the map before, comes to be narrower than it. Show the whole map goes back.
+    const map = await saved();
     const barony = map.areas.find((a) => a.name === "Barony of Yonge")!;
     const degrees = Math.abs(barony.points[1]![0] - barony.points[0]![0]);
     const handle = (n: number) => l.getByRole("button", { name: `Point ${n} of Barony of Yonge` });
