@@ -15948,6 +15948,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/locations/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Locations
+         * @description The custodian, with custodian access on, imports a troupe's locations from its
+         *     spreadsheet (tools/import_locations.py): its own qualities first, then each
+         *     location, added or changed by the rules staff's changes keep, in the same log
+         *     (horatio.location_import). One refused leaves the rest. A dry run says what would
+         *     happen, and changes nothing.
+         */
+        post: operations["import_locations_api_troupes__troupe_id__locations_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/log": {
         parameters: {
             query?: never;
@@ -32337,6 +32361,13 @@ export interface components {
              */
             without_backup: boolean;
         };
+        /** ImportPinIn */
+        ImportPinIn: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
         /** ImportSummaryOut */
         ImportSummaryOut: {
             /** Page At */
@@ -32354,6 +32385,168 @@ export interface components {
             troupe_id: string;
             /** Troupe Name */
             troupe_name: string;
+        };
+        /**
+         * ImportedLocationIn
+         * @description One location from the sheet: its fields, those left out staying as they are on
+         *     a change; a new one needs its name. A new Haven's rating left out is its owner's
+         *     dots of Haven.
+         */
+        ImportedLocationIn: {
+            /**
+             * Address
+             * @default
+             */
+            address: string;
+            /**
+             * Control
+             * @default none
+             * @enum {string}
+             */
+            control: "character" | "named" | "none" | "uncontrollable";
+            /** Controller Id */
+            controller_id?: string | null;
+            /**
+             * Controller Name
+             * @default
+             */
+            controller_name: string;
+            /**
+             * Damaged Off
+             * @default []
+             */
+            damaged_off: string[];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Elysium Since */
+            elysium_since?: number | null;
+            /**
+             * Feeding Block
+             * @default
+             */
+            feeding_block: string;
+            /**
+             * Haven Advantages
+             * @default []
+             */
+            haven_advantages: string[];
+            /** Haven Of Id */
+            haven_of_id?: string | null;
+            /** Heir Id */
+            heir_id?: string | null;
+            /**
+             * Heir Name
+             * @default
+             */
+            heir_name: string;
+            /** Id */
+            id?: string | null;
+            /**
+             * Influence Area
+             * @default
+             */
+            influence_area: string;
+            /** Influence Type */
+            influence_type?: ("elite" | "underworld") | null;
+            /** Joint Id */
+            joint_id?: string | null;
+            /**
+             * Joint Name
+             * @default
+             */
+            joint_name: string;
+            /**
+             * Kind
+             * @default standard
+             * @enum {string}
+             */
+            kind: "standard" | "prestige" | "iconic" | "haven";
+            /**
+             * Locked
+             * @default false
+             */
+            locked: boolean;
+            /**
+             * Map Link
+             * @default
+             */
+            map_link: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Negatives
+             * @default []
+             */
+            negatives: components["schemas"]["LocationNegativeIn"][];
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /** Parent */
+            parent?: string | null;
+            /** Parent Id */
+            parent_id?: string | null;
+            pin?: components["schemas"]["ImportPinIn"] | null;
+            /**
+             * Prohibitions
+             * @default
+             */
+            prohibitions: string;
+            /**
+             * Qualities
+             * @default []
+             */
+            qualities: components["schemas"]["LocationQualityIn"][];
+            /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
+            /**
+             * Rating
+             * @default 1
+             */
+            rating: number;
+            /**
+             * Web Address
+             * @default
+             */
+            web_address: string;
+        };
+        /** ImportedLocationOut */
+        ImportedLocationOut: {
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "added" | "changed" | "unchanged" | "failed";
+            /** Warnings */
+            warnings: string[];
+        };
+        /** ImportedQualityOut */
+        ImportedQualityOut: {
+            /** Detail */
+            detail: string;
+            /** Name */
+            name: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "added" | "already" | "failed";
         };
         /** InCharacterChannelIn */
         InCharacterChannelIn: {
@@ -34649,6 +34842,11 @@ export interface components {
              */
             qualities: components["schemas"]["LocationQualityIn"][];
             /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
+            /**
              * Rating
              * @default 1
              */
@@ -34769,6 +34967,11 @@ export interface components {
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
             quality_count: number;
+            /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
             /** Rating */
             rating: number;
             /** Subsidiaries */
@@ -34796,6 +34999,38 @@ export interface components {
             on: boolean;
             /** Quality */
             quality: string;
+        };
+        /** LocationImportIn */
+        LocationImportIn: {
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * Locations
+             * @default []
+             */
+            locations: components["schemas"]["ImportedLocationIn"][];
+            /**
+             * Planned
+             * @default []
+             */
+            planned: string[];
+            /**
+             * Qualities
+             * @default []
+             */
+            qualities: components["schemas"]["OwnLocationQualityIn"][];
+        };
+        /** LocationImportOut */
+        LocationImportOut: {
+            /** Dry Run */
+            dry_run: boolean;
+            /** Locations */
+            locations: components["schemas"]["ImportedLocationOut"][];
+            /** Qualities */
+            qualities: components["schemas"]["ImportedQualityOut"][];
         };
         /**
          * LocationIn
@@ -34905,6 +35140,11 @@ export interface components {
              * @default []
              */
             qualities: components["schemas"]["LocationQualityIn"][];
+            /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
             /**
              * Rating
              * @default 1
@@ -35032,6 +35272,11 @@ export interface components {
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
             quality_count: number;
+            /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
             /** Rating */
             rating: number;
             /** Subsidiaries */
@@ -43597,6 +43842,11 @@ export interface components {
             qualities: components["schemas"]["HeldLocationQualityOut"][];
             /** Quality Count */
             quality_count: number;
+            /**
+             * Quest Requirements
+             * @default
+             */
+            quest_requirements: string;
             /** Rating */
             rating: number;
             /** Subsidiaries */
@@ -80663,6 +80913,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationCatalogueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_locations_api_troupes__troupe_id__locations_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationImportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationImportOut"];
                 };
             };
             /** @description Validation Error */

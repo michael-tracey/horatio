@@ -20,5 +20,7 @@ tools/.env
 # tools/import_backstories.py (#1448): the Google sign-in it caches, and the OAuth client.
 tools/.google-token.json
 tools/google-client.json
+# tools/import_locations.py (#1550): its Google sign-in, for Sheets.
+tools/.google-sheets-token.json
 tools/yorick_export/exports/
 tools/yorick_export/.env

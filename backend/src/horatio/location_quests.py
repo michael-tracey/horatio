@@ -202,9 +202,31 @@ def suggestion_options(s: Suggestion, rating: int) -> list[Option]:
     return found
 
 
+# Where the requirements staff keep on the location itself are said to come from.
+OWN_REQUIREMENTS = "its quest requirements"
+
+
+def requirement_parts(text: str) -> list[str]:
+    """The requirements kept on a location, in words, one by one: split at each line,
+    semicolon, or comma outside brackets ("Presence: Entrancement, Fame 1" is two;
+    "Lore (Sabbat, Camarilla)" is one)."""
+    found: list[str] = []
+    part: list[str] = []
+    depth = 0
+    for c in text:
+        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(c, 0)
+        if c in "\n;" or (c == "," and depth <= 0):
+            found.append("".join(part))
+            part, depth = [], 0
+        else:
+            part.append(c)
+    found.append("".join(part))
+    return [p for p in (" ".join(p.split()) for p in found) if p]
+
+
 def suggestions(rules: LocationRules, location: Location, change: Change) -> list[Suggested]:
-    """What the location's qualities suggest at the levels for its rating, and what
-    the quality being added does."""
+    """What the location's qualities suggest at the levels for its rating, what the
+    quality being added does, and the requirements staff keep on it (#1550)."""
     names = list(dict.fromkeys(quality_names(location)))
     if change.kind in ("quality", "swap") and change.quality and change.quality not in names:
         names.append(change.quality)
@@ -215,6 +237,8 @@ def suggestions(rules: LocationRules, location: Location, change: Change) -> lis
             continue
         for s in known.suggested:
             found.append(Suggested(name, suggestion_options(s, location.rating)))
+    for text in requirement_parts(location.quest_requirements):
+        found.append(Suggested(OWN_REQUIREMENTS, [TextNeed(text=text)]))
     return found
 
 

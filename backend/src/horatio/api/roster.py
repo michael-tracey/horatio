@@ -1375,6 +1375,8 @@ MESSAGES: dict[str, str] = {
     "location.added": "{actor} added the location {location}.",
     "location.changed": "{actor} changed {location}: {fields}.",
     "location.removed": "{actor} removed the location {location}.",
+    "location.imported": "{actor}, the custodian, imported the troupe's locations from its"
+    " spreadsheet: {added} added, {changed} changed, {failed} refused.",
     "location.over_limit": "{actor} went over a control limit with {location}: {why}",
     "location.quest_built": "{actor} built the quest {quest} for {location}: {change}.",
     "location.quest_completed": "The quest {quest} was completed for {location}: {change}.",

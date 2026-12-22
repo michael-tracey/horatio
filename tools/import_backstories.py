@@ -935,10 +935,16 @@ def clipped(text: str, lines: int = 30) -> str:
 # --- custodian access ---------------------------------------------------------------------------
 
 
-def custodian_access(horatio: Horatio, why: str, instead: str | None = None) -> bool:
+def custodian_access(
+    horatio: Horatio,
+    why: str,
+    instead: str | None = None,
+    reason: str = "Importing backstories from Google Docs",
+) -> bool:
     """Whether custodian access is on for this sign-in, offering to switch it on if it
-    is off: with a reason and the second step (or, with none, the password), as the app
-    asks. False if it stays off, or they aren't the custodian."""
+    is off: with a reason (offered as `reason`) and the second step (or, with none, the
+    password), as the app asks. False if it stays off, or they aren't the custodian.
+    tools/import_locations.py asks it too."""
     state = horatio.get("/custodian-access")
     if state is None:
         console.print(f"[yellow]You aren't the custodian.[/] {escape(why)}")
@@ -961,12 +967,8 @@ def custodian_access(horatio: Horatio, why: str, instead: str | None = None) -> 
         raise KeyboardInterrupt
     if answer == "skip":
         return False
-    reason = Prompt.ask(
-        "Why (for the audit log)",
-        default="Importing backstories from Google Docs",
-        console=console,
-    )
-    body: dict[str, Any] = {"reason": reason}
+    given = Prompt.ask("Why (for the audit log)", default=reason, console=console)
+    body: dict[str, Any] = {"reason": given}
     if ways:
         body["code"] = Prompt.ask(SECOND_STEP, console=console).strip()
     else:
