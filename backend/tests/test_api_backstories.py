@@ -717,11 +717,14 @@ def test_the_custodian_imports_a_pcs_backstory_which_is_not_approved_by_it(
     mine = read(troupe.player, agnes)
     assert mine["draft"]["text"] == "Born in 1890, in Dublin." and mine["draft"]["behind"]
 
-    # Logged as an import, in the character's log, without the text.
+    # Logged as an import, in the character's log, without the text. The test's one
+    # transaction gives every event the same created_at; their ids (UUID v7) keep the order.
     event = troupe.session.scalars(
-        select(AuditEvent).where(
+        select(AuditEvent)
+        .where(
             AuditEvent.character_id == uuid.UUID(agnes), AuditEvent.action == "backstory.changed"
         )
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()[-1]
     assert event.data["kind"] == "imported"
     log = troupe.player.client.get(f"/characters/{agnes}/log").json()
