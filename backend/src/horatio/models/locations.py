@@ -95,6 +95,9 @@ class Location(Record):
     # An Elysium's prohibitions under the domain's courtesies (p. 130), which players
     # see on a game held here (#1379).
     prohibitions: Mapped[str] = mapped_column(default="", server_default="")
+    # What a quest for it asks, in words, as staff keep it ("Streetwise 3, Fame 1"):
+    # offered beside what its qualities suggest (horatio.location_quests, #1550).
+    quest_requirements: Mapped[str] = mapped_column(default="", server_default="")
     notes: Mapped[str] = mapped_column(default="", server_default="")
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 

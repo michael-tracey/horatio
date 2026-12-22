@@ -4,6 +4,7 @@ options for locations and its own qualities are house rules, which only
 storytellers change. Narrators and players never see the record."""
 
 import uuid
+from collections import Counter
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 from typing import Any, Literal
@@ -15,6 +16,7 @@ from sqlalchemy import or_, select
 from horatio import (
     audit,
     elysium_breaches,
+    location_import,
     location_quests,
     locations,
     quick_npcs,
@@ -37,7 +39,9 @@ from horatio.models import (
     User,
 )
 from horatio.permissions import (
+    SWITCH_ON,
     TroupeAction,
+    acting_as_custodian,
     is_staff_for,
     may,
     require_troupe_action,
@@ -375,12 +379,9 @@ def own_row(db: DbSession, troupe: Troupe, quality_id: uuid.UUID) -> TroupeLocat
     return row
 
 
-@router.post("/troupes/{troupe_id}/location-qualities", status_code=status.HTTP_201_CREATED)
-def add_quality(
-    troupe_id: uuid.UUID, body: OwnLocationQualityIn, db: DbSession, user: CurrentUser
-) -> OwnLocationQualityOut:
-    """Add a quality of the troupe's own to the catalogue."""
-    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+def new_quality(
+    db: DbSession, user: User, troupe: Troupe, body: OwnLocationQualityIn
+) -> TroupeLocationQuality:
     row = TroupeLocationQuality(
         troupe_id=troupe.id,
         name=locations.checked_quality_name(db, troupe, body.name, None),
@@ -394,6 +395,16 @@ def add_quality(
     audit.record(
         db, user, "house.location_quality_added", troupe_id=troupe.id, name=row.name, kind=row.kind
     )
+    return row
+
+
+@router.post("/troupes/{troupe_id}/location-qualities", status_code=status.HTTP_201_CREATED)
+def add_quality(
+    troupe_id: uuid.UUID, body: OwnLocationQualityIn, db: DbSession, user: CurrentUser
+) -> OwnLocationQualityOut:
+    """Add a quality of the troupe's own to the catalogue."""
+    troupe = staff_troupe(db, user, troupe_id, TroupeAction.MANAGE_HOUSE_RULES)
+    row = new_quality(db, user, troupe, body)
     db.commit()
     return own_out(db, troupe, row)
 
@@ -499,6 +510,8 @@ class LocationIn(BaseModel):
     elysium_since: int | None = Field(default=None, ge=1, le=9999)
     # An Elysium's prohibitions, which players see on a game held there (#1379).
     prohibitions: str = Field(default="", max_length=3000)
+    # What a quest for it asks, in words (#1550): offered when one is built.
+    quest_requirements: str = Field(default="", max_length=2000)
     notes: str = Field(default="", max_length=10000)
     # The qualities Damaged switches off, as staff choose them (p. 127).
     damaged_off: list[str] = []
@@ -587,6 +600,7 @@ class LocationOut(BaseModel):
     # How many Elysium qualities it has earned.
     elysium_qualities: int | None
     prohibitions: str = ""
+    quest_requirements: str = ""
     notes: str
     subsidiaries: list[LocationSubsidiaryOut]
     # For the controller: why it doesn't count toward their control limit, if not.
@@ -730,6 +744,7 @@ def location_out(db: DbSession, rules: LocationRules, location: Location) -> Loc
             else None
         ),
         prohibitions=location.prohibitions,
+        quest_requirements=location.quest_requirements,
         notes=location.notes,
         subsidiaries=[
             LocationSubsidiaryOut(
@@ -992,3 +1007,141 @@ def breach_unpunished(
     elysium_breaches.unpunished(db, user, troupe, location, breach_id, months=body.months)
     db.commit()
     return detail_out(db, location)
+
+
+# --- an import from a troupe's spreadsheet (#1550) -------------------------------------------
+
+
+class ImportPinIn(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class ImportedLocationIn(LocationChange):
+    """One location from the sheet: its fields, those left out staying as they are on
+    a change; a new one needs its name. A new Haven's rating left out is its owner's
+    dots of Haven."""
+
+    # The troupe's location it changes; none to add it.
+    id: uuid.UUID | None = None
+    # Its conglomerate by name: one of the troupe's locations, or one added before it
+    # in this import; "" for none. Left out, it stays as it is.
+    parent: str | None = Field(default=None, max_length=120)
+    # Where its pin goes on the troupe's main map, a real-world one.
+    pin: ImportPinIn | None = None
+
+
+class LocationImportIn(BaseModel):
+    # Do it all, say what happened, and undo it.
+    dry_run: bool = False
+    # Qualities to add to the troupe's catalogue first; one it has already is left.
+    qualities: list[OwnLocationQualityIn] = Field(default=[], max_length=500)
+    # In the order to save them: a conglomerate before its subsidiaries.
+    locations: list[ImportedLocationIn] = Field(default=[], max_length=200)
+    # For a dry run in parts: the names of the locations earlier parts would add.
+    planned: list[str] = Field(default=[], max_length=5000)
+
+
+class ImportedQualityOut(BaseModel):
+    name: str
+    result: Literal["added", "already", "failed"]
+    detail: str
+
+
+class ImportedLocationOut(BaseModel):
+    name: str
+    id: uuid.UUID | None
+    result: Literal["added", "changed", "unchanged", "failed"]
+    # What changed, or why it failed.
+    detail: str
+    # What the custodian should know: a control limit gone over, a pin not placed.
+    warnings: list[str]
+
+
+class LocationImportOut(BaseModel):
+    dry_run: bool
+    qualities: list[ImportedQualityOut]
+    locations: list[ImportedLocationOut]
+
+
+def import_troupe(db: DbSession, user: User, troupe_id: uuid.UUID) -> Troupe:
+    troupe = db.get(Troupe, troupe_id)
+    if troupe is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
+    if not acting_as_custodian(user, troupe):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            SWITCH_ON if user.is_custodian else "Only the custodian imports locations.",
+        )
+    if troupe.archived_at is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This troupe is archived.")
+    return troupe
+
+
+def imported_quality(
+    db: DbSession, user: User, troupe: Troupe, body: OwnLocationQualityIn
+) -> ImportedQualityOut:
+    name = locations.tidy(body.name)
+    if name in locations.rules_for(db, troupe).qualities or any(
+        q.name == name for q in locations.own_qualities(db, troupe.id)
+    ):
+        return ImportedQualityOut(name=name, result="already", detail="")
+    try:
+        with db.begin_nested():
+            new_quality(db, user, troupe, body)
+    except HTTPException as e:
+        return ImportedQualityOut(name=name, result="failed", detail=str(e.detail))
+    return ImportedQualityOut(name=name, result="added", detail="")
+
+
+def import_row(body: ImportedLocationIn) -> location_import.Row:
+    given = body.model_dump(exclude_unset=True, exclude={"id", "parent", "pin"})
+    if "qualities" in given:
+        given["qualities"] = [locations.QualityIn(**q) for q in given["qualities"]]
+    if "negatives" in given:
+        given["negatives"] = [locations.NegativeIn(**n) for n in given["negatives"]]
+    return location_import.Row(
+        fields=given,
+        id=body.id,
+        parent=body.parent,
+        pin=location_import.Pin(body.pin.lat, body.pin.lon) if body.pin else None,
+    )
+
+
+@router.post("/troupes/{troupe_id}/locations/import")
+def import_locations(
+    troupe_id: uuid.UUID, body: LocationImportIn, db: DbSession, user: CurrentUser
+) -> LocationImportOut:
+    """The custodian, with custodian access on, imports a troupe's locations from its
+    spreadsheet (tools/import_locations.py): its own qualities first, then each
+    location, added or changed by the rules staff's changes keep, in the same log
+    (horatio.location_import). One refused leaves the rest. A dry run says what would
+    happen, and changes nothing."""
+    troupe = import_troupe(db, user, troupe_id)
+    qualities = [imported_quality(db, user, troupe, q) for q in body.qualities]
+    the_map = location_import.main_map(db, troupe)
+    planned = {locations.tidy(n) for n in body.planned}
+    done = [
+        location_import.import_row(db, user, troupe, the_map, import_row(row), planned)
+        for row in body.locations
+    ]
+    if body.dry_run:
+        db.rollback()
+    else:
+        counts = Counter(d.result for d in done)
+        if counts["added"] or counts["changed"] or any(q.result == "added" for q in qualities):
+            audit.record(
+                db,
+                user,
+                "location.imported",
+                troupe_id=troupe.id,
+                added=counts["added"],
+                changed=counts["changed"],
+                failed=counts["failed"],
+            )
+        db.commit()
+    return LocationImportOut(
+        dry_run=body.dry_run,
+        qualities=qualities,
+        locations=[ImportedLocationOut(**asdict(d)) for d in done],
+    )

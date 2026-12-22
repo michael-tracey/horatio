@@ -154,6 +154,8 @@ class Draft:
     elysium_since: int | None = None
     # An Elysium's prohibitions (p. 130), which players see on a game held here.
     prohibitions: str = ""
+    # What a quest for it asks, in words (#1550).
+    quest_requirements: str = ""
     notes: str = ""
     # The qualities Damaged has switched off, as staff chose them (p. 127).
     damaged_off: list[str] = field(default_factory=list[str])
@@ -182,6 +184,7 @@ SCALARS = (
     "haven_of_id",
     "elysium_since",
     "prohibitions",
+    "quest_requirements",
     "notes",
 )
 
@@ -208,7 +211,15 @@ def tidied(draft: Draft) -> Draft:
     draft.name = tidy(draft.name)
     for key in ("controller_name", "joint_name", "heir_name", "influence_area", "feeding_block"):
         setattr(draft, key, tidy(getattr(draft, key)))
-    for key in ("address", "description", "web_address", "map_link", "prohibitions", "notes"):
+    for key in (
+        "address",
+        "description",
+        "web_address",
+        "map_link",
+        "prohibitions",
+        "quest_requirements",
+        "notes",
+    ):
         setattr(draft, key, getattr(draft, key).strip())
     if draft.elysium_since is None:
         draft.prohibitions = ""
@@ -646,10 +657,18 @@ def checked_links(draft: Draft, before: Draft | None) -> None:
 
 
 def save(
-    db: Session, actor: User, troupe: Troupe, location: Location | None, draft: Draft
+    db: Session,
+    actor: User,
+    troupe: Troupe,
+    location: Location | None,
+    draft: Draft,
+    *,
+    limit: str | None = None,
 ) -> tuple[Location, list[str]]:
     """Add or change a location, refusing what breaks the rules. Returns it, and
-    what staff should know: a control limit gone over where the troupe only notes it."""
+    what staff should know: a control limit gone over where the troupe only notes it.
+    `limit` says what going over does in place of the troupe's setting: an import
+    notes it (horatio.location_import)."""
     draft = tidied(draft)
     rules = rules_for(db, troupe)
     before = draft_of(location) if location is not None else None
@@ -702,7 +721,7 @@ def save(
         character = db.get_one(Character, character_id)
         if (over := over_limit(db, character)) is None:
             continue
-        if troupe.location_limit == "refuse":
+        if (limit or troupe.location_limit) == "refuse":
             savepoint.rollback()
             raise conflict(over)
         warnings.append(over)
@@ -964,6 +983,7 @@ LABELS = {
     "haven_of_id": "Haven",
     "elysium_since": "Elysium",
     "prohibitions": "prohibitions",
+    "quest_requirements": "quest requirements",
     "notes": "notes",
 }
 

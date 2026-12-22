@@ -39,6 +39,7 @@ type Draft = {
   elysium: boolean;
   elysium_since: string;
   prohibitions: string;
+  quest_requirements: string;
   notes: string;
 };
 
@@ -75,6 +76,7 @@ function draftOf(l: LocationOut | null): Draft {
     elysium: l?.elysium_since != null,
     elysium_since: l?.elysium_since != null ? String(l.elysium_since) : String(new Date().getFullYear()),
     prohibitions: l?.prohibitions ?? "",
+    quest_requirements: l?.quest_requirements ?? "",
     notes: l?.notes ?? "",
   };
 }
@@ -112,6 +114,7 @@ function bodyOf(d: Draft): LocationIn {
     haven_advantages: d.haven_of_id ? d.haven_advantages : [],
     elysium_since: d.elysium && d.elysium_since ? Number(d.elysium_since) : null,
     prohibitions: d.elysium ? d.prohibitions : "",
+    quest_requirements: d.quest_requirements,
     notes: d.notes,
   };
 }
@@ -478,6 +481,12 @@ export function LocationForm({
           </div>
         )}
       </fieldset>
+
+      {d.kind !== "haven" && (
+        <Field label="Quest requirements" hint="What a quest for it asks, separated by commas: Streetwise 3, Fame 1. Offered with what its qualities suggest when a quest is built.">
+          <Textarea value={d.quest_requirements} onChange={(e) => set({ quest_requirements: e.target.value })} />
+        </Field>
+      )}
 
       <Field label="Notes for staff">
         <Textarea value={d.notes} onChange={(e) => set({ notes: e.target.value })} />

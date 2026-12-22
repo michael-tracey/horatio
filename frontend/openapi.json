@@ -34775,6 +34775,28 @@
         "title": "ImportIn",
         "type": "object"
       },
+      "ImportPinIn": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "ImportPinIn",
+        "type": "object"
+      },
       "ImportSummaryOut": {
         "properties": {
           "page_at": {
@@ -34839,6 +34861,357 @@
           "running"
         ],
         "title": "ImportSummaryOut",
+        "type": "object"
+      },
+      "ImportedLocationIn": {
+        "description": "One location from the sheet: its fields, those left out staying as they are on\na change; a new one needs its name. A new Haven's rating left out is its owner's\ndots of Haven.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "control": {
+            "default": "none",
+            "enum": [
+              "character",
+              "named",
+              "none",
+              "uncontrollable"
+            ],
+            "title": "Control",
+            "type": "string"
+          },
+          "controller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller Id"
+          },
+          "controller_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Controller Name",
+            "type": "string"
+          },
+          "damaged_off": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Damaged Off",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "elysium_since": {
+            "anyOf": [
+              {
+                "maximum": 9999.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elysium Since"
+          },
+          "feeding_block": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Feeding Block",
+            "type": "string"
+          },
+          "haven_advantages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Haven Advantages",
+            "type": "array"
+          },
+          "haven_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Haven Of Id"
+          },
+          "heir_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heir Id"
+          },
+          "heir_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Heir Name",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "influence_area": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Influence Area",
+            "type": "string"
+          },
+          "influence_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "elite",
+                  "underworld"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Influence Type"
+          },
+          "joint_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Joint Id"
+          },
+          "joint_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Joint Name",
+            "type": "string"
+          },
+          "kind": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "prestige",
+              "iconic",
+              "haven"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "map_link": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Map Link",
+            "type": "string"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Name",
+            "type": "string"
+          },
+          "negatives": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LocationNegativeIn"
+            },
+            "title": "Negatives",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 10000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportPinIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prohibitions": {
+            "default": "",
+            "maxLength": 3000,
+            "title": "Prohibitions",
+            "type": "string"
+          },
+          "qualities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/LocationQualityIn"
+            },
+            "title": "Qualities",
+            "type": "array"
+          },
+          "quest_requirements": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Quest Requirements",
+            "type": "string"
+          },
+          "rating": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "web_address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Web Address",
+            "type": "string"
+          }
+        },
+        "title": "ImportedLocationIn",
+        "type": "object"
+      },
+      "ImportedLocationOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "added",
+              "changed",
+              "unchanged",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "result",
+          "detail",
+          "warnings"
+        ],
+        "title": "ImportedLocationOut",
+        "type": "object"
+      },
+      "ImportedQualityOut": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "added",
+              "already",
+              "failed"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "result",
+          "detail"
+        ],
+        "title": "ImportedQualityOut",
         "type": "object"
       },
       "InCharacterChannelIn": {
@@ -40740,6 +41113,12 @@
             "title": "Qualities",
             "type": "array"
           },
+          "quest_requirements": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Quest Requirements",
+            "type": "string"
+          },
           "rating": {
             "default": 1,
             "maximum": 5.0,
@@ -41078,6 +41457,11 @@
             "title": "Quality Count",
             "type": "integer"
           },
+          "quest_requirements": {
+            "default": "",
+            "title": "Quest Requirements",
+            "type": "string"
+          },
           "rating": {
             "title": "Rating",
             "type": "integer"
@@ -41168,6 +41552,73 @@
           "off_because"
         ],
         "title": "LocationEffectOut",
+        "type": "object"
+      },
+      "LocationImportIn": {
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "locations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ImportedLocationIn"
+            },
+            "maxItems": 200,
+            "title": "Locations",
+            "type": "array"
+          },
+          "planned": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "title": "Planned",
+            "type": "array"
+          },
+          "qualities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OwnLocationQualityIn"
+            },
+            "maxItems": 500,
+            "title": "Qualities",
+            "type": "array"
+          }
+        },
+        "title": "LocationImportIn",
+        "type": "object"
+      },
+      "LocationImportOut": {
+        "properties": {
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "locations": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedLocationOut"
+            },
+            "title": "Locations",
+            "type": "array"
+          },
+          "qualities": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedQualityOut"
+            },
+            "title": "Qualities",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dry_run",
+          "qualities",
+          "locations"
+        ],
+        "title": "LocationImportOut",
         "type": "object"
       },
       "LocationIn": {
@@ -41385,6 +41836,12 @@
             },
             "title": "Qualities",
             "type": "array"
+          },
+          "quest_requirements": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Quest Requirements",
+            "type": "string"
           },
           "rating": {
             "default": 1,
@@ -41722,6 +42179,11 @@
           "quality_count": {
             "title": "Quality Count",
             "type": "integer"
+          },
+          "quest_requirements": {
+            "default": "",
+            "title": "Quest Requirements",
+            "type": "string"
           },
           "rating": {
             "title": "Rating",
@@ -63558,6 +64020,11 @@
           "quality_count": {
             "title": "Quality Count",
             "type": "integer"
+          },
+          "quest_requirements": {
+            "default": "",
+            "title": "Quest Requirements",
+            "type": "string"
           },
           "rating": {
             "title": "Rating",
@@ -128599,6 +129066,60 @@
           }
         },
         "summary": "Read Catalogue",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/locations/import": {
+      "post": {
+        "description": "The custodian, with custodian access on, imports a troupe's locations from its\nspreadsheet (tools/import_locations.py): its own qualities first, then each\nlocation, added or changed by the rules staff's changes keep, in the same log\n(horatio.location_import). One refused leaves the rest. A dry run says what would\nhappen, and changes nothing.",
+        "operationId": "import_locations_api_troupes__troupe_id__locations_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Locations",
         "tags": [
           "locations"
         ]

@@ -32,6 +32,7 @@ function location(change: Partial<LocationOut>): LocationOut {
     haven_over: null,
     elysium_since: null,
     prohibitions: "",
+    quest_requirements: "",
     elysium_qualities: null,
     notes: "",
     subsidiaries: [],

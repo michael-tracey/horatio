@@ -440,6 +440,7 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
     ...(l.haven_of ? [["Haven of", l.haven_of.name] as [string, string]] : []),
     ...(l.elysium_since != null ? [["Elysium", `Unviolated since ${l.elysium_since}: ${l.elysium_qualities} Elysium ${l.elysium_qualities === 1 ? "quality" : "qualities"}`] as [string, string]] : []),
     ...(l.prohibitions ? [["Prohibitions", <span key="pr" className="whitespace-pre-line">{l.prohibitions}</span>] as [string, ReactNode]] : []),
+    ...(l.quest_requirements ? [["Quest requirements", <span key="qr" className="whitespace-pre-line">{l.quest_requirements}</span>] as [string, ReactNode]] : []),
     ...(l.breaches.length ? [["Elysium", "Breached: never an Elysium again (MET: VTM p. 386)"] as [string, string]] : []),
   ];
   return (
