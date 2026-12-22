@@ -84,7 +84,8 @@ function draftOf(l: LocationOut | null): Draft {
 const idOf = (w: Who) => (w.who.startsWith("c:") ? w.who.slice(2) : null);
 const nameOf = (w: Who) => (w.who === "name" ? w.name : "");
 
-function bodyOf(d: Draft): LocationIn {
+/** What the form keeps: not the location's type of pin, or who sees its details, which its page saves on their own (PinDetails.tsx). */
+function bodyOf(d: Draft): Omit<LocationIn, "pin_type" | "details_shown"> {
   const controlled = d.held === "controlled";
   const control = d.held === "controlled" ? (d.controller.who === "name" ? "named" : "character") : d.held;
   return {
@@ -163,8 +164,8 @@ export function LocationForm({
   const save = useAction(async () => {
     const body = bodyOf(d);
     const saved = location
-      ? await unwrap(api.PATCH("/api/locations/{location_id}", { params: { path: { location_id: location.id } }, body }))
-      : await unwrap(api.POST("/api/troupes/{troupe_id}/locations", { params: { path: { troupe_id: troupeId } }, body }));
+      ? await unwrap(api.PATCH("/api/locations/{location_id}", { params: { path: { location_id: location.id } }, body: body as LocationIn }))
+      : await unwrap(api.POST("/api/troupes/{troupe_id}/locations", { params: { path: { troupe_id: troupeId } }, body: { ...body, details_shown: false } }));
     onSaved(saved, saved.warnings);
   });
 
@@ -223,7 +224,7 @@ export function LocationForm({
           {location && d.address === location.address && <AddressPlacement locationId={location.id} />}
         </div>
         <div className="sm:col-span-2">
-          <Field label="Description" hint={d.haven_of_id ? "What it is like. The Haven's player sees and edits this too." : "What it is like."}>
+          <Field label="Description" hint={`What it is like. ${d.haven_of_id ? "The Haven's player sees and edits this too. " : ""}Markdown: **bold**, *italics*, lists and links.`}>
             <Textarea value={d.description} onChange={(e) => set({ description: e.target.value })} />
           </Field>
         </div>

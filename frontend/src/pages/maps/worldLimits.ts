@@ -51,22 +51,31 @@ function middle(at: number, half: number, tiles: [number, number], room: [number
 }
 
 /**
+ * How much of the screen's left and top is under a pin's card (inSight.ts, #1608): the
+ * map keeps to the rest of it, so a pin at the edge of the tiles can be brought clear.
+ */
+type Covered = { left: number; top: number };
+
+/**
  * Where the map may be, as near as can be to where it was asked to go: closer in, the
  * screen stays on its tiles; once it is zoomed out past them, all of them stay in
  * sight, and the screen stays in the room around them. Each way by itself, so a tall
  * phone can be wider than the tiles one way and not the other.
  */
-export function keptTo(tiles: Box, room: Box, screen: { width: number; height: number }, centre: Place, zoom: number): Place & { zoom: number } {
-  if (!screen.width || !screen.height) return { lng: centre.lng, lat: centre.lat, zoom: Math.min(zoom, CLOSEST) };
+export function keptTo(tiles: Box, room: Box, whole: { width: number; height: number }, centre: Place, zoom: number, covered: Covered = { left: 0, top: 0 }): Place & { zoom: number } {
+  const screen = { width: whole.width - covered.left, height: whole.height - covered.top };
+  if (screen.width <= 0 || screen.height <= 0) return { lng: centre.lng, lat: centre.lat, zoom: Math.min(zoom, CLOSEST) };
   const xs = (b: Box): [number, number] => [across(b[0]), across(b[2])];
   const ys = (b: Box): [number, number] => [down(b[3]), down(b[1])];
   const long = ([from, to]: [number, number]) => to - from;
   const furthest = Math.log2(Math.max(screen.width / long(xs(room)), screen.height / long(ys(room))) / WORLD);
   const kept = within(furthest, zoom, Math.max(CLOSEST, furthest));
   const world = WORLD * 2 ** kept;
+  // From the middle of the screen to the middle of what is clear of it, and back.
+  const [right, below] = [covered.left / 2 / world, covered.top / 2 / world];
   return {
-    lng: lngAt(middle(across(centre.lng), screen.width / 2 / world, xs(tiles), xs(room))),
-    lat: latAt(middle(down(centre.lat), screen.height / 2 / world, ys(tiles), ys(room))),
+    lng: lngAt(middle(across(centre.lng) + right, screen.width / 2 / world, xs(tiles), xs(room)) - right),
+    lat: latAt(middle(down(centre.lat) + below, screen.height / 2 / world, ys(tiles), ys(room)) - below),
     zoom: kept,
   };
 }

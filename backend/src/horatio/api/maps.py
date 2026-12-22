@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from horatio import (
     clan_colours,
     domain_editors,
+    location_pictures,
     map_placement,
     maps,
     pictures,
@@ -39,6 +40,7 @@ from horatio.models import (
     User,
 )
 from horatio.permissions import TroupeAction, require_troupe_action
+from horatio.pin_types import PinType
 
 router = APIRouter(tags=["maps"])
 
@@ -185,10 +187,17 @@ class MapPinOut(BaseModel):
     # The viewer may move it.
     movable: bool
     notes: str
+    # What kind of place it is, shown as an icon in it (#1608): a location's, or a
+    # labelled pin's own.
+    pin_type: PinType | None
     # A labelled pin's description, Markdown, and its picture: add "/1200.webp" or
-    # "/600.webp" (#1549). A location's pin has neither: it shows its location.
+    # "/600.webp" (#1549). A location's pin has its location's (#1608), empty for a
+    # viewer who may not see them, whatever it has.
     description: str
     picture: str | None
+    # Players who see the location's pin see its description and picture: only for
+    # staff, and false for everyone else.
+    details_shown: bool
 
 
 class PlaceableOut(BaseModel):
@@ -356,6 +365,8 @@ class MapPinIn(BaseModel):
     locked: bool = False
     notes: str = Field(default="", max_length=5000)
     description: str = Field(default="", max_length=5000)
+    # A labelled pin's; a location's is changed on the location.
+    pin_type: PinType | None = None
 
 
 class MapPinChange(BaseModel):
@@ -369,6 +380,8 @@ class MapPinChange(BaseModel):
     locked: bool | None = None
     notes: str | None = Field(default=None, max_length=5000)
     description: str | None = Field(default=None, max_length=5000)
+    # null clears it.
+    pin_type: PinType | None = None
 
 
 # --- reading ----------------------------------------------------------------------------
@@ -465,7 +478,17 @@ def area_out(
 
 
 def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | None) -> MapPinOut:
+    """A pin `who` sees (horatio.maps.seen), so a private one's are staff's; a location's
+    description and picture only where `who` sees those too."""
     mine = location is not None and who.owns(location)
+    if location is None:
+        description = pin.description
+        picture = pictures.pin_picture_url(the_map.id, pin.id, pin.picture_id)
+    elif maps.sees_details(who, location):
+        description = location.description
+        picture = location_pictures.url(location.id, location.picture_id)
+    else:
+        description, picture = "", None
     return MapPinOut(
         id=pin.id,
         layer=maps.layer(who, location),
@@ -481,9 +504,10 @@ def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | No
         locked=pin.locked,
         movable=maps.may_move(who, the_map, pin, location),
         notes=pin.notes if who.staff else "",
-        # Only ever for a pin `who` sees (horatio.maps.seen), so a private one's are staff's.
-        description=pin.description,
-        picture=pictures.pin_picture_url(the_map.id, pin.id, pin.picture_id),
+        pin_type=location.pin_type if location else pin.pin_type,  # type: ignore[arg-type]
+        description=description,
+        picture=picture,
+        details_shown=who.staff and location is not None and location.details_shown,
     )
 
 
@@ -899,6 +923,7 @@ def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser)
         or body.locked
         or body.notes.strip()
         or body.description.strip()
+        or body.pin_type
     )
     if not (
         placing_only
@@ -921,7 +946,7 @@ def change_pin(
     the_map, troupe, who = read_map(db, user, map_id)
     pin = pin_of(db, the_map, pin_id)
     location = db.get(Location, pin.location_id) if pin.location_id else None
-    given = changes(body, {"location_id"})
+    given = changes(body, {"location_id", "pin_type"})
     moving_only = set(given) <= {"x", "y"}
     if not maps.sees_pin(who, pin, location):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pin on this map.")

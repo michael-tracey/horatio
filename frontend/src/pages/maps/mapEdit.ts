@@ -164,7 +164,9 @@ export function pinIn(pin: MapPinOut): MapPinIn {
     public: pin.public,
     locked: pin.locked,
     notes: pin.notes,
-    description: pin.description,
+    // A location keeps its own.
+    description: pin.location_id ? "" : pin.description,
+    pin_type: pin.location_id ? null : pin.pin_type,
   };
 }
 

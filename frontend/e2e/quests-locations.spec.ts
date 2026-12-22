@@ -924,9 +924,20 @@ test("a player's own Haven: Nell names it from her sheet, Security comes free wi
   // She drops Luxury.
   await panel.getByRole("button", { name: "Edit your Haven" }).click();
   await dialog.getByRole("checkbox", { name: /^Luxury/ }).uncheck();
+  // And gives it a picture (#1608), saved on its own, with Undo; the rest of the form waits for Save.
+  const pictured = dialog.getByRole("img", { name: "The picture of The Bell Tower" });
+  await dialog.getByLabel("Choose a picture for The Bell Tower").setInputFiles("e2e/portrait.jpg");
+  await expect(pictured).toBeVisible();
+  await o.getByRole("button", { name: "Undo" }).click();
+  await expect(pictured).toHaveCount(0);
+  await dialog.getByLabel("Choose a picture for The Bell Tower").setInputFiles("e2e/portrait.jpg");
+  await expect(pictured).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: /^Luxury/ })).not.toBeChecked();
+  await o.screenshot(shots("haven-picture"));
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(panel).toContainText("Advantages: Library, Security (free)");
+  await expect(panel.getByRole("img", { name: "The picture of The Bell Tower" })).toBeVisible();
 
   // The lead finds it on the troupe's list, as Nell's Haven, with what she changed in its log.
   const l = lead.page;
@@ -934,6 +945,7 @@ test("a player's own Haven: Nell names it from her sheet, Security comes free wi
   await l.getByRole("link", { name: "The Bell Tower" }).first().click();
   await expect(l.getByRole("heading", { name: "The Bell Tower" })).toBeVisible();
   await expect(l.getByText("A disused bell tower over the river.")).toBeVisible();
+  await expect(l.getByRole("img", { name: "The picture of The Bell Tower" })).toBeVisible();
   await expect(l.getByText("Nell Bellhouse", { exact: true })).toBeVisible();
   await expect(l.getByText(/changed The Bell Tower: advantages −Luxury/)).toBeVisible();
 });

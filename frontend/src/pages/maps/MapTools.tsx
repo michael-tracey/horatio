@@ -15,7 +15,8 @@ import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import { ToolIcon } from "./mapParts";
-import { keptPicture, PinDetailsForm, placeAgain } from "./PinDetails";
+import { PinDetailsForm, placeAgain } from "./PinDetails";
+import { keptPicture } from "./PlacePicture";
 import {
   added,
   areaDetails,
@@ -1005,7 +1006,7 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
   );
 }
 
-/** A chosen pin: drag it on the map; a labelled one's label and who sees it; take it off. */
+/** A chosen pin: drag it on the map; a labelled one's label and who sees it; its type, description and picture; take it off. */
 function PinPanel({
   map,
   pin,
@@ -1042,8 +1043,8 @@ function PinPanel({
     });
   const takeOff = async () => {
     const again = pinIn(pin);
-    // Its picture's files go with it: kept here, so Undo can give it back (#1549).
-    const picture = await keptPicture(pin);
+    // A labelled pin's picture goes with it: kept here, so Undo can give it back (#1549).
+    const picture = plain ? await keptPicture(pin.picture) : null;
     onClose();
     void changes.run({
       save: () => drawing.removePin(map.id, pin.id),
@@ -1083,9 +1084,9 @@ function PinPanel({
             </Button>
           </form>
           <Toggle end className="min-h-11" label="Players see it" checked={pin.public} disabled={changes.saving} onChange={show} />
-          <PinDetailsForm map={map} pin={pin} changes={changes} />
         </>
       )}
+      <PinDetailsForm map={map} pin={pin} changes={changes} />
       <div className="border-t border-ash pt-3">
         <Button variant="danger" className={small} disabled={changes.saving} onClick={() => void takeOff()}>
           <ToolIcon name="trash" />

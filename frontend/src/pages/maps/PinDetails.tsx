@@ -1,53 +1,58 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
+import type { components } from "../../api/schema";
 import type { MapOut, MapPinOut } from "../../api/types";
-import { Dialog } from "../../components/Dialog";
 import { Markdown } from "../../components/Markdown";
-import { Button, ErrorText, Field, Textarea } from "../../components/ui";
-import { ACCEPT, MAX_BYTES } from "../news/PostForm";
+import { Toggle } from "../../components/Toggle";
+import { Button, Field, Select, Textarea } from "../../components/ui";
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, type MapPinIn } from "./mapEdit";
 import { ToolIcon } from "./mapParts";
+import { PIN_TYPE_KEYS, PIN_TYPES, pinTypeName, type PinType } from "./pinTypes";
+import { PictureField, pictureForm, TappedPicture, type Saver } from "./PlacePicture";
 
 /*
- * A labelled pin's description and picture (#1549): staff's form on the pin's panel,
- * and what everyone who sees the pin sees on its card. A location's pin has neither:
- * it shows its location.
+ * What a pin says of its place: its type, its description and its picture. A labelled
+ * pin has its own (#1549); a location's pin shows its location's (#1608), the same on
+ * every map, which staff change from the pin's panel as from the location's page. And
+ * what whoever may see them sees on the pin's card.
  */
 
 const small = "min-h-11";
 
-/** A labelled pin's picture, kept as a post's is: add "/1200.webp" or "/600.webp". */
+/** A labelled pin's picture. */
 export const pinPicture = {
-  upload: (mapId: string, pinId: string, file: Blob) => {
-    const form = new FormData();
-    form.append("file", file, file instanceof File ? file.name : "picture.webp");
-    return unwrap(
+  upload: (mapId: string, pinId: string, file: Blob) =>
+    unwrap(
       api.POST("/api/maps/{map_id}/pins/{pin_id}/picture", {
         params: { path: { map_id: mapId, pin_id: pinId } },
-        body: form as never,
+        body: pictureForm(file) as never,
         bodySerializer: (b: unknown) => b as FormData,
       }),
-    );
-  },
+    ),
   remove: (mapId: string, pinId: string) => unwrap(api.DELETE("/api/maps/{map_id}/pins/{pin_id}/picture", { params: { path: { map_id: mapId, pin_id: pinId } } })),
 };
 
-/**
- * The pin's picture as it is now, its largest copy, kept in the browser so Undo can put
- * it back once its files are gone; null when it has none, or it can't be had.
- */
-export async function keptPicture(pin: MapPinOut): Promise<Blob | null> {
-  if (!pin.picture) return null;
-  try {
-    const got = await fetch(`${pin.picture}/1200.webp`);
-    return got.ok ? await got.blob() : null;
-  } catch {
-    return null;
-  }
-}
+type Details = { description?: string; pin_type?: PinType | null; details_shown?: boolean };
 
-/** Undo of taking a pin off: place it again, and give it back its picture. */
+/** What a location's pins show of it, changed on the location. */
+export const locationDetails = {
+  change: (locationId: string, body: Details) =>
+    // Only what is given changes: the rest is left out, though the API's type names it all.
+    unwrap(api.PATCH("/api/locations/{location_id}", { params: { path: { location_id: locationId } }, body: body as components["schemas"]["LocationChange"] })),
+  upload: (locationId: string, file: Blob) =>
+    unwrap(
+      api.POST("/api/locations/{location_id}/picture", {
+        params: { path: { location_id: locationId } },
+        body: pictureForm(file) as never,
+        bodySerializer: (b: unknown) => b as FormData,
+      }),
+    ),
+  remove: (locationId: string) => unwrap(api.DELETE("/api/locations/{location_id}/picture", { params: { path: { location_id: locationId } } })),
+};
+
+/** Undo of taking a pin off: place it again, and give a labelled one back its picture. */
 export function placeAgain(mapId: string, again: MapPinIn, picture: Blob | null) {
   return async (after: MapOut): Promise<MapOut> => {
     const back = await drawing.addPin(mapId, again);
@@ -56,35 +61,123 @@ export function placeAgain(mapId: string, again: MapPinIn, picture: Blob | null)
   };
 }
 
-/** On the pin's panel: its description, and its picture, each saved with Undo. */
+/** Where a place's details are changed: each answers with what `Saver` takes. */
+type Source<T> = { change: (body: Details) => Promise<T>; upload: (file: Blob) => Promise<T>; remove: () => Promise<T> };
+
+/** On the pin's panel: its type, description and picture, each saved with Undo. */
 export function PinDetailsForm({ map, pin, changes }: { map: MapOut; pin: MapPinOut; changes: MapChanges }) {
-  const name = pin.name || "Unnamed";
+  const client = useQueryClient();
+  const locationId = pin.location_id;
+  /** A location changed: the map as it is now, and whatever else shows the location asked again. */
+  const thenMap = async (changed: Promise<unknown>): Promise<MapOut> => {
+    await changed;
+    void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "map" || q.queryKey[1] !== map.id });
+    return unwrap(api.GET("/api/maps/{map_id}", { params: { path: { map_id: map.id } } }));
+  };
+  const source: Source<MapOut> = locationId
+    ? {
+        change: (body) => thenMap(locationDetails.change(locationId, body)),
+        upload: (file) => thenMap(locationDetails.upload(locationId, file)),
+        remove: () => thenMap(locationDetails.remove(locationId)),
+      }
+    : {
+        change: (body) => drawing.changePin(map.id, pin.id, body),
+        upload: (file) => pinPicture.upload(map.id, pin.id, file),
+        remove: () => pinPicture.remove(map.id, pin.id),
+      };
+  const saver: Saver<MapOut> = { run: (change) => void changes.run(change), saving: changes.saving };
+  const place = { ...pin, name: pin.name || "Unnamed" };
   return (
     <div className="flex flex-col gap-3">
+      <TypeField place={place} source={source} changes={saver} />
       {/* Fresh from the pin each time it changes, an Undo among them. */}
-      <Description key={pin.description} map={map} pin={pin} name={name} changes={changes} />
-      <Picture map={map} pin={pin} name={name} changes={changes} />
+      <Description key={pin.description} place={place} source={source} changes={saver} location={!!locationId} />
+      <PictureField name={place.name} picture={pin.picture} changes={saver} upload={source.upload} remove={source.remove} />
+      {locationId && <ShownSwitch place={place} source={source} changes={saver} />}
     </div>
   );
 }
 
-function Description({ map, pin, name, changes }: { map: MapOut; pin: MapPinOut; name: string; changes: MapChanges }) {
-  const [text, setText] = useState(pin.description);
+/** On a location's page: what its pins show of it, but its description, which is in its form. */
+export function LocationPinDetails({ location, changes }: { location: { id: string; name: string; pin_type: PinType | null; picture: string | null; details_shown: boolean }; changes: Saver<unknown> }) {
+  const source: Source<unknown> = {
+    change: (body) => locationDetails.change(location.id, body),
+    upload: (file) => locationDetails.upload(location.id, file),
+    remove: () => locationDetails.remove(location.id),
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <PictureField name={location.name} picture={location.picture} changes={changes} upload={source.upload} remove={source.remove} />
+      <TypeField place={location} source={source} changes={changes} />
+      <ShownSwitch place={location} source={source} changes={changes} />
+    </div>
+  );
+}
+
+/** What kind of place it is. */
+function TypeField<T>({ place, source, changes }: { place: { name: string; pin_type: PinType | null }; source: Source<T>; changes: Saver<T> }) {
+  const was = place.pin_type;
+  const save = (to: PinType | null) =>
+    changes.run({
+      save: () => source.change({ pin_type: to }),
+      message: to ? `${place.name} is shown as: ${pinTypeName(to).toLowerCase()}.` : `Took the type off ${place.name}.`,
+      undo: () => source.change({ pin_type: was }),
+    });
+  return (
+    <Field label="Type of pin" hint="An icon in its pin, and in words on its card. Whoever sees the pin sees it.">
+      <Select className={`${small} sm:max-w-xs`} value={was ?? ""} disabled={changes.saving} onChange={(e) => save((e.target.value || null) as PinType | null)}>
+        <option value="">None</option>
+        {PIN_TYPE_KEYS.map((key) => (
+          <option key={key} value={key}>
+            {PIN_TYPES[key].label}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
+/** Whether players who see a location on the map see its description and picture there. */
+function ShownSwitch<T>({ place, source, changes }: { place: { name: string; details_shown: boolean }; source: Source<T>; changes: Saver<T> }) {
+  return (
+    <Toggle
+      end
+      className="min-h-11"
+      label="Players who see it on the map see its description and picture"
+      checked={place.details_shown}
+      disabled={changes.saving}
+      onChange={(on) =>
+        changes.run({
+          save: () => source.change({ details_shown: on }),
+          message: on ? `Players who see ${place.name} on the map see its description and picture now.` : `Players who see ${place.name} on the map no longer see its description and picture.`,
+          undo: () => source.change({ details_shown: !on }),
+        })
+      }
+    />
+  );
+}
+
+function Description<T>({ place, source, changes, location }: { place: { name: string; description: string }; source: Source<T>; changes: Saver<T>; location: boolean }) {
+  const { name } = place;
+  const [text, setText] = useState(place.description);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    const was = pin.description;
-    void changes.run({
-      save: () => drawing.changePin(map.id, pin.id, { description: text }),
+    const was = place.description;
+    changes.run({
+      save: () => source.change({ description: text }),
       message: text.trim() ? `Saved the description of ${name}.` : `Took the description off ${name}.`,
-      undo: () => drawing.changePin(map.id, pin.id, { description: was }),
+      undo: () => source.change({ description: was }),
     });
   };
   return (
     <form aria-label={`Description of ${name}`} className="flex flex-col gap-2" onSubmit={save}>
-      <Field label="Description" hint="Players who see the pin read it on its card. Markdown: **bold**, *italics*, lists and links.">
+      <Field
+        label="Description"
+        hint={`${location ? "The location's own, the same on every map." : "Players who see the pin read it on its card."} Markdown: **bold**, *italics*, lists and links.`}
+      >
         <Textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
-      <Button type="submit" variant="secondary" className={`${small} self-start`} disabled={changes.saving || text.trim() === pin.description}>
+      <Button type="submit" variant="secondary" className={`${small} self-start`} disabled={changes.saving || text.trim() === place.description}>
         <ToolIcon name="save" />
         Save the description
       </Button>
@@ -92,89 +185,15 @@ function Description({ map, pin, name, changes }: { map: MapOut; pin: MapPinOut;
   );
 }
 
-function Picture({ map, pin, name, changes }: { map: MapOut; pin: MapPinOut; name: string; changes: MapChanges }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [tooBig, setTooBig] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  /** Put the picture it had back: the copy kept, or none. */
-  const back = (was: Blob | null) => () => (was ? pinPicture.upload(map.id, pin.id, was) : pinPicture.remove(map.id, pin.id));
-
-  const choose = async (file: File) => {
-    setBusy(true);
-    const was = await keptPicture(pin);
-    setBusy(false);
-    void changes.run({
-      save: () => pinPicture.upload(map.id, pin.id, file),
-      message: pin.picture ? `Changed the picture of ${name}.` : `Added a picture to ${name}.`,
-      // A picture that couldn't be kept can't be put back.
-      undo: was || !pin.picture ? back(was) : undefined,
-    });
-  };
-  const remove = async () => {
-    setBusy(true);
-    const was = await keptPicture(pin);
-    setBusy(false);
-    void changes.run({
-      save: () => pinPicture.remove(map.id, pin.id),
-      message: `Took the picture off ${name}.`,
-      undo: was ? back(was) : undefined,
-    });
-  };
-
-  return (
-    <div className="flex flex-col gap-2 text-sm">
-      <span className="text-mist">Picture</span>
-      {pin.picture && <img src={`${pin.picture}/600.webp`} alt={`The picture of ${name}`} className="h-auto max-h-48 w-fit max-w-full rounded-md border border-ash" />}
-      <input
-        ref={input}
-        type="file"
-        accept={ACCEPT}
-        aria-label={`Choose a picture for ${name}`}
-        className="sr-only"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (!file) return;
-          setTooBig(file.size > MAX_BYTES);
-          if (file.size <= MAX_BYTES) void choose(file);
-        }}
-      />
-      <span className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" className={small} disabled={changes.saving || busy} onClick={() => input.current?.click()}>
-          <ToolIcon name={pin.picture ? "swap" : "plus"} />
-          {pin.picture ? "Choose another picture" : "Add a picture"}
-        </Button>
-        {pin.picture && (
-          <Button type="button" variant="ghost" className={small} disabled={changes.saving || busy} onClick={() => void remove()}>
-            <ToolIcon name="trash" />
-            Remove the picture
-          </Button>
-        )}
-      </span>
-      {tooBig && <ErrorText error="That picture is over 10 MB. Try a smaller one." />}
-    </div>
-  );
-}
-
-/** On the pin's card: its picture, the width of the card, tapped to see it whole; and its description. */
-export function PinAbout({ pin }: { pin: MapPinOut }) {
-  const [whole, setWhole] = useState(false);
-  const name = pin.name || "Unnamed";
+/** On the pin's card: its picture, the width of the card, tapped to see it whole; and its description. Staff are told where players don't see them. */
+export function PinAbout({ pin, staff = false }: { pin: MapPinOut; staff?: boolean }) {
   if (!pin.picture && !pin.description) return null;
+  const hidden = staff && !!pin.location_id && !pin.details_shown;
   return (
     <>
-      {pin.picture && (
-        <button type="button" className="block w-full cursor-zoom-in rounded-md" aria-label={`Show the picture of ${name} full size`} onClick={() => setWhole(true)}>
-          <img src={`${pin.picture}/600.webp`} alt={`The picture of ${name}`} className="block h-auto max-h-56 w-full rounded-md object-contain" />
-        </button>
-      )}
+      {pin.picture && <TappedPicture name={pin.name || "Unnamed"} picture={pin.picture} className="w-full" />}
       {pin.description && <Markdown text={pin.description} />}
-      {pin.picture && (
-        <Dialog title={name} open={whole} wide phoneFull onClose={() => setWhole(false)}>
-          <img src={`${pin.picture}/1200.webp`} alt={`The picture of ${name}`} className="mx-auto block h-auto max-w-full" />
-        </Dialog>
-      )}
+      {hidden && <p className="text-xs text-mist">{pin.layer === "havens" ? "Only staff and its player see this." : "Only staff see this."}</p>}
     </>
   );
 }

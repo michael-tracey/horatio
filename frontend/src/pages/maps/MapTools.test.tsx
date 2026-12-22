@@ -61,6 +61,8 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   movable: true,
   description: "",
   picture: null,
+  pin_type: null,
+  details_shown: false,
   notes: "",
   ...over,
 });
@@ -313,13 +315,51 @@ describe("the staff's map tools (#1522)", () => {
     expect(calls[2]).toMatchObject({ method: "POST", path: "/api/maps/{map_id}/pins/{pin_id}/picture", ids: { pin_id: "newpin" } });
   });
 
-  it("offer a location's pin no description or picture: it shows its location's", async () => {
-    answering(map());
+  it("change a location's type, description, picture and who sees them on the location, each with Undo (#1608)", async () => {
+    const calls = answering(map({ pins: [pin({ pin_type: "theatre" })] }));
     await editing();
-    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium" }));
+    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium · Theatre" }));
     const panel = await screen.findByRole("region", { name: "Opera House" });
-    expect(within(panel).queryByRole("form", { name: "Description of Opera House" })).toBeNull();
-    expect(within(panel).queryByRole("button", { name: "Add a picture" })).toBeNull();
+    const undo = async () => fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!);
+    const onLocation = { method: "PATCH", path: "/api/locations/{location_id}", ids: { location_id: "l1" } };
+
+    // Only what changed is sent: the rest of the location stays as it is.
+    fireEvent.change(within(panel).getByLabelText("Type of pin"), { target: { value: "museum" } });
+    await waitFor(() => expect(calls[0]).toEqual({ ...onLocation, body: { pin_type: "museum" } }));
+    await undo();
+    await waitFor(() => expect(calls[1]).toEqual({ ...onLocation, body: { pin_type: "theatre" } }));
+
+    const about = within(panel).getByRole("form", { name: "Description of Opera House" });
+    fireEvent.change(within(about).getByLabelText("Description"), { target: { value: "Gilt." } });
+    fireEvent.click(within(about).getByRole("button", { name: "Save the description" }));
+    await waitFor(() => expect(calls[2]).toEqual({ ...onLocation, body: { description: "Gilt." } }));
+
+    const shown = within(panel).getByRole("switch", { name: "Players who see it on the map see its description and picture" });
+    expect((shown as HTMLInputElement).checked).toBe(false);
+    await waitFor(() => expect((shown as HTMLInputElement).disabled).toBe(false));
+    fireEvent.click(shown);
+    await waitFor(() => expect(calls[3]).toEqual({ ...onLocation, body: { details_shown: true } }));
+    await undo();
+    await waitFor(() => expect(calls[4]).toEqual({ ...onLocation, body: { details_shown: false } }));
+
+    await waitFor(() => expect((within(panel).getByRole("button", { name: "Add a picture" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.change(within(panel).getByLabelText("Choose a picture for Opera House"), { target: { files: [new File(["picture"], "opera.jpg", { type: "image/jpeg" })] } });
+    await waitFor(() => expect(calls[5]).toMatchObject({ method: "POST", path: "/api/locations/{location_id}/picture", ids: { location_id: "l1" } }));
+    await undo();
+    await waitFor(() => expect(calls[6]).toMatchObject({ method: "DELETE", path: "/api/locations/{location_id}/picture" }));
+  });
+
+  it("put a location's pin back without its picture, which stayed with the location (#1608)", async () => {
+    const calls = answering(map({ pins: [pin({ picture: "/api/locations/l1/pictures/x1", description: "Gilt.", pin_type: "theatre" })] }));
+    const fetched = vi.spyOn(globalThis, "fetch");
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium · Theatre" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Take the pin off" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toMatchObject({ method: "POST", path: "/api/maps/{map_id}/pins", body: { location_id: "l1", description: "", pin_type: null } });
+    expect(fetched).not.toHaveBeenCalled();
   });
 
   it("drag a pin as players drag theirs (#1523), saved with Undo", async () => {

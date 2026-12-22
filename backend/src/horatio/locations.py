@@ -2,7 +2,7 @@
 its chronicle, and its characters' Havens placed on the list. Its storytellers and
 assistant storytellers keep them; players never see the record (#326 shows a
 controller the names of their locations, and what their qualities give them).
-A Haven's owner sees their own Haven, and sets its name, description, address,
+A Haven's owner sees their own Haven, and sets its name, description, picture, address,
 map link and advantages (#682): the same rules and log as staff's changes.
 Before any troupe has accepted the character, there is no list to put it on: its
 player keeps a draft with the character (#683), by the same rules, and the first
@@ -145,6 +145,10 @@ class Draft:
     influence_area: str = ""
     address: str = ""
     description: str = ""
+    # Players who see it on a map see its description and picture there (#1608).
+    details_shown: bool = False
+    # What kind of place its pins show it as (horatio.pin_types).
+    pin_type: str | None = None
     web_address: str = ""
     map_link: str = ""
     feeding_block: str = ""
@@ -177,6 +181,8 @@ SCALARS = (
     "influence_area",
     "address",
     "description",
+    "details_shown",
+    "pin_type",
     "web_address",
     "map_link",
     "feeding_block",
@@ -752,11 +758,34 @@ def describe(location: Location) -> dict[str, Any]:
     return {"location": location.name, "location_id": str(location.id)}
 
 
-def remove(db: Session, actor: User, location: Location) -> None:
+def set_picture(
+    db: Session, actor: User, location: Location, picture_id: uuid.UUID | None
+) -> uuid.UUID | None:
+    """Give the location its new picture, or none (#1608); returns the one it replaces,
+    whose files can go once this is saved (horatio.location_pictures.drop)."""
+    old = location.picture_id
+    if old == picture_id:
+        return None
+    location.picture_id = picture_id
+    audit.record(
+        db,
+        actor,
+        "location.changed",
+        troupe_id=location.troupe_id,
+        fields="picture" if picture_id else "picture removed",
+        **describe(location),
+    )
+    return old
+
+
+def remove(db: Session, actor: User, location: Location) -> uuid.UUID | None:
+    """Take it off the list; returns its picture, whose files can go once this is saved."""
+    picture = location.picture_id
     for child in subsidiaries(db, location):
         child.parent_id = None
     audit.record(db, actor, "location.removed", troupe_id=location.troupe_id, **describe(location))
     db.delete(location)
+    return picture
 
 
 # --- a player's own Haven -------------------------------------------------------------------
@@ -976,6 +1005,8 @@ LABELS = {
     "influence_area": "influence area",
     "address": "address",
     "description": "description",
+    "details_shown": "details shown",
+    "pin_type": "type of pin",
     "web_address": "web address",
     "map_link": "map link",
     "feeding_block": "feeding block",
@@ -1028,6 +1059,11 @@ def changed(db: Session, before: Draft, after: Draft) -> list[str]:
             found.append(f"heir {who(db, after.heir_id, after.heir_name)}")
         elif label == "locked":
             found.append("locked" if after.locked else "unlocked")
+        elif label == "details shown":
+            found.append(
+                "description and picture "
+                + ("shown to players" if after.details_shown else "hidden from players")
+            )
         elif label in ("type", "rating"):
             if f"type {after.kind} {after.rating}" not in found:
                 found.append(f"type {after.kind} {after.rating}")

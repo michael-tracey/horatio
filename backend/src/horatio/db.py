@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 from typing import Annotated
 
@@ -38,14 +39,46 @@ def get_sessionmaker() -> sessionmaker[Session]:
 turns = asyncio.Semaphore(REQUESTS_AT_ONCE)
 
 
-async def turn() -> AsyncIterator[None]:
+class Turn:
+    """A request's turn, which it can give up early to wait for something slow, such as
+    a bucket (horatio.location_pictures), so the others needn't wait with it. Give back
+    the session's connection first (`commit`): a turn is what promises there is one."""
+
+    def __init__(self) -> None:
+        self.held = False
+
+    async def take(self) -> None:
+        if not self.held:
+            await turns.acquire()
+            self.held = True
+
+    def give_up(self) -> None:
+        if self.held:
+            self.held = False
+            turns.release()
+
+    @asynccontextmanager
+    async def set_aside(self) -> AsyncIterator[None]:
+        """Without the turn for a while, then waiting for another."""
+        self.give_up()
+        try:
+            yield
+        finally:
+            await self.take()
+
+
+async def turn() -> AsyncIterator[Turn]:
     """FastAPI dependency: wait to be one of the REQUESTS_AT_ONCE, first come first
     served. Async, so waiting takes no thread."""
-    async with turns:
-        yield
+    mine = Turn()
+    await mine.take()
+    try:
+        yield mine
+    finally:
+        mine.give_up()
 
 
-def get_session(_turn: Annotated[None, Depends(turn)]) -> Iterator[Session]:
+def get_session(_turn: Annotated[Turn, Depends(turn)]) -> Iterator[Session]:
     """FastAPI dependency: one session per request, once it is the request's turn. The
     turn is given up after the session is closed."""
     with get_sessionmaker()() as session:

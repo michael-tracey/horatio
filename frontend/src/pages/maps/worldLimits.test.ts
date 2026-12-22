@@ -25,6 +25,21 @@ function expectWithin(inner: Box, outer: Box) {
   expect(inner[3]).toBeLessThan(outer[3] + 1e-6);
 }
 
+describe("a real-world map with a pin's card over it (#1608)", () => {
+  it("goes far enough past its tiles to bring a pin at their edge out from under the card, and no further", () => {
+    const covered = { left: 0, top: 260 };
+    const kept = keptTo(tiles, room, phone, { lng: middle.lng, lat: 48 }, 12, covered);
+    // What the card leaves clear is still all tiles, up to their very edge.
+    const [, , , north] = shown(kept, phone);
+    expect(north).toBeGreaterThan(tiles[3]);
+    const world = 512 * 2 ** 12;
+    expect(latAt(y(north) + covered.top / world)).toBeCloseTo(tiles[3], 6);
+    // The other way, the edge is where it was.
+    const south = keptTo(tiles, room, phone, { lng: middle.lng, lat: 40 }, 12, covered);
+    expect(shown(south, phone)[1]).toBeCloseTo(tiles[1], 6);
+  });
+});
+
 describe("how far a real-world map scrolls (#1604)", () => {
   it("leaves the map where it is asked to be, on its tiles", () => {
     const kept = keptTo(tiles, room, phone, middle, 13);

@@ -8154,6 +8154,21 @@
         "title": "Body_upload_dark_pack_api_tools_dark_pack_upload_post",
         "type": "object"
       },
+      "Body_upload_haven_picture_api_characters__character_id__haven_picture_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG, WebP or HEIC, up to 10 MB.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_haven_picture_api_characters__character_id__haven_picture_post",
+        "type": "object"
+      },
       "Body_upload_header_api_site_email_design_header_post": {
         "properties": {
           "file": {
@@ -8414,6 +8429,21 @@
           "file"
         ],
         "title": "Body_upload_picture_api_characters__character_id__picture_post",
+        "type": "object"
+      },
+      "Body_upload_picture_api_locations__location_id__picture_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG, WebP or HEIC, up to 10 MB.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_picture_api_locations__location_id__picture_post",
         "type": "object"
       },
       "Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post": {
@@ -34946,6 +34976,11 @@
             "title": "Description",
             "type": "string"
           },
+          "details_shown": {
+            "default": false,
+            "title": "Details Shown",
+            "type": "boolean"
+          },
           "elysium_since": {
             "anyOf": [
               {
@@ -35129,6 +35164,37 @@
                 "type": "null"
               }
             ]
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
           },
           "prohibitions": {
             "default": "",
@@ -41016,6 +41082,11 @@
             "title": "Description",
             "type": "string"
           },
+          "details_shown": {
+            "default": false,
+            "title": "Details Shown",
+            "type": "boolean"
+          },
           "elysium_since": {
             "anyOf": [
               {
@@ -41165,6 +41236,37 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
           },
           "prohibitions": {
             "default": "",
@@ -41326,6 +41428,10 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "details_shown": {
+            "title": "Details Shown",
+            "type": "boolean"
           },
           "elysium_qualities": {
             "anyOf": [
@@ -41508,6 +41614,48 @@
               }
             ]
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "prohibitions": {
             "default": "",
             "title": "Prohibitions",
@@ -41574,6 +41722,9 @@
           "influence_area",
           "address",
           "description",
+          "picture",
+          "details_shown",
+          "pin_type",
           "web_address",
           "map_link",
           "feeding_block",
@@ -41740,6 +41891,11 @@
             "title": "Description",
             "type": "string"
           },
+          "details_shown": {
+            "default": false,
+            "title": "Details Shown",
+            "type": "boolean"
+          },
           "elysium_since": {
             "anyOf": [
               {
@@ -41889,6 +42045,37 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
           },
           "prohibitions": {
             "default": "",
@@ -42056,6 +42243,10 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "details_shown": {
+            "title": "Details Shown",
+            "type": "boolean"
           },
           "elysium_qualities": {
             "anyOf": [
@@ -42231,6 +42422,48 @@
               }
             ]
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "prohibitions": {
             "default": "",
             "title": "Prohibitions",
@@ -42297,6 +42530,9 @@
           "influence_area",
           "address",
           "description",
+          "picture",
+          "details_shown",
+          "pin_type",
           "web_address",
           "map_link",
           "feeding_block",
@@ -44721,6 +44957,37 @@
             ],
             "title": "Notes"
           },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "public": {
             "anyOf": [
               {
@@ -44795,6 +45062,37 @@
             "title": "Notes",
             "type": "string"
           },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "public": {
             "default": false,
             "title": "Public",
@@ -44825,6 +45123,10 @@
           "description": {
             "title": "Description",
             "type": "string"
+          },
+          "details_shown": {
+            "title": "Details Shown",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -44884,6 +45186,37 @@
             ],
             "title": "Picture"
           },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "placed_from": {
             "title": "Placed From",
             "type": "string"
@@ -44920,8 +45253,10 @@
           "locked",
           "movable",
           "notes",
+          "pin_type",
           "description",
-          "picture"
+          "picture",
+          "details_shown"
         ],
         "title": "MapPinOut",
         "type": "object"
@@ -50418,6 +50753,17 @@
             "title": "Negatives",
             "type": "array"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "read_only": {
             "anyOf": [
               {
@@ -50445,6 +50791,7 @@
           "name",
           "kind",
           "description",
+          "picture",
           "address",
           "map_link",
           "haven_advantages",
@@ -63941,6 +64288,10 @@
             "title": "Description",
             "type": "string"
           },
+          "details_shown": {
+            "title": "Details Shown",
+            "type": "boolean"
+          },
           "elysium_qualities": {
             "anyOf": [
               {
@@ -64115,6 +64466,48 @@
               }
             ]
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
+          "pin_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bar",
+                  "restaurant",
+                  "shop",
+                  "office",
+                  "hotel",
+                  "house",
+                  "church",
+                  "graveyard",
+                  "hospital",
+                  "police",
+                  "school",
+                  "museum",
+                  "theatre",
+                  "park",
+                  "industrial",
+                  "docks",
+                  "station",
+                  "landmark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Type"
+          },
           "prohibitions": {
             "default": "",
             "title": "Prohibitions",
@@ -64188,6 +64581,9 @@
           "influence_area",
           "address",
           "description",
+          "picture",
+          "details_shown",
+          "pin_type",
           "web_address",
           "map_link",
           "feeding_block",
@@ -92131,6 +92527,101 @@
         ]
       }
     },
+    "/api/characters/{character_id}/haven/picture": {
+      "delete": {
+        "operationId": "remove_haven_picture_api_characters__character_id__haven_picture_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HavenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Haven Picture",
+        "tags": [
+          "locations"
+        ]
+      },
+      "post": {
+        "description": "The picture of the character's Haven, as its player gives it.",
+        "operationId": "upload_haven_picture_api_characters__character_id__haven_picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "character_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Character Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_haven_picture_api_characters__character_id__haven_picture_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HavenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Haven Picture",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
     "/api/characters/{character_id}/held-locations": {
       "get": {
         "description": "The names of the locations the character controls, and what their qualities\ngive it: for its player, without why one is off; for staff, with it.",
@@ -106931,6 +107422,158 @@
           }
         },
         "summary": "Remove Negative",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/picture": {
+      "delete": {
+        "description": "Take a location's picture away, its files with it.",
+        "operationId": "remove_picture_api_locations__location_id__picture_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Picture",
+        "tags": [
+          "locations"
+        ]
+      },
+      "post": {
+        "description": "A location's picture, new or replacing the one before, whose files go once this is\nsaved. Kept as a post's is, 1200 and 600 px wide.",
+        "operationId": "upload_picture_api_locations__location_id__picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_picture_api_locations__location_id__picture_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Picture",
+        "tags": [
+          "locations"
+        ]
+      }
+    },
+    "/api/locations/{location_id}/pictures/{picture_id}/{name}": {
+      "get": {
+        "description": "One of a location's picture's files, for whoever may see it.",
+        "operationId": "picture_file_api_locations__location_id__pictures__picture_id___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "picture_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Picture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picture File",
         "tags": [
           "locations"
         ]

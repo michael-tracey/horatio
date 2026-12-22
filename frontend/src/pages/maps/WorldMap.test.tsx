@@ -93,6 +93,23 @@ class FakeMap {
   jumpTo() {}
   fitBounds = vi.fn();
   flyTo = vi.fn();
+  panBy = vi.fn();
+  // Set while a flight is to be under way.
+  moving = false;
+  isMoving() {
+    return this.moving;
+  }
+  // The other way round from `unproject`.
+  project([lng, lat]: [number, number]) {
+    return { x: Math.round((lng + 80) * 1000), y: Math.round((44 - lat) * 1000) };
+  }
+  images: Record<string, unknown> = {};
+  hasImage(name: string) {
+    return name in this.images;
+  }
+  addImage(name: string, image: unknown) {
+    this.images[name] = image;
+  }
   getZoom() {
     return 13;
   }
@@ -155,6 +172,8 @@ const haven: MapPinOut = {
   movable: false,
   description: "",
   picture: null,
+  pin_type: null,
+  details_shown: false,
   notes: "",
 };
 
@@ -227,6 +246,57 @@ describe("a real-world map (#1521)", () => {
     expect(map.fitBounds).toHaveBeenLastCalledWith([-79.4, 43.6, -79.3, 43.7], expect.objectContaining({ maxZoom: 17 }));
   });
 
+  it("brings a pin out from under its card, gone to or tapped, as the card opens and grows (#1608)", () => {
+    // jsdom lays nothing out: a phone's map.
+    const wide = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    const high = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(480);
+    // 100 px across and 100 down, by the stand-in's reckoning.
+    const pin = { ...haven, x: -79.9, y: 43.9 };
+    const at = (card: { right: number; bottom: number } | null, going: { points: [number, number][] } | null = null) => (
+      <WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[pin]} chosen={card && { what: "pin", id: pin.id }} card={card} going={going} onChoose={vi.fn()} />
+    );
+    const { rerender } = render(at(null));
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    // Tapped: under the card, it goes to the middle of what is left below; the map moves up by that much less.
+    rerender(at({ right: 296, bottom: 180 }));
+    expect(map.panBy).toHaveBeenLastCalledWith([-0, -230], expect.anything());
+    rerender(at({ right: 296, bottom: 60 }));
+    expect(map.panBy).toHaveBeenCalledTimes(1);
+    // Gone to: it lands there, and again once the card has grown on the way.
+    map.moving = true;
+    const going = { points: [[pin.x, pin.y]] as [number, number][] };
+    rerender(at({ right: 296, bottom: 100 }, going));
+    expect(map.flyTo).toHaveBeenLastCalledWith(expect.not.objectContaining({ offset: expect.anything() }));
+    rerender(at({ right: 296, bottom: 264 }, going));
+    expect(map.flyTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [pin.x, pin.y], zoom: 16, offset: [0, 132] }));
+    // Landed, it is moved no more than it needs.
+    act(() => map.fire("moveend"));
+    rerender(at({ right: 296, bottom: 264 }, going));
+    expect(map.flyTo).toHaveBeenCalledTimes(2);
+    wide.mockRestore();
+    high.mockRestore();
+  });
+
+  it("draws a pin with a type as its layer's circle with the type's icon in it, made once (#1608)", () => {
+    const strokes: unknown[] = [];
+    const pen = new Proxy({}, { get: (_, key) => (key === "getImageData" ? () => "a mark" : (...given: unknown[]) => key === "stroke" && strokes.push(given[0])), set: () => true });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(pen as never);
+    vi.stubGlobal("Path2D", class { constructor(public d: string) {} });
+    const typed = { ...haven, pin_type: "church" as const };
+    const at = (pins: MapPinOut[]) => <WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={pins} chosen={null} onChoose={vi.fn()} />;
+    const { rerender } = render(at([typed]));
+    const map = made[made.length - 1]!;
+    act(() => map.fire("load"));
+    expect(map.images).toEqual({ "havens-church": "a mark" });
+    expect((map.sources.pins!.data as { features: { properties: { mark: string } }[] }).features[0]!.properties.mark).toBe("havens-church");
+    rerender(at([typed, { ...typed, id: "h2" }, { ...haven, id: "h3", pin_type: "docks" }, { ...haven, id: "h4" }]));
+    expect(Object.keys(map.images)).toEqual(["havens-church", "havens-docks"]);
+    expect(strokes.filter(Boolean)).toHaveLength(2);
+    canvas.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("always shows its credits in full", () => {
     const { map } = draw();
     expect(map.options.attributionControl).toBe(false);
@@ -237,7 +307,7 @@ describe("a real-world map (#1521)", () => {
   it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
     const { map, rerender } = draw();
     act(() => map.fire("load"));
-    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-chosen", "pins-names"]);
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-names"]);
     expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
     expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
     rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);

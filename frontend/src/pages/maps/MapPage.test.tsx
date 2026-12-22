@@ -92,6 +92,8 @@ const picture: MapOut = {
       movable: false,
       description: "",
       picture: null,
+      pin_type: null,
+      details_shown: false,
       notes: "",
     },
   ],
@@ -149,6 +151,32 @@ describe("the map screen (#1521)", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Show the picture of Central Station full size" }));
     const whole = screen.getByRole("dialog", { name: "Central Station" });
     expect(within(whole).getByRole("img").getAttribute("src")).toBe("/api/maps/m1/pins/p2/pictures/x1/1200.webp");
+  });
+
+  it("names a location's type on its card, in its layer and in the List, and tells staff alone when players don't see its description (#1608)", async () => {
+    const opera = { ...picture.pins[0]!, pin_type: "theatre" as const, description: "Gilt and **velvet**." };
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, can_edit: true, pins: [opera] } });
+    show(true);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    const pin = within(map).getByRole("button", { name: "Opera House, Elysium · Theatre" });
+    expect(pin.querySelector("path[data-type=theatre]")).not.toBeNull();
+    fireEvent.click(pin);
+    const card = screen.getByRole("region", { name: "Opera House" });
+    expect(within(card).getByText("Elysium · Theatre")).toBeTruthy();
+    expect(within(card).getByText("velvet").tagName).toBe("STRONG");
+    expect(within(card).getByText("Only staff see this.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Elysiums and the venue/ }));
+    expect(within(screen.getByRole("list", { name: "Elysiums and the venue" })).getByRole("img", { name: "Theatre" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    const row = screen.getByRole("listitem", { name: "Opera House" });
+    expect(within(row).getByText("Elysium · Theatre").querySelector("svg[data-type=theatre]")).not.toBeNull();
+    cleanup();
+
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, pins: [{ ...opera, details_shown: false }] } });
+    show(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Opera House, Elysium · Theatre" }));
+    expect(screen.queryByText("Only staff see this.")).toBeNull();
   });
 
   it("switches a layer off on the map and in the List", async () => {

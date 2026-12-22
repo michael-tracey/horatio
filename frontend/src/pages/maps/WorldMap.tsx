@@ -6,11 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
+import { givenUp, toSight, type CardBox } from "./inSight";
 import { areaFeatures, around, LAYERS, pinFeatures, type BaseLayer, type Chosen, type Target } from "./mapLayers";
-import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
+import { LAYER_COLOUR, markSize, ZoomButtons } from "./mapParts";
 import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
+import { addMarks } from "./worldMarks";
 import { dragPins } from "./worldPinDrag";
 
 /*
@@ -50,6 +52,15 @@ const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
 /** A clan territory's colour where it has one (#1543), else the layer's. */
 const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
+/** A value for a pin with a type (#1608), whose mark is larger, and for a plain one. */
+const ifTyped = (typed: unknown, plain: unknown) => ["case", ["!=", ["get", "mark"], ""], typed, plain] as unknown as ExpressionSpecification;
+/** A pin's circle: filled in its layer's colour, but a labelled point a ring. */
+const markColours = (l: BaseLayer) => ({
+  fill: colour(l === "labels" ? "night" : LAYER_COLOUR[l]),
+  edge: colour(l === "labels" ? "mist" : "night"),
+  edgeWidth: l === "labels" ? 2.5 : 1.5,
+  icon: colour(l === "labels" ? "mist" : "night"),
+});
 
 // A place gone to (#1605): a pin with the streets around it, and an area with room around it,
 // clear of the zoom buttons, though a small one no closer than a few streets.
@@ -57,6 +68,8 @@ const STREETS = 16;
 const CLOSE = 17;
 const ROOM = 56;
 const GLIDE_MS = 1200;
+// And a pin brought out from under its card (#1608).
+const NUDGE_MS = 300;
 
 type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
 
@@ -68,6 +81,7 @@ export default function WorldMap({
   pins,
   chosen,
   going = null,
+  card = null,
   onChoose,
   onPoint,
   onDrag,
@@ -83,6 +97,8 @@ export default function WorldMap({
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
+  /** Where the chosen pin's card ends, over the map: the pin is kept clear of it. */
+  card?: CardBox | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed (#1523): a tap on the map, as longitude and latitude. */
   onPoint?: (lon: number, lat: number) => void;
@@ -104,6 +120,8 @@ export default function WorldMap({
   // What it keeps to as it is moved: its tiles, and anything on it past them.
   const reach = useRef(where.box);
   reach.current = useMemo(() => reaching(where.box, [...areas.flatMap((a) => a.points), ...pins.map((p) => [p.x, p.y])]), [where.box.join(","), areas, pins]);
+  const cardNow = useRef(card);
+  cardNow.current = card;
   const whole = (m: Maplibre) => {
     if (where.view) m.jumpTo({ center: [where.view.lon, where.view.lat], zoom: where.view.zoom });
     else m.fitBounds((where.bounds ?? where.box) as LngLatBoundsLike, { animate: false });
@@ -124,7 +142,8 @@ export default function WorldMap({
       // in stays on its tiles (#1604). `maxBounds` is for a pin dragged past the edge.
       maxBounds: room as LngLatBoundsLike,
       transformConstrain: (centre, zoom) => {
-        const kept = keptTo(reach.current, room, { width: el.clientWidth, height: el.clientHeight }, centre, zoom);
+        const screen = { width: el.clientWidth, height: el.clientHeight };
+        const kept = keptTo(reach.current, room, screen, centre, zoom, givenUp(cardNow.current, screen));
         return { center: new LngLat(kept.lng, kept.lat), zoom: kept.zoom };
       },
       // Its credits always show, in full (#1520): OpenStreetMap's and Protomaps'.
@@ -177,18 +196,27 @@ export default function WorldMap({
         type: "circle",
         source: "pins",
         paint: {
-          "circle-radius": byLayer((l) => (l === "labels" ? 6 : l === "elysiums" ? 9 : 8), 8),
-          "circle-color": byLayer((l) => (l === "labels" ? colour("night") : colour(LAYER_COLOUR[l])), colour("mist")),
-          "circle-stroke-color": byLayer((l) => (l === "labels" ? colour("mist") : colour("night")), colour("night")),
-          "circle-stroke-width": byLayer((l) => (l === "labels" ? 2.5 : 1.5), 1.5),
+          "circle-radius": ifTyped(markSize("bar"), byLayer((l) => (l === "labels" ? 6 : l === "elysiums" ? 9 : 8), 8)),
+          "circle-color": byLayer((l) => markColours(l).fill, colour("mist")),
+          "circle-stroke-color": byLayer((l) => markColours(l).edge, colour("night")),
+          "circle-stroke-width": byLayer((l) => markColours(l).edgeWidth, 1.5),
         },
       });
-      m.addLayer({ id: "pins-chosen", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": 11, "circle-opacity": 0, "circle-stroke-color": colour("parchment"), "circle-stroke-width": 3 } });
+      // Those with a type, each whole, circle and icon, so where two overlap one is on top.
+      addMarks(m, p, markColours);
+      m.addLayer({
+        id: "pins-types",
+        type: "symbol",
+        source: "pins",
+        filter: ["!=", ["get", "mark"], ""],
+        layout: { "icon-image": ["get", "mark"], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-z-order": "source" },
+      });
+      m.addLayer({ id: "pins-chosen", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": ifTyped(markSize("bar") + 3, 11), "circle-opacity": 0, "circle-stroke-color": colour("parchment"), "circle-stroke-width": 3 } });
       m.addLayer({
         id: "pins-names",
         type: "symbol",
         source: "pins",
-        layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-anchor": "left", "text-offset": [1, 0], "text-optional": true },
+        layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-anchor": "left", "text-offset": ifTyped(["literal", [1.7, 0]], ["literal", [1, 0]]), "text-optional": true },
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
       dragPins(m, () => latest.current);
@@ -220,6 +248,7 @@ export default function WorldMap({
     const m = map.current;
     if (!m || !loaded) return;
     (m.getSource("areas") as GeoJSONSource | undefined)?.setData(areaFeatures(areas));
+    addMarks(m, pins, markColours);
     (m.getSource("pins") as GeoJSONSource | undefined)?.setData(pinFeatures(pins));
   }, [areas, pins, loaded]);
 
@@ -239,15 +268,49 @@ export default function WorldMap({
   }, [chosen, loaded]);
 
   // To the place asked for, after its layer is drawn and in reach. MapLibre jumps there for
-  // anyone who asks for less motion.
+  // anyone who asks for less motion. And a chosen pin out from under its card, gone to or
+  // tapped, as the card opens and as it grows with its picture (#1608).
   const went = useRef<Target | null>(null);
+  // The pin the map is flying to, while it is, and how close.
+  const heading = useRef<{ center: [number, number]; zoom: number } | null>(null);
   useEffect(() => {
-    if (!loaded || !going?.points.length || went.current === going) return;
-    went.current = going;
-    const [west, south, east, north] = around(going.points);
-    if (going.points.length === 1) loaded.flyTo({ center: [west, south], zoom: Math.max(loaded.getZoom(), STREETS), duration: GLIDE_MS });
-    else loaded.fitBounds([west, south, east, north], { padding: ROOM, maxZoom: CLOSE, duration: GLIDE_MS });
-  }, [going, loaded]);
+    if (!loaded) return;
+    const landed = () => {
+      heading.current = null;
+    };
+    loaded.on("moveend", landed);
+    return () => {
+      loaded.off("moveend", landed);
+    };
+  }, [loaded]);
+  const chosenPin = chosen?.what === "pin" ? chosen.id : null;
+  useEffect(() => {
+    if (!loaded || !box.current) return;
+    const fresh = going?.points.length && went.current !== going ? going : null;
+    if (fresh) {
+      went.current = fresh;
+      const [west, south, east, north] = around(fresh.points);
+      if (fresh.points.length > 1) {
+        loaded.fitBounds([west, south, east, north], { padding: ROOM, maxZoom: CLOSE, duration: GLIDE_MS });
+        return;
+      }
+      heading.current = { center: [west, south], zoom: Math.max(loaded.getZoom(), STREETS) };
+    }
+    const screen = { width: box.current.clientWidth, height: box.current.clientHeight };
+    const to = heading.current;
+    if (to && (fresh || card)) {
+      const offset = toSight([screen.width / 2, screen.height / 2], card, screen);
+      loaded.flyTo({ ...to, duration: GLIDE_MS, ...(offset[0] || offset[1] ? { offset } : {}) });
+      // Setting off ends any flight before it, which forgets where that was going.
+      heading.current = loaded.isMoving() ? to : null;
+      if (heading.current) return;
+    }
+    const pin = latest.current.pins.find((p) => p.id === chosenPin);
+    if (!card || !pin) return;
+    const at = loaded.project([pin.x, pin.y]);
+    const [right, down] = toSight([at.x, at.y], card, screen);
+    if (right || down) loaded.panBy([-right, -down], { duration: NUDGE_MS });
+  }, [going, card, chosenPin, loaded]);
 
   if (failed) return <Notice>This map couldn't be drawn just now. Its places are in the List.</Notice>;
   return (

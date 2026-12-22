@@ -157,6 +157,116 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await expect(l.getByRole("listitem", { name: "Harbourfront" })).toBeVisible();
 });
 
+test("maps: staff give a location a picture and a type, with Undo, seen on the map and its page, and a player sees the picture and description once staff let them, the pin clear of its card (#1608)", async ({ browser }) => {
+  const custodian = await person(browser, "locpic-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "locpic-lead");
+  const player = await person(browser, "locpic-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Pictured Places ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Ambrose Tull", wizard: false });
+  const given = await l.request.post(`/api/characters/${npc.id}/give-to-player`, { headers: { "X-Horatio": "1" }, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The city", kind: "image" });
+  const jpeg = { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") };
+  const image = await l.request.post(`/api/maps/${id}/image`, { headers: { "X-Horatio": "1" }, multipart: { file: jpeg } });
+  expect(image.status(), await image.text()).toBe(200);
+  const about = "Gilt and **velvet**. The Harpies hold court in the third box, and no one sits in the fourth.";
+  const opera = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Opera House", elysium_since: 1998, description: about });
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.5, y: 0.5, location_id: opera.id });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(target.page()) ? target.tap() : target.click());
+
+  // On the map, the lead says what kind of place it is, and gives it a picture.
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The city" });
+  await expect(drawn).toBeVisible();
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: "Opera House, Elysium" }));
+  const panel = l.getByRole("region", { name: "Opera House" });
+  await panel.getByLabel("Type of pin").selectOption("Theatre");
+  await expect(l.getByText("Opera House is shown as: theatre.")).toBeVisible();
+  const typed = drawn.getByRole("button", { name: "Opera House, Elysium · Theatre" });
+  await expect(typed.locator("path[data-type=theatre]")).toHaveCount(1);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(typed).toHaveCount(0);
+  await panel.getByLabel("Type of pin").selectOption("Theatre");
+  await expect(typed).toBeVisible();
+  await panel.getByLabel("Choose a picture for Opera House").setInputFiles("e2e/portrait.jpg");
+  await expect(l.getByText("Added a picture to Opera House.")).toBeVisible();
+  const shown = panel.getByRole("img", { name: "The picture of Opera House" });
+  await expect(shown).toBeVisible();
+  await tap(panel.getByRole("button", { name: "Remove the picture" }));
+  await expect(shown).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(shown).toBeVisible();
+  await l.screenshot(shots("map-location-panel"));
+  await tap(l.getByRole("toolbar", { name: "Map tools" }).getByRole("button", { name: "Done" }));
+
+  // The List and the layer show its type too.
+  await tap(l.getByRole("radio", { name: "List" }));
+  await expect(l.getByRole("listitem", { name: "Opera House" }).getByText("Elysium · Theatre")).toBeVisible();
+  await l.screenshot(shots("map-location-list"));
+  await tap(l.getByRole("radio", { name: "Map" }));
+
+  // A player sees its type, and neither its picture nor its description: not on its card,
+  // and not in what the server sends.
+  const p = player.page;
+  if (isPhone(p)) await p.setViewportSize({ width: 390, height: 844 });
+  type Pin = { name: string; picture: string | null; description: string };
+  const pinFor = async (who: Page) => ((await send(who, "GET", `/api/maps/${id}`)).pins as Pin[]).find((x) => x.name === "Opera House")!;
+  const address = `${(await pinFor(l)).picture!}/600.webp`;
+  expect(await pinFor(p)).toMatchObject({ picture: null, description: "" });
+  expect((await p.request.get(address)).status()).toBe(404);
+  await p.goto(`/troupes/${troupe.id}/map`);
+  const theirs = p.getByRole("group", { name: "Map: The city" });
+  const pin = theirs.getByRole("button", { name: "Opera House, Elysium · Theatre" });
+  await tap(pin);
+  const card = p.getByRole("region", { name: "Opera House" });
+  await expect(card.getByText("Elysium · Theatre")).toBeVisible();
+  await expect(card.getByRole("img")).toHaveCount(0);
+  await expect(card.getByText("velvet")).toHaveCount(0);
+
+  // On the location's page: the same type and picture, and the lead lets players see it.
+  await l.goto(`/troupes/${troupe.id}/locations/${opera.id}`);
+  const part = l.locator("section").filter({ has: l.getByRole("heading", { name: "Picture and pin" }) });
+  await expect(part.getByLabel("Type of pin")).toHaveValue("theatre");
+  await expect(part.getByRole("img", { name: "The picture of Opera House" })).toBeVisible();
+  const letThem = part.getByRole("switch", { name: "Players who see it on the map see its description and picture" });
+  await expect(letThem).not.toBeChecked();
+  await tap(letThem);
+  await expect(letThem).toBeChecked();
+  await l.screenshot(shots("location-picture-and-pin"));
+
+  // Now the player sees both, and the pin stays in sight beside or below its card.
+  await p.reload();
+  await expect(theirs).toBeVisible();
+  await toMiddle(theirs);
+  await tap(pin);
+  await expect(card.getByText("velvet", { exact: true })).toBeVisible();
+  const picture = card.getByRole("img", { name: "The picture of Opera House" });
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  const offClear = async () => {
+    const [at, to] = [(await pin.locator("path[data-type]").boundingBox())!, await inClear(theirs, card.locator(".."))];
+    return Math.hypot(at.x + at.width / 2 - to.x, at.y + at.height / 2 - to.y);
+  };
+  await expect.poll(offClear).toBeLessThan(12);
+  await p.screenshot({ ...shots("map-location-card"), fullPage: false });
+
+  // And when it is gone to from its layer, zoomed in.
+  await tap(card.getByRole("button", { name: "Close" }));
+  const layers = await openLayers(p);
+  await layers.getByRole("button", { name: /^Elysiums and the venue/ }).click();
+  await p.screenshot({ ...shots("map-location-layer"), fullPage: false });
+  await layers.getByRole("button", { name: /^Opera House/ }).click();
+  await expect(picture).toBeVisible();
+  await expect.poll(offClear).toBeLessThan(12);
+  await p.screenshot({ ...shots("map-location-gone-to"), fullPage: false });
+});
+
 /** The layers' panel: beside the map on a wide screen, or its sheet, opened, on a phone. */
 async function openLayers(p: Page): Promise<Locator> {
   if (!isNarrow(p)) return p.getByRole("group", { name: "Layers" });
@@ -213,7 +323,7 @@ test("maps: a layer opens to list its places by name, and pressing one zooms a p
   await expect.poll(() => offMiddle(harbour)).toBeLessThan(3);
   await l.screenshot(shots("map-layer-area"));
 
-  // A pin whose layer is switched off is switched on, and put in the middle.
+  // A pin whose layer is switched off is switched on, and put in the middle of what its card leaves clear (#1608).
   layers = await openLayers(l);
   await layers.getByRole("switch", { name: "Locations" }).click();
   await layers.getByRole("button", { name: /^Locations/ }).click();
@@ -221,7 +331,11 @@ test("maps: a layer opens to list its places by name, and pressing one zooms a p
   await expect(pin).toHaveCount(0);
   await layers.getByRole("button", { name: "Old Mill" }).click();
   await expect(l.getByRole("region", { name: "Old Mill" })).toBeVisible();
-  await expect.poll(() => offMiddle(pin.locator("circle").first())).toBeLessThan(3);
+  const offClear = async () => {
+    const [at, to] = [(await pin.locator("circle").first().boundingBox())!, await inClear(drawn, l.getByRole("region", { name: "Old Mill" }).locator(".."))];
+    return Math.hypot(at.x + at.width / 2 - to.x, at.y + at.height / 2 - to.y);
+  };
+  await expect.poll(offClear).toBeLessThan(3);
   await l.screenshot(shots("map-layer-pin"));
 
   // While staff draw, only the map moves: what is drawn so far stays, and nothing is chosen.
@@ -901,24 +1015,13 @@ test.describe("maps: real-world maps in Setup", () => {
     await send(l, "POST", `/api/maps/${id}/pins`, { x: tile_area.east - edge, y: 43.66, label: "Last Light", public: true });
     await l.reload();
     await expect(drawn.locator("canvas")).toBeVisible();
-    // The map at rest: drawn the same twice, some way apart.
-    const settled = async () => {
-      let was = "";
-      await expect
-        .poll(async () => {
-          const before = was;
-          was = (await drawn.locator("canvas").screenshot()).toString("base64");
-          return was === before;
-        }, { timeout: 20_000, intervals: [400] })
-        .toBe(true);
-    };
     const goTo = async (layer: RegExp, name: string) => {
       const layers = await openLayers(l);
       await layers.getByRole("button", { name: layer }).click();
       await layers.getByRole("button", { name }).click();
       const card = l.getByRole("region", { name, exact: true });
       await expect(card).toBeVisible();
-      await settled();
+      await atRest(drawn);
       return card;
     };
 
@@ -937,6 +1040,42 @@ test.describe("maps: real-world maps in Setup", () => {
     const width = (await drawn.boundingBox())!.width;
     await tapAt(width / 2 - (edge * 512 * 2 ** 16) / 360, 0);
     await expect(card).toBeVisible();
+  });
+
+  test("maps: a location's pin on a real-world map has its type's icon, and stays clear of its card with a picture and a description (#1608)", async ({ browser }) => {
+    const custodian = await person(browser, "locworld-cust");
+    const lead = await person(browser, "locworld-lead");
+    const { l, drawn, saved } = await atWorldMap(custodian, lead, `Pictured Streets ${run}`);
+    const { id } = await saved();
+    const { troupe_id } = await send(l, "GET", `/api/maps/${id}`);
+    const made = await send(l, "POST", `/api/troupes/${troupe_id}/locations`, { name: "Pier Nine", pin_type: "docks", description: "Crates that no one signs for.\n\n".repeat(6) });
+    const picture = await l.request.post(`/api/locations/${made.id}/picture`, {
+      headers: { "X-Horatio": "1" },
+      multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+    });
+    expect(picture.status(), await picture.text()).toBe(200);
+    await send(l, "POST", `/api/maps/${id}/pins`, { x: -79.38, y: 43.655, location_id: made.id });
+    await l.reload();
+    await expect(drawn.locator("canvas")).toBeVisible();
+
+    const layers = await openLayers(l);
+    await layers.getByRole("button", { name: /^Locations/ }).click();
+    await expect(layers.getByRole("img", { name: "Docks" })).toBeVisible();
+    await layers.getByRole("button", { name: /^Pier Nine/ }).click();
+    const card = l.getByRole("region", { name: "Pier Nine" });
+    await expect(card.getByText("Location · Docks")).toBeVisible();
+    await expect(card.getByRole("img", { name: "The picture of Pier Nine" })).toBeVisible();
+    // The pin is drawn on the canvas: closing the card and pressing where the pin must be opens it again.
+    await toMiddle(drawn);
+    await atRest(drawn);
+    await l.screenshot({ ...shots("world-location-gone-to"), fullPage: false });
+    const at = await inClear(drawn, card.locator(".."));
+    await card.getByRole("button", { name: "Close" }).click();
+    await expect(card).toHaveCount(0);
+    if (isPhone(l)) await l.touchscreen.tap(at.x, at.y);
+    else await l.mouse.click(at.x, at.y);
+    await expect(card).toBeVisible();
+    await l.screenshot({ ...shots("world-location-card"), fullPage: false });
   });
 
   test("maps: a storyteller sees when a real-world map's data is from, and gets newer data from Setup, drawn afresh and once a day (#1536)", async ({ browser }) => {
@@ -1000,6 +1139,28 @@ async function send(page: Page, method: "GET" | "POST" | "PUT" | "PATCH", url: s
   const response = await page.request.fetch(url, { method, headers: HEADERS, data: method === "GET" ? undefined : (data ?? {}) });
   expect(response.status(), await response.text()).toBeLessThan(300);
   return response.json();
+}
+
+/** A real-world map at rest: drawn the same twice, some way apart. */
+async function atRest(map: Locator) {
+  let was = "";
+  await expect
+    .poll(async () => {
+      const before = was;
+      was = (await map.locator("canvas").screenshot()).toString("base64");
+      return was === before;
+    }, { timeout: 20_000, intervals: [400] })
+    .toBe(true);
+}
+
+/** Where the pin a card is about must be: the middle of the map, unless the card covers that; then the middle of what the card leaves clear, on its bigger side. */
+async function inClear(map: Locator, card: Locator): Promise<{ x: number; y: number }> {
+  const [m, c] = [(await map.boundingBox())!, (await card.boundingBox())!];
+  const [right, bottom] = [c.x + c.width, c.y + c.height];
+  const middle = { x: m.x + m.width / 2, y: m.y + m.height / 2 };
+  if (middle.x > right + 30 || middle.y > bottom + 30) return middle;
+  const [beside, below] = [m.x + m.width - right, m.y + m.height - bottom];
+  return beside > below ? { x: right + beside / 2, y: middle.y } : { x: middle.x, y: bottom + below / 2 };
 }
 
 /** A vampire with two dots of Haven, made by `owner` and accepted at home in the troupe by its lead. */
