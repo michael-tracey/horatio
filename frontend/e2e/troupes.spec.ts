@@ -492,27 +492,37 @@ test("on a wide screen Setup's cards sit two a row, a per-clan table across both
   expect(loaded.status(), await loaded.text()).toBeLessThan(300);
 
   const joining = await setupSection(l, troupeId, "joining");
-  const box = async (name: string) => {
-    const card = joining.getByRole("region", { name, exact: true });
-    await expect(card).toBeVisible();
-    return (await card.boundingBox())!;
+  const card = (name: string) => joining.getByRole("region", { name, exact: true });
+  // Where each stands, all read at one moment: a card that loads above them moves them all.
+  const boxes = async (...things: Locator[]) => {
+    const found = await Promise.all(things.map((thing) => thing.elementHandle()));
+    return l.evaluate(
+      (all) =>
+        all.map((one) => {
+          const { x, y, width, height } = one!.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      found,
+    );
   };
-  // Small cards pair up, two a row: Splats beside Sects, Free changes beside Backstories.
-  const splats = await box("Splats");
-  const sects = await box("Sects");
-  expect(sects.y).toBeCloseTo(splats.y, 0);
-  expect(sects.x).toBeGreaterThan(splats.x + splats.width);
-  const free = await box("Free changes for new characters");
-  const backstories = await box("Backstories");
-  expect(backstories.y).toBeCloseTo(free.y, 0);
-  // A per-clan table spans both.
-  await expect(joining.getByRole("region", { name: "Clan rarity", exact: true }).getByText("Brujah", { exact: true })).toBeVisible();
-  const rarity = await box("Clan rarity");
-  expect(rarity.x).toBeCloseTo(splats.x, 0);
-  expect(rarity.width).toBeCloseTo(sects.x + sects.width - splats.x, 0);
+  // Each card comes once its own answer does, and pushes down those below it.
+  const names = ["Splats", "Sects", "Clan rarity", "Default bloodlines", "Free changes for new characters", "Backstories"];
+  for (const name of names) await expect(card(name)).toBeVisible();
+  await expect(card("Clan rarity").getByText("Brujah", { exact: true })).toBeVisible();
+  await expect(async () => {
+    const [splats, sects, rarity, , free, backstories] = await boxes(...names.map(card));
+    // Small cards pair up, two a row: Splats beside Sects, Free changes beside Backstories.
+    expect(sects.y).toBeCloseTo(splats.y, 0);
+    expect(sects.x).toBeGreaterThan(splats.x + splats.width);
+    expect(backstories.y).toBeCloseTo(free.y, 0);
+    expect(backstories.x).toBeGreaterThan(free.x + free.width);
+    // A per-clan table spans both.
+    expect(rarity.x).toBeCloseTo(splats.x, 0);
+    expect(rarity.width).toBeCloseTo(sects.x + sects.width - splats.x, 0);
+  }).toPass({ timeout: 10_000 });
 
   // The questions' card names each set and how many questions it asks, and opens their page.
-  const questions = joining.getByRole("region", { name: "Backstory questions", exact: true });
+  const questions = card("Backstory questions");
   await expect(questions).toContainText("Short Form · 24 questions, Long Form · 112 questions");
   await questions.getByRole("link", { name: "Open Backstory questions" }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining/questions$`));
@@ -521,11 +531,12 @@ test("on a wide screen Setup's cards sit two a row, a per-clan table across both
   await expect(shortForm.getByRole("listitem")).toHaveCount(24);
   // Wide enough that a short question takes a line, its buttons beside it.
   const sire = shortForm.getByRole("listitem").filter({ hasText: "Who was your Sire?" });
-  const text = (await sire.getByText("Who was your Sire?", { exact: true }).boundingBox())!;
-  const edit = (await sire.getByRole("button", { name: "Edit “Who was your Sire?”" }).boundingBox())!;
-  expect(text.height).toBeLessThan(30);
-  expect(edit.x).toBeGreaterThan(text.x + text.width);
-  expect(edit.y).toBeLessThan(text.y + text.height);
+  await expect(async () => {
+    const [text, edit] = await boxes(sire.getByText("Who was your Sire?", { exact: true }), sire.getByRole("button", { name: "Edit “Who was your Sire?”" }));
+    expect(text.height).toBeLessThan(30);
+    expect(edit.x).toBeGreaterThan(text.x + text.width);
+    expect(edit.y).toBeLessThan(text.y + text.height);
+  }).toPass({ timeout: 10_000 });
   await l.screenshot(shots("setup-backstory-questions"));
   await page.getByRole("link", { name: "Joining & creation", exact: true }).click();
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining$`));
