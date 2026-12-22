@@ -2012,7 +2012,7 @@
         "type": "object"
       },
       "AreaIn": {
-        "description": "A box of longitude and latitude, at most a degree across each way.",
+        "description": "The box of longitude and latitude a map must cover, at most a degree across each\nway: the area is wider, with the region around it (horatio.map_tiles.widened).",
         "properties": {
           "east": {
             "maximum": 180.0,
@@ -136180,7 +136180,7 @@
     },
     "/api/troupes/{troupe_id}/world-maps/areas": {
       "post": {
-        "description": "The area a world map of this box shows: one Horatio has, or is making, that\ncovers it, or a new one, whose tiles it starts taking. Its running staff ask, as\nfor the troupe's locations.",
+        "description": "The area a world map of this box shows: one Horatio has, or is making, that\ncovers it and the region around it, or a new one, whose tiles it starts taking. Its\nrunning staff ask, as for the troupe's locations.",
         "operationId": "request_area_api_troupes__troupe_id__world_maps_areas_post",
         "parameters": [
           {
@@ -136234,7 +136234,7 @@
     },
     "/api/troupes/{troupe_id}/world-maps/areas/{area_id}/refresh": {
       "post": {
-        "description": "Take an area one of the troupe's maps shows again, for newer map data, in the\nbackground (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a\nday an area, as Protomaps' builds are daily and each taking is tens of MB.",
+        "description": "Take an area one of the troupe's maps shows again, for newer map data, in the\nbackground (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a\nday an area, as Protomaps' builds are daily and each taking is 100 MB or more.",
         "operationId": "refresh_area_api_troupes__troupe_id__world_maps_areas__area_id__refresh_post",
         "parameters": [
           {

@@ -15,9 +15,9 @@ from httpx2 import Response
 from sqlalchemy import Connection
 from sqlalchemy.orm import Session
 
-from horatio import address_lookups, fetching, map_placement
+from horatio import address_lookups, fetching, map_placement, map_tiles
 from horatio.config import get_settings
-from horatio.models import Character, MapPin
+from horatio.models import Character, MapPin, MapTileArea
 from tests.api_helpers import Person, Troupe, sign_up
 from tests.test_address_lookups import Clock, Nominatim
 from tests.test_api_downtimes import member_character
@@ -263,6 +263,67 @@ def test_a_world_map_made_later_places_the_havens_and_players_locations_on_it(
         "Agnes's Haven",
         "The Docks",
     }
+
+
+def test_wider_tiles_pin_the_havens_they_take_in_and_leave_every_other_pin(
+    troupe: Troupe, nominatim: Nominatim, jobs: Jobs, session: Session
+) -> None:
+    """#1604: a map's tiles come to reach Niagara Falls."""
+    was = map_tiles.Box(-79.5, 43.55, -79.2, 43.75)
+    area = MapTileArea(
+        west=was.west, south=was.south, east=was.east, north=was.north, max_zoom=15, state="ready"
+    )
+    session.add(area)
+    session.commit()
+    tiles = {"kind": "world", "view": TORONTO["view"], "tile_area_id": str(area.id)}
+    city = made_map(troupe, "Toronto", **tiles)["id"]
+    second = made_map(troupe, "Toronto by night", **tiles)["id"]
+    bounded = made_map(troupe, "Downtown", **tiles, bounds=TORONTO["bounds"])["id"]
+    agnes = member_character(troupe, troupe.player, "Agnes")
+
+    def controlled(name: str, address: str) -> str:
+        return location(troupe, name, control="character", controller_id=agnes, address=address)
+
+    falls = controlled("The Falls", FALLS)
+    mill = controlled("The Mill", FALLS)
+    docks = controlled("The Docks", MARKET)
+    tower = controlled("The Tower", TOWER)
+    nowhere = controlled("The Void", NOWHERE)
+    location(troupe, "The Bank", address=FALLS)
+    jobs.run()
+    asked = len(nominatim.asked)
+    assert placement(troupe.storyteller, falls)["lookup"] == "outside"
+    # The Mill was put on the first map by hand, the Docks' pin moved and locked, and
+    # the Tower's taken off.
+    staff = troupe.storyteller.client
+    by_hand = {"x": -79.3, "y": 43.6, "location_id": mill}
+    assert staff.post(f"/maps/{city}/pins", json=by_hand).status_code == 201
+    pins = {p["name"]: p["id"] for p in read(troupe.storyteller, city)["pins"]}
+    kept = staff.patch(
+        f"/maps/{city}/pins/{pins['The Docks']}", json={"x": -79.4, "y": 43.6, "locked": True}
+    )
+    assert kept.status_code == 200, kept.text
+    assert staff.delete(f"/maps/{city}/pins/{pins['The Tower']}").status_code in (200, 204)
+    before = {m: read(troupe.storyteller, m)["pins"] for m in (city, second, bounded)}
+
+    area.west, area.south, area.east, area.north = -79.85, 43.05, -78.85, 44.0
+    session.commit()
+    map_placement.widened(session, area.id, was)
+    session.commit()
+
+    after = {m: read(troupe.storyteller, m)["pins"] for m in (city, second, bounded)}
+    new = {m: {p["name"] for p in after[m]} - {p["name"] for p in before[m]} for m in after}
+    assert new == {city: {"The Falls"}, second: {"The Falls", "The Mill"}, bounded: set()}
+    for each, had in before.items():
+        assert [p for p in after[each] if p["name"] in {h["name"] for h in had}] == had
+    pin = next(p for p in after[city] if p["name"] == "The Falls")
+    assert (pin["x"], pin["y"], pin["auto"], pin["placed_from"]) == (-79.0849, 43.0896, True, FALLS)
+    assert placement(troupe.storyteller, falls)["lookup"] == "found"
+    assert placement(troupe.storyteller, nowhere)["lookup"] == "not_found"
+    assert placement(troupe.storyteller, docks)["lookup"] == "found"
+    assert placement(troupe.storyteller, tower)["lookup"] == "found"
+    # Nothing was asked again.
+    assert jobs.waiting == [] and len(nominatim.asked) == asked
 
 
 def test_nothing_is_looked_up_while_world_maps_are_off(troupe: Troupe, jobs: Jobs) -> None:

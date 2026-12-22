@@ -31,9 +31,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import event, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from horatio import address_lookups, fetching
+from horatio.map_tiles import Box
 from horatio.models import Character, Location, Map, MapPin, MapTileArea
 
 log = logging.getLogger(__name__)
@@ -225,6 +227,45 @@ def set_up(db: Session, the_map: Map) -> None:
             continue
         if address_lookups.tidy(location.address):
             look_up_soon(db, location)
+
+
+def widened(db: Session, area_id: uuid.UUID, was: Box) -> None:
+    """An area's tiles now reach further than `was` (horatio.map_tile_upkeep, #1604): on
+    each map that shows it and has no bounds of its own, pin the Havens and players'
+    locations found before at an address in the part that is new. No address is asked
+    for, and a pin already there, or one removed from the part shown before, is left."""
+    if not address_lookups.available():
+        return
+    for the_map in db.scalars(select(Map).where(Map.tile_area_id == area_id)).all():
+        if the_map.bounds:
+            continue
+        for location in db.scalars(
+            select(Location).where(Location.troupe_id == the_map.troupe_id, Location.address != "")
+        ).all():
+            if location.address_lookup == "waiting" or not location_follows(db, location):
+                continue
+            lookup = address_lookups.kept(db, location.address)
+            if lookup is None or lookup.longitude is None or lookup.latitude is None:
+                continue
+            lon, lat = lookup.longitude, lookup.latitude
+            before = was.west <= lon <= was.east and was.south <= lat <= was.north
+            if before or not inside(db, the_map, lon, lat):
+                continue
+            # Its player or staff may be pinning it as this runs: theirs stays.
+            db.execute(
+                insert(MapPin)
+                .values(
+                    map_id=the_map.id,
+                    location_id=location.id,
+                    x=lon,
+                    y=lat,
+                    auto=True,
+                    placed_from=address_lookups.tidy(location.address),
+                )
+                .on_conflict_do_nothing(index_elements=["map_id", "location_id"])
+            )
+            location.address_lookup = "found"
+    db.flush()
 
 
 # --- an address changed after its pin was moved ----------------------------------------------

@@ -18055,8 +18055,8 @@ export interface paths {
         /**
          * Request Area
          * @description The area a world map of this box shows: one Horatio has, or is making, that
-         *     covers it, or a new one, whose tiles it starts taking. Its running staff ask, as
-         *     for the troupe's locations.
+         *     covers it and the region around it, or a new one, whose tiles it starts taking. Its
+         *     running staff ask, as for the troupe's locations.
          */
         post: operations["request_area_api_troupes__troupe_id__world_maps_areas_post"];
         delete?: never;
@@ -18078,7 +18078,7 @@ export interface paths {
          * Refresh Area
          * @description Take an area one of the troupe's maps shows again, for newer map data, in the
          *     background (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a
-         *     day an area, as Protomaps' builds are daily and each taking is tens of MB.
+         *     day an area, as Protomaps' builds are daily and each taking is 100 MB or more.
          */
         post: operations["refresh_area_api_troupes__troupe_id__world_maps_areas__area_id__refresh_post"];
         delete?: never;
@@ -19739,7 +19739,8 @@ export interface components {
         };
         /**
          * AreaIn
-         * @description A box of longitude and latitude, at most a degree across each way.
+         * @description The box of longitude and latitude a map must cover, at most a degree across each
+         *     way: the area is wider, with the region around it (horatio.map_tiles.widened).
          */
         AreaIn: {
             /** East */

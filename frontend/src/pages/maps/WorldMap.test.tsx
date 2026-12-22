@@ -108,12 +108,13 @@ class FakeAttribution {
 vi.mock("maplibre-gl", () => ({
   Map: FakeMap,
   AttributionControl: FakeAttribution,
+  LngLat: class { constructor(public lng: number, public lat: number) {} },
   addProtocol: (name: string) => protocols.push(name),
   setWorkerUrl: vi.fn(),
 }));
 vi.mock("pmtiles", () => ({ Protocol: class { tile = () => undefined; } }));
 
-const { default: WorldMap, roomAround } = await import("./WorldMap");
+const { default: WorldMap } = await import("./WorldMap");
 
 const district: MapAreaOut = {
   id: "d1",
@@ -181,8 +182,20 @@ describe("a real-world map (#1521)", () => {
     expect(south).toBeCloseTo(43.0);
     expect(east).toBeCloseTo(-78.6);
     expect(north).toBeCloseTo(44.4);
-    // Never past the edges of the world.
-    expect(roomAround([-179.8, 84.9, -179.4, 85])).toEqual([-180, expect.closeTo(84.5), expect.closeTo(-179), 85.05]);
+  });
+
+  it("closer in, stays on its tiles, and on what is put past them (#1604)", () => {
+    const size = [vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400), vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400)];
+    const { map, rerender } = draw();
+    const keep = map.options.transformConstrain as (centre: { lng: number; lat: number }, zoom: number) => { center: { lng: number }; zoom: number };
+    const half = (400 / (512 * 2 ** 13)) * 180;
+    const east = keep({ lng: -78, lat: 43.65 }, 13);
+    expect(east.zoom).toBe(13);
+    expect(east.center.lng).toBeCloseTo(-79.1 - half);
+    rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[{ ...haven, x: -78.9 }]} chosen={null} onChoose={vi.fn()} />);
+    expect(made).toHaveLength(1);
+    expect(keep({ lng: -78, lat: 43.65 }, 13).center.lng).toBeCloseTo(-78.9 - half);
+    size.forEach((s) => s.mockRestore());
   });
 
   it("fits the map's own place again with Show the whole map, not the room around it", () => {

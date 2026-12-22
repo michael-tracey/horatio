@@ -156,12 +156,13 @@ def test_a_citys_tiles_are_taken_once_from_the_newest_build_and_served_by_horati
     )
     assert area["style"] == f"/api/world-maps/areas/{area['id']}/style.json"
 
-    # The newest build whose tiles the style suits (version 4), its box and zoom.
+    # The newest build whose tiles the style suits (version 4), its zoom, and the box
+    # asked for with the region around it (#1604).
     assert len(pmtiles.asked) == 1
     program, verb, source, out, *flags = pmtiles.asked[0]
     assert (verb, source) == ("extract", "https://build.protomaps.com/20261220.pmtiles")
     assert program.endswith("bin/pmtiles")
-    assert "--bbox=-79.500000,43.600000,-79.200000,43.800000" in flags
+    assert "--bbox=-79.847550,43.340288,-78.852450,44.059712" in flags
     assert "--maxzoom=15" in flags
     assert [str(r.url) for r in protomaps.asked] == [map_tiles.BUILDS]
     assert "Horatio" in protomaps.asked[0].headers["User-Agent"]
@@ -178,16 +179,49 @@ def test_a_citys_tiles_are_taken_once_from_the_newest_build_and_served_by_horati
     assert anyone.get(area["tiles"].removeprefix("/api")).content == TILES
 
 
-def test_an_area_that_covers_the_box_is_used_again(
-    world: tuple[Pmtiles, Protomaps], troupe: Troupe
+def test_an_area_that_covers_the_box_and_the_region_around_it_is_used_again(
+    world: tuple[Pmtiles, Protomaps], troupe: Troupe, session: Session
 ) -> None:
     pmtiles, _ = world
+    # One from before areas were as wide (#1604) covers the box, but not the region.
+    narrow = MapTileArea(**TORONTO, max_zoom=15, state="ready")
+    session.add(narrow)
+    session.commit()
     first = ask(troupe).json()
-    inside = ask(troupe, {"west": -79.4, "south": 43.65, "east": -79.3, "north": 43.7}).json()
-    assert inside["id"] == first["id"]
-    wider = ask(troupe, {"west": -79.6, "south": 43.6, "east": -79.2, "north": 43.8}).json()
-    assert wider["id"] != first["id"]
+    assert first["id"] != str(narrow.id)
+    again = ask(troupe, {"west": -79.4, "south": 43.65, "east": -79.3, "north": 43.75}).json()
+    assert again["id"] == first["id"]
+    elsewhere = ask(troupe, {"west": -79.6, "south": 43.6, "east": -79.2, "north": 43.8}).json()
+    assert elsewhere["id"] != first["id"]
     assert len(pmtiles.asked) == 2
+
+
+@pytest.mark.parametrize(
+    ("box", "degrees"),
+    [
+        # Toronto, Nairobi, and Tromsø, where 80 km is more than a degree.
+        ((-79.58, 43.55, -79.18, 43.75), (0.9944, 0.7194)),
+        ((36.62, -1.39, 37.02, -1.19), (0.7196, 0.7194)),
+        ((18.76, 69.55, 19.16, 69.75), (1.0, 0.7194)),
+        # Where the world ends, it is moved along, not cut short.
+        ((179.7, -16.9, 180.0, -16.7), (0.7519, 0.7194)),
+        ((10.0, 84.9, 10.4, 85.05), (1.0, 0.7194)),
+        # One already wider one way stays as wide that way.
+        ((2.0, 48.0, 2.5, 49.0), (1.0, 1.0)),
+    ],
+)
+def test_a_box_is_widened_to_the_region_around_it(
+    box: tuple[float, float, float, float], degrees: tuple[float, float]
+) -> None:
+    asked = map_tiles.Box(*box)
+    wide = map_tiles.widened(asked)
+    assert (wide.east - wide.west, wide.north - wide.south) == pytest.approx(degrees, abs=1e-3)
+    assert wide.west <= asked.west < asked.east <= wide.east
+    assert wide.south <= asked.south < asked.north <= wide.north
+    assert -180 <= wide.west < wide.east <= 180
+    assert -map_tiles.LATITUDE <= wide.south < wide.north <= map_tiles.LATITUDE
+    # Once is enough: it isn't widened again and again.
+    assert map_tiles.widened(wide) == wide
 
 
 def test_an_area_whose_file_has_gone_is_taken_again_as_itself(
@@ -764,3 +798,108 @@ def test_data_from_a_source_of_its_own_is_the_day_it_was_taken(
     monkeypatch.setattr(get_settings(), "map_tiles_source", "/srv/planet/world.pmtiles")
     area = ask(troupe).json()
     assert area["data_from"] == datetime.now(UTC).date().isoformat()
+
+
+# --- widening areas from before they were as wide (#1604) -----------------------------------
+
+
+@pytest.fixture
+def narrow(world: tuple[Pmtiles, Protomaps], session: Session, tmp_path: Path) -> MapTileArea:
+    """An area as they were taken before #1604, with its file."""
+    found = MapTileArea(
+        **TORONTO,
+        max_zoom=15,
+        state="ready",
+        build="20261220.pmtiles",
+        size=6,
+        finished_at=datetime.now(UTC),
+    )
+    session.add(found)
+    session.commit()
+    (tmp_path / "tiles").mkdir()
+    (tmp_path / "tiles" / f"{found.id}.pmtiles").write_bytes(b"narrow")
+    return found
+
+
+def test_a_narrow_area_maps_show_is_widened_with_all_that_is_on_them_kept(
+    world: tuple[Pmtiles, Protomaps],
+    narrow: MapTileArea,
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+) -> None:
+    pmtiles, _ = world
+    staff = troupe.storyteller.client
+    area_id = str(narrow.id)
+    # Two maps share it, one with a view box of its own.
+    city = world_map(troupe, area_id)
+    downtown = world_map(troupe, area_id, "Downtown")
+    bounds = [-79.45, 43.62, -79.3, 43.7]
+    assert staff.patch(f"/maps/{downtown}", json={"bounds": bounds}).status_code == 200
+    drawn = staff.post(
+        f"/maps/{city}/areas",
+        json={
+            "kind": "district",
+            "name": "Old Town",
+            "points": [[-79.4, 43.6], [-79.3, 43.6], [-79.3, 43.7]],
+        },
+    )
+    assert drawn.status_code == 201, drawn.text
+    label = {"x": -79.38, "y": 43.65, "label": "The gate"}
+    assert staff.post(f"/maps/{city}/pins", json=label).status_code == 201
+    # One no map shows is left to be cleared out.
+    unused = MapTileArea(west=2.2, south=48.8, east=2.4, north=48.9, max_zoom=15, state="ready")
+    session.add(unused)
+    session.commit()
+    before = {m: staff.get(f"/maps/{m}").json() for m in (city, downtown)}
+    assert before[city]["tile_area"]["west"] == TORONTO["west"]
+
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 1
+    assert "--bbox=-79.847550,43.340288,-78.852450,44.059712" in pmtiles.asked[0]
+    session.expire_all()
+    for each, was in before.items():
+        now = staff.get(f"/maps/{each}").json()
+        tiles, had = now.pop("tile_area"), was.pop("tile_area")
+        assert now == was
+        # The same area, wider, its file under a new version.
+        assert (tiles["id"], tiles["state"], tiles["size"]) == (area_id, "ready", len(TILES))
+        assert tiles["tiles"] != had["tiles"]
+        assert (tiles["west"], tiles["south"]) == (-79.84755, 43.340288)
+        assert (tiles["east"], tiles["north"]) == (-78.85245, 44.059712)
+    # The old tiles are gone with it: one file for the one area.
+    assert [p.name for p in (tmp_path / "tiles").iterdir()] == [f"{area_id}.pmtiles"]
+    # A new map there shows the same, and it isn't widened again.
+    assert ask(troupe).json()["id"] == area_id
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 1
+
+
+def test_a_widening_that_fails_leaves_the_map_as_it_was_and_is_tried_the_next_day(
+    world: tuple[Pmtiles, Protomaps],
+    narrow: MapTileArea,
+    troupe: Troupe,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pmtiles, _ = world
+    city = world_map(troupe, str(narrow.id))
+    before = troupe.storyteller.client.get(f"/maps/{city}").json()
+    pmtiles.fails = True
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 1
+    session.expire_all()
+    assert troupe.storyteller.client.get(f"/maps/{city}").json() == before
+    assert (tmp_path / "tiles" / f"{narrow.id}.pmtiles").read_bytes() == b"narrow"
+    # Not over and over the same day.
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 1
+
+    pmtiles.fails = False
+    later(monkeypatch, hours=24)
+    assert map_tile_upkeep.once()
+    assert len(pmtiles.asked) == 2
+    session.expire_all()
+    after = troupe.storyteller.client.get(f"/maps/{city}").json()["tile_area"]
+    assert (after["west"], after["north"]) == (-79.84755, 44.059712)

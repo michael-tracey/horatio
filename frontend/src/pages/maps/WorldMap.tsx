@@ -1,8 +1,8 @@
-import { addProtocol, AttributionControl, Map as Maplibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type LngLatBoundsLike } from "maplibre-gl";
+import { addProtocol, AttributionControl, LngLat, Map as Maplibre, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type LngLatBoundsLike } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Protocol } from "pmtiles";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
@@ -10,6 +10,7 @@ import { areaFeatures, LAYERS, pinFeatures, type BaseLayer, type Chosen } from "
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
 import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
+import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
 import { dragPins } from "./worldPinDrag";
 
 /*
@@ -50,23 +51,7 @@ const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
 const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
 
-type Box = [number, number, number, number];
 type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
-
-// Mercator stops short of the poles.
-const LATITUDE = 85.05;
-
-/**
- * How far a real-world map pans and zooms out (#1548): past its part of the world on
- * every side by that part's longer side, so staff see what is around it, whatever the
- * shape of their screen. Out there, closer in, its tiles stop and the map is blank;
- * further out, the few tiles of each wide zoom that its part of the world touches show
- * the region around it.
- */
-export function roomAround([west, south, east, north]: Box): Box {
-  const room = Math.max(east - west, north - south);
-  return [Math.max(-180, west - room), Math.max(-LATITUDE, south - room), Math.min(180, east + room), Math.min(LATITUDE, north + room)];
-}
 
 export default function WorldMap({
   name,
@@ -106,6 +91,9 @@ export default function WorldMap({
   // What the map shows, for its load and its taps, which run outside React's renders.
   const latest = useRef({ areas, pins, onChoose, onPoint, onDrag, onReady });
   latest.current = { areas, pins, onChoose, onPoint, onDrag, onReady };
+  // What it keeps to as it is moved: its tiles, and anything on it past them.
+  const reach = useRef(where.box);
+  reach.current = useMemo(() => reaching(where.box, [...areas.flatMap((a) => a.points), ...pins.map((p) => [p.x, p.y])]), [where.box.join(","), areas, pins]);
   const whole = (m: Maplibre) => {
     if (where.view) m.jumpTo({ center: [where.view.lon, where.view.lat], zoom: where.view.zoom });
     else m.fitBounds((where.bounds ?? where.box) as LngLatBoundsLike, { animate: false });
@@ -116,12 +104,19 @@ export default function WorldMap({
   useEffect(() => {
     if (!box.current) return;
     setUpMapLibre();
+    const el = box.current;
+    const room = roomAround(where.box);
     const m = new Maplibre({
-      container: box.current,
+      container: el,
       style: `${style}?flavor=dark`,
       ...(where.view ? { center: [where.view.lon, where.view.lat] as [number, number], zoom: where.view.zoom } : { bounds: (where.bounds ?? where.box) as LngLatBoundsLike }),
-      // It goes no further than its part of the world and the room around it (#1548).
-      maxBounds: roomAround(where.box) as LngLatBoundsLike,
+      // It zooms out to its part of the world and the room around it (#1548), and closer
+      // in stays on its tiles (#1604). `maxBounds` is for a pin dragged past the edge.
+      maxBounds: room as LngLatBoundsLike,
+      transformConstrain: (centre, zoom) => {
+        const kept = keptTo(reach.current, room, { width: el.clientWidth, height: el.clientHeight }, centre, zoom);
+        return { center: new LngLat(kept.lng, kept.lat), zoom: kept.zoom };
+      },
       // Its credits always show, in full (#1520): OpenStreetMap's and Protomaps'.
       attributionControl: false,
       dragRotate: false,

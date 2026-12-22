@@ -5,16 +5,18 @@
 (`MapTileArea`). When staff ask for one, the server takes that box's vector tiles
 from Protomaps' build of the whole world, once, with the `pmtiles` program
 (`pmtiles extract`, which reads only the pieces of the ~140 GB build it needs, over
-HTTP range requests), into a PMTiles file of its own in HORATIO_MAP_TILES_DIR. A city
-is tens of MB. The browser reads it a piece at a time with range requests (MapLibre
-with the `pmtiles` protocol), from /api/map-files/tiles/<id>.pmtiles: in production
-nginx serves those straight from the folder (deploy/nginx-horatio.conf.j2), and
-elsewhere the API does (horatio.api.world_maps). An area that already covers the box
-asked for is used again, so two troupes in one city share one file. Areas no map shows
-are cleared out in time, and those a map shows are taken again for newer data, as
-themselves (horatio.map_tile_upkeep, #1536): the address the style gives carries when
-the file was taken (`tiles_path`), so a browser never mixes the old file's pieces with
-the new one's.
+HTTP range requests), into a PMTiles file of its own in HORATIO_MAP_TILES_DIR. The box
+is never less than about ACROSS_KM each way (`widened`, #1604), so staff can scroll the
+region around a city: 100 to 200 MB for a big one. The browser reads it a piece at a
+time with range requests (MapLibre with the `pmtiles` protocol), from
+/api/map-files/tiles/<id>.pmtiles: in production nginx serves those straight from the
+folder (deploy/nginx-horatio.conf.j2), and elsewhere the API does
+(horatio.api.world_maps). An area that already covers the box asked for, with the
+region around it, is used again, so two troupes in one city share one file. Areas no
+map shows are cleared out in time, and those a map shows are taken again for newer
+data, as themselves (horatio.map_tile_upkeep, #1536): the address the style gives
+carries when the file was taken (`tiles_path`), so a browser never mixes the old
+file's pieces with the new one's.
 
 Taking tiles runs in the background, one area at a time, in a thread of the API
 process (as horatio.fetching's jobs do); each area's state is in the database, so a
@@ -33,6 +35,7 @@ and the style carries it for MapLibre's attribution control.
 
 import json
 import logging
+import math
 import re
 import subprocess
 import threading
@@ -63,9 +66,12 @@ BASEMAPS_VERSION = "5.7.2"
 # Protomaps' builds go to zoom 15, a street or two across a phone; the map draws
 # closer from those.
 MAX_ZOOM = 15
-# The widest box, in degrees each way: a city and its surroundings, about 110 by 80 km
-# at 45° north. Toronto's centre, half a degree by a third, is about 50 MB.
+# The widest box, in degrees each way: about 110 by 80 km at 45° north.
 WIDEST = 1.0
+# An area is at least this far across each way, in kilometres, or WIDEST where that is
+# less (#1604): a city and the region around it.
+ACROSS_KM = 80.0
+KM_A_DEGREE = 111.2
 # Mercator stops short of the poles.
 LATITUDE = 85.05
 # How long taking one area's tiles may run.
@@ -203,11 +209,35 @@ def checked(box: Box) -> Box:
     return box
 
 
+def _span(middle: float, across: float, most: float) -> tuple[float, float]:
+    """`across` about the middle, moved along to stay between -`most` and `most`."""
+    least = min(max(middle - across / 2, -most), most - across)
+    return round(least, 6), round(least + across, 6)
+
+
+def widened(box: Box) -> Box:
+    """The box made at least ACROSS_KM each way about its middle, moved along where the
+    world ends; the box itself if it is that already. It always holds the whole box."""
+    latitude = (box.south + box.north) / 2
+    high = min(ACROSS_KM / KM_A_DEGREE, WIDEST)
+    wide = min(ACROSS_KM / (KM_A_DEGREE * math.cos(math.radians(latitude))), WIDEST)
+    # A metre or so short is rounding.
+    if box.north - box.south > high - 1e-5 and box.east - box.west > wide - 1e-5:
+        return box
+    west, east = _span((box.west + box.east) / 2, max(wide, box.east - box.west), 180)
+    south, north = _span(latitude, max(high, box.north - box.south), LATITUDE)
+    return Box(west, south, east, north)
+
+
+def box_of(area: MapTileArea) -> Box:
+    return Box(area.west, area.south, area.east, area.north)
+
+
 def request(db: Session, user: User | None, box: Box) -> MapTileArea:
-    """The area whose tiles a world map of `box` shows: one already made, or being
-    made, that covers it, or a new one waiting to be taken (call `start` once it is
-    committed)."""
-    box = checked(box)
+    """The area whose tiles a world map of `box` shows, with the region around it
+    (`widened`): one already made, or being made, that covers all of that, or a new one
+    waiting to be taken (call `start` once it is committed)."""
+    box = widened(checked(box))
     # Locked, and no longer unused, so the upkeep can't remove it before its map is
     # saved; one it is removing as this asks is passed over.
     area = db.scalars(
@@ -408,10 +438,11 @@ def source() -> tuple[str, str]:
     return BUILD + newest, newest
 
 
-def extract(area: MapTileArea, address: str, writing: str = "part") -> int:
-    """Take the area's tiles from the archive at `address` into its file. Its size. The
-    file is written under another name (`.<id>.<writing>`, see PART_FILE), then put in
-    place whole, in one step, so nginx never serves half of it."""
+def extract(area: MapTileArea, address: str, writing: str = "part", box: Box | None = None) -> int:
+    """Take the area's tiles, or those of a wider `box` it is to have, from the archive
+    at `address` into its file. Its size. The file is written under another name
+    (`.<id>.<writing>`, see PART_FILE), then put in place whole, in one step, so nginx
+    never serves half of it."""
     root, pmtiles = tiles_dir(), program()
     if root is None or pmtiles is None:
         raise fetching.Failed("World maps aren't set up on this server.")
@@ -420,7 +451,8 @@ def extract(area: MapTileArea, address: str, writing: str = "part") -> int:
     # Out of nginx's sight until it is whole.
     part = root / f".{area.id}.{writing}"
     part.unlink(missing_ok=True)
-    box = ",".join(f"{v:.6f}" for v in (area.west, area.south, area.east, area.north))
+    taking = box or box_of(area)
+    corners = (taking.west, taking.south, taking.east, taking.north)
     try:
         try:
             done = run(
@@ -429,7 +461,7 @@ def extract(area: MapTileArea, address: str, writing: str = "part") -> int:
                     "extract",
                     address,
                     str(part),
-                    f"--bbox={box}",
+                    "--bbox=" + ",".join(f"{v:.6f}" for v in corners),
                     f"--maxzoom={area.max_zoom}",
                     "--download-threads=4",
                 ],

@@ -188,7 +188,7 @@ export function viewBox(
   return [Math.max(shown.west, tiles.west), Math.max(shown.south, tiles.south), Math.min(shown.east, tiles.east), Math.min(shown.north, tiles.north)];
 }
 
-/** The box of tiles to ask for around a place found: about 30 km by 20 km, a city's middle and its edges. */
+/** The box to ask tiles for around a place found: about 30 km by 20 km, a city's middle and its edges. The server adds the region around it (horatio.map_tiles.widened, #1604). */
 export function boxAround(lat: number, lon: number): { west: number; south: number; east: number; north: number } {
   const dLon = 0.2;
   const dLat = 0.1;

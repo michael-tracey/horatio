@@ -14,6 +14,13 @@ data is HORATIO_MAP_TILES_REFRESH_MONTHS old, or when staff ask (once a day an a
 one at a time, as the same area, into a file of its own that replaces the old one in
 one step only once it is whole. The map shows the old data until then.
 
+**Widening** (#1604). An area narrower than areas are now taken (`map_tiles.widened`),
+from before they were, is due a refresh at once if a map shows it. Any refresh of one
+takes the wider box about the same middle, and the area has it from then: its maps
+keep their view, their bounds and all that is on them, and Havens the wider box takes
+in are pinned (`map_placement.widened`). Until then, or if it fails, the area is as it
+was; a failure is tried again the next day.
+
 **Only once, and never what is in use.**
 - One run at a time in the process (`_runner`, as horatio.map_tiles' own), and one on
   the database: a run holds a transaction-level advisory lock throughout, so a second
@@ -43,7 +50,7 @@ from pathlib import Path
 from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true, update
 from sqlalchemy.orm import Session
 
-from horatio import fetching, map_tiles
+from horatio import fetching, map_placement, map_tiles
 from horatio.config import get_settings
 from horatio.models import Map, MapTileArea
 
@@ -56,6 +63,8 @@ EVERY = timedelta(days=1)
 ASK_EVERY = timedelta(days=1)
 # How soon a refresh that failed is tried again by age.
 RETRY = timedelta(days=1)
+# And one still to be widened: less than EVERY, so the next daily run tries it.
+WIDEN_RETRY = timedelta(hours=12)
 # A file being written is never older than this: a taking is stopped after
 # map_tiles.EXTRACT_SECONDS.
 WRITING = timedelta(seconds=2 * map_tiles.EXTRACT_SECONDS)
@@ -335,7 +344,22 @@ def seconds_until(at: datetime) -> int:
     return max(1, int((at - now()).total_seconds()) + 1)
 
 
-def _due(at: datetime) -> ColumnElement[bool]:
+def _narrow(db: Session, at: datetime) -> list[uuid.UUID]:
+    """Areas maps show that are still to be widened, but for any tried lately."""
+    areas = db.scalars(
+        select(MapTileArea).where(
+            MapTileArea.state == "ready",
+            _shown(MapTileArea.id),
+            or_(
+                MapTileArea.refresh_tried_at.is_(None),
+                MapTileArea.refresh_tried_at < at - WIDEN_RETRY,
+            ),
+        )
+    )
+    return [a.id for a in areas if map_tiles.widened(map_tiles.box_of(a)) != map_tiles.box_of(a)]
+
+
+def _due(at: datetime, narrow: list[uuid.UUID]) -> ColumnElement[bool]:
     months = get_settings().map_tiles_refresh_months
     by_age = (
         and_(
@@ -348,7 +372,11 @@ def _due(at: datetime) -> ColumnElement[bool]:
         if months > 0
         else false()
     )
-    return and_(MapTileArea.state == "ready", _shown(MapTileArea.id), or_(_asked(), by_age))
+    return and_(
+        MapTileArea.state == "ready",
+        _shown(MapTileArea.id),
+        or_(_asked(), by_age, MapTileArea.id.in_(narrow)),
+    )
 
 
 def refresh_due() -> None:
@@ -360,7 +388,7 @@ def refresh_due() -> None:
         with fetching.open_session() as db:
             area = db.scalars(
                 select(MapTileArea)
-                .where(_due(at), MapTileArea.id.not_in(tried) if tried else true())
+                .where(_due(at, _narrow(db, at)), MapTileArea.id.not_in(tried) if tried else true())
                 .order_by(_asked().desc(), MapTileArea.finished_at, MapTileArea.id)
                 .limit(1)
             ).first()
@@ -371,14 +399,17 @@ def refresh_due() -> None:
 
 
 def refresh(db: Session, area: MapTileArea) -> None:
-    """Take the area's tiles again from the newest build, as the same area. Its file
-    is replaced only once the new one is whole; if taking fails, it stays as it was."""
+    """Take the area's tiles again from the newest build, as the same area, and widen it
+    if it is narrow. Its file is replaced only once the new one is whole; if taking
+    fails, it stays as it was."""
     area_id, was_build, was_size = area.id, area.build, area.size
+    was = map_tiles.box_of(area)
+    box = map_tiles.widened(was)
     began = time.monotonic()
     build, size = None, None
     try:
         address, build = map_tiles.source()
-        size = map_tiles.extract(area, address, writing="refresh")
+        size = map_tiles.extract(area, address, writing="refresh", box=box)
     except Exception as error:
         if isinstance(error, fetching.Failed):
             log.warning("Map tiles: refreshing area %s failed: %s", area_id, error)
@@ -394,11 +425,17 @@ def refresh(db: Session, area: MapTileArea) -> None:
         found.refresh_tried_at = now()
         if size is not None and found.state == "ready":
             found.build, found.size, found.finished_at = build, size, now()
+            if box != was:
+                found.west, found.south = box.west, box.south
+                found.east, found.north = box.east, box.north
+                db.flush()
+                map_placement.widened(db, area_id, was)
         db.commit()
     if size is None:
         return
     log.info(
-        "Map tiles: refreshed area %s from %s (was %s), %s (was %s), in %.0f s",
+        "Map tiles: %s area %s from %s (was %s), %s (was %s), in %.0f s",
+        "refreshed" if box == was else "widened",
         area_id,
         build,
         was_build,
