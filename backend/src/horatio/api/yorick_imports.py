@@ -6,7 +6,7 @@ a printed name, and import it."""
 import json
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import File, HTTPException, UploadFile, status
 from fastapi.responses import Response
@@ -14,13 +14,14 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import backups, import_yorick_bundle, yorick_imports
+from horatio import backups, import_yorick_bundle, yorick_imports, yorick_reports
 from horatio.api.routing import APIRouter
 from horatio.audit import record
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Troupe, User, YorickImport
 from horatio.permissions import require_custodian
 from horatio.yorick_imports import KEPT_FOR, TABLE_PARTS, Busy, CannotUpload
+from horatio.yorick_reports import CannotRead, Report, ReportCharacter
 
 router = APIRouter(prefix="/yorick-imports", tags=["yorick imports"])
 
@@ -211,28 +212,36 @@ def import_of(db: Session, user: User, troupe_id: uuid.UUID) -> tuple[Troupe, Yo
     return troupe, kept
 
 
-def report_of(kept: YorickImport) -> dict[str, Any]:
-    return kept.report or {"summary": [], "characters": []}
+def report_of(kept: YorickImport) -> Report | None:
+    """The import's report; one that can't be read is refused, saying what to do."""
+    try:
+        return yorick_reports.read(kept)
+    except CannotRead as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from None
 
 
-def undecided(kept: YorickImport, selected_ids: set[str] | None = None) -> int:
+def undecided(report: Report | None, selected_ids: set[str] | None = None) -> int:
     return sum(
-        c["outcome"] == "undecided"
-        and (selected_ids is None or c["printed"]["legacy_id"] in selected_ids)
-        for c in report_of(kept)["characters"]
+        c.outcome == "undecided" and (selected_ids is None or c.printed.legacy_id in selected_ids)
+        for c in (report.characters if report else [])
     )
 
 
-def cannot_import(kept: YorickImport, selected_ids: set[str] | None = None) -> str | None:
+def cannot_import(
+    kept: YorickImport, report: Report | None, selected_ids: set[str] | None = None
+) -> str | None:
+    """Why it can't be imported now, given its report: None where it can't be read."""
     if kept.job is not None:
         return "A dry run or import is running."
     if kept.page_name is None:
         return "Upload the page first."
     if kept.report is None or kept.report_kind != "dry_run":
         return "Run the dry run first."
+    if report is None:
+        return str(CannotRead())
     if kept.report_stale:
         return "Names or choices have changed since the dry run: run it again first."
-    waiting = undecided(kept, selected_ids)
+    waiting = undecided(report, selected_ids)
     if waiting:
         return (
             f"{waiting} printed character{'s' if waiting != 1 else ''} share a name with a"
@@ -258,6 +267,12 @@ def out(db: Session, troupe: Troupe, kept: YorickImport) -> YorickImportOut:
     if kept.job is not None and kept.job_at is not None:
         done, total = yorick_imports.progress(troupe.id) or (0, 0)
         job = JobOut(kind=kept.job, started_at=kept.job_at, done=done, total=total)  # type: ignore[arg-type]
+    try:
+        report = yorick_reports.read(kept)
+    except CannotRead:
+        # The rest still shows, for the page to be uploaded again or deleted; asking for
+        # the report itself says why it isn't there.
+        report = None
     return YorickImportOut(
         troupe_id=troupe.id,
         troupe_name=troupe.name,
@@ -275,7 +290,7 @@ def out(db: Session, troupe: Troupe, kept: YorickImport) -> YorickImportOut:
         report_at=kept.report_at,
         report_stale=kept.report_stale,
         report_expires_at=kept.report_at + KEPT_FOR if kept.report_at else None,
-        undecided=undecided(kept),
+        undecided=undecided(report),
         names=[
             NameOut(part=p, category=c, yorick=y, horatio=h)  # type: ignore[arg-type]
             for p, c, y, h in yorick_imports.entries(kept)
@@ -285,52 +300,51 @@ def out(db: Session, troupe: Troupe, kept: YorickImport) -> YorickImportOut:
             DecisionOut(legacy_id=k, choice=v["choice"], character_id=v.get("character_id"))
             for k, v in sorted((kept.decisions or {}).items())
         ],
-        cannot_import=cannot_import(kept),
+        cannot_import=cannot_import(kept, report),
     )
 
 
-def character_out(c: dict[str, Any]) -> ReportCharacterOut:
-    printed = c["printed"]
+def character_out(c: ReportCharacter) -> ReportCharacterOut:
     return ReportCharacterOut(
-        legacy_id=printed["legacy_id"],
-        name=printed["name"],
-        label=printed.get("label") or "",
-        outcome=c["outcome"],
-        skipped_because=c.get("skipped_because") or "",
-        character_id=c.get("character_id"),
+        legacy_id=c.printed.legacy_id,
+        name=c.printed.name,
+        label=c.printed.label,
+        outcome=c.outcome,
+        skipped_because=c.skipped_because,
+        character_id=c.character_id,
         matches=[
             MatchOut(
-                character_id=m["character_id"],
-                name=m["name"],
-                whose=m["whose"],
-                overwritable=m["overwritable"],
+                character_id=m.character_id,
+                name=m.name,
+                whose=m.whose,
+                overwritable=m.overwritable,
             )
-            for m in c.get("matches", [])
+            for m in c.matches
         ],
-        choice=c.get("choice"),
+        choice=c.choice,
         unmatched=[
             UnmatchedOut(
-                heading=u["heading"],
-                text=u["text"],
-                reason=u["reason"],
-                source=f"{u['heading']}: {u['text']}",
-                part=u.get("table") or None,
-                category=u.get("category", ""),
-                key=u.get("key", ""),
+                heading=u.heading,
+                text=u.text,
+                reason=u.reason,
+                source=f"{u.heading}: {u.text}",
+                part=u.table or None,
+                category=u.category,
+                key=u.key,
             )
-            for u in c.get("unmatched", [])
+            for u in c.unmatched
         ],
-        refused=[f"{source}: {why}" for source, why in c.get("refused", [])],
-        revalued=[f"{n}: printed {was}, held at {now}" for n, was, now in c.get("revalued", [])],
-        problems=c.get("problems", []),
-        unpriced=[f"{n}: {why}" for n, why in c.get("unpriced", [])],
-        left_out=c.get("left_out", []),
-        split=c.get("split", []),
-        traits=len(c.get("traits", [])) - len(c.get("refused", [])),
-        xp=c.get("xp", 0),
-        portrait=c.get("portrait", "none"),
-        notes=c.get("notes", []),
-        player_email=c.get("player_email"),
+        refused=[f"{source}: {why}" for source, why in c.refused],
+        revalued=[f"{n}: printed {was}, held at {now}" for n, was, now in c.revalued],
+        problems=c.problems,
+        unpriced=[f"{n}: {why}" for n, why in c.unpriced],
+        left_out=c.left_out,
+        split=c.split,
+        traits=len(c.traits) - len(c.refused),
+        xp=c.xp,
+        portrait=c.portrait,
+        notes=c.notes,
+        player_email=c.player_email,
     )
 
 
@@ -370,15 +384,16 @@ def get_import(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Yorick
 @router.get("/{troupe_id}/report")
 def get_report(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> ReportOut:
     _, kept = import_of(db, user, troupe_id)
-    if kept.report is None or kept.report_at is None or kept.report_kind is None:
+    report = report_of(kept)
+    if report is None or kept.report_at is None or kept.report_kind is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no report yet.")
     db.commit()
     return ReportOut(
         kind=kept.report_kind,  # type: ignore[arg-type]
         at=kept.report_at,
         stale=kept.report_stale,
-        summary=kept.report["summary"],
-        characters=[character_out(c) for c in kept.report["characters"]],
+        summary=report.summary,
+        characters=[character_out(c) for c in report.characters],
     )
 
 
@@ -399,11 +414,12 @@ def download_report(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> R
 @router.get("/{troupe_id}/characters.json", response_class=Response)
 def download_characters(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
     troupe, kept = import_of(db, user, troupe_id)
-    if kept.report is None:
+    if kept.report is None or report_of(kept) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no report yet.")
     record(db, user, "yorick_import.downloaded", troupe_id=troupe.id, file="characters.json")
     db.commit()
     # A file to keep or pass on: players' emails stay in the custodian's own view (#1386).
+    # As it was kept, now it is known to read.
     characters = [
         {k: v for k, v in c.items() if k != "player_email"} for c in kept.report["characters"]
     ]
@@ -526,14 +542,14 @@ def run_import(
     """Import the selected characters, or every character when none are selected."""
     troupe, kept = import_of(db, user, troupe_id)
     selected_ids = set(body.selected_ids) if body.selected_ids is not None else None
-    characters = report_of(kept)["characters"]
-    known_ids = {c["printed"]["legacy_id"] for c in characters}
+    report = report_of(kept)
+    known_ids = {c.printed.legacy_id for c in (report.characters if report else [])}
     if selected_ids is not None and (not selected_ids or not selected_ids <= known_ids):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Choose at least one character from the dry run.",
         )
-    why = cannot_import(kept, selected_ids)
+    why = cannot_import(kept, report, selected_ids)
     if why is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, why)
     backup = backups.backup_dir() is not None
@@ -639,37 +655,37 @@ def decide(
     """What to do with a printed character whose name a character here has."""
     troupe, kept = import_of(db, user, troupe_id)
     not_running(kept)
+    report = report_of(kept)
     printed = next(
-        (c for c in report_of(kept)["characters"] if c["printed"]["legacy_id"] == legacy_id), None
+        (c for c in (report.characters if report else []) if c.printed.legacy_id == legacy_id),
+        None,
     )
-    if body.choice is not None and (printed is None or not printed.get("matches")):
+    if body.choice is not None and (printed is None or not printed.matches):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No printed character in the report shares a name here."
         )
     character_id = None
     if body.choice == "overwrite":
         assert printed is not None
-        match = next(
-            (m for m in printed["matches"] if m["character_id"] == body.character_id), None
-        )
+        match = next((m for m in printed.matches if m.character_id == body.character_id), None)
         if match is None:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT, "Choose which character to overwrite."
             )
-        if not match["overwritable"]:
+        if not match.overwritable:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "Only a sheeted NPC of the troupe can be overwritten. A player's character"
                 " changes through the troupe's approvals, and a Stock NPC has no sheet.",
             )
-        character_id = match["character_id"]
+        character_id = match.character_id
     yorick_imports.decide(kept, legacy_id, body.choice, character_id)
     record(
         db,
         user,
         "yorick_import.decided",
         troupe_id=troupe.id,
-        name=printed["printed"]["name"] if printed else legacy_id,
+        name=printed.printed.name if printed else legacy_id,
         choice=body.choice or "none",
     )
     db.commit()

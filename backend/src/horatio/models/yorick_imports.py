@@ -53,7 +53,8 @@ class YorickImport(Record):
     job_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     job_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
-    # The last dry run's or import's report: its summary and each character.
+    # The last dry run's or import's report: its summary and each character, in the
+    # shape horatio.yorick_reports keeps and reads.
     report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     report_text: Mapped[str | None] = mapped_column(Text)
     report_kind: Mapped[str | None]

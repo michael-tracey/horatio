@@ -1,0 +1,1216 @@
+{
+ "summary": [
+  "3 characters read from the page: 2 to be made, 0 to be updated, 0 to be overwritten, 0 skipped, 1 waiting for a choice, 0 failed.",
+  "1 import cleanly; 3 printed lines matched nothing (3 different), and 1 trait could not be put on a sheet.",
+  "1 sheets break a rule check (4 checks in all); 1 hold a merit or flaw at another value.",
+  "0 portraits to be attached.",
+  "144 XP in all at the troupe's prices (none of it written: XP is set when a character is given to its player).",
+  "",
+  "Left to staff, as printed in each character's report:",
+  "  Antecedence: 2 lines. Every imported character is an NPC; Horatio has no Primary or Secondary.",
+  "  Status: 1 line. Status comes from titles, social age and merits; fleeting status is set on the sheet.",
+  "  Title: 1 line. Titles are given in the troupe, on the character's Status & Titles tab.",
+  "",
+  "Waiting for a choice, as a character here has its name:",
+  "  Agnes Wren: an NPC of the troupe",
+  "",
+  "Printed lines that matched nothing, by heading:",
+  "  Backgrounds:",
+  "    Influences x1 (no such background)",
+  "  Influences: The Underworld:",
+  "    Police x1 (no such Influence area: Police)",
+  "  Rituals:",
+  "    Thaumaturgy: Whispers of the Moon (no such ritual)",
+  "  Matched, but could not be put on a sheet:",
+  "    Faction: Loyalist: Only a Sabbat character has a Faction."
+ ],
+ "characters": [
+  {
+   "xp": 0,
+   "split": [
+    "Languages: Custom: French, Korean"
+   ],
+   "choice": null,
+   "traits": [
+    {
+     "name": "Tremere",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Clan: Tremere",
+     "category": "clan"
+    },
+    {
+     "name": "Curious",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Archetype: Curious",
+     "category": "archetype"
+    },
+    {
+     "name": "Camarilla",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Sect: Camarilla",
+     "category": "sect"
+    },
+    {
+     "name": "Physical",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Physical: 3",
+     "category": "attributes"
+    },
+    {
+     "name": "Dexterity",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Physical: Dexterity",
+     "category": "focus_physicals"
+    },
+    {
+     "name": "Social",
+     "note": "",
+     "detail": "",
+     "rating": 5,
+     "source": "Social: 5",
+     "category": "attributes"
+    },
+    {
+     "name": "Charisma",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Social: Charisma",
+     "category": "focus_socials"
+    },
+    {
+     "name": "Mental",
+     "note": "",
+     "detail": "",
+     "rating": 7,
+     "source": "Mental: 7",
+     "category": "attributes"
+    },
+    {
+     "name": "Intelligence",
+     "note": "Versatile",
+     "detail": "",
+     "rating": 1,
+     "source": "Mental: Intelligence Wits: (Versatile)",
+     "category": "focus_mentals"
+    },
+    {
+     "name": "Wits",
+     "note": "Versatile",
+     "detail": "",
+     "rating": 1,
+     "source": "Mental: Intelligence Wits: (Versatile)",
+     "category": "focus_mentals"
+    },
+    {
+     "name": "Humanity",
+     "note": "",
+     "detail": "",
+     "rating": 4,
+     "source": "Morality: Humanity",
+     "category": "paths"
+    },
+    {
+     "name": "Academics",
+     "note": "Business",
+     "detail": "",
+     "rating": 2,
+     "source": "Skills: Academics x2: Business",
+     "category": "skills"
+    },
+    {
+     "name": "Crafts",
+     "note": "",
+     "detail": "Painting",
+     "rating": 1,
+     "source": "Skills: Crafts x1: Painting",
+     "category": "skills"
+    },
+    {
+     "name": "Linguistics",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Skills: Linguistics x2",
+     "category": "skills"
+    },
+    {
+     "name": "Lore",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Skills: Lore x2",
+     "category": "skills"
+    },
+    {
+     "name": "Occult",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Skills: Occult x3",
+     "category": "skills"
+    },
+    {
+     "name": "Generation",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Backgrounds: Generation x2",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Haven",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Backgrounds: Haven x2",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Influences: The Elite",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Backgrounds: Influences x2: The Elite",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Influences: The Underworld",
+     "note": "Occult",
+     "detail": "",
+     "rating": 1,
+     "source": "Backgrounds: Influences x1: The Underworld (Occult)",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Contacts",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Backgrounds: Contacts x1",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Retainers",
+     "note": "",
+     "detail": "Drive",
+     "rating": 1,
+     "source": "Backgrounds: Retainers x1: Drive",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Library",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Haven: Library x1",
+     "category": "haven_specializations"
+    },
+    {
+     "name": "Security",
+     "note": "Free From Skill",
+     "detail": "",
+     "rating": 1,
+     "source": "Haven: Security x1: Free From Skill",
+     "category": "haven_specializations"
+    },
+    {
+     "name": "Social Media",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Influences: The Elite: Custom x1: Social Media",
+     "category": "influence_elite_specializations"
+    },
+    {
+     "name": "Criminal Organizations",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Influences: The Elite: Organized Crime x1",
+     "category": "influence_elite_specializations"
+    },
+    {
+     "name": "Science/Medical",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Influences: The Underworld: Custom x1: Science-Medical",
+     "category": "influence_underworld_specializations"
+    },
+    {
+     "name": "Custom",
+     "note": "",
+     "detail": "Old Tom, a fence of curios",
+     "rating": 1,
+     "source": "Contacts: Custom x1: Old Tom, a fence of curios",
+     "category": "contacts_specializations"
+    },
+    {
+     "name": "Auspex",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Disciplines: Auspex x2",
+     "category": "disciplines"
+    },
+    {
+     "name": "Thaumaturgy: Path of Blood",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Disciplines: Thaumaturgy x3: Path of Blood",
+     "category": "disciplines"
+    },
+    {
+     "name": "Thaumaturgy: Path of Conjuring",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Disciplines: Thaumaturgy x1: The Path of Conjuring",
+     "category": "disciplines"
+    },
+    {
+     "name": "Thaumaturgy: Thaumaturgic Metabolism",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Rituals: Thaumaturgy: Thaumaturgical Metabolism",
+     "category": "rituals"
+    },
+    {
+     "name": "Thaumaturgic Expertise",
+     "note": "",
+     "detail": "Thaumaturgy: Path of Conjuring",
+     "rating": 1,
+     "source": "Merits: Thaumaturgical Expertise (1, The Path of Conjuring)",
+     "category": "merits"
+    },
+    {
+     "name": "Versatile",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Merits: Versatile (1)",
+     "category": "merits"
+    },
+    {
+     "name": "Acute Sense",
+     "note": "",
+     "detail": "Hearing",
+     "rating": 1,
+     "source": "Merits: Acute Sense (1, Hearing)",
+     "category": "merits"
+    },
+    {
+     "name": "Intolerance",
+     "note": "Sabbat",
+     "detail": "",
+     "rating": 1,
+     "source": "Flaws: Intolerant (1, Sabbat)",
+     "category": "flaws"
+    },
+    {
+     "name": "Derangement",
+     "note": "",
+     "detail": "Obsession",
+     "rating": 2,
+     "source": "Flaws: Derangement (2, Obsession)",
+     "category": "flaws"
+    },
+    {
+     "name": "Tremere: Pedantic",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Flaws: Tremere (1, Pedantic)",
+     "category": "flaws"
+    },
+    {
+     "name": "Camarilla",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Lores: Camarilla",
+     "category": "lore_specializations"
+    },
+    {
+     "name": "Custom",
+     "note": "",
+     "detail": "Fae",
+     "rating": 1,
+     "source": "Lores: Custom: Fae",
+     "category": "lore_specializations"
+    },
+    {
+     "name": "Latin",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Languages: Latin",
+     "category": "linguistics_specializations"
+    },
+    {
+     "name": "French",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Languages: Custom: French, Korean",
+     "category": "linguistics_specializations"
+    },
+    {
+     "name": "Custom",
+     "note": "",
+     "detail": "Korean",
+     "rating": 1,
+     "source": "Languages: Custom: French, Korean",
+     "category": "linguistics_specializations"
+    },
+    {
+     "name": "Custom",
+     "note": "",
+     "detail": "Architecture",
+     "rating": 1,
+     "source": "Academics: Custom: Architecture",
+     "category": "academics_specializations"
+    }
+   ],
+   "matches": [
+    {
+     "name": "agnes  wren",
+     "whose": "an NPC of the troupe",
+     "legacy_id": null,
+     "character_id": "01a29c1b-e828-7195-ae8e-94c07392cdaa",
+     "overwritable": true
+    }
+   ],
+   "outcome": "undecided",
+   "printed": {
+    "name": "Agnes Wren",
+    "label": "",
+    "skills": [
+     {
+      "name": "Academics",
+      "text": "Academics x2: Business",
+      "detail": "Business",
+      "rating": 2
+     },
+     {
+      "name": "Crafts",
+      "text": "Crafts x1: Painting",
+      "detail": "Painting",
+      "rating": 1
+     },
+     {
+      "name": "Linguistics",
+      "text": "Linguistics x2",
+      "detail": "",
+      "rating": 2
+     },
+     {
+      "name": "Lore",
+      "text": "Lore x2",
+      "detail": "",
+      "rating": 2
+     },
+     {
+      "name": "Occult",
+      "text": "Occult x3",
+      "detail": "",
+      "rating": 3
+     }
+    ],
+    "identity": {
+     "Clan": "Tremere",
+     "Sect": "Camarilla",
+     "Title": "Primogen",
+     "Archetype": "Curious",
+     "Antecedence": "Primary"
+    },
+    "morality": [
+     "Humanity",
+     4
+    ],
+    "portrait": "Print Troupe Characters_files/0a1b2c3d4e5f_thumbnail_128_bqmm.jpg",
+    "sections": {
+     "Flaws": [
+      {
+       "name": "Intolerant",
+       "text": "Intolerant (1, Sabbat)",
+       "detail": "Sabbat",
+       "rating": 1
+      },
+      {
+       "name": "Derangement",
+       "text": "Derangement (2, Obsession)",
+       "detail": "Obsession",
+       "rating": 2
+      },
+      {
+       "name": "Tremere",
+       "text": "Tremere (1, Pedantic)",
+       "detail": "Pedantic",
+       "rating": 1
+      }
+     ],
+     "Haven": [
+      {
+       "name": "Library",
+       "text": "Library x1",
+       "detail": "",
+       "rating": 1
+      },
+      {
+       "name": "Security",
+       "text": "Security x1: Free From Skill",
+       "detail": "Free From Skill",
+       "rating": 1
+      }
+     ],
+     "Lores": [
+      {
+       "name": "Camarilla",
+       "text": "Camarilla",
+       "detail": "",
+       "rating": null
+      },
+      {
+       "name": "Custom: Fae",
+       "text": "Custom: Fae",
+       "detail": "",
+       "rating": null
+      }
+     ],
+     "Merits": [
+      {
+       "name": "Thaumaturgical Expertise",
+       "text": "Thaumaturgical Expertise (1, The Path of Conjuring)",
+       "detail": "The Path of Conjuring",
+       "rating": 1
+      },
+      {
+       "name": "Versatile",
+       "text": "Versatile (1)",
+       "detail": "",
+       "rating": 1
+      },
+      {
+       "name": "Acute Sense",
+       "text": "Acute Sense (1, Hearing)",
+       "detail": "Hearing",
+       "rating": 1
+      }
+     ],
+     "Status": [
+      {
+       "name": "Acknowledged",
+       "text": "Acknowledged (1)",
+       "detail": "",
+       "rating": 1
+      }
+     ],
+     "Rituals": [
+      {
+       "name": "Thaumaturgy: Thaumaturgical Metabolism",
+       "text": "Thaumaturgy: Thaumaturgical Metabolism",
+       "detail": "",
+       "rating": null
+      },
+      {
+       "name": "Thaumaturgy: Whispers of the Moon",
+       "text": "Thaumaturgy: Whispers of the Moon",
+       "detail": "",
+       "rating": null
+      }
+     ],
+     "Contacts": [
+      {
+       "name": "Custom",
+       "text": "Custom x1: Old Tom, a fence of curios",
+       "detail": "Old Tom, a fence of curios",
+       "rating": 1
+      }
+     ],
+     "Academics": [
+      {
+       "name": "Custom: Architecture",
+       "text": "Custom: Architecture",
+       "detail": "",
+       "rating": null
+      }
+     ],
+     "Languages": [
+      {
+       "name": "Latin",
+       "text": "Latin",
+       "detail": "",
+       "rating": null
+      },
+      {
+       "name": "Custom: French, Korean",
+       "text": "Custom: French, Korean",
+       "detail": "",
+       "rating": null
+      }
+     ],
+     "Backgrounds": [
+      {
+       "name": "Generation",
+       "text": "Generation x2",
+       "detail": "",
+       "rating": 2
+      },
+      {
+       "name": "Haven",
+       "text": "Haven x2",
+       "detail": "",
+       "rating": 2
+      },
+      {
+       "name": "Influences",
+       "text": "Influences x2: The Elite",
+       "detail": "The Elite",
+       "rating": 2
+      },
+      {
+       "name": "Influences",
+       "text": "Influences x1: The Underworld (Occult)",
+       "detail": "The Underworld (Occult)",
+       "rating": 1
+      },
+      {
+       "name": "Contacts",
+       "text": "Contacts x1",
+       "detail": "",
+       "rating": 1
+      },
+      {
+       "name": "Retainers",
+       "text": "Retainers x1: Drive",
+       "detail": "Drive",
+       "rating": 1
+      },
+      {
+       "name": "Influences",
+       "text": "Influences x1",
+       "detail": "",
+       "rating": 1
+      }
+     ],
+     "Disciplines": [
+      {
+       "name": "Auspex",
+       "text": "Auspex x2",
+       "detail": "",
+       "rating": 2
+      },
+      {
+       "name": "Thaumaturgy",
+       "text": "Thaumaturgy x3: Path of Blood",
+       "detail": "Path of Blood",
+       "rating": 3
+      },
+      {
+       "name": "Thaumaturgy",
+       "text": "Thaumaturgy x1: The Path of Conjuring",
+       "detail": "The Path of Conjuring",
+       "rating": 1
+      }
+     ],
+     "Influences: The Elite": [
+      {
+       "name": "Custom",
+       "text": "Custom x1: Social Media",
+       "detail": "Social Media",
+       "rating": 1
+      },
+      {
+       "name": "Organized Crime",
+       "text": "Organized Crime x1",
+       "detail": "",
+       "rating": 1
+      }
+     ],
+     "Influences: The Underworld": [
+      {
+       "name": "Custom",
+       "text": "Custom x1: Science-Medical",
+       "detail": "Science-Medical",
+       "rating": 1
+      },
+      {
+       "name": "Police",
+       "text": "Police x1",
+       "detail": "",
+       "rating": 1
+      }
+     ]
+    },
+    "legacy_id": "aGnEsWr3n1",
+    "attributes": {
+     "Mental": {
+      "rating": 7,
+      "focuses": "Intelligence Wits: (Versatile)"
+     },
+     "Social": {
+      "rating": 5,
+      "focuses": "Charisma"
+     },
+     "Physical": {
+      "rating": 3,
+      "focuses": "Dexterity"
+     }
+    },
+    "printed_name": "Agnes Wren",
+    "extended_text": "Initiative: 9\nKeeps her notes in Latin."
+   },
+   "refused": [],
+   "left_out": [
+    "Antecedence: Primary",
+    "Title: Primogen",
+    "Status: Acknowledged (1)"
+   ],
+   "portrait": "none",
+   "problems": [],
+   "revalued": [],
+   "unpriced": [],
+   "unmatched": [
+    {
+     "key": "Influences",
+     "text": "Influences x1",
+     "table": "names",
+     "reason": "no such background",
+     "heading": "Backgrounds",
+     "category": "backgrounds"
+    },
+    {
+     "key": "Police",
+     "text": "Police x1",
+     "table": "values",
+     "reason": "no such Influence area: Police",
+     "heading": "Influences: The Underworld",
+     "category": "influence_underworld_specializations"
+    },
+    {
+     "key": "Thaumaturgy: Whispers of the Moon",
+     "text": "Thaumaturgy: Whispers of the Moon",
+     "table": "names",
+     "reason": "no such ritual",
+     "heading": "Rituals",
+     "category": "rituals"
+    }
+   ],
+   "character_id": null,
+   "skipped_because": "a character here has its name: choose to overwrite it, skip it, or import it as a new NPC"
+  },
+  {
+   "xp": 110,
+   "split": [],
+   "choice": null,
+   "traits": [
+    {
+     "name": "Gangrel: Coyote",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Clan: Gangrel: Coyote",
+     "category": "clan"
+    },
+    {
+     "name": "Survivor",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Archetype: Survivor",
+     "category": "archetype"
+    },
+    {
+     "name": "Camarilla",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Sect: Camarilla",
+     "category": "sect"
+    },
+    {
+     "name": "Loyalist",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Faction: Loyalist",
+     "category": "faction"
+    },
+    {
+     "name": "Physical",
+     "note": "",
+     "detail": "",
+     "rating": 7,
+     "source": "Physical: 7",
+     "category": "attributes"
+    },
+    {
+     "name": "Stamina",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Physical: Stamina",
+     "category": "focus_physicals"
+    },
+    {
+     "name": "Social",
+     "note": "",
+     "detail": "",
+     "rating": 5,
+     "source": "Social: 5",
+     "category": "attributes"
+    },
+    {
+     "name": "Manipulation",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Social: Manipulation",
+     "category": "focus_socials"
+    },
+    {
+     "name": "Mental",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Mental: 3",
+     "category": "attributes"
+    },
+    {
+     "name": "Wits",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Mental: Wits",
+     "category": "focus_mentals"
+    },
+    {
+     "name": "Humanity",
+     "note": "",
+     "detail": "",
+     "rating": 5,
+     "source": "Morality: Humanity",
+     "category": "paths"
+    },
+    {
+     "name": "Brawl",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Skills: Brawl x3",
+     "category": "skills"
+    },
+    {
+     "name": "Survival",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Skills: Survival x2",
+     "category": "skills"
+    },
+    {
+     "name": "Generation",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Backgrounds: Generation x1",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Herd",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Backgrounds: Herd x2",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Animalism",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Disciplines: Animalism x2",
+     "category": "disciplines"
+    },
+    {
+     "name": "Fortitude",
+     "note": "Resilience",
+     "detail": "",
+     "rating": 2,
+     "source": "Disciplines: Fortitude x2: Resilience",
+     "category": "disciplines"
+    },
+    {
+     "name": "Potence",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Disciplines: Potence x3",
+     "category": "disciplines"
+    },
+    {
+     "name": "Protean",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Disciplines: Protean x1",
+     "category": "disciplines"
+    },
+    {
+     "name": "Potence: Relentless Fury",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Elder Disciplines: Potence: Relentess Fury",
+     "category": "elder_disciplines"
+    },
+    {
+     "name": "Bloodline: Coyote",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Merits: Bloodline (2, Coyote)",
+     "category": "merits"
+    },
+    {
+     "name": "Talisman",
+     "note": "",
+     "detail": "",
+     "rating": 2,
+     "source": "Merits: Talisman (2)",
+     "category": "merits"
+    },
+    {
+     "name": "Gangrel: Rat in a Cage",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Flaws: Gangrel (1, Rat in a Cage)",
+     "category": "flaws"
+    },
+    {
+     "name": "Malkavian: Feeding Fetish",
+     "note": "Only from a wine glass",
+     "detail": "",
+     "rating": 1,
+     "source": "Flaws: Malkavian (1, Feeding Fetish, Only from a wine glass)",
+     "category": "flaws"
+    }
+   ],
+   "matches": [],
+   "outcome": "made",
+   "printed": {
+    "name": "Thaddeus Ashby",
+    "label": "On Hold",
+    "skills": [
+     {
+      "name": "Brawl",
+      "text": "Brawl x3",
+      "detail": "",
+      "rating": 3
+     },
+     {
+      "name": "Survival",
+      "text": "Survival x2",
+      "detail": "",
+      "rating": 2
+     }
+    ],
+    "identity": {
+     "Clan": "Gangrel: Coyote",
+     "Sect": "Camarilla",
+     "Faction": "Loyalist",
+     "Archetype": "Survivor",
+     "Antecedence": "Secondary"
+    },
+    "morality": [
+     "Humanity",
+     5
+    ],
+    "portrait": null,
+    "sections": {
+     "Flaws": [
+      {
+       "name": "Gangrel",
+       "text": "Gangrel (1, Rat in a Cage)",
+       "detail": "Rat in a Cage",
+       "rating": 1
+      },
+      {
+       "name": "Malkavian",
+       "text": "Malkavian (1, Feeding Fetish, Only from a wine glass)",
+       "detail": "Feeding Fetish, Only from a wine glass",
+       "rating": 1
+      }
+     ],
+     "Merits": [
+      {
+       "name": "Bloodline",
+       "text": "Bloodline (2, Coyote)",
+       "detail": "Coyote",
+       "rating": 2
+      },
+      {
+       "name": "Talisman",
+       "text": "Talisman (2)",
+       "detail": "",
+       "rating": 2
+      }
+     ],
+     "Backgrounds": [
+      {
+       "name": "Generation",
+       "text": "Generation x1",
+       "detail": "",
+       "rating": 1
+      },
+      {
+       "name": "Herd",
+       "text": "Herd x2",
+       "detail": "",
+       "rating": 2
+      }
+     ],
+     "Disciplines": [
+      {
+       "name": "Animalism",
+       "text": "Animalism x2",
+       "detail": "",
+       "rating": 2
+      },
+      {
+       "name": "Fortitude",
+       "text": "Fortitude x2: Resilience",
+       "detail": "Resilience",
+       "rating": 2
+      },
+      {
+       "name": "Potence",
+       "text": "Potence x3",
+       "detail": "",
+       "rating": 3
+      },
+      {
+       "name": "Protean",
+       "text": "Protean x1",
+       "detail": "",
+       "rating": 1
+      }
+     ],
+     "Elder Disciplines": [
+      {
+       "name": "Potence: Relentess Fury",
+       "text": "Potence: Relentess Fury",
+       "detail": "",
+       "rating": null
+      }
+     ]
+    },
+    "legacy_id": "Th4ddAshby",
+    "attributes": {
+     "Mental": {
+      "rating": 3,
+      "focuses": "Wits"
+     },
+     "Social": {
+      "rating": 5,
+      "focuses": "Manipulation"
+     },
+     "Physical": {
+      "rating": 7,
+      "focuses": "Stamina"
+     }
+    },
+    "printed_name": "[On Hold] Thaddeus Ashby",
+    "extended_text": ""
+   },
+   "refused": [
+    [
+     "Faction: Loyalist",
+     "Only a Sabbat character has a Faction."
+    ]
+   ],
+   "left_out": [
+    "Antecedence: Secondary"
+   ],
+   "portrait": "none",
+   "problems": [
+    "Malkavian: Feeding Fetish is only for Malkavian. (Vol. 2, p. 274)",
+    "Talisman is only for Tremere. (p. 243)",
+    "An elder power needs all 5 dots of its discipline first. (p. 212)",
+    "A Neonate's or Ancilla's blood is too thin for elder powers. (p. 101)"
+   ],
+   "revalued": [
+    [
+     "Talisman",
+     2,
+     3
+    ],
+    [
+     "Gangrel: Rat in a Cage",
+     1,
+     3
+    ]
+   ],
+   "unpriced": [
+    [
+     "Potence: Relentless Fury",
+     "not allowed in this troupe"
+    ]
+   ],
+   "unmatched": [],
+   "character_id": "01a29c1b-eb97-7712-982e-57c8a5657ca8",
+   "skipped_because": ""
+  },
+  {
+   "xp": 34,
+   "split": [],
+   "choice": null,
+   "traits": [
+    {
+     "name": "Malkavian",
+     "note": "",
+     "detail": "",
+     "rating": null,
+     "source": "Clan: Malkavian",
+     "category": "clan"
+    },
+    {
+     "name": "Physical",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Physical: 3",
+     "category": "attributes"
+    },
+    {
+     "name": "Social",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Social: 3",
+     "category": "attributes"
+    },
+    {
+     "name": "Mental",
+     "note": "",
+     "detail": "",
+     "rating": 3,
+     "source": "Mental: 3",
+     "category": "attributes"
+    },
+    {
+     "name": "Humanity",
+     "note": "",
+     "detail": "",
+     "rating": 5,
+     "source": "Morality: Humanity",
+     "category": "paths"
+    },
+    {
+     "name": "Generation",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Backgrounds: Generation x1",
+     "category": "backgrounds"
+    },
+    {
+     "name": "Auspex",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Disciplines: Auspex x1",
+     "category": "disciplines"
+    },
+    {
+     "name": "Dementation",
+     "note": "",
+     "detail": "",
+     "rating": 1,
+     "source": "Disciplines: Dementation x1",
+     "category": "disciplines"
+    }
+   ],
+   "matches": [],
+   "outcome": "made",
+   "printed": {
+    "name": "Mystery Woman",
+    "label": "",
+    "skills": [],
+    "identity": {
+     "Clan": "Malkavian"
+    },
+    "morality": [
+     "Humanity",
+     5
+    ],
+    "portrait": null,
+    "sections": {
+     "Backgrounds": [
+      {
+       "name": "Generation",
+       "text": "Generation x1",
+       "detail": "",
+       "rating": 1
+      }
+     ],
+     "Disciplines": [
+      {
+       "name": "Auspex",
+       "text": "Auspex x1",
+       "detail": "",
+       "rating": 1
+      },
+      {
+       "name": "Dementation",
+       "text": "Dementation x1",
+       "detail": "",
+       "rating": 1
+      }
+     ]
+    },
+    "legacy_id": "print-b1cd0bcea55ac0e4",
+    "attributes": {
+     "Mental": {
+      "rating": 3,
+      "focuses": ""
+     },
+     "Social": {
+      "rating": 3,
+      "focuses": ""
+     },
+     "Physical": {
+      "rating": 3,
+      "focuses": ""
+     }
+    },
+    "printed_name": "Mystery Woman",
+    "extended_text": ""
+   },
+   "refused": [],
+   "left_out": [],
+   "portrait": "none",
+   "problems": [],
+   "revalued": [],
+   "unpriced": [],
+   "unmatched": [],
+   "character_id": "01a29c1b-ec57-7fda-86dd-412984bb1e12",
+   "skipped_because": ""
+  }
+ ]
+}
