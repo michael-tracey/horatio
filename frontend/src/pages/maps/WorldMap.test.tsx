@@ -23,13 +23,13 @@ class FakeMap {
     this.options = options;
     made.push(this);
   }
-  // 100 px down and right of the page's corner; a hundredth of a degree a pixel, from 80 west, 44 north.
+  // 100 px down and right of the page's corner; a thousandth of a degree a pixel, from 80 west, 44 north.
   canvas = { style: { cursor: "" }, getBoundingClientRect: () => ({ left: 100, top: 100 }) };
   getCanvas() {
     return this.canvas;
   }
   unproject([x, y]: [number, number]) {
-    return { lng: -80 + x / 100, lat: 44 - y / 100 };
+    return { lng: -80 + x / 1000, lat: 44 - y / 1000 };
   }
   getMaxBounds() {
     const [west, south, east, north] = this.options.maxBounds as number[];
@@ -267,13 +267,13 @@ describe("players' pins on a real-world map (#1523)", () => {
   type Finger = { identifier: number; clientX: number; clientY: number };
   const at = (lng: number, lat: number) => ({ lngLat: { lng, lat } });
   // Where a longitude and latitude are on the page.
-  const spot = (lng: number, lat: number) => ({ clientX: 100 + (lng + 80) * 100, clientY: 100 + (44 - lat) * 100 });
+  const spot = (lng: number, lat: number) => ({ clientX: 100 + (lng + 80) * 1000, clientY: 100 + (44 - lat) * 1000 });
   const finger = (identifier: number, lng: number, lat: number): Finger => ({ identifier, ...spot(lng, lat) });
   // A press on the map: the mouse's, with its main button unless told, or the fingers' on it, the last of them just landed.
   const press = (id: string, { button = 0, fingers = [] as Finger[] } = {}) => ({
     features: [{ properties: { id } }],
     points: fingers.length ? fingers : [{ x: 1, y: 1 }],
-    originalEvent: { button, touches: fingers, changedTouches: fingers.slice(-1) },
+    originalEvent: { button, ...spot(-79.38, 43.65), touches: fingers, changedTouches: fingers.slice(-1) },
     preventDefault: vi.fn(),
   });
   // The mouse anywhere on the page, the main button held; and over the map, which hears of it too.
@@ -287,8 +287,22 @@ describe("players' pins on a real-world map (#1523)", () => {
   const touch = (map: FakeMap, type: "touchmove" | "touchend" | "touchcancel", changed: Finger[], still: Finger[] = []) => {
     const all = type === "touchmove" ? [...changed, ...still] : still;
     const mean = (key: "clientX" | "clientY") => (all.length ? all : changed).reduce((sum, f) => sum + f[key], 0) / (all.length || changed.length);
-    map.fire(type, { points: all, ...at(-80 + (mean("clientX") - 100) / 100, 44 - (mean("clientY") - 100) / 100) });
-    fireEvent(document.body, Object.assign(new Event(type, { bubbles: true }), { changedTouches: changed, touches: all }));
+    map.fire(type, { points: all, ...at(-80 + (mean("clientX") - 100) / 1000, 44 - (mean("clientY") - 100) / 1000) });
+    // False where the page has kept the browser from making a tap of it.
+    return fireEvent(document.body, Object.assign(new Event(type, { bubbles: true, cancelable: type === "touchend" }), { changedTouches: changed, touches: all }));
+  };
+  // The click the browser makes of a press on the pin and its release: MapLibre passes it on
+  // if it hears of it and the two were close enough together.
+  const click = (map: FakeMap, lng: number, lat: number) => {
+    const [from, to] = [spot(-79.38, 43.65), spot(lng, lat)];
+    const heard = () => {
+      if (Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY) >= ((map.options.clickTolerance as number | undefined) ?? 3)) return;
+      map.hits = [{ properties: { what: "pin", id: "h1" } }];
+      map.fire("click", { point: { x: 1, y: 1 }, ...at(lng, lat) });
+    };
+    document.body.addEventListener("click", heard, { once: true });
+    fireEvent.click(document.body, to);
+    document.body.removeEventListener("click", heard);
   };
   const place = (map: FakeMap) => (map.sources.pins!.data as { features: { geometry: { coordinates: number[] } }[] }).features[0]!.geometry.coordinates;
   const near = (lng: number, lat: number) => [expect.closeTo(lng, 6), expect.closeTo(lat, 6)];
@@ -310,13 +324,17 @@ describe("players' pins on a real-world map (#1523)", () => {
       gone(type);
       remove(type, listener, options);
     });
-    const onDrag = vi.fn();
-    const shown = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
+    const [onDrag, onChoose] = [vi.fn(), vi.fn()];
+    const shown = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={onChoose} onDrag={onDrag} />);
     const map = made[made.length - 1]!;
     act(() => map.fire("load"));
-    return { ...shown, map, onDrag, left };
+    return { ...shown, map, onDrag, onChoose, left };
   }
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    // The click that would end a drag is listened for until the next timer.
+    await new Promise((done) => setTimeout(done));
+    vi.restoreAllMocks();
+  });
 
   it("drags a pin the viewer may move, without panning, and says where it was let go", () => {
     const { map, onDrag, left } = ready();
@@ -376,6 +394,51 @@ describe("players' pins on a real-world map (#1523)", () => {
     expect(place(map)).toEqual([-79.38, 43.65]);
     expect(onDrag).not.toHaveBeenCalled();
     expect(left).toEqual([]);
+  });
+
+  it("takes a press that wanders less than on a picture map for a tap: it chooses the pin, and saves and moves nothing (#1593)", () => {
+    const { map, onDrag, onChoose, left } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.375, 43.65);
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    over(map, "mouseup", -79.375, 43.65);
+    click(map, -79.375, 43.65);
+    expect(onChoose.mock.calls).toEqual([[{ what: "pin", id: "h1" }]]);
+    // With a finger, whose tap the browser makes a click of where it landed.
+    map.fire("touchstart:pins-hit", press("h1", { fingers: [finger(7, -79.38, 43.65)] }));
+    touch(map, "touchmove", [finger(7, -79.377, 43.654)]);
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    expect(touch(map, "touchend", [finger(7, -79.377, 43.654)])).toBe(true);
+    click(map, -79.38, 43.65);
+    expect(onChoose).toHaveBeenCalledTimes(2);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+  });
+
+  it("drags a pin moved further than a tap wanders, though it comes back near where it was, and doesn't choose it (#1593)", async () => {
+    const { map, onDrag, onChoose } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.373, 43.65);
+    expect(place(map)).toEqual(near(-79.373, 43.65));
+    over(map, "mousemove", -79.379, 43.65);
+    expect(place(map)).toEqual(near(-79.379, 43.65));
+    over(map, "mouseup", -79.379, 43.65);
+    click(map, -79.379, 43.65);
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-79.379, 43.65)]]);
+    expect(onChoose).not.toHaveBeenCalled();
+    // With a finger, no tap is made of it.
+    map.fire("touchstart:pins-hit", press("h1", { fingers: [finger(7, -79.38, 43.65)] }));
+    touch(map, "touchmove", [finger(7, -79.373, 43.65)]);
+    touch(map, "touchmove", [finger(7, -79.379, 43.65)]);
+    expect(touch(map, "touchend", [finger(7, -79.379, 43.65)])).toBe(false);
+    expect(onDrag).toHaveBeenCalledTimes(2);
+    // The next click is a tap again, also when the browser made none of the drag.
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.3, 43.6);
+    over(map, "mouseup", -79.3, 43.6);
+    await new Promise((done) => setTimeout(done));
+    click(map, -79.38, 43.65);
+    expect(onChoose).toHaveBeenCalledTimes(1);
   });
 
   it("follows the finger that pressed the pin, saved once where it lifts, with a second finger down or not (#1590)", () => {

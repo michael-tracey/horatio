@@ -1261,7 +1261,7 @@ test("maps: a player's Haven is pinned on a real-world map from its address, the
   for (const hidden of ["Sabbat Docks", "Tram Depot", "Quill's Attic"]) await expect(o.getByRole("listitem", { name: hidden })).toHaveCount(0);
 });
 
-test("maps: a pin on a real-world map let go of outside it is saved there once, and follows the mouse no more; a cancelled touch puts it back (#1590)", async ({ browser }) => {
+test("maps: a pin on a real-world map let go of outside it is saved there once, and follows the mouse no more; a cancelled touch puts it back, and a shaky tap chooses it (#1590, #1593)", async ({ browser }) => {
   const custodian = await person(browser, "pinoff-cust");
   makeCustodian(custodian.email);
   const lead = await person(browser, "pinoff-lead");
@@ -1284,14 +1284,46 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
     if (r.method() === "PATCH" && r.url().includes(`/api/maps/${map.id}/pins/`)) saves += 1;
   });
 
-  // Picked up in the middle of the map, and let go of above it: with the mouse, or with a finger on a phone.
   const placed = () => onScreen(drawn, view, view.lon, view.lat);
   let from = await overPin(drawn, placed);
+  const cdp = await l.context().newCDPSession(l);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  const card = l.getByRole("region", { name: "Lost Mitten" });
+
+  // A press that wanders a little is a tap: it chooses the pin, and moves and saves nothing (#1593).
+  const shaky = { x: from.x + 4, y: from.y + 3 };
+  if (isPhone(l)) {
+    await touch("touchStart", from);
+    await touch("touchMove", shaky);
+    await touch("touchEnd");
+  } else {
+    await l.mouse.down();
+    await l.mouse.move(shaky.x, shaky.y, { steps: 2 });
+    await l.mouse.up();
+  }
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toBeHidden();
+  expect(saves).toBe(0);
+
+  // Dragged off and back again it is no tap, however near it ends: it is saved, and not chosen.
+  if (!isPhone(l)) {
+    from = await overPin(drawn, placed);
+    await l.mouse.down();
+    await l.mouse.move(from.x + 40, from.y, { steps: 3 });
+    await l.mouse.move(from.x + 2, from.y, { steps: 3 });
+    await l.mouse.up();
+    await expect.poll(async () => (await pinOf(l, map.id, "Lost Mitten"))!.x).toBeGreaterThan(view.lon);
+    await expect(card).toBeHidden();
+    expect(saves).toBe(1);
+    saves = 0;
+  }
+
+  // Picked up in the middle of the map, and let go of above it: with the mouse, or with a finger on a phone.
+  from = await overPin(drawn, placed);
   const top = (await drawn.boundingBox())!.y;
   const away = { x: from.x + 40, y: top - 15 };
   if (isPhone(l)) {
-    const cdp = await l.context().newCDPSession(l);
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
     await touch("touchStart", from);
     await touch("touchMove", { x: from.x + 40, y: from.y - 40 });
     await touch("touchCancel");
