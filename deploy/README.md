@@ -312,7 +312,9 @@ kit (about 450 MB) and keeps only what Horatio uses in
 `/opt/docker-apps/horatio/dark-pack`. The app container mounts that folder
 read-write as `HORATIO_DARK_PACK_DIR`; the playbook creates it, owned by the app's
 user, and never copies anything into it, so deploys leave it alone. A fetch needs
-about 1 GB free there while it runs: the download, and the two zips inside it.
+about 1 GB free there while it runs: the download, and the two zips inside it. It
+connects directly, never through a proxy: if the app's environment sets
+`HTTPS_PROXY` or `ALL_PROXY`, name the hosts fetched from in `NO_PROXY`.
 **Custodian › Tools › VTES symbols** keeps KRCG's VTES symbols in its `vtes/`
 folder. Without either the app runs as before, minus the logo and symbols. The
 nightly backup packs up the folder too ([Backups](#backups)).

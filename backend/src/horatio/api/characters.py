@@ -340,6 +340,7 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
     called = clan_names.for_characters(db, found)
     without = play_tabs.without_play_view(db, found)
     sects = rules_sects(db, found)
+    next_renames = renames.next_renames(db, found)
     archivers = [c.archived_by for c in found if c.archived_by is not None]
     archived_by = (
         dict(db.execute(select(User.id, User.display_name).where(User.id.in_(archivers))).all())
@@ -362,7 +363,7 @@ def characters_out(db: Session, characters: Iterable[Character]) -> list[Charact
             owner_troupe_id=character.owner_troupe_id,
             picture=pictures.picture_url(character.id, character.picture_id),
             clan=standing[character.id].clan,
-            next_rename_on=renames.next_rename_on(db, character),
+            next_rename_on=next_renames.get(character.id),
             npc_kind=character.npc_kind,
             npc_kind_name=kind_name(character.npc_kind, character.npc_custom_kind),
             npc_form=character.npc_form,

@@ -5,7 +5,9 @@ one; and each is counted the second time it is asked, once the process keeps the
 rules (horatio.rules.store.kept_rules). The limits leave a little room above what
 each sends now."""
 
+import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -108,6 +110,61 @@ def test_the_roster_and_play_tab_send_as_many_for_four_characters_as_for_one(
     assert [counted(statements, troupe.lead, url) for url in pages] == one
 
 
+def test_the_characters_list_sends_as_many_for_four_just_renamed_as_for_one(
+    troupe: Troupe, session: Session, statements: list[str]
+) -> None:
+    def just_renamed(name: str) -> None:
+        character = session.get_one(Character, uuid.UUID(accepted(troupe, name)))
+        character.renamed_at = datetime.now(UTC)
+        session.flush()
+
+    just_renamed("Agnes")
+    one = counted(statements, troupe.player, "/characters")
+    for name in ("Bea", "Cora", "Dot"):
+        just_renamed(name)
+    assert counted(statements, troupe.player, "/characters") == one
+    listed = troupe.player.client.get("/characters").json()
+    assert [c["name"] for c in listed] == ["Agnes", "Bea", "Cora", "Dot"]
+    assert all(c["next_rename_on"] for c in listed)
+
+
+def test_a_kept_read_is_read_again_after_the_session_writes(
+    troupe: Troupe, session: Session
+) -> None:
+    reads: list[int] = []
+
+    def read() -> int:
+        reads.append(1)
+        return len(reads)
+
+    assert request_cache.remembered(session, "key", read) == 1
+    assert request_cache.remembered(session, "key", read) == 1
+    session.get_one(Character, accepted(troupe)).name = "Agatha"
+    # Not yet flushed: read again, as the read would see it.
+    assert request_cache.remembered(session, "key", read) == 2
+    session.flush()
+    assert request_cache.remembered(session, "key", read) == 3
+    assert request_cache.remembered(session, "key", read) == 3
+    session.rollback()
+    assert request_cache.remembered(session, "key", read) == 4
+
+
+def test_reading_ahead_reads_every_character_at_the_first(session: Session) -> None:
+    asked: list[list[str]] = []
+
+    def read(ids: Any) -> dict[str, str]:
+        asked.append(list(ids))
+        return {i: i.upper() for i in ids if i != "c"}
+
+    with request_cache.ahead(session, ["a", "b", "c"]):
+        assert request_cache.per_character(session, "letters", "b", read, "") == "B"
+        assert request_cache.per_character(session, "letters", "a", read, "") == "A"
+        assert request_cache.per_character(session, "letters", "c", read, "") == ""
+    assert asked == [["b", "a", "c"]]
+    assert request_cache.per_character(session, "letters", "d", read, "") == "D"
+    assert asked[-1] == ["d"]
+
+
 @pytest.mark.parametrize("linked", [False, True])
 def test_closing_a_cycle_reads_as_much_for_four_retainers_as_for_one(
     troupe: Troupe, statements: list[str], session: Session, linked: bool
@@ -203,40 +260,3 @@ def test_the_audits_a_character_was_given_are_read_in_one_whatever_troupes_made_
     # The troupe with its ledger off is left out.
     assert len(boon_audits.given_to(session, agnes)) == 3
     assert len(statements) == 1
-
-
-def test_a_kept_read_is_read_again_after_the_session_writes(
-    troupe: Troupe, session: Session
-) -> None:
-    reads: list[int] = []
-
-    def read() -> int:
-        reads.append(1)
-        return len(reads)
-
-    assert request_cache.remembered(session, "key", read) == 1
-    assert request_cache.remembered(session, "key", read) == 1
-    session.get_one(Character, accepted(troupe)).name = "Agatha"
-    # Not yet flushed: read again, as the read would see it.
-    assert request_cache.remembered(session, "key", read) == 2
-    session.flush()
-    assert request_cache.remembered(session, "key", read) == 3
-    assert request_cache.remembered(session, "key", read) == 3
-    session.rollback()
-    assert request_cache.remembered(session, "key", read) == 4
-
-
-def test_reading_ahead_reads_every_character_at_the_first(session: Session) -> None:
-    asked: list[list[str]] = []
-
-    def read(ids: Any) -> dict[str, str]:
-        asked.append(list(ids))
-        return {i: i.upper() for i in ids if i != "c"}
-
-    with request_cache.ahead(session, ["a", "b", "c"]):
-        assert request_cache.per_character(session, "letters", "b", read, "") == "B"
-        assert request_cache.per_character(session, "letters", "a", read, "") == "A"
-        assert request_cache.per_character(session, "letters", "c", read, "") == ""
-    assert asked == [["b", "a", "c"]]
-    assert request_cache.per_character(session, "letters", "d", read, "") == "D"
-    assert asked[-1] == ["d"]

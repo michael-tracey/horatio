@@ -9,8 +9,27 @@ cap, and go to a file on the server's permanent storage rather than into memory.
 **Each tool fetches only from its own hosts** (its `Source`): the address the
 custodian gives, and every address it redirects to, must be https, on the default
 port, and on the tool's list. A literal IP address or `localhost` is never fetched
-from, even if a list were to name one. So the server can't be pointed at itself,
-the cloud's metadata service or anything else on its network.
+from, even if a list were to name one.
+
+**And only from public addresses.** A name on the list is still whatever its DNS says
+it is, so the address it leads to is checked too, where the connection is made
+(`_PublicOnly`), for everything fetched through `client`. So the server can't be
+pointed at its own loopback address, the cloud's metadata service or anything else on
+its private network:
+
+- Every connection looks its host up afresh, for the first address and each redirect,
+  so a DNS answer that changes is checked again. Requests to one host may share a
+  connection, which was checked when it was made.
+- Every answer must be public. One that isn't (loopback, private, link-local, shared,
+  reserved, multicast...) refuses the host, even beside others that are.
+- An IPv4 address written as an IPv6 one (::ffff:10.0.0.1) is judged as the IPv4 one.
+  Other IPv6 addresses must be ordinary global ones (2000::/3): those that carry an
+  IPv4 one through a gateway (6to4, Teredo, NAT64) are refused.
+- The connection goes to the address that was checked, with no second lookup. TLS
+  still asks for, and checks the certificate against, the host's name.
+- Through a proxy (HTTPS_PROXY or ALL_PROXY) the proxy would look the name up, out of
+  Horatio's sight. So where one is set for the host nothing is fetched, rather than
+  going unchecked or round the proxy; NO_PROXY can name the hosts to reach directly.
 
 **A fetch runs in the background**, in a thread of the API process, as the Yorick
 import does: the kit is about 450 MB. How far it has got, and why the last one
@@ -23,15 +42,18 @@ import logging
 import os
 import re
 import shutil
+import socket
 import threading
 import time
+import urllib.request
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpcore
 import httpx
 from sqlalchemy.orm import Session
 
@@ -46,6 +68,17 @@ log = logging.getLogger(__name__)
 transport: httpx.BaseTransport | None = None
 sleep: Callable[[float], None] = time.sleep
 CHUNK = 1024 * 1024
+
+
+def _look_up(host: str, port: int) -> list[str]:
+    """Every address the host's name leads to, in the order to try them."""
+    found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(address[0]) for *_, address in found))
+
+
+# Tests swap these too, for made-up DNS answers and a network that isn't there.
+look_up: Callable[[str, int], list[str]] = _look_up
+network: httpcore.NetworkBackend = httpcore.SyncBackend()
 
 
 class Failed(Exception):
@@ -131,6 +164,77 @@ def check_address(address: str, source: Source) -> str:
     return address
 
 
+_GLOBAL_IPV6 = ipaddress.IPv6Network("2000::/3")
+
+
+def _public(address: str) -> str | None:
+    """The address to connect to, if `address` is a public one."""
+    ip = ipaddress.ip_address(address)
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
+        elif ip not in _GLOBAL_IPV6 or ip.sixtofour is not None or ip.teredo is not None:
+            return None
+    return str(ip) if ip.is_global and not ip.is_multicast else None
+
+
+def _proxied(host: str) -> bool:
+    """Whether the environment sends https requests to `host` through a proxy."""
+    proxies = urllib.request.getproxies()
+    return bool(proxies.get("https") or proxies.get("all")) and not urllib.request.proxy_bypass(
+        host
+    )
+
+
+class _PublicOnly(httpcore.NetworkBackend):
+    """Looks each host up, refuses it unless all its addresses are public, and connects
+    to one of those. TLS comes after, and knows only the host's name."""
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[httpcore.SOCKET_OPTION] | None = None,
+    ) -> httpcore.NetworkStream:
+        if _proxied(host):
+            raise Failed(
+                f"This server uses a proxy, where Horatio can't check the address {host} leads"
+                " to, so it won't fetch from it."
+            )
+        try:
+            found = look_up(host, port)
+        except OSError as error:
+            raise httpcore.ConnectError(str(error)) from error
+        addresses = [public for address in found if (public := _public(address))]
+        if len(addresses) < len(found):
+            log.warning("Refused to fetch from %s, which leads to %s", host, ", ".join(found))
+            raise Failed(
+                f"{host} leads to an address that isn't public, so Horatio won't fetch from it."
+            )
+        # Each in turn until one answers, as a connection by name would.
+        failed: Exception = httpcore.ConnectError(f"{host} has no address")
+        for address in addresses:
+            try:
+                return network.connect_tcp(address, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as error:
+                failed = error
+        raise failed
+
+
+class _PublicTransport(httpx.HTTPTransport):
+    """httpx's own transport, connecting through `_PublicOnly`, which httpx has no
+    setting for."""
+
+    def __init__(self) -> None:
+        context = httpx.create_ssl_context()
+        super().__init__(verify=context)
+        self._pool = httpcore.ConnectionPool(
+            ssl_context=context, keepalive_expiry=5, network_backend=_PublicOnly()
+        )
+
+
 def client(source: Source) -> httpx.Client:
     def checked(request: httpx.Request) -> None:
         # Every request, the first and each redirect, before it is sent.
@@ -139,7 +243,8 @@ def client(source: Source) -> httpx.Client:
             raise Failed(f"The address sent Horatio on to {request.url}, which {why}.")
 
     return httpx.Client(
-        transport=transport,
+        # Given a transport, httpx leaves the environment's proxies alone (see _proxied).
+        transport=transport or _PublicTransport(),
         follow_redirects=True,
         max_redirects=10,
         timeout=httpx.Timeout(60, connect=20),
