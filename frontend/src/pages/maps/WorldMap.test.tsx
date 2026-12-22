@@ -134,6 +134,8 @@ const haven: MapPinOut = {
   placed_from: "",
   locked: false,
   movable: false,
+  description: "",
+  picture: null,
   notes: "",
 };
 

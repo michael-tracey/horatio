@@ -57,6 +57,8 @@ function pin(over: Partial<MapPinOut>): MapPinOut {
     placed_from: "",
     locked: false,
     movable: false,
+    description: "",
+    picture: null,
     notes: "",
     ...over,
   };

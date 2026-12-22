@@ -59,6 +59,8 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   placed_from: "",
   locked: false,
   movable: true,
+  description: "",
+  picture: null,
   notes: "",
   ...over,
 });
@@ -267,6 +269,57 @@ describe("the staff's map tools (#1522)", () => {
     fireEvent.click(first!);
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({ method: "POST", body: { x: 0.3, y: 0.3, location_id: "l2", label: "" } });
+  });
+
+  it("describe a labelled pin and give it a picture, each with Undo (#1549)", async () => {
+    const station = pin({ id: "p2", layer: "labels", location_id: null, name: "Central Station", public: true, x: 0.2, y: 0.2 });
+    const calls = answering(map({ pins: [station] }));
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Central Station, Labelled point" }));
+    const panel = await screen.findByRole("region", { name: "Central Station" });
+    const about = within(panel).getByRole("form", { name: "Description of Central Station" });
+    // An icon beside the words, as the map's other edit buttons have (#1548).
+    for (const words of ["Save the description", "Add a picture"]) expect(within(panel).getByRole("button", { name: words }).querySelector("svg")).not.toBeNull();
+    fireEvent.change(within(about).getByLabelText("Description"), { target: { value: "Trains, **day and night**." } });
+    fireEvent.click(within(about).getByRole("button", { name: "Save the description" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p2" }, body: { description: "Trains, **day and night**." } });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { description: "" } }));
+
+    const file = new File(["picture"], "station.jpg", { type: "image/jpeg" });
+    fireEvent.change(within(panel).getByLabelText("Choose a picture for Central Station"), { target: { files: [file] } });
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]).toMatchObject({ method: "POST", path: "/api/maps/{map_id}/pins/{pin_id}/picture", ids: { map_id: "m1", pin_id: "p2" } });
+    expect(((calls[2]!.body as FormData).get("file") as File).name).toBe("station.jpg");
+    // It had none: Undo takes the new one off.
+    fireEvent.click((await screen.findAllByRole("button", { name: "Undo" })).at(-1)!);
+    await waitFor(() => expect(calls[3]).toMatchObject({ method: "DELETE", path: "/api/maps/{map_id}/pins/{pin_id}/picture" }));
+  });
+
+  it("put a pin taken off back with its picture, kept in the browser, on Undo (#1549)", async () => {
+    const station = pin({ id: "p2", layer: "labels", location_id: null, name: "Central Station", public: true, picture: "/api/maps/m1/pins/p2/pictures/x1" });
+    const calls = answering(map({ pins: [station] }));
+    const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: true, blob: async () => new Blob(["picture"], { type: "image/webp" }) } as Response);
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Central Station, Labelled point" }));
+    for (const words of ["Choose another picture", "Remove the picture", "Take the pin off"]) expect((await screen.findByRole("button", { name: words })).querySelector("svg")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Take the pin off" }));
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: "DELETE", ids: { pin_id: "p2" } }));
+    expect(fetched).toHaveBeenCalledWith("/api/maps/m1/pins/p2/pictures/x1/1200.webp");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[1]).toMatchObject({ method: "POST", path: "/api/maps/{map_id}/pins", body: { label: "Central Station", public: true } });
+    expect(calls[2]).toMatchObject({ method: "POST", path: "/api/maps/{map_id}/pins/{pin_id}/picture", ids: { pin_id: "newpin" } });
+  });
+
+  it("offer a location's pin no description or picture: it shows its location's", async () => {
+    answering(map());
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "Opera House, Elysium" }));
+    const panel = await screen.findByRole("region", { name: "Opera House" });
+    expect(within(panel).queryByRole("form", { name: "Description of Opera House" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Add a picture" })).toBeNull();
   });
 
   it("drag a pin as players drag theirs (#1523), saved with Undo", async () => {

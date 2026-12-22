@@ -30,6 +30,8 @@ Horatio shows, all WebP, in `HORATIO_UPLOAD_DIR`:
   wide, under `blog-pictures/<article id>/`.
 - a troupe's map (#1519): the whole picture up to 4096 px, so its streets can be
   read zoomed in, and 1024 px to show it small; transparency kept.
+- a labelled map pin's picture (#1549): as a post's, 1200 and 600 px wide, under
+  `map-pins/`.
 
 Each upload (and each new crop) is kept in a directory of its own, named by a new
 id, so its address changes and no cache ever shows the one it replaced.
@@ -515,6 +517,19 @@ def map_image_file(root: Path, troupe_id: uuid.UUID, image_id: uuid.UUID, name: 
     return path if path.is_file() else None
 
 
+def pin_picture_dir(root: Path, troupe_id: uuid.UUID, picture_id: uuid.UUID) -> Path:
+    return troupe_dir(root, troupe_id) / "map-pins" / str(picture_id)
+
+
+def pin_picture_file(
+    root: Path, troupe_id: uuid.UUID, picture_id: uuid.UUID, name: str
+) -> Path | None:
+    if name not in POST_FILES:
+        return None
+    path = pin_picture_dir(root, troupe_id, picture_id) / name
+    return path if path.is_file() else None
+
+
 def picture_file(
     root: Path, character_id: uuid.UUID, picture_id: uuid.UUID, name: str
 ) -> Path | None:
@@ -637,3 +652,12 @@ def map_image_url(map_id: uuid.UUID, image_id: uuid.UUID | None) -> str | None:
     if image_id is None:
         return None
     return f"/api/maps/{map_id}/images/{image_id}"
+
+
+def pin_picture_url(
+    map_id: uuid.UUID, pin_id: uuid.UUID, picture_id: uuid.UUID | None
+) -> str | None:
+    """Where the app finds a labelled pin's picture: add "/1200.webp" or "/600.webp"."""
+    if picture_id is None:
+        return None
+    return f"/api/maps/{map_id}/pins/{pin_id}/pictures/{picture_id}"

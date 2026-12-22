@@ -122,6 +122,11 @@ class MapPin(Record):
     __tablename__ = "map_pins"
     __table_args__ = (
         CheckConstraint("location_id is not null or label <> ''", name="labelled"),
+        # A location's pin shows its location; only a labelled one says more (#1549).
+        CheckConstraint(
+            "location_id is null or (description = '' and picture_id is null)",
+            name="labelled_details",
+        ),
         # A location has one pin on a map.
         UniqueConstraint("map_id", "location_id", name="uq_map_pins_location"),
     )
@@ -145,6 +150,10 @@ class MapPin(Record):
     locked: Mapped[bool] = mapped_column(default=False, server_default="false")
     # For staff only.
     notes: Mapped[str] = mapped_column(default="", server_default="")
+    # A labelled pin's description, Markdown, and its picture (horatio.pictures,
+    # `map-pins/`, a new id for each upload): seen by whoever sees the pin (#1549).
+    description: Mapped[str] = mapped_column(default="", server_default="")
+    picture_id: Mapped[uuid.UUID | None]
 
 
 class DomainEditor(Record):

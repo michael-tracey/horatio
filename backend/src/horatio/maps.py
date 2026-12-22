@@ -32,6 +32,9 @@ of the records, never a way round their rules:
   a controller's player learnt only their names (horatio.location_quests); and
   plain pins staff make public.
 
+A labelled pin says more of itself with a description and a picture (#1549), seen with
+the pin and by no one else: a private pin's, by staff alone, its picture's address too.
+
 Players' own pins (#1523; horatio.map_placement places them from addresses): a player
 moves the pins of their own characters' Havens, and on a real-world map those of the
 locations their characters control, unless staff lock one (`may_move`). With none yet,
@@ -805,6 +808,7 @@ class PinSpec:
     public: bool = False
     locked: bool = False
     notes: str = ""
+    description: str = ""
 
 
 def spec_of_pin(pin: MapPin) -> PinSpec:
@@ -816,6 +820,7 @@ def spec_of_pin(pin: MapPin) -> PinSpec:
         public=pin.public,
         locked=pin.locked,
         notes=pin.notes,
+        description=pin.description,
     )
 
 
@@ -824,7 +829,9 @@ def save_pin(
 ) -> MapPin:
     """Place a pin, or change one. One placed or moved by hand no longer follows its
     location's address (#1523), but remembers the address it had then, so a new one
-    can be offered (horatio.map_placement)."""
+    can be offered (horatio.map_placement). A labelled pin has a description and a
+    picture (#1549); a location's pin shows its location's, and made one loses its
+    own: its picture's files can go once this is saved."""
     x, y = checked_point(the_map, spec.x, spec.y)
     label = " ".join(spec.label.split())
     location = None
@@ -841,10 +848,12 @@ def save_pin(
             raise conflict(f"{location.name} already has a pin on this map.")
         # A location's pin is called by its name, and seen as it is.
         label, public = "", False
+        description, picture_id = "", None
     else:
         if not label:
             raise unprocessable("Give the pin a label.")
         public = spec.public
+        description, picture_id = spec.description.strip(), pin.picture_id if pin else None
     found = pin or MapPin(map_id=the_map.id)
     if pin is None or (x, y) != (pin.x, pin.y) or spec.location_id != pin.location_id:
         found.placed_by, found.auto = user.id, False
@@ -853,12 +862,38 @@ def save_pin(
     found.location_id = spec.location_id
     found.label, found.public = label, public
     found.locked, found.notes = spec.locked, spec.notes.strip()
+    found.description, found.picture_id = description, picture_id
     if pin is None:
         db.add(found)
     db.flush()
     return found
 
 
-def remove_pin(db: Session, pin: MapPin) -> None:
+def set_pin_picture(pin: MapPin, picture_id: uuid.UUID | None) -> uuid.UUID | None:
+    """Give a labelled pin its new picture, or none (#1549); returns the one it replaces,
+    whose files can go once this is saved."""
+    if pin.location_id is not None:
+        raise conflict("A location's pin shows its location: only a labelled pin has a picture.")
+    old, pin.picture_id = pin.picture_id, picture_id
+    return old
+
+
+def pin_pictures(db: Session, the_map: Map) -> list[uuid.UUID]:
+    """The pictures of the map's pins, whose files go with the map."""
+    return [
+        p
+        for p in db.scalars(
+            select(MapPin.picture_id).where(
+                MapPin.map_id == the_map.id, MapPin.picture_id.is_not(None)
+            )
+        )
+        if p is not None
+    ]
+
+
+def remove_pin(db: Session, pin: MapPin) -> uuid.UUID | None:
+    """Take a pin off its map; returns its picture, whose files can go once this is saved."""
+    picture = pin.picture_id
     db.delete(pin)
     db.flush()
+    return picture

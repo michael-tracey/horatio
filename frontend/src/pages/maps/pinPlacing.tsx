@@ -53,6 +53,7 @@ export function usePinPlacing(map: MapOut) {
               y,
               location_id: p.locationId,
               label: "",
+              description: "",
               public: false,
               locked: false,
               notes: "",
