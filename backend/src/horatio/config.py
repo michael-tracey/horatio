@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     world_maps: bool = True
     map_tiles_dir: str | None = None
     map_files_dir: str | None = None
+    # The private Cloud Storage bucket for what maps show (horatio.map_storage, #1607),
+    # reached as the server's own Google account. With it, tiles are kept there, and
+    # `map_tiles_dir` only holds a file while it is taken. Unset, they stay in the folder.
+    maps_bucket: str | None = None
     # The PMTiles archive cities' tiles are taken from: an https address or a file on
     # the server. Unset, the newest of Protomaps' daily builds of the whole world. The
     # e2e suite names a small file of central Toronto's (frontend/e2e/world/).

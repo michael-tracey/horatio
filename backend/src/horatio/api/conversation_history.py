@@ -27,8 +27,9 @@ from horatio import (
 from horatio.api.conversations import ConversationOut, conversation_out, staff_of
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
+from horatio.buckets import Storage, StorageError
 from horatio.config import get_settings
-from horatio.conversation_storage import NOT_SET_UP, Storage, StorageError, storage
+from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.models import Conversation, ConversationClosing, ConversationExport, Troupe, User
 
 router = APIRouter(tags=["conversations"])

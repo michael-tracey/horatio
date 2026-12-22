@@ -7,12 +7,16 @@ newer data (`ask_for_refresh`), in a background thread, as taking tiles does.
 `unused_since`) is removed, its row and its file; so is a failed one no map shows,
 after HORATIO_MAP_TILES_FAILED_DAYS, and a half-written file left by a stop, after
 the same. A file named as an area's that no area row knows of goes too. Nothing in
-the folder that isn't named as Horatio names its files is touched.
+the folder that isn't named as Horatio names its files is touched. With the maps bucket
+(#1607) the same goes for its tiles/, the only part of it this can reach
+(horatio.map_storage): an area's older files go a day after newer ones took their place,
+so a map open at the time still finds them.
 
 **Refreshing.** An area a map shows is taken again from the newest build once its
 data is HORATIO_MAP_TILES_REFRESH_MONTHS old, or when staff ask (once a day an area):
 one at a time, as the same area, into a file of its own that replaces the old one in
-one step only once it is whole. The map shows the old data until then.
+one step only once it is whole. The map shows the old data until then. In the bucket
+the new file has a name of its own, and the area's row changes over to it.
 
 **Widening** (#1604). An area narrower than areas are now taken (`map_tiles.widened`),
 from before they were, is due a refresh at once if a map shows it. Any refresh of one
@@ -26,7 +30,10 @@ was; a failure is tried again the next day.
   the database: a run holds a transaction-level advisory lock throughout, so a second
   API process, or a run begun as another is still going, does nothing. The lock goes
   with the run's connection, so a run a restart cut short leaves none behind; every
-  step can be done again, and the next run finishes what it left.
+  step can be done again, and the next run finishes what it left. With the bucket there
+  is no such lock, as it would hold a connection while waiting for it: no two writings
+  share a file there, and of two refreshes of one area the second finds the row changed
+  and leaves it (`refresh`), so at worst a city is taken once too often.
 - An area is removed only in a transaction that has locked its row and, holding that,
   found it still due (ready and unused long enough, or failed long enough) and no map
   pointing at it. A map being saved locks the area's row too (`map_tiles.taken_up`,
@@ -50,7 +57,7 @@ from pathlib import Path
 from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, true, update
 from sqlalchemy.orm import Session
 
-from horatio import fetching, map_placement, map_tiles
+from horatio import buckets, fetching, map_placement, map_storage, map_tiles
 from horatio.config import get_settings
 from horatio.models import Map, MapTileArea
 
@@ -69,6 +76,9 @@ WIDEN_RETRY = timedelta(hours=12)
 # map_tiles.EXTRACT_SECONDS.
 WRITING = timedelta(seconds=2 * map_tiles.EXTRACT_SECONDS)
 MONTH = timedelta(days=365.25 / 12)
+# How long an area's older tiles stay in the bucket once newer ones are shown, for the
+# maps open at the time.
+SUPERSEDED = timedelta(days=1)
 
 
 class TooSoon(Exception):
@@ -149,6 +159,12 @@ def once(clear: bool = True) -> bool:
     upkeep are off here, or another run holds the lock."""
     if not on():
         return False
+    if map_storage.tiles() is not None:
+        map_tiles.into_bucket()
+        if clear:
+            clear_out()
+        refresh_due()
+        return True
     with fetching.open_session() as guard:
         # Held till this session's transaction ends: as this returns, or as its
         # connection goes with a stopped process.
@@ -199,6 +215,8 @@ def clear_out() -> None:
         return
     # What is on disk first, then the rows: a file's row is always made before it.
     on_disk = [p for p in root.iterdir() if p.is_file()] if root.is_dir() else []
+    store = map_storage.tiles()
+    in_bucket = _listed(store) if store is not None else []
 
     with fetching.open_session() as db:
         # Whether each area is shown: the clock starts as the last map leaves one
@@ -226,6 +244,9 @@ def clear_out() -> None:
             freed += size
 
     strays, stray_bytes = _remove_strays(root, on_disk, at)
+    if store is not None:
+        more, more_bytes = _remove_bucket_strays(store, in_bucket, at)
+        strays, stray_bytes = strays + more, stray_bytes + more_bytes
     if removed or strays:
         log.info(
             "Map tiles: removed %d unused or failed area(s), %s, and %d stray file(s), %s",
@@ -252,6 +273,9 @@ def _remove(area_id: uuid.UUID, at: datetime) -> int | None:
         db.delete(area)
         db.commit()
     freed = sum(_unlink(path) for path in _files(area_id))
+    store = map_storage.tiles()
+    if store is not None:
+        freed += sum(_delete(store, name) for name in _listed(store, f"{area_id}-"))
     log.info(
         "Map tiles: removed area %s (%s), %s, %s",
         area_id,
@@ -266,11 +290,28 @@ def _files(area_id: uuid.UUID) -> list[Path]:
     root = map_tiles.tiles_dir()
     if root is None:
         return []
-    return [
-        root / f"{area_id}.pmtiles",
-        root / f".{area_id}.part",
-        root / f".{area_id}.refresh",
-    ]
+    return [root / f"{area_id}.pmtiles", *root.glob(f".{area_id}.*")]
+
+
+def _listed(store: buckets.Within, prefix: str = "") -> list[str]:
+    """The bucket's files of tiles, only those named as Horatio names them. Nothing if
+    it can't be reached: the next run finds them."""
+    try:
+        return [name for name in store.keys(prefix) if map_tiles.BUCKET_FILE.fullmatch(name)]
+    except buckets.StorageError as error:
+        log.warning("Map tiles: listing the maps bucket: %s", error)
+        return []
+
+
+def _delete(store: buckets.Within, name: str) -> int:
+    """Delete one from the bucket; its bytes. If that fails, the next run finds it."""
+    try:
+        found = store.stat(name)
+        store.delete(name)
+    except buckets.StorageError as error:
+        log.warning("Map tiles: removing %s from the maps bucket: %s", name, error)
+        return 0
+    return found.size if found is not None else 0
 
 
 def _unlink(path: Path) -> int:
@@ -308,6 +349,31 @@ def _remove_strays(root: Path, on_disk: list[Path], at: datetime) -> tuple[int, 
             log.info("Map tiles: removed stray file %s, %s", path.name, fetching.megabytes(size))
             count += 1
             freed += size
+    return count, freed
+
+
+def _remove_bucket_strays(store: buckets.Within, names: list[str], at: datetime) -> tuple[int, int]:
+    """The bucket's files of areas no row knows of, and areas' older files, once newer
+    ones have been shown for SUPERSEDED. How many went, and their bytes."""
+    with fetching.open_session() as db:
+        areas = {a.id: a for a in db.scalars(select(MapTileArea))}
+    count, freed = 0, 0
+    for name in names:
+        named = map_tiles.BUCKET_FILE.fullmatch(name)
+        if named is None:
+            continue
+        area = areas.get(uuid.UUID(named.group(1)))
+        if area is not None:
+            if area.state == "ready" and name == map_tiles.bucket_file(area.id, area.finished_at):
+                continue
+            # Or one put there just now, whose row is about to name it.
+            since = max(int(named.group(2)), map_tiles.version(area.finished_at))
+            if since > map_tiles.version(at - SUPERSEDED):
+                continue
+        size = _delete(store, name)
+        log.info("Map tiles: removed stray file %s, %s", name, fetching.megabytes(size))
+        count += 1
+        freed += size
     return count, freed
 
 
@@ -395,43 +461,49 @@ def refresh_due() -> None:
             if area is None:
                 return
             tried.add(area.id)
-            refresh(db, area)
+        refresh(area)
 
 
-def refresh(db: Session, area: MapTileArea) -> None:
+def refresh(area: MapTileArea) -> None:
     """Take the area's tiles again from the newest build, as the same area, and widen it
     if it is narrow. Its file is replaced only once the new one is whole; if taking
-    fails, it stays as it was."""
+    fails, it stays as it was. No database connection is held while they are taken."""
     area_id, was_build, was_size = area.id, area.build, area.size
+    was_taken = area.finished_at
     was = map_tiles.box_of(area)
     box = map_tiles.widened(was)
     began = time.monotonic()
-    build, size = None, None
+    build, taken = None, None
     try:
+        if map_storage.tiles() is not None and map_tiles.tile_file(f"{area_id}.pmtiles"):
+            # Still shown from the folder, which new tiles would leave behind.
+            raise fetching.Failed("Its tiles haven't been moved to the maps bucket yet.")
         address, build = map_tiles.source()
-        size = map_tiles.extract(area, address, writing="refresh", box=box)
+        taken = map_tiles.extract(area, address, writing="refresh", box=box, now=now)
     except Exception as error:
         if isinstance(error, fetching.Failed):
             log.warning("Map tiles: refreshing area %s failed: %s", area_id, error)
         else:
             log.exception("Map tiles: refreshing area %s", area_id)
-        db.rollback()
     # The row as it is now, locked: a stop between the file and this leaves the file
-    # newer than the row says, which is harmless, and the area due again.
-    found = db.scalars(
-        select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
-    ).first()
-    if found is not None:
-        found.refresh_tried_at = now()
-        if size is not None and found.state == "ready":
-            found.build, found.size, found.finished_at = build, size, now()
-            if box != was:
-                found.west, found.south = box.west, box.south
-                found.east, found.north = box.east, box.north
-                db.flush()
-                map_placement.widened(db, area_id, was)
-        db.commit()
-    if size is None:
+    # newer than the row says, which is harmless (in the bucket, one no row names, which
+    # clearing out removes), and the area due again.
+    with fetching.open_session() as db:
+        found = db.scalars(
+            select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
+        ).first()
+        if found is not None:
+            found.refresh_tried_at = now()
+            # Unless another process refreshed it meanwhile.
+            if taken is not None and found.state == "ready" and found.finished_at == was_taken:
+                found.build, found.size, found.finished_at = build, taken.size, taken.at
+                if box != was:
+                    found.west, found.south = box.west, box.south
+                    found.east, found.north = box.east, box.north
+                    db.flush()
+                    map_placement.widened(db, area_id, was)
+            db.commit()
+    if taken is None:
         return
     log.info(
         "Map tiles: %s area %s from %s (was %s), %s (was %s), in %.0f s",
@@ -439,7 +511,7 @@ def refresh(db: Session, area: MapTileArea) -> None:
         area_id,
         build,
         was_build,
-        fetching.megabytes(size),
+        fetching.megabytes(taken.size),
         fetching.megabytes(was_size or 0),
         time.monotonic() - began,
     )

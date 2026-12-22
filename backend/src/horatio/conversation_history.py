@@ -47,8 +47,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import conversations, discord_channels, pictures
+from horatio.buckets import Storage, StorageError, delete_prefix, put_checked
 from horatio.connectors import SendError, discord
-from horatio.conversation_storage import Storage, StorageError, delete_prefix, put_checked
 from horatio.models import Character, Conversation, NpcAssignment, User
 
 ROOT = "conversations"

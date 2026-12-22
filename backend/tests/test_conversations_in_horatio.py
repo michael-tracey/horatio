@@ -561,7 +561,7 @@ def test_nothing_is_removed_unless_the_whole_history_is_kept(
     here: Here, kept: Path, monkeypatch: pytest.MonkeyPatch, trouble: str
 ) -> None:
     from horatio import conversation_history
-    from horatio.conversation_storage import StorageError
+    from horatio.buckets import StorageError
 
     cid = here.asked()["id"]
     attached = here.troupe.player.client.post(

@@ -5,9 +5,7 @@ archived public, archived private) page by page with pictures, pins and reaction
 deleting only once everything is written and checked, reopening with a link to the
 history, and the Cloud Storage backend against a fake Google."""
 
-import base64
 import gzip
-import hashlib
 import io
 import json
 import uuid
@@ -15,7 +13,6 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
 
 import httpx
 import pytest
@@ -25,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import (
+    buckets,
     conversation_closing,
     conversation_history,
     conversation_storage,
@@ -34,6 +32,7 @@ from horatio import (
 from horatio.config import get_settings
 from horatio.connectors import discord
 from horatio.models import Conversation, ConversationClosing, ConversationPrompt
+from tests.fake_google import FakeGoogle
 from tests.test_conversations import FakeTalk, Talk
 from tests.test_discord_channels import OTHER, PLAYER
 from tests.test_discord_connector import BOT, Posted, read_body
@@ -512,14 +511,14 @@ def test_a_failed_write_deletes_nothing_and_is_tried_again(
     channel = str(conversation.channel_id)
     fake.say(channel, conversations.now(), "Keep this.")
     conversations.mark_closing(talk.session, conversation, "archived", conversations.now())
-    real = conversation_storage.Folder.put
+    real = buckets.Folder.put
 
-    def failing(self: conversation_storage.Folder, key: str, path: Path, kind: str) -> None:
+    def failing(self: buckets.Folder, key: str, path: Path, kind: str) -> None:
         if key.endswith("manifest.json"):
-            raise conversation_storage.StorageError("The disk is full.")
+            raise buckets.StorageError("The disk is full.")
         real(self, key, path, kind)
 
-    monkeypatch.setattr(conversation_storage.Folder, "put", failing)
+    monkeypatch.setattr(buckets.Folder, "put", failing)
     at = conversations.now() + timedelta(minutes=1)
 
     assert conversation_closing.close_due(talk.session, at) == 1
@@ -537,7 +536,7 @@ def test_a_failed_write_deletes_nothing_and_is_tried_again(
     # Not tried again until the hour is up.
     assert conversation_closing.close_due(talk.session, at + timedelta(minutes=30)) == 0
 
-    monkeypatch.setattr(conversation_storage.Folder, "put", real)
+    monkeypatch.setattr(buckets.Folder, "put", real)
     assert conversation_closing.close_due(talk.session, at + timedelta(hours=2)) == 1
     found = talk.conversation(str(conversation.id))
     assert (found.state, found.note) == ("closed", None)
@@ -707,68 +706,28 @@ def test_unposted_prompts_go_with_the_channel(talk: Talk, fake: FakeHistory, kep
 # --- the Cloud Storage bucket -----------------------------------------------------------------
 
 
-class FakeGoogle:
-    """The metadata server's token, and enough of Cloud Storage's JSON API."""
-
-    def __init__(self) -> None:
-        self.objects: dict[str, bytes] = {}
-        self.tokens = 0
-
-    def handle(self, request: httpx.Request) -> httpx.Response:
-        url = request.url
-        if url.host == "metadata.google.internal":
-            assert request.headers["Metadata-Flavor"] == "Google"
-            self.tokens += 1
-            return httpx.Response(200, json={"access_token": "tok", "expires_in": 3599})
-        assert request.headers["Authorization"] == "Bearer tok"
-        assert url.host == "storage.googleapis.com"
-        if url.path == "/upload/storage/v1/b/talk/o":
-            self.objects[url.params["name"]] = request.read()
-            return httpx.Response(200, json={"name": url.params["name"]})
-        if url.path == "/storage/v1/b/talk/o":
-            prefix = url.params.get("prefix", "")
-            return httpx.Response(
-                200,
-                json={"items": [{"name": k} for k in sorted(self.objects) if k.startswith(prefix)]},
-            )
-        key = unquote(url.raw_path.decode().split("/o/", 1)[1].split("?")[0])
-        if key not in self.objects:
-            return httpx.Response(404, json={"error": {"code": 404}})
-        if request.method == "DELETE":
-            del self.objects[key]
-            return httpx.Response(204)
-        data = self.objects[key]
-        if url.params.get("alt") == "media":
-            return httpx.Response(200, content=data)
-        md5 = base64.b64encode(hashlib.md5(data).digest()).decode()
-        return httpx.Response(200, json={"name": key, "size": str(len(data)), "md5Hash": md5})
-
-
 def test_the_bucket_is_written_checked_read_and_cleared(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    google = FakeGoogle()
-    monkeypatch.setattr(conversation_storage, "transport", httpx.MockTransport(google.handle))
+    google = FakeGoogle("talk")
+    monkeypatch.setattr(buckets, "transport", httpx.MockTransport(google.handle))
     monkeypatch.setattr(get_settings(), "conversations_bucket", "talk")
     store = conversation_storage.storage()
-    assert isinstance(store, conversation_storage.Bucket)
+    assert isinstance(store, buckets.Bucket)
     file = tmp_path / "part.json.gz"
     file.write_bytes(b"x" * 200_000)
 
-    stored = conversation_storage.put_checked(
+    stored = buckets.put_checked(
         store, "conversations/t/c/k/part-0001.json.gz", file, "application/gzip"
     )
 
     assert stored.size == 200_000
-    assert (
-        conversation_storage.read(store, "conversations/t/c/k/part-0001.json.gz")
-        == file.read_bytes()
-    )
+    assert buckets.read(store, "conversations/t/c/k/part-0001.json.gz") == file.read_bytes()
     assert store.keys("conversations/t/") == ["conversations/t/c/k/part-0001.json.gz"]
     # One token, used again until it nearly runs out.
     assert google.tokens == 1
     with pytest.raises(FileNotFoundError):
         list(store.stream("conversations/t/nothing"))
 
-    assert conversation_storage.delete_prefix(store, "conversations/t/") == 1
+    assert buckets.delete_prefix(store, "conversations/t/") == 1
     assert google.objects == {}

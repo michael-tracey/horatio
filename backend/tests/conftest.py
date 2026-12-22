@@ -83,7 +83,7 @@ def keep_inside(monkeypatch: pytest.MonkeyPatch) -> None:
     # that reaches for them.
     monkeypatch.setattr(settings, "world_maps", False)
     monkeypatch.setattr(settings, "fake_addresses", False)
-    for name in ("map_tiles_dir", "map_files_dir", "map_tiles_source"):
+    for name in ("map_tiles_dir", "map_files_dir", "map_tiles_source", "maps_bucket"):
         monkeypatch.setattr(settings, name, None)
     monkeypatch.setattr(address_lookups, "transport", httpx.MockTransport(no_outside_service))
     monkeypatch.setattr(map_tiles, "run", no_outside_service)

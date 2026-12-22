@@ -21,13 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import audit, conversation_history, conversation_reading, conversations
-from horatio.conversation_storage import (
-    NOT_SET_UP,
-    Storage,
-    StorageError,
-    put_checked,
-    storage,
-)
+from horatio.buckets import Storage, StorageError, put_checked
+from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.models import Conversation, ConversationClosing, ConversationExport, Troupe, User
 from horatio.notifications import notify
 

@@ -49,16 +49,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from horatio import audit, conversation_ending, conversation_history, conversations, pictures
+from horatio.buckets import Storage, StorageError, delete_prefix, put_checked, read
 from horatio.connectors import discord
-from horatio.conversation_storage import (
-    NOT_SET_UP,
-    Storage,
-    StorageError,
-    delete_prefix,
-    put_checked,
-    read,
-    storage,
-)
+from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.models import (
     Character,
     Conversation,

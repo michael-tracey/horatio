@@ -30,8 +30,8 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
 ## Before the first deploy
 
 1. **Infra** (the `infra` repo, `terraform/horatio.tf`): the Artifact Registry
-   repository, the backup bucket and the DNS record for `horatio.lotslarp.org`.
-   Apply it there with `tofu apply`, and wait for the name to resolve to the host
+   repository, the backup bucket, the maps bucket and the DNS record for
+   `horatio.lotslarp.org`. Apply it there with `tofu apply`, and wait for the name to resolve to the host
    (`dig +short horatio.lotslarp.org`). Let's Encrypt checks it over HTTP.
 2. **Tools** on the deploying machine: `gcloud` (signed in, with access to the
    `lotslarp` project), `jq`, `ansible` with the `community.docker` collection,
@@ -109,6 +109,8 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
      the image, needs nothing new.
    - **World maps** (#1520) are on, with nothing to set up or install; set
      `HORATIO_WORLD_MAPS=false` to switch them off. See [World maps](#world-maps).
+     `HORATIO_MAPS_BUCKET` keeps their tiles in a bucket rather than on the host's
+     disk: see [The maps bucket](#the-maps-bucket).
    - `HORATIO_PUBLIC_URL` must name the same host as `domain` in `playbook.yml`.
 
 ## Deploying
@@ -351,20 +353,21 @@ service anything:
   of OpenStreetMap (`build.protomaps.com`, newest build of the version the style
   suits, from `build-metadata.protomaps.dev/builds.json`), with the `pmtiles`
   program's `extract`, which reads only the parts of the ~140 GB build that it
-  needs. A city is one PMTiles file in `/var/www/horatio-map-tiles` on the host,
-  mounted in the app as `HORATIO_MAP_TILES_DIR` (`/map-tiles`). It covers about
+  needs. A city is one PMTiles file, kept in [the maps bucket](#the-maps-bucket), or
+  without one in `/var/www/horatio-map-tiles` on the host, mounted in the app as
+  `HORATIO_MAP_TILES_DIR` (`/map-tiles`). It covers about
   80 by 80 km around the place named, so staff can scroll the region around it
   (#1604), or a degree of longitude where that is less. Measured on 22 Dec 2026:
   Toronto 96 MB in 15 seconds, New York 167 MB in 27, London 198 MB in 29, each
   with ~50 MB of memory; a slower connection takes longer. An area is at most a
   degree across each way, and one that already covers the region asked for is used
   again, so troupes that name the same city share it. The browser reads
-  the file a piece at a time with range requests, at
-  `/api/map-files/tiles/<id>.pmtiles`: nginx serves those straight from the folder
-  (`nginx-horatio.conf.j2`), unlogged and cached for a year, as the file never
-  changes. The folder is outside `/opt/docker-apps/horatio` because nginx can't
+  the file a piece at a time with range requests, under `/api/map-files/tiles/`,
+  unlogged and cached for a year, as the file never changes. Without the bucket nginx
+  serves those straight from the folder (`nginx-horatio.conf.j2`). The folder is
+  outside `/opt/docker-apps/horatio` because nginx can't
   enter that, and readable by anyone on the host, as the tiles are OpenStreetMap's
-  data for anyone. Leave 200 MB free there for each city, and
+  data for anyone. Without the bucket leave 200 MB free there for each city, and
   200 MB more: tiles fetched again are written beside the old ones first.
 - **Style, fonts and icons.** The style is Protomaps' basemap style (light or dark,
   `backend/src/horatio/map_styles`), which the app serves with the area's tiles at
@@ -389,19 +392,53 @@ are in `/app/map-files/licences`: Noto Sans is under the SIL Open Font License, 
 icons are Protomaps' (from the MIT-licensed tangrams/icons), and `pmtiles` and the
 style are BSD-3-Clause.
 
-The tiles are not in the nightly backup: if the folder is lost, or the database is
-restored on a new host, the app takes every city's tiles again, under the same
-addresses, the next time it starts. A taking interrupted by a restart starts again
-too.
+The tiles are not in the nightly backup. A city's that are in neither the bucket nor
+the folder, as when a database is restored on a new host without the bucket, or from
+before they were last fetched again, are taken again the next time the app starts. A
+taking interrupted by a restart starts again too.
 
-The app keeps the folder tidy by itself (#1536), when it starts and then once a day:
+### The maps bucket
+
+With `HORATIO_MAPS_BUCKET` set in `production.env` (#1607), tiles are kept in that
+private Cloud Storage bucket, under `tiles/`, instead of on the host's disk. The infra
+repo makes it (`terraform/horatio.tf`, `lotslarp-horatio-maps`), and the host's service
+account can already write to it. The app gets that account's token from the metadata
+server, as `backup.sh` does, so there is no key.
+
+- **Turning it on:** in the infra repo, `tofu plan`, then `tofu apply`. Check that
+  the bucket is there (`gcloud storage buckets describe gs://lotslarp-horatio-maps`)
+  and that the host has the disk space below (`df -h /var/www /var/cache`). Then set
+  `HORATIO_MAPS_BUCKET=lotslarp-horatio-maps` and run `deploy/deploy.sh`.
+- **What is on the disk moves by itself.** As the app starts it copies each city's file
+  to the bucket, checks it arrived whole, and only then deletes it from the folder; maps
+  show it from the folder until then. If that is interrupted, or the bucket can't be
+  reached, the rest stays where it is and is tried again at the next start and daily. The
+  app's log says "moved area … to the maps bucket" for each. A map somebody has open
+  during that one deploy may need reloading.
+- **Browsers never reach Google.** They ask Horatio's own address as before. The app
+  reads the piece asked for from the bucket, and nginx keeps recent ones, in slices of
+  256 KB, in `/var/cache/horatio-map-tiles` (at most 500 MB, `map_tiles_cache_size` in
+  `playbook.yml`). It is safe to empty: `sudo find /var/cache/horatio-map-tiles -type f
+  -delete`.
+- **Disk space:** leave about 1 GB free: 500 MB for that cache, and up to 200 MB for
+  each file being fetched, of which there can be two at once (a new city, and one being
+  fetched again). While the tiles there now are moving, they take their space as well.
+- **If the bucket can't be reached,** maps show the pieces nginx and the browser have,
+  with everything on them, and the rest of Horatio works.
+- **A deleted file can be got back for 30 days,** though the app only ever takes tiles
+  again. Clearing out reaches nothing in the bucket outside `tiles/`.
+- **Going back:** empty the setting and redeploy. The app takes every city's tiles again
+  into the folder; what is in the bucket stays there until you delete it.
+
+The app keeps the tiles tidy by itself (#1536), when it starts and then once a day:
 a city's tiles that no map has shown for 30 days are deleted, as are tiles that failed
 to fetch, half-written files after a day, and any `<id>.pmtiles` the database doesn't
-know of (nothing else in the folder is touched). Tiles a map shows are fetched again
-from the newest build once their data is 6 months old, one city at a time, into a
-temporary file that replaces the old one only once it is whole, under the same
-address. A storyteller can ask for newer data from the map's card in Setup › The
-world, once a day per city. It logs what it removed and refreshed, with the sizes.
+know of (nothing else is touched, in the folder or the bucket). Tiles a map shows are
+fetched again from the newest build once their data is 6 months old, one city at a time,
+into a temporary file that replaces the old one only once it is whole. In the bucket the
+new one has a new name, and the old one goes a day or two later, so that maps open at
+the time still find it. A storyteller can ask for newer data from the map's card in
+Setup › The world, once a day per city. It logs what it removed and refreshed, with the sizes.
 Tiles from before they covered the region around a city (#1604) are fetched again,
 wider, the first time it runs, for every city a map shows: allow for that much more on
 the disk. Until a city's wider tiles are whole, or if they can't be fetched, its maps
