@@ -568,7 +568,9 @@ def test_the_player_chooses_once_and_staff_can_change_it(
         {"level": "Healthy", "boxes": 2}
     ]
     changed = session.scalars(
-        select(AuditEvent).where(AuditEvent.action == "sheet.power_choices")
+        select(AuditEvent)
+        .where(AuditEvent.action == "sheet.power_choices")
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()
     assert [e.data["after"] for e in changed][-1] == {"flight": "owl", "template": "Huge"}
 

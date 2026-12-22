@@ -494,6 +494,8 @@ def test_an_import_keeps_its_reference_and_number(scene: Scene) -> None:
             scene.session, None, troupe, details, source="import", reference="E334"
         )
     event = scene.session.scalars(
-        select(AuditEvent).where(AuditEvent.action == "influence.logged")
+        select(AuditEvent)
+        .where(AuditEvent.action == "influence.logged")
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).first()
     assert event is not None and event.data["source"] == "import"

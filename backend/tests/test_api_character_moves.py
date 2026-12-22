@@ -134,7 +134,9 @@ def test_it_is_logged_in_each_of_its_troupes_and_once_on_the_character(
     assert troupe_log(troupe.stranger, elsewhere)[0] == line
     assert character_log(heir, agnes).count(line) == 1
     events = troupe.session.scalars(
-        select(AuditEvent).where(AuditEvent.action == "character.moved")
+        select(AuditEvent)
+        .where(AuditEvent.action == "character.moved")
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()
     assert {str(e.troupe_id) for e in events} == {troupe.id, elsewhere}
     assert events[0].data["from_player_id"] == troupe.player.id
