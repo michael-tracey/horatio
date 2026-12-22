@@ -99,7 +99,7 @@ vi.mock("maplibre-gl", () => ({
 }));
 vi.mock("pmtiles", () => ({ Protocol: class { tile = () => undefined; } }));
 
-const { default: WorldMap } = await import("./WorldMap");
+const { default: WorldMap, roomAround } = await import("./WorldMap");
 
 const district: MapAreaOut = {
   id: "d1",
@@ -155,8 +155,25 @@ describe("a real-world map (#1521)", () => {
     expect(map.options.style).toBe("/api/world-maps/areas/a1/style.json?flavor=dark");
     expect(map.options.center).toEqual([-79.38, 43.65]);
     expect(map.options.zoom).toBe(13);
-    expect(map.options.maxBounds).toEqual([-79.6, 43.5, -79.1, 43.9]);
     expect(protocols).toContain("pmtiles");
+  });
+
+  it("pans and zooms out past its part of the world, by that part's longer side on every side (#1548)", () => {
+    const { map } = draw();
+    const [west, south, east, north] = map.options.maxBounds as number[];
+    expect(west).toBeCloseTo(-80.1);
+    expect(south).toBeCloseTo(43.0);
+    expect(east).toBeCloseTo(-78.6);
+    expect(north).toBeCloseTo(44.4);
+    // Never past the edges of the world.
+    expect(roomAround([-179.8, 84.9, -179.4, 85])).toEqual([-180, expect.closeTo(84.5), expect.closeTo(-179), 85.05]);
+  });
+
+  it("fits the map's own place again with Show the whole map, not the room around it", () => {
+    const { map } = draw();
+    const jumped = vi.spyOn(map, "jumpTo");
+    fireEvent.click(screen.getByRole("button", { name: "Show the whole map" }));
+    expect(jumped).toHaveBeenCalledWith({ center: [-79.38, 43.65], zoom: 13 });
   });
 
   it("always shows its credits in full", () => {
@@ -197,11 +214,16 @@ describe("a real-world map (#1521)", () => {
     expect(map.filters["pins-chosen"]).toEqual(["==", ["get", "id"], ""]);
   });
 
-  it("zooms with its buttons, each 44 px", () => {
+  it("zooms with its buttons, each 44 px, an icon with its name as hover text (#1548)", () => {
     const { map } = draw();
     const zoomIn = screen.getByRole("button", { name: "Zoom in" });
     expect(zoomIn.className).toContain("min-h-11");
     expect(zoomIn.className).toContain("min-w-11");
+    for (const name of ["Zoom in", "Zoom out", "Show the whole map"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.title).toBe(name);
+      expect(button.querySelector("svg")).not.toBeNull();
+    }
     fireEvent.click(zoomIn);
     expect(map.zoomedIn).toBe(1);
   });

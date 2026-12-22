@@ -200,6 +200,37 @@ describe("the staff's map tools (#1522)", () => {
     expect((calls[1]!.body as { points: number[][] }).points).toHaveLength(3);
   });
 
+  it("show an icon beside the words of every edit button, and say why one is turned off (#1548)", async () => {
+    answering(map({ areas: [area({ points: [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4]] })] }));
+    const tools = await editing();
+    /** A button's words, shown, with an icon beside them that screen readers skip. */
+    const iconed = (button: HTMLElement, words: string) => {
+      expect(button.textContent).toBe(words);
+      expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    };
+    for (const words of ["Draw an area", "Add a pin", "Done"]) iconed(within(tools).getByRole("button", { name: words }), words);
+    fireEvent.click(within(tools).getByRole("button", { name: "Draw an area" }));
+    const back = within(tools).getByRole("button", { name: "Take back a point" }) as HTMLButtonElement;
+    iconed(back, "Take back a point");
+    expect(back.disabled).toBe(true);
+    expect(back.title).toBe("No point to take back yet.");
+    fireEvent.click(within(tools).getByRole("button", { name: "Cancel" }));
+
+    // A chosen area's panel: its point at the fewest an area keeps can't be taken out, and says so.
+    fireEvent.click(screen.getByRole("button", { name: "Old Town, District" }));
+    const point = screen.getByRole("button", { name: "Point 1 of Old Town" });
+    fireEvent.pointerDown(point, { pointerId: 4, clientX: 200, clientY: 100 });
+    fireEvent.pointerUp(point, { pointerId: 4, clientX: 200, clientY: 100 });
+    iconed(screen.getByRole("button", { name: "Add a point after it" }), "Add a point after it");
+    const out = screen.getByRole("button", { name: "Take out this point" }) as HTMLButtonElement;
+    iconed(out, "Take out this point");
+    expect(out.disabled).toBe(true);
+    expect(out.title).toBe("An area keeps at least 3 points.");
+    iconed(screen.getByRole("button", { name: "Rub out the district" }), "Rub out the district");
+    // The close button is an icon alone: its name is its hover text.
+    expect(screen.getByRole("region", { name: "Old Town" }).querySelector("button[aria-label=Close]")?.getAttribute("title")).toBe("Close");
+  });
+
   it("end a claim, which leaves the map until past claims are shown", async () => {
     const claim = area({
       id: "c1",
@@ -291,6 +322,7 @@ describe("domain editors (#1542)", () => {
     expect(screen.queryByRole("button", { name: "Edit the map" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit my domain" }));
     const tools = screen.getByRole("toolbar", { name: "Map tools" });
+    expect(within(tools).getByRole("button", { name: "Draw a territory" }).querySelector("svg")).not.toBeNull();
     expect(within(tools).queryByRole("button", { name: "Draw an area" })).toBeNull();
     expect(within(tools).queryByRole("button", { name: "Add a pin" })).toBeNull();
 
