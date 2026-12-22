@@ -148,6 +148,11 @@ send a copy; a worker inside the API sends them every
 `HORATIO_DELIVERY_INTERVAL` seconds (default 15; `0` turns it off). Links in
 messages use `HORATIO_PUBLIC_URL` (default `http://localhost:5173`).
 
+The same worker does the upkeep nobody waits for, such as taking back expired items
+and purging the audit log, every `HORATIO_MAINTENANCE_INTERVAL` seconds (default 300;
+`0` turns it off, as does turning off the worker). However many API processes run, only
+one does each pass.
+
 **Discord.** Horatio posts through one bot that each troupe adds to its own
 server. To set it up once for the whole site:
 

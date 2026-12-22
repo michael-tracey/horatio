@@ -23,10 +23,10 @@ such as one queued as they turned it off.
 import asyncio
 import logging
 import uuid
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import horatio.connectors.discord
@@ -40,6 +40,7 @@ from horatio.models import (
     Delivery,
     DowntimeCycle,
     Quest,
+    ServerSetting,
     Submission,
     Troupe,
     TroupeConnector,
@@ -53,6 +54,12 @@ CONNECTOR_MODULES = (horatio.connectors.discord, horatio.connectors.email)
 
 MAX_ATTEMPTS = 6
 FIRST_WAIT = timedelta(minutes=1)
+
+# The server setting that keeps when the last maintenance pass began, and the name of
+# the database lock held during one (`maintain_due_now`).
+MAINTENANCE = "maintenance"
+# How often, in seconds, each process looks whether a maintenance pass is due.
+MAINTENANCE_LOOK = 60
 
 
 def now() -> datetime:
@@ -459,58 +466,114 @@ def mark_sent(delivery: Delivery, user: User) -> None:
     delivery.marked_by = user.id
 
 
+def tried(what: str, job: Callable[[], int | None]) -> int:
+    """Run one of the worker's jobs, and return its count. One that fails is logged, and
+    never stops the jobs after it."""
+    try:
+        return job() or 0
+    except Exception:
+        log.exception("the worker's job: %s", what)
+        return 0
+
+
+def with_session(job: Callable[[Session], int]) -> int:
+    """Run the job in a session of its own."""
+    from horatio.db import get_sessionmaker
+
+    with get_sessionmaker()() as db:
+        return job(db)
+
+
 def send_due_now() -> int:
-    """`send_due` in a session of its own, for the worker, after publishing the
-    posts scheduled for now (horatio.posts) and telling everyone of the blog's new
-    articles on the bell (horatio.blog_bell); then the notifications
-    people asked for by email (horatio.notification_emails) and by push
-    (horatio.web_push), the suspensions whose
-    end date has passed (horatio.suspensions), the free changes by date that have
-    run out (horatio.free_changes), the items that have expired or are about to
-    (horatio.item_expiry), the lasting conditions whose end has come
-    (horatio.lasting_conditions), the Yorick pages kept long enough
-    (horatio.yorick_imports), the Discord character channels troupes asked
-    Horatio to make, keep in step and check (horatio.discord_channels), the private
-    conversations players asked for (horatio.conversations), the
-    emoji they asked it to add or remove (horatio.discord_emoji), and, once a day,
-    the audit log's events kept long enough (horatio.audit_retention)."""
+    """The worker's round, every `delivery_interval`: what somebody waits for. It
+    publishes the posts scheduled for now (horatio.posts), delivers letters
+    (horatio.letters) and tells everyone of the blog's new articles on the bell
+    (horatio.blog_bell); then sends what is due (`send_due`) and the notifications
+    people asked for by email (horatio.notification_emails), by push
+    (horatio.web_push) and on Discord (horatio.discord_dms); then makes, keeps in step
+    and checks the Discord character channels troupes asked for
+    (horatio.discord_channels), makes the private conversations players asked for
+    (horatio.conversations), and adds or removes the emoji staff chose
+    (horatio.discord_emoji). What nobody waits for is `maintain_due_now`'s."""
     from horatio import (
-        audit_retention,
         blog_bell,
         conversations,
         discord_channels,
         discord_dms,
         discord_emoji,
-        free_changes,
-        item_expiry,
-        lasting_conditions,
         letters,
         notification_emails,
         posts,
         web_push,
+    )
+
+    # Scheduled posts first, so their Discord deliveries go in the same round.
+    tried("posts", posts.publish_due_now)
+    # Letters next, so the bell and its emails and pushes go in the same round.
+    tried("letters", letters.deliver_due_now)
+    tried("blog articles on the bell", blog_bell.tell_due_now)
+    return (
+        tried("deliveries", lambda: with_session(send_due))
+        + tried("notification emails", lambda: with_session(notification_emails.send_due))
+        + tried("pushes", lambda: with_session(web_push.send_due))
+        + tried("Discord messages", lambda: with_session(discord_dms.send_due))
+        + tried("making Discord channels", discord_channels.make_due_now)
+        + tried("keeping Discord channels in step", discord_channels.keep_in_step_now)
+        + tried("conversations", conversations.work_due_now)
+        + tried("Discord emoji", discord_emoji.push_due_now)
+    )
+
+
+def maintain_due_now(interval: float) -> bool:
+    """The worker's maintenance (#1566), at most once every `interval` seconds however
+    many API processes run: what nobody waits for. Whether a suspension, free changes or a
+    condition still counts is worked out afresh wherever it matters, and check-in and
+    closing a cycle see to items at once, so only an item whose day or game ends by
+    itself is held a few minutes longer. It records the suspensions
+    whose end date has passed (horatio.suspensions) and the free changes by date that
+    have run out (horatio.free_changes), takes back the items that have expired and
+    warns of those about to (horatio.item_expiry), ends the lasting conditions whose
+    end has come (horatio.lasting_conditions), deletes the Yorick pages kept long enough
+    (horatio.yorick_imports) and, once a day, the audit log's events kept long enough
+    (horatio.audit_retention).
+
+    When the last pass began is kept in the database, so a process that restarts often
+    neither misses one nor repeats it. False if none is due, or another process is at
+    it."""
+    from horatio import (
+        audit_retention,
+        free_changes,
+        item_expiry,
+        lasting_conditions,
         yorick_imports,
     )
     from horatio.db import get_sessionmaker
 
-    # Scheduled posts first, so their Discord deliveries go in the same round.
-    posts.publish_due_now()
-    # Letters next, so the bell and its emails and pushes go in the same round.
-    letters.deliver_due_now()
-    blog_bell.tell_due_now()
-    with get_sessionmaker()() as db:
-        sent = send_due(db) + notification_emails.send_due(db) + web_push.send_due(db)
-        sent += discord_dms.send_due(db)
-    suspensions.end_due_now()
-    free_changes.close_due_now()
-    item_expiry.check_due_now()
-    lasting_conditions.check_due_now()
-    yorick_imports.expire_due_now()
-    sent += discord_channels.make_due_now()
-    sent += discord_channels.keep_in_step_now()
-    sent += conversations.work_due_now()
-    sent += discord_emoji.push_due_now()
-    audit_retention.purge_due_now()
-    return sent
+    with get_sessionmaker()() as guard:
+        # Held till this session's transaction ends: as the pass does, or as its
+        # connection goes with a stopped process.
+        if not guard.scalar(select(func.pg_try_advisory_xact_lock(func.hashtext(MAINTENANCE)))):
+            return False
+        at = now()
+        last = guard.get(ServerSetting, MAINTENANCE)
+        # One in the future, from a clock since put right, doesn't hold it up.
+        if last is not None and timedelta(0) <= at - datetime.fromisoformat(
+            last.value["at"]
+        ) < timedelta(seconds=interval):
+            return False
+        tried("suspensions", suspensions.end_due_now)
+        tried("free changes", free_changes.close_due_now)
+        tried("items that expire", item_expiry.check_due_now)
+        tried("lasting conditions", lasting_conditions.check_due_now)
+        tried("Yorick pages", yorick_imports.expire_due_now)
+        tried("the audit log's purge", audit_retention.purge_due_now)
+        value = {"at": at.isoformat()}
+        if last is None:
+            guard.add(ServerSetting(key=MAINTENANCE, value=value))
+        else:
+            last.value = value
+        guard.commit()
+        return True
 
 
 def slow_due_now() -> int:
@@ -548,6 +611,18 @@ async def slow_forever(interval: float) -> None:
         except Exception:
             log.exception("closing conversations")
         await asyncio.sleep(interval)
+
+
+async def maintain_forever(interval: float) -> None:
+    """The worker's maintenance, for as long as the API runs: looked at as it starts and
+    every minute (or `interval`, if shorter), and done once `interval` seconds have
+    passed since the last pass by any process."""
+    while True:
+        try:
+            await asyncio.to_thread(maintain_due_now, interval)
+        except Exception:
+            log.exception("maintenance")
+        await asyncio.sleep(min(interval, MAINTENANCE_LOOK))
 
 
 async def send_forever(interval: float) -> None:

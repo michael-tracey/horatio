@@ -29,8 +29,8 @@ held, so its qualities and effects stop. Its holder's player and the troupe's st
 are told.
 
 `check_due` finds what has expired or is due a warning. It runs from three places, so
-each kind is caught whichever way it comes due: the delivery worker every few seconds
-(horatio.delivery: a date passing, a game ending, a cycle closed any way), check-in
+each kind is caught whichever way it comes due: the delivery worker's maintenance, every
+few minutes (horatio.delivery: a date passing, a game ending, a cycle closed any way), check-in
 and check-out (horatio.checkin: attendance recorded by hand after a game), and
 closing a cycle (horatio.downtimes).
 """
