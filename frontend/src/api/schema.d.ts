@@ -43431,9 +43431,9 @@ export interface components {
             name: string;
             /**
              * Was
-             * @default
+             * @default []
              */
-            was: string;
+            was: string[];
         };
         /** RetainersIn */
         RetainersIn: {

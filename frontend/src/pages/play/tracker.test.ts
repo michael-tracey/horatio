@@ -182,7 +182,7 @@ describe("withPending", () => {
   it("counts a waiting tap, and undoes a sent one, made on a merit's Retainer before it was saved (#1585)", () => {
     const pool = (value: number, most: number) => ({ value, most, start: most });
     const was = "retainer:from:Ardent Companion";
-    const rex = { key: "retainer:r1", was, name: "Rex", animal: true, health: pool(6, 7), blood: pool(5, 5) };
+    const rex = { key: "retainer:r1", was: ["retainer:r0", was], name: "Rex", animal: true, health: pool(6, 7), blood: pool(5, 5) };
     const waiting = withPending(view({ retainers: [rex] }), [change(`${was}/health`, -1, 1), change("retainer:r1/health", -1, 2)]);
     expect(waiting.retainers[0]!.health.value).toBe(4);
     expect(waiting.log.map((e) => e.text)).toEqual(["Rex: health 5 → 4", "Rex: health 6 → 5"]);

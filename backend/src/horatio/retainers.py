@@ -33,16 +33,17 @@ import calendar
 import dataclasses
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import audit, auto_bonds, request_cache, troupe_zones
-from horatio.models import Character, Retainer, ScheduledGame, Troupe, User
+from horatio.models import AuditEvent, Character, Retainer, ScheduledGame, Troupe, User
 from horatio.permissions import (
     TroupeAction,
     acting_as_custodian,
@@ -58,6 +59,9 @@ from horatio.rules.splats import vampire_in_clan_disciplines
 from horatio.sheets import rules_for, sheet_rows
 
 BACKGROUND = ("backgrounds", "Retainers")
+# In the log: a bought one's new name (horatio.sheets.rename_detail), and one removed.
+RENAMED = "sheet.detail"
+REMOVED = "retainer.removed"
 # A ghoul Retainer's potent Blood, spent 1 a round to heal or use disciplines (p. 105).
 GHOUL_BLOOD = 5
 # Each specialty adds 5 to its pool (p. 105).
@@ -152,10 +156,69 @@ def tracker(listed: "Listed") -> str:
     return f"retainer:{listed.row.id}"
 
 
-def was_tracker(listed: "Listed") -> str:
-    """What the taps on a merit's Retainer were kept under before it had a row, which
-    naming it or neglect can make in the middle of a night (#1585); "" for the rest."""
-    return _by_merit(listed) if listed.row is not None and listed.from_merit else ""
+@dataclass(frozen=True)
+class Former:
+    """Trackers no Retainer has now, which taps made earlier in a night, or on a phone
+    that hadn't heard, are still kept under (#1585, #1592)."""
+
+    # By the tracker it was, the one it is now.
+    now: Mapping[str, str]
+    # By the tracker it was, the name of one removed.
+    names: Mapping[str, str]
+
+
+def former(db: Session, character: Character, listed: Sequence["Listed"]) -> Former:
+    """What each listed was tapped under before: a bought one's old name, or none; and
+    for a merit's, before it had a row, which naming it or neglect makes, and any row
+    since removed, as the merit gives it still. A tracker in use now is never old."""
+    in_use = {tracker(e) for e in listed}
+    moved: dict[str, str] = {}
+    names: dict[str, str] = {}
+    for action, data in _log(db, character):
+        if action == RENAMED:
+            before = "" if data["before"] == "none" else data["before"]
+            moved[f"retainer:{before}"] = f"retainer:{data['detail']}"
+        elif "row" in data:  # not kept in the log before #1592
+            gone = f"retainer:{data['row']}"
+            names[gone] = data["name"]
+            from_it = [e for e in listed if e.given and e.given.merit == data["from_merit"]]
+            if from_it:
+                # Of several, the latest: the one with no row now, or saved since.
+                moved[gone] = tracker(max(from_it, key=lambda e: e.number))
+    for e in listed:
+        if e.row is not None and e.from_merit:
+            moved[_by_merit(e)] = tracker(e)
+    now: dict[str, str] = {}
+    for old in moved.keys() - in_use:
+        found, seen = old, {old}
+        while found not in in_use and moved.get(found, found) not in seen:
+            found = moved[found]
+            seen.add(found)
+        if found in in_use:
+            now[old] = found
+    return Former(now, names)
+
+
+def _log(db: Session, character: Character) -> tuple[tuple[str, dict[str, Any]], ...]:
+    """The character's Retainers renamed on the sheet, and those removed, oldest first."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[tuple[str, dict[str, Any]], ...]]:
+        found: dict[uuid.UUID, list[tuple[str, dict[str, Any]]]] = {}
+        for event in db.scalars(
+            select(AuditEvent)
+            .where(
+                AuditEvent.character_id.in_(ids),
+                AuditEvent.action.in_((RENAMED, REMOVED)),
+            )
+            .order_by(AuditEvent.created_at, AuditEvent.id)
+        ):
+            if event.character_id is None:
+                continue
+            if event.action == REMOVED or event.data.get("name") == BACKGROUND[1]:
+                found.setdefault(event.character_id, []).append((event.action, event.data))
+        return {k: tuple(v) for k, v in found.items()}
+
+    return request_cache.per_character(db, "retainers_log", character.id, read, ())
 
 
 def _by_merit(listed: "Listed") -> str:
@@ -553,7 +616,17 @@ def replace(
             )
     for retainer_id, row in held.items():
         if retainer_id not in kept:
-            audit.record(db, user, "retainer.removed", **log, name=row.name, dots=row.dots)
+            audit.record(
+                db,
+                user,
+                REMOVED,
+                **log,
+                name=row.name,
+                dots=row.dots,
+                # For taps made on it that night (`former`).
+                row=str(row.id),
+                from_merit=row.from_merit,
+            )
             db.delete(row)
     db.flush()
     # A vampire's ghoul Retainers are fully bound to them (p. 296).

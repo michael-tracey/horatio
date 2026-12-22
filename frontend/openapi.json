@@ -62893,9 +62893,12 @@
             "type": "string"
           },
           "was": {
-            "default": "",
+            "default": [],
+            "items": {
+              "type": "string"
+            },
             "title": "Was",
-            "type": "string"
+            "type": "array"
           }
         },
         "required": [
