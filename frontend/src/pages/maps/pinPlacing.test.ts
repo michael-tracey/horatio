@@ -16,6 +16,8 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   placed_from: "",
   locked: false,
   movable: true,
+  description: "",
+  picture: null,
   notes: "",
   ...over,
 });

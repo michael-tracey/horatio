@@ -8915,7 +8915,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove Pin */
+        /**
+         * Remove Pin
+         * @description Take a pin off the map, and its picture with it.
+         */
         delete: operations["remove_pin_api_maps__map_id__pins__pin_id__delete"];
         options?: never;
         head?: never;
@@ -8925,6 +8928,52 @@ export interface paths {
          *     #1523), giving only where it goes, unless staff locked it; anything else is staff's.
          */
         patch: operations["change_pin_api_maps__map_id__pins__pin_id__patch"];
+        trace?: never;
+    };
+    "/api/maps/{map_id}/pins/{pin_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Pin Picture
+         * @description A labelled pin's picture, new or replacing the one before, whose files go once
+         *     this is saved. Kept as a post's is, 1200 and 600 px wide.
+         */
+        post: operations["upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post"];
+        /**
+         * Remove Pin Picture
+         * @description Take a labelled pin's picture away, its files with it.
+         */
+        delete: operations["remove_pin_picture_api_maps__map_id__pins__pin_id__picture_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/{map_id}/pins/{pin_id}/pictures/{picture_id}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pin Picture File
+         * @description One of a labelled pin's picture's files, for whoever sees the pin (horatio.maps
+         *     .sees_pin), while it is the pin's: a private pin's is staff's alone.
+         */
+        get: operations["pin_picture_file_api_maps__map_id__pins__pin_id__pictures__picture_id___name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/nominations/{nomination_id}/remove": {
@@ -22203,6 +22252,14 @@ export interface components {
             crop_x?: number | null;
             /** Crop Y */
             crop_y?: number | null;
+            /**
+             * File
+             * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
+             */
+            file: string;
+        };
+        /** Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post */
+        Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post: {
             /**
              * File
              * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
@@ -36066,6 +36123,8 @@ export interface components {
          * @description What changes on a pin: those left out stay as they are.
          */
         MapPinChange: {
+            /** Description */
+            description?: string | null;
             /** Label */
             label?: string | null;
             /** Location Id */
@@ -36083,6 +36142,11 @@ export interface components {
         };
         /** MapPinIn */
         MapPinIn: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
             /**
              * Label
              * @default
@@ -36114,6 +36178,8 @@ export interface components {
         MapPinOut: {
             /** Auto */
             auto: boolean;
+            /** Description */
+            description: string;
             /**
              * Id
              * Format: uuid
@@ -36136,6 +36202,8 @@ export interface components {
             name: string;
             /** Notes */
             notes: string;
+            /** Picture */
+            picture: string | null;
             /** Placed From */
             placed_from: string;
             /** Public */
@@ -67456,6 +67524,106 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MapOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_pin_picture_api_maps__map_id__pins__pin_id__picture_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                pin_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_picture_file_api_maps__map_id__pins__pin_id__pictures__picture_id___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                pin_id: string;
+                picture_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

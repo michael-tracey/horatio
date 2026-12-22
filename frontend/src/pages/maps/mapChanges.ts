@@ -20,7 +20,7 @@ export const drawing = {
     unwrap(api.PATCH("/api/maps/{map_id}/areas/{area_id}", { params: { path: { map_id: mapId, area_id: areaId } }, body })),
   removeArea: (mapId: string, areaId: string) => unwrap(api.DELETE("/api/maps/{map_id}/areas/{area_id}", { params: { path: { map_id: mapId, area_id: areaId } } })),
   addPin: (mapId: string, body: MapPinIn) =>
-    unwrap(api.POST("/api/maps/{map_id}/pins", { params: { path: { map_id: mapId } }, body: { label: "", public: false, locked: false, notes: "", ...body } })),
+    unwrap(api.POST("/api/maps/{map_id}/pins", { params: { path: { map_id: mapId } }, body: { label: "", public: false, locked: false, notes: "", description: "", ...body } })),
   changePin: (mapId: string, pinId: string, body: PinChange) =>
     unwrap(api.PATCH("/api/maps/{map_id}/pins/{pin_id}", { params: { path: { map_id: mapId, pin_id: pinId } }, body })),
   removePin: (mapId: string, pinId: string) => unwrap(api.DELETE("/api/maps/{map_id}/pins/{pin_id}", { params: { path: { map_id: mapId, pin_id: pinId } } })),

@@ -120,9 +120,11 @@ describe("the staff's map tools' parts (#1522)", () => {
       placed_from: "",
       locked: false,
       movable: true,
+      description: "On the shore.",
+      picture: null,
       notes: "",
     };
-    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "" });
+    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "", description: "On the shore." });
     expect(pinIn({ ...pin, location_id: "l1", name: "Opera House" }).label).toBe("");
   });
 

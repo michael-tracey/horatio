@@ -215,7 +215,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           )
         )}
         {place && !tools.on && (
-          <div aria-live="polite" className="absolute top-2 right-16 left-2 sm:right-auto sm:w-80">
+          <div aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[calc(100%-1rem)] overflow-y-auto rounded-lg sm:right-auto sm:w-80">
             <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
               {place.what === "pin" && pinActions(place.pin)}
             </PlaceCard>
