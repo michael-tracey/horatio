@@ -1260,3 +1260,63 @@ test("maps: a player's Haven is pinned on a real-world map from its address, the
   for (const shown of ["Cabbagetown", "Harbour Barony", "The Lantern"]) await expect(o.getByRole("listitem", { name: shown })).toBeVisible();
   for (const hidden of ["Sabbat Docks", "Tram Depot", "Quill's Attic"]) await expect(o.getByRole("listitem", { name: hidden })).toHaveCount(0);
 });
+
+test("maps: a pin on a real-world map let go of outside it is saved there once, and follows the mouse no more; a cancelled touch puts it back (#1590)", async ({ browser }) => {
+  const custodian = await person(browser, "pinoff-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pinoff-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Pins Adrift ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const view = { lat: 43.655, lon: -79.38, zoom: 13 };
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const map = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Adrift Wards", kind: "world", view, tile_area_id: area.id });
+  await send(l, "POST", `/api/maps/${map.id}/pins`, { x: view.lon, y: view.lat, label: "Lost Mitten" });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tiles = tilesFrom(l);
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("region", { name: "Map: Adrift Wards" });
+  await expectStreets(drawn, tiles);
+  let saves = 0;
+  l.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().includes(`/api/maps/${map.id}/pins/`)) saves += 1;
+  });
+
+  // Picked up in the middle of the map, and let go of above it: with the mouse, or with a finger on a phone.
+  const placed = () => onScreen(drawn, view, view.lon, view.lat);
+  let from = await overPin(drawn, placed);
+  const top = (await drawn.boundingBox())!.y;
+  const away = { x: from.x + 40, y: top - 15 };
+  if (isPhone(l)) {
+    const cdp = await l.context().newCDPSession(l);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+    await touch("touchStart", from);
+    await touch("touchMove", { x: from.x + 40, y: from.y - 40 });
+    await touch("touchCancel");
+    // Back where it was, to be picked up again; nothing saved.
+    from = await overPin(drawn, placed);
+    expect(saves).toBe(0);
+    await touch("touchStart", from);
+    await touch("touchMove", { x: from.x + 40, y: from.y - 40 });
+    await touch("touchMove", away);
+    await touch("touchEnd");
+  } else {
+    await l.mouse.down();
+    await l.mouse.move(from.x + 40, from.y - 40, { steps: 3 });
+    await l.mouse.move(away.x, away.y, { steps: 5 });
+    await l.mouse.up();
+  }
+  await expect.poll(async () => (await pinOf(l, map.id, "Lost Mitten"))!.y).toBeGreaterThan(view.lat);
+  const kept = (await pinOf(l, map.id, "Lost Mitten"))!;
+  const where = await onScreen(drawn, view, kept.x, kept.y);
+  expect(Math.hypot(where.x - away.x, where.y - away.y)).toBeLessThan(2);
+
+  // The mouse back over the map takes no pin with it, and a click there puts none down.
+  await l.mouse.move(from.x - 60, from.y + 40, { steps: 3 });
+  await l.mouse.down();
+  await l.mouse.up();
+  expect(await pinOf(l, map.id, "Lost Mitten")).toEqual(kept);
+  expect(saves).toBe(1);
+});

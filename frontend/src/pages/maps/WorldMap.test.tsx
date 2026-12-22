@@ -23,9 +23,17 @@ class FakeMap {
     this.options = options;
     made.push(this);
   }
-  canvas = { style: { cursor: "" } };
+  // 100 px down and right of the page's corner; a hundredth of a degree a pixel, from 80 west, 44 north.
+  canvas = { style: { cursor: "" }, getBoundingClientRect: () => ({ left: 100, top: 100 }) };
   getCanvas() {
     return this.canvas;
+  }
+  unproject([x, y]: [number, number]) {
+    return { lng: -80 + x / 100, lat: 44 - y / 100 };
+  }
+  getMaxBounds() {
+    const [west, south, east, north] = this.options.maxBounds as number[];
+    return { getWest: () => west, getSouth: () => south, getEast: () => east, getNorth: () => north };
   }
   // A handler for one of its layers is kept as "event:layer".
   on(event: string, layerOrHandler: string | ((e: unknown) => void), handler?: (e: unknown) => void) {
@@ -34,7 +42,11 @@ class FakeMap {
     return this;
   }
   once(event: string, handler: (e: unknown) => void) {
-    return this.on(event, handler);
+    const only = (e: unknown) => {
+      this.off(event, only);
+      handler(e);
+    };
+    return this.on(event, only);
   }
   off(event: string, handler: (e: unknown) => void) {
     this.handlers[event] = (this.handlers[event] ?? []).filter((h) => h !== handler);
@@ -82,6 +94,8 @@ class FakeMap {
   fitBounds() {}
   remove() {
     this.removed = true;
+    this.sources = {};
+    this.fire("remove");
   }
 }
 class FakeAttribution {
@@ -250,23 +264,166 @@ describe("a real-world map (#1521)", () => {
 });
 
 describe("players' pins on a real-world map (#1523)", () => {
-  const press = (id: string) => ({ features: [{ properties: { id } }], points: [{ x: 1, y: 1 }], preventDefault: vi.fn() });
+  type Finger = { identifier: number; clientX: number; clientY: number };
   const at = (lng: number, lat: number) => ({ lngLat: { lng, lat } });
-
-  it("drags a pin the viewer may move, without panning, and says where it was let go", () => {
+  // Where a longitude and latitude are on the page.
+  const spot = (lng: number, lat: number) => ({ clientX: 100 + (lng + 80) * 100, clientY: 100 + (44 - lat) * 100 });
+  const finger = (identifier: number, lng: number, lat: number): Finger => ({ identifier, ...spot(lng, lat) });
+  // A press on the map: the mouse's, with its main button unless told, or the fingers' on it, the last of them just landed.
+  const press = (id: string, { button = 0, fingers = [] as Finger[] } = {}) => ({
+    features: [{ properties: { id } }],
+    points: fingers.length ? fingers : [{ x: 1, y: 1 }],
+    originalEvent: { button, touches: fingers, changedTouches: fingers.slice(-1) },
+    preventDefault: vi.fn(),
+  });
+  // The mouse anywhere on the page, the main button held; and over the map, which hears of it too.
+  const mouse = (type: "mousemove" | "mouseup", lng: number, lat: number, buttons = type === "mousemove" ? 1 : 0) =>
+    fireEvent(document.body, new MouseEvent(type, { bubbles: true, button: 0, buttons, ...spot(lng, lat) }));
+  const over = (map: FakeMap, type: "mousemove" | "mouseup", lng: number, lat: number, buttons?: number) => {
+    map.fire(type, at(lng, lat));
+    mouse(type, lng, lat, buttons);
+  };
+  // Fingers moving, lifting or taken by the browser; the map hears of those that landed on it, wherever they are.
+  const touch = (map: FakeMap, type: "touchmove" | "touchend" | "touchcancel", changed: Finger[], still: Finger[] = []) => {
+    const all = type === "touchmove" ? [...changed, ...still] : still;
+    const mean = (key: "clientX" | "clientY") => (all.length ? all : changed).reduce((sum, f) => sum + f[key], 0) / (all.length || changed.length);
+    map.fire(type, { points: all, ...at(-80 + (mean("clientX") - 100) / 100, 44 - (mean("clientY") - 100) / 100) });
+    fireEvent(document.body, Object.assign(new Event(type, { bubbles: true }), { changedTouches: changed, touches: all }));
+  };
+  const place = (map: FakeMap) => (map.sources.pins!.data as { features: { geometry: { coordinates: number[] } }[] }).features[0]!.geometry.coordinates;
+  const near = (lng: number, lat: number) => [expect.closeTo(lng, 6), expect.closeTo(lat, 6)];
+  const movable = { ...haven, movable: true };
+  // A map with a pin the viewer may move, loaded; and how many listeners for a drag it has left on the page.
+  function ready() {
+    const left: string[] = [];
+    const gone = (type: string) => left.includes(type) && left.splice(left.indexOf(type), 1);
+    const [add, remove] = [window.addEventListener.bind(window), window.removeEventListener.bind(window)];
+    vi.spyOn(window, "addEventListener").mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+      if (/^(mouse|touch|pointer)/.test(type)) {
+        left.push(type);
+        // Taken off with its signal, as well as by hand.
+        if (typeof options === "object") options.signal?.addEventListener("abort", () => gone(type));
+      }
+      add(type, listener, options);
+    });
+    vi.spyOn(window, "removeEventListener").mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => {
+      gone(type);
+      remove(type, listener, options);
+    });
     const onDrag = vi.fn();
-    const movable = { ...haven, movable: true };
-    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
+    const shown = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
     const map = made[made.length - 1]!;
     act(() => map.fire("load"));
+    return { ...shown, map, onDrag, left };
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it("drags a pin the viewer may move, without panning, and says where it was let go", () => {
+    const { map, onDrag, left } = ready();
     const down = press("h1");
     map.fire("mousedown:pins-hit", down);
     expect(down.preventDefault).toHaveBeenCalled();
-    map.fire("mousemove", at(-79.37, 43.66));
-    const shown = map.sources.pins!.data as { features: { geometry: { coordinates: number[] } }[] };
-    expect(shown.features[0]!.geometry.coordinates).toEqual([-79.37, 43.66]);
-    map.fire("mouseup", at(-79.37, 43.66));
-    expect(onDrag).toHaveBeenCalledWith(movable, -79.37, 43.66);
+    over(map, "mousemove", -79.37, 43.66);
+    expect(place(map)).toEqual(near(-79.37, 43.66));
+    over(map, "mouseup", -79.37, 43.66);
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-79.37, 43.66)]]);
+    expect(left).toEqual([]);
+  });
+
+  it("ends the drag where the mouse is let go outside the map, saved once, and the pin follows it no more (#1590)", () => {
+    const { map, onDrag, left } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.37, 43.66);
+    // Past the map's top left corner, where only the page hears of the mouse.
+    mouse("mousemove", -80.05, 44.05);
+    expect(place(map)).toEqual(near(-80.05, 44.05));
+    mouse("mouseup", -80.05, 44.05);
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-80.05, 44.05)]]);
+    expect(left).toEqual([]);
+    // Back over the map, and a click there.
+    over(map, "mousemove", -79.4, 43.6, 0);
+    over(map, "mouseup", -79.4, 43.6);
+    expect(place(map)).toEqual(near(-80.05, 44.05));
+    expect(onDrag).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a pin let go of far away within what the map pans to, as a picture keeps one within its edges (#1590)", () => {
+    const { map, onDrag } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    mouse("mousemove", -90, 60);
+    mouse("mouseup", -90, 60);
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-80.1, 44.4)]]);
+  });
+
+  it("puts the pin back, saving nothing, when the mouse comes back with no button held (#1590)", () => {
+    const { map, onDrag, left } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.37, 43.66);
+    over(map, "mousemove", -79.3, 43.7, 0);
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    expect(map.canvas.style.cursor).toBe("");
+    over(map, "mouseup", -79.3, 43.7);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+  });
+
+  it("saves nothing for a press that doesn't move, and doesn't drag with another button (#1590)", () => {
+    const { map, onDrag, left } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mouseup", -79.38, 43.65);
+    map.fire("mousedown:pins-hit", press("h1", { button: 2 }));
+    over(map, "mousemove", -79.37, 43.66, 2);
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+  });
+
+  it("follows the finger that pressed the pin, saved once where it lifts, with a second finger down or not (#1590)", () => {
+    const { map, onDrag, left } = ready();
+    const [first, second] = [finger(7, -79.38, 43.65), finger(8, -79.2, 43.5)];
+    map.fire("touchstart:pins-hit", press("h1", { fingers: [first] }));
+    touch(map, "touchmove", [finger(7, -79.37, 43.66)]);
+    expect(place(map)).toEqual(near(-79.37, 43.66));
+    // The second is kept from pinching or panning the map, and moves and lifts without moving or dropping the pin.
+    const landed = press("h1", { fingers: [first, second] });
+    map.fire("touchstart", landed);
+    map.fire("touchstart:pins-hit", landed);
+    expect(landed.preventDefault).toHaveBeenCalled();
+    touch(map, "touchmove", [finger(8, -79.1, 43.4)], [finger(7, -79.37, 43.66)]);
+    touch(map, "touchend", [finger(8, -79.1, 43.4)], [finger(7, -79.37, 43.66)]);
+    expect(place(map)).toEqual(near(-79.37, 43.66));
+    expect(onDrag).not.toHaveBeenCalled();
+    touch(map, "touchmove", [finger(7, -79.36, 43.67)]);
+    touch(map, "touchend", [finger(7, -79.36, 43.67)]);
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-79.36, 43.67)]]);
+    expect(left).toEqual([]);
+    // Two fingers are the map's again.
+    const pinch = press("h1", { fingers: [first, second] });
+    map.fire("touchstart", pinch);
+    map.fire("touchstart:pins-hit", pinch);
+    expect(pinch.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("puts the pin back, saving nothing, when the browser cancels the touch (#1590)", () => {
+    const { map, onDrag, left } = ready();
+    map.fire("touchstart:pins-hit", press("h1", { fingers: [finger(7, -79.38, 43.65)] }));
+    touch(map, "touchmove", [finger(7, -79.37, 43.66)]);
+    touch(map, "touchcancel", [finger(7, -79.37, 43.66)]);
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    touch(map, "touchend", [finger(7, -79.37, 43.66)]);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+  });
+
+  it("gives up a drag when the map is taken down in the middle of it (#1590)", () => {
+    const { map, onDrag, left, unmount } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.37, 43.66);
+    unmount();
+    expect(left).toEqual([]);
+    over(map, "mousemove", -79.36, 43.67);
+    over(map, "mouseup", -79.36, 43.67);
+    expect(onDrag).not.toHaveBeenCalled();
   });
 
   it("leaves a pin the viewer may not move to the map's pan", () => {
