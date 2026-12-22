@@ -4,6 +4,7 @@ import type { MapOut, MapPinOut } from "../../api/types";
 import { Button, ErrorText } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { useSearchParamsUpdate } from "../../useSearchParamsUpdate";
+import { ToolIcon } from "./mapParts";
 
 /*
  * Putting pins where they go (#1523): a player's own, and for staff any. A pin the
@@ -90,6 +91,7 @@ export function PlacingBar({ placing, onCancel }: { placing: Placing; onCancel: 
         {placing.what === "new" ? " is." : " to."}
       </span>
       <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+        <ToolIcon name="close" />
         Cancel
       </Button>
     </div>
@@ -104,6 +106,7 @@ export function OwnPlaces({ map, onPlace }: { map: MapOut; onPlace: (placing: Pl
       <span className="text-mist">Not on this map yet:</span>
       {map.placeable.map((p) => (
         <Button key={p.location_id} variant="secondary" className="min-h-11" onClick={() => onPlace({ what: "new", locationId: p.location_id, name: p.name })}>
+          <ToolIcon name="pin" />
           Place {p.name}
         </Button>
       ))}
@@ -128,11 +131,13 @@ export function PinActions({ map, pin, onMove }: { map: MapOut; pin: MapPinOut; 
       <div className="flex flex-wrap gap-2">
         {pin.movable && (
           <Button variant="secondary" className="min-h-11" onClick={() => onMove({ what: "move", pinId: pin.id, name: pin.name })}>
+            <ToolIcon name="move" />
             Move
           </Button>
         )}
         {map.can_edit && pin.location_id && (
           <Button variant="ghost" className="min-h-11" disabled={lock.isPending} onClick={() => lock.mutate(!pin.locked)}>
+            <ToolIcon name={pin.locked ? "unlock" : "lock"} />
             {pin.locked ? "Unlock" : "Lock where it is"}
           </Button>
         )}

@@ -14,6 +14,7 @@ import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions
 import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
+import { ToolIcon } from "./mapParts";
 import { keptPicture, PinDetailsForm, placeAgain } from "./PinDetails";
 import {
   added,
@@ -51,6 +52,8 @@ import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type Holder
 type Moving = { what: "point"; id: string; at: number; to: Point };
 
 const small = "min-h-11";
+// The toolbar's buttons, a little narrower, so a phone's row holds three with their icons (#1548).
+const toolButton = "min-h-11 px-3!";
 
 /**
  * The tools' state for one map: whether staff are editing, what they are doing, the
@@ -310,10 +313,12 @@ function Toolbar({
         : `${n} points. Tap the first point to finish, or tap on for more.`;
     buttons = (
       <>
-        <Button variant="secondary" className={small} disabled={n === 0} onClick={onBack}>
+        <Button variant="secondary" className={toolButton} disabled={n === 0} title={n === 0 ? "No point to take back yet." : undefined} onClick={onBack}>
+          <ToolIcon name="undo" />
           Take back a point
         </Button>
-        <Button variant="ghost" className={small} onClick={onCancel}>
+        <Button variant="ghost" className={toolButton} onClick={onCancel}>
+          <ToolIcon name="close" />
           Cancel
         </Button>
       </>
@@ -321,21 +326,24 @@ function Toolbar({
   } else if (tool.kind === "drawn") {
     say = "Say what the area is, below.";
     buttons = (
-      <Button variant="ghost" className={small} onClick={onCancel}>
+      <Button variant="ghost" className={toolButton} onClick={onCancel}>
+        <ToolIcon name="close" />
         Cancel
       </Button>
     );
   } else if (tool.kind === "pin") {
     say = tool.at ? "Choose what the pin is, below, or tap the map again to move it." : "Tap the map where the pin goes.";
     buttons = (
-      <Button variant="ghost" className={small} onClick={onCancel}>
+      <Button variant="ghost" className={toolButton} onClick={onCancel}>
+        <ToolIcon name="close" />
         Cancel
       </Button>
     );
   } else if (editor) {
     say = "";
     buttons = (
-      <Button variant="secondary" className={small} onClick={onDraw}>
+      <Button variant="secondary" className={toolButton} onClick={onDraw}>
+        <ToolIcon name="shape" />
         Draw a territory
       </Button>
     );
@@ -343,21 +351,25 @@ function Toolbar({
     say = "";
     buttons = (
       <>
-        <Button variant="secondary" className={small} onClick={onDraw}>
+        <Button variant="secondary" className={toolButton} onClick={onDraw}>
+          <ToolIcon name="shape" />
           Draw an area
         </Button>
-        <Button variant="secondary" className={small} onClick={onPin}>
+        <Button variant="secondary" className={toolButton} onClick={onPin}>
+          <ToolIcon name="pin" />
           Add a pin
         </Button>
       </>
     );
   }
   return (
-    <div role="toolbar" aria-label="Map tools" className="flex flex-col gap-2">
+    <div role="toolbar" aria-label="Map tools" className="@container flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         {buttons}
-        <Button variant="primary" className={`${small} ml-auto`} onClick={onDone}>
-          Done
+        {/* Its tick alone where the row is too narrow for its word too, as on most phones. */}
+        <Button variant="primary" className={`${toolButton} ml-auto`} title="Done" onClick={onDone}>
+          <ToolIcon name="tick" />
+          <span className="@max-sm:sr-only">Done</span>
         </Button>
       </div>
       {say && (
@@ -538,9 +550,11 @@ function NewArea({
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className={small} disabled={changes.saving || !ready}>
+          <ToolIcon name="save" />
           Save the {KIND_WORDS[kind]}
         </Button>
         <Button type="button" variant="ghost" className={small} onClick={onCancel}>
+          <ToolIcon name="close" />
           Cancel
         </Button>
       </div>
@@ -625,7 +639,7 @@ function AreaPanel({
             </Link>
           )}
         </div>
-        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </Button>
       </header>
@@ -641,6 +655,7 @@ function AreaPanel({
       {area.kind === "claim" && !area.ends_on && (
         <div>
           <Button variant="secondary" className={small} disabled={changes.saving} onClick={end}>
+            <ToolIcon name="end" />
             End the claim
           </Button>
         </div>
@@ -650,6 +665,7 @@ function AreaPanel({
         <AreaFields kind={area.kind} draft={draft} set={(c) => setEdits((e) => ({ ...e, ...c }))} map={map} troupeId={troupeId} areaId={area.id} />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" variant="secondary" className={small} disabled={!unsaved || changes.saving}>
+            <ToolIcon name="save" />
             Save
           </Button>
           {unsaved && <span className="text-xs text-mist">Not saved yet</span>}
@@ -660,6 +676,7 @@ function AreaPanel({
       {area.kind === "territory" && area.territory_id && (
         <div className="border-t border-ash pt-3">
           <Button variant="secondary" className={small} disabled={changes.saving} onClick={() => revoke(!area.territory_archived)}>
+            <ToolIcon name={area.territory_archived ? "undo" : "ban"} />
             {area.territory_archived ? "Put it back on the list" : "Revoke the territory"}
           </Button>
           <p className="mt-1 text-xs text-mist">
@@ -670,6 +687,7 @@ function AreaPanel({
 
       <div className="border-t border-ash pt-3">
         <Button variant="danger" className={small} disabled={changes.saving} onClick={rubOut}>
+          <ToolIcon name="eraser" />
           {area.kind === "claim" ? "Rub out the claim" : area.kind === "territory" ? "Rub out the shape" : `Rub out the ${KIND_WORDS[area.kind]}`}
         </Button>
         {area.kind === "claim" && <p className="mt-1 text-xs text-mist">For a claim drawn by mistake. A claim that ended is ended, to keep the domain's history.</p>}
@@ -977,6 +995,7 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
           <Toggle end className="min-h-11" label="Players see it" checked={shown} onChange={setShown} />
           <div>
             <Button type="submit" className={small} disabled={changes.saving || !label.trim()}>
+              <ToolIcon name="pin" />
               Place the pin
             </Button>
           </div>
@@ -1044,7 +1063,7 @@ function PinPanel({
             </Link>
           )}
         </div>
-        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </Button>
       </header>
@@ -1059,6 +1078,7 @@ function PinPanel({
               </Field>
             </div>
             <Button type="submit" variant="secondary" className={small} disabled={changes.saving || !label.trim() || label === pin.name}>
+              <ToolIcon name="save" />
               Save
             </Button>
           </form>
@@ -1068,6 +1088,7 @@ function PinPanel({
       )}
       <div className="border-t border-ash pt-3">
         <Button variant="danger" className={small} disabled={changes.saving} onClick={() => void takeOff()}>
+          <ToolIcon name="trash" />
           Take the pin off
         </Button>
       </div>

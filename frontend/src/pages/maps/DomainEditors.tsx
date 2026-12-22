@@ -10,6 +10,7 @@ import { addPoint, LEVEL_WORDS, levelOf, mayEditArea, type EditorLevel } from ".
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, areaName, domainHolding, dropPoint, FEWEST_POINTS, type Point } from "./mapEdit";
 import { domainName, placeWhat } from "./mapLayers";
+import { ToolIcon } from "./mapParts";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -109,6 +110,7 @@ export function DomainEditorsSection({ map, area, troupeId, changes }: { map: Ma
               </span>
               {!e.ended_at && <LevelSelect label={`What ${e.name} edits`} value={e.level} disabled={changes.saving} onChange={(to) => void set(e, to, e)} />}
               <Button variant="ghost" className={small} aria-label={`Remove ${e.name}`} disabled={changes.saving} onClick={() => remove(e)}>
+                <ToolIcon name="close" />
                 Remove
               </Button>
             </li>
@@ -129,6 +131,7 @@ export function DomainEditorsSection({ map, area, troupeId, changes }: { map: Ma
         </Field>
         <div>
           <Button type="submit" variant="secondary" className={small} disabled={!picked || changes.saving}>
+            <ToolIcon name="plus" />
             Add the editor
           </Button>
         </div>
@@ -173,15 +176,18 @@ export function PointActions({
       undo: () => save(before),
     });
   };
+  const fewest = before.length <= FEWEST_POINTS;
   return (
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" className={small} disabled={changes.saving} onClick={add}>
+        <ToolIcon name="plus" />
         Add a point after it
       </Button>
-      <Button variant="secondary" className={small} disabled={before.length <= FEWEST_POINTS || changes.saving} onClick={drop}>
+      <Button variant="secondary" className={small} disabled={fewest || changes.saving} title={fewest ? `An area keeps at least ${FEWEST_POINTS} points.` : undefined} onClick={drop}>
+        <ToolIcon name="minus" />
         Take out this point
       </Button>
-      {before.length <= FEWEST_POINTS && <span className="self-center text-xs text-mist">An area keeps at least {FEWEST_POINTS} points.</span>}
+      {fewest && <span className="self-center text-xs text-mist">An area keeps at least {FEWEST_POINTS} points.</span>}
     </div>
   );
 }
@@ -220,7 +226,7 @@ export function DomainAreaPanel({
           <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
           <p className="text-mist">{placeWhat({ what: "area", area })}</p>
         </div>
-        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </Button>
       </header>
@@ -316,9 +322,11 @@ export function NewDomainTerritory({
       <p className="text-xs text-mist">Staff set its size on the list of feeding territories.</p>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className={small} disabled={changes.saving || !name.trim() || !domainId || !holderReady(holder)}>
+          <ToolIcon name="save" />
           Save the territory
         </Button>
         <Button type="button" variant="ghost" className={small} onClick={onCancel}>
+          <ToolIcon name="close" />
           Cancel
         </Button>
       </div>
@@ -376,7 +384,7 @@ function DomainTerritoryPanel({
           <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
           <p className="text-mist">{placeWhat({ what: "area", area })}</p>
         </div>
-        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" title="Close" onClick={onClose}>
           ×
         </Button>
       </header>
@@ -390,6 +398,7 @@ function DomainTerritoryPanel({
         <HolderFields troupeId={troupeId} mapId={map.id} value={holder} onChange={setEdited} named={false} />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" variant="secondary" className={small} disabled={!unsaved || !holderReady(holder) || changes.saving}>
+            <ToolIcon name="save" />
             Save
           </Button>
           {unsaved && <span className="text-xs text-mist">Not saved yet</span>}
@@ -397,6 +406,7 @@ function DomainTerritoryPanel({
       </form>
       <div className="border-t border-ash pt-3">
         <Button variant="danger" className={small} disabled={changes.saving} onClick={revoke}>
+          <ToolIcon name="ban" />
           Revoke the territory
         </Button>
         <p className="mt-1 text-xs text-mist">It leaves the list of feeding territories. Staff still see its shape.</p>

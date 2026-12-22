@@ -17,7 +17,7 @@ import { ImageMapTools } from "./ImageMapTools";
 import { today, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, opening, shown, switched, type Chosen, type LayerKey } from "./mapLayers";
-import { PlaceCard } from "./mapParts";
+import { PlaceCard, ToolIcon } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
 
@@ -239,12 +239,14 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           className="[&>button]:min-h-11 [&>button]:px-4"
         />
         {map.can_edit && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} onClick={tools.start}>
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={tools.start}>
+            <ToolIcon name="pencil" />
             Edit the map
           </Button>
         )}
         {editsDomain(map) && view === "map" && canvas === "ready" && !tools.on && (
-          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} onClick={tools.start}>
+          <Button variant="secondary" className="min-h-11" disabled={map.kind === "world" && !worldReady} title={map.kind === "world" && !worldReady ? "The map is still loading." : undefined} onClick={tools.start}>
+            <ToolIcon name="pencil" />
             Edit my domain
           </Button>
         )}

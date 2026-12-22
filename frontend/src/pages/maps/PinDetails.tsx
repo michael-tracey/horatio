@@ -7,6 +7,7 @@ import { Button, ErrorText, Field, Textarea } from "../../components/ui";
 import { ACCEPT, MAX_BYTES } from "../news/PostForm";
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, type MapPinIn } from "./mapEdit";
+import { ToolIcon } from "./mapParts";
 
 /*
  * A labelled pin's description and picture (#1549): staff's form on the pin's panel,
@@ -84,6 +85,7 @@ function Description({ map, pin, name, changes }: { map: MapOut; pin: MapPinOut;
         <Textarea rows={4} maxLength={5000} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <Button type="submit" variant="secondary" className={`${small} self-start`} disabled={changes.saving || text.trim() === pin.description}>
+        <ToolIcon name="save" />
         Save the description
       </Button>
     </form>
@@ -140,10 +142,12 @@ function Picture({ map, pin, name, changes }: { map: MapOut; pin: MapPinOut; nam
       />
       <span className="flex flex-wrap gap-2">
         <Button type="button" variant="secondary" className={small} disabled={changes.saving || busy} onClick={() => input.current?.click()}>
+          <ToolIcon name={pin.picture ? "swap" : "plus"} />
           {pin.picture ? "Choose another picture" : "Add a picture"}
         </Button>
         {pin.picture && (
           <Button type="button" variant="ghost" className={small} disabled={changes.saving || busy} onClick={() => void remove()}>
+            <ToolIcon name="trash" />
             Remove the picture
           </Button>
         )}
