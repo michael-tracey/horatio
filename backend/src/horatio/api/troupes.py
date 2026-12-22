@@ -628,19 +628,26 @@ def create_troupe(body: NewTroupe, db: DbSession, user: CurrentUser) -> TroupeOu
     return troupe_out(db, user, troupe)
 
 
-@router.get("/{troupe_id}")
-def read_troupe(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TroupeOut:
+def open_troupe(db: DbSession, user: CurrentUser, troupe_id: uuid.UUID) -> Troupe:
+    """The troupe, or a 404 as if there were none: an archived one is the custodian's alone."""
     troupe = get_troupe(db, troupe_id)
     if not open_to(user, troupe):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
-    return troupe_out(db, user, troupe)
+    return troupe
+
+
+@router.get("/{troupe_id}")
+def read_troupe(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> TroupeOut:
+    return troupe_out(db, user, open_troupe(db, user, troupe_id))
 
 
 @router.patch("/{troupe_id}")
 def change_troupe(
     troupe_id: uuid.UUID, body: TroupeChanges, db: DbSession, user: CurrentUser
 ) -> TroupeOut:
-    troupe = get_troupe(db, troupe_id)
+    # Each change asks its own permission below; one that changes nothing asks none, and
+    # is still answered with the troupe.
+    troupe = open_troupe(db, user, troupe_id)
     if body.name is not None:
         require_troupe_action(db, user, troupe, TroupeAction.RENAME)
         troupe_renames.rename(db, user, troupe, body.name)
