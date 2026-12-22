@@ -5,7 +5,9 @@ one; and each is counted the second time it is asked, once the process keeps the
 rules (horatio.rules.store.kept_rules). The limits leave a little room above what
 each sends now."""
 
+import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -100,6 +102,24 @@ def test_the_roster_and_play_tab_send_as_many_for_four_characters_as_for_one(
     for name in ("Bea", "Cora", "Dot"):
         accepted(troupe, name)
     assert [counted(statements, troupe.lead, url) for url in pages] == one
+
+
+def test_the_characters_list_sends_as_many_for_four_just_renamed_as_for_one(
+    troupe: Troupe, session: Session, statements: list[str]
+) -> None:
+    def just_renamed(name: str) -> None:
+        character = session.get_one(Character, uuid.UUID(accepted(troupe, name)))
+        character.renamed_at = datetime.now(UTC)
+        session.flush()
+
+    just_renamed("Agnes")
+    one = counted(statements, troupe.player, "/characters")
+    for name in ("Bea", "Cora", "Dot"):
+        just_renamed(name)
+    assert counted(statements, troupe.player, "/characters") == one
+    listed = troupe.player.client.get("/characters").json()
+    assert [c["name"] for c in listed] == ["Agnes", "Bea", "Cora", "Dot"]
+    assert all(c["next_rename_on"] for c in listed)
 
 
 def test_a_kept_read_is_read_again_after_the_session_writes(

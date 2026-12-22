@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from horatio.models import Character
+from horatio.models import Troupe as TroupeRow
 from horatio.renames import add_months
 from tests.api_helpers import Person, Troupe, new_character
 
@@ -131,6 +132,33 @@ def test_the_three_months_end_on_the_same_day_three_months_on(troupe: Troupe) ->
     renamed_on(troupe, character_id, three_months_ago)
     assert troupe.player.client.get(f"/characters/{character_id}").json()["next_rename_on"] is None
     assert renamed(troupe.player, character_id, "Agnes Duval")["name"] == "Agnes Duval"
+
+
+def test_the_characters_list_says_when_each_can_be_renamed_again(troupe: Troupe) -> None:
+    assert troupe.player.client.get("/characters").json() == []
+    today = datetime.now(UTC).date()
+    archived = other_troupe(troupe)
+    renamed_on(troupe, at_home(troupe, "Agnes"), today)
+    renamed_on(troupe, at_home(troupe, "Bea"), today - timedelta(days=1))
+    renamed_on(troupe, at_home(troupe, "Cora"), add_months(today, -3))
+    at_home(troupe, "Dot")
+    renamed_on(troupe, new_character(troupe, troupe.player, "Edith"), today)
+    visiting = new_character(troupe, troupe.player, "Flora")
+    visit(troupe.player, visiting, archived)
+    renamed_on(troupe, visiting, today)
+    troupe.session.get_one(TroupeRow, uuid.UUID(archived)).archived_at = datetime.now(UTC)
+    troupe.session.flush()
+
+    listed = troupe.player.client.get("/characters").json()
+
+    assert [(c["name"], c["next_rename_on"]) for c in listed] == [
+        ("Agnes", add_months(today, 3).isoformat()),
+        ("Bea", add_months(today - timedelta(days=1), 3).isoformat()),
+        ("Cora", None),  # its three months are over
+        ("Dot", None),  # never renamed
+        ("Edith", None),  # in no troupe
+        ("Flora", None),  # in an archived troupe only
+    ]
 
 
 def test_renames_before_joining_a_troupe_do_not_count(troupe: Troupe) -> None:

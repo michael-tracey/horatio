@@ -20,6 +20,8 @@ Past entries, XP and downtime results keep the name they were written with.
 """
 
 import calendar
+import uuid
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 
 from sqlalchemy import select
@@ -60,12 +62,35 @@ def troupes_of(db: Session, character: Character) -> list[Troupe]:
 
 def next_rename_on(db: Session, character: Character, today: date | None = None) -> date | None:
     """The first day its player can rename the character again; None if they can now."""
-    if character.renamed_at is None:
-        return None
-    allowed = add_months(character.renamed_at.astimezone(UTC).date(), MONTHS_BETWEEN_RENAMES)
-    if allowed <= (today or datetime.now(UTC).date()) or not troupes_of(db, character):
-        return None
-    return allowed
+    return next_renames(db, [character], today).get(character.id)
+
+
+def next_renames(
+    db: Session, characters: Iterable[Character], today: date | None = None
+) -> dict[uuid.UUID, date]:
+    """`next_rename_on` for each of `characters` at once; those not there can be renamed now."""
+    today = today or datetime.now(UTC).date()
+    allowed = {
+        c.id: add_months(c.renamed_at.astimezone(UTC).date(), MONTHS_BETWEEN_RENAMES)
+        for c in characters
+        if c.renamed_at is not None
+    }
+    waiting = {who: day for who, day in allowed.items() if day > today}
+    if not waiting:
+        return {}
+    # Only a character in a running troupe waits.
+    in_troupes = set(
+        db.scalars(
+            select(TroupeMembership.character_id)
+            .join(Troupe, TroupeMembership.troupe_id == Troupe.id)
+            .where(
+                TroupeMembership.character_id.in_(waiting),
+                TroupeMembership.left_at.is_(None),
+                Troupe.archived_at.is_(None),
+            )
+        )
+    )
+    return {who: day for who, day in waiting.items() if who in in_troupes}
 
 
 def running_staff(db: Session, troupes: list[Troupe]) -> dict[Troupe, list[User]]:
