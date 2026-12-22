@@ -185,7 +185,7 @@ HORATIO_COOKIE_SECURE=false HORATIO_FRONTEND_DIST="$ROOT/frontend/dist" HORATIO_
   HORATIO_WORLD_MAPS=true HORATIO_MAP_FILES_DIR="$MAP_FILES" HORATIO_MAP_TILES_DIR="$TILES" \
   HORATIO_MAP_TILES_SOURCE="$ROOT/frontend/e2e/world/toronto.pmtiles" HORATIO_FAKE_ADDRESSES=true \
   setsid uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$NOWHERE HTTPS_PROXY=$NOWHERE http_proxy=$NOWHERE https_proxy=$NOWHERE \
-  uvicorn horatio.app:app --port "$PORT" --timeout-keep-alive 300 >"$LOG" 2>&1 < /dev/null 9>&- &
+  "$ROOT/tools/watch-server.sh" uvicorn horatio.app:app --port "$PORT" --timeout-keep-alive 300 >"$LOG" 2>&1 < /dev/null 9>&- &
 api=$!
 stop_api() {
   kill -TERM -- "-$api" 2>/dev/null || kill -TERM "$api" 2>/dev/null || true

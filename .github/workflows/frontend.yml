@@ -40,7 +40,10 @@ jobs:
   e2e-shard:
     name: e2e-shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      # To read the kernel's messages (dmesg) if the API server dies (#1586).
+      options: --cap-add SYSLOG
     strategy:
       fail-fast: false
       matrix:
@@ -99,6 +102,7 @@ jobs:
       # as e2e-local.sh has them (#1534): tiles from the repository's file of central
       # Toronto, addresses from a made-up gazetteer in the API (#1523), and every request
       # the API makes over HTTP sent to a proxy that isn't there, so it fails at once.
+      # tools/watch-server.sh logs the server's memory, and how it ends if it does (#1586).
       - name: Start Horatio
         working-directory: backend
         run: |
@@ -111,7 +115,7 @@ jobs:
             HORATIO_WORLD_MAPS=true HORATIO_MAP_FILES_DIR=$HOME/.cache/horatio/map-files HORATIO_MAP_TILES_DIR=$RUNNER_TEMP/map-tiles \
             HORATIO_MAP_TILES_SOURCE=$GITHUB_WORKSPACE/frontend/e2e/world/toronto.pmtiles \
             uv run env -u NO_PROXY -u no_proxy HTTP_PROXY=$nowhere HTTPS_PROXY=$nowhere http_proxy=$nowhere https_proxy=$nowhere \
-            uvicorn horatio.app:app --port 8766 --timeout-keep-alive 300 > "$RUNNER_TEMP/horatio.log" 2>&1 &
+            "$GITHUB_WORKSPACE/tools/watch-server.sh" uvicorn horatio.app:app --port 8766 --timeout-keep-alive 300 > "$RUNNER_TEMP/horatio.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/horatio.pid"
           for i in $(seq 1 30); do curl -sf localhost:8766/api/health && break; sleep 1; done
       # The list reporter puts each test's time in the log, to weigh the shards by;
@@ -121,6 +125,25 @@ jobs:
         working-directory: frontend
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/e2e-report.json
+      # The server has stopped partway through a shard with nothing in its log (#1586).
+      # If it no longer answers, say how it ended: its exit status or signal, its
+      # threads' stacks if it crashed, its memory, and what the kernel says of a crash
+      # or of running out of memory. All of it goes in the server's log, kept below.
+      - name: Check Horatio is still running
+        if: always()
+        run: |
+          log=$RUNNER_TEMP/horatio.log
+          test -f "$log" || exit 0
+          curl -sf --max-time 30 localhost:8766/api/health && exit 0
+          {
+            echo "== The kernel's messages about crashes and memory:"
+            if dmesg -T > "$RUNNER_TEMP/dmesg.txt"; then
+              grep -iE 'segfault|general protection|traps:|out of memory|oom|killed process' "$RUNNER_TEMP/dmesg.txt" || echo "none"
+            fi
+          } >> "$log" 2>&1
+          grep -v '^INFO: ' "$log" | tail -n 500
+          echo "::error::The API server stopped answering during the tests (#1586); how it ended is above and in the e2e-api-log-${{ matrix.shard }} artifact."
+          exit 1
       # Tests that failed, then passed on the retry, go in the job summary with a
       # warning each, and in an artifact that flaky-tests.yml gathers every week.
       # Only a report: it never fails the job.
