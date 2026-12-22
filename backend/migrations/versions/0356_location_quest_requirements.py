@@ -3,7 +3,7 @@ a troupe's spreadsheet of locations keeps it ("Streetwise 3, Fame 1"). A locatio
 quest offers it beside what its qualities suggest.
 
 Revision ID: 0356
-Revises: 0354
+Revises: 0355
 Create Date: 2026-12-21 22:00:00.000000
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0356"
-down_revision: str | None = "0354"
+down_revision: str | None = "0355"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
