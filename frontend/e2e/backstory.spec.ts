@@ -52,6 +52,9 @@ test("a troupe asks its questions only: the lead loads the template and rewords 
   await l.getByRole("radio", { name: /The questions only/ }).click();
   await expect(l.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(l.getByRole("radio", { name: /The questions only/ })).toBeChecked();
+  // The questions have a page of their own, opened from their card (#1551).
+  await l.locator("main").getByRole("link", { name: "Open Backstory questions" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupe.id}/setup/joining/questions$`));
   await l.getByRole("button", { name: "Load the template" }).click();
   const shortForm = l.getByRole("list", { name: "Short Form questions" });
   await expect(shortForm.getByRole("listitem")).toHaveCount(24);

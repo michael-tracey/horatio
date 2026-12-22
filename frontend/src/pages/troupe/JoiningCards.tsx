@@ -56,15 +56,18 @@ export function SectsCard({ troupe, canEdit }: { troupe: TroupeOut; canEdit: boo
       ) : (
         <fieldset className="flex flex-col gap-2">
           <legend className="sr-only">Which sects may player characters join from?</legend>
-          {sects.map((sect) => (
-            <Checkbox
-              key={sect}
-              label={sect}
-              checked={allowed.includes(sect)}
-              disabled={save.isPending}
-              onChange={(on) => save.mutate(on ? [...allowed, sect] : allowed.filter((s) => s !== sect))}
-            />
-          ))}
+          {/* Two a row where the card has room, beside Splats on a wider screen (#1551). */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-6 gap-y-2">
+            {sects.map((sect) => (
+              <Checkbox
+                key={sect}
+                label={sect}
+                checked={allowed.includes(sect)}
+                disabled={save.isPending}
+                onChange={(on) => save.mutate(on ? [...allowed, sect] : allowed.filter((s) => s !== sect))}
+              />
+            ))}
+          </div>
           <ErrorText error={save.error ?? catalogue.error} />
         </fieldset>
       )}

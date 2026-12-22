@@ -104,6 +104,42 @@ describe("Setup's list of settings (#1515)", () => {
   });
 });
 
+describe("cards' sizes on a wider screen (#1551)", () => {
+  it("makes the per-clan tables and long lists wide, and leaves the rest small", () => {
+    for (const k of SETTING_KEYS) expect([undefined, "wide"], k).toContain(SETTINGS[k].size);
+    expect(SETTING_KEYS.filter((k) => SETTINGS[k].size === "wide")).toEqual([
+      "clanColours",
+      "startingPoints",
+      "clanRarity",
+      "defaultBloodlines",
+      "backstoryQuestions",
+      "gameXp",
+      "locationOptions",
+    ]);
+  });
+
+  it("pairs the small cards before each wide one, so only a section's last card can sit beside an empty cell", () => {
+    for (const lead of [abilities("lead_storyteller", false), storyteller]) {
+      for (const s of SETUP_SECTIONS) {
+        let small = 0;
+        for (const k of sectionSettings(s.key, TROUPE, lead)) {
+          if (SETTINGS[k].size !== "wide") small++;
+          else {
+            expect(small % 2, `${s.key}: the small cards before ${k}`).toBe(0);
+            small = 0;
+          }
+        }
+      }
+    }
+  });
+
+  it("gives the backstory questions a page of their own, opened from their card in Joining & creation", () => {
+    expect(SETTINGS.backstoryQuestions.page).toBe("questions");
+    expect(settingLink("t1", "backstoryQuestions")).toBe("/troupes/t1/setup/joining/questions");
+    expect(sectionSettings("joining", TROUPE, storyteller).slice(-2)).toEqual(["backstoryRules", "backstoryQuestions"]);
+  });
+});
+
 describe("what differs from a new troupe or the book", () => {
   const data = { troupe: TROUPE, setup: { ...SETUP, changed: ["session_xp", "boons"], rows: { cost: 2, check: 0 } } };
 

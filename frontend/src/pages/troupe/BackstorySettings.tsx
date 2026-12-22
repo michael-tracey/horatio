@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { BackstoryQuestionIn, BackstoryQuestionOut, BackstoryQuestionSetOut, BackstorySettingsOut } from "../../api/types";
 import { RadioList } from "../../components/RadioList";
-import { SettingCard, useSaveOnChange } from "../../components/SettingCard";
+import { SettingCard, STORYTELLERS_CHANGE, useSaveOnChange } from "../../components/SettingCard";
 import { Toggle } from "../../components/Toggle";
 import { Checkbox } from "../../components/Checkbox";
 import { Badge, Button, ErrorText, Field, Input, Loading, Notice, Select, Textarea } from "../../components/ui";
 import { useAction } from "../../hooks";
-import { SETTINGS } from "./setupRegistry";
+import { SETTINGS, settingLink } from "./setupRegistry";
 
 type Mode = BackstorySettingsOut["mode"];
 type Kind = BackstoryQuestionIn["kind"];
@@ -16,8 +17,8 @@ type Condition = NonNullable<BackstoryQuestionIn["condition"]>;
 
 const MODES: { value: Mode; label: string; meaning: string }[] = [
   { value: "free", label: "Free text only", meaning: "Players write their backstories freely. The questions aren't offered." },
-  { value: "either", label: "Free text or the questions", meaning: "Each player chooses to write freely or to answer the questions below." },
-  { value: "wizard", label: "The questions only", meaning: "Players answer the questions below, then can edit the backstory they build." },
+  { value: "either", label: "Free text or the questions", meaning: "Each player chooses to write freely or to answer the troupe's questions." },
+  { value: "wizard", label: "The questions only", meaning: "Players answer the troupe's questions, then can edit the backstory they build." },
 ];
 
 export const KINDS: Record<Kind, string> = {
@@ -40,17 +41,81 @@ export function conditionText(condition: BackstoryQuestionOut["condition"]): str
   return `With ${condition.name} (${TRAIT_CATEGORIES[condition.category]})`;
 }
 
+/** The troupe's backstory settings and its question sets, for its running staff. */
+function useBackstorySettings(troupeId: string) {
+  return useQuery({
+    queryKey: ["backstory-settings", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/backstory-settings", { params: { path: { troupe_id: troupeId } } })),
+  });
+}
+
+/** "Short Form · 24 questions": a set, and how many questions it asks. */
+const setText = (set: BackstoryQuestionSetOut) => {
+  const n = set.questions.filter((q) => !q.archived).length;
+  return `${set.name} · ${n} question${n === 1 ? "" : "s"}`;
+};
+
 /**
- * House rule: how the troupe's backstories are written, whether one must be approved
- * before a character is accepted, and the troupe's own backstory questions.
+ * House rule: how the troupe's backstories are written, and whether one must be approved
+ * before a character is accepted. Its questions have a page of their own (#1551).
  */
 export function BackstorySettings({ troupeId }: { troupeId: string }) {
+  const settings = useBackstorySettings(troupeId);
+  const save = useSaveOnChange((value: { mode: Mode; required: boolean }) =>
+    unwrap(api.PUT("/api/troupes/{troupe_id}/backstory-settings", { params: { path: { troupe_id: troupeId } }, body: value })),
+  );
+  if (settings.isPending) return <Loading />;
+  if (settings.error) return <ErrorText error={settings.error} />;
+  const s = settings.data;
+  const now = { mode: s.mode, required: s.required };
+  const mode = MODES.find((m) => m.value === now.mode)!;
+
+  return (
+    <SettingCard setting={SETTINGS.backstoryRules} readOnly={!s.can_edit}>
+      {!s.can_edit ? (
+        <div className="flex flex-col gap-1 text-sm">
+          <p>
+            {mode.label}: <span className="text-mist">{mode.meaning}</span>
+          </p>
+          <p>{now.required ? "An approved backstory is needed before a character is accepted here." : "Accepting a character doesn't need its backstory approved."}</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <RadioList
+            label="How backstories are written"
+            value={now.mode}
+            options={MODES.map((m) => ({ value: m.value, label: m.label, hint: m.meaning }))}
+            disabled={save.isPending}
+            onChange={(mode) => save.mutate({ ...now, mode })}
+          />
+          <Toggle
+            label="Need an approved backstory before accepting a character"
+            checked={now.required}
+            disabled={save.isPending}
+            onChange={(required) => save.mutate({ ...now, required })}
+          />
+          <ErrorText error={save.error} />
+        </div>
+      )}
+    </SettingCard>
+  );
+}
+
+/** On the questions' card in Joining & creation: each set, and how many questions it asks. */
+export function BackstoryQuestionsSummary({ troupeId }: { troupeId: string }) {
+  const settings = useBackstorySettings(troupeId);
+  if (!settings.data) return null;
+  const sets = settings.data.sets.filter((set) => !set.archived);
+  return <p className="text-sm text-gold">{sets.length ? sets.map(setText).join(", ") : "None yet"}</p>;
+}
+
+/**
+ * The troupe's own backstory questions, in sets, on a page of their own under Joining &
+ * creation (#1551), where each question has the width to run on a line or two.
+ */
+export function BackstoryQuestions({ troupeId }: { troupeId: string }) {
   const path = { params: { path: { troupe_id: troupeId } } };
-  const settings = useQuery({
-    queryKey: ["backstory-settings", troupeId],
-    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/backstory-settings", path)),
-  });
-  const save = useSaveOnChange((value: { mode: Mode; required: boolean }) => unwrap(api.PUT("/api/troupes/{troupe_id}/backstory-settings", { ...path, body: value })));
+  const settings = useBackstorySettings(troupeId);
   const template = useAction(() => unwrap(api.POST("/api/troupes/{troupe_id}/backstory-template", path)));
   const [newSet, setNewSet] = useState("");
   const addSet = useAction(async () => {
@@ -60,85 +125,52 @@ export function BackstorySettings({ troupeId }: { troupeId: string }) {
   if (settings.isPending) return <Loading />;
   if (settings.error) return <ErrorText error={settings.error} />;
   const s = settings.data;
-  const now = { mode: s.mode, required: s.required };
-  const mode = MODES.find((m) => m.value === now.mode)!;
 
   return (
-    <div className="flex flex-col gap-6">
-      <SettingCard
-        setting={SETTINGS.backstoryRules}
-        readOnly={!s.can_edit}
-      >
-        {!s.can_edit ? (
-          <div className="flex flex-col gap-1 text-sm">
-            <p>
-              {mode.label}: <span className="text-mist">{mode.meaning}</span>
-            </p>
-            <p>{now.required ? "An approved backstory is needed before a character is accepted here." : "Accepting a character doesn't need its backstory approved."}</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <RadioList
-              label="How backstories are written"
-              value={now.mode}
-              options={MODES.map((m) => ({ value: m.value, label: m.label, hint: m.meaning }))}
-              disabled={save.isPending}
-              onChange={(mode) => save.mutate({ ...now, mode })}
-            />
-            <Toggle
-              label="Need an approved backstory before accepting a character"
-              checked={now.required}
-              disabled={save.isPending}
-              onChange={(required) => save.mutate({ ...now, required })}
-            />
-            <ErrorText error={save.error} />
-          </div>
-        )}
-      </SettingCard>
-
-      {(now.mode !== "free" || s.sets.length > 0) && (
-        <SettingCard
-          setting={SETTINGS.backstoryQuestions}
-          readOnly={!s.can_edit}
-        >
-          {s.sets.length === 0 && (
-            <div className="mb-4 flex flex-col gap-2">
-              <Notice>
-                Start from the template: a Short Form of 24 questions and a Long Form of 112, which you can then reword, reorder, make optional or archive.
-              </Notice>
-              {s.can_edit && (
-                <div>
-                  <Button onClick={() => template.mutate(undefined)} disabled={template.isPending}>
-                    Load the template
-                  </Button>
-                </div>
-              )}
-              <ErrorText error={template.error} />
+    <div className="flex flex-col gap-4">
+      {s.mode === "free" && (
+        <Notice>
+          Players write their backstories freely here, so these questions aren't offered.{" "}
+          <Link to={settingLink(troupeId, "backstoryRules")} className="underline hover:text-parchment">
+            Backstories
+          </Link>{" "}
+          chooses how they're written.
+        </Notice>
+      )}
+      {s.sets.length === 0 && (
+        <div className="flex flex-col gap-2">
+          <Notice>Start from the template: a Short Form of 24 questions and a Long Form of 112, which you can then reword, reorder, make optional or archive.</Notice>
+          {s.can_edit && (
+            <div>
+              <Button onClick={() => template.mutate(undefined)} disabled={template.isPending}>
+                Load the template
+              </Button>
             </div>
           )}
-          <div className="flex flex-col gap-4">
-            {s.sets.map((set, i) => (
-              <QuestionSet key={set.id} set={set} canEdit={s.can_edit} sects={s.sects} first={i === 0} last={i === s.sets.length - 1} />
-            ))}
-          </div>
-          {s.can_edit && (
-            <form
-              className="mt-4 flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addSet.mutate(undefined);
-              }}
-            >
-              <Field label="New question set">
-                <Input value={newSet} maxLength={200} onChange={(e) => setNewSet(e.target.value)} placeholder="Such as Short Form" className="w-64" />
-              </Field>
-              <Button type="submit" variant="secondary" disabled={addSet.isPending || !newSet.trim()}>
-                Add the set
-              </Button>
-              <ErrorText error={addSet.error} />
-            </form>
-          )}
-        </SettingCard>
+          <ErrorText error={template.error} />
+        </div>
+      )}
+      {s.sets.map((set, i) => (
+        <QuestionSet key={set.id} set={set} canEdit={s.can_edit} sects={s.sects} first={i === 0} last={i === s.sets.length - 1} />
+      ))}
+      {s.can_edit ? (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            addSet.mutate(undefined);
+          }}
+        >
+          <Field label="New question set">
+            <Input value={newSet} maxLength={200} onChange={(e) => setNewSet(e.target.value)} placeholder="Such as Short Form" className="w-64" />
+          </Field>
+          <Button type="submit" variant="secondary" disabled={addSet.isPending || !newSet.trim()}>
+            Add the set
+          </Button>
+          <ErrorText error={addSet.error} />
+        </form>
+      ) : (
+        <p className="text-xs text-mist">{STORYTELLERS_CHANGE}</p>
       )}
     </div>
   );
