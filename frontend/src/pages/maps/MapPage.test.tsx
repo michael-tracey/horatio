@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
@@ -162,6 +162,76 @@ describe("the map screen (#1521)", () => {
     expect(screen.queryByRole("heading", { name: "Districts" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Elysiums and the venue" })).toBeTruthy();
     expect(screen.getByRole("listitem", { name: "Opera House" })).toBeTruthy();
+  });
+
+  it("opens a layer from its name to list its places, its switch apart (#1605)", async () => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, areas: [...picture.areas, { ...picture.areas[0]!, id: "d2", name: "" }] } });
+    show(false);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    const layers = screen.getByRole("group", { name: "Layers" });
+    const districts = within(layers).getByRole("button", { name: /^Districts/ });
+    expect(districts.getAttribute("aria-expanded")).toBe("false");
+    expect(within(layers).queryByRole("list")).toBeNull();
+    fireEvent.click(districts);
+    expect(districts.getAttribute("aria-expanded")).toBe("true");
+    const listed = within(layers).getByRole("list", { name: "Districts" });
+    expect(within(listed).getAllByRole("button").map((b) => b.textContent)).toEqual(["Unnamed", "Old Town"]);
+    // Opening it left it switched on; a second layer can be open with it.
+    expect(within(map).getByRole("button", { name: "Old Town, District" })).toBeTruthy();
+    fireEvent.click(within(layers).getByRole("button", { name: /^Elysiums and the venue/ }));
+    expect(within(layers).getAllByRole("list")).toHaveLength(2);
+    fireEvent.click(districts);
+    expect(within(layers).queryByRole("list", { name: "Districts" })).toBeNull();
+  });
+
+  it("goes to a place pressed in its layer, switching the layer on, and closes a phone's sheet (#1605)", async () => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": picture });
+    show(false);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    const zoomed = () => map.querySelector(":scope > g")!.getAttribute("transform")!;
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Elysiums and the venue" }));
+    expect(within(map).queryByRole("button", { name: "Opera House, Elysium" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Elysiums and the venue/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Opera House" }));
+    expect(screen.queryByRole("group", { name: "Layers" })).toBeNull();
+    expect(within(map).getByRole("button", { name: "Opera House, Elysium" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Opera House" })).toBeTruthy();
+    await waitFor(() => expect(zoomed()).toMatch(/scale\(4\)/), { timeout: 3000 });
+    // The sheet opens again with the layer still open.
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    expect(screen.getByRole("switch", { name: "Elysiums and the venue" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("list", { name: "Elysiums and the venue" })).toBeTruthy();
+  });
+
+  it("moves only the map to a place pressed while staff draw, keeping the drawing (#1605)", async () => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, can_edit: true } });
+    show(true);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit the map" }));
+    fireEvent.click(screen.getByRole("button", { name: "Draw an area" }));
+    fireEvent.click(screen.getByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Districts/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Old Town" }));
+    await waitFor(() => expect(map.querySelector(":scope > g")!.getAttribute("transform")).toMatch(/scale\(2\.[45]/), { timeout: 3000 });
+    expect(within(map).getByRole("button", { name: "Old Town, District" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(/^Tap the map at each corner of the area/)).toBeTruthy();
+  });
+
+  it("goes to a place from the List with Show on the map, and names places without buttons where no map can be drawn (#1605)", async () => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": picture });
+    show(false, "/troupes/t1/map?view=list");
+    fireEvent.click(await screen.findByRole("button", { name: "Show Opera House on the map" }));
+    const map = screen.getByRole("group", { name: "Map: The city" });
+    await waitFor(() => expect(map.querySelector(":scope > g")!.getAttribute("transform")).toMatch(/scale\(4\)/), { timeout: 3000 });
+    cleanup();
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({})], "/api/maps/m1": { ...picture, image: null } });
+    show(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Layers" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Districts/ }));
+    expect(within(screen.getByRole("list", { name: "Districts" })).getByText("Old Town")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Old Town" })).toBeNull();
   });
 
   it("opens on the map asked for, with a choice of the troupe's maps", async () => {

@@ -91,7 +91,11 @@ class FakeMap {
   }
   zoomOut() {}
   jumpTo() {}
-  fitBounds() {}
+  fitBounds = vi.fn();
+  flyTo = vi.fn();
+  getZoom() {
+    return 13;
+  }
   remove() {
     this.removed = true;
     this.sources = {};
@@ -203,6 +207,24 @@ describe("a real-world map (#1521)", () => {
     const jumped = vi.spyOn(map, "jumpTo");
     fireEvent.click(screen.getByRole("button", { name: "Show the whole map" }));
     expect(jumped).toHaveBeenCalledWith({ center: [-79.38, 43.65], zoom: 13 });
+  });
+
+  it("goes to a place asked for once it has loaded: a pin with its streets, an area whole, each once (#1605)", () => {
+    const at = (going: { points: [number, number][] } | null) => (
+      <WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[district]} pins={[haven]} chosen={null} going={going} onChoose={vi.fn()} />
+    );
+    const pin = { points: [[haven.x, haven.y]] as [number, number][] };
+    const { rerender } = render(at(pin));
+    const map = made[made.length - 1]!;
+    expect(map.flyTo).not.toHaveBeenCalled();
+    act(() => map.fire("load"));
+    expect(map.flyTo).toHaveBeenCalledWith(expect.objectContaining({ center: [-79.38, 43.65], zoom: 16 }));
+    rerender(at(pin));
+    expect(map.flyTo).toHaveBeenCalledTimes(1);
+    rerender(at({ ...pin }));
+    expect(map.flyTo).toHaveBeenCalledTimes(2);
+    rerender(at({ points: district.points as [number, number][] }));
+    expect(map.fitBounds).toHaveBeenLastCalledWith([-79.4, 43.6, -79.3, 43.7], expect.objectContaining({ maxZoom: 17 }));
   });
 
   it("always shows its credits in full", () => {

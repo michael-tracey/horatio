@@ -157,6 +157,97 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await expect(l.getByRole("listitem", { name: "Harbourfront" })).toBeVisible();
 });
 
+/** The layers' panel: beside the map on a wide screen, or its sheet, opened, on a phone. */
+async function openLayers(p: Page): Promise<Locator> {
+  if (!isNarrow(p)) return p.getByRole("group", { name: "Layers" });
+  await p.getByRole("button", { name: "Layers" }).click();
+  return p.getByRole("dialog", { name: "Layers" }).getByRole("group", { name: "Layers" });
+}
+
+test("maps: a layer opens to list its places by name, and pressing one zooms a picture map to it, switched off or while drawing (#1605)", async ({ browser }) => {
+  const custodian = await person(browser, "layeritem-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "layeritem-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Layered Court ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: { "X-Horatio": "1" },
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  // A district in one corner, a location at the far edge, and a long layer of points.
+  await send(l, "POST", `/api/maps/${id}/areas`, { kind: "district", name: "Harbour", points: [[0.02, 0.02], [0.17, 0.02], [0.17, 0.12], [0.02, 0.12]] });
+  const mill = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Old Mill" });
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.98, y: 0.95, location_id: mill.id });
+  for (let i = 1; i <= 24; i++) await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.3 + (i % 6) * 0.08, y: 0.3 + Math.floor(i / 6) * 0.08, label: `Lamp ${String(i).padStart(2, "0")}`, public: true });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The city" });
+  await expect(drawn).toBeVisible();
+  // How far a place's middle is from the map's, in screen pixels.
+  const offMiddle = async (place: Locator) => {
+    const [a, b] = [(await place.boundingBox())!, (await drawn.boundingBox())!];
+    return Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
+  };
+
+  // By keyboard: the layer opens and closes from its name, and stays switched on.
+  let layers = await openLayers(l);
+  const districts = layers.getByRole("button", { name: /^Districts/ });
+  await expect(districts).toHaveAttribute("aria-expanded", "false");
+  await districts.focus();
+  await l.keyboard.press("Enter");
+  await expect(districts).toHaveAttribute("aria-expanded", "true");
+  await expect(layers.getByRole("switch", { name: "Districts" })).toHaveAttribute("aria-checked", "true");
+  await l.keyboard.press("Tab");
+  await l.keyboard.press("Tab");
+  await expect(layers.getByRole("button", { name: "Harbour" })).toBeFocused();
+  await l.screenshot(shots("map-layer-open"));
+
+  // An area is fitted to the map, and its card opens; a phone's sheet closes.
+  await l.keyboard.press("Enter");
+  if (isNarrow(l)) await expect(l.getByRole("dialog", { name: "Layers" })).toBeHidden();
+  await expect(l.getByRole("region", { name: "Harbour" })).toBeVisible();
+  const harbour = drawn.getByRole("button", { name: "Harbour, District" });
+  await expect.poll(() => offMiddle(harbour)).toBeLessThan(3);
+  await l.screenshot(shots("map-layer-area"));
+
+  // A pin whose layer is switched off is switched on, and put in the middle.
+  layers = await openLayers(l);
+  await layers.getByRole("switch", { name: "Locations" }).click();
+  await layers.getByRole("button", { name: /^Locations/ }).click();
+  const pin = drawn.getByRole("button", { name: "Old Mill, Location" });
+  await expect(pin).toHaveCount(0);
+  await layers.getByRole("button", { name: "Old Mill" }).click();
+  await expect(l.getByRole("region", { name: "Old Mill" })).toBeVisible();
+  await expect.poll(() => offMiddle(pin.locator("circle").first())).toBeLessThan(3);
+  await l.screenshot(shots("map-layer-pin"));
+
+  // While staff draw, only the map moves: what is drawn so far stays, and nothing is chosen.
+  await l.getByRole("button", { name: "Edit the map" }).click();
+  await l.getByRole("button", { name: "Draw an area" }).click();
+  await toMiddle(drawn);
+  const box = (await drawn.boundingBox())!;
+  if (isPhone(l)) await l.touchscreen.tap(box.x + box.width / 2 - 60, box.y + box.height / 2);
+  else await l.mouse.click(box.x + box.width / 2 - 60, box.y + box.height / 2);
+  const corner = l.getByText(/^Tap the map at each corner of the area: 1 of /);
+  await expect(corner).toBeVisible();
+  // Down a long layer, to its last place, with the map still in sight beside it.
+  layers = await openLayers(l);
+  await layers.getByRole("button", { name: /^Labelled points/ }).click();
+  const last = layers.getByRole("button", { name: "Lamp 24" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(layers.getByRole("button", { name: /^Labelled points/ })).toBeInViewport();
+  if (!isNarrow(l)) await expect(drawn).toBeInViewport({ ratio: 0.5 });
+  await l.screenshot({ ...shots("map-layer-long"), fullPage: false });
+  await last.click();
+  const lamp = drawn.getByRole("button", { name: "Lamp 24, Labelled point" });
+  await expect.poll(() => offMiddle(lamp.locator("circle").first())).toBeLessThan(3);
+  await expect(lamp).toHaveAttribute("aria-pressed", "false");
+  await expect(corner).toBeVisible();
+});
+
 test("maps: a storyteller builds a map from nothing, drawing a claim, ending it and pinning a location, and a player gets none of the tools (#1522)", async ({ browser }) => {
   const custodian = await person(browser, "mapbuild-cust");
   makeCustodian(custodian.email);
@@ -797,6 +888,55 @@ test.describe("maps: real-world maps in Setup", () => {
     expect(moved.y).toBeLessThan(pinned.y);
     await tap(tools.getByRole("button", { name: "Done" }));
     await expect(tools).toBeHidden();
+  });
+
+  test("maps: a place pressed in the layers brings a real-world map to it, an area whole and a pin by the edge of its tiles (#1605)", async ({ browser }) => {
+    const custodian = await person(browser, "layerworld-cust");
+    const lead = await person(browser, "layerworld-lead");
+    // A district out of sight of where the map opens.
+    const beaches = { kind: "district", name: "The Beaches", points: [[-79.31, 43.665], [-79.29, 43.665], [-79.29, 43.675], [-79.31, 43.675]] };
+    const { l, drawn, tapAt, saved } = await atWorldMap(custodian, lead, `Zoomed Court ${run}`, { areas: [beaches] });
+    const { id, tile_area } = await saved();
+    const edge = 0.0006;
+    await send(l, "POST", `/api/maps/${id}/pins`, { x: tile_area.east - edge, y: 43.66, label: "Last Light", public: true });
+    await l.reload();
+    await expect(drawn.locator("canvas")).toBeVisible();
+    // The map at rest: drawn the same twice, some way apart.
+    const settled = async () => {
+      let was = "";
+      await expect
+        .poll(async () => {
+          const before = was;
+          was = (await drawn.locator("canvas").screenshot()).toString("base64");
+          return was === before;
+        }, { timeout: 20_000, intervals: [400] })
+        .toBe(true);
+    };
+    const goTo = async (layer: RegExp, name: string) => {
+      const layers = await openLayers(l);
+      await layers.getByRole("button", { name: layer }).click();
+      await layers.getByRole("button", { name }).click();
+      const card = l.getByRole("region", { name, exact: true });
+      await expect(card).toBeVisible();
+      await settled();
+      return card;
+    };
+
+    let card = await goTo(/^Districts/, "The Beaches");
+    await l.screenshot({ ...shots("world-layer-area"), fullPage: false });
+    await card.getByRole("button", { name: "Close" }).click();
+    // It is in the middle, and wide on the screen: a tap well to the side is still on it.
+    await tapAt(isPhone(l) ? -90 : -200, 0);
+    await expect(card).toBeVisible();
+
+    card = await goTo(/^Labelled points/, "Last Light");
+    await l.screenshot({ ...shots("world-layer-pin"), fullPage: false });
+    await card.getByRole("button", { name: "Close" }).click();
+    // The map stops at the edge of its tiles, so the pin is as near the middle as that allows:
+    // by the right-hand side, its distance from the edge in zoom 16's pixels.
+    const width = (await drawn.boundingBox())!.width;
+    await tapAt(width / 2 - (edge * 512 * 2 ** 16) / 360, 0);
+    await expect(card).toBeVisible();
   });
 
   test("maps: a storyteller sees when a real-world map's data is from, and gets newer data from Setup, drawn afresh and once a day (#1536)", async ({ browser }) => {

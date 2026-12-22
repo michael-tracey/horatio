@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
-import { areaFeatures, LAYERS, pinFeatures, type BaseLayer, type Chosen } from "./mapLayers";
+import { areaFeatures, around, LAYERS, pinFeatures, type BaseLayer, type Chosen, type Target } from "./mapLayers";
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
 import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
@@ -51,6 +51,13 @@ const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
 const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
 
+// A place gone to (#1605): a pin with the streets around it, and an area with room around it,
+// clear of the zoom buttons, though a small one no closer than a few streets.
+const STREETS = 16;
+const CLOSE = 17;
+const ROOM = 56;
+const GLIDE_MS = 1200;
+
 type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
 
 export default function WorldMap({
@@ -60,6 +67,7 @@ export default function WorldMap({
   areas,
   pins,
   chosen,
+  going = null,
   onChoose,
   onPoint,
   onDrag,
@@ -73,6 +81,8 @@ export default function WorldMap({
   areas: MapAreaOut[];
   pins: MapPinOut[];
   chosen: Chosen | null;
+  /** A place to bring the map to, once each. */
+  going?: Target | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed (#1523): a tap on the map, as longitude and latitude. */
   onPoint?: (lon: number, lat: number) => void;
@@ -227,6 +237,17 @@ export default function WorldMap({
     m.setFilter("areas-chosen", ["==", ["get", "id"], chosen?.what === "area" ? chosen.id : ""]);
     m.setFilter("pins-chosen", ["==", ["get", "id"], chosen?.what === "pin" ? chosen.id : ""]);
   }, [chosen, loaded]);
+
+  // To the place asked for, after its layer is drawn and in reach. MapLibre jumps there for
+  // anyone who asks for less motion.
+  const went = useRef<Target | null>(null);
+  useEffect(() => {
+    if (!loaded || !going?.points.length || went.current === going) return;
+    went.current = going;
+    const [west, south, east, north] = around(going.points);
+    if (going.points.length === 1) loaded.flyTo({ center: [west, south], zoom: Math.max(loaded.getZoom(), STREETS), duration: GLIDE_MS });
+    else loaded.fitBounds([west, south, east, north], { padding: ROOM, maxZoom: CLOSE, duration: GLIDE_MS });
+  }, [going, loaded]);
 
   if (failed) return <Notice>This map couldn't be drawn just now. Its places are in the List.</Notice>;
   return (

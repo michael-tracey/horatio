@@ -1,8 +1,10 @@
 import { pointer, select } from "d3-selection";
-import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
+import "d3-transition";
+import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
-import { areaLabel, areaLayer, areaStyle, centre, placeWhat, type Chosen } from "./mapLayers";
+import { useReducedMotion } from "../../charts/hooks";
+import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, type Chosen, type Target } from "./mapLayers";
 import { colourVar, PinMark, ZoomButtons } from "./mapParts";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
@@ -23,6 +25,21 @@ export function zoomLimits(w: number, h: number): { scale: [number, number]; pan
       [w * (1 + room), h * (1 + room)],
     ],
   };
+}
+
+// A place gone to (#1605): a pin at least this close, with what is around it, and an area
+// across this much of the picture, but no closer than CLOSE.
+const NEAR = 4;
+const FILLS = 0.75;
+const CLOSE = 8;
+const GLIDE_MS = 700;
+
+/** The zoom that puts a place in the middle of a picture `w` by `h`, now at `k`: a pin no further out than it is, an area whole. */
+export function zoomTo(points: Target["points"], w: number, h: number, k: number): ZoomTransform {
+  const [left, top, right, bottom] = around(points);
+  const fits = FILLS / Math.max(right - left, bottom - top, FILLS / CLOSE);
+  const to = points.length === 1 ? Math.max(k, NEAR) : fits;
+  return zoomIdentity.translate(w / 2, h / 2).scale(to).translate((-w * (left + right)) / 2, (-h * (top + bottom)) / 2);
 }
 
 // A pin's mark and its tap target, in screen pixels at any zoom: the target is 44 px across.
@@ -59,6 +76,7 @@ export function ImageMap({
   areas,
   pins,
   chosen,
+  going = null,
   onChoose,
   onPoint,
   onDrag,
@@ -70,6 +88,8 @@ export function ImageMap({
   areas: MapAreaOut[];
   pins: MapPinOut[];
   chosen: Chosen | null;
+  /** A place to bring the map to, once each. */
+  going?: Target | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed: a tap on the picture, as fractions of it. */
   onPoint?: (x: number, y: number) => void;
@@ -92,6 +112,10 @@ export function ImageMap({
   const behaviour = useMemo(
     () =>
       zoom<SVGSVGElement, unknown>()
+        .extent([
+          [0, 0],
+          [w, h],
+        ])
         .scaleExtent(zoomLimits(w, h).scale)
         .translateExtent(zoomLimits(w, h).pan)
         // A finger moves a little in a tap: it is still a tap, not a pan.
@@ -131,6 +155,18 @@ export function ImageMap({
     watch.observe(el);
     return () => watch.disconnect();
   }, [w, h]);
+
+  // To the place asked for: gliding, or at once for anyone who asks for less motion.
+  const still = useReducedMotion();
+  const went = useRef<Target | null>(null);
+  useEffect(() => {
+    if (!svg.current || !going?.points.length || went.current === going) return;
+    went.current = going;
+    const s = select(svg.current);
+    const to = zoomTo(going.points, w, h, zoomTransform(svg.current).k);
+    if (still) behaviour.transform(s, to);
+    else behaviour.transform(s.transition().duration(GLIDE_MS), to);
+  }, [going, behaviour, still, w, h]);
 
   // Once the picture is shown wider than its small copy, the whole one loads, and stays.
   const shownWide = w * fit * at.k;
