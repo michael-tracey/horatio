@@ -97,7 +97,6 @@ export function GameXpCard({ troupeId, canEdit, sessionXp }: { troupeId: string;
   return (
     <SettingCard
       setting={SETTINGS.gameXp}
-      className="md:col-span-2"
       readOnly={!canEdit}
     >
       {canEdit ? <Editor troupeId={troupeId} settings={found.data} /> : <Summary settings={found.data} sessionXp={sessionXp} />}

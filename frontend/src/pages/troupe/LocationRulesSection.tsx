@@ -43,16 +43,18 @@ export function LocationRulesSection({ troupeId, canEdit }: { troupeId: string; 
   if (catalogue.error) return <ErrorText error={catalogue.error} />;
   const c = catalogue.data;
 
+  // Each its own card in the section's grid (#1551).
   return (
-    <div className="flex flex-col gap-6">
+    <>
       <SettingCard
         setting={SETTINGS.locationOptions}
         readOnly={!canEdit}
         about={`Changes to the book's Stock Locations (${c.book}, pp. 117–133) that many troupes play. Each is on unless switched off here.`}
       >
-        <ul className="divide-y divide-ash">
+        {/* Two columns across the wide card, read down each (#1551). */}
+        <ul className="columns-[24rem] gap-x-8">
           {c.options.map((o) => (
-            <li key={o.key} className="py-0.5">
+            <li key={o.key} className="break-inside-avoid border-b border-ash py-0.5 last:border-b-0">
               {canEdit ? (
                 <Toggle
                   label={<span className="text-parchment">{o.name}</span>}
@@ -98,7 +100,7 @@ export function LocationRulesSection({ troupeId, canEdit }: { troupeId: string; 
 
       <OwnQualities troupeId={troupeId} catalogue={c} canEdit={canEdit} />
       <Catalogue catalogue={c} />
-    </div>
+    </>
   );
 }
 

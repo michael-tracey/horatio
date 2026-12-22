@@ -10,7 +10,7 @@ import { useTitle } from "../../title";
 import { featureOn } from "./features";
 import { GettingReadySetup } from "./GettingReady";
 import type { abilities } from "./roles";
-import { FeatureSwitch, SETUP_CARDS, type CardProps } from "./SetupCards";
+import { FeatureSwitch, SETUP_CARDS, SETUP_SUMMARIES, type CardProps } from "./SetupCards";
 import { useTroupeBack } from "./TroupeNav";
 import {
   AT_A_GLANCE,
@@ -251,7 +251,11 @@ function SectionHeading({ section, data, can }: { section: (typeof SETUP_SECTION
   );
 }
 
-/** A section: its settings as cards, in one column on a phone. */
+/**
+ * A section: its settings as cards, in one column on a phone; wider, two a row, a wide card
+ * (a per-clan table, a long list) spanning both (#1551). They keep the registry's order, so
+ * the order seen is the order read: the registry pairs cards of a like height instead.
+ */
 function SectionPage({ props, data }: { props: CardProps; data: SetupData }) {
   const section = sectionOf(useParams().section);
   if (!section) return <Navigate to={setupLink(data.troupe.id)} replace />;
@@ -273,6 +277,7 @@ function SectionCard({ setting, props, data }: { setting: SettingKey; props: Car
   const draw = SETUP_CARDS[setting];
   if (!draw) return null;
   if (!s.page) return draw(props);
+  const summary = SETUP_SUMMARIES[setting];
   const value = settingValue(setting, data);
   return (
     <SettingCard
@@ -287,7 +292,7 @@ function SectionCard({ setting, props, data }: { setting: SettingKey; props: Car
         </Link>
       }
     >
-      {value && <p className="text-sm text-gold">{value}</p>}
+      {summary ? summary(props) : value && <p className="text-sm text-gold">{value}</p>}
     </SettingCard>
   );
 }

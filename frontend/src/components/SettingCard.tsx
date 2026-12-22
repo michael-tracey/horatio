@@ -63,7 +63,7 @@ export function SettingCard({
    * A troupe's setting, as Find a setting has it (#1047): its title and line, unless `about`
    * says otherwise, and its id, which an address ending `#<anchor>` lands on.
    */
-  setting?: { title: string; about: string; anchor: string };
+  setting?: { title: string; about: string; anchor: string; size?: "wide" };
   title?: string;
   /** A short state, set on the right: a word becomes a `Badge`, "On" in gold. */
   state?: ReactNode;
@@ -83,7 +83,12 @@ export function SettingCard({
   // A feature's switch says whether it is on, in place of the state.
   const badge = mark?.control ?? (typeof state === "string" ? <Badge tone={state === "On" ? "gold" : "mist"}>{state}</Badge> : state);
   return (
-    <section id={setting?.anchor} aria-labelledby={id} className={cx("scroll-mt-4 rounded-lg border border-ash bg-dusk p-4 sm:p-5", className)}>
+    <section
+      id={setting?.anchor}
+      aria-labelledby={id}
+      // In a section of Setup, two cards a row; a wide one spans it (#1551).
+      className={cx("scroll-mt-4 rounded-lg border border-ash bg-dusk p-4 sm:p-5", setting?.size === "wide" && "md:col-span-2", className)}
+    >
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 id={id} className="text-lg text-gold">

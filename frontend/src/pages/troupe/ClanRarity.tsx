@@ -81,9 +81,10 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
         Finished characters keep the merits they have.
       </p>
       {editing === null ? (
-        <ul className="flex flex-col divide-y divide-ash text-sm">
+        // In columns as the card has room, read down each (#1551).
+        <ul className="columns-[20rem] gap-x-8 text-sm">
           {clans.map((c) => (
-            <li key={c.clan} className="flex flex-wrap justify-between gap-x-3 py-1">
+            <li key={c.clan} className="flex break-inside-avoid flex-wrap justify-between gap-x-3 border-b border-ash py-1">
               <span>{named(c.clan)}</span>
               <span className={c.house ? "text-parchment" : "text-mist"}>
                 {c.house ? `${c.house} (house rule${c.note ? `: ${c.note}` : ""})` : bookRarity(c, setting)}
@@ -99,9 +100,9 @@ export function ClanRarity({ troupeId, canEdit }: { troupeId: string; canEdit: b
             save.mutate(editing);
           }}
         >
-          <ul className="flex flex-col divide-y divide-ash text-sm">
+          <ul className="columns-[18rem] gap-x-8 text-sm">
             {clans.map((c) => (
-              <li key={c.clan} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
+              <li key={c.clan} className="flex break-inside-avoid flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-ash py-1">
                 <span>{named(c.clan)}</span>
                 <Select
                   aria-label={`${named(c.clan)} rarity`}

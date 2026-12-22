@@ -477,6 +477,71 @@ test("on a phone Setup opens on its sections, each with how many of its settings
   await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/rules$`));
 });
 
+test("on a wide screen Setup's cards sit two a row, a per-clan table across both, and the backstory questions open on a page of their own (#1551)", async ({ browser }) => {
+  test.skip(test.info().project.name !== "desktop", "desktop only: a phone has one card a row (#1517)");
+  const custodian = await person(browser, "setwide-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "setwide-lead", { viewport: { width: 1440, height: 900 } });
+  await custodian.page.reload();
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `House of Tiles ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId: string = (await made.json()).id;
+  const l = lead.page;
+  const loaded = await l.request.post(`/api/troupes/${troupeId}/backstory-template`, { headers });
+  expect(loaded.status(), await loaded.text()).toBeLessThan(300);
+
+  const joining = await setupSection(l, troupeId, "joining");
+  const card = (name: string) => joining.getByRole("region", { name, exact: true });
+  // Where each stands, all read at one moment: a card that loads above them moves them all.
+  const boxes = async (...things: Locator[]) => {
+    const found = await Promise.all(things.map((thing) => thing.elementHandle()));
+    return l.evaluate(
+      (all) =>
+        all.map((one) => {
+          const { x, y, width, height } = one!.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      found,
+    );
+  };
+  // Each card comes once its own answer does, and pushes down those below it.
+  const names = ["Splats", "Sects", "Clan rarity", "Default bloodlines", "Free changes for new characters", "Backstories"];
+  for (const name of names) await expect(card(name)).toBeVisible();
+  await expect(card("Clan rarity").getByText("Brujah", { exact: true })).toBeVisible();
+  await expect(async () => {
+    const [splats, sects, rarity, , free, backstories] = await boxes(...names.map(card));
+    // Small cards pair up, two a row: Splats beside Sects, Free changes beside Backstories.
+    expect(sects.y).toBeCloseTo(splats.y, 0);
+    expect(sects.x).toBeGreaterThan(splats.x + splats.width);
+    expect(backstories.y).toBeCloseTo(free.y, 0);
+    expect(backstories.x).toBeGreaterThan(free.x + free.width);
+    // A per-clan table spans both.
+    expect(rarity.x).toBeCloseTo(splats.x, 0);
+    expect(rarity.width).toBeCloseTo(sects.x + sects.width - splats.x, 0);
+  }).toPass({ timeout: 10_000 });
+
+  // The questions' card names each set and how many questions it asks, and opens their page.
+  const questions = card("Backstory questions");
+  await expect(questions).toContainText("Short Form · 24 questions, Long Form · 112 questions");
+  await questions.getByRole("link", { name: "Open Backstory questions" }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining/questions$`));
+  const page = l.locator("main").getByRole("group", { name: "Backstory questions", exact: true });
+  const shortForm = page.getByRole("list", { name: "Short Form questions" });
+  await expect(shortForm.getByRole("listitem")).toHaveCount(24);
+  // Wide enough that a short question takes a line, its buttons beside it.
+  const sire = shortForm.getByRole("listitem").filter({ hasText: "Who was your Sire?" });
+  await expect(async () => {
+    const [text, edit] = await boxes(sire.getByText("Who was your Sire?", { exact: true }), sire.getByRole("button", { name: "Edit “Who was your Sire?”" }));
+    expect(text.height).toBeLessThan(30);
+    expect(edit.x).toBeGreaterThan(text.x + text.width);
+    expect(edit.y).toBeLessThan(text.y + text.height);
+  }).toPass({ timeout: 10_000 });
+  await l.screenshot(shots("setup-backstory-questions"));
+  await page.getByRole("link", { name: "Joining & creation", exact: true }).click();
+  await expect(l).toHaveURL(new RegExp(`/troupes/${troupeId}/setup/joining$`));
+});
+
 test("the lead builds a check of the troupe's own from blocks, and it refuses a purchase (#432)", async ({ browser }) => {
   const custodian = await person(browser, "ownchk-custodian");
   makeCustodian(custodian.email);

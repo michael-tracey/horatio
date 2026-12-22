@@ -54,7 +54,7 @@ export function ClanColoursSetting({ troupeId, canEdit }: { troupeId: string; ca
     <SettingCard setting={SETTINGS.clanColours} readOnly={!editable && "The troupe's storytellers and assistant storytellers choose these."}>
       {colours.isPending && <Loading />}
       <ErrorText error={colours.error ?? save.error} />
-      <ul aria-label="Clan colours" className="grid gap-x-4 sm:grid-cols-2">
+      <ul aria-label="Clan colours" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4">
         {(colours.data?.clans ?? []).map((c) => {
           const warning = hardToSee(c.colour);
           const label = `${named(c.clan)}'s colour`;

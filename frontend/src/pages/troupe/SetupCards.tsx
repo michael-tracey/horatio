@@ -12,7 +12,7 @@ import { AbbreviationSetting } from "./AbbreviationSetting";
 import { AllowancesSection } from "./AllowancesSection";
 import { ArchiveTroupe } from "./ArchiveTroupe";
 import { AskStorytellersSetting } from "./AskStorytellersSetting";
-import { BackstorySettings } from "./BackstorySettings";
+import { BackstoryQuestions, BackstoryQuestionsSummary, BackstorySettings } from "./BackstorySettings";
 import { BadgeSetting } from "./BadgeSetting";
 import { BetweenCharacters } from "./BetweenCharacters";
 import { BloodBondsSetting } from "./BloodBondsSetting";
@@ -122,7 +122,7 @@ function TwoStepCard({ troupeId }: { troupeId: string }) {
  * Each setting's card, by its key in the registry (setupRegistry.ts): one for every setting,
  * so a setting can't be listed without one. A setting with a page of its own (`page`) is drawn
  * here as that page, which its section's card opens. `null`: drawn by the card before it in
- * its section (Backstories draws its questions; Locations its control limit and qualities).
+ * its section (Locations draws its control limit and qualities), each a card of its own.
  */
 export const SETUP_CARDS: Record<SettingKey, Draw | null> = {
   // Troupe
@@ -155,7 +155,7 @@ export const SETUP_CARDS: Record<SettingKey, Draw | null> = {
   clanRarity: ({ troupe, canEditRules }) => <ClanRarity troupeId={troupe.id} canEdit={canEditRules} />,
   defaultBloodlines: ({ troupe, canEditRules }) => <DefaultBloodlines troupeId={troupe.id} canEdit={canEditRules} />,
   backstoryRules: ({ troupe }) => <BackstorySettings troupeId={troupe.id} />,
-  backstoryQuestions: null,
+  backstoryQuestions: ({ troupe }) => <BackstoryQuestions troupeId={troupe.id} />,
   freeChangeRules: ({ troupe, can }) => <FreeChangesSettings troupeId={troupe.id} canEdit={can.storyteller} />,
   // Advancement
   xpAwarded: ({ troupe, canEdit }) => <XpAwarded troupeId={troupe.id} canEdit={canEdit} />,
@@ -223,6 +223,15 @@ export const SETUP_CARDS: Record<SettingKey, Draw | null> = {
   conversations: ({ troupe, canEdit }) => <BetweenCharacters troupeId={troupe.id} canEdit={canEdit} />,
   letters: null,
   contactStopped: null,
+};
+
+/**
+ * What the card of a setting with a page of its own shows, where its value in a few words
+ * (`value` in the registry) says less than it could: each set of backstory questions, and
+ * how many questions it asks (#1551).
+ */
+export const SETUP_SUMMARIES: Partial<Record<SettingKey, Draw>> = {
+  backstoryQuestions: ({ troupe }) => <BackstoryQuestionsSummary troupeId={troupe.id} />,
 };
 
 /**

@@ -85,6 +85,12 @@ export type CardSetting = {
    * shows a card with its value that opens it.
    */
   page?: string;
+  /**
+   * How much of a section its card takes on a wider screen (#1551): small (the default) sits
+   * beside another, wide spans the row. Wide for a per-clan table or a long list. The small
+   * cards between two wide ones come in pairs, so none is left beside a gap.
+   */
+  size?: "wide";
   /** A card drawn by another setting's (a part of the setting document): found, but not listed. */
   within?: SettingKey;
   /** A feature switched on and off in its card's header. */
@@ -243,15 +249,6 @@ const SETTING_DEFS = {
     section: "world",
     within: "settingDocument",
   },
-  clanNames: {
-    title: "Banu Haqim or Assamite",
-    about:
-      "What Horatio calls the clan of Haqim on every screen here: sheets, the Play View, creation, the roster, the Who's Who and the rules. Only the name shown changes; the rules and the sheets are the same either way.",
-    section: "world",
-    columns: ["assamite_name"],
-    was: "Banu Haqim",
-    value: ({ troupe }) => troupe.assamite_name,
-  },
   specialisations: {
     title: "Specialisation lists",
     about: "The troupe's own lists of specialisations: the areas its Influences cover, and the notable people Contacts can be.",
@@ -266,6 +263,15 @@ const SETTING_DEFS = {
     },
     shown: (_t, can) => can.running,
   },
+  clanNames: {
+    title: "Banu Haqim or Assamite",
+    about:
+      "What Horatio calls the clan of Haqim on every screen here: sheets, the Play View, creation, the roster, the Who's Who and the rules. Only the name shown changes; the rules and the sheets are the same either way.",
+    section: "world",
+    columns: ["assamite_name"],
+    was: "Banu Haqim",
+    value: ({ troupe }) => troupe.assamite_name,
+  },
   maps: {
     title: "Maps",
     about:
@@ -278,6 +284,7 @@ const SETTING_DEFS = {
     about:
       "The colour each clan's feeding territories are shown in on the troupe's maps. Horatio's are picked to be told apart and to stand out on a dark map and a light picture; change any for the troupe, or put Horatio's back.",
     section: "world",
+    size: "wide",
     columns: ["clan_colours"],
     basis: "default",
     value: ({ setup }) => (setup?.changed.includes("clan_colours") ? "The troupe's own" : "Horatio's"),
@@ -326,6 +333,7 @@ const SETTING_DEFS = {
     about: "The points and picks a new character is built with, splat by splat.",
     section: "joining",
     page: "starting-points",
+    size: "wide",
     rows: ["creation", "starting_trait"],
     basis: "book",
     value: houseRules(["creation", "starting_trait"]),
@@ -334,6 +342,7 @@ const SETTING_DEFS = {
     title: "Clan rarity",
     about: "How rare each clan is here: a rare or restricted clan needs the storytellers' approval to play.",
     section: "joining",
+    size: "wide",
     columns: ["clan_rarity"],
     basis: "book",
     was: "by sect",
@@ -343,9 +352,21 @@ const SETTING_DEFS = {
     title: "Default bloodlines",
     about: "The bloodline a clan's characters take unless they choose another.",
     section: "joining",
+    size: "wide",
     columns: ["default_bloodlines"],
     basis: "book",
     value: ({ setup }) => (setup?.changed.includes("default_bloodlines") ? "The troupe's own" : "As written"),
+  },
+  freeChangeRules: {
+    title: "Free changes for new characters",
+    about:
+      "For a while after the troupe accepts a character, its player can lower or remove traits for their full XP back, as during creation. Each change still has to keep to the rules, and waits on the Approvals tab. Changing this applies to the characters whose free changes are open; turning it on gives them only to characters accepted from then on.",
+    section: "joining",
+    columns: ["free_changes", "free_changes_days", "free_changes_games", "free_changes_excluded"],
+    was: "off",
+    value: ({ setup }) => (setup?.changed.includes("free_changes") ? "On" : "Off"),
+    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
+    shown: running,
   },
   backstoryRules: {
     title: "Backstories",
@@ -362,26 +383,17 @@ const SETTING_DEFS = {
     shown: running,
   },
   backstoryQuestions: {
-    title: "Questions",
+    title: "Backstory questions",
     about: "The troupe's own backstory questions, in sets, for players who answer them.",
     section: "joining",
+    page: "questions",
+    size: "wide",
     rows: ["backstory_question_set"],
     basis: "default",
     value: (d) => {
       const n = rowCount(d, ["backstory_question_set"]);
       return n ? plural(n, "set") : "None yet";
     },
-    // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
-    shown: running,
-  },
-  freeChangeRules: {
-    title: "Free changes for new characters",
-    about:
-      "For a while after the troupe accepts a character, its player can lower or remove traits for their full XP back, as during creation. Each change still has to keep to the rules, and waits on the Approvals tab. Changing this applies to the characters whose free changes are open; turning it on gives them only to characters accepted from then on.",
-    section: "joining",
-    columns: ["free_changes", "free_changes_days", "free_changes_games", "free_changes_excluded"],
-    was: "off",
-    value: ({ setup }) => (setup?.changed.includes("free_changes") ? "On" : "Off"),
     // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
     shown: running,
   },
@@ -403,6 +415,15 @@ const SETTING_DEFS = {
     section: "advancement",
     value: ({ troupe }) => `Floor ${troupe.xp_floor}, ceiling ${troupe.xp_ceiling}`,
   },
+  gameXp: {
+    title: "Game XP chart",
+    about:
+      "How much XP a game gives each character. The book suggests 3 to 5 a game and no more than 8 to 10 a month (MET: VtM core, p. 108). A chart tapers it by how much XP a character has earned in play, not counting starting XP, what joining gave or catch-up XP.",
+    section: "advancement",
+    size: "wide",
+    columns: ["game_xp"],
+    value: ({ setup }) => (setup?.changed.includes("game_xp") ? "The troupe's own" : "As a new troupe has it"),
+  },
   catchUpXp: {
     title: "Catch-up XP",
     about:
@@ -411,23 +432,6 @@ const SETTING_DEFS = {
     columns: ["catch_up_xp", "catch_up_gap", "catch_up_extra", "catch_up_plus"],
     was: "off",
     value: ({ setup }) => onOff(!!setup?.changed.includes("catch_up_xp")),
-  },
-  gameXp: {
-    title: "Game XP chart",
-    about:
-      "How much XP a game gives each character. The book suggests 3 to 5 a game and no more than 8 to 10 a month (MET: VtM core, p. 108). A chart tapers it by how much XP a character has earned in play, not counting starting XP, what joining gave or catch-up XP.",
-    section: "advancement",
-    columns: ["game_xp"],
-    value: ({ setup }) => (setup?.changed.includes("game_xp") ? "The troupe's own" : "As a new troupe has it"),
-  },
-  costs: {
-    title: "Costs",
-    about: "What traits cost here, where the troupe's prices differ from the book's.",
-    section: "advancement",
-    page: "costs",
-    rows: ["cost"],
-    basis: "book",
-    value: houseRules(["cost"], "house price"),
   },
   teacherRules: {
     title: "Teachers",
@@ -440,6 +444,15 @@ const SETTING_DEFS = {
     value: houseRules(["teacher_rule"], "rule"),
     // Its endpoints are its running staff's: not the custodian reading the troupe (#1320).
     shown: running,
+  },
+  costs: {
+    title: "Costs",
+    about: "What traits cost here, where the troupe's prices differ from the book's.",
+    section: "advancement",
+    page: "costs",
+    rows: ["cost"],
+    basis: "book",
+    value: houseRules(["cost"], "house price"),
   },
 
   // --- Rules played differently -------------------------------------------------------------
@@ -506,6 +519,15 @@ const SETTING_DEFS = {
       return n ? plural(n, "rule") : "None";
     },
   },
+  golconda: {
+    title: "Golconda and Enlightened",
+    about: "Golconda Seekers hold the innate status Enlightened (Vol. 2, p. 267).",
+    section: "rules",
+    feature: "golconda",
+    columns: ["golconda_enlightened"],
+    was: "off",
+    value: ({ troupe }) => onOff(troupe.golconda_enlightened),
+  },
   clanWeaknesses: {
     title: "Clan weaknesses",
     about:
@@ -514,6 +536,19 @@ const SETTING_DEFS = {
     columns: ["core_weaknesses", "vol2_weaknesses"],
     basis: "book",
     value: ({ setup }) => (setup?.changed.some((c) => c.endsWith("_weaknesses")) ? "The troupe's choice" : "As a new troupe has it"),
+  },
+  stockNpcs: {
+    title: "Stock NPCs",
+    about:
+      "Optional rules for Stock NPCs, each off unless chosen: Epic Stock NPCs, rated up to 10 with Willpower (Vol. 2 p. 315), and Volume 2's rewrites of the core book's vampire hunters (Vol. 2 pp. 316–325).",
+    section: "rules",
+    columns: ["stock_epic", "vol2_npc_kinds"],
+    basis: "book",
+    was: "each off",
+    value: ({ troupe }) => {
+      const on = [troupe.stock_epic && "Epic Stock NPCs", troupe.vol2_npc_kinds.length > 0 && "Volume 2's hunters"].filter((s): s is string => !!s);
+      return on.length ? listed(on) : "As written";
+    },
   },
   diablerie: {
     title: "Diablerie and Lesser Generation",
@@ -529,28 +564,6 @@ const SETTING_DEFS = {
         remove: "The flaw goes, and the XP it gave",
         keep_xp: "The flaw goes, the XP stays",
       })[troupe.diablerie_flaws] ?? troupe.diablerie_flaws,
-  },
-  golconda: {
-    title: "Golconda and Enlightened",
-    about: "Golconda Seekers hold the innate status Enlightened (Vol. 2, p. 267).",
-    section: "rules",
-    feature: "golconda",
-    columns: ["golconda_enlightened"],
-    was: "off",
-    value: ({ troupe }) => onOff(troupe.golconda_enlightened),
-  },
-  stockNpcs: {
-    title: "Stock NPCs",
-    about:
-      "Optional rules for Stock NPCs, each off unless chosen: Epic Stock NPCs, rated up to 10 with Willpower (Vol. 2 p. 315), and Volume 2's rewrites of the core book's vampire hunters (Vol. 2 pp. 316–325).",
-    section: "rules",
-    columns: ["stock_epic", "vol2_npc_kinds"],
-    basis: "book",
-    was: "each off",
-    value: ({ troupe }) => {
-      const on = [troupe.stock_epic && "Epic Stock NPCs", troupe.vol2_npc_kinds.length > 0 && "Volume 2's hunters"].filter((s): s is string => !!s);
-      return on.length ? listed(on) : "As written";
-    },
   },
   retainerRules: {
     title: "Retainers",
@@ -578,6 +591,15 @@ const SETTING_DEFS = {
       const every = TABS.filter((t) => t.key !== "boons" || troupe.boons).length;
       return on === 0 ? "Off for players" : on === every ? "Every tab" : `${on} of ${every} tabs`;
     },
+  },
+  throwPictures: {
+    title: "Throw pictures",
+    about:
+      "Your troupe's own rock, paper and scissors for the Play View's Throws tab, instead of Horatio's. Once all three are here, the set can be offered to your players.",
+    section: "game-nights",
+    columns: ["throw_images"],
+    was: "Horatio's",
+    value: ({ setup }) => (setup?.changed.includes("throw_images") ? "The troupe's own" : "Horatio's"),
   },
   nightsStatus: {
     title: "The night's status",
@@ -619,15 +641,6 @@ const SETTING_DEFS = {
         ].filter((s): s is string => !!s),
       ).replace(/^./, (c) => c.toUpperCase()) || "Names only",
   },
-  throwPictures: {
-    title: "Throw pictures",
-    about:
-      "Your troupe's own rock, paper and scissors for the Play View's Throws tab, instead of Horatio's. Once all three are here, the set can be offered to your players.",
-    section: "game-nights",
-    columns: ["throw_images"],
-    was: "Horatio's",
-    value: ({ setup }) => (setup?.changed.includes("throw_images") ? "The troupe's own" : "Horatio's"),
-  },
 
   // --- Between games -----------------------------------------------------------------------
   downtimeActions: {
@@ -660,15 +673,6 @@ const SETTING_DEFS = {
     was: "one action a dot",
     value: ({ troupe }) => (troupe.rare_disciplines_two_actions ? "Two actions a dot" : "One action a dot"),
   },
-  influenceLookups: {
-    title: "Influence lookups",
-    about: "How far back Gossip and Insider Trading and Word on the Street look in the influence log, counted to the minute from when their cycle closes.",
-    section: "between-games",
-    columns: ["influence_lookback_days"],
-    basis: "book",
-    was: "three months",
-    value: ({ troupe }) => plural(troupe.influence_lookback_days, "day"),
-  },
   feeding: {
     title: "Feeding",
     about:
@@ -684,6 +688,15 @@ const SETTING_DEFS = {
       );
       return options.length ? `With ${listed(options)}` : "As the book has it";
     },
+  },
+  influenceLookups: {
+    title: "Influence lookups",
+    about: "How far back Gossip and Insider Trading and Word on the Street look in the influence log, counted to the minute from when their cycle closes.",
+    section: "between-games",
+    columns: ["influence_lookback_days"],
+    basis: "book",
+    was: "three months",
+    value: ({ troupe }) => plural(troupe.influence_lookback_days, "day"),
   },
   quests: {
     title: "Quests",
@@ -718,6 +731,7 @@ const SETTING_DEFS = {
     title: "Locations: house options",
     about: "Changes to the book's Stock Locations that many troupes play. Each is on unless switched off here.",
     section: "between-games",
+    size: "wide",
     columns: ["location_options_off"],
     was: "every one on",
     value: ({ setup }) => (setup?.changed.includes("location_options_off") ? "Some switched off" : "Every one on"),
