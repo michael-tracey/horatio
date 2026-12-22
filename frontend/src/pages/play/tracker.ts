@@ -157,9 +157,9 @@ export function chargeOf(view: Pick<PlayView, "charges">, tracker: string) {
   return tracker.startsWith(CHARGE) ? (view.charges ?? []).find((c) => c.key === tracker) : undefined;
 }
 
-/** The Retainer kept under a key: its own, or the one it had before it was saved, which a waiting tap or the log can still have (#1585). */
+/** The Retainer kept under a key: its own, or one it had before it was named, saved or removed, which a waiting tap or the log can still have (#1585, #1592). */
 export function retainerAt(retainers: PlayView["retainers"], key: string) {
-  return retainers.find((r) => r.key === key) ?? retainers.find((r) => r.was && r.was === key);
+  return retainers.find((r) => r.key === key) ?? retainers.find((r) => r.was?.includes(key));
 }
 
 /** The Retainer's tracker a tap names, or undefined for another tracker. */

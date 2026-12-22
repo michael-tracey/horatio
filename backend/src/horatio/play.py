@@ -234,8 +234,8 @@ class RetainerTrack:
     blood: int
     # An animal (issue #854): only an animal ghoul takes Beast's Vigor's damage.
     animal: bool = False
-    # The key its taps had before it was saved, if another (retainers.was_tracker).
-    was: str = ""
+    # The keys its taps had before it was named, saved or removed (retainers.former).
+    was: tuple[str, ...] = ()
 
     def trackers(self) -> dict[str, int]:
         found = {f"{self.key}/health": self.health}
@@ -375,6 +375,8 @@ class Limits:
     foreign: frozenset[str] = frozenset()
     # Each Retainer's health and Blood.
     retainers: tuple[RetainerTrack, ...] = ()
+    # Names for Retainers since removed, by the key each had, so old logs still read.
+    retainers_gone: Mapping[str, str] = field(default_factory=dict[str, str])
     # The allies its powers can call up at a game (issue #827).
     summons: tuple[reference.Summon, ...] = ()
     # Powers' charges, points and stacks (issue #826): "charge:Kineticism", each at
@@ -439,10 +441,10 @@ class Limits:
         return {k: most for r in self.retainers for k, most in r.trackers().items()}
 
     def retainer_now(self, tracker: str) -> str:
-        """A Retainer's tracker as it is kept now: a tap made before the Retainer was
-        saved, or sent late by a phone that hadn't heard, has the old one (#1585)."""
+        """A Retainer's tracker as it is kept now: a tap made before the Retainer was named,
+        saved or removed, or sent late by a phone that hadn't heard, has the old one (#1585)."""
         key, _, what = tracker.rpartition("/")
-        found = next((r.key for r in self.retainers if r.was and r.was == key), None)
+        found = next((r.key for r in self.retainers if key in r.was), None)
         return f"{found}/{what}" if found else tracker
 
     def ally_slots(self) -> list[AllySlot]:
@@ -723,7 +725,9 @@ class Limits:
         if tracker.startswith(RETAINER):
             key, _, what = self.retainer_now(tracker).rpartition("/")
             found = next((r.name for r in self.retainers if r.key == key), None)
-            name = found if found is not None else key.removeprefix(RETAINER)
+            # One gone: by the name it had, or by its merit if it never had one.
+            old = key.removeprefix(RETAINER).replace("from:", "Retainer from ", 1)
+            name = found if found is not None else self.retainers_gone.get(key, old)
             return f"{name or 'Retainer'}: {'Blood' if what == 'blood' else 'health'}"
         if tracker.startswith(ALLY):
             ally = self.ally(tracker)
@@ -1280,6 +1284,8 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
         for f in reference.switch_for(key, sheet)[1:]
         if f.key not in known
     )
+    listed = retainers.read(db, character)
+    former = retainers.former(db, character, listed)
     found = Limits(
         generation=generation,
         blood=blood,
@@ -1319,10 +1325,13 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
                 health=retainers.health(r),
                 blood=retainers.GHOUL_BLOOD if r.ghoul else 0,
                 animal=r.animal,
-                was=retainers.was_tracker(r),
+                was=tuple(
+                    sorted(k for k, now in former.now.items() if now == retainers.tracker(r))
+                ),
             )
-            for r in retainers.read(db, character)
+            for r in listed
         ),
+        retainers_gone=former.names,
         summons=tuple(reference.summons(rows, rule_set)),
         vitae=vitae,
         items=held_items(db, character),

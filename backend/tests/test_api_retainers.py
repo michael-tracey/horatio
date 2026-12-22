@@ -733,7 +733,7 @@ def test_taps_on_a_merits_retainer_count_after_the_player_names_it_mid_game(
     assert pools(state) == [("Rex", 5, 4)]
     [rex] = state["retainers"]
     assert rex["key"] != UNSAVED
-    assert rex["was"] == UNSAVED
+    assert rex["was"] == [UNSAVED]
     # The log calls it by its name, and says what each tap changed.
     assert [e["text"] for e in state["log"]] == ["Rex: Blood 5 → 4", "Rex: health 7 → 5"]
 
@@ -751,6 +751,149 @@ def test_taps_on_a_merits_retainer_count_after_the_player_names_it_mid_game(
         "Undid: Rex: health 5 → 4",
         "Undid: Rex: health 7 → 5",
     ]
+
+
+def name_retainer(person: Person, character_id: str, name: str) -> None:
+    response = person.client.put(
+        f"/characters/{character_id}/traits/detail",
+        json={"category": "backgrounds", "name": "Retainers", "detail": name},
+    )
+    assert response.status_code == 200, response.text
+
+
+def healths(state: dict[str, Any]) -> list[tuple[str, int]]:
+    return [(r["name"], r["health"]["value"]) for r in state["retainers"]]
+
+
+def remove_retainer(person: Person, character_id: str, name: str) -> None:
+    path = f"/characters/{character_id}/retainers"
+    [row] = [r["id"] for r in person.client.get(path).json()["retainers"] if r["name"] == name]
+    response = person.client.delete(f"{path}/{row}")
+    assert response.status_code == 200, response.text
+
+
+def test_taps_on_a_bought_retainer_with_no_name_count_after_it_is_named_mid_game(
+    troupe: Troupe, session: Session
+) -> None:
+    """Issue #1592: one bought is tapped under its name, so naming it changes that."""
+    character_id = accepted(troupe)
+    give_retainers(troupe, character_id, 1, "Pike")
+    character = session.get_one(Character, uuid.UUID(character_id))
+    definition, _ = sheets.find_definition(session, character, "backgrounds", "Retainers")
+    # Bought before each Retainer was bought by name.
+    session.add(
+        CharacterTrait(character_id=character.id, trait_definition_id=definition.id, rating=3)
+    )
+    session.flush()
+    hurt = retainer_tap("retainer:/health", -2, 0)
+    pike = retainer_tap("retainer:Pike/health", -1, 1)
+    assert healths(played(troupe.player, character_id, hurt, pike)) == [("", 1), ("Pike", 0)]
+
+    name_retainer(troupe.player, character_id, "Bocephus")
+
+    state = played(troupe.player, character_id)
+    assert healths(state) == [("Bocephus", 1), ("Pike", 0)]
+    assert [e["text"] for e in state["log"]] == ["Pike: health 1 → 0", "Bocephus: health 3 → 1"]
+    # One made under the old name with no signal counts when it is sent, and so does Undo.
+    late = retainer_tap("retainer:/health", -1, 2)
+    state = played(troupe.player, character_id, late)
+    assert healths(state) == [("Bocephus", 0), ("Pike", 0)]
+    assert state["log"][0]["text"] == "Bocephus: health 1 → 0"
+    state = played(troupe.player, character_id, undo(hurt, 3))
+    assert healths(state) == [("Bocephus", 2), ("Pike", 0)]
+    assert state["log"][0]["text"] == "Undid: Bocephus: health 3 → 1"
+
+
+def test_taps_on_a_bought_retainer_follow_each_new_name(troupe: Troupe) -> None:
+    """Before acceptance its player can rename one as often as they like."""
+    character_id = new_character(troupe, troupe.player)
+    buy(troupe.player, character_id, "Retainers", "Marta", 3)
+    played(troupe.player, character_id, retainer_tap("retainer:Marta/health", -1, 0))
+
+    for name in ("Marta Voss", "Madame Voss"):
+        name_retainer(troupe.player, character_id, name)
+    state = played(troupe.player, character_id, retainer_tap("retainer:Marta Voss/health", -1, 1))
+    assert healths(state) == [("Madame Voss", 1)]
+
+    # Back to a name it had: nothing is counted twice or lost.
+    name_retainer(troupe.player, character_id, "Marta")
+    assert healths(played(troupe.player, character_id)) == [("Marta", 1)]
+
+
+def test_taps_on_a_merits_retainer_count_after_it_is_removed_mid_game(troupe: Troupe) -> None:
+    """Issue #1592: the merit still gives it, so it is listed again with no name, as
+    hurt as it was."""
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Ardent Companion", 3)
+    first = retainer_tap(f"{UNSAVED}/health", -1, 0)
+    played(troupe.player, character_id, first)
+    patch(troupe.player, character_id, REX)
+    [rex] = played(troupe.player, character_id)["retainers"]
+    second = retainer_tap(f"{rex['key']}/health", -2, 1)
+    assert pools(played(troupe.player, character_id, second)) == [("Rex", 4, 5)]
+
+    remove_retainer(troupe.player, character_id, "Rex")
+
+    state = played(troupe.player, character_id)
+    assert pools(state) == [("Ghouled animal", 4, 5)]
+    assert state["retainers"][0]["key"] == UNSAVED
+    assert [e["text"] for e in state["log"]] == [
+        "Ghouled animal: health 6 → 4",
+        "Ghouled animal: health 7 → 6",
+    ]
+
+    # Named again, it is still the merit's one Retainer, and Undo works on every tap.
+    patch(troupe.player, character_id, {**REX, "name": "Fido"})
+    late = retainer_tap(f"{rex['key']}/health", -1, 2)
+    assert pools(played(troupe.player, character_id, late)) == [("Fido", 3, 5)]
+    state = played(troupe.player, character_id, undo(second, 3))
+    assert pools(state) == [("Fido", 5, 5)]
+    assert state["log"][0]["text"] == "Undid: Fido: health 6 → 4"
+
+
+def test_the_log_still_names_a_retainer_removed_for_good_mid_game(troupe: Troupe) -> None:
+    """One added by hand from a merit whose rules give none is gone once removed."""
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Master of the Hounds", 2)
+    hound = {"name": "Second hound", "dots": 3, "from_merit": "Master of the Hounds"}
+    patch(troupe.player, character_id, hound)
+    [kept] = played(troupe.player, character_id)["retainers"]
+    hurt = retainer_tap(f"{kept['key']}/health", -1, 0)
+    played(troupe.player, character_id, hurt)
+
+    remove_retainer(troupe.player, character_id, "Second hound")
+
+    state = played(troupe.player, character_id)
+    assert state["retainers"] == []
+    assert [e["text"] for e in state["log"]] == ["Second hound: health 3 → 2"]
+    # Later taps leave it nothing to change, and the log says so by its name.
+    state = played(troupe.player, character_id, retainer_tap("blood", -1, 1), undo(hurt, 2))
+    assert state["log"][0]["text"].startswith("Undid: Second hound: health")
+    assert state["log"][2]["text"].startswith("Second hound: health")
+
+
+def test_the_log_still_names_a_retainer_whose_merit_goes_mid_game(
+    troupe: Troupe, session: Session
+) -> None:
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Ardent Companion", 3)
+    played(troupe.player, character_id, retainer_tap(f"{UNSAVED}/health", -1, 0))
+
+    merit = select(TraitDefinition.id).where(TraitDefinition.name == "Ardent Companion")
+    session.delete(
+        session.scalars(
+            select(CharacterTrait).where(
+                CharacterTrait.character_id == uuid.UUID(character_id),
+                CharacterTrait.trait_definition_id.in_(merit),
+            )
+        ).one()
+    )
+    session.flush()
+    session.expire_all()
+
+    state = played(troupe.player, character_id)
+    assert state["retainers"] == []
+    assert [e["text"] for e in state["log"]] == ["Retainer from Ardent Companion: health 7 → 6"]
 
 
 def test_two_retainers_from_one_merit_keep_their_own_taps(troupe: Troupe, session: Session) -> None:

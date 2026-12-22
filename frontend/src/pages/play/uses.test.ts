@@ -127,7 +127,7 @@ describe("a use's taps (issue #825)", () => {
 
   it("moves damage onto an animal ghoul Retainer for a Beast trait (Beast's Vigor, #854)", () => {
     const vigor = use({ retainer: 3, animal: true, beast: 1, when: "Beast's Vigor" });
-    const hound = { key: "retainer:Hound", was: "", name: "Hound", animal: true, health: { value: 2, most: 3, start: 3 }, blood: { value: 1, most: 1, start: 1 } };
+    const hound = { key: "retainer:Hound", was: [], name: "Hound", animal: true, health: { value: 2, most: 3, start: 3 }, blood: { value: 1, most: 1, start: 1 } };
     const butler = { ...hound, key: "retainer:Butler", name: "Butler", animal: false };
     const v = view(["aggravated", "normal", "normal"], { retainers: [hound, butler], powers: [] });
     expect(offered(v, vigor)).toBe(false);

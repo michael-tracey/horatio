@@ -236,8 +236,9 @@ class RetainerTrackOut(BaseModel):
     blood: Tracker | None
     # An animal (issue #854): Beast's Vigor moves damage onto animal ghouls only.
     animal: bool = False
-    # The key it had before it was saved, for taps made under it (#1585); "" for none.
-    was: str = ""
+    # The keys it had before it was named, saved or removed, for taps made under them
+    # (#1585, #1592).
+    was: list[str] = []
 
 
 class StockMemberOut(BaseModel):
@@ -1266,7 +1267,7 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
                 if r.blood
                 else None,
                 animal=r.animal,
-                was=r.was,
+                was=list(r.was),
             )
             for r in limits.retainers
         ],

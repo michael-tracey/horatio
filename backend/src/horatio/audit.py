@@ -64,6 +64,9 @@ NOTICE: frozenset[str] = frozenset(
         "status.given_up",
         "status.lost",
         "status.cleared",
+        # What a Retainer was tapped under on the Play View (horatio.retainers.former).
+        "sheet.detail",
+        "retainer.removed",
         # Which influence entries staff changed (horatio.play_influence).
         "influence.changed",
         "influence.merged",

@@ -47,6 +47,7 @@ USES = {
     "horatio.downtimes": "reads by action",
     "horatio.troupe_fit": "reads by action",
     "horatio.play_influence": "reads by action",
+    "horatio.retainers": "reads by action",
     "horatio.import_boons": "reads by action",
     "horatio.import_influence_log": "reads by action",
     "horatio.import_yorick_bundle": "reads by action",
