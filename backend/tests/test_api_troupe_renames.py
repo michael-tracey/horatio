@@ -63,7 +63,7 @@ def test_the_lead_and_the_custodian_rename_and_nobody_else(
 
 def test_the_custodian_renames_an_archived_troupe(troupe: Troupe) -> None:
     ok(troupe.lead.client.post(f"/troupes/{troupe.id}/archive", json={"reason": "Done"}))
-    assert rename(troupe.lead, troupe.id, "Court of Ashes").status_code == 403
+    assert rename(troupe.lead, troupe.id, "Court of Ashes").status_code == 404
     assert ok(rename(troupe.custodian, troupe.id, "Court of Ashes"))["name"] == "Court of Ashes"
     archived = ok(troupe.custodian.client.get("/troupes/archived"))
     assert [t["name"] for t in archived] == ["Court of Ashes"]

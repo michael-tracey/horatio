@@ -290,3 +290,25 @@ def test_deleting_a_troupe_archives_it(troupe: Troupe) -> None:
     archived = troupe.custodian.client.get(f"/troupes/{troupe.id}")
     assert archived.status_code == 200
     assert archived.json()["archived"] is True
+
+
+@pytest.mark.parametrize("changes", [{}, {"description": "Ours now"}, {"name": "Ours now"}])
+def test_changing_an_archived_troupe_says_there_is_none(
+    troupe: Troupe, changes: dict[str, str]
+) -> None:
+    """As opening it does (#1582): one that changes nothing asks no permission of its own."""
+    address = f"/troupes/{troupe.id}"
+    before = troupe.custodian.client.get(address).json()
+    archived = troupe.lead.client.post(f"{address}/archive", json={"reason": "Done"})
+    assert archived.status_code == 200, archived.text
+
+    for person in (troupe.stranger, troupe.player, troupe.lead):
+        refused = person.client.patch(address, json=changes)
+        assert (refused.status_code, refused.json()) == (404, {"detail": "No such troupe."})
+
+    kept = troupe.custodian.client.patch(address, json={})
+    assert kept.status_code == 200, kept.text
+    assert (kept.json()["name"], kept.json()["description"]) == (
+        before["name"],
+        before["description"],
+    )
