@@ -8,6 +8,7 @@ import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
 import { areaFeatures, LAYERS, pinFeatures, type BaseLayer, type Chosen } from "./mapLayers";
 import { LAYER_COLOUR, ZoomButtons } from "./mapParts";
+import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { dragPins } from "./worldPinDrag";
 
@@ -126,6 +127,8 @@ export default function WorldMap({
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
+      // A press that wanders less than this is a tap, as on a picture (#1593).
+      clickTolerance: WOBBLE,
     });
     m.touchZoomRotate.disableRotation();
     m.addControl(new AttributionControl({ compact: false }), "bottom-right");

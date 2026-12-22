@@ -11,8 +11,8 @@ import type { MapPinOut } from "../../api/types";
 
 /** Marks a pin that can be dragged, for the pan to leave alone. */
 export const DRAGGABLE = "data-pin-drag";
-// Screen pixels a press may wander and still be a tap.
-const WOBBLE = 6;
+/** Screen pixels a press may wander and still be a tap: on a real-world map too (worldPinDrag.ts, #1593). */
+export const WOBBLE = 6;
 
 type Point = [number, number];
 
