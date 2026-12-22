@@ -113,6 +113,46 @@ def test_staff_set_a_cards_celerity_rounds_or_go_back_to_the_sheet(troupe: Troup
     assert st.patch(f"{url}/fight/cards/{lucien}", json={"celerity_rounds": 4}).status_code == 422
 
 
+def test_a_tap_kept_over_a_reload_counts_once_and_only_in_its_own_round(troupe: Troupe) -> None:
+    """Issue #1597: the device sends again what it had no answer for before a reload."""
+    lucien = npc(troupe, "Lucien")
+    scene = new_scene(troupe.storyteller, troupe, "Warehouse", characters=[lucien])
+    url = f"/troupes/{troupe.id}/scenes/{scene['id']}"
+    card = f"{url}/fight/cards/{lucien}"
+    st = troupe.storyteller.client
+    fight = ok(st.post(f"{url}/fight", json={}))["fight"]
+    made_in = {"fight_id": fight["id"], "turn": 1, "round": 0}
+
+    # Counted the first time, its answer lost: sent again, it isn't counted twice.
+    ok(st.patch(card, json={"attacked": "physical"}))
+    again = {"attacked": "physical", "kept": {**made_in, "was": 0}}
+    assert cards(ok(st.patch(card, json=again)))[lucien]["physical"] == 1
+    # It never arrived the first time: now it counts.
+    again["kept"]["was"] = 1
+    assert cards(ok(st.patch(card, json=again)))[lucien]["physical"] == 2
+    # Never sent before the reload: it counts beside another storyteller's.
+    ok(troupe.assistant.client.patch(card, json={"attacked": "physical"}))
+    fewer = {"attacked": "physical", "by": -1, "kept": made_in}
+    assert cards(ok(st.patch(card, json=fewer)))[lucien]["physical"] == 2
+
+    # The fight moved on: a tap from the round before is refused, and says so.
+    ok(st.post(f"{url}/fight/next", json={"turn": 1, "round": 0}))
+    for change in ({"acted": True}, {"holding": True}, {"attacked": "physical"}):
+        late = st.patch(card, json={**change, "kept": made_in})
+        assert late.status_code == 409
+        assert late.json()["detail"] == "The fight has moved on since that tap."
+    now = cards(ok(st.get(url)))[lucien]
+    assert (now["acted"], now["holding"], now["physical"]) == (False, False, 0)
+    # Its Celerity rounds are for the whole fight, so those are still set.
+    celerity = ok(st.patch(card, json={"celerity_rounds": 2, "kept": made_in}))
+    assert cards(celerity)[lucien]["celerity_rounds"] == 2
+    # But not in another fight.
+    ok(st.delete(f"{url}/fight"))
+    ok(st.post(f"{url}/fight", json={}))
+    other = st.patch(card, json={"celerity_rounds": 1, "kept": made_in})
+    assert other.status_code == 409
+
+
 def test_only_running_staff_run_a_fight(troupe: Troupe) -> None:
     lucien = npc(troupe, "Lucien")
     scene = new_scene(troupe.storyteller, troupe, "Alley", characters=[lucien])

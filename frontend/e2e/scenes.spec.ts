@@ -265,6 +265,66 @@ test("staff run a fight in a scene: a surprise action, Acted and Holds, attacks 
   expect(kept.fight).toBeNull();
 });
 
+test("taps on a scene's cards outlast a reload made before they are saved: the fight's and the trackers', each counted once (#1597)", async ({ browser }) => {
+  const custodian = await person(browser, "unsaved-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "unsaved-lead");
+  const troupeName = `Court of Haste ${run}`;
+  await custodian.page.reload();
+  await openNewTroupe(custodian.page);
+  await custodian.page.getByLabel("Name").fill(troupeName);
+  await custodian.page.getByLabel("Lead storyteller").fill(lead.handle);
+  await custodian.page.getByRole("button", { name: "Create troupe" }).click();
+  await expect(custodian.page.getByRole("link", { name: troupeName })).toBeVisible();
+
+  const p = lead.page;
+  await (await topBar(p)).getByRole("link", { name: "Troupes" }).click();
+  await p.getByRole("link", { name: troupeName }).click();
+  await expect(p.getByRole("heading", { name: troupeName })).toBeVisible();
+  const troupeId = new URL(p.url()).pathname.split("/")[2]!;
+  const headers = { "X-Horatio": "1" };
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Merle", wizard: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const merle = (await made.json()).id;
+  const sceneId = await openScene(p, troupeId, "Ambush in the alley");
+  const sceneApi = `/api/troupes/${troupeId}/scenes/${sceneId}`;
+  expect((await p.request.put(`${sceneApi}/characters/${merle}`, { headers })).status()).toBe(200);
+  expect((await p.request.post(`${sceneApi}/fight`, { headers, data: {} })).status()).toBe(201);
+  await p.reload();
+
+  const card = p.getByRole("article", { name: "Merle" });
+  const inFight = card.getByRole("region", { name: "Merle in the fight" });
+  const attack = inFight.getByRole("button", { name: "A Physical attack at Merle" });
+  const attacked = async () => (await (await p.request.get(sceneApi)).json()).fight.cards[0].physical;
+  const blood = async () => (await (await p.request.get(`/api/characters/${merle}/play`)).json()).blood.value;
+  await expect(inFight.getByLabel("Physical attacks: 0 of 2")).toBeVisible();
+
+  // The server gets the first tap of each kind, but its answer never comes: the rest wait behind it.
+  let answers = false;
+  for (const url of [`**${sceneApi}/fight/cards/*`, `**/api/characters/${merle}/play/taps`])
+    await p.route(url, async (route) => void (await (answers ? route.continue() : route.fetch())));
+  for (let i = 0; i < 3; i++) await attack.click();
+  await inFight.getByRole("button", { name: "One fewer Physical attack at Merle" }).click();
+  await inFight.getByRole("button", { name: "Holds" }).click();
+  await card.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  await expect(inFight.getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+  await expect(card.getByLabel("Blood: 9 of 10")).toBeVisible();
+  await expect(card.getByRole("status")).toContainText("Saving, 6 taps waiting");
+  await expect.poll(attacked).toBe(1);
+  await expect.poll(blood).toBe(9);
+
+  // Reloaded there, the card still shows every tap, and the server gets those it hasn't had.
+  answers = true;
+  await p.reload();
+  await expect(inFight.getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+  await expect(inFight.getByRole("button", { name: "✓ Holds" })).toBeVisible();
+  await expect(card.getByLabel("Blood: 9 of 10")).toBeVisible();
+  await expect(card.getByRole("status")).toHaveText("Saved");
+  await expect(inFight.getByLabel("Physical attacks: 2 of 2")).toBeVisible();
+  expect(await attacked()).toBe(2);
+  expect(await blood()).toBe(9);
+});
+
 test("a Scene card shows an NPC's best attacks and defences, and its Pools and Powers sections follow a form", async ({ browser }) => {
   const custodian = await person(browser, "pools-custodian");
   makeCustodian(custodian.email);

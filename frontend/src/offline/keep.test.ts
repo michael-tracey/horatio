@@ -149,6 +149,7 @@ describe("taps waiting and signing out", () => {
     storage.setItem(`horatio.play.equipment.${ROSA}`, "{}");
     storage.setItem(`horatio.play.modifiers.${ROSA}`, "[]");
     storage.setItem(`horatio.feed.${ROSA}`, "{}");
+    storage.setItem(`horatio.fight.${NEW}`, "[]");
     storage.setItem("horatio.feed.sound", "1");
     storage.setItem("horatio.text-size", "large");
     setKeeping(ME, "on", storage);
@@ -160,6 +161,7 @@ describe("taps waiting and signing out", () => {
     expect(storage.getItem(`horatio.play.equipment.${ROSA}`)).toBeNull();
     expect(storage.getItem(`horatio.play.modifiers.${ROSA}`)).toBeNull();
     expect(storage.getItem(`horatio.feed.${ROSA}`)).toBeNull();
+    expect(storage.getItem(`horatio.fight.${NEW}`)).toBeNull();
     expect(storage.getItem("horatio.feed.sound")).toBe("1");
     expect(keptFor(storage)).toBeNull();
     expect(storage.getItem("horatio.text-size")).toBe("large");
