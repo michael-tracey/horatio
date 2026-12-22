@@ -143,6 +143,21 @@ export function find(map: Drawn, hidden: ReadonlySet<LayerKey>, chosen: Chosen |
   return pin && !hidden.has(pin.layer) ? { what: "pin", pin } : null;
 }
 
+/** Where to bring the map to: the points of a place. A new one each time it is asked for, so asking again goes there again. */
+export type Target = { points: readonly (readonly [number, number])[] };
+
+/** An area's border, or a pin's one point. */
+export function target(place: Place): Target {
+  return { points: place.what === "area" ? place.area.points : [[place.pin.x, place.pin.y]] };
+}
+
+/** The box around some points: least x and y, then most. */
+export function around(points: Target["points"]): [number, number, number, number] {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
 /** Who claims a domain, in a few words: "Camarilla", "Kit, Baron", "Unclaimed". */
 export function claimantText(c: ClaimantOut | null): string {
   if (!c || c.kind === "unclaimed") return "Unclaimed";

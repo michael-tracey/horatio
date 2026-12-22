@@ -16,7 +16,7 @@ import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
 import { today, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
-import { drawable, find, opening, shown, switched, type Chosen, type LayerKey } from "./mapLayers";
+import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
 import { PlaceCard, ToolIcon } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
@@ -96,7 +96,10 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [params, update] = useSearchParamsUpdate();
   const view: View = params.get("view") === "list" ? "list" : "map";
   const setView = (to: View) => {
-    if (to === "list") tools.stop();
+    if (to === "list") {
+      tools.stop();
+      setGoing(null);
+    }
     update(
       (now) => {
         if (to === "list") now.set("view", "list");
@@ -109,6 +112,10 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [hidden, setHidden] = useState<Set<LayerKey>>(() => new Set());
   const [chosen, setChosen] = useState<Chosen | null>(null);
   const [sheet, setSheet] = useState(false);
+  // The layers opened to list their places (#1605): kept while a phone's sheet is closed.
+  const [open, setOpen] = useState<Set<LayerKey>>(() => new Set());
+  // The place the map is being brought to, from the layers or the List.
+  const [going, setGoing] = useState<Target | null>(null);
   // Staff's: ended claims, kept as history, are off the map unless shown.
   const [past, setPast] = useState(false);
   // A real-world map is edited once it has loaded, with its tools on it from the first tap (#1541).
@@ -140,12 +147,30 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const canvas = drawable(map, worldMaps.data);
   const onSwitch = (key: LayerKey, on: boolean) => setHidden((h) => switched(h, key, on));
   const choose = tools.choosing ? setChosen : () => {};
+  // To a place on the map, chosen as a tap on it would: but while drawing, or placing a pin,
+  // only the map moves, and what is being done stays.
+  const go = (place: Place) => {
+    const layer = layerOf(place);
+    if (hidden.has(layer)) onSwitch(layer, true);
+    if (!pins.placing) choose(placeId(place));
+    if (view === "list") setView("map");
+    setSheet(false);
+    setGoing(target(place));
+  };
+  const onGo = canvas === "ready" ? go : undefined;
   // A pin dragged while editing saves with Undo, as the tools' other changes do; not while drawing.
   const onDrag = tools.on ? tools.movePin : pins.onDrag;
 
   const layers = (
     <>
-      <LayerSwitches map={seen} hidden={hidden} onSwitch={onSwitch} />
+      <LayerSwitches
+        map={seen}
+        hidden={hidden}
+        onSwitch={onSwitch}
+        open={open}
+        onOpen={(key, on) => setOpen((o) => switched(o, key, !on))}
+        onGo={onGo}
+      />
       {map.can_edit && <PastClaimsSwitch map={map} on={past} onChange={setPast} />}
     </>
   );
@@ -156,14 +181,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         map={seen}
         hidden={hidden}
         troupeId={troupeId}
-        onShow={
-          canvas === "ready"
-            ? (c) => {
-                setChosen(c);
-                setView("map");
-              }
-            : undefined
-        }
+        onShow={onGo}
       />
     );
   } else if (map.kind === "world" && worldMaps.isPending) {
@@ -189,6 +207,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             areas={drawn.areas}
             pins={drawn.pins}
             chosen={chosen}
+            going={going}
             onChoose={choose}
             onPoint={pins.onPoint}
             onDrag={onDrag}
@@ -205,6 +224,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 areas={drawn.areas}
                 pins={drawn.pins}
                 chosen={chosen}
+                going={going}
                 onChoose={choose}
                 onPoint={pins.onPoint}
                 onDrag={onDrag}
@@ -266,7 +286,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         </div>
         {side && (
           <Card dense title="Layers">
-            {layers}
+            {/* No taller than the map beside it, so that stays in sight down a long layer. */}
+            <div className="-mx-1 overflow-y-auto px-1 lg:max-h-[calc(70vh-4.5rem)]">{layers}</div>
           </Card>
         )}
       </div>

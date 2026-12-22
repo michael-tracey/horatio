@@ -560,7 +560,8 @@ On the map:
 - Drag to move it, and pinch, scroll or double-tap to zoom in. **Zoom in**, **Zoom out** and **Show the whole map** are at its side.
 - Tap a place for a card with its name and what it is, such as "Domain claimed by Kit, Baron" or "Your character's Haven". Staff also see whether a claim is secret or not current, a claim's dates and notes, and a link to the place's own record: the location, the feeding territories or the claimant's sheet.
 - **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens and Labelled points. Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
-- **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map with that place's card open.
+- **To find a place**, open its layer with the arrow beside its name: it lists what is on it by name. Press a place and the map zooms to it and opens its card, switching the layer on if it was off. While you're drawing or placing a pin, only the map moves.
+- **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map, zoomed to that place, with its card open.
 - When the troupe has more than one map, choose one at the top. It opens on the main map.
 
 ### Locations

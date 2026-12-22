@@ -2,42 +2,98 @@ import { useId } from "react";
 import { Link } from "react-router";
 import type { MapOut } from "../../api/types";
 import { Toggle } from "../../components/Toggle";
+import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
-import { claimDates, counted, grouped, offered, placeId, placeName, placeWhat, recordLink, type Chosen, type LayerKey } from "./mapLayers";
+import { areaStyle, claimDates, counted, grouped, layerOf, offered, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
 import { Swatch } from "./mapParts";
 
-/** A switch for each layer the viewer has, with its mark and how many it holds. */
-export function LayerSwitches({ map, hidden, onSwitch }: { map: MapOut; hidden: ReadonlySet<LayerKey>; onSwitch: (key: LayerKey, on: boolean) => void }) {
-  const layers = offered(map);
+// A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
+const ROW = "min-h-11 justify-start! text-left font-normal! text-parchment! hover:text-gold! focus-visible:-outline-offset-2!";
+const EVERY: ReadonlySet<LayerKey> = new Set();
+
+/**
+ * Each layer the viewer has, with how many it holds and its switch. Its chevron or name
+ * opens it (#1605): its places by name, each with its mark, in the List's order. Pressing
+ * one goes to it on the map, where the map can be drawn (`onGo`).
+ */
+export function LayerSwitches({
+  map,
+  hidden,
+  onSwitch,
+  open,
+  onOpen,
+  onGo,
+}: {
+  map: MapOut;
+  hidden: ReadonlySet<LayerKey>;
+  onSwitch: (key: LayerKey, on: boolean) => void;
+  /** The layers whose places are listed. */
+  open: ReadonlySet<LayerKey>;
+  onOpen: (key: LayerKey, open: boolean) => void;
+  onGo?: (place: Place) => void;
+}) {
+  const id = useId();
+  const layers = grouped(map, EVERY);
   if (layers.length === 0) return <Empty>Nothing is marked on this map yet.</Empty>;
   return (
     <div role="group" aria-label="Layers" className="flex flex-col">
-      {layers.map((l) => (
-        <Toggle
-          key={l.key}
-          end
-          aria-label={l.label}
-          className="min-h-11"
-          label={
-            <span className="flex items-center gap-2">
-              <Swatch layer={l.key} />
-              <span>{l.label}</span>
-              <span className="text-mist">{counted(map, l.key)}</span>
-            </span>
-          }
-          checked={!hidden.has(l.key)}
-          onChange={(on) => onSwitch(l.key, on)}
-        />
-      ))}
+      {layers.map(({ layer: l, places }) => {
+        const listed = open.has(l.key);
+        const listId = `${id}-${l.key}`;
+        return (
+          <div key={l.key}>
+            {/* An open layer's own row stays in sight down a long list, to close it or switch it. */}
+            <div className={`flex items-start gap-3 ${listed ? "sticky top-0 z-10 bg-dusk" : ""}`}>
+              <Button
+                variant="ghost"
+                aria-expanded={listed}
+                aria-controls={listed ? listId : undefined}
+                className={`${ROW} min-w-0 flex-1 px-0!`}
+                onClick={() => onOpen(l.key, !listed)}
+              >
+                <Chevron open={listed} />
+                <span className="min-w-0 wrap-anywhere">{l.label}</span>
+                <span className="text-mist">{counted(map, l.key)}</span>
+              </Button>
+              <Toggle hideLabel label={l.label} aria-label={l.label} className="min-h-11" checked={!hidden.has(l.key)} onChange={(on) => onSwitch(l.key, on)} />
+            </div>
+            {listed && (
+              <ul id={listId} aria-label={l.label} className="mb-2 flex flex-col pl-4 text-sm">
+                {places.map((place) => (
+                  <li key={`${place.what}-${placeId(place).id}`}>
+                    <LayerItem place={place} onGo={onGo} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
     </div>
+  );
+}
+
+/** A place in its layer: its mark, a clan's territory in its clan's colour, and its name. */
+function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => void }) {
+  const words = (
+    <>
+      <Swatch layer={layerOf(place)} colour={place.what === "area" ? areaStyle(place.area).colour : null} />
+      <span className="min-w-0 wrap-anywhere">{placeName(place) || "Unnamed"}</span>
+    </>
+  );
+  if (!onGo) return <span className="flex min-h-11 items-center gap-2 px-1">{words}</span>;
+  return (
+    <Button variant="ghost" className={`${ROW} w-full scroll-mt-12 px-1!`} onClick={() => onGo(place)}>
+      {words}
+    </Button>
   );
 }
 
 /**
  * The List (#1521): the same places as the map, in words, by layer, for a screen
  * reader and as the quick view on a small phone. It follows the layer switches.
- * Where the map can be drawn, Show on the map goes back to it with the place chosen.
+ * Where the map can be drawn, Show on the map goes back to it, and to the place, chosen.
  */
 export function MapList({
   map,
@@ -48,7 +104,7 @@ export function MapList({
   map: MapOut;
   hidden: ReadonlySet<LayerKey>;
   troupeId: string;
-  onShow?: (chosen: Chosen) => void;
+  onShow?: (place: Place) => void;
 }) {
   const id = useId();
   const { day } = useDates();
@@ -81,7 +137,7 @@ export function MapList({
                     </Link>
                   )}
                   {onShow && (
-                    <Button variant="ghost" className="min-h-11 px-2" aria-label={`Show ${name} on the map`} onClick={() => onShow(placeId(place))}>
+                    <Button variant="ghost" className="min-h-11 px-2" aria-label={`Show ${name} on the map`} onClick={() => onShow(place)}>
                       Show on the map
                     </Button>
                   )}

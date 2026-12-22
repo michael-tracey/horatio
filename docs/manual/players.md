@@ -758,7 +758,7 @@ The troupe's page (its **Overview**) shows its upcoming **Games** to its members
 
 Once your troupe has a map, its page has a **Map** tab beside **The setting**. It shows the city as the domain knows it: its districts, the domain claims proclaimed and in force, the feeding territories (where the troupe plays them), the Elysiums and the venue of a game to come, and points the storytellers have marked for everyone. It also shows your own characters' Havens and the locations they control, and no one else's. What the storytellers keep to themselves, such as secret claims and the troupe's other locations, isn't on it.
 
-Drag the map to move it, and pinch or double-tap to zoom in. Tap a place for its name and what it is, such as "Your character's Haven". **Layers** switches each kind of place on and off, and **List** shows the same places as a list, by layer. Where the troupe has more than one map, choose one at the top.
+Drag the map to move it, and pinch or double-tap to zoom in. Tap a place for its name and what it is, such as "Your character's Haven". **Layers** switches each kind of place on and off. To find a place, open its layer there with the arrow beside its name, then press the place: the map zooms to it. **List** shows the same places as a list, by layer. Where the troupe has more than one map, choose one at the top.
 
 ## Reading the troupe's news
 
