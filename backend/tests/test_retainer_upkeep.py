@@ -14,11 +14,12 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from horatio import downtimes, troupe_zones
-from horatio.models import AuditEvent, Character, RetainerGrowth
+from horatio.models import AuditEvent, Character, Retainer, RetainerGrowth
 from tests.api_helpers import Person, Troupe, new_character
 from tests.test_api_checkin import check_in, game, open_checkin, send, tap, view
 from tests.test_api_downtimes import new_cycle, open_cycle
-from tests.test_api_retainers import give_retainers, make_npc, put, with_both
+from tests.test_api_free_changes import accepted
+from tests.test_api_retainers import give_merit, give_retainers, make_npc, put, with_both
 from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
 NEW_YORK = "America/New_York"
@@ -462,6 +463,35 @@ def test_growth_goes_to_the_linked_npc_or_is_banked_once_a_month(
     close_on(troupe, monkeypatch, date(2026, 12, 2))
     assert listed(troupe.storyteller, character_id)["Pike"]["banked_xp"] == 8
     assert len(session.scalars(select(RetainerGrowth)).all()) == 4
+
+
+@pytest.mark.parametrize("from_merit", [False, True])
+def test_a_retainer_neglected_as_a_cycle_closes_is_saved_once_and_still_grows(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch, from_merit: bool
+) -> None:
+    """One with nothing kept for it yet (#1580): neglect keeps the row that growth
+    then goes on. Neglect costs it nothing by itself, so it grows as the rest do."""
+    character_id = accepted(troupe)
+    if from_merit:
+        give_merit(troupe, character_id, "Ardent Companion", 3)
+    else:
+        give_retainers(troupe, character_id, 1, "Pike")
+    set_rules(troupe, upkeep=MONTHLY | {"amount": 10, "pool": "willpower"}, growth=4)
+
+    def shown() -> list[tuple[str, str | None, int]]:
+        found = troupe.player.client.get(f"/characters/{character_id}/retainers").json()
+        return [(r["name"], r["neglected_on"], r["banked_xp"]) for r in found["retainers"]]
+
+    close_on(troupe, monkeypatch, date(2026, 11, 3))
+
+    name = "" if from_merit else "Pike"
+    assert shown() == [(name, "2026-11-03", 4)]
+    # The next month's finds the same one, neglected since the first.
+    close_on(troupe, monkeypatch, date(2026, 12, 2))
+    assert shown() == [(name, "2026-11-03", 8)]
+    assert len(session.scalars(select(Retainer)).all()) == 1
+    assert actions(session, troupe).count("retainer.neglected") == 2
+    assert actions(session, troupe).count("retainer.grew") == 2
 
 
 def test_a_character_removed_from_the_cycle_pays_no_upkeep_and_gains_nothing(
