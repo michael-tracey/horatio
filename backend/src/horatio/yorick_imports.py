@@ -45,7 +45,14 @@ from typing import Any, BinaryIO
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, backups, import_yorick_bundle, pictures, yorick_bundle
+from horatio import (
+    audit,
+    backups,
+    import_yorick_bundle,
+    pictures,
+    yorick_bundle,
+    yorick_reports,
+)
 from horatio.config import get_settings
 from horatio.db import get_sessionmaker
 from horatio.import_yorick_print import (
@@ -544,12 +551,7 @@ def run_on(
     all_printed = [c.printed for c in bundle.vampires] if bundle is not None else read_file(path)
     selected = set(selected_ids) if selected_ids is not None else None
     printed = [c for c in all_printed if selected is None or c.legacy_id in selected]
-    pending = {
-        c["printed"]["legacy_id"]
-        for c in (record.report or {}).get("characters", [])
-        if c["outcome"] in {"made", "overwritten", "undecided", "failed"}
-    }
-    complete = selected is None or pending <= selected
+    complete = selected is None or pending(record) <= selected
     table = table_for(record)
     by_hand = list(record.by_hand or [])
     made_backup: str | None = None
@@ -624,6 +626,16 @@ def run_on(
             shutil.rmtree(folder, ignore_errors=True)
 
 
+def pending(record: YorickImport) -> set[str]:
+    """The Yorick ids of the characters its report has still to import."""
+    report = yorick_reports.read(record)
+    return {
+        c.printed.legacy_id
+        for c in (report.characters if report else [])
+        if c.outcome in {"made", "overwritten", "undecided", "failed"}
+    }
+
+
 def keep_report(
     record: YorickImport,
     results: list[Result],
@@ -635,10 +647,10 @@ def keep_report(
 ) -> None:
     """Keep the report. `about` is what it says of a bundle as a whole."""
     read_from = "the bundle" if about else "the page"
-    record.report = {
-        "summary": summary(results, dry_run, table.left_out, by_hand, read_from, about or ()),
-        "characters": [record_of(r) for r in results],
-    }
+    record.report = yorick_reports.to_keep(
+        summary(results, dry_run, table.left_out, by_hand, read_from, about or ()),
+        [record_of(r) for r in results],
+    )
     record.report_text = report_text(
         results, dry_run, table.left_out, by_hand, read_from, about or ()
     )

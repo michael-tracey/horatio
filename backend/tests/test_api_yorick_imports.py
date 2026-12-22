@@ -1,8 +1,11 @@
 """The custodian's import from Yorick, in the app (#518), from a made-up page in the
 Print Characters format (tests/fixtures/yorick_print.html), never the real one."""
 
+import copy
 import io
 import itertools
+import json
+import logging
 import os
 import time
 import uuid
@@ -18,12 +21,15 @@ from PIL import Image
 from sqlalchemy import Connection, func, select
 from sqlalchemy.orm import Session
 
-from horatio import backups, sheets, yorick_imports
+from horatio import backups, sheets, yorick_imports, yorick_reports
 from horatio.config import get_settings
 from horatio.models import AuditEvent, Character, CharacterTrait, User, YorickImport
 from tests.api_helpers import Person, Troupe, new_character
 
 FIXTURE = Path(__file__).parent / "fixtures" / "yorick_print.html"
+# The dry run of that page as the first version of the import kept it (0dcc18e4, #518),
+# with an NPC of the troupe already called "agnes  wren".
+OLD_REPORT = Path(__file__).parent / "fixtures" / "yorick_report_518.json"
 PAGE = "Print Troupe Characters.html"
 PORTRAIT = "Print Troupe Characters_files/0a1b2c3d4e5f_thumbnail_128_bqmm.jpg"
 FAKE_PG_DUMP = """#!/bin/sh
@@ -825,3 +831,172 @@ def test_the_troupes_under_way_are_listed(troupe: Troupe) -> None:
     assert [(i["troupe_name"], i["report_kind"], i["running"]) for i in listed] == [
         ("Lords of the Night", "dry_run", False)
     ]
+
+
+# --- the report as it is kept (#1559) ---------------------------------------------------------
+
+
+def keep(session: Session, raw: Any) -> None:
+    """Put `raw` in place of the report kept."""
+    session.expire_all()
+    record = session.scalars(select(YorickImport)).one()
+    record.report, record.report_kind, record.report_at = raw, "dry_run", datetime.now(UTC)
+    record.report_stale = False
+    session.commit()
+
+
+def old_report(*gained: str) -> dict[str, Any]:
+    """The first shape a report was kept in, with the fields it had gained since."""
+    found: dict[str, Any] = json.loads(OLD_REPORT.read_text())
+    for character in found["characters"]:
+        if "in_clan" in gained:
+            character["printed"]["in_clan"] = []
+        if "gives" in gained:
+            for trait in character["traits"]:
+                trait["gives"] = []
+        if "bundle" in gained:
+            character["printed"]["free"] = None
+            character |= {"notes": [], "player_email": None}
+    return found
+
+
+@pytest.mark.usefixtures("kept")
+def test_a_report_is_kept_with_its_version(troupe: Troupe, session: Session) -> None:
+    uploaded(troupe)
+
+    record = session.scalars(select(YorickImport)).one()
+
+    assert record.report is not None and record.report["version"] == yorick_reports.VERSION
+    read = yorick_reports.read(record)
+    assert read is not None and read.model_dump(mode="json") == record.report
+
+
+@pytest.mark.usefixtures("kept")
+@pytest.mark.parametrize(
+    "gained",
+    [
+        # As first kept (#518), then with each field it gained: the notes' in-clan
+        # disciplines, the merits a merit gives, and what a bundle says (#1386).
+        (),
+        ("in_clan",),
+        ("in_clan", "gives"),
+        ("in_clan", "gives", "bundle"),
+    ],
+)
+def test_a_report_kept_before_versions_still_opens(
+    troupe: Troupe, session: Session, gained: tuple[str, ...]
+) -> None:
+    client = troupe.custodian.client
+    uploaded(troupe)
+    raw = old_report(*gained)
+    keep(session, copy.deepcopy(raw))
+
+    state = client.get(f"/yorick-imports/{troupe.id}").json()
+    assert state["undecided"] == 1
+    assert state["cannot_import"].startswith("1 printed character share")
+    found = report(troupe)
+    assert found["summary"] == raw["summary"]
+    agnes = by_name(found)["Agnes Wren"]
+    assert agnes["outcome"] == "undecided" and agnes["matches"][0]["name"] == "agnes  wren"
+    assert agnes["notes"] == [] and agnes["player_email"] is None
+    thaddeus = by_name(found)["Thaddeus Ashby"]
+    assert thaddeus["refused"] == ["Faction: Loyalist: Only a Sabbat character has a Faction."]
+    # The file is as it was kept, and reading it changed nothing.
+    records = client.get(f"/yorick-imports/{troupe.id}/characters.json").json()
+    assert records == [
+        {k: v for k, v in c.items() if k != "player_email"} for c in raw["characters"]
+    ]
+    session.expire_all()
+    assert session.scalars(select(YorickImport)).one().report == raw
+
+    # It can be chosen from and imported from. The page stays for those still to come.
+    decided = client.put(
+        f"/yorick-imports/{troupe.id}/decisions/aGnEsWr3n1", json={"choice": "skip"}
+    )
+    assert decided.status_code == 200, decided.text
+    keep(session, raw)
+    state = import_now(troupe, selected_ids=["Th4ddAshby"])
+    assert state["error"] is None and state["page"] is not None
+    assert sorted(imported(session)) == ["Thaddeus Ashby"]
+
+
+def broken(change: Callable[[dict[str, Any]], Any]) -> Any:
+    found = old_report("in_clan", "gives", "bundle")
+    return change(found) or found
+
+
+@pytest.mark.usefixtures("kept")
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {},
+        ["Agnes Wren"],
+        {"summary": []},
+        broken(lambda r: r.update(version=99)),
+        # One that says its version is not filled in as an old one is.
+        broken(lambda r: r.update(version=1) or r["characters"][0].pop("notes") and None),
+        broken(lambda r: r.update(characters={"Agnes Wren": 1})),
+        broken(lambda r: r["characters"].append("Agnes Wren")),
+        broken(lambda r: r["characters"][0].update(printed=None)),
+        broken(lambda r: r["characters"][0].update(outcome="Agnes Wren")),
+        broken(lambda r: r["characters"][0].update(traits="Agnes Wren")),
+        broken(lambda r: r["characters"][0].update(extra="Agnes Wren")),
+    ],
+)
+def test_a_report_that_cannot_be_read_says_so_and_breaks_nothing_else(
+    troupe: Troupe,
+    session: Session,
+    raw: Any,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The migrations the tests run set logging up, which switches off the loggers there.
+    monkeypatch.setattr(yorick_reports.log, "disabled", False)
+    client = troupe.custodian.client
+    uploaded(troupe)
+    keep(session, raw)
+    why = "The report kept here can't be read. Upload the page again to make a new one."
+
+    with caplog.at_level(logging.WARNING, "horatio.yorick_reports"):
+        listed = client.get("/yorick-imports")
+        assert listed.status_code == 200
+        assert [i["report_kind"] for i in listed.json()] == ["dry_run"]
+        state = client.get(f"/yorick-imports/{troupe.id}")
+        assert state.status_code == 200, state.text
+        assert (state.json()["undecided"], state.json()["cannot_import"]) == (0, why)
+        assert state.json()["page"] is not None
+        for response in (
+            client.get(f"/yorick-imports/{troupe.id}/report"),
+            client.get(f"/yorick-imports/{troupe.id}/characters.json"),
+            client.post(f"/yorick-imports/{troupe.id}/import", json={}),
+            client.post(f"/yorick-imports/{troupe.id}/import", json={"selected_ids": ["x"]}),
+            client.put(
+                f"/yorick-imports/{troupe.id}/decisions/aGnEsWr3n1", json={"choice": "skip"}
+            ),
+        ):
+            assert (response.status_code, response.json()) == (409, {"detail": why})
+    # The log says where it is wrong, and never what it holds.
+    logged = [r.getMessage() for r in caplog.records if r.name == "horatio.yorick_reports"]
+    assert logged and all(troupe.id in line for line in logged)
+    assert not any("Wren" in line for line in logged)
+
+    # The page uploaded again puts it right.
+    uploaded(troupe)
+    assert len(report(troupe)["characters"]) == 3
+
+
+@pytest.mark.usefixtures("kept")
+def test_a_report_not_in_its_shape_is_never_kept(
+    troupe: Troupe, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uploaded(troupe)
+    before = report(troupe)
+    record_of = yorick_imports.record_of
+    monkeypatch.setattr(yorick_imports, "record_of", lambda r: record_of(r) | {"xp": "12"})
+
+    state = import_now(troupe)
+
+    assert state["error"] == "The report could not be put together, so nothing was saved."
+    assert state["job"] is None and state["page"] is not None
+    assert imported(session) == {}
+    assert report(troupe) == before

@@ -21,8 +21,8 @@ from horatio.models import AuditEvent, ServerSetting
 
 LAST = "audit_purge"
 EVERY = timedelta(days=1)
-# Rows one delete takes, and the most one round of the worker deletes; what is
-# left waits for the next round, seconds later.
+# Rows one delete takes, and the most one round of the worker's maintenance deletes;
+# what is left waits for the next, minutes later (horatio.delivery.maintain_due_now).
 BATCH = 2000
 MOST = 10_000
 

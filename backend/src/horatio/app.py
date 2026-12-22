@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Respons
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from horatio import (
+    content_security,
     delivery,
     link_previews,
     map_placement,
@@ -178,9 +179,10 @@ from horatio.config import get_settings
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Run the delivery worker alongside the API (horatio.delivery), and its slow round
-    apart, for long jobs such as closing conversations."""
+    """Run the delivery worker alongside the API (horatio.delivery), and apart from it
+    its slow round, for long jobs such as closing conversations, and its maintenance."""
     interval = get_settings().delivery_interval
+    maintenance = get_settings().maintenance_interval
     workers = (
         [
             asyncio.create_task(delivery.send_forever(interval)),
@@ -189,6 +191,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if interval > 0
         else []
     )
+    if interval > 0 and maintenance > 0:
+        workers.append(asyncio.create_task(delivery.maintain_forever(maintenance)))
     # World maps' tiles a restart left half taken (horatio.map_tiles).
     try:
         await asyncio.to_thread(map_tiles.resume)
@@ -270,15 +274,21 @@ async def refuse_nul(
 #   it could trick a signed-in player into clicking a real button. Nothing in Horatio
 #   frames its own pages; the email design's preview is a sandboxed srcdoc, which
 #   these don't touch.
+# - A page loads and runs only what horatio.content_security lists (issue #1563), and
+#   nothing is run as a script that wasn't sent as one.
 # - No page tells anyone, Horatio included, the address it was opened at (issue
 #   #1060): a reset, claim, unsubscribe or calendar link's address is its secret
 #   (horatio.secret_links), and the browser would otherwise send it as the Referer of
 #   the page's every request.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Content-Security-Policy": content_security.POLICY,
+    "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
 }
+
+
+API_DOCS_POLICIES = content_security.api_docs_policies(app)
 
 
 @app.middleware("http")
@@ -287,9 +297,13 @@ async def send_security_headers(
 ) -> Response:
     """Add SECURITY_HEADERS to every answer: the app's pages, the API, and its errors.
 
-    Added after the CSRF check, so it wraps it and that refusal carries them too.
+    Added after the CSRF check, so it wraps it and that refusal carries them too. An
+    answer that set a policy of its own keeps it: index.html, whose inline scripts are
+    let in, and an SVG, which may do nothing at all.
     """
     response = await call_next(request)
+    if request.url.path in API_DOCS_POLICIES:
+        response.headers["Content-Security-Policy"] = API_DOCS_POLICIES[request.url.path]
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
     return response
@@ -510,6 +524,9 @@ def serve_frontend(dist: Path, target: FastAPI = app) -> None:
     # need checking again. The rest keep their names from build to build (the
     # service worker, the manifest, the icons), so they are checked every time too.
     fresh = {"Cache-Control": "no-cache"}
+    # The page itself, with the inline scripts it was built with let in. Worked out here,
+    # before a public page's link preview puts anyone's words in it.
+    page = {**fresh, "Content-Security-Policy": content_security.with_scripts(index)}
     hashed = {"Cache-Control": "public, max-age=31536000, immutable"}
 
     @target.get("/{path:path}", include_in_schema=False)
@@ -526,7 +543,7 @@ def serve_frontend(dist: Path, target: FastAPI = app) -> None:
         preview = link_previews.for_path(db, path)
         if preview is not None:
             return HTMLResponse(
-                link_previews.with_preview(index, preview, public_url), headers=fresh
+                link_previews.with_preview(index, preview, public_url), headers=page
             )
         candidate = (dist / path).resolve()
         if (
@@ -541,7 +558,7 @@ def serve_frontend(dist: Path, target: FastAPI = app) -> None:
         # asked for a script.
         if path.startswith("assets/") or (path != "index.html" and PurePosixPath(path).suffix):
             raise HTTPException(status_code=404)
-        return HTMLResponse(index, headers=fresh)
+        return HTMLResponse(index, headers=page)
 
 
 _frontend_dist = get_settings().frontend_dist

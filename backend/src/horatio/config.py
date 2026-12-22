@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     custodian_contact: str | None = None
     # How often the API sends deliveries waiting on connectors, in seconds; 0 stops it.
     delivery_interval: float = 15
+    # How often one of the API's processes does the maintenance nobody waits for
+    # (horatio.delivery.maintain_due_now), in seconds; 0 stops it, as does a
+    # delivery_interval of 0.
+    maintenance_interval: float = 300
     # Whether everyone hears of a new blog article on the bell (horatio.blog_bell). The
     # e2e suite turns it off: a notice to every account would change the bell's count
     # in whatever other test is running at the time.

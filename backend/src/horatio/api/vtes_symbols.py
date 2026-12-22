@@ -13,7 +13,12 @@ from horatio.auth.deps import CurrentUser
 router = APIRouter(prefix="/vtes-symbols", tags=["dark pack"])
 
 # An SVG opened on its own runs nothing and loads nothing.
-SVG = {**CACHE, "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox"}
+SVG = {
+    **CACHE,
+    "Content-Security-Policy": (
+        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
+    ),
+}
 
 
 @router.get("/fonts/{name}", response_class=FileResponse)

@@ -155,7 +155,9 @@ def test_exporting_changes_nothing_about_the_cycle(scene: Scene, session: Sessio
 
     # The downloads go in the troupe's log; reading the print view doesn't.
     logged = session.scalars(
-        select(AuditEvent).where(AuditEvent.action == "downtime.exported")
+        select(AuditEvent)
+        .where(AuditEvent.action == "downtime.exported")
+        .order_by(AuditEvent.created_at, AuditEvent.id)
     ).all()
     assert [(e.data["format"], e.data["left_out"]) for e in logged] == [
         ("Markdown", 0),
