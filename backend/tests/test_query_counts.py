@@ -10,15 +10,21 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, event
+from sqlalchemy import Connection, event, select
 from sqlalchemy.orm import Session
 
-from horatio import request_cache
+from horatio import boon_audits, quest_actions, request_cache
 from horatio.app import app
 from horatio.db import get_session, keep_loaded
-from horatio.models import Character
-from tests.api_helpers import Person, Troupe
+from horatio.models import BoonAudit, Character, RetainerGrowth, Submission, User
+from horatio.models import Troupe as TroupeRow
+from tests.api_helpers import Person, Troupe, sign_up
+from tests.test_api_boon_audits import Audits
+from tests.test_api_downtimes import member_character, new_cycle, open_cycle
 from tests.test_api_free_changes import accepted
+from tests.test_api_quest_actions import downtime, ok, quest_question, quests_on, sent_quest
+from tests.test_api_retainers import give_retainers, make_npc
+from tests.test_retainer_upkeep import close, save, set_rules
 
 # The test's own transaction, around each request's.
 SAVEPOINTS = ("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")
@@ -100,6 +106,103 @@ def test_the_roster_and_play_tab_send_as_many_for_four_characters_as_for_one(
     for name in ("Bea", "Cora", "Dot"):
         accepted(troupe, name)
     assert [counted(statements, troupe.lead, url) for url in pages] == one
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_closing_a_cycle_reads_as_much_for_four_retainers_as_for_one(
+    troupe: Troupe, statements: list[str], session: Session, linked: bool
+) -> None:
+    """Growth (#1565): what it writes is a line for each Retainer; what it reads is not.
+    The first close makes the Retainers' rows, unless linking them to NPCs did."""
+    set_rules(troupe, growth=4)
+    reads: list[list[int]] = []
+    for name, retainers in (("Agnes", 1), ("Bea", 4)):
+        character_id = accepted(troupe, name)
+        names = [f"{name}'s {n}" for n in range(retainers)]
+        for each in names:
+            give_retainers(troupe, character_id, 1, each)
+        if linked:
+            npcs = {each: {"npc_id": make_npc(troupe, f"{each} NPC")} for each in names}
+            save(troupe.storyteller, character_id, **npcs)
+        # The first gives the month's growth; the second finds it given.
+        found: list[int] = []
+        for _ in range(2):
+            cycle = open_cycle(troupe, new_cycle(troupe))
+            statements.clear()
+            close(troupe, cycle)
+            found.append(sum(s.startswith("SELECT") for s in statements))
+        reads.append(found)
+        assert len(session.scalars(select(RetainerGrowth)).all()) == (1 if retainers == 1 else 5)
+        retired = troupe.player.client.post(
+            f"/characters/{character_id}/retire",
+            json={"reason": "off_field", "note": "", "listed": False},
+        )
+        assert retired.status_code == 200, retired.text
+    assert reads[0] == reads[1]
+
+
+@pytest.mark.parametrize("chosen", [1, 3])
+def test_quest_actions_are_checked_and_joined_with_as_many_reads_for_three_as_for_one(
+    troupe: Troupe, statements: list[str], connection: Connection, chosen: int
+) -> None:
+    """The quests a character may choose are read once for a save, and once they are
+    joined, submitting again reads them all in one (#1565)."""
+    quests_on(troupe)
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    bram = member_character(troupe, sign_up(troupe.client_for, "second"), "Bram")
+    open_cycle(troupe, new_cycle(troupe))
+    quests = [sent_quest(troupe, bram, name=f"Quest {n}") for n in range(chosen)]
+    for quest_id in quests:
+        ok(
+            troupe.storyteller.client.post(
+                f"/quests/{quest_id}/members", json={"character_ids": [agnes], "joined": False}
+            )
+        )
+    question = quest_question(downtime(troupe.player, agnes))
+    answers = [
+        {"question_id": question, "slot": n, "body": "", "structured": {"quest_id": quest_id}}
+        for n, quest_id in enumerate(quests, 1)
+    ]
+    url = f"/characters/{agnes}/downtime"
+    statements.clear()
+    ok(troupe.player.client.put(f"{url}/answers", json={"answers": answers}))
+    # Once to check them all, and once for the form sent back.
+    assert sum("FROM quests JOIN troupes" in " ".join(s.split()) for s in statements) == 2
+    ok(troupe.player.client.post(f"{url}/submit"))
+    for quest_id in quests:
+        assert ok(troupe.player.client.get(f"/characters/{agnes}/quests/{quest_id}"))["role"] == (
+            "joined"
+        )
+
+    with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
+        submission = db.scalars(select(Submission)).one()
+        character = db.scalars(select(Character).where(Character.name == "Agnes")).one()
+        player = db.get_one(User, character.player_id)
+        statements.clear()
+        quest_actions.join_chosen(db, player, character, submission)
+        assert len(statements) == 1
+
+
+def test_the_audits_a_character_was_given_are_read_in_one_whatever_troupes_made_them(
+    client_for: Callable[[], TestClient], session: Session, statements: list[str]
+) -> None:
+    court = Audits(Troupe(client_for, session))
+    ok(court.make(court.bram, given_to=court.agnes), 201)
+    first = session.scalars(select(BoonAudit)).one()
+    agnes_id = first.given_to_id
+    lead_id = session.get_one(TroupeRow, first.troupe_id).lead_user_id
+    for name, on in (("Elsewhere", True), ("Further off", True), ("No ledger", False)):
+        other = TroupeRow(name=name, lead_user_id=lead_id, boons=on)
+        session.add(other)
+        session.flush()
+        session.add(BoonAudit(troupe_id=other.id, given_to_id=agnes_id, made_by=lead_id))
+    session.commit()
+    session.expunge_all()
+    agnes = session.get_one(Character, agnes_id)
+    statements.clear()
+    # The troupe with its ledger off is left out.
+    assert len(boon_audits.given_to(session, agnes)) == 3
+    assert len(statements) == 1
 
 
 def test_a_kept_read_is_read_again_after_the_session_writes(

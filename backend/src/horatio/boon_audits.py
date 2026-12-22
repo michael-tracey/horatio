@@ -252,15 +252,13 @@ def give(
 def given_to(db: Session, character: Character) -> list[BoonAudit]:
     """The audits given to the character, in every troupe whose ledger is on, newest
     first."""
-    return [
-        a
-        for a in db.scalars(
-            select(BoonAudit)
-            .where(BoonAudit.given_to_id == character.id)
-            .order_by(BoonAudit.created_at.desc(), BoonAudit.id.desc())
-        )
-        if (t := db.get(Troupe, a.troupe_id)) is not None and boons.tracked(t)
-    ]
+    rows = db.execute(
+        select(BoonAudit, Troupe)
+        .join(Troupe, BoonAudit.troupe_id == Troupe.id)
+        .where(BoonAudit.given_to_id == character.id)
+        .order_by(BoonAudit.created_at.desc(), BoonAudit.id.desc())
+    )
+    return [a for a, troupe in rows if boons.tracked(troupe)]
 
 
 def of_troupe(db: Session, troupe: Troupe, keeper: Keeper) -> list[BoonAudit]:

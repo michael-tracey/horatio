@@ -29,10 +29,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import Text, and_, cast, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, quests, responses
+from horatio import audit, quests, request_cache, responses
 from horatio.models import (
     Answer,
     Character,
@@ -40,6 +40,7 @@ from horatio.models import (
     DowntimeCycle,
     Quest,
     Question,
+    QuestMember,
     QuestScenario,
     Response,
     Submission,
@@ -107,7 +108,13 @@ def check_answer(
         if answered is None and current is not None:
             kept["scenario"] = current.number
         return kept, quest
-    if quest.id not in {q.id for q, _ in choices(db, character, cycle)}:
+    # The same for every Quest action being saved, so read once for them all.
+    open_to = request_cache.remembered(
+        db,
+        ("quest_choices", character.id, cycle.id),
+        lambda: frozenset(q.id for q, _ in choices(db, character, cycle)),
+    )
+    if quest.id not in open_to:
         raise unprocessable(f"{character.name} cannot take part in {quest.name}.")
     scenario = quests.current_scenario(db, quest)
     if scenario is None:
@@ -118,15 +125,19 @@ def check_answer(
 def join_chosen(db: Session, user: User, character: Character, submission: Submission) -> None:
     """On submitting: join the party of each quest the character's Quest actions name,
     where it is not in it yet."""
-    rows = db.scalars(
-        select(Answer)
+    rows = db.execute(
+        select(Quest, QuestMember.status)
+        .join(Answer, Answer.structured["quest_id"].astext == cast(Quest.id, Text))
         .join(Question, Answer.question_id == Question.id)
+        .outerjoin(
+            QuestMember,
+            and_(QuestMember.quest_id == Quest.id, QuestMember.character_id == character.id),
+        )
         .where(Answer.submission_id == submission.id, Question.kind == "quest")
+        .order_by(Answer.id)
     )
-    for answer in rows:
-        quest_id = quest_id_of(answer.structured)
-        quest = db.get(Quest, quest_id) if quest_id else None
-        if quest is None or quest.status != "active":
+    for quest, standing in rows:
+        if quest.status != "active" or standing == "joined":
             continue
         if quests.role_of(db, quest, character) in ("invited", "offered"):
             quests.join(db, user, quest, character)

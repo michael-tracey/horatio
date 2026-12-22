@@ -176,32 +176,39 @@ def troupe_of(db: Session, character: Character) -> Troupe | None:
     return troupe_zones.home_of(db, character)
 
 
-def kept_row(db: Session, character: Character, listed: retainers.Listed) -> Retainer | None:
-    """Its row, made for one with nothing kept yet; None for one held without a name,
-    which has nothing kept for it until it is named."""
-    if listed.row is not None:
-        return listed.row
-    if listed.given is not None:
-        row = Retainer(
-            character_id=character.id,
-            name="",
-            dots=listed.given.dots,
-            from_merit=listed.given.merit,
-            ghoul=listed.given.ghoul,
-            position=len(retainers.rows(db, character)),
-        )
-    elif listed.bought and listed.name:
-        row = Retainer(
-            character_id=character.id,
-            name=listed.name,
-            dots=listed.dots,
-            position=len(retainers.rows(db, character)),
-        )
-    else:
-        return None
-    db.add(row)
-    db.flush()
-    return row
+def kept_rows(
+    db: Session, character: Character, listed: Sequence[retainers.Listed]
+) -> list[Retainer | None]:
+    """Each one's row, made for one with nothing kept yet; None for one held without a
+    name, which has nothing kept for it until it is named."""
+    found: list[Retainer | None] = []
+    made: list[Retainer] = []
+    kept = 0 if all(e.row for e in listed) else len(retainers.rows(db, character))
+    for entry in listed:
+        row = entry.row
+        if row is None and entry.given is not None:
+            row = Retainer(
+                character_id=character.id,
+                name="",
+                dots=entry.given.dots,
+                from_merit=entry.given.merit,
+                ghoul=entry.given.ghoul,
+                position=kept + len(made),
+            )
+            made.append(row)
+        elif row is None and entry.bought and entry.name:
+            row = Retainer(
+                character_id=character.id,
+                name=entry.name,
+                dots=entry.dots,
+                position=kept + len(made),
+            )
+            made.append(row)
+        found.append(row)
+    if made:
+        db.add_all(made)
+        db.flush()
+    return found
 
 
 @dataclass
@@ -245,8 +252,7 @@ def neglect(
     names = [label(e) for e in judged.neglected]
     if not names:
         return names
-    for entry in judged.neglected:
-        row = kept_row(db, character, entry)
+    for row in kept_rows(db, character, judged.neglected):
         if row is not None and row.neglected_on is None:
             row.neglected_on = today
     troupe = troupe_of(db, character)
@@ -475,22 +481,33 @@ def grow(
     month: date,
     today: date,
 ) -> None:
-    """Each Retainer's month of growth, once a calendar month: on its NPC, or banked."""
+    """Each Retainer's month of growth, once a calendar month: on its NPC, or banked.
+    The caller holds the character's lock, so what was given already is read under it."""
     troupe = troupe_of(db, character)
-    for entry in listed:
-        if lost(entry, today):
-            continue
-        row = kept_row(db, character, entry)
-        if row is None:
-            continue
-        given = db.scalar(
-            select(RetainerGrowth.id).where(
-                RetainerGrowth.retainer_id == row.id, RetainerGrowth.month == month
+    serving = [e for e in listed if not lost(e, today)]
+    rows = kept_rows(db, character, serving)
+    ids = [r.id for r in rows if r is not None]
+    if not ids:
+        return
+    given = set(
+        db.scalars(
+            select(RetainerGrowth.retainer_id).where(
+                RetainerGrowth.retainer_id.in_(ids), RetainerGrowth.month == month
             )
         )
-        if given is not None:
+    )
+    npc_ids = {r.npc_id for r in rows if r is not None and r.npc_id and r.id not in given}
+    npcs = (
+        {c.id: c for c in db.scalars(select(Character).where(Character.id.in_(npc_ids)))}
+        if npc_ids
+        else {}
+    )
+    for entry, row in zip(serving, rows, strict=True):
+        if row is None or row.id in given:
             continue
-        npc = db.get(Character, row.npc_id) if row.npc_id else None
+        # Two bought under one name share a row, which grows once.
+        given.add(row.id)
+        npc = npcs.get(row.npc_id) if row.npc_id else None
         award: XpEntry | None = None
         if npc is not None:
             award = XpEntry(
