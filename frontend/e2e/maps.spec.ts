@@ -210,7 +210,7 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   // A tap at a place on the picture, with the map in the middle of the screen, clear of the
   // bars at the top and foot of a phone's; measured each time, as the page may have scrolled.
   const at = async (x: number, y: number) => {
-    await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await toMiddle(drawn);
     const picture = (await drawn.locator("image").first().boundingBox())!;
     const point = { x: picture.x + x * picture.width, y: picture.y + y * picture.height };
     if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
@@ -268,7 +268,7 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await l.screenshot(shots("map-pinned"));
   // Dragging the pin moves it, not the map, as players drag theirs (#1523).
   const handle = drawn.getByRole("button", { name: "Harbour Warehouse, Location" });
-  await handle.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await toMiddle(handle);
   // Its 44 px target, not the whole pin with its name beside it.
   const target = handle.locator("circle").first();
   const from = (await target.boundingBox())!;
@@ -413,7 +413,7 @@ test("maps: staff draw a clan territory, a personal domain and the Rack inside t
   const drawn = l.getByRole("group", { name: "Map: Two Courts" });
   await expect(drawn).toBeVisible();
   const at = async (x: number, y: number) => {
-    await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await toMiddle(drawn);
     const box = (await drawn.locator("image").first().boundingBox())!;
     const point = { x: box.x + x * box.width, y: box.y + y * box.height };
     if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
@@ -522,6 +522,40 @@ test("maps: staff draw a clan territory, a personal domain and the Rack inside t
   await expect(drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Ventrue" })).toHaveAttribute("data-colour", "#22aa66");
 });
 
+/**
+ * Brings a map to the middle of the screen, and waits until it rests there. Finishing a shape,
+ * or choosing where a pin goes, scrolls the panel under the map into view smoothly, and on a
+ * busy machine that can end after this scroll and undo it (#1584): so it is done again until
+ * the map has stayed put for some frames.
+ */
+async function toMiddle(map: Locator) {
+  await map.evaluate(async (el) => {
+    for (let still = 0; still < 5; ) {
+      el.scrollIntoView({ block: "center" });
+      const { top } = el.getBoundingClientRect();
+      await new Promise(requestAnimationFrame);
+      still = Math.abs(el.getBoundingClientRect().top - top) < 1 ? still + 1 : 0;
+    }
+  });
+}
+
+/**
+ * Puts the mouse over a pin that can be dragged on a real-world map, once it is drawn there:
+ * the pointer changes over it, as a person sees. The app says a pin is placed a moment before
+ * MapLibre has drawn it, and a press made in between pans the map (#1584).
+ */
+async function overPin(map: Locator, where: () => Promise<{ x: number; y: number }>) {
+  const { mouse } = map.page();
+  let point = { x: 0, y: 0 };
+  await expect(async () => {
+    point = await where();
+    await mouse.move(point.x - 60, point.y);
+    await mouse.move(point.x, point.y);
+    expect(await map.locator("canvas").evaluate((el) => el.style.cursor)).toBe("move");
+  }).toPass();
+  return point;
+}
+
 /** A real-world map's canvas, drawn: the tiles from Horatio's own server, and enough of the city on it to be more than a blank. */
 async function expectStreets(region: Locator, tiles: Promise<unknown>) {
   await tiles;
@@ -584,7 +618,7 @@ test.describe("maps: real-world maps in Setup", () => {
     // A tap at a point on the map, from its middle, in screen pixels; measured each time, as the
     // bars above the map change as the tools are used.
     const at = async (dx: number, dy: number) => {
-      await drawn.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await toMiddle(drawn);
       const box = (await drawn.boundingBox())!;
       return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
     };
@@ -667,8 +701,7 @@ test.describe("maps: real-world maps in Setup", () => {
     await tap(l.getByRole("region", { name: "The new pin" }).getByRole("button", { name: /Union Station/ }));
     await expect(l.getByText("Placed Union Station's pin.")).toBeVisible();
     const pinned = (await pinOf(l, map.id, "Union Station"))!;
-    const from = await at(0, 60);
-    await l.mouse.move(from.x, from.y);
+    const from = await overPin(drawn, () => at(0, 60));
     await l.mouse.down();
     await l.mouse.move(from.x + 40, from.y + 30, { steps: 5 });
     await l.mouse.up();
@@ -908,7 +941,7 @@ test("maps: staff let a Prince's player and a Baron's each edit their own domain
 
   // She proclaims feeding territories inside her domain: one for a clan, and her own personal domain.
   const at = async (x: number, y: number) => {
-    await theirs.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await toMiddle(theirs);
     const box = (await theirs.locator("image").first().boundingBox())!;
     const point = { x: box.x + x * box.width, y: box.y + y * box.height };
     if (isPhone(p)) await p.touchscreen.tap(point.x, point.y);
@@ -1144,7 +1177,7 @@ async function onScreen(region: Locator, view: { lat: number; lon: number; zoom:
   const size = 512 * 2 ** view.zoom;
   const x = (lo: number) => ((lo + 180) / 360) * size;
   const y = (la: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360)) / Math.PI) / 2) * size;
-  await region.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await toMiddle(region);
   const box = (await region.boundingBox())!;
   return { x: box.x + box.width / 2 + x(lon) - x(view.lon), y: box.y + box.height / 2 + y(lat) - y(view.lat) };
 }
@@ -1203,8 +1236,7 @@ test("maps: a player's Haven is pinned on a real-world map from its address, the
   await expect(card).toBeHidden();
 
   // They drag it a street or two along; it stops following the address.
-  const from = await onScreen(drawn, view, placed.x, placed.y);
-  await o.mouse.move(from.x, from.y);
+  const from = await overPin(drawn, () => onScreen(drawn, view, placed.x, placed.y));
   await o.mouse.down();
   await o.mouse.move(from.x + 30, from.y, { steps: 3 });
   await o.mouse.move(from.x + 60, from.y, { steps: 3 });
