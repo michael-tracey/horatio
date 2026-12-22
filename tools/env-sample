@@ -83,3 +83,20 @@ GOOGLE_CLIENT_FILE=
 # Where the Google sign-in is cached between runs. Default: tools/.google-token.json.
 # It reads your whole Drive: keep it private (it is gitignored); delete it to sign out.
 GOOGLE_TOKEN_FILE=
+
+
+# ===========================================================================================
+# Settings for import_locations.py (#1550): a troupe's locations from its spreadsheet.
+# ===========================================================================================
+# It uses HORATIO_URL, HORATIO_LOGIN and GOOGLE_CLIENT_FILE above. You sign in to Horatio as
+# the custodian: the import needs custodian access on (the script offers to switch it on).
+#
+# It reads the sheet as you, read-only (the spreadsheets.readonly scope), through the same
+# Desktop OAuth client. In its Google Cloud project, also enable the "Google Sheets API"
+# (APIs & Services > Library). Or give --file with the sheet downloaded as .xlsx
+# (File > Download > Microsoft Excel), and Google isn't needed at all.
+
+# Where its Google sign-in is cached between runs, apart from import_backstories.py's, which
+# asks for Drive. Default: tools/.google-sheets-token.json. Keep it private (it is
+# gitignored); delete it to sign out.
+GOOGLE_SHEETS_TOKEN_FILE=
