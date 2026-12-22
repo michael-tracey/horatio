@@ -33,7 +33,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from horatio import audit, notifications, play, quick_npcs, request_cache, sheets
 from horatio.models import (
@@ -607,12 +607,19 @@ def lent_text(db: Session, character: Character) -> str | None:
 
 
 def waiting_for(db: Session, user: User) -> Sequence[tuple[Teaching, Character]]:
-    """Teachings waiting on `user` as a PC teacher's player."""
+    """Teachings waiting on `user` as a PC teacher's player. Each one's student, the
+    student's player, the trait and the troupe are read with it, for a request's
+    session to keep (horatio.db.keep_loaded), so `what_asked` reads none of them."""
+    student = aliased(Character)
     return [
-        (t, c)
-        for t, c in db.execute(
-            select(Teaching, Character)
+        (row[0], row[1])
+        for row in db.execute(
+            select(Teaching, Character, student, User, TraitDefinition, Troupe)
             .join(Character, Teaching.teacher_id == Character.id)
+            .join(student, Teaching.character_id == student.id)
+            .join(User, student.player_id == User.id)
+            .join(TraitDefinition, Teaching.trait_definition_id == TraitDefinition.id)
+            .join(Troupe, Teaching.troupe_id == Troupe.id)
             .where(
                 Teaching.status == "asked",
                 Character.kind == "pc",

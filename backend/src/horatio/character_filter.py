@@ -33,7 +33,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import bonds, equipment, titles
+from horatio import bonds, equipment, request_cache, titles
 from horatio.models import Approval, Character, EquipmentItem
 from horatio.rules.equipment import KINDS
 from horatio.rules.model import RuleSetData
@@ -92,16 +92,30 @@ class Facts:
     items: list[EquipmentItem] | None = None
 
 
-def facts(db: Session, troupe_id: uuid.UUID, character: Character, *, items: bool = False) -> Facts:
-    pending = list(
-        db.scalars(
-            select(Approval).where(
-                Approval.character_id == character.id,
-                Approval.status == "pending",
-                ~bonds.hidden_approvals(),
-            )
+def pending_of(db: Session, characters: Sequence[Character]) -> dict[uuid.UUID, list[Approval]]:
+    """Each character's requests waiting on staff, every character there."""
+    found: dict[uuid.UUID, list[Approval]] = {c.id: [] for c in characters}
+    for approval in db.scalars(
+        select(Approval).where(
+            Approval.character_id.in_(found),
+            Approval.status == "pending",
+            ~bonds.hidden_approvals(),
         )
-    )
+    ):
+        found[approval.character_id].append(approval)
+    return found
+
+
+def facts(
+    db: Session,
+    troupe_id: uuid.UUID,
+    character: Character,
+    pending: Sequence[Approval],
+    held: Sequence[str],
+    *,
+    items: bool = False,
+) -> Facts:
+    """`pending` are the character's requests waiting, and `held` its titles here."""
     statuses = {
         "retired" if character.status == "retired" else "active",
         "npc" if character.kind == "npc" else "pc",
@@ -125,7 +139,7 @@ def facts(db: Session, troupe_id: uuid.UUID, character: Character, *, items: boo
         player_id=character.player_id if character.kind == "pc" else None,
         statuses=statuses,
         traits=traits,
-        titles=set(titles.held(db, troupe_id, character.id)),
+        titles=set(held),
         xp={"earned": earned, "unspent": earned - spent - lost},
         items=(
             equipment.items_of(db, character)
@@ -310,9 +324,15 @@ def search(
     its conditions compare and the items they ask about."""
     validate(node, rules)
     items = any(c["what"] == "equipment" for c in conditions(node))
+    pending = pending_of(db, characters)
+    held = titles.held_by(db, troupe_id, [c.id for c in characters])
+    # Each sheet, its XP and its items, read for every character at once.
+    with request_cache.ahead(db, [c.id for c in characters]):
+        known = [
+            facts(db, troupe_id, c, pending[c.id], held[c.id], items=items) for c in characters
+        ]
     found: list[Found] = []
-    for character in characters:
-        f = facts(db, troupe_id, character, items=items)
+    for character, f in zip(characters, known, strict=True):
         if matches(node, f):
             found.append(Found(character.id, values(node, f), equipment_shown(node, f)))
     return found

@@ -45,7 +45,7 @@ from typing import Literal, get_args
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from horatio import audit, notifications, title_history
+from horatio import audit, notifications, request_cache, title_history
 from horatio.models import (
     Character,
     CharacterTitle,
@@ -106,7 +106,16 @@ def title_data(db: Session, troupe_id: uuid.UUID) -> dict[str, TitleData]:
     each with its sect and the status it gives (horatio.rules.status).
 
     Not narrowed to the troupe's allowed sects (`offered` is), so a title held from
-    before is found here too."""
+    before is found here too. Read once until the session changes something
+    (horatio.request_cache): a page of characters asks for it for each."""
+    return dict(
+        request_cache.remembered(
+            db, ("title_data", troupe_id), lambda: read_title_data(db, troupe_id)
+        )
+    )
+
+
+def read_title_data(db: Session, troupe_id: uuid.UUID) -> dict[str, TitleData]:
     found = rule_set_titles(db)
     troupe = db.get(Troupe, troupe_id)
     held_to_one = set(troupe.one_holder_titles) if troupe is not None else set()
