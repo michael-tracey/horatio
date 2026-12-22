@@ -271,6 +271,99 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await expect(p.getByRole("switch", { name: "Show past claims" })).toHaveCount(0);
 });
 
+test("maps: staff describe a labelled pin and give it a picture, with Undo, and a player sees them on its card, the picture whole when tapped, a private one's never (#1549)", async ({ browser }) => {
+  const custodian = await person(browser, "pinpic-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pinpic-lead");
+  const player = await person(browser, "pinpic-play");
+  const headers = { "X-Horatio": "1" };
+  const made = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Pinned Pictures ${run}`, lead_handle: lead.handle } });
+  expect(made.status(), await made.text()).toBe(201);
+  const troupeId = (await made.json()).id;
+  await backstoryOptional(custodian.page, troupeId);
+  // A player in the troupe: an NPC given to them.
+  const l = lead.page;
+  const npc = await l.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Odile Marchbank", wizard: false } });
+  expect(npc.status(), await npc.text()).toBe(201);
+  const given = await l.request.post(`/api/characters/${(await npc.json()).id}/give-to-player`, { headers, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+
+  // The map, through the API, with a public labelled point, and a private one already described and pictured.
+  const jpeg = { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") };
+  const map = await l.request.post(`/api/troupes/${troupeId}/maps`, { headers, data: { name: "The coast", kind: "image" } });
+  expect(map.status(), await map.text()).toBe(201);
+  const mapId = (await map.json()).id;
+  const image = await l.request.post(`/api/maps/${mapId}/image`, { headers, multipart: { file: jpeg } });
+  expect(image.status(), await image.text()).toBe(200);
+  const lighthouse = await l.request.post(`/api/maps/${mapId}/pins`, { headers, data: { x: 0.3, y: 0.3, label: "Old Lighthouse", public: true } });
+  expect(lighthouse.status(), await lighthouse.text()).toBe(201);
+  const cove = await l.request.post(`/api/maps/${mapId}/pins`, { headers, data: { x: 0.7, y: 0.6, label: "Smugglers' Cove", description: "Under the cliff." } });
+  expect(cove.status(), await cove.text()).toBe(201);
+  type Pin = { id: string; name: string; picture: string | null };
+  const coveId = ((await cove.json()).pins as Pin[]).find((p) => p.name === "Smugglers' Cove")!.id;
+  const hidden = await l.request.post(`/api/maps/${mapId}/pins/${coveId}/picture`, { headers, multipart: { file: jpeg } });
+  expect(hidden.status(), await hidden.text()).toBe(200);
+  const secret = ((await hidden.json()).pins as Pin[]).find((p) => p.id === coveId)!.picture!;
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(target.page()) ? target.tap() : target.click());
+
+  // The lead describes the lighthouse and gives it a picture, on its panel.
+  await l.goto(`/troupes/${troupeId}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The coast" });
+  await expect(drawn).toBeVisible();
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: "Old Lighthouse, Labelled point" }));
+  const panel = l.getByRole("region", { name: "Old Lighthouse" });
+  const about = panel.getByRole("form", { name: "Description of Old Lighthouse" });
+  await about.getByLabel("Description").fill("Its lamp went dark in **1953**. The Nosferatu keep the keeper's cottage.");
+  await tap(about.getByRole("button", { name: "Save the description" }));
+  await expect(l.getByText("Saved the description of Old Lighthouse.")).toBeVisible();
+  await panel.getByLabel("Choose a picture for Old Lighthouse").setInputFiles("e2e/portrait.jpg");
+  await expect(l.getByText("Added a picture to Old Lighthouse.")).toBeVisible();
+  const shown = panel.getByRole("img", { name: "The picture of Old Lighthouse" });
+  await expect(shown).toBeVisible();
+  // Taken off and put back with Undo, from the copy the browser kept.
+  await tap(panel.getByRole("button", { name: "Remove the picture" }));
+  await expect(l.getByText("Took the picture off Old Lighthouse.")).toBeVisible();
+  await expect(shown).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(l.getByText("Undone.")).toBeVisible();
+  await expect(shown).toBeVisible();
+  await l.screenshot(shots("map-pin-picture-panel"));
+  await tap(l.getByRole("toolbar", { name: "Map tools" }).getByRole("button", { name: "Done" }));
+
+  // The player sees both on the lighthouse's card: the picture the card's width, whole when tapped.
+  const p = player.page;
+  if (isPhone(p)) await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto(`/troupes/${troupeId}/map`);
+  const theirs = p.getByRole("group", { name: "Map: The coast" });
+  await expect(theirs).toBeVisible();
+  await expect(theirs.getByRole("button", { name: /^Smugglers' Cove,/ })).toHaveCount(0);
+  await tap(theirs.getByRole("button", { name: "Old Lighthouse, Labelled point" }));
+  const card = p.getByRole("region", { name: "Old Lighthouse" });
+  await expect(card.getByText("1953", { exact: true })).toBeVisible();
+  await expect(card.getByText(/The Nosferatu keep the keeper's cottage\./)).toBeVisible();
+  const picture = card.getByRole("img", { name: "The picture of Old Lighthouse" });
+  await expect(picture).toBeVisible();
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  const cardBox = (await card.boundingBox())!;
+  const pictureBox = (await picture.boundingBox())!;
+  expect(pictureBox.width).toBeGreaterThan(cardBox.width * 0.6);
+  expect(pictureBox.x + pictureBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  await p.screenshot(shots("map-pin-picture-card"));
+  await tap(card.getByRole("button", { name: "Show the picture of Old Lighthouse full size" }));
+  const whole = p.getByRole("dialog", { name: "Old Lighthouse" });
+  await expect(whole.getByRole("img", { name: "The picture of Old Lighthouse" })).toBeVisible();
+  await expect(whole.getByRole("img")).toHaveAttribute("src", /\/1200\.webp$/);
+  await tap(whole.getByRole("button", { name: "Close" }));
+  await expect(whole).toBeHidden();
+
+  // The private cove's picture is refused to the player at its address, and the lead still has it.
+  expect((await p.request.get(`${secret}/600.webp`)).status()).toBe(404);
+  expect((await l.request.get(`${secret}/600.webp`)).status()).toBe(200);
+});
+
 test("maps: staff draw a clan territory, a personal domain and the Rack inside two domains, reassign them, and a clan's colour changed in Setup shows on the map (#1543)", async ({ browser }) => {
   const custodian = await person(browser, "domterr-cust");
   makeCustodian(custodian.email);

@@ -164,6 +164,7 @@ export function pinIn(pin: MapPinOut): MapPinIn {
     public: pin.public,
     locked: pin.locked,
     notes: pin.notes,
+    description: pin.description,
   };
 }
 

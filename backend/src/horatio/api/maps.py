@@ -185,6 +185,10 @@ class MapPinOut(BaseModel):
     # The viewer may move it.
     movable: bool
     notes: str
+    # A labelled pin's description, Markdown, and its picture: add "/1200.webp" or
+    # "/600.webp" (#1549). A location's pin has neither: it shows its location.
+    description: str
+    picture: str | None
 
 
 class PlaceableOut(BaseModel):
@@ -351,6 +355,7 @@ class MapPinIn(BaseModel):
     public: bool = False
     locked: bool = False
     notes: str = Field(default="", max_length=5000)
+    description: str = Field(default="", max_length=5000)
 
 
 class MapPinChange(BaseModel):
@@ -363,6 +368,7 @@ class MapPinChange(BaseModel):
     public: bool | None = None
     locked: bool | None = None
     notes: str | None = Field(default=None, max_length=5000)
+    description: str | None = Field(default=None, max_length=5000)
 
 
 # --- reading ----------------------------------------------------------------------------
@@ -475,6 +481,9 @@ def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | No
         locked=pin.locked,
         movable=maps.may_move(who, the_map, pin, location),
         notes=pin.notes if who.staff else "",
+        # Only ever for a pin `who` sees (horatio.maps.seen), so a private one's are staff's.
+        description=pin.description,
+        picture=pictures.pin_picture_url(the_map.id, pin.id, pin.picture_id),
     )
 
 
@@ -646,11 +655,14 @@ def remove_map(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
     """Delete a map with everything drawn on it; the next is main if it was. The
     locations and territories on it stay."""
     the_map, troupe, _ = kept_map(db, user, map_id)
+    pins = maps.pin_pictures(db, the_map)
     image = maps.remove(db, user, troupe, the_map)
     db.commit()
     root = pictures.upload_dir()
     if image is not None and root is not None:
         pictures.remove(pictures.map_image_dir(root, troupe.id, image))
+    for picture in pins:
+        drop_pin_picture(troupe, picture)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -881,7 +893,13 @@ def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser)
     the_map, troupe, who = read_map(db, user, map_id)
     location = db.get(Location, body.location_id) if body.location_id else None
     # Where it goes, and nothing a player has no say in.
-    placing_only = not (body.label.strip() or body.public or body.locked or body.notes.strip())
+    placing_only = not (
+        body.label.strip()
+        or body.public
+        or body.locked
+        or body.notes.strip()
+        or body.description.strip()
+    )
     if not (
         placing_only
         and location is not None
@@ -912,17 +930,103 @@ def change_pin(
     spec = maps.spec_of_pin(pin)
     for key, value in given.items():
         setattr(spec, key, value)
+    picture = pin.picture_id
     maps.save_pin(db, user, troupe, the_map, spec, pin)
     db.commit()
+    # Made a location's pin, it shows the location's, and its own picture goes.
+    if picture is not None and pin.picture_id is None:
+        drop_pin_picture(troupe, picture)
     return map_out(db, who, the_map)
 
 
 @router.delete("/maps/{map_id}/pins/{pin_id}")
 def remove_pin(map_id: uuid.UUID, pin_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MapOut:
-    the_map, _, who = kept_map(db, user, map_id)
-    maps.remove_pin(db, pin_of(db, the_map, pin_id))
+    """Take a pin off the map, and its picture with it."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    picture = maps.remove_pin(db, pin_of(db, the_map, pin_id))
     db.commit()
+    drop_pin_picture(troupe, picture)
     return map_out(db, who, the_map)
+
+
+# --- a labelled pin's picture (#1549) -----------------------------------------------------
+
+
+def drop_pin_picture(troupe: Troupe, picture_id: uuid.UUID | None) -> None:
+    root = pictures.upload_dir()
+    if root is not None and picture_id is not None:
+        pictures.remove(pictures.pin_picture_dir(root, troupe.id, picture_id))
+
+
+@router.post("/maps/{map_id}/pins/{pin_id}/picture")
+def upload_pin_picture(
+    map_id: uuid.UUID,
+    pin_id: uuid.UUID,
+    file: Annotated[UploadFile, File(description="JPEG, PNG, WebP or HEIC, up to 10 MB.")],
+    db: DbSession,
+    user: CurrentUser,
+) -> MapOut:
+    """A labelled pin's picture, new or replacing the one before, whose files go once
+    this is saved. Kept as a post's is, 1200 and 600 px wide."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    pin = pin_of(db, the_map, pin_id)
+    if pin.location_id is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A location's pin shows its location: only a labelled pin has a picture.",
+        )
+    root = uploads()
+    image = read_upload(file)
+    new = uuid.uuid4()
+    directory = pictures.pin_picture_dir(root, troupe.id, new)
+    with pictures.writing(directory):
+        pictures.write_post_picture(directory, image)
+        old = maps.set_pin_picture(pin, new)
+        db.commit()
+    drop_pin_picture(troupe, old)
+    return map_out(db, who, the_map)
+
+
+@router.delete("/maps/{map_id}/pins/{pin_id}/picture")
+def remove_pin_picture(
+    map_id: uuid.UUID, pin_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> MapOut:
+    """Take a labelled pin's picture away, its files with it."""
+    the_map, troupe, who = kept_map(db, user, map_id)
+    pin = pin_of(db, the_map, pin_id)
+    old = maps.set_pin_picture(pin, None)
+    db.commit()
+    drop_pin_picture(troupe, old)
+    return map_out(db, who, the_map)
+
+
+@router.get(
+    "/maps/{map_id}/pins/{pin_id}/pictures/{picture_id}/{name}", response_class=FileResponse
+)
+def pin_picture_file(
+    map_id: uuid.UUID,
+    pin_id: uuid.UUID,
+    picture_id: uuid.UUID,
+    name: str,
+    db: DbSession,
+    user: CurrentUser,
+) -> FileResponse:
+    """One of a labelled pin's picture's files, for whoever sees the pin (horatio.maps
+    .sees_pin), while it is the pin's: a private pin's is staff's alone."""
+    the_map, troupe, who = read_map(db, user, map_id)
+    pin = db.get(MapPin, pin_id)
+    root = pictures.upload_dir()
+    path = (
+        pictures.pin_picture_file(root, troupe.id, picture_id, name)
+        if root is not None
+        and pin is not None
+        and pin.map_id == the_map.id
+        and pin.location_id is None
+        and pin.picture_id == picture_id
+        and maps.sees_pin(who, pin, None)
+        else None
+    )
+    return image_response(path)
 
 
 # --- domain editors ---------------------------------------------------------------------

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
+import { PinAbout } from "./PinDetails";
 import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
 
 /*
@@ -97,6 +98,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
         <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
         <p className="text-mist">{placeWhat(place)}</p>
         {dates && <p className="text-mist">{dates}</p>}
+        {place.what === "pin" && <PinAbout pin={place.pin} />}
         {notes && <p className="whitespace-pre-line">{notes}</p>}
         {link && (
           <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

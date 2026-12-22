@@ -90,6 +90,8 @@ const picture: MapOut = {
       placed_from: "",
       locked: false,
       movable: false,
+      description: "",
+      picture: null,
       notes: "",
     },
   ],
@@ -122,6 +124,31 @@ describe("the map screen (#1521)", () => {
     expect(within(card).queryByRole("link")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("region", { name: "Opera House" })).toBeNull();
+  });
+
+  it("shows a labelled pin's picture and description on its card, the picture whole when tapped (#1549)", async () => {
+    const station = {
+      ...picture.pins[0]!,
+      id: "p2",
+      layer: "labels" as const,
+      location_id: null,
+      name: "Central Station",
+      public: true,
+      description: "Trains, **day and night**.",
+      picture: "/api/maps/m1/pins/p2/pictures/x1",
+    };
+    const described = { ...picture, pins: [station] };
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": described });
+    show(false);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(within(map).getByRole("button", { name: "Central Station, Labelled point" }));
+    const card = screen.getByRole("region", { name: "Central Station" });
+    expect(within(card).getByText("day and night").tagName).toBe("STRONG");
+    const shown = within(card).getByRole("img", { name: "The picture of Central Station" });
+    expect(shown.getAttribute("src")).toBe("/api/maps/m1/pins/p2/pictures/x1/600.webp");
+    fireEvent.click(within(card).getByRole("button", { name: "Show the picture of Central Station full size" }));
+    const whole = screen.getByRole("dialog", { name: "Central Station" });
+    expect(within(whole).getByRole("img").getAttribute("src")).toBe("/api/maps/m1/pins/p2/pictures/x1/1200.webp");
   });
 
   it("switches a layer off on the map and in the List", async () => {

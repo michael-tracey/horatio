@@ -656,6 +656,118 @@ def test_pins_are_placed_for_locations_or_labelled(troupe: Troupe, session: Sess
     assert read(troupe.assistant, city)["pins"] == []
 
 
+def pin_named(seen: dict[str, Any], name: str) -> dict[str, Any]:
+    return next(p for p in seen["pins"] if p["name"] == name)
+
+
+def pin_picture(troupe: Troupe, map_id: str, pin_id: str) -> Any:
+    return troupe.assistant.client.post(
+        f"/maps/{map_id}/pins/{pin_id}/picture",
+        files={"file": ("station.jpg", photo((1600, 900)), "image/jpeg")},
+    )
+
+
+def test_a_labelled_pin_has_a_description_and_a_picture(troupe: Troupe, kept: Path) -> None:
+    """#1549: staff describe a labelled pin and give it a picture, which players see
+    with the pin; its files go with the picture, the pin and the map."""
+    member_character(troupe, troupe.player, "Agnes")
+    city = made_map(troupe)["id"]
+    seen = pinned(troupe, city, label="Central Station", public=True, description="  Trains.  ")
+    station = pin_named(seen, "Central Station")
+    assert (station["description"], station["picture"]) == ("Trains.", None)
+    url = f"/maps/{city}/pins/{station['id']}"
+
+    up = pin_picture(troupe, city, station["id"])
+    assert up.status_code == 200, up.text
+    picture = pin_named(up.json(), "Central Station")["picture"]
+    assert picture.startswith(f"/api{url}/pictures/")
+    for name, width in (("1200.webp", 1200), ("600.webp", 600)):
+        got = troupe.player.client.get(f"{picture.removeprefix('/api')}/{name}")
+        assert got.status_code == 200, got.text
+        assert Image.open(BytesIO(got.content)).width == width
+    assert troupe.player.client.get(f"{picture.removeprefix('/api')}/full.webp").status_code == 404
+    assert troupe.stranger.client.get(f"{picture.removeprefix('/api')}/600.webp").status_code == 404
+
+    # Players see it with the pin; staff's notes stay theirs.
+    changed = troupe.assistant.client.patch(
+        url, json={"description": "**Trains**", "notes": "Ours"}
+    )
+    assert changed.status_code == 200, changed.text
+    theirs = pin_named(read(troupe.player, city), "Central Station")
+    assert (theirs["description"], theirs["picture"], theirs["notes"]) == (
+        "**Trains**",
+        picture,
+        "",
+    )
+    # Only staff describe it or give it a picture.
+    assert troupe.player.client.patch(url, json={"description": "Mine"}).status_code == 403
+    assert pin_picture(troupe, city, station["id"]).status_code == 200
+    refused = troupe.player.client.post(
+        f"{url}/picture", files={"file": ("x.jpg", photo(), "image/jpeg")}
+    )
+    assert refused.status_code == 403
+    assert troupe.player.client.delete(f"{url}/picture").status_code == 403
+
+    # A new picture replaces the one before, whose files go.
+    again = pin_named(read(troupe.assistant, city), "Central Station")["picture"]
+    assert again != picture
+    gone = troupe.assistant.client.get(f"{picture.removeprefix('/api')}/600.webp")
+    assert gone.status_code == 404
+    assert len(list(kept.rglob("600.webp"))) == 1
+    removed = troupe.assistant.client.delete(f"{url}/picture")
+    assert pin_named(removed.json(), "Central Station")["picture"] is None
+    assert not list(kept.rglob("*.webp"))
+
+    # A location's pin shows its location's, and has none of its own.
+    bank = location(troupe, "The Bank")
+    seen = pinned(troupe, city, location_id=bank, description="Ignored")
+    vault = pin_named(seen, "The Bank")
+    assert (vault["description"], vault["picture"]) == ("", None)
+    assert pin_picture(troupe, city, vault["id"]).status_code == 409
+    # Made a location's pin, a labelled one loses its own, files and all.
+    pin_picture(troupe, city, station["id"])
+    elsewhere = location(troupe, "The Station")
+    made = troupe.assistant.client.patch(url, json={"location_id": elsewhere})
+    assert made.status_code == 200, made.text
+    now = pin_named(made.json(), "The Station")
+    assert (now["description"], now["picture"]) == ("", None)
+    assert not list(kept.rglob("*.webp"))
+
+    # Taking the pin off, or deleting the map, takes its picture with it.
+    lair = pin_named(pinned(troupe, city, label="The Lair"), "The Lair")
+    pin_picture(troupe, city, lair["id"])
+    assert troupe.assistant.client.delete(f"/maps/{city}/pins/{lair['id']}").status_code == 200
+    assert not list(kept.rglob("*.webp"))
+    lair = pin_named(pinned(troupe, city, label="The Lair"), "The Lair")
+    pin_picture(troupe, city, lair["id"])
+    assert troupe.assistant.client.delete(f"/maps/{city}").status_code == 204
+    assert not list(kept.rglob("*.webp"))
+
+
+def test_a_private_pins_description_and_picture_never_reach_a_player(
+    troupe: Troupe, kept: Path
+) -> None:
+    member_character(troupe, troupe.player, "Agnes")
+    city = made_map(troupe)["id"]
+    lair = pin_named(
+        pinned(troupe, city, label="The Secret Lair", description="Under the bridge"),
+        "The Secret Lair",
+    )
+    picture = pin_named(pin_picture(troupe, city, lair["id"]).json(), "The Secret Lair")["picture"]
+    address = f"{picture.removeprefix('/api')}/600.webp"
+    assert troupe.assistant.client.get(address).status_code == 200
+    for person in (troupe.player, troupe.narrator, troupe.stranger):
+        seen = person.client.get(f"/maps/{city}")
+        assert "Under the bridge" not in seen.text and picture not in seen.text, person.email
+        assert person.client.get(address).status_code == 404, person.email
+    # Made public, players see it; made private again, they don't.
+    url = f"/maps/{city}/pins/{lair['id']}"
+    troupe.assistant.client.patch(url, json={"public": True})
+    assert troupe.player.client.get(address).status_code == 200
+    troupe.assistant.client.patch(url, json={"public": False})
+    assert troupe.player.client.get(address).status_code == 404
+
+
 # --- who sees what ------------------------------------------------------------------------
 
 

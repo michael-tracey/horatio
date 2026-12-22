@@ -14,6 +14,7 @@ import { DomainAreaPanel, DomainEditorsSection, NewDomainTerritory, PointActions
 import { editsDomain, mayEditArea } from "./domainEdit";
 import { SIZES } from "../troupe/FeedingTerritories";
 import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
+import { keptPicture, PinDetailsForm, placeAgain } from "./PinDetails";
 import {
   added,
   areaDetails,
@@ -1020,13 +1021,15 @@ function PinPanel({
       message: on ? `Players see ${pin.name} now.` : `Only staff see ${pin.name} now.`,
       undo: () => drawing.changePin(map.id, pin.id, { public: !on }),
     });
-  const takeOff = () => {
+  const takeOff = async () => {
     const again = pinIn(pin);
+    // Its picture's files go with it: kept here, so Undo can give it back (#1549).
+    const picture = await keptPicture(pin);
     onClose();
     void changes.run({
       save: () => drawing.removePin(map.id, pin.id),
       message: `Took ${pin.name}'s pin off the map.`,
-      undo: () => drawing.addPin(map.id, again),
+      undo: placeAgain(map.id, again, picture),
     });
   };
   return (
@@ -1060,10 +1063,11 @@ function PinPanel({
             </Button>
           </form>
           <Toggle end className="min-h-11" label="Players see it" checked={pin.public} disabled={changes.saving} onChange={show} />
+          <PinDetailsForm map={map} pin={pin} changes={changes} />
         </>
       )}
       <div className="border-t border-ash pt-3">
-        <Button variant="danger" className={small} disabled={changes.saving} onClick={takeOff}>
+        <Button variant="danger" className={small} disabled={changes.saving} onClick={() => void takeOff()}>
           Take the pin off
         </Button>
       </div>
