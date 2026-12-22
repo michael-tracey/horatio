@@ -25,8 +25,9 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from horatio import conversation_ending, conversation_history, conversations, pictures
+from horatio.buckets import Folder
 from horatio.connectors import discord
-from horatio.conversation_storage import Folder, storage
+from horatio.conversation_storage import storage
 from horatio.models import Conversation, ConversationClosing
 
 MESSAGES = 1205

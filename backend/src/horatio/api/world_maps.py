@@ -5,25 +5,38 @@ looking up an address (horatio.address_lookups).
 The tiles, fonts and icons are files that never say anything about a troupe:
 OpenStreetMap's data, Noto Sans and Protomaps' icons. They are served under
 /api/map-files (`files_router`) to anyone, without the API's sign-in and other checks,
-as nginx serves the tiles in production (deploy/nginx-horatio.conf.j2).
+as nginx serves the tiles in production (deploy/nginx-horatio.conf.j2). With the maps
+bucket (#1607) the tiles come from there through here, and nginx keeps recent pieces.
 """
 
+import logging
+import re
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal
 
+import anyio
 from fastapi import HTTPException, Query, Request, status
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.types import Receive, Scope, Send
 
-from horatio import address_lookups, map_tile_upkeep, map_tiles
+from horatio import address_lookups, buckets, map_storage, map_tile_upkeep, map_tiles
 from horatio.api.games import member_troupe
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Map, MapTileArea, Troupe
 from horatio.permissions import TroupeAction, require_troupe_action
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(tags=["world maps"])
 files_router = APIRouter(prefix="/map-files", tags=["world maps"])
@@ -31,6 +44,8 @@ files_router = APIRouter(prefix="/map-files", tags=["world maps"])
 # An area's tiles never change; the fonts and icons change only with a new image.
 FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
 A_WEEK = {"Cache-Control": "public, max-age=604800"}
+# One part of a file: all a browser reading PMTiles, or nginx, asks for.
+ONE_RANGE = re.compile(r"bytes=(\d+-\d*|-\d+)")
 
 
 class CreditOut(BaseModel):
@@ -246,13 +261,73 @@ def look_up_address(
 # --- the files ---------------------------------------------------------------------------
 
 
+class Passed(StreamingResponse):
+    """A file's part, passed on from the bucket as it comes, and let go of however the
+    answer ends: a browser that moves on leaves many half read."""
+
+    def __init__(self, part: buckets.Ranged, headers: dict[str, str]) -> None:
+        if part.length is not None:
+            headers["Content-Length"] = str(part.length)
+        if part.content_range is not None:
+            headers["Content-Range"] = part.content_range
+        super().__init__(part.pieces, part.status, headers, "application/octet-stream")
+        self.part = part
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await self.part.close()
+
+
 @files_router.get("/tiles/{name}", response_class=FileResponse)
-def tiles(name: str) -> FileResponse:
+async def tiles(name: str, request: Request) -> Response:
     """An area's tiles, read a piece at a time with range requests."""
+    store = map_storage.tiles()
+    if store is not None:
+        return await tiles_in_bucket(store, name, request)
     path = map_tiles.tile_file(name)
     if path is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map tiles.")
     return FileResponse(path, media_type="application/octet-stream", headers=FOREVER)
+
+
+async def tiles_in_bucket(store: buckets.Within, name: str, request: Request) -> Response:
+    """The same from the bucket, or from the folder for a file still to be moved there.
+    It waits for the bucket with neither a thread nor a database connection, so a slow
+    one holds up nothing else."""
+    if not map_tiles.BUCKET_FILE.fullmatch(name):
+        moved = map_tiles.moved_to(name, request.query_params.get("v"))
+        if moved is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map tiles.")
+        return RedirectResponse(moved)
+    # The same from either place: a file never changes under its name.
+    etag = f'"{name.removesuffix(".pmtiles")}"'
+    headers = {**FOREVER, "ETag": etag}
+    path = map_tiles.still_here(name)
+    if path is not None:
+        return FileResponse(path, media_type="application/octet-stream", headers=headers)
+    asked = request.headers.get("Range")
+    if asked is not None and (
+        not ONE_RANGE.fullmatch(asked) or request.headers.get("If-Range", etag) != etag
+    ):
+        asked = None
+    try:
+        part = await store.open_range(name, asked)
+    except FileNotFoundError as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such map tiles.") from error
+    except buckets.RangeNotSatisfiable as error:
+        raise HTTPException(
+            status.HTTP_416_RANGE_NOT_SATISFIABLE, "The file ends before that."
+        ) from error
+    except buckets.StorageError as error:
+        log.warning("Map tiles: %s", error)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The map's tiles can't be read just now. Try again in a minute.",
+        ) from error
+    return Passed(part, {**headers, "Accept-Ranges": "bytes"})
 
 
 @files_router.get("/fonts/{fontstack}/{name}", response_class=FileResponse)

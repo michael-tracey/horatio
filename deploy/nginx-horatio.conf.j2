@@ -31,6 +31,13 @@ map $upstream_http_content_security_policy $horatio_content_security_policy {
     "" "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https://cdn.discordapp.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 }
 
+{% if maps_bucket %}
+# Pieces of world maps' tiles, which the app reads from the maps bucket (issue #1607), as
+# few of them are asked for only once. At most this much disk; the least used go first.
+proxy_cache_path {{ map_tiles_cache }} levels=1:2 keys_zone=horatio_map_tiles:2m
+                 max_size={{ map_tiles_cache_size }} inactive=30d use_temp_path=off;
+
+{% endif %}
 server {
     listen 80;
     server_name {{ domain }};
@@ -106,17 +113,44 @@ server {
     }
 
     # World maps' tiles (horatio.map_tiles, #1520): a file for each city that never
-    # changes, read a piece at a time with range requests as the map moves. nginx
-    # serves them straight from the folder the app takes them into, as the app would
-    # (horatio.api.world_maps), leaving the app free. Anyone may read them: they are
-    # OpenStreetMap's data. Not logged, as a map asks for dozens at a time. `expires`
-    # isn't an add_header, so the server's headers above still apply.
+    # changes, read a piece at a time with range requests as the map moves. Anyone may
+    # read them: they are OpenStreetMap's data. Not logged, as a map asks for dozens at a
+    # time. `expires` isn't an add_header, so the server's headers above still apply.
+{% if maps_bucket %}
+    # They are in the maps bucket (issue #1607), which only the app can read. nginx asks
+    # it for whole slices of a file and keeps them, so most pieces never reach the app:
+    # neighbouring tiles lie together in the file. A new taking has a new name, so what is
+    # kept is never out of date. Only tiles may be kept here: nothing that some people
+    # mustn't see. An address from before they were in the bucket (<id>.pmtiles) goes to
+    # the app with the rest, above, which sends the browser on to this one.
+    location ~ "^/api/map-files/tiles/[0-9a-f-]{36}-[0-9]+\.pmtiles$" {
+        slice 256k;
+        proxy_cache horatio_map_tiles;
+        proxy_cache_key $uri$slice_range;
+        proxy_cache_valid 200 206 1y;
+        # Not proxy_cache_lock: another asking for a slice being fetched would look again
+        # only every half second, and fetching it twice takes a tenth of one.
+        proxy_http_version 1.1;
+        proxy_pass http://127.0.0.1:{{ api_port }};
+        proxy_set_header Range $slice_range;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        expires 1y;
+        access_log off;
+    }
+{% else %}
+    # nginx serves them straight from the folder the app takes them into, as the app would
+    # (horatio.api.world_maps), leaving the app free.
     location ~ "^/api/map-files/tiles/([0-9a-f-]{36}\.pmtiles)$" {
         alias {{ map_tiles_dir }}/$1;
         default_type application/octet-stream;
         expires 1y;
         access_log off;
     }
+{% endif %}
 
     # A troupe's Print Characters page from Yorick, zipped with its portraits, for the
     # custodian's import (horatio.yorick_imports): larger than any other upload.

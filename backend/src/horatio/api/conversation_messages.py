@@ -16,7 +16,8 @@ from horatio import conversation_messages, conversations, pictures
 from horatio.api.conversations import locked_conversation, seen_conversation
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
-from horatio.conversation_storage import StorageError, storage
+from horatio.buckets import StorageError
+from horatio.conversation_storage import storage
 from horatio.models import Conversation, ConversationMessage, User
 
 router = APIRouter(tags=["conversations"])

@@ -5,18 +5,32 @@
 (`MapTileArea`). When staff ask for one, the server takes that box's vector tiles
 from Protomaps' build of the whole world, once, with the `pmtiles` program
 (`pmtiles extract`, which reads only the pieces of the ~140 GB build it needs, over
-HTTP range requests), into a PMTiles file of its own in HORATIO_MAP_TILES_DIR. The box
+HTTP range requests), into a PMTiles file of its own. The box
 is never less than about ACROSS_KM each way (`widened`, #1604), so staff can scroll the
 region around a city: 100 to 200 MB for a big one. The browser reads it a piece at a
-time with range requests (MapLibre with the `pmtiles` protocol), from
-/api/map-files/tiles/<id>.pmtiles: in production nginx serves those straight from the
-folder (deploy/nginx-horatio.conf.j2), and elsewhere the API does
-(horatio.api.world_maps). An area that already covers the box asked for, with the
+time with range requests (MapLibre with the `pmtiles` protocol), always from Horatio's
+own address, under /api/map-files/tiles/. An area that already covers the box asked for, with the
 region around it, is used again, so two troupes in one city share one file. Areas no
 map shows are cleared out in time, and those a map shows are taken again for newer
 data, as themselves (horatio.map_tile_upkeep, #1536): the address the style gives
 carries when the file was taken (`tiles_path`), so a browser never mixes the old
 file's pieces with the new one's.
+
+**Where they are kept.**
+
+- **In the maps bucket** (HORATIO_MAPS_BUCKET, #1607), under tiles/ and nowhere else in
+  it (horatio.map_storage), as <id>-<version>.pmtiles, the version being when they were
+  taken (`version`). So a file never changes: newer tiles have a new name, and the row
+  names them only once they are in the bucket and checked. `pmtiles` writes to
+  HORATIO_MAP_TILES_DIR, and that file goes as soon as it is in the bucket. The API
+  reads the piece asked for from the bucket (horatio.api.world_maps), and in production
+  nginx keeps recent pieces (deploy/nginx-horatio.conf.j2).
+- **In the folder**, HORATIO_MAP_TILES_DIR, without that setting, as <id>.pmtiles: in
+  production nginx serves them straight from it, and elsewhere the API does.
+
+When the bucket is first set, each city's file in the folder is moved to it
+(`into_bucket`), and is served from the folder until it is there. Nothing here waits
+for the bucket with a database connection in hand.
 
 Taking tiles runs in the background, one area at a time, in a thread of the API
 process (as horatio.fetching's jobs do); each area's state is in the database, so a
@@ -40,6 +54,7 @@ import re
 import subprocess
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import cache
@@ -50,7 +65,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session
 
-from horatio import fetching
+from horatio import buckets, fetching, map_storage
 from horatio.config import get_settings
 from horatio.models import Map, MapTileArea, User
 
@@ -88,7 +103,10 @@ FONTS = (
 TILE_FILE = re.compile(r"([0-9a-f-]{36})\.pmtiles")
 # A file being written, out of nginx's sight until it is whole: the first taking of an
 # area's tiles (.part), or a newer taking of them (.refresh, horatio.map_tile_upkeep).
-PART_FILE = re.compile(r"\.([0-9a-f-]{36})\.(part|refresh)")
+# On its way to the bucket, each writing has a name of its own (`_writing`).
+PART_FILE = re.compile(r"\.([0-9a-f-]{36})(?:\.[0-9a-f]{8})?\.(part|refresh)")
+# A file in the bucket: the area, and when it was taken (`version`).
+BUCKET_FILE = re.compile(r"([0-9a-f-]{36})-(\d{1,15})\.pmtiles")
 # Protomaps names each build for the day it was made.
 BUILD_DAY = re.compile(r"(\d{4})(\d{2})(\d{2})\.pmtiles")
 FONT_RANGE = re.compile(r"\d{1,5}-\d{1,5}\.pbf")
@@ -141,11 +159,24 @@ def available() -> bool:
     return get_settings().world_maps and tiles_dir() is not None and program() is not None
 
 
+def version(taken: datetime | None) -> int:
+    """Which taking of an area's tiles, by when it was: milliseconds since 1970."""
+    return int(taken.timestamp() * 1000) if taken is not None else 0
+
+
+def bucket_file(area_id: uuid.UUID, taken: datetime | None) -> str:
+    """The name in the bucket of the tiles taken for an area then."""
+    return f"{area_id}-{version(taken)}.pmtiles"
+
+
 def tiles_path(area: MapTileArea) -> str:
     """Where the browser reads an area's tiles: with when they were taken, as tiles are
-    kept for a year in the browser's cache and a refresh writes the same file anew
-    (horatio.map_tile_upkeep). nginx and the API both ignore it."""
-    taken = f"?v={int(area.finished_at.timestamp() * 1000)}" if area.finished_at is not None else ""
+    kept for a year in the browser's cache. In the bucket that is in the file's name. In
+    the folder a refresh writes the same file anew (horatio.map_tile_upkeep), and nginx
+    and the API both ignore it."""
+    if map_storage.tiles() is not None:
+        return f"/api/map-files/tiles/{bucket_file(area.id, area.finished_at)}"
+    taken = f"?v={version(area.finished_at)}" if area.finished_at is not None else ""
     return f"/api/map-files/tiles/{area.id}.pmtiles{taken}"
 
 
@@ -161,6 +192,22 @@ def tile_file(name: str) -> Path | None:
         return None
     path = root / name
     return path if path.is_file() else None
+
+
+def moved_to(name: str, asked: str | None) -> str | None:
+    """The address now of tiles asked for by the one they had before they were in the
+    bucket (<id>.pmtiles, with `?v=`), which a map left open through the change still
+    has. None if it isn't one."""
+    old = TILE_FILE.fullmatch(name)
+    if old is not None and asked is not None and re.fullmatch(r"[0-9]{1,15}", asked):
+        return f"/api/map-files/tiles/{old.group(1)}-{asked}.pmtiles"
+    return None
+
+
+def still_here(bucket_name: str) -> Path | None:
+    """The file in the folder for one that hasn't been moved to the bucket yet."""
+    found = BUCKET_FILE.fullmatch(bucket_name)
+    return tile_file(f"{found.group(1)}.pmtiles") if found is not None else None
 
 
 def font_file(fontstack: str, name: str) -> Path | None:
@@ -256,7 +303,13 @@ def request(db: Session, user: User | None, box: Box) -> MapTileArea:
     ).first()
     if area is not None:
         area.unused_since = None
-        if area.state == "ready" and tile_file(f"{area.id}.pmtiles") is None:
+        # One gone from the bucket is found by `check_bucket`: not here, as the area
+        # is locked, and the bucket may take its time.
+        if (
+            area.state == "ready"
+            and map_storage.tiles() is None
+            and tile_file(f"{area.id}.pmtiles") is None
+        ):
             _again(area)
         db.flush()
         return area
@@ -347,21 +400,108 @@ def start() -> None:
 def resume() -> None:
     """When the API starts: take up again the areas a stop left being taken, and any
     left waiting; and take again those whose files have gone, as when the database is
-    restored on a new server."""
+    restored on a new server. With the bucket, what is in the folder is moved to it, and
+    the files looked for there, in the background, as either may take a while."""
     if not available():
         return
+    in_bucket = map_storage.tiles() is not None
     with fetching.open_session() as db:
         db.execute(
             update(MapTileArea).where(MapTileArea.state == "extracting").values(state="waiting")
         )
         for area in db.scalars(select(MapTileArea).where(MapTileArea.state == "ready")):
-            if tile_file(f"{area.id}.pmtiles") is None:
+            if not in_bucket and tile_file(f"{area.id}.pmtiles") is None:
                 _again(area)
         waiting = db.scalar(
             select(func.count()).select_from(MapTileArea).where(MapTileArea.state == "waiting")
         )
         db.commit()
     if waiting:
+        start()
+    if in_bucket:
+        fetching.launch(into_bucket)
+
+
+# --- the bucket --------------------------------------------------------------------------
+
+# One move at a time: another waits for it, then finds nothing left to do.
+_moving = threading.Lock()
+
+
+def into_bucket() -> None:
+    """Move to the bucket the tiles still in the folder, from before it was set, then take
+    again any whose file is in neither. When the API starts and before each daily upkeep;
+    stopped at any point, the next carries on. If the bucket can't be reached, everything
+    stays as it is till then."""
+    store = map_storage.tiles()
+    if store is None or not available():
+        return
+    with _moving:
+        try:
+            _move(store)
+            check_bucket(store)
+        except (buckets.StorageError, OSError) as error:
+            log.warning("Map tiles: moving to the maps bucket stopped: %s", error)
+
+
+def _move(store: buckets.Within) -> None:
+    root = tiles_dir()
+    if root is None or not root.is_dir():
+        return
+    for path in sorted(root.iterdir()):
+        named = TILE_FILE.fullmatch(path.name)
+        if named is None or not path.is_file():
+            continue
+        with fetching.open_session() as db:
+            area = db.get(MapTileArea, uuid.UUID(named.group(1)))
+        # No area's, or one's to be taken again: the upkeep or the taking removes it.
+        if area is None or area.state != "ready":
+            continue
+        put_in_bucket(store, bucket_file(area.id, area.finished_at), path)
+        # Only now that the bucket has the same file, byte for byte.
+        path.unlink(missing_ok=True)
+        log.info("Map tiles: moved area %s to the maps bucket", area.id)
+
+
+def put_in_bucket(store: buckets.Within, name: str, path: Path) -> None:
+    """Put a file in the bucket and check it is there whole, unless it is already, as
+    when a stop came between that and removing it from the folder. Raises StorageError."""
+    here = buckets.Stored(path.stat().st_size, buckets.md5_of(path))
+    if store.stat(name) != here:
+        buckets.put_checked(store, name, path, "application/octet-stream")
+
+
+def check_bucket(store: buckets.Within) -> None:
+    """Take again the ready areas whose file is in neither the bucket nor the folder, as
+    when an older backup of the database is restored. Raises StorageError, having changed
+    nothing, if the bucket can't say."""
+    with fetching.open_session() as db:
+        ready = {
+            area.id: area.finished_at
+            for area in db.scalars(select(MapTileArea).where(MapTileArea.state == "ready"))
+        }
+    if not ready:
+        return
+    kept = set(store.keys(""))
+    gone = [
+        area_id
+        for area_id, taken in ready.items()
+        if bucket_file(area_id, taken) not in kept and tile_file(f"{area_id}.pmtiles") is None
+    ]
+    again = 0
+    for area_id in gone:
+        with fetching.open_session() as db:
+            area = db.scalars(
+                select(MapTileArea).where(MapTileArea.id == area_id).with_for_update()
+            ).first()
+            # Unless it was taken anew meanwhile.
+            if area is None or area.state != "ready" or area.finished_at != ready[area_id]:
+                continue
+            _again(area)
+            db.commit()
+            again += 1
+    if again:
+        log.warning("Map tiles: %d area(s) had no file, and are taken again", again)
         start()
 
 
@@ -395,21 +535,31 @@ def _take_waiting() -> None:
 
 
 def _take(area_id: uuid.UUID) -> None:
-    with fetching.open_session() as db:
-        area = db.get_one(MapTileArea, area_id)
-        try:
-            if not available():
-                raise fetching.Failed("World maps aren't set up on this server.")
-            address, build = source()
+    taken: Taken | None = None
+    trouble: str | None = None
+    try:
+        if not available():
+            raise fetching.Failed("World maps aren't set up on this server.")
+        address, build = source()
+        with fetching.open_session() as db:
+            area = db.get_one(MapTileArea, area_id)
             area.build = build
             db.commit()
-            area.size = extract(area, address)
-            area.state, area.error = "ready", None
-        except Exception as error:
-            if not isinstance(error, fetching.Failed):
-                log.exception("Taking map tiles for %s", area_id)
-            area.state, area.error = "failed", fetching.message(error)
-        area.finished_at = datetime.now(UTC)
+            db.refresh(area)
+        # Without a database connection, as this may take minutes.
+        taken = extract(area, address)
+    except Exception as error:
+        if not isinstance(error, fetching.Failed):
+            log.exception("Taking map tiles for %s", area_id)
+        trouble = fetching.message(error)
+    with fetching.open_session() as db:
+        area = db.get_one(MapTileArea, area_id)
+        if taken is not None:
+            area.state, area.error, area.size = "ready", None, taken.size
+            area.finished_at = taken.at
+        else:
+            area.state, area.error = "failed", trouble
+            area.finished_at = _now()
         db.commit()
 
 
@@ -438,18 +588,46 @@ def source() -> tuple[str, str]:
     return BUILD + newest, newest
 
 
-def extract(area: MapTileArea, address: str, writing: str = "part", box: Box | None = None) -> int:
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class Taken:
+    """An area's tiles, taken: their size, and when, which names them in the bucket and
+    so must be the row's `finished_at`."""
+
+    size: int
+    at: datetime
+
+
+def _writing(area_id: uuid.UUID, writing: str) -> str:
+    """The name of a file being written. On its way to the bucket each has its own, so
+    two processes taking one area at once never write to one file."""
+    if map_storage.tiles() is None:
+        return f".{area_id}.{writing}"
+    return f".{area_id}.{uuid.uuid4().hex[:8]}.{writing}"
+
+
+def extract(
+    area: MapTileArea,
+    address: str,
+    writing: str = "part",
+    box: Box | None = None,
+    now: Callable[[], datetime] = _now,
+) -> Taken:
     """Take the area's tiles, or those of a wider `box` it is to have, from the archive
-    at `address` into its file. Its size. The file is written under another name
-    (`.<id>.<writing>`, see PART_FILE), then put in place whole, in one step, so nginx
-    never serves half of it."""
+    at `address`. The file is written under another name (see PART_FILE), then put in
+    place whole, in one step: in the folder, so nginx never serves half of it, or in the
+    bucket, under a name of its own that nobody is given until the row has it."""
     root, pmtiles = tiles_dir(), program()
     if root is None or pmtiles is None:
         raise fetching.Failed("World maps aren't set up on this server.")
     root.mkdir(parents=True, exist_ok=True)
     final = root / f"{area.id}.pmtiles"
+    store = map_storage.tiles()
     # Out of nginx's sight until it is whole.
-    part = root / f".{area.id}.{writing}"
+    part = root / _writing(area.id, writing)
     part.unlink(missing_ok=True)
     taking = box or box_of(area)
     corners = (taking.west, taking.south, taking.east, taking.north)
@@ -478,8 +656,21 @@ def extract(area: MapTileArea, address: str, writing: str = "part", box: Box | N
             raise fetching.Failed(
                 "The tiles couldn't be taken" + (f": {said[-1][-300:]}" if said else ".")
             )
-        part.replace(final)
-        return final.stat().st_size
+        size = part.stat().st_size
+        if store is None:
+            part.replace(final)
+            return Taken(size, now())
+        at = now()
+        try:
+            put_in_bucket(store, bucket_file(area.id, at), part)
+        except buckets.StorageError as error:
+            log.warning("Map tiles: putting area %s in the maps bucket: %s", area.id, error)
+            raise fetching.Failed(
+                "The tiles were taken, but couldn't be put in Horatio's storage."
+            ) from error
+        # One left in the folder from before the bucket is older than these.
+        final.unlink(missing_ok=True)
+        return Taken(size, at)
     finally:
         part.unlink(missing_ok=True)
 

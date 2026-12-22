@@ -23,9 +23,13 @@
     backup_bucket: lotslarp-horatio-backups
     acme_root: /var/www/letsencrypt
     # World maps' tiles (#1520): outside app_dir, which nginx can't enter, as nginx
-    # serves them from here.
+    # serves them from here. With the maps bucket (HORATIO_MAPS_BUCKET, #1607) only the
+    # files being taken are here, and nginx keeps recent pieces of them in its cache.
     map_tiles_dir: /var/www/horatio-map-tiles
+    map_tiles_cache: /var/cache/horatio-map-tiles
+    map_tiles_cache_size: 500m
     env_lines: "{{ lookup('file', env_file_src).splitlines() }}"
+    maps_bucket: "{{ env_lines | map('trim') | select('match', '^HORATIO_MAPS_BUCKET=.') | first | default('') | regex_replace('^HORATIO_MAPS_BUCKET=', '') }}"
     db_password: "{{ env_lines | select('match', '^HORATIO_DB_PASSWORD=') | first | regex_replace('^HORATIO_DB_PASSWORD=', '') }}"
     letsencrypt_email: "{{ env_lines | select('match', '^HORATIO_LETSENCRYPT_EMAIL=') | first | regex_replace('^HORATIO_LETSENCRYPT_EMAIL=', '') }}"
     database_url: "postgresql+psycopg://horatio:{{ db_password }}@horatio-db:5432/horatio"
@@ -82,7 +86,8 @@
         mode: u=rwX,go=rX
 
     # World maps' tiles (horatio.map_tiles, #1520): the app takes a city's tiles into
-    # it, and nginx serves them straight from it. They are OpenStreetMap's data, for
+    # it, and nginx serves them straight from it, unless the app moves them on to the
+    # maps bucket. They are OpenStreetMap's data, for
     # anyone, so anyone on the host may read them. Not in the nightly backup: the app
     # takes any that have gone again when it starts.
     - name: Create the map tiles directory
@@ -244,6 +249,16 @@
       stat:
         path: "/etc/letsencrypt/live/{{ domain }}/fullchain.pem"
       register: cert
+
+    # nginx keeps recent pieces of the tiles in the maps bucket here (#1607).
+    - name: Create nginx's cache of map tiles
+      file:
+        path: "{{ map_tiles_cache }}"
+        state: directory
+        owner: www-data
+        group: root
+        mode: '0700'
+      when: maps_bucket | length > 0
 
     - name: Configure nginx (HTTP only until there is a certificate)
       template:

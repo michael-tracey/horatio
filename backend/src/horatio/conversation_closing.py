@@ -56,8 +56,9 @@ from horatio import (
     conversations,
     discord_servers,
 )
+from horatio.buckets import StorageError
 from horatio.connectors import SendError, discord
-from horatio.conversation_storage import NOT_SET_UP, StorageError, storage
+from horatio.conversation_storage import NOT_SET_UP, storage
 from horatio.models import (
     Conversation,
     ConversationClosing,

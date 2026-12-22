@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import conversation_history, conversations
-from horatio.conversation_storage import Storage, read
+from horatio.buckets import Storage, read
 from horatio.models import (
     Character,
     Conversation,
