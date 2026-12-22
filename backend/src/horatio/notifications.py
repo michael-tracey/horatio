@@ -33,6 +33,7 @@ from horatio.announcement_emails import ANNOUNCEMENT_LINK
 from horatio.models import (
     Approval,
     BlogPost,
+    BondReport,
     Character,
     DisciplinePurchase,
     HomeTroupeChange,
@@ -162,6 +163,19 @@ def approval_items(
             )
         )
     }
+    drinks = [a.id for a, _ in rows if a.kind == "bond_drink"]
+    # Which of the reports to do with blood bonds are of a meeting, not a drink.
+    meetings = (
+        set(
+            db.scalars(
+                select(BondReport.approval_id).where(
+                    BondReport.approval_id.in_(drinks), BondReport.kind == "meeting"
+                )
+            )
+        )
+        if drinks
+        else set[uuid.UUID | None]()
+    )
     items: list[Item] = []
     for approval, about in rows:
         character = about.name
@@ -193,10 +207,7 @@ def approval_items(
         elif approval.kind == "diablerie":
             summary = f"{character} says they committed diablerie"
         elif approval.kind == "bond_drink":
-            from horatio import bonds  # imports this module
-
-            report = bonds.report_for_approval(db, approval)
-            if report is not None and report.kind == "meeting":
+            if approval.id in meetings:
                 summary = f"{character}'s player reports a meeting with their regnant or thrall"
             else:
                 summary = f"{character}'s player reports a drink of vampire blood"

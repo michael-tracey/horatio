@@ -88,10 +88,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal, get_args
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, aliased
 
-from horatio import audit, quick_npcs, social_age, titles, troupe_zones
+from horatio import audit, quick_npcs, request_cache, social_age, titles, troupe_zones
 from horatio.models import (
     Boon,
     Boonbreaker,
@@ -362,14 +362,18 @@ def current_troupe_ids(db: Session, character: Character) -> list[uuid.UUID]:
 def active_titles(db: Session, character: Character) -> dict[uuid.UUID, str]:
     """The character's active title in each troupe it holds one in: of its titles
     there, the only one that gives it status (horatio.titles)."""
-    return {
-        troupe_id: name
-        for troupe_id, name in db.execute(
-            select(CharacterTitle.troupe_id, CharacterTitle.name).where(
-                CharacterTitle.character_id == character.id, CharacterTitle.active
-            )
-        )
-    }
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, dict[uuid.UUID, str]]:
+        found: dict[uuid.UUID, dict[uuid.UUID, str]] = {}
+        for character_id, troupe_id, name in db.execute(
+            select(
+                CharacterTitle.character_id, CharacterTitle.troupe_id, CharacterTitle.name
+            ).where(CharacterTitle.character_id.in_(ids), CharacterTitle.active)
+        ):
+            found.setdefault(character_id, {})[troupe_id] = name
+        return found
+
+    return dict(request_cache.read_ahead(db, "active_titles", character.id, read, {}))
 
 
 def gives_status(title: TitleData | None, sect: str | None) -> bool:
@@ -416,39 +420,68 @@ def caps_of(rules: RuleSetData) -> StatusCapsData:
 def games_ended_since(db: Session, row: HeldStatus | StatusSuppression) -> int:
     """The character's Play View games ended since the status was added, but for the
     game it was given at."""
-    query = select(func.count()).where(
-        PlayGame.character_id == row.character_id,
-        PlayGame.ended_at.is_not(None),
-        PlayGame.ended_at > row.created_at,
-    )
-    if row.game_id is not None:
-        query = query.where(PlayGame.id != row.game_id)
-    return db.scalar(query) or 0
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[tuple[uuid.UUID, datetime]]]:
+        found: dict[uuid.UUID, list[tuple[uuid.UUID, datetime]]] = {}
+        for character_id, game_id, ended_at in db.execute(
+            select(PlayGame.character_id, PlayGame.id, PlayGame.ended_at).where(
+                PlayGame.character_id.in_(ids), PlayGame.ended_at.is_not(None)
+            )
+        ):
+            if ended_at is not None:
+                found.setdefault(character_id, []).append((game_id, ended_at))
+        return found
+
+    ended = request_cache.read_ahead(db, "games_ended", row.character_id, read, [])
+    return sum(1 for game_id, at in ended if at > row.created_at and game_id != row.game_id)
+
+
+def given_game_ended(db: Session, row: HeldStatus | StatusSuppression) -> bool:
+    """Whether the game the status was given at has ended."""
+    kind = type(row)
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, set[uuid.UUID]]:
+        found: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for character_id, row_id in db.execute(
+            select(kind.character_id, kind.id)
+            .join(PlayGame, PlayGame.id == kind.game_id)
+            .where(kind.character_id.in_(ids), PlayGame.ended_at.is_not(None))
+        ):
+            found.setdefault(character_id, set()).add(row_id)
+        return found
+
+    name = f"given_game_ended:{kind.__tablename__}"
+    return row.id in request_cache.read_ahead(db, name, row.character_id, read, set())
+
+
+def boonbreaking(db: Session, character_id: uuid.UUID) -> set[uuid.UUID]:
+    """The character's held status that a Boonbreaker's mark, still standing, gave it."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, set[uuid.UUID]]:
+        found: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for holder_id, held_id in db.execute(
+            select(HeldStatus.character_id, HeldStatus.id)
+            .join(Boonbreaker, Boonbreaker.held_status_id == HeldStatus.id)
+            .where(HeldStatus.character_id.in_(ids), Boonbreaker.lifted_at.is_(None))
+        ):
+            found.setdefault(holder_id, set()).add(held_id)
+        return found
+
+    return request_cache.read_ahead(db, "boonbreaking", character_id, read, set())
 
 
 def endings(
     db: Session, rows: Sequence[HeldStatus], statuses: Mapping[str, StatusData], today: date
 ) -> dict[uuid.UUID, Ending]:
-    """When each held status with a duration ends. A stacking status's rows run one
-    after another from the first, and end together."""
+    """When each of one character's held status with a duration ends. A stacking
+    status's rows run one after another from the first, and end together."""
     by_name: dict[str, list[HeldStatus]] = defaultdict(list)
     for row in rows:
         by_name[row.name].append(row)
     found: dict[uuid.UUID, Ending] = {}
     # A Boonbreaker's Disgraced lasts while the mark stands, whatever its own duration
     # (horatio.boonbreakers; p. 397).
-    ids = [r.id for r in rows]
-    marked = (
-        set(
-            db.scalars(
-                select(Boonbreaker.held_status_id).where(
-                    Boonbreaker.held_status_id.in_(ids), Boonbreaker.lifted_at.is_(None)
-                )
-            )
-        )
-        if ids
-        else set()
-    )
+    marked = boonbreaking(db, rows[0].character_id) if rows else set[uuid.UUID]()
     for row in rows:
         if row.id in marked:
             found[row.id] = Ending(
@@ -510,10 +543,7 @@ def lasting(
     the game it was given at, or after its games and months."""
     if duration.this_game:
         if first.game_id is not None:
-            ended = db.scalar(
-                select(PlayGame.ended_at.is_not(None)).where(PlayGame.id == first.game_id)
-            )
-            played = 0 if ended else 1
+            played = 0 if given_game_ended(db, first) else 1
         else:
             played = max(0, 1 - games_ended_since(db, first))
         return Ending(duration.text, None, played, None, True, played == 0)
@@ -524,13 +554,33 @@ def lasting(
 
 
 def held_rows(db: Session, character: Character) -> list[HeldStatus]:
-    return list(
-        db.scalars(
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[HeldStatus]]:
+        found: dict[uuid.UUID, list[HeldStatus]] = {}
+        for row in db.scalars(
             select(HeldStatus)
-            .where(HeldStatus.character_id == character.id)
+            .where(HeldStatus.character_id.in_(ids))
             .order_by(HeldStatus.given_on, HeldStatus.created_at, HeldStatus.id)
-        )
-    )
+        ):
+            found.setdefault(row.character_id, []).append(row)
+        return found
+
+    return list(request_cache.read_ahead(db, "held_rows", character.id, read, []))
+
+
+def patrons_of(db: Session, character: Character) -> dict[uuid.UUID, Character]:
+    """The characters picked as patrons of the status the character holds, by id."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, dict[uuid.UUID, Character]]:
+        found: dict[uuid.UUID, dict[uuid.UUID, Character]] = {}
+        for holder_id, patron in db.execute(
+            select(HeldStatus.character_id, Character)
+            .join(Character, HeldStatus.patron_id == Character.id)
+            .where(HeldStatus.character_id.in_(ids))
+        ):
+            found.setdefault(holder_id, {})[patron.id] = patron
+        return found
+
+    return request_cache.read_ahead(db, "status_patrons", character.id, read, {})
 
 
 def held(db: Session, character: Character, rules: RuleSetData | None = None) -> list[Held]:
@@ -539,12 +589,7 @@ def held(db: Session, character: Character, rules: RuleSetData | None = None) ->
     rules = rules or rules_for(db, character).rule_set
     rows = held_rows(db, character)
     ends = endings(db, rows, rules.statuses, today(db, character))
-    patrons = {
-        c.id: c
-        for c in db.scalars(
-            select(Character).where(Character.id.in_({r.patron_id for r in rows} - {None}))
-        )
-    }
+    patrons = patrons_of(db, character) if rows else {}
     found: list[Held] = []
     for row in rows:
         linked = patrons.get(row.patron_id) if row.patron_id else None
@@ -573,13 +618,17 @@ def held(db: Session, character: Character, rules: RuleSetData | None = None) ->
 
 
 def suppression_rows(db: Session, character: Character) -> list[StatusSuppression]:
-    return list(
-        db.scalars(
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[StatusSuppression]]:
+        found: dict[uuid.UUID, list[StatusSuppression]] = {}
+        for row in db.scalars(
             select(StatusSuppression)
-            .where(StatusSuppression.character_id == character.id)
+            .where(StatusSuppression.character_id.in_(ids))
             .order_by(StatusSuppression.created_at, StatusSuppression.id)
-        )
-    )
+        ):
+            found.setdefault(row.character_id, []).append(row)
+        return found
+
+    return list(request_cache.read_ahead(db, "suppression_rows", character.id, read, []))
 
 
 def suppressions(db: Session, character: Character, held: Sequence[Held]) -> list[Suppressed]:
@@ -607,6 +656,31 @@ NO_BOONS_BAN = "No boons registered with the Harpy."
 REGISTERED = ("registered", "settled")
 
 
+def registered_boons(db: Session, character: Character) -> list[tuple[Boon, Character | None]]:
+    """The boons registered that the character owes or is owed, in any troupe, each with
+    the character on its other side; None for one known by name only."""
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[tuple[Boon, Character | None]]]:
+        debtor, creditor = aliased(Character), aliased(Character)
+        found: dict[uuid.UUID | None, list[tuple[Boon, Character | None]]] = {i: [] for i in ids}
+        for boon, owing, owed in db.execute(
+            select(Boon, debtor, creditor)
+            .outerjoin(debtor, Boon.debtor_id == debtor.id)
+            .outerjoin(creditor, Boon.creditor_id == creditor.id)
+            .where(
+                Boon.state.in_(REGISTERED),
+                Boon.debtor_id.in_(ids) | Boon.creditor_id.in_(ids),
+            )
+        ):
+            if boon.debtor_id in found:
+                found[boon.debtor_id].append((boon, owed))
+            if boon.creditor_id in found:
+                found[boon.creditor_id].append((boon, owing))
+        return {i: found[i] for i in ids}
+
+    return request_cache.read_ahead(db, "registered_boons", character.id, read, [])
+
+
 def boons_registered(db: Session, character: Character) -> bool | None:
     """Whether the character has a boon registered, owed or owed to it, in the ledger
     of any troupe it is in that keeps one and judges the ban by it; None when none of
@@ -619,38 +693,26 @@ def boons_registered(db: Session, character: Character) -> bool | None:
     from horatio import court_knows  # imports horatio.whos_who, which imports this module
 
     keeping = {
-        t.id: t
-        for t in db.scalars(select(Troupe).where(Troupe.id.in_(current_troupe_ids(db, character))))
-        if t.boons and t.boons_judge_ban
+        i: t
+        for i in current_troupe_ids(db, character)
+        if (t := db.get_one(Troupe, i)).boons and t.boons_judge_ban
     }
     if not keeping:
         return None
-    found = db.scalars(
-        select(Boon).where(
-            Boon.troupe_id.in_(keeping),
-            Boon.state.in_(REGISTERED),
-            (Boon.debtor_id == character.id) | (Boon.creditor_id == character.id),
-        )
-    ).all()
-    if any(b.state == "settled" for b in found):
+    found = [(b, other) for b, other in registered_boons(db, character) if b.troupe_id in keeping]
+    if any(b.state == "settled" for b, _ in found):
         return True
-    others = {b.id: b.creditor_id if b.debtor_id == character.id else b.debtor_id for b in found}
     # A name only, or a character in play, is in play for the court.
-    if any(other is None for other in others.values()):
-        return True
-    people = {
-        c.id: c for c in db.scalars(select(Character).where(Character.id.in_(others.values())))
-    }
-    if any(c.status != "retired" for c in people.values()):
+    if any(other is None or other.status != "retired" for _, other in found):
         return True
     # Only retired ones left: gone only if their troupe's Who's Who lists them.
-    listed: dict[uuid.UUID, frozenset[uuid.UUID]] = {}
-    for boon in found:
-        if boon.troupe_id not in listed:
-            listed[boon.troupe_id] = court_knows.listed(db, keeping[boon.troupe_id])
-        other_id = others[boon.id]
-        other = people.get(other_id) if other_id is not None else None
-        if not court_knows.departed(other, listed[boon.troupe_id]):
+    for boon, other in found:
+        listed = request_cache.remembered(
+            db,
+            ("court_knows.listed", boon.troupe_id),
+            lambda troupe=keeping[boon.troupe_id]: court_knows.listed(db, troupe),
+        )
+        if not court_knows.departed(other, listed):
             return True
     return False
 
@@ -660,13 +722,17 @@ def bans_of(
 ) -> list[Ban]:
     if sect is None:
         return []
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, list[StatusBanMark]]:
+        found: dict[uuid.UUID, list[StatusBanMark]] = {}
+        for m in db.scalars(select(StatusBanMark).where(StatusBanMark.character_id.in_(ids))):
+            found.setdefault(m.character_id, []).append(m)
+        return found
+
     marks = {
         m.ban: m
-        for m in db.scalars(
-            select(StatusBanMark).where(
-                StatusBanMark.character_id == character.id, StatusBanMark.sect == sect.name
-            )
-        )
+        for m in request_cache.read_ahead(db, "status_ban_marks", character.id, read, [])
+        if m.sect == sect.name
     }
     subject = SheetTrait(category="sect", name=sect.name, rating=None)
     on = today(db, character)
@@ -804,7 +870,13 @@ def standing(db: Session, character: Character) -> Standing:
             if title is not None and gives_status(title, sect):
                 found.derived += title_status(title, troupe_id)
         # Ancilla and Elder, as titles, give nothing: social age gives their status.
-        age = social_age.standings(db, [character.id])[character.id].age
+        age = request_cache.read_ahead(
+            db,
+            "social_age",
+            character.id,
+            lambda ids: {c: s.age for c, s in social_age.standings(db, ids).items()},
+            "",
+        )
         found.derived += age_status(rules, sect, age)
         if not any(d.kind == "title" for d in found.derived):
             faction = next((r.definition.name for r in rows if r.category.key == "faction"), None)

@@ -1183,19 +1183,20 @@ def held_status(
     wanted = named - on_sheet
     if not wanted:
         return []
+
     # Every status it holds, kept for the request: asked for at each check of a cart.
-    held = request_cache.remembered(
-        db,
-        ("held_status", character.id),
-        lambda: tuple(
-            db.scalars(
-                select(HeldStatus.name)
-                .where(HeldStatus.character_id == character.id)
-                .distinct()
-                .order_by(HeldStatus.name)
-            )
-        ),
-    )
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[str, ...]]:
+        found: dict[uuid.UUID, list[str]] = {}
+        for character_id, name in db.execute(
+            select(HeldStatus.character_id, HeldStatus.name)
+            .where(HeldStatus.character_id.in_(ids))
+            .distinct()
+            .order_by(HeldStatus.name)
+        ):
+            found.setdefault(character_id, []).append(name)
+        return {k: tuple(v) for k, v in found.items()}
+
+    held = request_cache.per_character(db, "held_status", character.id, read, ())
     return [
         SheetTrait(category=STATUS_CATEGORY, name=name, rating=1) for name in held if name in wanted
     ]
@@ -3270,15 +3271,19 @@ def earned_and_spent(entries: Iterable[tuple[str, int, str | None]]) -> tuple[in
 
 def xp_totals(db: Session, character: Character) -> tuple[int, int, int]:
     """The character's XP earned, spent and lost (earned_and_spent)."""
-    corrected = aliased(XpEntry)
-    return earned_and_spent(
-        (kind, amount, corrects)
-        for kind, amount, corrects in db.execute(
-            select(XpEntry.kind, XpEntry.amount, corrected.kind)
+
+    def read(ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int, int]]:
+        corrected = aliased(XpEntry)
+        entries: dict[uuid.UUID, list[tuple[str, int, str | None]]] = {}
+        for character_id, kind, amount, corrects in db.execute(
+            select(XpEntry.character_id, XpEntry.kind, XpEntry.amount, corrected.kind)
             .outerjoin(corrected, XpEntry.corrects_id == corrected.id)
-            .where(XpEntry.character_id == character.id)
-        )
-    )
+            .where(XpEntry.character_id.in_(ids))
+        ):
+            entries.setdefault(character_id, []).append((kind, amount, corrects))
+        return {k: earned_and_spent(v) for k, v in entries.items()}
+
+    return request_cache.read_ahead(db, "xp_totals", character.id, read, (0, 0, 0))
 
 
 # XP entries a correction can put right: XP given, by staff or (in the vault) by the player.

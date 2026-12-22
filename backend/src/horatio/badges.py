@@ -25,10 +25,10 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from horatio import dark_pack, pictures, sect_status, social_age, titles
+from horatio import dark_pack, pictures, request_cache, sect_status, social_age, titles
 from horatio.models import Character, CharacterTrait, ClanLogo, TraitDefinition, Troupe
 from horatio.rules.splats import SPLATS
 
@@ -117,18 +117,20 @@ def visible_to_others(db: Session, characters: Sequence[Character]) -> dict[uuid
     """What others can see or sense about each character: its traits' `visible`
     wording, then the staff's note, a line each."""
     visible: dict[uuid.UUID, list[str]] = defaultdict(list)
+    says = TraitDefinition.properties["visible"]
+    # Only the traits that show, and only their words: a sheet has dozens that don't.
     rows = db.execute(
-        select(CharacterTrait, TraitDefinition)
+        select(CharacterTrait.character_id, CharacterTrait.detail, says.astext)
         .join(TraitDefinition, CharacterTrait.trait_definition_id == TraitDefinition.id)
-        .where(CharacterTrait.character_id.in_([c.id for c in characters]))
+        .where(
+            CharacterTrait.character_id.in_([c.id for c in characters]),
+            CharacterTrait.rating.is_distinct_from(0),
+            func.jsonb_typeof(says) == "string",
+        )
         .order_by(TraitDefinition.name, CharacterTrait.detail)
     )
-    for trait, definition in rows:
-        if trait.rating == 0:
-            continue
-        said = definition.properties.get("visible")
-        if isinstance(said, str):
-            visible[trait.character_id].append(wording(said, trait.detail))
+    for character_id, detail, said in rows:
+        visible[character_id].append(wording(said, detail))
     for c in characters:
         visible[c.id] += [line.strip() for line in c.visible_note.splitlines() if line.strip()]
     return visible
@@ -144,11 +146,18 @@ def badges(db: Session, troupe: Troupe | None, characters: Sequence[Character]) 
     standing = social_age.standings(db, [c.id for c in characters])
     visible = visible_to_others(db, characters)
     found_logos = {splat: logos(db, splat) for splat in {c.splat for c in characters}}
+    ids = [c.id for c in characters]
+    held = titles.held_by(db, troupe_id, ids) if troupe_id and print_titles else {}
+    # What each character's status is worked out from, read for them all at once.
+    with request_cache.ahead(db, ids):
+        status_of = {
+            c.id: carried(db, c, troupe_id) if print_status != "none" else [] for c in characters
+        }
     out: list[Badge] = []
     for c in characters:
         clan = standing[c.id].clan
         logo, logo_white = logo_for(found_logos[c.splat], clan)
-        status = carried(db, c, troupe_id) if print_status != "none" else []
+        status = status_of[c.id]
         out.append(
             Badge(
                 character_id=c.id,
@@ -156,7 +165,7 @@ def badges(db: Session, troupe: Troupe | None, characters: Sequence[Character]) 
                 pronouns=c.pronouns if print_pronouns else None,
                 clan=clan,
                 social_age=standing[c.id].age,
-                titles=titles.held(db, troupe_id, c.id) if troupe_id and print_titles else [],
+                titles=held.get(c.id, []),
                 status=counted([n for n, t in status if t != "Negative"])
                 if print_status == "all"
                 else [],

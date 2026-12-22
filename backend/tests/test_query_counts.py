@@ -7,20 +7,33 @@ each sends now."""
 
 import uuid
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Connection, event
+from sqlalchemy import Connection, event, select
 from sqlalchemy.orm import Session
 
 from horatio import request_cache
 from horatio.app import app
 from horatio.db import get_session, keep_loaded
-from horatio.models import Character
+from horatio.models import (
+    Approval,
+    BondReport,
+    Boon,
+    Character,
+    CharacterTitle,
+    HeldStatus,
+    PlayGame,
+    StatusSuppression,
+    Teaching,
+    TraitDefinition,
+)
+from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe
 from tests.test_api_free_changes import accepted
+from tests.test_api_sect_status import member, put_trait
 
 # The test's own transaction, around each request's.
 SAVEPOINTS = ("SAVEPOINT", "RELEASE SAVEPOINT", "ROLLBACK TO SAVEPOINT")
@@ -102,6 +115,140 @@ def test_the_roster_and_play_tab_send_as_many_for_four_characters_as_for_one(
     for name in ("Bea", "Cora", "Dot"):
         accepted(troupe, name)
     assert [counted(statements, troupe.lead, url) for url in pages] == one
+
+
+def of_standing(troupe: Troupe, session: Session, name: str) -> None:
+    """A Camarilla character with some of everything its status is worked out from: a
+    title, held status with a patron, some of it ending with games played, fleeting
+    status suppressed at a game, a merit, a boon and XP."""
+    character_id = uuid.UUID(member(troupe, name))
+    troupe_id = uuid.UUID(troupe.id)
+    patron_id = uuid.UUID(member(troupe, f"{name}'s patron"))
+    put_trait(session, str(character_id), "backgrounds", "Generation", 3)
+    game = PlayGame(character_id=character_id, number=1, ended_at=datetime.now(UTC))
+    session.add(game)
+    session.flush()
+    given = {"character_id": character_id, "given_on": date.today()}
+    session.add_all(
+        [
+            CharacterTitle(
+                troupe_id=troupe_id, character_id=character_id, name="Prince", active=True
+            ),
+            HeldStatus(**given, name="Warned", patron_id=patron_id),
+            HeldStatus(**given, name="Gallant", patron_id=patron_id),
+            StatusSuppression(**given, kind="game", game_id=game.id),
+            Boon(
+                troupe_id=troupe_id,
+                debtor_id=character_id,
+                creditor_id=patron_id,
+                kind="minor",
+                made_on=date.today(),
+            ),
+        ]
+    )
+    session.flush()
+
+
+def test_badges_and_the_roster_filter_send_as_many_for_many_characters_as_for_a_few(
+    troupe: Troupe, session: Session, statements: list[str]
+) -> None:
+    """#1567: both read once per character, and a badge its status a dozen times."""
+    record = session.get_one(TroupeRecord, uuid.UUID(troupe.id))
+    record.boons = record.boons_judge_ban = True
+    every_kind = {
+        "match": "any",
+        "items": [
+            {"what": "trait", "which": "backgrounds/Generation", "op": "gte", "value": 3},
+            {"what": "title", "op": "has"},
+            {"what": "xp", "which": "unspent", "op": "gte", "value": 0},
+            {"what": "status", "op": "is", "value": "approvals"},
+            {"what": "equipment", "op": "has"},
+        ],
+    }
+
+    def sent() -> tuple[int, int]:
+        return (
+            counted(statements, troupe.lead, f"/troupes/{troupe.id}/badges"),
+            counted(statements, troupe.lead, f"/troupes/{troupe.id}/characters/search", every_kind),
+        )
+
+    of_standing(troupe, session, "Agnes")
+    few = sent()
+    for name in ("Bea", "Cora", "Dot"):
+        of_standing(troupe, session, name)
+    assert sent() == few
+    assert few[0] <= 42 and few[1] <= 30
+    shown = troupe.lead.client.get(f"/troupes/{troupe.id}/badges").json()["badges"]
+    princes = [b for b in shown if b["titles"] == ["Prince"]]
+    assert [b["name"] for b in princes] == ["Agnes", "Bea", "Cora", "Dot"]
+    assert all("Warned" in b["negative"] for b in princes)
+
+
+def test_the_bell_sends_as_many_for_many_drinks_and_teachings_as_for_one(
+    troupe: Troupe, session: Session, statements: list[str]
+) -> None:
+    """#1567: it asked again for each drink reported, and each teaching asked."""
+    troupe_id, player_id = uuid.UUID(troupe.id), uuid.UUID(troupe.player.id)
+    session.get_one(TroupeRecord, troupe_id).blood_bonds = "players_report"
+    teacher_id = uuid.UUID(accepted(troupe, "Tutor"))
+    traits = list(session.scalars(select(TraitDefinition).limit(4)))
+
+    def waiting(name: str, trait: TraitDefinition, kind: str) -> None:
+        character_id = uuid.UUID(accepted(troupe, name))
+        approval = Approval(
+            character_id=character_id,
+            troupe_id=troupe_id,
+            kind="bond_drink",
+            requested_by=player_id,
+        )
+        session.add(approval)
+        session.flush()
+        session.add_all(
+            [
+                BondReport(
+                    troupe_id=troupe_id,
+                    thrall_id=character_id,
+                    regnant_id=teacher_id,
+                    kind=kind,
+                    reported_as="thrall",
+                    night=date.today(),
+                    source="game",
+                    waiting_on="staff",
+                    approval_id=approval.id,
+                    reported_by=player_id,
+                ),
+                Teaching(
+                    character_id=character_id,
+                    troupe_id=troupe_id,
+                    trait_definition_id=trait.id,
+                    rating=1,
+                    teacher_id=teacher_id,
+                    teacher_name="Tutor",
+                    willpower=1,
+                    status="asked",
+                ),
+            ]
+        )
+        session.flush()
+
+    def sent() -> list[int]:
+        return [counted(statements, p, "/notifications") for p in (troupe.lead, troupe.player)]
+
+    waiting("Agnes", traits[0], "drink")
+    one = sent()
+    for name, trait, kind in zip(
+        ("Bea", "Cora", "Dot"), traits[1:], ("meeting", "drink", "drink"), strict=True
+    ):
+        waiting(name, trait, kind)
+    assert sent() == one
+    items = troupe.lead.client.get("/notifications").json()["items"]
+    said = {i["summary"] for i in items if i["kind"] == "approval.bond_drink"}
+    assert said == {
+        "Agnes's player reports a drink of vampire blood",
+        "Bea's player reports a meeting with their regnant or thrall",
+        "Cora's player reports a drink of vampire blood",
+        "Dot's player reports a drink of vampire blood",
+    }
 
 
 def test_the_characters_list_sends_as_many_for_four_just_renamed_as_for_one(
