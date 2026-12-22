@@ -8,6 +8,23 @@ import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
 // How far in a picture map zooms: sixteen times is street by street on a city's picture.
 const MOST = 16;
+// And how far out (#1548): the whole picture at half the size of its box, with room
+// around it, so a border near its edge is easy to grab.
+const LEAST = 0.5;
+
+/** How far a picture `w` by `h` zooms, and how far it pans: past each edge by half its
+ * width or height, so at its smallest the picture sits in the middle of its room. */
+export function zoomLimits(w: number, h: number): { scale: [number, number]; pan: [[number, number], [number, number]] } {
+  const room = (1 / LEAST - 1) / 2;
+  return {
+    scale: [LEAST, MOST],
+    pan: [
+      [-w * room, -h * room],
+      [w * (1 + room), h * (1 + room)],
+    ],
+  };
+}
+
 // A pin's mark and its tap target, in screen pixels at any zoom: the target is 44 px across.
 const MARK = 8;
 const TARGET = 22;
@@ -75,11 +92,8 @@ export function ImageMap({
   const behaviour = useMemo(
     () =>
       zoom<SVGSVGElement, unknown>()
-        .scaleExtent([1, MOST])
-        .translateExtent([
-          [0, 0],
-          [w, h],
-        ])
+        .scaleExtent(zoomLimits(w, h).scale)
+        .translateExtent(zoomLimits(w, h).pan)
         // A finger moves a little in a tap: it is still a tap, not a pan.
         .clickDistance(6)
         .tapDistance(12)

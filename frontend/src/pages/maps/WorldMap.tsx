@@ -49,7 +49,23 @@ const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
 const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
 
-type View = Pick<MapOut, "view" | "bounds"> & { box: [number, number, number, number] };
+type Box = [number, number, number, number];
+type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
+
+// Mercator stops short of the poles.
+const LATITUDE = 85.05;
+
+/**
+ * How far a real-world map pans and zooms out (#1548): past its part of the world on
+ * every side by that part's longer side, so staff see what is around it, whatever the
+ * shape of their screen. Out there, closer in, its tiles stop and the map is blank;
+ * further out, the few tiles of each wide zoom that its part of the world touches show
+ * the region around it.
+ */
+export function roomAround([west, south, east, north]: Box): Box {
+  const room = Math.max(east - west, north - south);
+  return [Math.max(-180, west - room), Math.max(-LATITUDE, south - room), Math.min(180, east + room), Math.min(LATITUDE, north + room)];
+}
 
 export default function WorldMap({
   name,
@@ -103,8 +119,8 @@ export default function WorldMap({
       container: box.current,
       style: `${style}?flavor=dark`,
       ...(where.view ? { center: [where.view.lon, where.view.lat] as [number, number], zoom: where.view.zoom } : { bounds: (where.bounds ?? where.box) as LngLatBoundsLike }),
-      // Its tiles go no further than its part of the world.
-      maxBounds: where.box as LngLatBoundsLike,
+      // It goes no further than its part of the world and the room around it (#1548).
+      maxBounds: roomAround(where.box) as LngLatBoundsLike,
       // Its credits always show, in full (#1520): OpenStreetMap's and Protomaps'.
       attributionControl: false,
       dragRotate: false,

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { Icon, type IconName } from "../../components/Icon";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { PinAbout } from "./PinDetails";
@@ -65,22 +66,27 @@ export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | n
   );
 }
 
-/** Zoom in, out and back to the whole map: for anyone without a pinch or a wheel. */
+/** An edit tool's icon, before its words (#1548): the words stay, as a phone has no hover. */
+export function ToolIcon({ name }: { name: IconName }) {
+  return <Icon name={name} className="size-4" />;
+}
+
+/**
+ * Zoom in, out and back to the whole map: for anyone without a pinch or a wheel. Icons
+ * alone, each with its name for screen readers and as hover text (#1548).
+ */
 export function ZoomButtons({ onIn, onOut, onFit }: { onIn: () => void; onOut: () => void; onFit: () => void }) {
-  const button = "min-h-11 min-w-11 px-0 shadow";
+  const button = "min-h-11 min-w-11 px-0! shadow";
+  const zoom = (name: string, icon: IconName, onClick: () => void) => (
+    <Button variant="secondary" className={button} aria-label={name} title={name} onClick={onClick}>
+      <Icon name={icon} className="size-[18px]" />
+    </Button>
+  );
   return (
     <div role="group" aria-label="Zoom" className="flex flex-col gap-1">
-      <Button variant="secondary" className={button} aria-label="Zoom in" onClick={onIn}>
-        +
-      </Button>
-      <Button variant="secondary" className={button} aria-label="Zoom out" onClick={onOut}>
-        −
-      </Button>
-      <Button variant="secondary" className={button} aria-label="Show the whole map" onClick={onFit}>
-        <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4" />
-        </svg>
-      </Button>
+      {zoom("Zoom in", "plus", onIn)}
+      {zoom("Zoom out", "minus", onOut)}
+      {zoom("Show the whole map", "fit", onFit)}
     </div>
   );
 }
@@ -107,7 +113,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
         )}
         {children}
       </div>
-      <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" onClick={onClose}>
+      <Button variant="ghost" className="-mt-1 -mr-1 min-h-11 min-w-11 px-0 text-xl" aria-label="Close" title="Close" onClick={onClose}>
         ×
       </Button>
     </section>

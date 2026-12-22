@@ -82,6 +82,21 @@ test("maps: a picture map shows its district and pins, taps open a card, the lay
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toBeHidden();
 
+  // The zoom buttons are icons, each saying what it does on hover (#1548). Zoomed out, the picture
+  // goes past its whole, to half the size, with room around it; Show the whole map fits it again.
+  const image = drawn.locator("image").first();
+  const whole = (await image.boundingBox())!.width;
+  const shrunk = async () => (await image.boundingBox())!.width / whole;
+  const zoomOut = l.getByRole("button", { name: "Zoom out" });
+  await expect(zoomOut).toHaveAttribute("title", "Zoom out");
+  await expect(l.getByRole("button", { name: "Show the whole map" })).toHaveAttribute("title", "Show the whole map");
+  await zoomOut.click();
+  await zoomOut.click();
+  await expect.poll(shrunk).toBeCloseTo(0.5, 2);
+  await l.screenshot(shots("map-zoomed-out"));
+  await l.getByRole("button", { name: "Show the whole map" }).click();
+  await expect.poll(shrunk).toBeCloseTo(1, 2);
+
   // The layers: in a sheet from below on a phone, in a panel beside the map on a wide screen.
   let layers = l.getByRole("group", { name: "Layers" });
   if (isNarrow(l)) {
@@ -183,6 +198,14 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await expect(drawn).toBeVisible();
   await tap(l.getByRole("button", { name: "Edit the map" }));
   const tools = l.getByRole("toolbar", { name: "Map tools" });
+  // Each tool has an icon beside its words, and the three fit in one row, on a phone too (#1548):
+  // there Done is its tick alone, which says "Done" on hover and to a screen reader.
+  const toolNames = ["Draw an area", "Add a pin", "Done"];
+  for (const name of toolNames) await expect(tools.getByRole("button", { name }).locator("svg")).toHaveCount(1);
+  await expect(tools.getByRole("button", { name: "Done" })).toHaveAttribute("title", "Done");
+  const rows = await Promise.all(toolNames.map(async (name) => Math.round((await tools.getByRole("button", { name }).boundingBox())!.y)));
+  expect(new Set(rows).size).toBe(1);
+  await l.screenshot(shots("map-tools"));
   await tap(tools.getByRole("button", { name: "Draw an area" }));
   // A tap at a place on the picture, with the map in the middle of the screen, clear of the
   // bars at the top and foot of a phone's; measured each time, as the page may have scrolled.
@@ -608,7 +631,7 @@ test.describe("maps: real-world maps in Setup", () => {
 
     // Both are in longitude and latitude, inside the city.
     type Area = { name: string; kind: string; points: [number, number][] };
-    const map = (await send(l, "GET", `/api/maps/${new URL(l.url()).searchParams.get("map")}`)) as { id: string; areas: Area[] };
+    const map = (await send(l, "GET", `/api/maps/${new URL(l.url()).searchParams.get("map")}`)) as { id: string; areas: Area[]; tile_area: { west: number; east: number } };
     expect(map.areas.map((a) => [a.name, a.kind]).sort()).toEqual([["Barony of Yonge", "claim"], ["St Lawrence", "district"]]);
     for (const [lon, lat] of map.areas.flatMap((a) => a.points)) {
       expect(lon).toBeGreaterThan(-79.6);
@@ -616,6 +639,26 @@ test.describe("maps: real-world maps in Setup", () => {
       expect(lat).toBeGreaterThan(43.5);
       expect(lat).toBeLessThan(43.8);
     }
+
+    // Zoomed out, the map goes past its part of the world, to what is around it (#1548). The
+    // Barony's first two points, a known longitude apart, give the scale: its part of the world,
+    // wider than the map before, comes to be narrower than it. Show the whole map goes back.
+    const barony = map.areas.find((a) => a.name === "Barony of Yonge")!;
+    const degrees = Math.abs(barony.points[1]![0] - barony.points[0]![0]);
+    const handle = (n: number) => l.getByRole("button", { name: `Point ${n} of Barony of Yonge` });
+    const partWide = async () => {
+      const [a, b] = [(await handle(1).boundingBox())!, (await handle(2).boundingBox())!];
+      return (Math.abs(b.x - a.x) / degrees) * (map.tile_area.east - map.tile_area.west);
+    };
+    const mapWide = (await drawn.boundingBox())!.width;
+    expect(await partWide()).toBeGreaterThan(mapWide);
+    await expect(async () => {
+      await tap(l.getByRole("button", { name: "Zoom out" }));
+      expect(await partWide()).toBeLessThan(mapWide * 0.75);
+    }).toPass({ timeout: 20_000, intervals: [500] });
+    await l.screenshot(shots("world-map-zoomed-out"));
+    await tap(l.getByRole("button", { name: "Show the whole map" }));
+    await expect.poll(partWide).toBeGreaterThan(mapWide);
 
     // A pin for the station, where the map is tapped; then dragged, which moves it, not the map.
     await tap(tools.getByRole("button", { name: "Add a pin" }));
