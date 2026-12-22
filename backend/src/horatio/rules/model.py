@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
+from threading import Lock
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args
 
 from horatio.rules.equipment import NO_EQUIPMENT, EquipmentRules
@@ -32,6 +33,8 @@ DEFAULT_MAX_RATING = 20
 T = TypeVar("T")
 # Answers a rule set remembers before it forgets them all and starts again.
 MEMO_SIZE = 512
+# Held for each look into a rule set's memo and each change to it: threads share it.
+MEMO_LOCK = Lock()
 NOT_WORKED_OUT = object()
 
 
@@ -327,12 +330,15 @@ class RuleSetData:
         nothing but these rules and the key, as every caller, in any session or
         thread, gets the same one."""
         memo = self.memo
-        found = memo.get(key, NOT_WORKED_OUT)
+        with MEMO_LOCK:
+            found = memo.get(key, NOT_WORKED_OUT)
         if found is NOT_WORKED_OUT:
+            # Without the lock, as working it out may ask for another answer.
             found = work_out()
-            if len(memo) >= MEMO_SIZE:
-                memo.clear()
-            memo[key] = found
+            with MEMO_LOCK:
+                if len(memo) >= MEMO_SIZE:
+                    memo.clear()
+                memo[key] = found
         return found
 
     @cached_property

@@ -5,6 +5,7 @@ import re
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import replace
+from threading import Thread
 from typing import Any
 
 import pytest
@@ -24,7 +25,13 @@ from horatio.api import (
 from horatio.models import CostRule, RuleSet, TraitCategory
 from horatio.models import Troupe as TroupeRow
 from horatio.rules.files import DATA_DIR, load_rule_set
-from horatio.rules.model import ActionKindData, CostRuleData, StartingTraitData, TroupeRules
+from horatio.rules.model import (
+    MEMO_SIZE,
+    ActionKindData,
+    CostRuleData,
+    StartingTraitData,
+    TroupeRules,
+)
 from horatio.rules.store import (
     add_house_action_kind,
     add_house_rule,
@@ -366,3 +373,38 @@ def test_the_routers_walked_are_found() -> None:
     assert "/troupes/{troupe_id}/costs" in paths
     assert "/troupes/{troupe_id}/house-traits/{house_trait_id}" in paths
     assert "/troupes/{troupe_id}/book-traits" in paths
+
+
+class Slow:
+    """A key whose comparison lets another thread run."""
+
+    meanwhile: Callable[[], None] = staticmethod(lambda: None)
+
+    def __hash__(self) -> int:
+        return 1
+
+    def __eq__(self, other: object) -> bool:
+        self.meanwhile()
+        return isinstance(other, Slow)
+
+
+def test_the_answers_kept_are_not_forgotten_in_the_middle_of_a_lookup() -> None:
+    rules = replace(VAMPIRE)
+    key = Slow()
+    rules.remembered(key, lambda: "kept")
+    for n in range(MEMO_SIZE - 1):
+        rules.remembered(("filler", n), lambda: "filler")
+    # One more answer makes the memo forget them all and start again.
+    other = Thread(target=lambda: rules.remembered("one more", lambda: "new"))
+    done_meanwhile: list[bool] = []
+
+    def meanwhile() -> None:
+        other.start()
+        other.join(timeout=0.5)
+        done_meanwhile.append(not other.is_alive())
+
+    key.meanwhile = meanwhile
+    assert rules.remembered(Slow(), lambda: "worked out again") == "kept"
+    other.join()
+    assert done_meanwhile == [False]
+    assert list(rules.memo.values()) == ["new"]
