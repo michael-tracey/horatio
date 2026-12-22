@@ -34,6 +34,7 @@ IDENTITY: dict[str, tuple[int, str]] = {
     "posts.py": (1, "a post signed by the custodian"),
     "blog.py": (1, "a custodian writes for the blog, so has an author page"),
     "backstories.py": (1, "an import refused to a custodian with access off says to switch it on"),
+    "api/locations.py": (1, "the same, for an import of locations (#1550)"),
 }
 
 
