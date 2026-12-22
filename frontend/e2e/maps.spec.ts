@@ -741,7 +741,37 @@ test.describe("maps: real-world maps in Setup", () => {
       return (Math.abs(b.x - a.x) / degrees) * (map.tile_area.east - map.tile_area.west);
     };
     const mapWide = (await drawn.boundingBox())!.width;
-    expect(await partWide()).toBeGreaterThan(mapWide);
+    const wide = await partWide();
+    expect(wide).toBeGreaterThan(mapWide);
+
+    // Its part of the world is the region around the city, about 80 km across, and scrolled as far
+    // west as it goes, the map stops at the edge of its tiles, not in the blank past them (#1604).
+    expect(map.tile_area.east - map.tile_area.west).toBeCloseTo(0.99, 1);
+    for (const n of [2, 4, 8]) {
+      await tap(l.getByRole("button", { name: "Zoom out" }));
+      // Come to rest before the next: one pressed as the map still moves goes less than a whole step.
+      await expect(async () => {
+        const now = await partWide();
+        expect(now).toBeLessThan((wide / n) * 1.3);
+        await l.waitForTimeout(300);
+        expect(await partWide()).toBe(now);
+      }).toPass({ timeout: 10_000 });
+    }
+    const aside = Math.min(150, mapWide / 2 - 20);
+    for (let i = 0; i < 5; i++) {
+      const [a, b] = [await at(-aside, -130), await at(aside, -130)];
+      await l.mouse.move(a.x, a.y);
+      await l.mouse.down();
+      await l.mouse.move(b.x, b.y, { steps: 5 });
+      await l.mouse.up();
+    }
+    const westEdge = async () => {
+      const first = (await handle(1).boundingBox())!;
+      const west = first.x + first.width / 2 - (barony.points[0]![0] - map.tile_area.west) * (wide / 8 / (map.tile_area.east - map.tile_area.west));
+      return Math.abs(west - (await drawn.boundingBox())!.x);
+    };
+    await expect.poll(westEdge).toBeLessThan(15);
+
     await expect(async () => {
       await tap(l.getByRole("button", { name: "Zoom out" }));
       expect(await partWide()).toBeLessThan(mapWide * 0.75);

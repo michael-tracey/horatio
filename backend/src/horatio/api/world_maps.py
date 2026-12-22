@@ -52,7 +52,8 @@ class WorldMapsOut(BaseModel):
 
 
 class AreaIn(BaseModel):
-    """A box of longitude and latitude, at most a degree across each way."""
+    """The box of longitude and latitude a map must cover, at most a degree across each
+    way: the area is wider, with the region around it (horatio.map_tiles.widened)."""
 
     west: float = Field(ge=-180, le=180)
     south: float = Field(ge=-90, le=90)
@@ -144,8 +145,8 @@ def world_maps(user: CurrentUser) -> WorldMapsOut:
 @router.post("/troupes/{troupe_id}/world-maps/areas", status_code=status.HTTP_202_ACCEPTED)
 def request_area(troupe_id: uuid.UUID, body: AreaIn, db: DbSession, user: CurrentUser) -> AreaOut:
     """The area a world map of this box shows: one Horatio has, or is making, that
-    covers it, or a new one, whose tiles it starts taking. Its running staff ask, as
-    for the troupe's locations."""
+    covers it and the region around it, or a new one, whose tiles it starts taking. Its
+    running staff ask, as for the troupe's locations."""
     troupe = db.get(Troupe, troupe_id)
     if troupe is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")
@@ -174,7 +175,7 @@ def refresh_area(
 ) -> AreaOut:
     """Take an area one of the troupe's maps shows again, for newer map data, in the
     background (horatio.map_tile_upkeep). Its running staff ask, as for an area; once a
-    day an area, as Protomaps' builds are daily and each taking is tens of MB."""
+    day an area, as Protomaps' builds are daily and each taking is 100 MB or more."""
     troupe = db.get(Troupe, troupe_id)
     if troupe is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such troupe.")

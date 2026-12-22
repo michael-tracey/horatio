@@ -352,16 +352,20 @@ service anything:
   suits, from `build-metadata.protomaps.dev/builds.json`), with the `pmtiles`
   program's `extract`, which reads only the parts of the ~140 GB build that it
   needs. A city is one PMTiles file in `/var/www/horatio-map-tiles` on the host,
-  mounted in the app as `HORATIO_MAP_TILES_DIR` (`/map-tiles`): Toronto's centre,
-  half a degree by a third, is 51 MB, taken in about ten seconds with ~50 MB of
-  memory. An area is at most a degree across each way, and one that already covers
-  a box asked for is used again, so troupes in one city share it. The browser reads
+  mounted in the app as `HORATIO_MAP_TILES_DIR` (`/map-tiles`). It covers about
+  80 by 80 km around the place named, so staff can scroll the region around it
+  (#1604), or a degree of longitude where that is less. Measured on 22 Dec 2026:
+  Toronto 96 MB in 15 seconds, New York 167 MB in 27, London 198 MB in 29, each
+  with ~50 MB of memory; a slower connection takes longer. An area is at most a
+  degree across each way, and one that already covers the region asked for is used
+  again, so troupes that name the same city share it. The browser reads
   the file a piece at a time with range requests, at
   `/api/map-files/tiles/<id>.pmtiles`: nginx serves those straight from the folder
   (`nginx-horatio.conf.j2`), unlogged and cached for a year, as the file never
   changes. The folder is outside `/opt/docker-apps/horatio` because nginx can't
   enter that, and readable by anyone on the host, as the tiles are OpenStreetMap's
-  data for anyone. Leave a few hundred MB free there for each city.
+  data for anyone. Leave 200 MB free there for each city, and
+  200 MB more: tiles fetched again are written beside the old ones first.
 - **Style, fonts and icons.** The style is Protomaps' basemap style (light or dark,
   `backend/src/horatio/map_styles`), which the app serves with the area's tiles at
   `/api/world-maps/areas/<id>/style.json`. Its fonts (Noto Sans) and icons are in
@@ -398,6 +402,10 @@ from the newest build once their data is 6 months old, one city at a time, into 
 temporary file that replaces the old one only once it is whole, under the same
 address. A storyteller can ask for newer data from the map's card in Setup › The
 world, once a day per city. It logs what it removed and refreshed, with the sizes.
+Tiles from before they covered the region around a city (#1604) are fetched again,
+wider, the first time it runs, for every city a map shows: allow for that much more on
+the disk. Until a city's wider tiles are whole, or if they can't be fetched, its maps
+work as before, and it tries again the next day.
 The `HORATIO_MAP_TILES_UPKEEP`, `_UNUSED_DAYS`, `_FAILED_DAYS` and `_REFRESH_MONTHS`
 settings change this (`production.env.example`).
 
