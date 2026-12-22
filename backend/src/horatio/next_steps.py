@@ -303,7 +303,7 @@ def downtime(asked: Asked) -> Found:
 
 def boon_reports(asked: Asked) -> Found:
     """Boons reported as the character in the Play View that wait for review, as its
-    Boons tab lists them (horatio.api.boons.reports_of), while the troupe keeps its
+    Boons tab lists them (horatio.api.play_boons.reports_of), while the troupe keeps its
     ledger."""
     by: dict[uuid.UUID, list[datetime]] = defaultdict(list)
     for character_id, _, made_at in asked.db.execute(

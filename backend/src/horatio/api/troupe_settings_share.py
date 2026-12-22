@@ -7,6 +7,7 @@ import uuid
 from fastapi import Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from horatio import settings_share_document as file_format
 from horatio import troupe_settings_share as share
 from horatio.api.downtimes import staff_troupe
 from horatio.api.routing import APIRouter
@@ -19,14 +20,14 @@ router = APIRouter(prefix="/troupes/{troupe_id}/settings-share", tags=["share se
 
 async def capped(request: Request) -> None:
     """Refuse a document over the size cap before reading it."""
-    if len(await request.body()) > share.MAX_BYTES:
+    if len(await request.body()) > file_format.MAX_BYTES:
         raise HTTPException(
             status.HTTP_413_CONTENT_TOO_LARGE, "That file is too large to be a troupe's settings."
         )
 
 
 class ShareSectionOut(BaseModel):
-    key: share.SectionKey
+    key: file_format.SectionKey
     label: str
     # The group it is in: "Settings", whose page has several; None for its own tab.
     group: str | None
@@ -35,7 +36,7 @@ class ShareSectionOut(BaseModel):
 
 class ShareExportOut(BaseModel):
     # What the file holds.
-    document: share.SettingsDocument
+    document: file_format.SettingsDocument
     # Its sections, in order, with how many items each has: the checklist.
     sections: list[ShareSectionOut]
 
@@ -50,7 +51,7 @@ class ShareEditableOut(BaseModel):
 
 class ShareReviewItemOut(BaseModel):
     # Where it is in the document: `document.sections[section][index]`.
-    section: share.SectionKey
+    section: file_format.SectionKey
     index: int
     label: str
     # new | changes (with what it is now, and would be) | same (nothing to do) | cannot.
@@ -63,7 +64,7 @@ class ShareReviewItemOut(BaseModel):
 
 
 class ShareReviewSectionOut(BaseModel):
-    key: share.SectionKey
+    key: file_format.SectionKey
     label: str
     group: str | None
     items: list[ShareReviewItemOut]
@@ -77,18 +78,18 @@ class ShareReviewOut(BaseModel):
     warnings: list[str]
 
 
-class ShareReviewIn(share.Strict):
-    document: share.SettingsDocument
+class ShareReviewIn(file_format.Strict):
+    document: file_format.SettingsDocument
 
 
-class SharePickIn(share.Strict):
-    section: share.SectionKey
+class SharePickIn(file_format.Strict):
+    section: file_format.SectionKey
     index: int = Field(ge=0)
 
 
-class ShareImportIn(share.Strict):
+class ShareImportIn(file_format.Strict):
     # The document as reviewed, with any text edited.
-    document: share.SettingsDocument
+    document: file_format.SettingsDocument
     # The items ticked.
     items: list[SharePickIn] = Field(max_length=10000)
     # Where it came from, for the log: the file's name, or a troupe its importer runs.
@@ -97,7 +98,7 @@ class ShareImportIn(share.Strict):
 
 
 class ShareImportedSectionOut(BaseModel):
-    key: share.SectionKey
+    key: file_format.SectionKey
     label: str
     added: int
     changed: int
@@ -109,10 +110,12 @@ class ShareImportOut(BaseModel):
     sections: list[ShareImportedSectionOut]
 
 
-def sections_out(document: share.SettingsDocument) -> list[ShareSectionOut]:
+def sections_out(document: file_format.SettingsDocument) -> list[ShareSectionOut]:
     return [
-        ShareSectionOut(key=key, label=label, group=group, count=len(share.items(document, key)))
-        for key, (label, group) in share.SECTIONS.items()
+        ShareSectionOut(
+            key=key, label=label, group=group, count=len(file_format.items(document, key))
+        )
+        for key, (label, group) in file_format.SECTIONS.items()
     ]
 
 
@@ -149,7 +152,7 @@ def review_settings(
             group=group,
             items=[item_out(r) for r in found.items if r.section == key],
         )
-        for key, (label, group) in share.SECTIONS.items()
+        for key, (label, group) in file_format.SECTIONS.items()
     ]
     return ShareReviewOut(
         troupe=found.troupe, sections=[s for s in sections if s.items], warnings=found.warnings
@@ -198,7 +201,7 @@ def apply_settings(
                 added=applied.added.get(key, 0),
                 changed=applied.changed.get(key, 0),
             )
-            for key, (label, _) in share.SECTIONS.items()
+            for key, (label, _) in file_format.SECTIONS.items()
             if applied.added.get(key) or applied.changed.get(key)
         ],
     )

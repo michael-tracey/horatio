@@ -10,7 +10,8 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_audits, boons
-from horatio.api.boons import Kind, choices_for, ledger_troupe
+from horatio.api.boon_access import choices_for, ledger_troupe
+from horatio.api.boon_records import Kind
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper, keeper
