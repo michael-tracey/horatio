@@ -100,13 +100,14 @@ FONTS = (
     "Noto Sans Italic",
     "Noto Sans Devanagari Regular v1",
 )
-TILE_FILE = re.compile(r"([0-9a-f-]{36})\.pmtiles")
+AREA = r"([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})"
+TILE_FILE = re.compile(AREA + r"\.pmtiles")
 # A file being written, out of nginx's sight until it is whole: the first taking of an
 # area's tiles (.part), or a newer taking of them (.refresh, horatio.map_tile_upkeep).
 # On its way to the bucket, each writing has a name of its own (`_writing`).
-PART_FILE = re.compile(r"\.([0-9a-f-]{36})(?:\.[0-9a-f]{8})?\.(part|refresh)")
+PART_FILE = re.compile(r"\." + AREA + r"(?:\.[0-9a-f]{8})?\.(part|refresh)")
 # A file in the bucket: the area, and when it was taken (`version`).
-BUCKET_FILE = re.compile(r"([0-9a-f-]{36})-(\d{1,15})\.pmtiles")
+BUCKET_FILE = re.compile(AREA + r"-([0-9]{1,15})\.pmtiles")
 # Protomaps names each build for the day it was made.
 BUILD_DAY = re.compile(r"(\d{4})(\d{2})(\d{2})\.pmtiles")
 FONT_RANGE = re.compile(r"\d{1,5}-\d{1,5}\.pbf")
