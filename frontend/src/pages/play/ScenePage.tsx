@@ -25,7 +25,8 @@ import { FOCUSES, PoolRow } from "./ReferenceTabs";
 import { byInitiative, findPins, loadOpen, loadSorted, quickName, saveOpen, saveSorted, stockRank, toggleOpen, unpin, type Rank, type Section } from "./scene";
 import { QuickStock } from "./QuickStock";
 import { FightBar, FightStrip } from "./Fight";
-import { changed, fightOrder, upNext, type CardChange } from "./fight";
+import { fightOrder, upNext, type CardChange } from "./fight";
+import { withTicks } from "./fightTicks";
 import { RenameScene, SCENE_REFRESH, useSceneChanges } from "./ScenesPage";
 import { StockMembers } from "./StockMembers";
 import { hasStockPowers, StockPowers } from "./StockPowers";
@@ -33,7 +34,8 @@ import { kindPools } from "./kindPools";
 import { attacksText } from "../troupe/stockNpcs";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
-import { usePlay } from "./usePlay";
+import { useFightTicks } from "./useFightTicks";
+import { usePlay, type Sync } from "./usePlay";
 import { useReference } from "./useReference";
 import { useKeepAwake } from "./wakeLock";
 import { PhoneIcon } from "./PlayIcons";
@@ -133,9 +135,10 @@ export function ScenePage() {
     },
   });
   // The round tracker (#1369): the server keeps the fight, so every storyteller on the scene sees the same.
+  const fightQueue = `scene-fight-${sceneId}`;
   const fightPath = { params: { path: { troupe_id: troupeId, scene_id: sceneId } } };
   const fighting = useMutation({
-    scope: { id: `scene-fight-${sceneId}` },
+    scope: { id: fightQueue },
     mutationFn: (change: { start: string | null } | { next: "round" | "turn"; turn: number; round: number } | { end: true }) =>
       unwrap(
         "start" in change
@@ -148,22 +151,10 @@ export function ScenePage() {
     // Someone else moved it on first: show where it is now.
     onError: () => client.invalidateQueries({ queryKey: sceneKey }),
   });
-  // A tick shows at once, and the server's answer settles it; one at a time, in order.
-  const ticking = useMutation({
-    scope: { id: `scene-fight-${sceneId}` },
-    mutationFn: ({ id, change }: { id: string; change: CardChange }) =>
-      unwrap(api.PATCH("/api/troupes/{troupe_id}/scenes/{scene_id}/fight/cards/{character_id}", { params: { path: { troupe_id: troupeId, scene_id: sceneId, character_id: id } }, body: { by: 1, ...change } })),
-    onMutate: async ({ id, change }) => {
-      await client.cancelQueries({ queryKey: sceneKey });
-      client.setQueryData<SceneOut>(sceneKey, (now) =>
-        now?.fight ? { ...now, fight: { ...now.fight, cards: now.fight.cards.map((c) => (c.character_id === id ? changed(c, change) : c)) } } : now,
-      );
-    },
-    onSuccess: (data) => client.setQueryData(sceneKey, data),
-    onError: () => client.invalidateQueries({ queryKey: sceneKey }),
-  });
+  // A tick shows at once, over the server's fight, and outlasts a reload (#1597).
+  const ticking = useFightTicks(troupeId, sceneId, scene.isFetchedAfterMount && scene.isSuccess, fightQueue);
   const pinned = scene.data?.characters ?? [];
-  const fight = scene.data?.fight ?? null;
+  const fight = scene.data?.fight ? withTicks(scene.data.fight, ticking.ticks) : null;
   // In a fight the cards go in the order they act this round.
   const shown = fight ? fightOrder(pinned, ranks, fight) : sorted ? byInitiative(pinned, ranks) : pinned;
   const fightCards = new Map((fight?.cards ?? []).map((c) => [c.character_id, c]));
@@ -183,7 +174,8 @@ export function ScenePage() {
           surprise: fight.turn === 1 && fight.round === 0 && fight.started_by_id === id,
           next: next === id,
           online,
-          onChange: (change) => ticking.mutate({ id, change }),
+          waiting: ticking.ticks.filter((t) => t.character === id).length,
+          onChange: (change) => ticking.tick(fight, id, change),
         }
       : undefined;
   };
@@ -335,8 +327,15 @@ type CardFight = {
   surprise: boolean;
   next: boolean;
   online: boolean;
+  /** Its ticks not yet saved, which the card's status counts with its taps. */
+  waiting: number;
   onChange: (change: CardChange) => void;
 };
+
+/** A card's taps and its fight's ticks as one status: Saved only once the server has them all. */
+function withFight(sync: Sync, fight: CardFight | undefined): Sync {
+  return fight?.waiting ? { ...sync, waiting: sync.waiting + fight.waiting } : sync;
+}
 
 /** One character the scene's search can pin. */
 type Findable = { character_id: string; character_name: string; label: string; npc: boolean };
@@ -731,7 +730,7 @@ function StockCard({
           </p>
           <ConditionsLine conditions={shown.conditions ?? []} />
         </div>
-        <SyncStatus sync={sync} />
+        <SyncStatus sync={withFight(sync, fight)} />
       </header>
       {fight && <FightStrip name={name} {...fight} />}
       {/* Above a group's members, which run long on a phone. */}
@@ -915,7 +914,7 @@ function SceneCard({
             </Fragment>
           ))}
         </div>
-        <SyncStatus sync={sync} />
+        <SyncStatus sync={withFight(sync, fight)} />
       </header>
       {fight && <FightStrip name={name} {...fight} />}
       {/* A ghoul's spendable Blood is its vitae; the human Blood beside it can't be spent. */}

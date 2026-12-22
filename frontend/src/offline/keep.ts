@@ -139,8 +139,8 @@ export function keepsQuery(key: QueryKey, mine: Mine): boolean {
 const QUEUE = /^horatio\.play\.[0-9a-f-]{36}$/;
 /** What else the Play View has kept about a character on the device: its reference and
  * equipment (before #502), the modifiers set on it, its notepad not yet saved (#1410),
- * and a feeding under way. */
-const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad)\.|feed\.[0-9a-f-]{36}$)/;
+ * and a feeding under way; and the ticks on a scene's fight a reload left to send (#1597). */
+const CHARACTER_DATA = /^horatio\.(play\.(reference|equipment|modifiers|notepad)\.|(feed|fight)\.[0-9a-f-]{36}$)/;
 
 function keysOf(storage: Storage | undefined): string[] {
   try {

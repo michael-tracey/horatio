@@ -19,6 +19,7 @@ const card = (id: string, extra: Partial<FightCardOut> = {}): FightCardOut => ({
 });
 
 const fightWith = (cards: FightCardOut[], round = 0): FightOut => ({
+  id: "f1",
   turn: 1,
   round,
   round_name: round === 0 ? "Everyman round" : "First Celerity round",

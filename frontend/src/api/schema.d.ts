@@ -16967,7 +16967,8 @@ export interface paths {
         /**
          * Change Fight Card
          * @description Tick a card Acted or Holds (one takes back the other), count an attack at it, or
-         *     set its Celerity rounds.
+         *     set its Celerity rounds. A tap kept over a reload is refused if the fight has moved
+         *     on from the round it was made in, and an attack already counted isn't counted again.
          */
         patch: operations["change_fight_card_api_troupes__troupe_id__scenes__scene_id__fight_cards__character_id__patch"];
         trace?: never;
@@ -30026,7 +30027,7 @@ export interface components {
          * FightCardIn
          * @description A change to one card: any of these given. `celerity_rounds` given as null goes
          *     back to the sheet's. `attacked` counts one more attack of that kind, or one fewer
-         *     with `by` -1.
+         *     with `by` -1. `kept` is for a tap sent again after a reload.
          */
         FightCardIn: {
             /** Acted */
@@ -30043,6 +30044,7 @@ export interface components {
             celerity_rounds?: number | null;
             /** Holding */
             holding?: boolean | null;
+            kept?: components["schemas"]["KeptTap"] | null;
         };
         /**
          * FightCardOut
@@ -30127,6 +30129,11 @@ export interface components {
         FightOut: {
             /** Cards */
             cards: components["schemas"]["FightCardOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Last Round */
             last_round: number;
             /**
@@ -33281,6 +33288,24 @@ export interface components {
             cards: components["schemas"]["KeptCard"][];
             /** Scenes */
             scenes: components["schemas"]["SceneOut"][];
+        };
+        /**
+         * KeptTap
+         * @description What a tap on a fight's card was made in, for one the device kept while its page
+         *     was reloaded (issue #1597) and sends again: it counts in that round or not at all.
+         */
+        KeptTap: {
+            /**
+             * Fight Id
+             * Format: uuid
+             */
+            fight_id: string;
+            /** Round */
+            round: number;
+            /** Turn */
+            turn: number;
+            /** Was */
+            was?: number | null;
         };
         /**
          * KeywordChoiceOut

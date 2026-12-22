@@ -138,6 +138,8 @@ class FightOut(BaseModel):
     """A fight under way in the scene (issue #1369): its turn and round, 0 for the
     everyman round and 1 to 3 for the Celerity rounds, and a card a pinned character."""
 
+    # The fight's own id: one ended and another started is a new fight.
+    id: uuid.UUID
     turn: int
     round: int
     round_name: str
@@ -175,16 +177,29 @@ class FightNext(BaseModel):
     to: Literal["round", "turn"] = "round"
 
 
+class KeptTap(BaseModel):
+    """What a tap on a fight's card was made in, for one the device kept while its page
+    was reloaded (issue #1597) and sends again: it counts in that round or not at all."""
+
+    fight_id: uuid.UUID
+    turn: int
+    round: int
+    # For an attack sent once already with no answer seen: the count it was made at. If
+    # the counter has moved from it, the tap was counted then, and isn't again.
+    was: int | None = None
+
+
 class FightCardIn(BaseModel):
     """A change to one card: any of these given. `celerity_rounds` given as null goes
     back to the sheet's. `attacked` counts one more attack of that kind, or one fewer
-    with `by` -1."""
+    with `by` -1. `kept` is for a tap sent again after a reload."""
 
     acted: bool | None = None
     holding: bool | None = None
     celerity_rounds: int | None = Field(default=None, ge=0, le=fights.LAST_ROUND)
     attacked: fights.Attack | None = None
     by: Literal[1, -1] = 1
+    kept: KeptTap | None = None
 
 
 class Cleared(BaseModel):
@@ -384,6 +399,7 @@ def fight_out(db: Session, fight: SceneFight, characters: list[uuid.UUID]) -> Fi
     cards = fight_cards(db, fight, characters)
     sheet = sheet_celerity(db, characters)
     return FightOut(
+        id=fight.id,
         turn=fight.turn,
         round=fight.round,
         round_name=fights.round_name(fight.round),
@@ -757,10 +773,19 @@ def change_fight_card(
     user: CurrentUser,
 ) -> SceneOut:
     """Tick a card Acted or Holds (one takes back the other), count an attack at it, or
-    set its Celerity rounds."""
+    set its Celerity rounds. A tap kept over a reload is refused if the fight has moved
+    on from the round it was made in, and an attack already counted isn't counted again."""
     troupe = staff_troupe(db, user, troupe_id, TroupeAction.RUN_SCENES)
     scene = troupe_scene(db, troupe, scene_id)
     fight = running_fight(db, scene)
+    kept = body.kept
+    # Celerity rounds are set for the fight; everything else is of its round.
+    lasting = "celerity_rounds" in body.model_fields_set
+    if kept is not None and (
+        kept.fight_id != fight.id
+        or (not lasting and (kept.turn, kept.round) != (fight.turn, fight.round))
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The fight has moved on since that tap.")
     if character_id not in pinned(db, scene.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "They aren't in the scene.")
     row = db.scalar(
@@ -791,6 +816,8 @@ def change_fight_card(
     if "celerity_rounds" in body.model_fields_set:
         row.celerity_rounds = body.celerity_rounds
     if body.attacked is not None:
-        setattr(row, body.attacked, max(getattr(row, body.attacked) + body.by, 0))
+        count = getattr(row, body.attacked)
+        if kept is None or kept.was is None or kept.was == count:
+            setattr(row, body.attacked, max(count + body.by, 0))
     db.commit()
     return scene_out(db, user, troupe, scene)
