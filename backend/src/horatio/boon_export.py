@@ -12,7 +12,7 @@ only (`staff`).
 A Harpy's or a Lesser Harpy's export holds only what their ledger shows them: none of
 staff's columns, nor the game (staff alone see games), and each side's status as the
 court knows it. Its rows are made from the boons as the ledger's list gives them to the
-one exporting (horatio.api.boons.boon_out, with their `Keeper`), so the two can't
+one exporting (horatio.api.boon_records.boon_out, with their `Keeper`), so the two can't
 drift apart: see horatio.api.boon_export.row.
 
 Reasons and notes are written by players, so a cell that a spreadsheet would read as a

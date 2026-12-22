@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from horatio import boon_statistics as statistics
 from horatio import boons
+from horatio.api.boon_records import Kind
 from horatio.api.boon_standings import (
     BoonStandingPartyOut,
     BoonWeightsOut,
@@ -21,7 +22,6 @@ from horatio.api.boon_standings import (
     standings_troupe,
     weights_out,
 )
-from horatio.api.boons import Kind
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 

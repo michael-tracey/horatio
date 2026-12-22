@@ -43,7 +43,13 @@ from horatio.models import (
 )
 from horatio.permissions import TroupeAction, require_custodian_upkeep
 from horatio.rules.splats import SPLATS
-from horatio.troupe_settings_share import column_default
+from horatio.settings_share_columns import (
+    SETTINGS,
+    column_default,
+    setting_value,
+    setting_value_of_default,
+)
+from horatio.settings_share_kinds import Target
 
 router = APIRouter(tags=["troupes"])
 
@@ -101,14 +107,14 @@ SETUP_ONLY_SETTINGS = (
 
 def changed_settings(troupe: Troupe) -> list[str]:
     """The troupe's settings that differ from what a new troupe has, by column."""
-    keys = [*share.SETTINGS, *SETUP_ONLY_SETTINGS]
-    return [k for k in keys if share.setting_value(troupe, k) != share.setting_value_of_default(k)]
+    keys = [*SETTINGS, *SETUP_ONLY_SETTINGS]
+    return [k for k in keys if setting_value(troupe, k) != setting_value_of_default(k)]
 
 
 def own_rows(db: DbSession, troupe: Troupe) -> dict[str, int]:
     """How many rows of its own the troupe keeps of each kind: those Export carries, as it
     finds them, and a few it doesn't."""
-    target = share.Target(db, troupe)
+    target = Target(db, troupe)
     rows = {
         kind: len(share.KINDS[kind].export(target))
         for kinds in share.SECTION_KINDS.values()

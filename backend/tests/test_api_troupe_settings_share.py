@@ -9,9 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio import troupe_settings_share as share
 from horatio.models import Base
 from horatio.models import Troupe as TroupeRecord
+from horatio.settings_share_columns import SETTINGS
+from horatio.settings_share_document import SECTIONS
+from horatio.settings_share_scope import EXPORTED_TABLES, NOT_EXPORTED_COLUMNS, NOT_EXPORTED_TABLES
 from tests.api_helpers import Person, Troupe
 from tests.test_api_own_checks import IRON_WILL_FOR_VENTRUE
 from tests.test_api_renames import other_troupe, troupe_log
@@ -232,7 +234,7 @@ def test_only_what_differs_from_the_default_is_exported(troupe: Troupe) -> None:
     assert document["troupe"] == "Court of Ashes"
     assert document["rule_sets"] == {"vampire": document["rule_sets"]["vampire"]}
     assert all(items == [] for items in document["sections"].values())
-    assert [s["count"] for s in found["sections"]] == [0] * len(share.SECTIONS)
+    assert [s["count"] for s in found["sections"]] == [0] * len(SECTIONS)
     assert found["sections"][0] == {
         "key": "who_may_join",
         "label": "Who may join",
@@ -613,10 +615,10 @@ def test_every_troupe_setting_and_table_is_exported_or_said_not_to_be() -> None:
     """A new column on `troupes`, or a new table that belongs to a troupe, must go in a
     section of the export, or on a list of what isn't carried, with why."""
     columns = {c.name for c in TroupeRecord.__table__.columns}
-    exported_columns = set(share.SETTINGS)
-    assert not exported_columns & set(share.NOT_EXPORTED_COLUMNS)
-    assert columns - exported_columns - set(share.NOT_EXPORTED_COLUMNS) == set()
-    assert exported_columns | set(share.NOT_EXPORTED_COLUMNS) <= columns
+    exported_columns = set(SETTINGS)
+    assert not exported_columns & set(NOT_EXPORTED_COLUMNS)
+    assert columns - exported_columns - set(NOT_EXPORTED_COLUMNS) == set()
+    assert exported_columns | set(NOT_EXPORTED_COLUMNS) <= columns
 
     troupes = TroupeRecord.__table__
     owned = {
@@ -625,7 +627,7 @@ def test_every_troupe_setting_and_table_is_exported_or_said_not_to_be() -> None:
         if table is not troupes
         and any(fk.column.table is troupes for c in table.columns for fk in c.foreign_keys)
     }
-    assert not set(share.EXPORTED_TABLES) & set(share.NOT_EXPORTED_TABLES)
-    assert owned - set(share.EXPORTED_TABLES) - set(share.NOT_EXPORTED_TABLES) == set()
-    assert set(share.EXPORTED_TABLES) | set(share.NOT_EXPORTED_TABLES) <= owned
-    assert all(share.NOT_EXPORTED_COLUMNS.values()) and all(share.NOT_EXPORTED_TABLES.values())
+    assert not set(EXPORTED_TABLES) & set(NOT_EXPORTED_TABLES)
+    assert owned - set(EXPORTED_TABLES) - set(NOT_EXPORTED_TABLES) == set()
+    assert set(EXPORTED_TABLES) | set(NOT_EXPORTED_TABLES) <= owned
+    assert all(NOT_EXPORTED_COLUMNS.values()) and all(NOT_EXPORTED_TABLES.values())

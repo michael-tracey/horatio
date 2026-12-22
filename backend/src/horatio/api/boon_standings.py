@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from horatio import boon_standings as standings
 from horatio import boons
-from horatio.api.boons import Kind, Standing
+from horatio.api.boon_records import Kind, Standing
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.boon_harpy import Keeper

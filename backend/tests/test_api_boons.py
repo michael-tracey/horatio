@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from horatio.api.boons import EventKind, event_out
+from horatio.api.boon_records import EventKind, event_out
 from horatio.models import BoonEvent
 from tests.api_helpers import Person, Troupe, new_character, sign_up
 from tests.test_api_downtimes import member_character

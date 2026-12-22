@@ -8,18 +8,9 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel
 
 from horatio import boon_gallant, boons
-from horatio.api.boons import (
-    BoonOut,
-    PlayBoonsOut,
-    Text,
-    full_out,
-    in_play,
-    ledger_troupe,
-    play_ledger,
-    play_out,
-    player_sees,
-    troupe_boon,
-)
+from horatio.api.boon_access import Text, ledger_troupe, troupe_boon
+from horatio.api.boon_records import BoonOut, full_out
+from horatio.api.play_boons import PlayBoonsOut, in_play, play_ledger, play_out, player_sees
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
 from horatio.models import Boon

@@ -11,15 +11,14 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import boonbreakers, boons
-from horatio.api.boons import (
+from horatio.api.boon_access import ledger_troupe, troupe_boon
+from horatio.api.boon_records import (
     BoonOut,
     BoonPartyOut,
     boon_out,
     characters_of,
     full_out,
-    ledger_troupe,
     party_out,
-    troupe_boon,
 )
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession

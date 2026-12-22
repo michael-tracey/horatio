@@ -10,16 +10,14 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
 from horatio import boon_harpy, boon_reviews, boons
-from horatio.api.boons import (
+from horatio.api.boon_access import choices_for, harpy_choices, troupe_boon
+from horatio.api.boon_records import (
     BoonOut,
     Kind,
     boon_out,
     characters_of,
-    choices_for,
     flag_out,
     full_out,
-    harpy_choices,
-    troupe_boon,
     users_of,
 )
 from horatio.api.downtimes import staff_troupe
