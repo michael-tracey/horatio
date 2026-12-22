@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { backstoryOptional, closeContextsAfterEach, expectTabOpen, isNarrow, isPhone, makeCustodian, openSections, person, run, setupSection, shots, shutSections, troupeTab } from "./support";
 
 /** The domain's maps (#1518): the map screen, phone first (#1521), and the way to it (#1524). */
@@ -572,16 +572,17 @@ const STREETS_PNG = 30_000;
 const tilesFrom = (page: Page, besides?: string) =>
   page.waitForResponse((r) => /\/api\/map-files\/tiles\/[0-9a-f-]{36}\.pmtiles\?v=\d+$/.test(r.url()) && r.status() === 206 && r.url() !== besides);
 
+type Person = Awaited<ReturnType<typeof person>>;
+
 /**
  * A storyteller at their troupe's real-world map, its streets drawn, and ways to tap it. The map is
  * made through the API, on tiles from the e2e stack's file of Toronto: making one by hand in Setup
- * has a test of its own (#1598). `areas` are drawn on it, and `location` is there to pin.
+ * has a test of its own (#1598). The test signs up the people and names the troupe itself, in full, so
+ * `e2eNames.test.ts` can check the names. `areas` are drawn on it, and `location` is there to pin.
  */
-async function atWorldMap(browser: Browser, name: string, troupeName: string, { areas = [], location }: { areas?: object[]; location?: string } = {}) {
-  const custodian = await person(browser, `${name}-cust`);
+async function atWorldMap(custodian: Person, lead: Person, troupeName: string, { areas = [], location }: { areas?: object[]; location?: string } = {}) {
   makeCustodian(custodian.email);
-  const lead = await person(browser, `${name}-lead`);
-  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `${troupeName} ${run}`, lead_handle: lead.handle });
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: troupeName, lead_handle: lead.handle });
   const l = lead.page;
   const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
   await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
@@ -670,7 +671,9 @@ test.describe("maps: real-world maps in Setup", () => {
   });
 
   test("maps: a storyteller draws a district and a domain claim on a real-world map's streets, point by point (#1534, #1541)", async ({ browser }) => {
-    const { l, drawn, tools, tap, tapAt, saved } = await atWorldMap(browser, "worlddraw", "Drawn Court");
+    const custodian = await person(browser, "worlddraw-cust");
+    const lead = await person(browser, "worlddraw-lead");
+    const { l, drawn, tools, tap, tapAt, saved } = await atWorldMap(custodian, lead, `Drawn Court ${run}`);
     // Each corner is tapped once, and counted before the next: the tools are on the map from the
     // moment Edit the map can be pressed, so not even the first tap is lost (#1541).
     const corners = (n: number) => l.getByText(new RegExp(n < 3 ? `^Tap the map at each corner of the area: ${n} of ` : `^${n} points\\. Tap the first point`));
@@ -713,9 +716,11 @@ test.describe("maps: real-world maps in Setup", () => {
   });
 
   test("maps: a storyteller zooms a real-world map out past its part of the world and back, and puts a location's pin on it and drags it (#1534, #1548)", async ({ browser }) => {
+    const custodian = await person(browser, "worldzoom-cust");
+    const lead = await person(browser, "worldzoom-lead");
     // A claim below the middle of the map and to its right, as the test above draws one.
     const points = [[-79.3774, 43.6525], [-79.3697, 43.6525], [-79.3736, 43.6475]];
-    const { l, drawn, tools, tap, at, tapAt, saved } = await atWorldMap(browser, "worldzoom", "Wide Court", {
+    const { l, drawn, tools, tap, at, tapAt, saved } = await atWorldMap(custodian, lead, `Wide Court ${run}`, {
       areas: [{ kind: "claim", name: "Barony of Yonge", claimant: "named", claimant_name: "The Wharf Rats", points }],
       location: "Union Station",
     });
