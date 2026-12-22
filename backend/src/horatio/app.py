@@ -178,9 +178,10 @@ from horatio.config import get_settings
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Run the delivery worker alongside the API (horatio.delivery), and its slow round
-    apart, for long jobs such as closing conversations."""
+    """Run the delivery worker alongside the API (horatio.delivery), and apart from it
+    its slow round, for long jobs such as closing conversations, and its maintenance."""
     interval = get_settings().delivery_interval
+    maintenance = get_settings().maintenance_interval
     workers = (
         [
             asyncio.create_task(delivery.send_forever(interval)),
@@ -189,6 +190,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         if interval > 0
         else []
     )
+    if interval > 0 and maintenance > 0:
+        workers.append(asyncio.create_task(delivery.maintain_forever(maintenance)))
     # World maps' tiles a restart left half taken (horatio.map_tiles).
     try:
         await asyncio.to_thread(map_tiles.resume)
