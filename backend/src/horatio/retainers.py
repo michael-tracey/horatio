@@ -32,6 +32,7 @@ lost come back one a month (`followers`).
 import calendar
 import dataclasses
 import uuid
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -145,10 +146,22 @@ def tracker(listed: "Listed") -> str:
     for one bought, by its row for one from a merit or listed before, and by its
     merit for one a merit gives with nothing kept for it yet."""
     if listed.row is None and listed.given is not None:
-        return f"retainer:from:{listed.given.merit}"
+        return _by_merit(listed)
     if listed.bought or listed.row is None:
         return f"retainer:{listed.name}"
     return f"retainer:{listed.row.id}"
+
+
+def was_tracker(listed: "Listed") -> str:
+    """What the taps on a merit's Retainer were kept under before it had a row, which
+    naming it or neglect can make in the middle of a night (#1585); "" for the rest."""
+    return _by_merit(listed) if listed.row is not None and listed.from_merit else ""
+
+
+def _by_merit(listed: "Listed") -> str:
+    """ "retainer:from:Ardent Companion", and "…:2" for a second from the same merit."""
+    also = f":{listed.number}" if listed.number > 1 else ""
+    return f"retainer:from:{listed.from_merit}{also}"
 
 
 @dataclass(frozen=True)
@@ -179,6 +192,8 @@ class Listed:
     # For one lost: when its dots come back.
     back: Return | None = None
     given: Given | None = None
+    # Which of its merit's Retainers it is: those kept, oldest first, then the rest.
+    number: int = 1
 
     @property
     def from_merit(self) -> str:
@@ -255,6 +270,12 @@ def read(db: Session, character: Character) -> list[Listed]:
     those from other merits and any listed before, in the order they were saved."""
     kept = rows(db, character)
     named = {r.name: r for r in reversed(kept) if not r.from_merit}
+    # By age, as putting the list in another order must not swap their taps.
+    of_merit: Counter[str] = Counter()
+    numbers: dict[uuid.UUID, int] = {}
+    for r in sorted(kept, key=lambda r: r.created_at):
+        of_merit[r.from_merit] += 1
+        numbers[r.id] = of_merit[r.from_merit]
     listed: list[Listed] = []
     used: set[uuid.UUID] = set()
     for name, dots in bought(db, character):
@@ -266,8 +287,17 @@ def read(db: Session, character: Character) -> list[Listed]:
         row = next((r for r in kept if r.from_merit == spec.merit and r.id not in used), None)
         if row is not None:
             used.add(row.id)
-        listed.append(Listed(row, row.name if row else "", spec.dots, bought=False, given=spec))
-    listed += [Listed(r, r.name, r.dots, bought=False) for r in kept if r.id not in used]
+            number = numbers[row.id]
+        else:
+            of_merit[spec.merit] += 1
+            number = of_merit[spec.merit]
+        name = row.name if row else ""
+        listed.append(Listed(row, name, spec.dots, bought=False, given=spec, number=number))
+    listed += [
+        Listed(r, r.name, r.dots, bought=False, number=numbers[r.id])
+        for r in kept
+        if r.id not in used
+    ]
     if not any(e.row and e.row.lost and e.row.lost_on for e in listed):
         return listed
     games = schedule(db, character)

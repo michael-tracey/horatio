@@ -157,11 +157,16 @@ export function chargeOf(view: Pick<PlayView, "charges">, tracker: string) {
   return tracker.startsWith(CHARGE) ? (view.charges ?? []).find((c) => c.key === tracker) : undefined;
 }
 
+/** The Retainer kept under a key: its own, or the one it had before it was saved, which a waiting tap or the log can still have (#1585). */
+export function retainerAt(retainers: PlayView["retainers"], key: string) {
+  return retainers.find((r) => r.key === key) ?? retainers.find((r) => r.was && r.was === key);
+}
+
 /** The Retainer's tracker a tap names, or undefined for another tracker. */
 export function retainerTracker(view: PlayView, tracker: string) {
   if (!tracker.startsWith(RETAINER)) return undefined;
   const at = tracker.lastIndexOf("/");
-  const retainer = (view.retainers ?? []).find((r) => r.key === tracker.slice(0, at));
+  const retainer = retainerAt(view.retainers ?? [], tracker.slice(0, at));
   if (!retainer) return undefined;
   const what = tracker.slice(at + 1);
   return { retainer, what, track: what === "blood" ? retainer.blood : what === "health" ? retainer.health : null };

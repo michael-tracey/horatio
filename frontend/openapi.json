@@ -62891,6 +62891,11 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "was": {
+            "default": "",
+            "title": "Was",
+            "type": "string"
           }
         },
         "required": [

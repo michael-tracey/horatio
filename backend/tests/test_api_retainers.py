@@ -9,10 +9,18 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from horatio import retainers, sheets, troupe_zones
-from horatio.models import Character, CharacterTrait, Retainer, ScheduledGame, XpEntry
+from horatio.models import (
+    Character,
+    CharacterTrait,
+    Retainer,
+    ScheduledGame,
+    TraitDefinition,
+    XpEntry,
+)
 from tests.api_helpers import Person, Troupe, new_character
 from tests.test_troupe_rule_zones import LATE_ON_THE_31ST, in_new_york
 
@@ -674,6 +682,131 @@ def test_a_retainers_health_and_blood_are_tapped_at_a_game(troupe: Troupe) -> No
     assert (tracked["health"]["value"], tracked["health"]["most"]) == (3, 4)
     assert (tracked["blood"]["value"], tracked["blood"]["most"]) == (3, 5)
     assert "Bocephus: Blood 4 → 3" in [e["text"] for e in state["log"]]
+
+
+def played(person: Person, character_id: str, *taps: dict[str, Any]) -> dict[str, Any]:
+    """The Play View, after these taps."""
+    path = f"/characters/{character_id}/play"
+    response = (
+        person.client.post(f"{path}/taps", json={"taps": taps}) if taps else person.client.get(path)
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def retainer_tap(tracker: str, amount: int, minute: int) -> dict[str, Any]:
+    return {
+        "id": str(uuid.uuid4()),
+        "happened_at": f"2026-10-24T20:{minute:02}:00+00:00",
+        "kind": "change",
+        "tracker": tracker,
+        "amount": amount,
+    }
+
+
+def undo(tap: dict[str, Any], minute: int) -> dict[str, Any]:
+    at = f"2026-10-24T20:{minute:02}:00+00:00"
+    return {"id": str(uuid.uuid4()), "happened_at": at, "kind": "undo", "undoes": tap["id"]}
+
+
+def pools(state: dict[str, Any]) -> list[tuple[str, int, int]]:
+    return [(r["name"], r["health"]["value"], r["blood"]["value"]) for r in state["retainers"]]
+
+
+REX = {"name": "Rex", "dots": 7, "from_merit": "Ardent Companion"}
+# What a merit's Retainer is tapped under until it is saved.
+UNSAVED = "retainer:from:Ardent Companion"
+
+
+def test_taps_on_a_merits_retainer_count_after_the_player_names_it_mid_game(
+    troupe: Troupe,
+) -> None:
+    """Issue #1585: naming it saves it, and what it is tapped under changes."""
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Ardent Companion", 3)
+    hurt, fed = retainer_tap(f"{UNSAVED}/health", -2, 0), retainer_tap(f"{UNSAVED}/blood", -1, 1)
+    assert pools(played(troupe.player, character_id, hurt, fed)) == [("Ghouled animal", 5, 4)]
+
+    assert patch(troupe.player, character_id, REX).status_code == 200
+
+    state = played(troupe.player, character_id)
+    assert pools(state) == [("Rex", 5, 4)]
+    [rex] = state["retainers"]
+    assert rex["key"] != UNSAVED
+    assert rex["was"] == UNSAVED
+    # The log calls it by its name, and says what each tap changed.
+    assert [e["text"] for e in state["log"]] == ["Rex: Blood 5 → 4", "Rex: health 7 → 5"]
+
+    # A tap under the new name goes on from there, as does one made under the old name
+    # on a phone with no signal, and sent only now.
+    late = retainer_tap(f"{UNSAVED}/health", -1, 2)
+    state = played(troupe.player, character_id, retainer_tap(f"{rex['key']}/health", -1, 3), late)
+    assert pools(state) == [("Rex", 3, 4)]
+    assert [e["text"] for e in state["log"]][:2] == ["Rex: health 4 → 3", "Rex: health 5 → 4"]
+
+    # Undo takes back a tap made under either.
+    state = played(troupe.player, character_id, undo(hurt, 4), undo(late, 5))
+    assert pools(state) == [("Rex", 6, 4)]
+    assert [e["text"] for e in state["log"]][:2] == [
+        "Undid: Rex: health 5 → 4",
+        "Undid: Rex: health 7 → 5",
+    ]
+
+
+def test_two_retainers_from_one_merit_keep_their_own_taps(troupe: Troupe, session: Session) -> None:
+    """No merit gives two yet, and one that gives a Retainer is taken only once, so
+    the second is put on the sheet directly."""
+    character_id = accepted(troupe)
+    give_merit(troupe, character_id, "Ardent Companion", 3)
+    held = session.scalars(
+        select(CharacterTrait).where(
+            CharacterTrait.character_id == uuid.UUID(character_id),
+            CharacterTrait.rating == 3,
+            CharacterTrait.trait_definition_id.in_(
+                select(TraitDefinition.id).where(TraitDefinition.name == "Ardent Companion")
+            ),
+        )
+    ).one()
+    session.add(
+        CharacterTrait(
+            character_id=held.character_id,
+            trait_definition_id=held.trait_definition_id,
+            detail="A second",
+            rating=3,
+        )
+    )
+    session.flush()
+    session.expire_all()
+
+    first, second = (r["key"] for r in played(troupe.player, character_id)["retainers"])
+    assert first != second
+    state = played(
+        troupe.player,
+        character_id,
+        retainer_tap(f"{first}/health", -1, 0),
+        retainer_tap(f"{second}/health", -3, 1),
+    )
+    assert [health for _, health, _ in pools(state)] == [6, 4]
+
+    # The first is saved, then the second: each keeps what it was tapped.
+    assert patch(troupe.player, character_id, REX).status_code == 200
+    state = played(troupe.player, character_id)
+    assert [(name, health) for name, health, _ in pools(state)] == [
+        ("Rex", 6),
+        ("Ghouled animal", 4),
+    ]
+    assert patch(troupe.player, character_id, {**REX, "name": "Fido"}).status_code == 200
+    state = played(troupe.player, character_id)
+    assert [(name, health) for name, health, _ in pools(state)] == [("Rex", 6), ("Fido", 4)]
+
+    # And with the list put in another order: the older one is still the first.
+    rex, fido = session.scalars(select(Retainer).order_by(Retainer.position)).all()
+    rex.created_at -= timedelta(minutes=1)
+    rex.position, fido.position = 1, 0
+    session.flush()
+    session.expire_all()
+    state = played(troupe.player, character_id)
+    assert [(name, health) for name, health, _ in pools(state)] == [("Fido", 4), ("Rex", 6)]
 
 
 def test_a_retainer_can_be_an_animal_and_the_play_view_says_so(troupe: Troupe) -> None:
