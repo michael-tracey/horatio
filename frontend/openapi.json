@@ -8416,6 +8416,21 @@
         "title": "Body_upload_picture_api_characters__character_id__picture_post",
         "type": "object"
       },
+      "Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "JPEG, PNG, WebP or HEIC, up to 10 MB.",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post",
+        "type": "object"
+      },
       "Body_upload_portrait_api_troupes__troupe_id__portrait_post": {
         "properties": {
           "crop_size": {
@@ -44133,6 +44148,18 @@
       "MapPinChange": {
         "description": "What changes on a pin: those left out stay as they are.",
         "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "label": {
             "anyOf": [
               {
@@ -44219,6 +44246,12 @@
       },
       "MapPinIn": {
         "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
           "label": {
             "default": "",
             "maxLength": 120,
@@ -44275,6 +44308,10 @@
             "title": "Auto",
             "type": "boolean"
           },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -44322,6 +44359,17 @@
             "title": "Notes",
             "type": "string"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture"
+          },
           "placed_from": {
             "title": "Placed From",
             "type": "string"
@@ -44357,7 +44405,9 @@
           "placed_from",
           "locked",
           "movable",
-          "notes"
+          "notes",
+          "description",
+          "picture"
         ],
         "title": "MapPinOut",
         "type": "object"
@@ -107267,6 +107317,7 @@
     },
     "/api/maps/{map_id}/pins/{pin_id}": {
       "delete": {
+        "description": "Take a pin off the map, and its picture with it.",
         "operationId": "remove_pin_api_maps__map_id__pins__pin_id__delete",
         "parameters": [
           {
@@ -107375,6 +107426,188 @@
           }
         },
         "summary": "Change Pin",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/pins/{pin_id}/picture": {
+      "delete": {
+        "description": "Take a labelled pin's picture away, its files with it.",
+        "operationId": "remove_pin_picture_api_maps__map_id__pins__pin_id__picture_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Pin Picture",
+        "tags": [
+          "maps"
+        ]
+      },
+      "post": {
+        "description": "A labelled pin's picture, new or replacing the one before, whose files go once\nthis is saved. Kept as a post's is, 1200 and 600 px wide.",
+        "operationId": "upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pin Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_pin_picture_api_maps__map_id__pins__pin_id__picture_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Pin Picture",
+        "tags": [
+          "maps"
+        ]
+      }
+    },
+    "/api/maps/{map_id}/pins/{pin_id}/pictures/{picture_id}/{name}": {
+      "get": {
+        "description": "One of a labelled pin's picture's files, for whoever sees the pin (horatio.maps\n.sees_pin), while it is the pin's: a private pin's is staff's alone.",
+        "operationId": "pin_picture_file_api_maps__map_id__pins__pin_id__pictures__picture_id___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "map_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Map Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pin_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pin Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "picture_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Picture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Picture File",
         "tags": [
           "maps"
         ]

@@ -5,6 +5,7 @@ play."""
 
 import uuid
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -12,12 +13,22 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from horatio.config import get_settings
 from horatio.models import AuditEvent, Character, DomainEditor, Notification
 from horatio.models import Troupe as TroupeRecord
 from tests.api_helpers import Person, Troupe, sign_up
 from tests.test_api_downtimes import member_character
-from tests.test_api_maps import drawn, location, made_map, names, pinned, read, with_haven
+from tests.test_api_maps import (
+    drawn,
+    location,
+    made_map,
+    names,
+    pinned,
+    read,
+    with_haven,
+)
 from tests.test_api_npc_assignments import assigned, npc
+from tests.test_api_pictures import photo
 
 # The Prince's domain, and the Baron's barony to the north of it, on a picture map.
 PRINCE = [[0.1, 0.4], [0.9, 0.4], [0.9, 0.9], [0.1, 0.9]]
@@ -28,6 +39,14 @@ SABBAT = [[0.0, 0.0], [0.05, 0.0], [0.05, 0.05]]
 @pytest.fixture
 def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
     return Troupe(client_for, session)
+
+
+@pytest.fixture
+def kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    directory = tmp_path / "uploads"
+    directory.mkdir()
+    monkeypatch.setattr(get_settings(), "upload_dir", str(directory))
+    return directory
 
 
 class Domains:
@@ -266,6 +285,37 @@ def test_an_editor_sees_no_more_than_a_player_but_their_own_domain(domains: Doma
     # Staff hiding claims leaves the editor their own domain.
     troupe.storyteller.client.patch(f"/maps/{domains.map}", json={"claims_shown": False})
     assert names(read(troupe.player, domains.map))[0] == before[0]
+
+
+def test_an_editor_sees_a_pins_description_and_picture_as_a_player_does(
+    domains: Domains, kept: Path
+) -> None:
+    """#1549: a private labelled pin's description and picture never reach an editor,
+    by the map or by its picture's address; a public one's do, as a player's."""
+    troupe = domains.troupe
+    domains.granted(domains.domain, domains.prince, "borders")
+    staff = read(troupe.assistant, domains.map)
+    lair = next(p for p in staff["pins"] if p["name"] == "The Secret Lair")
+    url = f"/maps/{domains.map}/pins/{lair['id']}"
+    described = troupe.assistant.client.patch(url, json={"description": "Under the bridge"})
+    assert described.status_code == 200, described.text
+    up = troupe.assistant.client.post(
+        f"{url}/picture", files={"file": ("lair.jpg", photo(), "image/jpeg")}
+    )
+    assert up.status_code == 200, up.text
+    picture = next(p for p in up.json()["pins"] if p["id"] == lair["id"])["picture"]
+    address = f"{picture.removeprefix('/api')}/600.webp"
+
+    seen = troupe.player.client.get(f"/maps/{domains.map}")
+    assert "Under the bridge" not in seen.text and picture not in seen.text
+    assert troupe.player.client.get(address).status_code == 404
+    # Nor may they give it one.
+    assert troupe.player.client.delete(f"{url}/picture").status_code == 403
+
+    troupe.assistant.client.patch(url, json={"public": True})
+    theirs = next(p for p in read(troupe.player, domains.map)["pins"] if p["id"] == lair["id"])
+    assert (theirs["description"], theirs["picture"]) == ("Under the bridge", picture)
+    assert troupe.player.client.get(address).status_code == 200
 
 
 def test_the_character_list_is_names_only_and_for_editors(
