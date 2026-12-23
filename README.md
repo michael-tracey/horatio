@@ -121,8 +121,9 @@ tag to the version now in the lock file, in the same PR.
 If the API server stops partway through a shard, every later page fails with
 `ERR_CONNECTION_REFUSED`. The step "Check Horatio is still running" then says how it
 ended: its exit status or signal, the stack of every thread if it crashed, its
-memory and the machine's every 15 seconds, and the kernel's messages about memory
-and crashes. `tools/watch-server.sh` writes these into the server's log, which the
+memory and the machine's every 15 seconds, the space left on its disks (with the
+biggest folders if one is nearly full), and the kernel's messages about memory and
+crashes. `tools/watch-server.sh` writes these into the server's log, which the
 `e2e-api-log-*` artifact keeps; `e2e-local.sh` runs the server under it too.
 
 #### Flaky tests

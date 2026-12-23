@@ -51,6 +51,11 @@ def troupe(client_for: Callable[[], TestClient], session: Session) -> Troupe:
 def created(troupe: Troupe, name: str, *traits: tuple[str, str, int | None]) -> str:
     """A Brujah in the troupe with `traits` on its sheet."""
     character_id = member(troupe, troupe.player, name, "Brujah")
+    add_traits(troupe, character_id, *traits)
+    return character_id
+
+
+def add_traits(troupe: Troupe, character_id: str, *traits: tuple[str, str, int | None]) -> None:
     for category, trait, rating in traits:
         definition = troupe.session.scalars(
             select(TraitDefinition)
@@ -65,7 +70,6 @@ def created(troupe: Troupe, name: str, *traits: tuple[str, str, int | None]) -> 
             )
         )
     troupe.session.flush()
-    return character_id
 
 
 def reference(troupe: Troupe, character_id: str) -> dict[str, Any]:
@@ -1149,6 +1153,8 @@ def test_every_discipline_has_notes_for_each_dot() -> None:
     known = ("initiative", "dodge", "attack", "defense", "discipline", "skill", "frenzy", "all")
     # Every test pool but the defences (core p. 48): Intolerance's (core p. 263, #1249).
     known += (ALL_BUT_DEFENCE,)
+    # Every test made on an attribute: Escaped Shovelhead's Mental (core p. 487, #1616).
+    known += ("attribute",)
     entries = [e for d in book.disciplines.values() for e in d.get("pools", [])] + [
         e for ps in book.powers.values() for p in ps for e in p.get("pools", [])
     ]

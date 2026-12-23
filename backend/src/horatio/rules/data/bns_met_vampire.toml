@@ -742,7 +742,7 @@ properties = { in_clan = ["Dominate", "Potence", "Obtenebration"], weakness = "N
 category = "clan"
 name = "Lasombra: Corsairs"
 page_reference = "Vol. 2, p. 40"
-properties = { in_clan = ["Celerity", "Obtenebration", "Presence"], weakness = "The Lasombra weakness, and the Overconfident flaw, which XP can never remove.", weakness_page = "Vol. 2, p. 43", weakness_adds = true, weakness_effects = { notes = ["Overconfident: no help from the assist tactics unless the helper is following your orders (p. 264)."] } }
+properties = { in_clan = ["Celerity", "Obtenebration", "Presence"], weakness = "The Lasombra weakness, and the Overconfident flaw, which XP can never remove.", weakness_page = "Vol. 2, p. 43", weakness_adds = true, weakness_effects = { notes = ["Overconfident: no help from the assist tactics unless the helper is following your orders (p. 264)."], maneuvers = { on_help = true, note = "an ally's Assist Attacker or Assist Defender counts only if they're following your direct orders (p. 264)" } } }
 
 [[traits]]
 category = "clan"

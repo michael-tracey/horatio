@@ -12,7 +12,10 @@
 #   it: { pool, amount, when?, focus? }. `pool` is initiative, dodge, attack,
 #   attack:<Skill>, defense, defense:<Attribute>, discipline (every discipline's
 #   pool), discipline:<Name>, skill:<Name>,
-#   frenzy (where `beast` counts that many more Beast traits, or fewer), all (every
+#   frenzy (where `beast` counts that many more Beast traits, or fewer, `beast_least`
+#   counts the character's own as at least that many, and `difficulty` makes it harder
+#   to resist, but while the switch `unless` names is on), attribute:<Attribute>
+#   (every test made on it, defences included, but not initiative), all (every
 #   pool, only ever a reminder under Also), or all_but_defense: every test pool,
 #   frenzy too, but Dodge, initiative and the defences (the Followers of Set in bright
 #   light, core p. 48); `amount`
@@ -3149,6 +3152,13 @@ pools = [
 category = "flaws"
 name = "Addiction (Amphetamine)"
 active = { key = "Amphetamine", name = "Amphetamine: first hour, or after feeding", page = 259, attributes = [{ attribute = "Mental", amount = -1 }], notes = ["For an hour from the start of the game and from each feeding.", "-1 too to challenges needing coordination or mental dexterity."] }
+
+# Vol. 2 p. 271 (#1616): frenzy is 2 harder to resist, as the flaw's own `pools` say,
+# but while a storm is brewing or it is nearly dark.
+[[others]]
+category = "flaws"
+name = "Followers of Set: Temperament of Storms"
+active = { key = "Storm or near dark", name = "A storm brewing, or nearly dark", page = 271, book = "Vol. 2" }
 
 # Core p. 262 (#1265): each Physical attack doing you 2 or more damage takes 1 more
 # Physical, down to -5, until a full day's rest; healing doesn't bring it back.

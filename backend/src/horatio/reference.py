@@ -641,6 +641,30 @@ class Switch(BaseModel):
     lifts_weakness: bool = False
 
 
+class AgainstPart(PoolPart):
+    """What makes resisting frenzy harder, without counting as Beast traits."""
+
+    # A switch that takes it away while it is on: Temperament of Storms, with a storm
+    # brewing or near dark (Vol. 2, p. 271).
+    unless: str | None = None
+
+
+class ManeuverRule(BaseModel):
+    """What a flaw or clan weakness does to combat maneuvers and help in a fight, for
+    Throws (issue #1616): Untrained Combatant's none at all."""
+
+    # "Untrained Combatant", "Corsairs weakness".
+    source: str
+    # What it says, in words, with its page.
+    note: str
+    # No maneuver can be used, nor a free one from an ally's Assist Attacker.
+    bars_all: bool = False
+    # The maneuvers it rules out, by name: "Burst of Speed".
+    bars: list[str] = []
+    # A reminder about an ally's help (Overconfident).
+    on_help: bool = False
+
+
 class Frenzy(BaseModel):
     """Resisting frenzy (core p. 302): Mental and what merits and flaws add, to
     which the Play View adds current Willpower, against 10 + Beast traits."""
@@ -648,7 +672,10 @@ class Frenzy(BaseModel):
     parts: list[PoolPart]
     # Beast traits the character counts as having more (or fewer) for it: Short Fuse.
     beast: list[PoolPart] = []
-    # The same, while a switch is on: Heart of Darkness's removed heart, one fewer
+    # The fewest Beast traits it counts as having of its own, before `beast` is added:
+    # Uncontrollable's 2 (Vol. 2, p. 270).
+    beast_least: list[PoolPart] = []
+    # The same as `beast`, while a switch is on: Heart of Darkness's removed heart, one fewer
     # (core p. 161). `value` is the Beast traits more, or fewer.
     switched_beast: list[SwitchedPart] = []
     # What a switch adds to the pool while it is on: the Followers of Set's -2 in
@@ -657,7 +684,7 @@ class Frenzy(BaseModel):
     switched: list[SwitchedPart] = []
     # What makes resisting harder without counting as Beast traits: the core book's
     # Brujah weakness, 2 (p. 45; issue #1197).
-    against: list[PoolPart] = []
+    against: list[AgainstPart] = []
     # What a clan weakness says about frenzy: "Gangrel weakness: each frenzy gives you
     # another animal feature until you next sleep."
     notes: list[str] = []
@@ -717,6 +744,7 @@ class PoolsShown(BaseModel):
     pools: list[TestPool]
     frenzy: Frenzy
     notes: list[str]
+    maneuvers: list[ManeuverRule] = []
 
 
 class Reference(BaseModel):
@@ -737,6 +765,8 @@ class Reference(BaseModel):
     rituals: list[RitualKind] = []
     # Modifiers that change no pool shown here: "Hard of Hearing: -2 to Awareness".
     notes: list[str]
+    # What its flaws and weaknesses do to combat maneuvers (issue #1616).
+    maneuvers: list[ManeuverRule] = []
     blood_per_turn: int
 
 
@@ -811,6 +841,9 @@ class Effect:
     focus: str | None = None
     # For frenzy: Beast traits it counts as more (or fewer, below 0).
     beast: int = 0
+    # For frenzy: the fewest Beast traits the character counts as having of its own,
+    # before what adds to them (Uncontrollable's 2).
+    beast_least: int = 0
     # An amount the Play View's trackers hold, which it counts (TrackedPart).
     tracks: Tracked | None = None
     # Another pool to use in place of this one: Physical + Survival (Rockheart).
@@ -829,7 +862,8 @@ class Effect:
     # Traits the character may test with in place of the pool's (issue #1249): each
     # the trait it stands in for and the part it makes, "Mental (Displacement Aura)".
     swap: tuple[tuple[str, PoolPart], ...] = ()
-    # A switch that rules the swap out while it is on (Grappled).
+    # A switch that rules the swap out while it is on (Grappled), or for frenzy the
+    # `difficulty` (Temperament of Storms: a storm brewing, or near dark).
     unless: str | None = None
     # Other switches it holds while on, besides `when`: each gives the focus it
     # needs (issue #1284).
@@ -1184,6 +1218,7 @@ def _effects(
                 instead_of=tuple(e.get("instead_of", ())),
                 focus=e.get("focus"),
                 beast=e.get("beast", 0),
+                beast_least=e.get("beast_least", 0),
                 tracks=tracked(e.get("amount")),
                 alternative=_alternative(e.get("alternative"), sheet),
                 against=e.get("against"),
@@ -1372,6 +1407,9 @@ def _pool(
     in its place. A swap puts the higher of a part and the trait it may be tested
     with in the part's place."""
     parts = list(base)
+    # The attribute it is made on, for what changes every test made on one (Escaped
+    # Shovelhead's Mental). Initiative is no test.
+    made_on = f"attribute:{base[0].label}" if base and key != "initiative" else None
     swaps: list[PoolSwap] = []
     for e in found:
         if not e.swap or not _applies(e, key):
@@ -1389,7 +1427,9 @@ def _pool(
     switched: list[SwitchedPart] = []
     notes: list[str] = list(extra.pop("notes", []))
     for e in found:
-        if e.pool == "all" or not _applies(e, key) or e.attribute or e.instead_of or e.swap:
+        if e.pool == "all" or e.attribute or e.instead_of or e.swap:
+            continue
+        if not _applies(e, key) and e.pool != made_on:
             continue
         if e.alternative:
             # Said with its `when`, if it has one (To Catch A Killer's, #1265).
@@ -1702,6 +1742,9 @@ def _changes(
         if e.unless == switch.key and e.swap:
             # "Dodge without Displacement Aura" (issue #1249).
             lines.append(f"{_pool_words(e.pool)} without {e.source}")
+            continue
+        if e.unless == switch.key and e.difficulty:
+            lines.append(f"Frenzy no harder to resist ({e.source})")
             continue
         if e.when == switch.key and e.against and not e.note:
             # "Against your hunted target: +2 attacks (Accurate), Brutal" (issue #613).
@@ -2460,6 +2503,9 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
             ),
         ],
         beast=[PoolPart(label=e.source, value=e.beast) for e in always if e.beast],
+        beast_least=[
+            PoolPart(label=e.source, value=e.beast_least) for e in always if e.beast_least
+        ],
         switched_beast=[
             SwitchedPart(
                 switch=e.when, label=e.source, value=e.beast, others=list(e.others), needs=e.needs
@@ -2467,9 +2513,36 @@ def frenzy(sheet: Sheet, found: Sequence[Effect], switches: Sequence[Switch] = (
             for e in found
             if e.pool == "frenzy" and e.beast and e.when is not None and e.when in switched
         ],
-        against=[PoolPart(label=e.source, value=e.difficulty) for e in always if e.difficulty],
+        against=[
+            AgainstPart(label=e.source, value=e.difficulty, unless=e.unless)
+            for e in always
+            if e.difficulty
+        ],
         notes=[f"{e.source}: {e.note}" for e in always if e.weakness and e.note],
     )
+
+
+def maneuver_rules(sheet: Sheet) -> list[ManeuverRule]:
+    """What the character's merits, flaws and clan weaknesses do to combat maneuvers,
+    from their `maneuvers` in the rules data (issue #1616)."""
+    given = [
+        *(
+            (name, properties["maneuvers"])
+            for category, name, properties in sheet.traits
+            if category in ("merits", "flaws") and "maneuvers" in properties
+        ),
+        *((w.name, w.effects["maneuvers"]) for w in sheet.weaknesses if "maneuvers" in w.effects),
+    ]
+    return [
+        ManeuverRule(
+            source=source,
+            note=spec["note"],
+            bars_all=spec.get("bars") == "all",
+            bars=[] if spec.get("bars") == "all" else list(spec.get("bars", [])),
+            on_help=spec.get("on_help", False),
+        )
+        for source, spec in given
+    ]
 
 
 def weakness_lines(sheet: Sheet) -> list[WeaknessLine]:
@@ -2591,6 +2664,7 @@ def reference(
         other_powers=other_powers(sheet, rule_set),
         rituals=rituals.cards(sheet.ratings, rule_set),
         notes=shown.notes,
+        maneuvers=shown.maneuvers,
         blood_per_turn=blood_per_turn,
     )
 
@@ -2603,8 +2677,15 @@ def pools_tab(
     worked = work_out(sheet, bases)
     found = worked.effects
     made = pools(sheet, found, worked.hurts, [*worked.switches, *foreign])
+    rules = maneuver_rules(sheet)
+    # A clan weakness's is said on its own card.
+    weaknesses = {w.name for w in sheet.weaknesses}
     return PoolsShown(
         pools=made,
         frenzy=frenzy(sheet, found, [*worked.switches, *foreign]),
-        notes=other_notes(found, {p.key for p in made}),
+        notes=[
+            *other_notes(found, {p.key for p in made}),
+            *(f"{r.source}: {r.note}" for r in rules if r.source not in weaknesses),
+        ],
+        maneuvers=rules,
     )

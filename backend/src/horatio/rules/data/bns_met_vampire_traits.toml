@@ -19,6 +19,14 @@
 # troupe's monthly game spends them, and so does Leadership, for learning about
 # another character's status (p. 310).
 #
+# `blood_pool` on a flaw changes the most Blood a vampire holds (horatio.play.blood_pool):
+# entries of { amount?, generation?, from?, to? }, where `generation` counts that many
+# more or fewer dots of Generation for the pool, `amount` adds to it, and `from` and
+# `to` are the dots of Generation it holds for (Weak Stomach, core p. 266).
+# `maneuvers` is what a flaw, or a clan weakness, does to combat maneuvers in Throws
+# (horatio.reference.maneuver_rules): `bars` is "all" or a list of names, `on_help`
+# marks a reminder about an ally's help, and `note` says it with its page.
+#
 # `tags` sort traits for checks (horatio.rules.checks, `tagged`): "vampire_only" on
 # a merit or flaw about the vampiric condition, which a ghoul cannot take
 # (MET: VTM p. 296; bns_met_ghoul_checks.toml).
@@ -1691,7 +1699,7 @@ category = "flaws"
 name = "Brujah: Uncontrollable"
 description = "You always test to resist frenzy as if you had at least 2 Beast traits."
 page_reference = "Vol. 2, p. 270"
-properties = { rating = 3, type = "Clan", requirement = "Brujah" }
+properties = { rating = 3, type = "Clan", requirement = "Brujah", pools = [{ pool = "frenzy", beast_least = 2, note = "with fewer than 2 Beast traits, you test to resist frenzy as if you had 2" }] }
 
 [[traits]]
 category = "flaws"
@@ -1878,7 +1886,7 @@ category = "flaws"
 name = "Escaped Shovelhead"
 description = "Reduce mental test pools by 2 (including defensive) when in a challenge against a known Sabbat member."
 page_reference = "487"
-properties = { rating = 2, type = "Anarch", pools = [{ pool = "defense:Mental", amount = -2, when = "against a known Sabbat member" }] }
+properties = { rating = 2, type = "Anarch", pools = [{ pool = "attribute:Mental", amount = -2, when = "against a known Sabbat member" }] }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -1951,7 +1959,7 @@ category = "flaws"
 name = "Gargoyle: Lead Foot"
 description = "-2 initiative, and you cannot use the Burst of Speed combat maneuver."
 page_reference = "Vol. 2, p. 285"
-properties = { rating = 2, type = "Clan", requirement = "Gargoyles" }
+properties = { rating = 2, type = "Clan", requirement = "Gargoyles", pools = [{ pool = "initiative", amount = -2 }], maneuvers = { bars = ["Burst of Speed"], note = "no Burst of Speed (Vol. 2, p. 285)" } }
 
 [[traits]]
 category = "flaws"
@@ -2225,7 +2233,7 @@ category = "flaws"
 name = "Nosferatu: Parasitic Infestation"
 description = "Maximum Blood pool -3 (-6 with 4 or more dots of Generation), and the difficulty of your frenzy tests is 2 higher."
 page_reference = "Vol. 2, p. 275"
-properties = { rating = 3, type = "Clan", requirement = "Nosferatu", visible = "Crawling with parasites" }
+properties = { rating = 3, type = "Clan", requirement = "Nosferatu", visible = "Crawling with parasites", blood_pool = [{ amount = -3, to = 3 }, { amount = -6, from = 4 }], pools = [{ pool = "frenzy", difficulty = 2, note = "frenzy is 2 harder to resist" }, { pool = "all", note = "your maximum Blood is 3 lower, or 6 with 4 or more dots of Generation, already counted" }] }
 
 [[traits]]
 category = "flaws"
@@ -2260,7 +2268,7 @@ category = "flaws"
 name = "Overconfident"
 description = "Cannot benefit from the assist attacker or assist defender tactics, unless the other person is following the character's direct orders."
 page_reference = "264"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", maneuvers = { on_help = true, note = "an ally's Assist Attacker or Assist Defender counts only if they're following your direct orders (p. 264)" } }
 
 [[traits]]
 category = "flaws"
@@ -2412,7 +2420,7 @@ category = "flaws"
 name = "Thin Blooded"
 description = "Neonate is of the 14th or 15th Generation and always Caitiff."
 page_reference = "265"
-properties = { rating = 3, type = "General", requirement = "Neonate" }
+properties = { rating = 3, type = "General", requirement = "Neonate", pools = [{ pool = "frenzy", beast = -1, note = "counts 1 fewer Beast trait when you resist frenzy (p. 266)" }] }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -2511,7 +2519,7 @@ category = "flaws"
 name = "Untrained Combatant"
 description = "Cannot perform combat maneuvers or gain benefit from combat maneuvers."
 page_reference = "405"
-properties = { rating = 3, type = "Camarilla" }
+properties = { rating = 3, type = "Camarilla", maneuvers = { bars = "all", note = "no combat maneuvers, nor a free one from an ally's Assist Attacker (p. 405)" } }
 
 [[traits]]
 category = "flaws"
@@ -2546,7 +2554,7 @@ category = "flaws"
 name = "Weak Stomach"
 description = "Calculate Blood pool as if has -1 Generation. Neonates reduce Blood pool by 2 Blood."
 page_reference = "266"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", blood_pool = [{ amount = -2, to = 1 }, { generation = -1, from = 2 }], pools = [{ pool = "all", note = "your maximum Blood is as with 1 dot of Generation fewer, or 2 lower for a Neonate, already counted" }] }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -8137,7 +8145,7 @@ category = "flaws"
 name = "Followers of Set: Temperament of Storms"
 description = "Unless a storm is brewing or it is nearly dark, your difficulty to resist frenzy is increased by 2."
 page_reference = "Vol. 2, p. 271"
-properties = { rating = 2, type = "Clan", requirement = "Followers of Set" }
+properties = { rating = 2, type = "Clan", requirement = "Followers of Set", pools = [{ pool = "frenzy", difficulty = 2, unless = "Storm or near dark", note = "frenzy is 2 harder to resist, unless a storm is brewing or it's nearly dark: switch that on" }] }
 
 [[traits]]
 category = "flaws"

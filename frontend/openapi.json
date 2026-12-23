@@ -506,6 +506,36 @@
         "title": "AdjustmentOut",
         "type": "object"
       },
+      "AgainstPart": {
+        "description": "What makes resisting frenzy harder, without counting as Beast traits.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "unless": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unless"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "title": "AgainstPart",
+        "type": "object"
+      },
       "AgeCondition": {
         "description": "Shown for characters of these social ages.",
         "properties": {
@@ -30686,7 +30716,7 @@
           "against": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/PoolPart"
+              "$ref": "#/components/schemas/AgainstPart"
             },
             "title": "Against",
             "type": "array"
@@ -30697,6 +30727,14 @@
               "$ref": "#/components/schemas/PoolPart"
             },
             "title": "Beast",
+            "type": "array"
+          },
+          "beast_least": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PoolPart"
+            },
+            "title": "Beast Least",
             "type": "array"
           },
           "notes": {
@@ -44293,6 +44331,43 @@
         "title": "ManagedOut",
         "type": "object"
       },
+      "ManeuverRule": {
+        "description": "What a flaw or clan weakness does to combat maneuvers and help in a fight, for\nThrows (issue #1616): Untrained Combatant's none at all.",
+        "properties": {
+          "bars": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "bars_all": {
+            "default": false,
+            "title": "Bars All",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "on_help": {
+            "default": false,
+            "title": "On Help",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "note"
+        ],
+        "title": "ManeuverRule",
+        "type": "object"
+      },
       "MapAreaChange": {
         "description": "What changes on an area: those left out stay as they are. Its kind never does.",
         "properties": {
@@ -53506,6 +53581,14 @@
               }
             ]
           },
+          "maneuvers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ManeuverRule"
+            },
+            "title": "Maneuvers",
+            "type": "array"
+          },
           "notes": {
             "items": {
               "type": "string"
@@ -55612,6 +55695,14 @@
         "properties": {
           "frenzy": {
             "$ref": "#/components/schemas/Frenzy"
+          },
+          "maneuvers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ManeuverRule"
+            },
+            "title": "Maneuvers",
+            "type": "array"
           },
           "notes": {
             "items": {

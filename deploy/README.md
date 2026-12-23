@@ -24,6 +24,8 @@ host nginx :443 ── Let's Encrypt certificate, renewed by certbot's timer
 | `playbook.yml` | Postgres, migrations, the app, nginx and TLS, nightly backups |
 | `production.env.example` | The settings to copy to `production.env` (gitignored) |
 | `map-files.sh` | Fetches world maps' fonts, icons and `pmtiles` program (the image runs it) |
+| `check-host.sh` | Says how the host is, what fills its disk, and whether there is room to deploy; changes nothing |
+| `ssh-host.sh` | Opens a shell on the host, or runs one command there |
 | `custodian.sh` | Makes an account the custodian, or with `--remove` stops it being one |
 | `import-influence-log.sh` | Imports a troupe's influence log from the old spreadsheet |
 
@@ -140,8 +142,12 @@ deploy/custodian.sh you@example.com
 
 ## Looking at it
 
+`deploy/check-host.sh` shows the host's disks and what fills them, its memory, Horatio's
+containers and newest backup, and whether there is room to deploy. Run it before a
+deploy: it ends with 0 if there is room and 1 if there isn't.
+
 ```bash
-ssh -i ~/.ssh/ansible_gce_key ansible@<host-ip>      # the IP: infra repo, `tofu output host_ip`
+deploy/ssh-host.sh                                   # or with a command, to run just that
 docker ps --filter name=horatio
 docker logs --tail 100 horatio-api                   # also in Cloud Logging (gcplogs)
 docker exec -it horatio-db psql -U horatio horatio
@@ -407,7 +413,7 @@ server, as `backup.sh` does, so there is no key.
 
 - **Turning it on:** in the infra repo, `tofu plan`, then `tofu apply`. Check that
   the bucket is there (`gcloud storage buckets describe gs://lotslarp-horatio-maps`)
-  and that the host has the disk space below (`df -h /var/www /var/cache`). Then set
+  and that the host has the disk space below (`deploy/check-host.sh`). Then set
   `HORATIO_MAPS_BUCKET=lotslarp-horatio-maps` and run `deploy/deploy.sh`.
 - **What is on the disk moves by itself.** As the app starts it copies each city's file
   to the bucket, checks it arrived whole, and only then deletes it from the folder; maps

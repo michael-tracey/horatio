@@ -544,7 +544,7 @@ def test_the_play_view_follows_the_troupes_brujah_choice(troupe: Troupe) -> None
         return ok(troupe.player.client.get(f"/characters/{character_id}/play/reference"))
 
     shown = found()
-    assert shown["frenzy"]["against"] == [{"label": "Brujah weakness", "value": 2}]
+    assert shown["frenzy"]["against"] == [{"label": "Brujah weakness", "value": 2, "unless": None}]
     assert [(w["name"], w["book"], w["page"]) for w in shown["weaknesses"]] == [
         ("Brujah weakness", "Core book", "45")
     ]
@@ -566,7 +566,7 @@ def test_the_play_view_has_the_pools_without_weakness_for_the_sabbat(troupe: Tro
     # The Atra Sacramentum lifts the Brujah's harder frenzy for the night (core
     # pp. 438-439): the Play View shows this while its switch is on.
     sabbat = shown(at_home(troupe, "Gutter", "Brujah", sect="Sabbat"))
-    assert sabbat["frenzy"]["against"] == [{"label": "Brujah weakness", "value": 2}]
+    assert sabbat["frenzy"]["against"] == [{"label": "Brujah weakness", "value": 2, "unless": None}]
     lifted = sabbat["without_weakness"]
     assert lifted["frenzy"]["against"] == []
     assert [p["key"] for p in lifted["pools"]] == [p["key"] for p in sabbat["pools"]]
