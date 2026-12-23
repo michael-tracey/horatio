@@ -14706,6 +14706,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/feeding-territories/{territory_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Territory
+         * @description Put a revoked territory back on the list, with its shapes on the maps, which are
+         *     kept while it is off it (#1623): an Undo, or a territory won back.
+         */
+        post: operations["restore_territory_api_troupes__troupe_id__feeding_territories__territory_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/free-changes": {
         parameters: {
             query?: never;
@@ -34913,6 +34934,64 @@ export interface components {
             /** Listed */
             listed: boolean;
         };
+        /**
+         * ListedTerritoryOut
+         * @description A feeding territory on the troupe's list, with its way to the map (#1623): only
+         *     maps that can be drawn, and only shapes the reader sees on them (horatio.maps).
+         */
+        ListedTerritoryOut: {
+            /** Area */
+            area: string;
+            /** Draw On */
+            draw_on: components["schemas"]["TerritoryMapOut"][];
+            /** Held By */
+            held_by: string;
+            /**
+             * Holder Clan
+             * @default
+             */
+            holder_clan: string;
+            /** Holder Ids */
+            holder_ids: string[];
+            /**
+             * Holder Kind
+             * @default unassigned
+             * @enum {string}
+             */
+            holder_kind: "unassigned" | "clan" | "character" | "rack" | "named";
+            /**
+             * Holder Words
+             * @default
+             */
+            holder_words: string;
+            /** Holders */
+            holders: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Mine
+             * @default false
+             */
+            mine: boolean;
+            /** Name */
+            name: string;
+            /** Shown On */
+            shown_on: components["schemas"]["TerritoryMapOut"][];
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "small" | "moderate" | "notable" | "significant" | "large";
+            /** Size Name */
+            size_name: string;
+            /** Undrawn */
+            undrawn: boolean;
+            /** Vessels */
+            vessels: number;
+        };
         /** LiveReset */
         LiveReset: {
             /** Asked Themselves */
@@ -47781,6 +47860,16 @@ export interface components {
              * @enum {string}
              */
             size: "small" | "moderate" | "notable" | "significant" | "large";
+        };
+        /** TerritoryMapOut */
+        TerritoryMapOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * TerritoryOut
@@ -78662,7 +78751,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TerritoryOut"][];
+                    "application/json": components["schemas"]["ListedTerritoryOut"][];
                 };
             };
             /** @description Validation Error */
@@ -78765,6 +78854,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_territory_api_troupes__troupe_id__feeding_territories__territory_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+                territory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerritoryOut"];
+                };
             };
             /** @description Validation Error */
             422: {

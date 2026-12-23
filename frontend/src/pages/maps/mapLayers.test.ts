@@ -175,11 +175,14 @@ describe("what a place is", () => {
     expect(placeWhat({ what: "pin", pin: pin({ layer: "labels", location_id: null, public: false }) })).toBe("Labelled point, for staff only");
   });
 
-  it("links to a record only for staff, and only where there is one", () => {
+  it("links to a record only for staff but for a territory's, and only where there is one", () => {
     expect(recordLink({ what: "pin", pin: docks }, "tr", true)).toEqual({ to: "/troupes/tr/locations/l1", label: "Open the location" });
     expect(recordLink({ what: "pin", pin: docks }, "tr", false)).toBeNull();
     expect(recordLink({ what: "area", area: claim }, "tr", true)).toEqual({ to: "/characters/ch1", label: "Open Kit" });
-    expect(recordLink({ what: "area", area: territory }, "tr", true)?.to).toBe("/troupes/tr/feeding-territories");
+    // A territory's row on the list, which every member reads (#1623).
+    for (const staff of [true, false]) {
+      expect(recordLink({ what: "area", area: territory }, "tr", staff)?.to).toBe(`/troupes/tr/feeding-territories#territory-${territory.territory_id}`);
+    }
     expect(recordLink({ what: "area", area: district }, "tr", true)).toBeNull();
     expect(recordLink({ what: "pin", pin: pin({ layer: "labels", location_id: null }) }, "tr", true)).toBeNull();
   });

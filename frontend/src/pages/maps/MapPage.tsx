@@ -21,6 +21,7 @@ import { drawable, find, layerOf, opening, placeId, shown, switched, target, typ
 import { PlaceCard, ToolIcon } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
+import { useTerritoryAddress } from "./territoryAddress";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map; the tools come with them.
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -69,6 +70,9 @@ export function MapPage({ troupeId, running }: { troupeId: string; running: bool
   const choose = (id: string) =>
     update((now) => {
       now.set("map", id);
+      // A territory asked for was asked for on the other map (#1623).
+      now.delete("territory");
+      now.delete("draw");
       return now;
     });
   return (
@@ -181,6 +185,18 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     setGoing(target(place));
   };
   const onGo = canvas === "ready" ? go : undefined;
+  // A feeding territory asked for from its list (#1623).
+  const missing = useTerritoryAddress({
+    map,
+    troupeId,
+    params,
+    update,
+    ready: canvas === "ready" && view === "map",
+    editable: map.kind === "image" || worldReady,
+    drawing: tools.drawingTerritory,
+    onShow: go,
+    onDraw: tools.drawTerritory,
+  });
   // A pin dragged while editing saves with Undo, as the tools' other changes do; not while drawing.
   const onDrag = tools.on ? tools.movePin : pins.onDrag;
 
@@ -305,6 +321,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
       {view === "map" && tools.toolbar}
       {view === "map" && canvas === "ready" && (pins.placing ? <PlacingBar placing={pins.placing} onCancel={pins.cancel} /> : <OwnPlaces map={map} onPlace={pins.start} />)}
       <ErrorText error={pins.error} />
+      {missing && <Notice>{missing}</Notice>}
       <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
         <div className="flex min-w-0 flex-col gap-3">
           {body}
