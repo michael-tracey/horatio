@@ -626,7 +626,7 @@ A named part of the city drawn on a map, with no owner, for finding one's way. E
 _Avoid_: Zone, region, neighbourhood (in names)
 
 **Domain Claim**:
-A part of the city drawn on a map as claimed by someone: a sect, a character (one holding a title, such as a Baron, named with it), someone named in words, such as an NPC group, or declared unclaimed. It is **public**, proclaimed, or **secret**, and runs from the day it began to the day it ended, either of which may be unknown. Ending one keeps it as the domain's history; players see only public ones that are current. Its claims, endings and removals go in the troupe's log.
+A part of the city drawn on a map as claimed by someone: a sect, a character (one holding a title, such as a Baron, named with it), someone named in words, such as an NPC group, or declared unclaimed. A character's claim, or one by someone named, can have a **sect** staff say it is for, which the map colours it by; it is never taken from the character's sheet, whose sect may be a secret. It is **public**, proclaimed, or **secret**, and runs from the day it began to the day it ended, either of which may be unknown. Ending one keeps it as the domain's history; players see only public ones that are current. Its claims, endings and removals go in the troupe's log.
 _Avoid_: Domain (for the drawn shape alone), turf, territory (that is feeding's)
 
 **Map Pin**:

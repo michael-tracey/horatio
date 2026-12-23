@@ -89,6 +89,7 @@ describe("the staff's map tools' parts (#1522)", () => {
       claimant_id: "k1",
       claimant_name: "",
       claimant_title: "Baron",
+      claimant_sect: "",
       public: false,
       starts_on: "2026-01-01",
       ends_on: null,

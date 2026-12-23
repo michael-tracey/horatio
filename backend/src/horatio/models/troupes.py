@@ -283,6 +283,8 @@ class Troupe(Imported, Record):
     # The colours its maps show clan territories in (#1543), by clan without the
     # bloodline, where staff changed Horatio's (horatio.clan_colours): "#rrggbb".
     clan_colours: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # The colours its maps show sects' domains in (#1628), likewise (horatio.sect_colours).
+    sect_colours: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
     # House rule: how rare each clan is in its setting, by clan without the bloodline
     # ("Lasombra": "rare"), over the book's rarity for the setting's sect. A character
     # built here takes the rarity merit it names (horatio.clan_merits).

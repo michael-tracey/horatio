@@ -257,7 +257,8 @@ export function ImageMap({
             const layer = areaLayer(a);
             const on = isChosen("area", a.id);
             const choose = () => onChoose({ what: "area", id: a.id });
-            // A clan territory in its clan's colour, a personal domain dotted, the Rack heavy (#1543).
+            // A clan territory in its clan's colour, a personal domain dotted, the Rack heavy (#1543);
+            // a claim mostly its border, in its sect's colour, and thicker when chosen (#1628).
             const { style, colour } = areaStyle(a);
             const tint = colour ?? colourVar(layer);
             return (
@@ -269,10 +270,10 @@ export function ImageMap({
                 aria-pressed={on}
                 points={a.points.map(([x, y]) => `${x * w},${y * h}`).join(" ")}
                 fill={tint}
-                fillOpacity={layer === "districts" ? 0.08 : on ? 0.35 : 0.2}
-                stroke={on ? "var(--color-parchment)" : tint}
-                strokeWidth={style === "rack" ? 4 : on ? 3 : 2}
-                strokeDasharray={layer === "districts" || (a.kind === "claim" && !a.public) ? "6 4" : style === "personal" ? "2 3" : undefined}
+                fillOpacity={layer === "districts" ? 0.08 : style === "claim" ? (on ? 0.12 : 0.05) : on ? 0.35 : 0.2}
+                stroke={on && style !== "claim" ? "var(--color-parchment)" : tint}
+                strokeWidth={style === "claim" && on ? 7 : style === "rack" || style === "claim" ? 4 : on ? 3 : 2}
+                strokeDasharray={style === "claim" && !a.public ? "12 8" : layer === "districts" ? "6 4" : style === "personal" ? "2 3" : undefined}
                 data-style={style}
                 data-colour={colour ?? undefined}
                 vectorEffect="non-scaling-stroke"

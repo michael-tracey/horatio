@@ -49,8 +49,10 @@ const DASHED: ExpressionSpecification = ["any", ["==", ["get", "layer"], "distri
 // A personal domain's border is dotted, and the Rack's heavy (#1543).
 const DOTTED: ExpressionSpecification = ["==", ["get", "style"], "personal"];
 const RACK: ExpressionSpecification = ["==", ["get", "style"], "rack"];
-/** A clan territory's colour where it has one (#1543), else the layer's. */
-const clanOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
+// A domain claim's is thick, in its sect's colour, with little inside it (#1628).
+const CLAIM: ExpressionSpecification = ["==", ["get", "style"], "claim"];
+/** An area's own colour where it has one, a clan's (#1543) or a sect's (#1628), else the layer's. */
+const ownOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case", ["!=", ["coalesce", ["get", "colour"], ""], ""], ["get", "colour"], tint];
 const FONT = ["Noto Sans Regular"];
 /** A value for a pin with a type (#1608), whose mark is larger, and for a plain one. */
 const ifTyped = (typed: unknown, plain: unknown) => ["case", ["!=", ["get", "mark"], ""], typed, plain] as unknown as ExpressionSpecification;
@@ -170,16 +172,16 @@ export default function WorldMap({
       const { areas: a, pins: p } = latest.current;
       m.addSource("areas", { type: "geojson", data: areaFeatures(a) });
       m.addSource("pins", { type: "geojson", data: pinFeatures(p) });
-      const tint = clanOr(byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist")));
-      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": byLayer((l) => (l === "districts" ? 0.08 : 0.2), 0.2) } });
+      const tint = ownOr(byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist")));
+      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": byLayer((l) => (l === "districts" ? 0.08 : l === "claims" ? 0.05 : 0.2), 0.2) } });
       m.addLayer({
         id: "areas-line",
         type: "line",
         source: "areas",
         filter: ["all", ["!", DASHED], ["!", DOTTED]],
-        paint: { "line-color": tint, "line-width": ["case", RACK, 4, 2] },
+        paint: { "line-color": tint, "line-width": ["case", ["any", RACK, CLAIM], 4, 2] },
       });
-      m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-width": 2, "line-dasharray": [3, 2] } });
+      m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-width": ["case", CLAIM, 4, 2], "line-dasharray": [3, 2] } });
       m.addLayer({ id: "areas-dotted", type: "line", source: "areas", filter: DOTTED, paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [1, 1.5] } });
       m.addLayer({ id: "areas-chosen", type: "line", source: "areas", filter: ["==", ["get", "id"], ""], paint: { "line-color": colour("parchment"), "line-width": 3 } });
       m.addLayer({

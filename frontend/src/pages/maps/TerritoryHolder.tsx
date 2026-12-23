@@ -56,6 +56,14 @@ export function useClanColours(troupeId: string) {
   });
 }
 
+/** The colours of the sects' domains on the troupe's maps (Setup › The world, #1628). */
+export function useSectColours(troupeId: string) {
+  return useQuery({
+    queryKey: ["sect-colours", troupeId],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/sect-colours", { params: { path: { troupe_id: troupeId } } })),
+  });
+}
+
 /** The troupe's characters at home there, PCs and NPCs: who may hold a personal domain. */
 function useHome(troupeId: string) {
   return useQuery({

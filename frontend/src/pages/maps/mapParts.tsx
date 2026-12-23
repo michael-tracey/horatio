@@ -15,10 +15,10 @@ import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer
 
 type Token = "mist" | "gold" | "blood-bright" | "parchment" | "line";
 
-/** Each layer's colour: districts faint, claims gold, feeding red; the pins likewise. */
+/** Each layer's colour: districts faint, feeding red; the pins likewise. A claim is in its own (#1628): this is the layer's as a whole. */
 export const LAYER_COLOUR: Record<BaseLayer, Token> = {
   districts: "mist",
-  claims: "gold",
+  claims: "parchment",
   territories: "blood-bright",
   elysiums: "gold",
   locations: "parchment",
@@ -86,9 +86,9 @@ export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | n
           height="12"
           rx="2"
           fill={fill}
-          fillOpacity={base === "districts" ? 0.15 : 0.3}
+          fillOpacity={base === "districts" ? 0.15 : base === "claims" ? 0.05 : 0.3}
           stroke={fill}
-          strokeWidth="1.5"
+          strokeWidth={base === "claims" ? 3 : 1.5}
           strokeDasharray={base === "districts" ? "3 2" : undefined}
         />
       ) : (

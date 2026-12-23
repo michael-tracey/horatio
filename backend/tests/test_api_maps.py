@@ -346,6 +346,8 @@ def test_areas_are_checked_and_a_claim_ended_is_kept_as_history(troupe: Troupe) 
         "character_id": agnes,
         "name": "Agnes",
         "title": "Baron",
+        "sect": None,
+        "colour": "#7f7f7f",
     }
     assert claim["current"] is True and claim["territory_id"] is None
 
@@ -375,6 +377,7 @@ def test_a_claim_outlives_its_claimant_npc_by_name(troupe: Troupe) -> None:
         claimant="character",
         claimant_id=jacques,
         claimant_title="Baron",
+        claimant_sect="Sabbat",
     )
     assert troupe.storyteller.client.delete(f"/characters/{jacques}").status_code == 204
     [claim] = read(troupe.assistant, city)["areas"]
@@ -383,6 +386,8 @@ def test_a_claim_outlives_its_claimant_npc_by_name(troupe: Troupe) -> None:
         "character_id": None,
         "name": "Jacques",
         "title": "Baron",
+        "sect": "Sabbat",
+        "colour": "#fa1900",
     }
 
 
@@ -614,6 +619,75 @@ def test_staff_choose_the_colours_of_clan_territories(troupe: Troupe) -> None:
     back = troupe.storyteller.client.put(url, json={"clan": "Toreador", "colour": None})
     toreador = next(c for c in back.json()["clans"] if c["clan"] == "Toreador")
     assert (toreador["colour"], toreador["changed"]) == ("#e72b99", False)
+
+
+def sect_colour(colours: dict[str, Any], sect: str) -> tuple[str, bool]:
+    return next((c["colour"], c["changed"]) for c in colours["sects"] if c["sect"] == sect)
+
+
+def test_staff_choose_the_colours_of_sects_domains(troupe: Troupe) -> None:
+    """#1628: as the clans', and in the troupe's log."""
+    url = f"/troupes/{troupe.id}/sect-colours"
+    member_character(troupe, troupe.player, "Agnes")
+    colours = troupe.player.client.get(url).json()
+    assert colours["can_edit"] is False
+    assert sect_colour(colours, "Camarilla") == ("#0578ff", False)
+    assert troupe.stranger.client.get(url).status_code == 404
+
+    city = made_map(troupe)["id"]
+    drawn(troupe, city, kind="claim", claimant="sect", claimant_name="Camarilla")
+    body = {"sect": "Camarilla", "colour": "#3366CC"}
+    assert troupe.player.client.put(url, json=body).status_code == 403
+    changed = troupe.assistant.client.put(url, json=body)
+    assert changed.status_code == 200, changed.text
+    assert sect_colour(changed.json(), "Camarilla") == ("#3366cc", True)
+    [claim] = read(troupe.player, city)["areas"]
+    assert (claim["claimant"]["sect"], claim["claimant"]["colour"]) == ("Camarilla", "#3366cc")
+    for refused in ({"sect": "Pirates", "colour": "#000000"}, {"sect": "Sabbat", "colour": "red"}):
+        assert troupe.storyteller.client.put(url, json=refused).status_code == 422
+    setup = troupe.storyteller.client.get(f"/troupes/{troupe.id}/setup").json()
+    assert "sect_colours" in setup["changed"]
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any(
+        m.endswith("changed the colour of Camarilla domains on the troupe's maps to #3366cc.")
+        for m in messages
+    ), messages
+
+    back = troupe.storyteller.client.put(url, json={"sect": "Camarilla", "colour": None})
+    assert sect_colour(back.json(), "Camarilla") == ("#0578ff", False)
+
+
+def test_a_claim_by_a_character_or_someone_named_is_given_a_sect(troupe: Troupe) -> None:
+    """#1628: staff say the sect; the claim is grey until they do."""
+    city = made_map(troupe)["id"]
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    seen = drawn(troupe, city, kind="claim", claimant="named", claimant_name="The Wharf Rats")
+    [claim] = seen["areas"]
+    assert (claim["claimant"]["sect"], claim["claimant"]["colour"]) == (None, "#7f7f7f")
+
+    def change(**body: Any) -> tuple[str | None, str]:
+        changed = troupe.assistant.client.patch(f"/maps/{city}/areas/{claim['id']}", json=body)
+        assert changed.status_code == 200, changed.text
+        [now] = changed.json()["areas"]
+        return now["claimant"]["sect"], now["claimant"]["colour"]
+
+    assert change(claimant_sect=" Anarch ") == ("Anarch", "#558c41")
+    assert change(claimant="character", claimant_id=agnes) == ("Anarch", "#558c41")
+    # Any other change leaves it; a sect of the troupe's own has a colour too.
+    assert change(name="The Docks") == ("Anarch", "#558c41")
+    assert change(claimant_sect="Court of Ash") == ("Court of Ash", "#eb2d7d")
+    messages = [e["message"] for e in troupe.lead.client.get(f"/troupes/{troupe.id}/log").json()]
+    assert any("The Docks, claimed by Agnes (Court of Ash)" in m for m in messages), messages
+    assert change(claimant_sect="") == (None, "#7f7f7f")
+    # Land declared unclaimed is no sect's, and a sect's claim is that sect's.
+    assert change(claimant="unclaimed", claimant_id=None, claimant_sect="Anarch") == (
+        None,
+        "#7f7f7f",
+    )
+    assert change(claimant="sect", claimant_name="Sabbat", claimant_sect="Anarch") == (
+        "Sabbat",
+        "#fa1900",
+    )
 
 
 def test_pins_are_placed_for_locations_or_labelled(troupe: Troupe, session: Session) -> None:
