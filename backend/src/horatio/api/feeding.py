@@ -10,7 +10,7 @@ from fastapi import HTTPException, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from horatio import audit, downtimes, feeding, rack, territories
+from horatio import audit, downtimes, feeding, maps, rack, territories
 from horatio.api.downtimes import (
     FeedingCardOut,
     FeedingIn,
@@ -536,12 +536,47 @@ def territory_spec(body: TerritoryIn) -> territories.Spec:
     )
 
 
+class TerritoryMapOut(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class ListedTerritoryOut(TerritoryOut):
+    """A feeding territory on the troupe's list, with its way to the map (#1623): only
+    maps that can be drawn, and only shapes the reader sees on them (horatio.maps)."""
+
+    # The maps it can be shown on.
+    shown_on: list[TerritoryMapOut]
+    # The troupe has a map, and the reader sees its shape on none.
+    undrawn: bool
+    # For running staff, while it is undrawn: the maps it can be drawn on.
+    draw_on: list[TerritoryMapOut]
+
+
 @router.get("/troupes/{troupe_id}/feeding-territories")
-def read_territories(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[TerritoryOut]:
+def read_territories(
+    troupe_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> list[ListedTerritoryOut]:
     """The troupe's feeding territories, which the whole domain knows: for its staff
     and the players of its characters."""
     troupe = territory_troupe(db, user, troupe_id, None)
-    return [territory_out(db, t, None) for t in territories.listed(db, troupe)]
+    who = maps.viewer(db, user, troupe)
+    ready = [m for m in maps.listed(db, troupe) if maps.drawable(db, m)] if who else []
+    drawn = maps.territories_drawn(db, who, troupe) if who else {}
+    found: list[ListedTerritoryOut] = []
+    for territory in territories.listed(db, troupe):
+        on = drawn.get(territory.id, set())
+        undrawn = bool(ready) and not on
+        can_draw = undrawn and who is not None and who.staff
+        found.append(
+            ListedTerritoryOut(
+                **territory_out(db, territory).model_dump(),
+                shown_on=[TerritoryMapOut(id=m.id, name=m.name) for m in ready if m.id in on],
+                undrawn=undrawn,
+                draw_on=[TerritoryMapOut(id=m.id, name=m.name) for m in ready] if can_draw else [],
+            )
+        )
+    return found
 
 
 @router.post("/troupes/{troupe_id}/feeding-territories", status_code=status.HTTP_201_CREATED)
@@ -582,3 +617,16 @@ def archive_territory(
     territories.archive(db, user, troupe, territories.territory_of(db, troupe, territory_id))
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/troupes/{troupe_id}/feeding-territories/{territory_id}/restore")
+def restore_territory(
+    troupe_id: uuid.UUID, territory_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> TerritoryOut:
+    """Put a revoked territory back on the list, with its shapes on the maps, which are
+    kept while it is off it (#1623): an Undo, or a territory won back."""
+    troupe = territory_troupe(db, user, troupe_id, TroupeAction.MANAGE_LOCATIONS)
+    territory = territories.territory_of(db, troupe, territory_id)
+    territories.restore(db, user, troupe, territory)
+    db.commit()
+    return territory_out(db, territory)

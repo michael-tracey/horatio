@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapOut, MapPinOut, TerritoryOut } from "../../api/types";
 import { useCatalogue } from "../../catalogue";
 import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
 import { DateInput } from "../../components/DateInput";
@@ -82,6 +82,8 @@ export function useMapTools({
   // Tools for those who keep the map or edit a domain on it; taken away with a grant (#1542).
   const on = wanted && (map.can_edit || map.editing.length > 0);
   const [tool, setTool] = useState<Tool>({ kind: "look" });
+  // The territory on the list being drawn, chosen before its shape is (#1623).
+  const [territory, setTerritory] = useState<TerritoryOut | null>(null);
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const changes = useMapChanges(map.id);
@@ -103,7 +105,10 @@ export function useMapTools({
     changes.clearError();
     setTool(next);
   };
-  const look = () => setTool({ kind: "look" });
+  const look = () => {
+    setTool({ kind: "look" });
+    setTerritory(null);
+  };
 
   const editing: Editing = {
     tool,
@@ -151,7 +156,7 @@ export function useMapTools({
 
   const stop = () => {
     setOn(false);
-    setTool({ kind: "look" });
+    look();
     setMoving(null);
     changes.clearError();
   };
@@ -159,6 +164,7 @@ export function useMapTools({
   const toolbar = on ? (
     <Toolbar
       tool={tool}
+      territory={territory?.name}
       editor={editor}
       error={changes.error}
       onDraw={() => begin({ kind: "draw", points: [] })}
@@ -191,6 +197,7 @@ export function useMapTools({
           map={map}
           troupeId={troupeId}
           points={tool.points}
+          territory={territory}
           changes={changes}
           onCancel={look}
           onDone={(id) => {
@@ -237,8 +244,15 @@ export function useMapTools({
     on,
     start: () => {
       setOn(true);
-      setTool({ kind: "look" });
+      look();
     },
+    /** Starts editing, drawing the shape of a territory on the list (#1623). */
+    drawTerritory: (t: TerritoryOut) => {
+      setOn(true);
+      begin({ kind: "draw", points: [] });
+      setTerritory(t);
+    },
+    drawingTerritory: on && !!territory,
     stop,
     /** Taps on places choose them: not while drawing or placing a pin. */
     choosing: !on || tool.kind === "look",
@@ -286,6 +300,7 @@ export function PastClaimsSwitch({ map, on, onChange }: { map: Pick<MapOut, "are
 
 function Toolbar({
   tool,
+  territory,
   editor,
   error,
   onDraw,
@@ -295,6 +310,8 @@ function Toolbar({
   onDone,
 }: {
   tool: Tool;
+  /** The territory being drawn, by name, when it was chosen beforehand. */
+  territory?: string;
   /** A domain's editor (#1542), who neither draws districts or claims nor places pins. */
   editor: boolean;
   error: unknown;
@@ -312,6 +329,7 @@ function Toolbar({
       n < FEWEST_POINTS
         ? `Tap the map at each corner of the area: ${n} of at least ${FEWEST_POINTS}.`
         : `${n} points. Tap the first point to finish, or tap on for more.`;
+    if (territory) say = `Drawing ${territory}. ${say}`;
     buttons = (
       <>
         <Button variant="secondary" className={toolButton} disabled={n === 0} title={n === 0 ? "No point to take back yet." : undefined} onClick={onBack}>
@@ -488,6 +506,7 @@ function NewArea({
   map,
   troupeId,
   points,
+  territory: listed,
   changes,
   onCancel,
   onDone,
@@ -495,15 +514,21 @@ function NewArea({
   map: MapOut;
   troupeId: string;
   points: Point[];
+  /** The territory on the list it was drawn for, chosen to begin with (#1623). */
+  territory: TerritoryOut | null;
   changes: MapChanges;
   onCancel: () => void;
   onDone: (id: string) => void;
 }) {
-  const [kind, setKind] = useState<AreaKind>("district");
+  const [kind, setKind] = useState<AreaKind>(listed ? "territory" : "district");
   // A territory is offered first the domain whose border holds it (#1543).
-  const [draft, setDraft] = useState<AreaDraft>(() => ({ ...BLANK, domain_id: domainHolding(domainsOf(map), points)?.id ?? "" }));
+  const [draft, setDraft] = useState<AreaDraft>(() => ({
+    ...BLANK,
+    domain_id: domainHolding(domainsOf(map), points)?.id ?? "",
+    ...(listed && { territory_new: false, territory_id: listed.id, holder: holderOf(listed) }),
+  }));
   // Who holds the territory chosen from the list, as it is: sent only if changed.
-  const [listedHolder, setListedHolder] = useState<HolderDraft | null>(null);
+  const [listedHolder, setListedHolder] = useState<HolderDraft | null>(() => listed && holderOf(listed));
   const territory = kind === "territory";
   const newTerritory = territory && draft.territory_new;
   const holderChanged = newTerritory || !listedHolder || !sameHolder(listedHolder, draft.holder);

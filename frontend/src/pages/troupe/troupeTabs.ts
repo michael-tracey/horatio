@@ -43,7 +43,7 @@ export type TroupeTabCounts = {
  * A troupe's tabs, grouped by what staff are doing (#779, #1048): what everyone reads,
  * the player characters, the NPCs (#1516), a game night, the court, the city (#1524), between
  * games, and Setup (#1515). A tab sits in the same group whoever is looking, but for House
- * rules (#782) and a player's Map (#1524); each sees only
+ * rules (#782) and a player's Map (#1524) and Feeding territories (#1623); each sees only
  * the tabs they may open, and a group with none is left out. Each tab's address is
  * its name (#1048); the old ones go to the new (`TroupePage`). The `custodian`, with
  * custodian access on or off, reads the Setup of a troupe that isn't archived as its
@@ -63,7 +63,14 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
   const sidebar = can.staff || custodian;
   const map: TroupeTab = { to: `${base}/map`, label: "Map", icon: "map", about: "The domain’s map: its districts, claims, territories and places." };
   const seesMap = can.running || (counts.maps ?? 0) > 0;
-  const territories = t.feeding !== "off" && !!t.feeding_territories;
+  // Every member reads who holds the feeding territories (#1623), whoever may see its Who's Who.
+  const seesTerritories = t.feeding !== "off" && !!t.feeding_territories && (can.running || t.whos_who);
+  const territories: TroupeTab = {
+    to: `${base}/feeding-territories`,
+    label: "Feeding territories",
+    icon: "flag",
+    about: "Where only those the Authority names may feed, and who holds each.",
+  };
   return [
     {
       // What everyone in the troupe reads.
@@ -76,6 +83,7 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
         // for running staff its staff-only companion, the story bible, as a part (#879).
         { to: `${base}/setting`, label: "The setting", icon: "book", about: "The setting document everyone reads before they build." },
         ...when(seesMap && !sidebar, map),
+        ...when(seesTerritories && !sidebar, territories),
         ...when(t.whos_who, { to: `${base}/whos-who`, label: "Who's Who", icon: "card", about: "Every character in play, with clan, status and titles." }),
         ...when(t.whos_who && live, { to: `${base}/news`, label: "News", icon: "news", about: "Stories from the troupe’s news agencies.", count: counts.newsUnread ?? 0, countLabel: "unread" }),
         ...when(t.whos_who && live, { to: `${base}/announcements`, label: "Announcements", icon: "mega", about: "The storytellers’ announcements.", count: counts.announcementsUnread ?? 0, countLabel: "unread" }),
@@ -150,12 +158,7 @@ export function troupeTabGroups(t: TroupeTabsTroupe, can: ReturnType<typeof abil
       tabs: [
         ...when(seesMap && sidebar, map),
         ...when(can.running, { to: `${base}/locations`, label: "Locations", icon: "pin", about: "The city’s locations and who controls them." }),
-        ...when(can.running && territories, {
-          to: `${base}/feeding-territories`,
-          label: "Feeding territories",
-          icon: "flag",
-          about: "Where only those the Authority names may feed, and who holds each.",
-        }),
+        ...when(seesTerritories && sidebar, territories),
       ],
     },
     {

@@ -262,6 +262,30 @@ describe("the map screen (#1521)", () => {
     expect(screen.queryByRole("button", { name: "Old Town" })).toBeNull();
   });
 
+  it("opens at the territory its address asks for, with its card open and a link to its row, for a player too (#1623)", async () => {
+    const docks = { ...picture.areas[0]!, id: "a9", kind: "territory" as const, name: "Docks", territory_id: "ft1" };
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, areas: [...picture.areas, docks] } });
+    show(false, "/troupes/t1/map?map=m1&territory=ft1");
+    const card = await screen.findByRole("region", { name: "Docks" });
+    expect(within(card).getByRole("link", { name: "Open the feeding territories" }).getAttribute("href")).toBe("/troupes/t1/feeding-territories#territory-ft1");
+    const map = screen.getByRole("group", { name: "Map: The city" });
+    await waitFor(() => expect(map.querySelector(":scope > g")!.getAttribute("transform")).toMatch(/scale\(2\.[45]/), { timeout: 3000 });
+    // Closed, it stays closed.
+    fireEvent.click(within(card).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("region", { name: "Docks" })).toBeNull();
+    expect(screen.queryByText(/isn't drawn on this map/)).toBeNull();
+  });
+
+  it("says a territory asked for isn't on the map, in the same words whatever the reason, and never lets a player draw (#1623)", async () => {
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": picture });
+    for (const asked of ["territory", "draw"]) {
+      show(false, `/troupes/t1/map?map=m1&${asked}=ft1`);
+      expect(await screen.findByText("That feeding territory isn't drawn on this map.")).toBeTruthy();
+      expect(screen.queryByRole("toolbar", { name: "Map tools" })).toBeNull();
+      cleanup();
+    }
+  });
+
   it("opens on the map asked for, with a choice of the troupe's maps", async () => {
     const second = summary({ id: "m2", name: "Outside the city", main: false });
     answering({

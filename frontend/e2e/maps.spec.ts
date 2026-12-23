@@ -748,6 +748,109 @@ test("maps: staff draw a clan territory, a personal domain and the Rack inside t
   await expect(drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Ventrue" })).toHaveAttribute("data-colour", "#22aa66");
 });
 
+test("maps: the feeding territories' list and the map lead to each other, staff draw one from its row, and Revoke has Undo (#1623)", async ({ browser }) => {
+  const custodian = await person(browser, "terrlink-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "terrlink-lead");
+  const player = await person(browser, "terrlink-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Linked Grounds ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  await havenVampire(p, l, troupe.id, "Odile Marchetti");
+  const wharf = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Salt Wharf", size: "small" });
+  await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Tannery Row", size: "small" });
+  const addMap = async (name: string) => {
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name, kind: "image" });
+    const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+      headers: HEADERS,
+      multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+    });
+    expect(picture.status(), await picture.text()).toBe(200);
+    return made.id as string;
+  };
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  const listOf = (page: Page) => page.getByRole("region", { name: "Feeding territories" });
+  const row = (page: Page, name: string) => listOf(page).getByRole("listitem").filter({ hasText: name });
+
+  // With no map, a row leads nowhere and says nothing of one.
+  await l.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await expect(row(l, "Salt Wharf")).toBeVisible();
+  await expect(listOf(l).getByText("Not drawn on the map.")).toHaveCount(0);
+
+  // With one, Draw it opens it drawing, the territory chosen.
+  const first = await addMap("The waterfront");
+  await l.reload();
+  await expect(listOf(l).getByText("Not drawn on the map.")).toHaveCount(2);
+  await l.screenshot(shots("territories-undrawn"));
+  await tap(row(l, "Salt Wharf").getByRole("link", { name: "Draw it on the map: Salt Wharf" }));
+  await expect(l).toHaveURL(new RegExp(`/map\\?map=${first}&draw=${wharf.id}$`));
+  const tools = l.getByRole("toolbar", { name: "Map tools" });
+  await expect(tools.getByText("Drawing Salt Wharf. Tap the map at each corner of the area: 0 of at least 3.")).toBeVisible();
+  const drawn = l.getByRole("group", { name: "Map: The waterfront" });
+  for (const [i, [x, y]] of ([[0.2, 0.3], [0.5, 0.3], [0.5, 0.6]] as [number, number][]).entries()) {
+    await toMiddle(drawn);
+    const box = (await drawn.locator("image").first().boundingBox())!;
+    const point = { x: box.x + x * box.width, y: box.y + y * box.height };
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+    await expect(tools.getByText(i < 2 ? `: ${i + 1} of at least 3.` : "Drawing Salt Wharf. 3 points.")).toBeVisible();
+  }
+  await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+  const form = l.getByRole("form", { name: "The new area" });
+  await expect(form.getByLabel("Feeding territory").locator("option:checked")).toHaveText("Salt Wharf");
+  await l.screenshot(shots("territory-draw-it"));
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Salt Wharf.")).toBeVisible();
+  // The address no longer asks for the drawing.
+  await expect(l).toHaveURL(new RegExp(`/map\\?map=${first}$`));
+
+  // The map's link goes to its row, and the row back to it, with its card open.
+  await tap(l.getByRole("region", { name: "Salt Wharf" }).getByRole("link", { name: "Open the feeding territories" }));
+  await expect(l).toHaveURL(new RegExp(`/feeding-territories#territory-${wharf.id}$`));
+  await expect(l.locator(`#territory-${wharf.id}`)).toBeInViewport();
+  await tap(row(l, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" }));
+  await expect(l.getByRole("region", { name: "Salt Wharf" })).toBeVisible();
+  // The address holds when it is opened afresh.
+  await l.reload();
+  await expect(l.getByRole("region", { name: "Salt Wharf" })).toBeVisible();
+  await l.screenshot(shots("territory-on-the-map"));
+
+  // A player has the list, and Show on the map, and nothing to draw with.
+  await p.goto(`/troupes/${troupe.id}`);
+  await troupeTab(p, "Feeding territories");
+  await expect(row(p, "Tannery Row").getByText("Not drawn on the map.")).toBeVisible();
+  await expect(p.getByRole("link", { name: /^Draw it/ })).toHaveCount(0);
+  await expect(listOf(p).getByRole("button")).toHaveCount(0);
+  await p.screenshot(shots("territories-player"));
+  await row(p, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" }).click();
+  const card = p.getByRole("region", { name: "Salt Wharf" });
+  await expect(card.getByRole("link", { name: "Open the feeding territories" })).toBeVisible();
+
+  // With a second map, Draw it asks which.
+  const second = await addMap("The old town");
+  await l.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await tap(row(l, "Tannery Row").getByRole("button", { name: "Draw it on the map: Tannery Row" }));
+  const asked = l.getByRole("dialog", { name: "Draw Tannery Row on which map?" });
+  await expect(asked.getByRole("link")).toHaveText(["The waterfront", "The old town"]);
+  await expect(asked.getByRole("link", { name: "The old town" })).toHaveAttribute("href", new RegExp(`map=${second}&draw=`));
+  await l.screenshot(shots("territory-which-map"));
+  await tap(asked.getByRole("button", { name: "Close" }));
+
+  // Revoked, it leaves the list and the player's map; Undo puts back both.
+  await tap(row(l, "Salt Wharf").getByRole("button", { name: "Edit Salt Wharf" }));
+  await tap(listOf(l).getByRole("button", { name: "Revoke it" }));
+  await expect(l.getByText("Salt Wharf is off the list.")).toBeVisible();
+  await expect(row(l, "Salt Wharf")).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(l.getByText("Salt Wharf is back on the list.")).toBeVisible();
+  await expect(row(l, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" })).toBeVisible();
+  await p.reload();
+  await expect(card).toBeVisible();
+});
+
 /**
  * Brings a map to the middle of the screen, and waits until it rests there. Finishing a shape,
  * or choosing where a pin goes, scrolls the panel under the map into view smoothly, and on a

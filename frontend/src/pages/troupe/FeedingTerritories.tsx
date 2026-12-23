@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { api, unwrap } from "../../api/client";
 import type { TerritoryOut } from "../../api/types";
 import { EmptyState } from "../../components/EmptyState";
 import { useToast } from "../../components/Toast";
-import { SettingCard } from "../../components/SettingCard";
+import { SettingCard, showFound } from "../../components/SettingCard";
 import { Button, ErrorText, Field, Input, Loading, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, type HolderDraft } from "../maps/TerritoryHolder";
+import { territoryRow } from "../maps/territoryLinks";
+import { TerritoryOnMap } from "./TerritoryOnMap";
 
 type Size = TerritoryOut["size"];
 type Draft = { name: string; size: Size; area: string; holder: HolderDraft };
@@ -64,8 +67,22 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
   const remove = useAction(async (t: TerritoryOut) => {
     await unwrap(api.DELETE("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: t.id } } }));
     setEditing(null);
-    toast({ message: `${t.name} is off the list.` });
+    restore.reset();
+    toast({ message: `${t.name} is off the list.`, action: { label: "Undo", onClick: () => restore.mutate(t) } });
   });
+  const restore = useAction(async (t: TerritoryOut) => {
+    await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories/{territory_id}/restore", { params: { path: { troupe_id: troupeId, territory_id: t.id } } }));
+    toast({ message: `${t.name} is back on the list.` });
+  });
+  // A link to one territory's row (from the map, #1623) brings it into view once it is there.
+  const { hash, key } = useLocation();
+  const loaded = !!list.data;
+  useEffect(() => {
+    const row = loaded && hash ? document.getElementById(hash.slice(1)) : null;
+    if (!row) return;
+    row.scrollIntoView?.({ block: "center" });
+    showFound(row);
+  }, [loaded, hash, key]);
   const size = editing && SIZES.find((s) => s.value === editing.draft.size);
   const set = (change: Partial<Draft>) => editing && setEditing({ ...editing, draft: { ...editing.draft, ...change } });
 
@@ -87,7 +104,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
       {list.data?.length === 0 && editing === null && <EmptyState title="No feeding territories yet.">{canManage && "Add one as the Authority proclaims it."}</EmptyState>}
       <ul className="flex flex-col divide-y divide-ash text-sm">
         {(list.data ?? []).map((t) => (
-          <li key={t.id} className="flex items-start justify-between gap-2 py-2">
+          <li key={t.id} id={territoryRow(t.id)} className="flex items-start justify-between gap-2 py-2">
             <span>
               <strong>{t.name}</strong>
               <span className="text-mist">
@@ -95,6 +112,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
                 · {t.size_name}, {t.vessels} vessels{t.area && ` · ${t.area}`}
               </span>
               <span className="block text-mist">{heldText(t)}</span>
+              {editing === null && <TerritoryOnMap territory={t} troupeId={troupeId} />}
             </span>
             {canManage && editing === null && (
               <Button
@@ -150,7 +168,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
           <ErrorText error={save.error ?? remove.error} />
         </form>
       )}
-      <ErrorText error={list.error} />
+      <ErrorText error={list.error ?? restore.error} />
     </SettingCard>
   );
 }

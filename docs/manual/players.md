@@ -773,6 +773,8 @@ Drag the map to move it, and pinch or double-tap to zoom in. Tap a place for its
 
 You can move your own characters' Haven's pin, and on a real-world map the pins of the locations they control. A pin stays where it is until you tap it and press **Move** on its card: then drag it, or tap the map where it goes (on a keyboard, the arrow keys move it and Enter puts it there). It locks again once it's placed; **Cancel** or Escape leaves it where it was. If your storytellers have locked it, its card says so.
 
+While your troupe plays feeding territories, **Feeding territories**, beside **Map**, lists them, with who holds each. **Show on the map** opens the map at one, and its card's **Open the feeding territories** goes back to the list.
+
 ## Reading the troupe's news
 
 A troupe's **News** tab, in its Troupe group, has the in-world news its storytellers write: stories from its news agencies, such as a newspaper or a rumour sheet, newest first, each under its agency's masthead. Every player with a character in the troupe, home or visiting, gets every story. **From** shows one agency's stories only. The troupe's **Overview** shows the latest headline.

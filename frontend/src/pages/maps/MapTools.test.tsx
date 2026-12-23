@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
@@ -119,11 +119,20 @@ function answering(first: MapOut, extra: Record<string, unknown> = {}) {
   return calls;
 }
 
-function show(query = "") {
+/** Follows a link from outside the map's screen, which stays as it is. */
+let follow: (to: string) => void;
+function Navigate() {
+  const navigate = useNavigate();
+  follow = (to) => act(() => void navigate(to));
+  return null;
+}
+
+function show(at = "/troupes/t1/map") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/troupes/t1/map${query}`]}>
+      <MemoryRouter initialEntries={[at]}>
+        <Navigate />
         <ToastProvider>
           <Routes>
             <Route path="/troupes/t1/map" element={<MapPage troupeId="t1" running />} />
@@ -181,6 +190,33 @@ describe("the staff's map tools (#1522)", () => {
     expect(await screen.findByRole("region", { name: "Docklands" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(calls[1]).toMatchObject({ method: "DELETE", ids: { map_id: "m1", area_id: "new" } }));
+  });
+
+  it("start drawing the territory the address asks for, chosen with its holder as it is (#1623)", async () => {
+    const docks = { id: "ft1", name: "Docks", holder_kind: "rack", holder_clan: "", holder_ids: [], held_by: "" };
+    const calls = answering(map({ areas: [] }), { "/api/troupes/{troupe_id}/feeding-territories": [docks] });
+    show("/troupes/t1/map?map=m1&draw=ft1");
+    expect(await screen.findByText("Drawing Docks. Tap the map at each corner of the area: 0 of at least 3.")).toBeTruthy();
+    const taps = screen.getByTestId("map-taps");
+    for (const [clientX, clientY] of [[200, 100], [1000, 100], [1000, 500]]) fireEvent.click(taps, { clientX, clientY });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Finish the shape at its first point" }), { key: "Enter" });
+    const form = screen.getByRole("form", { name: "The new area" });
+    expect((within(form).getByLabelText("Feeding territory") as HTMLSelectElement).value).toBe("ft1");
+    fireEvent.click(within(form).getByRole("button", { name: "Save the feeding territory" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({ kind: "territory", territory_id: "ft1" });
+    // Who holds it is its territory's, and hasn't changed.
+    expect(calls[0]!.body).not.toHaveProperty("holder");
+    // Drawn, the next area is any area again.
+    fireEvent.click(await screen.findByRole("button", { name: "Draw an area" }));
+    expect(screen.getByText(/^Tap the map at each corner/)).toBeTruthy();
+  });
+
+  it("don't draw a territory that is off the list (#1623)", async () => {
+    answering(map(), { "/api/troupes/{troupe_id}/feeding-territories": [] });
+    show("/troupes/t1/map?map=m1&draw=ft1");
+    expect(await screen.findByText("That feeding territory isn't on the troupe's list, so it can't be drawn.")).toBeTruthy();
+    expect(screen.queryByRole("toolbar", { name: "Map tools" })).toBeNull();
   });
 
   it("drag a chosen area's point, and take one out", async () => {
@@ -485,11 +521,46 @@ describe("the staff's map tools (#1522)", () => {
 
   it("go straight to placing from a form's Place it by hand (#1627)", async () => {
     const calls = answering(map());
-    show("?place=l1");
+    show("/troupes/t1/map?place=l1");
     await screen.findByRole("button", { name: "Opera House, Elysium, unlocked to move" });
     dragToMiddle(opera());
     await waitFor(() => expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } }));
     expect(unlocked()).toBe(false);
+  });
+
+  // The Opera House's pin unlocked with the tools, or by a form's Place it by hand; or a new one being placed, by either.
+  const busy: [string, () => Promise<unknown>][] = [
+    ["a pin unlocked with the tools", unlock],
+    ["a pin moved by hand", async () => (show("/troupes/t1/map?place=l1"), await screen.findByRole("button", { name: /unlocked to move$/ }))],
+    ["a new pin being added with the tools", async () => fireEvent.click(within(await editing()).getByRole("button", { name: "Add a pin" }))],
+    ["a new pin being placed by hand", async () => (show("/troupes/t1/map?place=l2"), await screen.findByText(/^Tap the map where/))],
+  ];
+  it.each(busy)("a territory's links end %s, leaving it where it was: Show on the map opens its card, and Draw it draws (#1623, #1627)", async (_, start) => {
+    const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1" });
+    const quay = { id: "ft2", name: "Quay", holder_kind: "rack", holder_clan: "", holder_ids: [], held_by: "" };
+    const placeable = [{ location_id: "l2", name: "Museum", layer: "elysiums" as const }];
+    for (const [link, arrived] of [
+      ["territory=ft1", () => screen.findByRole("region", { name: "Docks" })],
+      ["draw=ft2", () => screen.findByText(/^Drawing Quay\. Tap the map at each corner/)],
+    ] as const) {
+      const calls = answering(map({ areas: [docks], placeable }), { "/api/troupes/{troupe_id}/feeding-territories": [quay] });
+      await start();
+      // Moved with a key, and not put down.
+      if (unlocked()) fireEvent.keyDown(opera(), { key: "ArrowLeft" });
+      follow(`/troupes/t1/map?map=m1&${link}`);
+      expect(await arrived()).toBeTruthy();
+      await waitFor(() => expect(unlocked()).toBe(false));
+      expect(screen.queryByText(/^Tap the map where/)).toBeNull();
+      expect(opera().querySelector("circle")!.getAttribute("cx")).toBe("1400");
+      // A tap on the map moves nothing now: while drawing, it is the shape's first corner.
+      if (link === "draw=ft2") {
+        fireEvent.click(screen.getByTestId("map-taps"), { clientX: 200, clientY: 100 });
+        expect(screen.getByText("Drawing Quay. Tap the map at each corner of the area: 1 of at least 3.")).toBeTruthy();
+      }
+      expect(calls).toHaveLength(0);
+      cleanup();
+      vi.restoreAllMocks();
+    }
   });
 });
 

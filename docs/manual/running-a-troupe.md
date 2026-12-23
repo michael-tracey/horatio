@@ -553,12 +553,12 @@ The troupe's **City** heading holds what is where in its city: **Map**, **Locati
 - **Storytellers and assistant storytellers** see everything: secret and ended domain claims, and every location's pin.
 - **Narrators and players** see the districts, the domain claims made public and in force, the feeding territories (while the troupe plays them), the Elysiums and the venue of a game to come, and points staff have made public. A player also sees their own characters' Havens and the locations they control, and nothing of anyone else's.
 
-Players get a **Map** tab beside **The setting** once the troupe has a map; until then they don't see one. Narrators find Map under **City** once there is a map, too.
+Players get a **Map** tab beside **The setting** once the troupe has a map; until then they don't see one. Narrators find Map under **City** once there is a map, too. While the troupe plays feeding territories, players and narrators have **Feeding territories** beside it, to read.
 
 On the map:
 
 - Drag to move it, and pinch, scroll or double-tap to zoom in. **Zoom in**, **Zoom out** and **Show the whole map** are at its side.
-- Tap a place for a card with its name and what it is, such as "Domain claimed by Kit, Baron" or "Your character's Haven". Staff also see whether a claim is secret or not current, a claim's dates and notes, and a link to the place's own record: the location, the feeding territories or the claimant's sheet. A pin with a type has the type's icon, and the card names it, such as "Elysium · Theatre". A location's card also shows its picture and description, to you always and to players only if you say so (see [Locations](#locations)); tap the picture to see it whole. The map moves so that the pin stays clear of its card.
+- Tap a place for a card with its name and what it is, such as "Domain claimed by Kit, Baron" or "Your character's Haven". Staff also see whether a claim is secret or not current, a claim's dates and notes, and a link to the place's own record: the location or the claimant's sheet. Everyone's card for a feeding territory has **Open the feeding territories**, which goes to its row on the list. A pin with a type has the type's icon, and the card names it, such as "Elysium · Theatre". A location's card also shows its picture and description, to you always and to players only if you say so (see [Locations](#locations)); tap the picture to see it whole. The map moves so that the pin stays clear of its card.
 - **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens and Labelled points. Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
 - **To find a place**, open its layer with the arrow beside its name: it lists what is on it by name, with the icon of each pin's type. Press a place and the map zooms to it and opens its card, switching the layer on if it was off. While you're drawing or placing a pin, only the map moves.
 - **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map, zoomed to that place, with its card open.
@@ -604,7 +604,14 @@ Each change saves as you make it, with **Undo** in the message that says so. **D
 
 ### Feeding territories
 
-**City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. A territory revoked or lost leaves the list. Its **Settings ›** link opens the Feeding card in Setup.
+**City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. Every member of the troupe can read it. Its **Settings ›** link opens the Feeding card in Setup.
+
+- **Show on the map**, on a territory's row, opens the map at it with its card open. If it's drawn on several maps, it asks which.
+- A territory with no shape says **Not drawn on the map**, and you get **Draw it**: the map opens ready to draw, with the territory already chosen. With several maps, it asks which. Players don't get Draw it.
+- Neither shows until the troupe has a map that can be drawn: a picture map with its picture, or a real-world map whose streets have been fetched.
+- **Revoke it**, under **Edit**, takes a territory off the list when it's revoked or lost, and its shapes off the players' maps. **Undo**, in the message that says so, puts it back with its shapes.
+
+These links can be bookmarked and shared: each person sees only what they already may.
 
 ### Quests
 
