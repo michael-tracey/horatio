@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapPinOut, MapSummaryOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
@@ -20,7 +20,7 @@ import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
 import { PlaceCard, ToolIcon } from "./mapParts";
 import { PastClaimsSwitch, useMapTools } from "./MapTools";
-import { OwnPlaces, PinActions, PlacingBar, usePinPlacing } from "./pinPlacing";
+import { OwnPlaces, PinActions, PlacingBar, UnlockPin, usePinPlacing } from "./pinPlacing";
 import { useTerritoryAddress } from "./territoryAddress";
 
 // MapLibre GL and pmtiles, about a megabyte, load only with a real-world map; the tools come with them.
@@ -123,6 +123,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const setView = (to: View) => {
     if (to === "list") {
       tools.stop();
+      if (moving) pins.cancel();
       setGoing(null);
     }
     update(
@@ -145,19 +146,23 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [past, setPast] = useState(false);
   // A real-world map is edited once it has loaded, with its tools on it from the first tap (#1541).
   const [worldReady, setWorldReady] = useState(false);
-  // Players' own pins, and staff's any (#1523): placed with a tap, dragged, locked.
+  // Players' own pins, and staff's any (#1523): placed with a tap, and unlocked to move (#1627).
   const pins = usePinPlacing(map);
-  const pinActions = (pin: MapPinOut) => (
-    <PinActions
-      map={map}
-      pin={pin}
-      onMove={(p) => {
-        setChosen(null);
-        pins.start(p);
-      }}
-    />
-  );
-  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, pinActions });
+  const moving = pins.placing?.what === "move" ? pins.placing : null;
+  const unlocked = moving?.pinId ?? null;
+  const unlockPin = (pin: MapPinOut) => <UnlockPin pin={pin} unlocked={pin.id === unlocked} onUnlock={pins.start} onLock={pins.cancel} />;
+  const tools = useMapTools({ map, troupeId, chosen, choose: setChosen, past, pinActions: unlockPin });
+  // The pin locks again when something else is chosen, or the tools are opened or done with;
+  // a new pin's placing ends as the tools open, too.
+  const lapsed = moving ? tools.on !== !!moving.editing || (chosen ? chosen.id !== moving.pinId : tools.on) : !!pins.placing && tools.on;
+  useEffect(() => {
+    if (lapsed) pins.cancel();
+  }, [lapsed]);
+  // Unlocked from its panel, which is below the map on a phone, with the map in sight.
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (unlocked) frame.current?.scrollIntoView?.({ block: "nearest" });
+  }, [unlocked]);
   const side = useSideBySide();
   const worldMaps = useQuery({
     queryKey: ["world-maps"],
@@ -185,7 +190,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     setGoing(target(place));
   };
   const onGo = canvas === "ready" ? go : undefined;
-  // A feeding territory asked for from its list (#1623).
+  // A feeding territory asked for from its list (#1623). Its link is a new thing to do: a pin
+  // being placed or moved locks where it was (#1627), as it does when the tools open to draw.
   const missing = useTerritoryAddress({
     map,
     troupeId,
@@ -194,11 +200,22 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     ready: canvas === "ready" && view === "map",
     editable: map.kind === "image" || worldReady,
     drawing: tools.drawingTerritory,
-    onShow: go,
+    onShow: (territory) => {
+      pins.cancel();
+      if (!tools.choosing) tools.stop();
+      go(territory);
+      setChosen(placeId(territory));
+    },
     onDraw: tools.drawTerritory,
   });
-  // A pin dragged while editing saves with Undo, as the tools' other changes do; not while drawing.
-  const onDrag = tools.on ? tools.movePin : pins.onDrag;
+  // A pin moved while editing saves with Undo, as the tools' other changes do; either way it locks again.
+  const onDrag = (pin: MapPinOut, x: number, y: number) => {
+    if (!tools.on) return pins.onDrag(pin, x, y);
+    tools.movePin?.(pin, x, y);
+    pins.cancel();
+  };
+  const freed = map.pins.find((p) => p.id === unlocked);
+  const onPoint = freed ? (x: number, y: number) => onDrag(freed, x, y) : pins.onPoint;
 
   const layers = (
     <>
@@ -238,7 +255,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     );
   } else {
     body = (
-      <div className="relative h-[60dvh] min-h-72 overflow-hidden rounded-lg border border-ash lg:h-[70vh]">
+      <div ref={frame} className="relative scroll-mt-32 scroll-mb-24 h-[60dvh] min-h-72 overflow-hidden rounded-lg border border-ash lg:h-[70vh]">
         {map.kind === "image" && map.image ? (
           <ImageMap
             name={map.name}
@@ -249,7 +266,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             going={going}
             card={cardBox}
             onChoose={choose}
-            onPoint={pins.onPoint}
+            onPoint={onPoint}
+            unlocked={unlocked}
             onDrag={onDrag}
             editing={tools.on}
             overlay={tools.on ? (o) => <ImageMapTools o={o} editing={tools.editing} /> : undefined}
@@ -267,7 +285,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 going={going}
                 card={cardBox}
                 onChoose={choose}
-                onPoint={pins.onPoint}
+                onPoint={onPoint}
+                unlocked={unlocked}
                 onDrag={onDrag}
                 onReady={(m) => setWorldReady(!!m)}
                 editing={tools.on ? tools.editing : undefined}
@@ -279,7 +298,16 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           // On a phone no taller than leaves its pin room below it (#1608); it scrolls.
           <div ref={card} aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[55%] overflow-y-auto rounded-lg sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
             <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
-              {place.what === "pin" && pinActions(place.pin)}
+              {place.what === "pin" && (
+                <PinActions
+                  map={map}
+                  pin={place.pin}
+                  onMove={(p) => {
+                    setChosen(null);
+                    pins.start(p);
+                  }}
+                />
+              )}
             </PlaceCard>
           </div>
         )}

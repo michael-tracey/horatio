@@ -44,8 +44,8 @@ import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type Holder
  * The staff's tools on the map screen (#1522): an explicit edit mode, so a drag pans
  * and a tap draws only when they ask. In it they draw areas point by point and say what
  * each is (a district, a domain claim or a feeding territory's shape), drag and take out
- * points, place pins for the troupe's locations and Havens or plain labelled ones, drag
- * and take them off, and end claims. Each change saves at once, with Undo in its toast
+ * points, place pins for the troupe's locations and Havens or plain labelled ones, unlock
+ * one to move it (#1627) and take them off, and end claims. Each change saves at once, with Undo in its toast
  * (useMapChanges). Phone first: every control is 44 px or more, and nothing needs a hover.
  */
 
@@ -75,7 +75,7 @@ export function useMapTools({
   choose: (c: Chosen | null) => void;
   /** Past claims are shown: one hidden can't be chosen. */
   past: boolean;
-  /** A pin's Move and Lock (#1523), on its panel as on its card. */
+  /** A pin's Unlock to move (#1627), on its panel. */
   pinActions?: (pin: MapPinOut) => ReactNode;
 }) {
   const [wanted, setOn] = useState(false);
@@ -140,7 +140,7 @@ export function useMapTools({
     },
   };
 
-  /** A pin dragged while editing (pinDrag.ts), saved with Undo; not while drawing or placing one. */
+  /** The unlocked pin put somewhere while editing, saved with Undo; not while drawing or placing one. */
   const movePin =
     tool.kind === "look" && !editor
       ? (moved: MapPinOut, x: number, y: number) => {
@@ -1031,7 +1031,7 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
   );
 }
 
-/** A chosen pin: drag it on the map; a labelled one's label and who sees it; its type, description and picture; take it off. */
+/** A chosen pin: unlock it to move; whether a location's player can move it; a labelled one's label and who sees it; its type, description and picture; take it off. */
 function PinPanel({
   map,
   pin,
@@ -1066,6 +1066,13 @@ function PinPanel({
       message: on ? `Players see ${pin.name} now.` : `Only staff see ${pin.name} now.`,
       undo: () => drawing.changePin(map.id, pin.id, { public: !on }),
     });
+  // Staff's word on the pin's player (#1523), kept with it: not the lock that keeps it still for everyone (#1627).
+  const letPlayer = (on: boolean) =>
+    void changes.run({
+      save: () => drawing.changePin(map.id, pin.id, { locked: !on }),
+      message: on ? `${name}'s player can move its pin now.` : `Only staff can move ${name}'s pin now.`,
+      undo: () => drawing.changePin(map.id, pin.id, { locked: on }),
+    });
   const takeOff = async () => {
     const again = pinIn(pin);
     // A labelled pin's picture goes with it: kept here, so Undo can give it back (#1549).
@@ -1093,8 +1100,18 @@ function PinPanel({
           ×
         </Button>
       </header>
-      <p className="text-mist">Drag the pin on the map to move it.</p>
       {actions}
+      {!plain && (
+        <Toggle
+          end
+          className="min-h-11"
+          label="Its player can move it"
+          hint="For a character's Haven, or a location they control. While this is off, its pin also stays put when its address changes."
+          checked={!pin.locked}
+          disabled={changes.saving}
+          onChange={letPlayer}
+        />
+      )}
       {plain && (
         <>
           <form aria-label={`Label of ${name}`} className="flex flex-wrap items-end gap-2" onSubmit={relabel}>

@@ -469,21 +469,42 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await tap(newPin.getByRole("button", { name: /Harbour Warehouse/ }));
   await expect(l.getByText("Placed Harbour Warehouse's pin.")).toBeVisible();
   await expect(drawn.getByRole("button", { name: "Harbour Warehouse, Location" })).toBeVisible();
-  await expect(l.getByRole("region", { name: "Harbour Warehouse" }).getByText("Drag the pin on the map to move it.")).toBeVisible();
+  const unlock = l.getByRole("region", { name: "Harbour Warehouse" }).getByRole("button", { name: "Unlock to move" });
+  await expect(unlock).toBeVisible();
   await l.screenshot(shots("map-pinned"));
-  // Dragging the pin moves it, not the map, as players drag theirs (#1523).
+  // The pin is locked once it is placed (#1627): a drag on it moves the map, and saves nothing.
+  const mapId = new URL((await drawn.locator("image").first().getAttribute("href"))!, l.url()).pathname.split("/")[3]!;
+  const placed = await pinOf(l, mapId, "Harbour Warehouse");
+  let saves = 0;
+  l.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().includes("/pins/")) saves += 1;
+  });
   const handle = drawn.getByRole("button", { name: "Harbour Warehouse, Location" });
-  await toMiddle(handle);
   // Its 44 px target, not the whole pin with its name beside it.
   const target = handle.locator("circle").first();
-  const from = (await target.boundingBox())!;
-  await l.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await l.mouse.down();
-  await l.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2 - 30, { steps: 5 });
-  await l.mouse.up();
+  const drag = async () => {
+    await toMiddle(drawn);
+    const from = (await target.boundingBox())!;
+    await l.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await l.mouse.down();
+    await l.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2 - 30, { steps: 5 });
+    await l.mouse.up();
+    return from;
+  };
+  await drag();
+  expect(await pinOf(l, mapId, "Harbour Warehouse")).toEqual(placed);
+  expect(saves).toBe(0);
+  // Unlocked, it moves, not the map, once: then it is locked again.
+  await tap(unlock);
+  await expect(drawn.getByRole("button", { name: "Harbour Warehouse, Location, unlocked to move" })).toBeVisible();
+  await l.screenshot(shots("map-pin-unlocked"));
+  const from = await drag();
   await expect(l.getByText("Moved Harbour Warehouse.")).toBeVisible();
   const to = (await target.boundingBox())!;
   expect(to.x).toBeLessThan(from.x - 20);
+  await expect(unlock).toBeVisible();
+  await drag();
+  expect(saves).toBe(1);
   await tap(tools.getByRole("button", { name: "Done" }));
   await expect(tools).toBeHidden();
 
@@ -1088,13 +1109,23 @@ test.describe("maps: real-world maps in Setup", () => {
     await tap(l.getByRole("button", { name: "Show the whole map" }));
     await expect.poll(partWide).toBeGreaterThan(mapWide);
 
-    // A pin for the station, where the map is tapped; then dragged, which moves it, not the map.
+    // A pin for the station, where the map is tapped; locked there, so a drag moves the map (#1627);
+    // then unlocked and dragged, which moves it, not the map.
     await tap(tools.getByRole("button", { name: "Add a pin" }));
     await expect(tools.getByText("Tap the map where the pin goes.")).toBeVisible();
     await tapAt(0, 60);
     await tap(l.getByRole("region", { name: "The new pin" }).getByRole("button", { name: /Union Station/ }));
     await expect(l.getByText("Placed Union Station's pin.")).toBeVisible();
     const pinned = (await pinOf(l, map.id, "Union Station"))!;
+    const still = await at(0, 60);
+    await l.mouse.move(still.x, still.y);
+    await l.mouse.down();
+    await l.mouse.move(still.x + 40, still.y + 30, { steps: 5 });
+    await l.mouse.up();
+    expect(await pinOf(l, map.id, "Union Station")).toEqual(pinned);
+    await tap(l.getByRole("button", { name: "Show the whole map" }));
+    const unlock = l.getByRole("region", { name: "Union Station" }).getByRole("button", { name: "Unlock to move" });
+    await tap(unlock);
     const from = await overPin(drawn, () => at(0, 60));
     await l.mouse.down();
     await l.mouse.move(from.x + 40, from.y + 30, { steps: 5 });
@@ -1103,6 +1134,7 @@ test.describe("maps: real-world maps in Setup", () => {
     const moved = (await pinOf(l, map.id, "Union Station"))!;
     expect(moved.x).toBeGreaterThan(pinned.x);
     expect(moved.y).toBeLessThan(pinned.y);
+    await expect(unlock).toBeVisible();
     await tap(tools.getByRole("button", { name: "Done" }));
     await expect(tools).toBeHidden();
   });
@@ -1568,14 +1600,9 @@ test("maps: a player places their Haven's pin by hand on a picture map and moves
   expect([placed.auto, placed.placed_from]).toEqual([false, "2 Steeple Row"]);
   await o.screenshot(shots("map-pin-placed"));
 
-  // They move it: dragged with a mouse, or with Move and a tap on a phone.
-  if (isPhone(o)) {
-    await pin.tap();
-    await o.getByRole("region", { name: "The Belfry" }).getByRole("button", { name: "Move" }).tap();
-    await expect(o.getByRole("status").filter({ hasText: "Tap the map where you'd move The Belfry to." })).toBeVisible();
-    await tap(middle.x + 60, middle.y);
-  } else {
-    // Where the pin is now: the bar over the map has gone, and the map moved up.
+  // It is locked there: a drag on it moves the map, and the pin stays (#1627).
+  const drag = async () => {
+    // Where the pin is now: the bar over the map comes and goes, and the map moves with it.
     const at = (await pin.boundingBox())!;
     const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
     await o.mouse.move(from.x, from.y);
@@ -1583,17 +1610,37 @@ test("maps: a player places their Haven's pin by hand on a picture map and moves
     await o.mouse.move(from.x + 30, from.y, { steps: 3 });
     await o.mouse.move(from.x + 60, from.y, { steps: 3 });
     await o.mouse.up();
-  }
-  await expect.poll(async () => (await pinOf(o, map.id, "The Belfry"))!.x).toBeGreaterThan(placed.x + 0.01);
+  };
+  await drag();
+  expect(await pinOf(o, map.id, "The Belfry")).toEqual(placed);
+  await o.getByRole("button", { name: "Show the whole map" }).click();
 
-  // The lead locks it where it is: its player can't move it any more.
+  // They move it with Move on its card: then dragged with a mouse, or put with a tap on a phone.
+  if (isPhone(o)) await pin.tap();
+  else await pin.click();
+  await o.getByRole("region", { name: "The Belfry" }).getByRole("button", { name: "Move" }).click();
+  await expect(o.getByRole("status").filter({ hasText: "Tap the map where you'd move The Belfry to, or drag it." })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "The Belfry, Your character's Haven, unlocked to move" })).toBeVisible();
+  await o.screenshot(shots("map-pin-moving"));
+  if (isPhone(o)) await tap(middle.x + 60, middle.y);
+  else await drag();
+  await expect.poll(async () => (await pinOf(o, map.id, "The Belfry"))!.x).toBeGreaterThan(placed.x + 0.01);
+  await expect(drawn.getByRole("button", { name: /unlocked to move/ })).toHaveCount(0);
+
+  // The lead says its player can't move it any more, in the map's tools: the card has no locks.
   await l.goto(`/troupes/${troupe.id}/map`);
   const staffPin = l.getByRole("group", { name: "Map: Pin city" }).getByRole("button", { name: "The Belfry, Haven" });
   if (isPhone(l)) await staffPin.tap();
   else await staffPin.click();
   const staffCard = l.getByRole("region", { name: "The Belfry" });
-  await staffCard.getByRole("button", { name: "Lock where it is" }).click();
-  await expect(staffCard.getByRole("button", { name: "Unlock" })).toBeVisible();
+  await expect(staffCard).toBeVisible();
+  await expect(staffCard.getByRole("button", { name: /Move|Lock|Unlock/ })).toHaveCount(0);
+  await l.getByRole("button", { name: "Edit the map" }).click();
+  const may = staffCard.getByRole("switch", { name: "Its player can move it" });
+  await expect(may).toBeChecked();
+  await may.click();
+  await expect(l.getByText("Only staff can move The Belfry's pin now.")).toBeVisible();
+  await expect(may).not.toBeChecked();
   await o.reload();
   if (isPhone(o)) await pin.tap();
   else await pin.click();
@@ -1725,7 +1772,21 @@ test("maps: a player's Haven is pinned on a real-world map from its address, the
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toBeHidden();
 
-  // They drag it a street or two along; it stops following the address.
+  // It is locked: a drag on it moves the map alone (#1627).
+  const still = await onScreen(drawn, view, placed.x, placed.y);
+  await o.mouse.move(still.x, still.y);
+  await o.mouse.down();
+  await o.mouse.move(still.x + 60, still.y, { steps: 5 });
+  await o.mouse.up();
+  expect(await pinOf(l, map.id, "The Lantern")).toEqual(placed);
+  await o.getByRole("button", { name: "Show the whole map" }).click();
+
+  // With Move they drag it a street or two along; it stops following the address.
+  const again = await onScreen(drawn, view, placed.x, placed.y);
+  if (isPhone(o)) await o.touchscreen.tap(again.x, again.y);
+  else await o.mouse.click(again.x, again.y);
+  await card.getByRole("button", { name: "Move" }).click();
+  await expect(card).toBeHidden();
   const from = await overPin(drawn, () => onScreen(drawn, view, placed.x, placed.y));
   await o.mouse.down();
   await o.mouse.move(from.x + 30, from.y, { steps: 3 });
@@ -1775,28 +1836,51 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
   });
 
   const placed = () => onScreen(drawn, view, view.lon, view.lat);
-  let from = await overPin(drawn, placed);
   const cdp = await l.context().newCDPSession(l);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  // The pin's panel, once the tools are open.
   const card = l.getByRole("region", { name: "Lost Mitten" });
+  const unlock = card.getByRole("button", { name: "Unlock to move" });
+
+  // Until it is unlocked a drag on it moves the map, not the pin, and saves nothing (#1627).
+  const start = await placed();
+  if (isPhone(l)) {
+    await touch("touchStart", start);
+    await touch("touchMove", { x: start.x + 20, y: start.y - 20 });
+    await touch("touchMove", { x: start.x + 40, y: start.y - 40 });
+    await touch("touchEnd");
+  } else {
+    await l.mouse.move(start.x, start.y);
+    await l.mouse.down();
+    await l.mouse.move(start.x + 40, start.y - 40, { steps: 5 });
+    await l.mouse.up();
+  }
+  expect((await pinOf(l, map.id, "Lost Mitten"))!.x).toBe(view.lon);
+  expect(saves).toBe(0);
+  const whole = () => l.getByRole("button", { name: "Show the whole map" }).click();
+  await whole();
+  await l.getByRole("button", { name: "Edit the map" }).click();
 
   // A press that wanders a little is a tap: it chooses the pin, and moves and saves nothing (#1593).
-  const shaky = { x: from.x + 4, y: from.y + 3 };
+  const near = await placed();
+  const shaky = { x: near.x + 4, y: near.y + 3 };
   if (isPhone(l)) {
-    await touch("touchStart", from);
+    await touch("touchStart", near);
     await touch("touchMove", shaky);
     await touch("touchEnd");
   } else {
+    await l.mouse.move(near.x, near.y);
     await l.mouse.down();
     await l.mouse.move(shaky.x, shaky.y, { steps: 2 });
     await l.mouse.up();
   }
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Close" }).click();
-  await expect(card).toBeHidden();
   expect(saves).toBe(0);
+  await whole();
+  await unlock.click();
 
-  // Dragged off and back again it is no tap, however near it ends: it is saved, and not chosen.
+  // Dragged off and back again it is no tap, however near it ends: it is saved, and locked again.
+  let from: { x: number; y: number };
   if (!isPhone(l)) {
     from = await overPin(drawn, placed);
     await l.mouse.down();
@@ -1804,7 +1888,7 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
     await l.mouse.move(from.x + 2, from.y, { steps: 3 });
     await l.mouse.up();
     await expect.poll(async () => (await pinOf(l, map.id, "Lost Mitten"))!.x).toBeGreaterThan(view.lon);
-    await expect(card).toBeHidden();
+    await unlock.click();
     expect(saves).toBe(1);
     saves = 0;
   }

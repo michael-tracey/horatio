@@ -771,6 +771,8 @@ Once your troupe has a map, its page has a **Map** tab beside **The setting**. I
 
 Drag the map to move it, and pinch or double-tap to zoom in. Tap a place for its name and what it is, such as "Your character's Haven". Some pins have an icon for the kind of place they are, such as a theatre or a church, and some places have a picture and a description on their card, if your storytellers show them; your own character's Haven always shows you its own. Tap the picture to see it whole. **Layers** switches each kind of place on and off. To find a place, open its layer there with the arrow beside its name, then press the place: the map zooms to it. **List** shows the same places as a list, by layer. Where the troupe has more than one map, choose one at the top.
 
+You can move your own characters' Haven's pin, and on a real-world map the pins of the locations they control. A pin stays where it is until you tap it and press **Move** on its card: then drag it, or tap the map where it goes (on a keyboard, the arrow keys move it and Enter puts it there). It locks again once it's placed; **Cancel** or Escape leaves it where it was. If your storytellers have locked it, its card says so.
+
 While your troupe plays feeding territories, **Feeding territories**, beside **Map**, lists them, with who holds each. **Show on the map** opens the map at one, and its card's **Open the feeding territories** goes back to the list.
 
 ## Reading the troupe's news
