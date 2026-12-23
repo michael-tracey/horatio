@@ -1,9 +1,9 @@
-import type { PlayReference } from "../../api/types";
+import type { PlayReference, PoolPart } from "../../api/types";
 import { changed, holds } from "./pools";
 
 type Frenzy = PlayReference["frenzy"];
 /** Resisting frenzy as the reference sends it: a view kept on the phone from before may lack what came later. */
-export type Resist = Pick<Frenzy, "parts" | "beast"> & Partial<Pick<Frenzy, "switched_beast" | "switched" | "against" | "notes">>;
+export type Resist = Pick<Frenzy, "parts" | "beast"> & Partial<Pick<Frenzy, "beast_least" | "switched_beast" | "switched" | "notes"> & { against: readonly (PoolPart & { unless?: string | null })[] }>;
 
 const signed = (label: string, value: number) => (value < 0 ? `− ${label} ${-value}` : `+ ${label} ${value}`);
 
@@ -15,7 +15,9 @@ const signed = (label: string, value: number) => (value < 0 ? `− ${label} ${-v
  * #1197), and 5 more at Humanity 2 or less (p. 303). What a switch on adds to the pool
  * counts too (the Followers of Set's −2 in bright light, p. 48; #1218), and its change to
  * Mental, as in the pools (Horrid Form's −3, #1283). "You: 9 against 14", with the
- * working of each side. `counted` is the Beast traits it counts as, for whether a
+ * working of each side. Uncontrollable counts at least 2 Beast traits of the
+ * character's own, before the weakness's (Vol. 2 p. 270; #1616), and a switch can take
+ * away what makes it harder (Temperament of Storms, near dark). `counted` is the Beast traits it counts as, for whether a
  * frenzy can come at all.
  */
 export function frenzyNumbers(
@@ -33,9 +35,11 @@ export function frenzyNumbers(
   const pool = [mental, ...more].reduce((sum, p) => sum + (p?.value ?? 0), 0) + willpower;
   // Those that hold while a switch is on: Heart of Darkness's removed heart (#822). A view kept on the phone from before has none.
   const switched = (resist.switched_beast ?? []).filter((p) => holds(p, on));
-  const beastParts = [...resist.beast, ...switched];
+  // Counted as having at least so many of its own: what that adds is a part.
+  const least = (resist.beast_least ?? []).reduce<PoolPart | null>((most, p) => (p.value > (most?.value ?? beast) ? p : most), null);
+  const beastParts = [...(least ? [{ label: least.label, value: least.value - beast }] : []), ...resist.beast, ...switched];
   const counted = Math.max(0, beast + beastParts.reduce((sum, p) => sum + p.value, 0));
-  const harder = resist.against ?? [];
+  const harder = (resist.against ?? []).filter((p) => !p.unless || !on.includes(p.unless));
   const low = morality?.name === "Humanity" && morality.value <= 2 ? 5 : 0;
   const poolParts = [`${mental?.label ?? "Mental"} ${mental?.value ?? 0}`, ...more.map((p) => signed(p.label, p.value)), `+ Willpower ${willpower}`].join(" ");
   const againstParts = ["10", `+ Beast traits ${beast}`, ...[...beastParts, ...harder].map((p) => signed(p.label, p.value)), ...(low ? ["+ 5 (Humanity 2 or less)"] : [])].join(" ");

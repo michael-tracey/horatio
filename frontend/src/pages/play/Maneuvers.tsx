@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Segmented } from "../../components/Segmented";
 import { Button, Select } from "../../components/ui";
+import type { ManeuverRule } from "../../api/types";
 import type { Challenge } from "./challenge";
 import type { Challenging } from "./Challenge";
 import {
+  barsAll,
   current,
   giveBack,
   maneuver,
@@ -31,6 +33,8 @@ export type Maneuvering = {
   characterId: string;
   where: Where;
   means: Means;
+  /** What its flaws and clan weaknesses do to maneuvers and help (#1616). */
+  rules: readonly ManeuverRule[];
   spendWillpower: () => void;
   restoreWillpower: () => void;
   /** Spends Courageous, as the Status tab does; absent without it. */
@@ -85,16 +89,18 @@ export function CountedIn({ c }: { c: Challenge }) {
  * before the test, each paid for as the book allows, with what it does to the pool
  * and the damage. Help in a big fight (Assist Attacker, Assist Defender, a Stock NPC's
  * +1) is chosen here too. Defending, it says what a Stamina focus and an ally's
- * Assist Defender do.
+ * Assist Defender do. What a flaw rules out isn't offered, and a line says why.
  */
 export function ManeuverPicker({ c, update, m }: { c: Challenge; update: Challenging["update"]; m: Maneuvering }) {
   const [uses, setUses] = useUses(m.characterId, m.where);
   const started = c.tests.length > 0 || !!c.relented;
-  const list = offered(c);
+  const list = offered(c, m.rules);
   const attack = physicalAttack(c.pool.key);
   const defending = c.kind === "opposed" && c.role === "defender";
   const dodge = defending && c.pool.key === "dodge";
-  const assisted = c.help === "ally" && attack && !defending;
+  // Assist Attacker gives nothing but a free maneuver (p. 282), so it's no help to one who can't use any.
+  const unassisted = barsAll(m.rules) && !defending;
+  const assisted = c.help === "ally" && attack && !defending && !unassisted;
   const left = list.filter((x) => !c.maneuvers.some((a) => a.key === x.key));
   const [choice, setChoice] = useState<ManeuverKey | "">("");
   const chosen = left.find((x) => x.key === choice) ?? left[0];
@@ -128,6 +134,7 @@ export function ManeuverPicker({ c, update, m }: { c: Challenge; update: Challen
     });
   const focuses = (["Strength", "Dexterity"] as const).filter((f) => m.means.focuses.includes(f));
   const notes = [
+    ...m.rules.filter((r) => (r.on_help ? helps : attack && !defending)).map((r) => `${r.source}: ${r.note}.`),
     !defending && list.length > 0 && "Declare it before the test. One maneuver a round (p. 280).",
     defending && m.means.focuses.includes("Stamina") && "Stamina focus: a combat maneuver can't knock you out or down unless the attacker's Physical is higher than yours (p. 280).",
     assisted && "Assist Attacker: your ally spends their standard action, and one maneuver is free; you can still pay for one of your own (pp. 282–283).",
@@ -210,7 +217,7 @@ export function ManeuverPicker({ c, update, m }: { c: Challenge; update: Challen
           value={c.help}
           options={[
             { value: "none", label: "No help" },
-            { value: "ally", label: defending ? "An ally steps in" : "An ally assists" },
+            ...(unassisted ? [] : [{ value: "ally" as const, label: defending ? "An ally steps in" : "An ally assists" }]),
             { value: "stock", label: `A Stock NPC helps (${signed(STOCK_HELP)})` },
           ]}
           disabled={started}

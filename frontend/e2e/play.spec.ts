@@ -2374,6 +2374,55 @@ test("a combat maneuver in a challenge: a Dexterity focus's Disarm free once a c
   await expect(maneuvers.getByLabel("Paid by", { exact: true })).toHaveValue("focus:Dexterity");
 });
 
+test("Untrained Combatant in Throws: no combat maneuver to choose, and no ally's free one, but a Stock NPC still helps (#1616)", async ({ browser }) => {
+  const custodian = await person(browser, "untrained-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "untrained-lead");
+  const headers = { "X-Horatio": "1" };
+  const troupe = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Salon of Clumsy Fists ${run}`, lead_handle: lead.handle } });
+  expect(troupe.status(), await troupe.text()).toBe(201);
+  const troupeId: string = (await troupe.json()).id;
+  const p = lead.page;
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Percival", wizard: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const npc: string = (await made.json()).id;
+  const rate = async (category: string, name: string, rating: number | null) => {
+    const rated = await p.request.put(`/api/characters/${npc}/npc/ratings`, { headers, data: { category, name, rating, detail: "" } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  };
+  await rate("clan", "Toreador", null);
+  await rate("attributes", "Physical", 4);
+  await rate("skills", "Brawl", 2);
+
+  const attack = p.getByRole("main").getByRole("listitem").filter({ hasText: /^Unarmed attack/ }).first();
+  const challenge = p.getByRole("region", { name: "Challenge" });
+  const maneuvers = p.getByRole("region", { name: "Combat maneuvers" });
+  const throwAttack = async () => {
+    await p.goto(`/play/characters/${npc}?tab=pools`);
+    await attack.getByRole("button", { name: "Throw Unarmed attack" }).click();
+    await expect(challenge).toContainText("Throwing Unarmed attack");
+  };
+
+  // Without the flaw, a maneuver and an ally's help are there to choose.
+  await throwAttack();
+  await expect(maneuvers.getByLabel("Maneuver", { exact: true })).toBeVisible();
+  await expect(maneuvers.getByText("An ally assists")).toBeVisible();
+  await challenge.getByRole("button", { name: "Clear" }).click();
+
+  // With it, neither is, and a line says why, as the Pools tab does.
+  await rate("flaws", "Untrained Combatant", 3);
+  await throwAttack();
+  const why = "Untrained Combatant: no combat maneuvers, nor a free one from an ally's Assist Attacker (p. 405)";
+  await expect(maneuvers.getByRole("list", { name: "Maneuver rules" })).toContainText(why);
+  await expect(maneuvers.getByLabel("Maneuver", { exact: true })).toHaveCount(0);
+  await expect(maneuvers.getByRole("button", { name: /^Use / })).toHaveCount(0);
+  await expect(maneuvers.getByText("An ally assists")).toHaveCount(0);
+  await maneuvers.getByText("A Stock NPC helps (+1)").click();
+  await expect(challenge.getByLabel("Your pool: 7")).toBeVisible();
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await expect(p.getByText(why)).toBeVisible();
+});
+
 test("Shape of the Beast on the Play View: a Huge fight form adds Healthy levels and Brawl, flight form ends it, and the Scene shows it", async ({ browser }) => {
   const custodian = await person(browser, "beast-custodian");
   makeCustodian(custodian.email);

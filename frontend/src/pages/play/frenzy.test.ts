@@ -67,6 +67,41 @@ describe("Beast traits that count while a power is on (#822)", () => {
   });
 });
 
+describe("flaws (#1616)", () => {
+  const uncontrollable = { parts: [mental(3)], beast: [], beast_least: [{ label: "Brujah: Uncontrollable", value: 2 }], switched_beast: [] };
+
+  it("counts an Uncontrollable character as having at least 2 Beast traits", () => {
+    const calm = frenzyNumbers(uncontrollable, 5, 0, null);
+    expect([calm.against, calm.counted]).toEqual([12, 2]);
+    expect(calm.againstParts).toBe("10 + Beast traits 0 + Brujah: Uncontrollable 2");
+    expect(frenzyNumbers(uncontrollable, 5, 1, null).againstParts).toBe("10 + Beast traits 1 + Brujah: Uncontrollable 1");
+    // With 2 or more of its own, the flaw adds nothing.
+    expect(frenzyNumbers(uncontrollable, 5, 2, null).againstParts).toBe("10 + Beast traits 2");
+    expect(frenzyNumbers(uncontrollable, 5, 4, null).against).toBe(14);
+  });
+
+  it("adds the Brujah weakness to that, the same number by either book", () => {
+    const weakness = { label: "Brujah weakness", value: 2 };
+    const core = frenzyNumbers({ ...uncontrollable, against: [weakness] }, 5, 0, null);
+    const lashOut = frenzyNumbers({ ...uncontrollable, beast: [weakness] }, 5, 0, null);
+    expect([core.against, core.counted]).toEqual([14, 2]);
+    expect([lashOut.against, lashOut.counted]).toEqual([14, 4]);
+  });
+
+  it("counts a Thin Blooded character as having 1 Beast trait fewer, never under none", () => {
+    const thin = { parts: [mental(3)], beast: [{ label: "Thin Blooded", value: -1 }], switched_beast: [] };
+    expect(frenzyNumbers(thin, 5, 2, null).against).toBe(11);
+    expect(frenzyNumbers(thin, 5, 0, null).against).toBe(10);
+  });
+
+  it("drops Temperament of Storms while its switch is on", () => {
+    const storms = { parts: [mental(3)], beast: [], switched_beast: [], against: [{ label: "Temperament of Storms", value: 2, unless: "Storm or near dark" }] };
+    expect(frenzyNumbers(storms, 5, 1, null).against).toBe(13);
+    const dark = frenzyNumbers(storms, 5, 1, null, ["Storm or near dark"]);
+    expect([dark.against, dark.againstParts]).toEqual([11, "10 + Beast traits 1"]);
+  });
+});
+
 describe("clan weaknesses (#1197)", () => {
   it("makes resisting harder for a Brujah by the core book, without counting Beast traits", () => {
     const brujah = { parts: [mental(3)], beast: [], switched_beast: [], against: [{ label: "Brujah weakness", value: 2 }] };

@@ -302,9 +302,11 @@ def fleeting(db: Session, character: Character, name: str) -> list[sect_status.H
 def pool_now(db: Session, character: Character, pool: str) -> int:
     """Willpower or Blood on the Play View now, or as the next game starts it."""
     game = play.current_game(db, character)
-    if game is not None and pool in game.state:
-        return int(game.state[pool])
-    return int(play.limits(db, character, game).start()[pool])
+    limits = play.limits(db, character, game)
+    if game is not None:
+        # As the Play View counts it, where the sheet has changed since the last tap.
+        return int(play.replay(limits, play.game_events(db, game)).state[pool])
+    return int(limits.start()[pool])
 
 
 def meets(db: Session, character: Character, option: Option) -> bool | None:
