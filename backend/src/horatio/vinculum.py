@@ -437,6 +437,16 @@ def felt_by(db: Session, user: User, character: Character) -> list[Felt]:
     return found
 
 
+def strong(db: Session, troupe: Troupe | None, character: Character, least: int) -> int | None:
+    """How many others the character feels a Vinculum of `least` or more toward, by its
+    troupe's log; None where the troupe keeps none for it, so only the table knows."""
+    if troupe is None or not on(troupe) or (npcs_only(troupe) and character.kind != "npc"):
+        return None
+    me = key_of(character.id, "")
+    ratings = history(db, troupe).ratings()
+    return sum(1 for (one, _), rating in ratings.items() if one == me and rating >= least)
+
+
 class VinculumLine(BaseModel):
     """A Vinculum the character feels, for the Play View's Sheet tab (#666)."""
 

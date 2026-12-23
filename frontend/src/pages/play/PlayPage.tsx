@@ -19,6 +19,8 @@ import { EquipmentTab } from "./Equipment";
 import { Feed, FeedButton } from "./Feed";
 import { Frenzy } from "./Frenzy";
 import { frenzyNumbers } from "./frenzy";
+import { FlawNotes } from "./FlawNotes";
+import { countsRetests, hurtsOn, remindersAt, RETEST, retesting } from "./flaws";
 import { trackersOf } from "./pools";
 import { KindBadge } from "../character/NpcKindBadge";
 import { asShown, switchesShown } from "./lifted";
@@ -39,7 +41,7 @@ import { useChallenge } from "./Challenge";
 import type { Maneuvering } from "./Maneuvers";
 import { useChosenThrowImages } from "./chosenThrows";
 import { load } from "./challenge";
-import { DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
+import { causeOf, DRANK, incapacitated, influenceStanding, latestUndoable, tapsToast, type Damage, type Shown, type ShownEntry, type Tap } from "./tracker";
 import { TrackerStrip } from "./TrackerStrip";
 import { AskStorytellers } from "./AskStorytellers";
 import { PlayConversations } from "../conversations/TalkPrivately";
@@ -60,7 +62,7 @@ import { NotUsed } from "./NotUsed";
 import { openingTab, shownTabs, TABS, type Tab } from "./tabs";
 import { useTitle } from "../../title";
 
-type Change = { tracker: string; amount: number; damage?: Damage; label: string };
+type Change = { tracker: string; amount: number; damage?: Damage; label: string; /** No damage from a flaw (#1617). */ unhurt?: boolean };
 type RecordTap = (change: Change) => void;
 
 function cx(...classes: (string | false | null | undefined)[]): string {
@@ -170,7 +172,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
     // Quick notes ask what a spend was for; restoring needs no reason, and Blood,
     // Willpower and healing are tapped too often in a game to stop and type.
     else if (quickNotes && change.amount < 0 && !UNNOTED.has(change.tracker)) setAsking(change);
-    else tap({ kind: "change", tracker: change.tracker, amount: change.amount, damage: change.damage ?? null });
+    else tap({ kind: "change", tracker: change.tracker, amount: change.amount, damage: change.damage ?? null, unhurt: change.unhurt });
   };
   // With no clan weakness while a switch lifts it for the night (#1218).
   const reference = loaded && asShown(loaded, shown.powers);
@@ -235,7 +237,9 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
           challenging={challenging}
           throwing={throwing}
           willpower={shown.willpower.value}
-          spendWillpower={() => tap({ kind: "change", tracker: "willpower", amount: -1, damage: null })}
+          // Noted as a retest only where a flaw makes the game's first one dearer (#1617).
+          spendWillpower={(amount = 1) => tap({ kind: "change", tracker: "willpower", amount: -amount, damage: null, note: countsRetests(shown) ? RETEST : undefined })}
+          retesting={retesting(shown)}
           maneuvering={reference ? maneuvering(reference) : undefined}
         />
       )}
@@ -267,6 +271,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
                 record={record}
                 loud
                 extra={shown.panels.feed ? <FeedButton onClick={() => setFeeding(true)} /> : undefined}
+                warning={<FlawNotes flaws={[...hurtsOn(shown, "blood"), ...remindersAt(shown, "blood")]} />}
+                unhurt={hurtsOn(shown, "blood").length > 0 ? UNHURT.blood : undefined}
               />
             )}
             <BoxTracker
@@ -277,6 +283,7 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
               hint={shown.willpower_lent ?? undefined}
               record={record}
               loud
+              warning={<FlawNotes flaws={remindersAt(shown, "willpower")} />}
             />
             <HealthTracker view={shown} record={record} />
             <div className="grid gap-3">
@@ -298,7 +305,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
                   value={shown.beast.value}
                   most={shown.beast.most}
                   spendIsUp
-                  warning={<ShownWarning warning={beastWarning(shown.beast.value, shown.beast.most, shown.morality, reference && frenzyNumbers(reference.frenzy, shown.willpower.value, shown.beast.value, shown.morality, onKeys(shown)).against)} />}
+                  unhurt={hurtsOn(shown, "beast").length > 0 ? UNHURT.beast : undefined}
+                  warning={<><FlawNotes flaws={hurtsOn(shown, "beast")} /><ShownWarning warning={beastWarning(shown.beast.value, shown.beast.most, shown.morality, reference && frenzyNumbers(reference.frenzy, shown.willpower.value, shown.beast.value, shown.morality, onKeys(shown)).against)} /></>}
                   record={record}
                   small
                 />
@@ -496,14 +504,14 @@ type ToldTaps = (whats: Parameters<Play["tap"]>[0][]) => Tap[];
  */
 export function useToldTaps(play: Play): ToldTaps {
   const toast = useToast();
-  const { tap } = play;
+  const { taps } = play;
   // The screen as it is now, read when a tap is made rather than when this was.
   const shown = useRef(play.shown);
   shown.current = play.shown;
   const told = useCallback(
     (whats: Parameters<Play["tap"]>[0][]): Tap[] => {
       const before = shown.current;
-      const made = whats.map((what) => tap(what));
+      const made = whats.flatMap((what) => taps(what));
       if (!before || made.length === 0) return made;
       const undoable = made.filter((t) => t.kind !== "undo");
       toast({
@@ -515,14 +523,15 @@ export function useToldTaps(play: Play): ToldTaps {
                 label: "Undo",
                 onClick: () => {
                   // Not those undone another way meanwhile; the newest first.
-                  const live = undoable.filter((t) => shown.current?.log.some((e) => e.id === t.id && !e.undone)).reverse();
+                  // A flaw's damage goes with the tap it came with (#1617).
+                  const live = undoable.filter((t) => !undoable.some((u) => u.id === causeOf(t.id)) && shown.current?.log.some((e) => e.id === t.id && !e.undone)).reverse();
                   if (live.length > 0) told(live.map((t) => ({ kind: "undo", undoes: t.id })));
                 },
               },
       });
       return made;
     },
-    [tap, toast],
+    [taps, toast],
   );
   return told;
 }
@@ -711,6 +720,14 @@ export function TapButton({
   );
 }
 
+export type Unhurt = { amount: number; text: string; label: string };
+
+/** The change a flaw does no damage for, beside the one it does (#1617): the button's words, and the whole of them for a screen reader. */
+export const UNHURT = {
+  blood: { amount: -1, text: "Healed or lost −1", label: "Take off 1 Blood healed with, lost or corrected: no damage" },
+  beast: { amount: 1, text: "Same gain +1", label: "Add 1 more Beast trait of the same gain, or a correction: no damage" },
+} satisfies Record<string, Unhurt>;
+
 /**
  * Boxes to the tracker's most, filled up to its value, to see at a glance. Only
  * the − and + buttons change it, so a thumb brushing a box changes nothing.
@@ -727,6 +744,7 @@ export function BoxTracker({
   extra,
   warning,
   loud,
+  unhurt,
 }: {
   title: string;
   tracker: string;
@@ -743,6 +761,8 @@ export function BoxTracker({
   warning?: ReactNode;
   /** Spending is the everyday tap (Blood, Willpower): "−" is filled red. Otherwise the harmful button is outlined. */
   loud?: boolean;
+  /** For a tracker a flaw does damage by (#1617): the same change with none. */
+  unhurt?: Unhurt;
 }) {
   const down = () => record({ tracker, amount: -1, label: title });
   const up = () => record({ tracker, amount: 1, label: title });
@@ -779,8 +799,20 @@ export function BoxTracker({
       {warning}
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="text-xs text-mist">{hint}</span>
-        <span className="flex gap-2">
+        <span className="flex flex-wrap justify-end gap-2">
           {extra}
+          {unhurt && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-12 px-3 text-xs"
+              aria-label={unhurt.label}
+              disabled={unhurt.amount < 0 ? value <= 0 : value >= most}
+              onClick={() => record({ tracker, amount: unhurt.amount, label: title, unhurt: true })}
+            >
+              {unhurt.text}
+            </Button>
+          )}
           <TapButton label={spendIsUp ? `Remove a ${title} point` : `Spend ${title}`} onClick={down} disabled={value <= 0} tone={spendIsUp ? "plain" : loud ? "blood" : "outline"}>
             −
           </TapButton>
@@ -849,6 +881,7 @@ export function HealthTracker({ view, record }: { view: PlayView; record: Record
           {view.health.stamina_focus ? "Incapacitated, but a Stamina focus spares you the penalty." : "Incapacitated characters lose their simple action."}
         </p>
       )}
+      <FlawNotes flaws={remindersAt(view, "health")} />
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Button variant="danger" className="min-h-12" disabled={marks.length >= total} onClick={() => damage("normal", 1)}>
           + Normal

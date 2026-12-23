@@ -1,11 +1,12 @@
 import type { Charge, PlayView, PowerUse } from "../../api/types";
+import { healingExtra } from "./flaws";
 import { bloodOver, switchKey } from "./powers";
 import type { makeTap } from "./tracker";
 
 type TapWhat = Parameters<typeof makeTap>[0];
 
 /** What a use reads of the Play View: its trackers, its switches and its Retainers. */
-export type UseView = Pick<PlayView, "powers" | "blood" | "willpower" | "blood_name" | "health" | "beast" | "panels"> & Partial<Pick<PlayView, "retainers" | "character_id" | "summons" | "charges">>;
+export type UseView = Pick<PlayView, "powers" | "blood" | "willpower" | "blood_name" | "health" | "beast" | "panels"> & Partial<Pick<PlayView, "retainers" | "character_id" | "summons" | "charges" | "flaws">>;
 
 /** The counter a use changes (#826), as it stands now. */
 export function counterOf(view: Partial<Pick<PlayView, "charges">>, use: Pick<PowerUse, "charges">): Charge | undefined {
@@ -60,19 +61,49 @@ export function marked(view: Pick<PlayView, "health">): { normal: number; aggrav
   return { normal: marks.length - aggravated, aggravated };
 }
 
-/** What a use's cost comes to now: half the Blood held, rounded down, for Indestructible. */
-export function costNow(view: Pick<PlayView, "blood" | "willpower">, use: Pick<PowerUse, "cost" | "half">): number {
+type Asked = { normal: number; aggravated: number };
+type Payer = Pick<PlayView, "blood" | "willpower" | "health"> & Partial<Pick<PlayView, "flaws">>;
+type Paid = Pick<PowerUse, "cost" | "half" | "heal" | "target">;
+
+/** The Blood a flaw adds for each point a use would heal of this character's own damage (#1617: Slow Healing). */
+export function healingMore(view: Payer, use: Paid, asked?: Asked): number {
+  const each = healingExtra(view);
+  if (!each || !use.heal || use.cost?.tracker !== "blood" || use.target === "other") return 0;
+  const { normal, aggravated } = marked(view);
+  const { damage, amount } = use.heal;
+  const healed = {
+    normal: Math.min(amount, normal),
+    aggravated: Math.min(amount, aggravated),
+    worst: Math.min(amount, normal + aggravated),
+    all: normal + aggravated,
+    asked: Math.min(asked?.normal ?? 0, normal) + Math.min(asked?.aggravated ?? 0, aggravated),
+  }[damage];
+  return each * healed;
+}
+
+/** What a use costs before any flaw: half the Blood held, rounded down, for Indestructible. */
+function baseCost(view: Payer, use: Paid): number {
   if (!use.cost) return 0;
   if (!use.half) return use.cost.amount;
   const held = use.cost.tracker === "blood" ? view.blood.value : view.willpower.value;
   return Math.floor(held / 2);
 }
 
+/** What a use's cost comes to now, with what a flaw adds. */
+export function costNow(view: Payer, use: Paid, asked?: Asked): number {
+  return baseCost(view, use) + healingMore(view, use, asked);
+}
+
+/** Whether a use's Blood goes on healing, so a flaw does no damage for it (#1617: Blood Rot). */
+export function heals(use: Pick<PowerUse, "heal" | "convert" | "convert_all" | "mend">): boolean {
+  return !!(use.heal || use.convert || use.convert_all || use.mend);
+}
+
 /** Whether there is enough to pay for it: a half cost needs at least 2 held (Vol. 2 p. 214). */
-export function canPay(view: Pick<PlayView, "blood" | "willpower">, use: Pick<PowerUse, "cost" | "half">): boolean {
+export function canPay(view: Payer, use: Paid, asked?: Asked): boolean {
   if (!use.cost) return true;
   const held = use.cost.tracker === "blood" ? view.blood.value : view.willpower.value;
-  return use.half ? held >= 2 : held >= use.cost.amount;
+  return (!use.half || held >= 2) && held >= costNow(view, use, asked);
 }
 
 const heal = (damage: "normal" | "aggravated", n: number): TapWhat[] => (n > 0 ? [{ kind: "change", tracker: "health", amount: -n, damage }] : []);
@@ -134,7 +165,7 @@ export function toCallUp(view: UseView, use: Pick<PowerUse, "summon" | "summon_a
  * (Beast's Vigor), `retainer` is the Retainer's key.
  */
 export function effectTaps(view: UseView, use: PowerUse, power: string, opts: { asked?: { normal: number; aggravated: number }; retainer?: string; spend?: number } = {}): TapWhat[] {
-  if (!canPay(view, use) || !canSpend(view, use, opts.spend)) return [];
+  if (!canPay(view, use, opts.asked) || !canSpend(view, use, opts.spend)) return [];
   const made: TapWhat[] = [...effects(view, use, opts.asked)];
   if (use.retainer && opts.retainer) {
     const r = ghouls(view, use).find((g) => g.key === opts.retainer);
@@ -158,15 +189,16 @@ export function effectTaps(view: UseView, use: PowerUse, power: string, opts: { 
   const counting = !!use.charges && !use.charges.spend && !!counterOf(view, use) && costNow(view, use) > 0;
   // A use whose whole effect is its cost (#876: reforming Bonecraft's body weapon) spends it.
   if (made.length === 0 && !counting && !use.spends) return [];
-  const spent = costNow(view, use);
-  return [...(spent > 0 ? [{ kind: "change" as const, tracker: use.cost!.tracker, amount: -spent, note: power }] : []), ...made];
+  const spent = costNow(view, use, opts.asked);
+  return [...(spent > 0 ? [{ kind: "change" as const, tracker: use.cost!.tracker, amount: -spent, note: power, ...(heals(use) ? { unhurt: true } : {}) }] : []), ...made];
 }
 
 /** What a use's button says it costs: "1 Blood", "half your Blood (3)". */
-export function costText(view: UseView, use: Pick<PowerUse, "cost" | "half">): string {
+export function costText(view: UseView, use: Paid, asked?: Asked): string {
   if (!use.cost) return "";
   const what = use.cost.tracker === "blood" ? view.blood_name : "Willpower";
-  return use.half ? `half your ${what} (${costNow(view, use)})` : `${use.cost.amount} ${what}`;
+  const more = healingMore(view, use, asked);
+  return use.half ? `half your ${what} (${baseCost(view, use)})${more ? ` and ${more} more` : ""}` : `${use.cost.amount + more} ${what}`;
 }
 
 /** Whether a use is offered now: its switch, if it names one, is on. */

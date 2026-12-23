@@ -11,7 +11,9 @@ import { SectionLabel } from "../../components/Headings";
 import { Button, Empty, ErrorText, Input, Loading } from "../../components/ui";
 import { usePreferences } from "../../hooks";
 import { NotUsed } from "./NotUsed";
-import { LogEntries, ResetGame, SyncStatus } from "./PlayPage";
+import { FlawNotes } from "./FlawNotes";
+import { hurtsOn, remindersAt } from "./flaws";
+import { LogEntries, ResetGame, SyncStatus, UNHURT } from "./PlayPage";
 import { CarriedItems } from "./Equipment";
 import { itemPools, stockPools } from "./carried";
 import { EquipmentSwitches } from "./EquipmentSwitches";
@@ -35,7 +37,7 @@ import { attacksText } from "../troupe/stockNpcs";
 import { incapacitated, latestUndoable, type Damage, type Shown } from "./tracker";
 import { useModifiers } from "./useModifiers";
 import { useFightTicks } from "./useFightTicks";
-import { usePlay, type Sync } from "./usePlay";
+import { usePlay, type Play, type Sync } from "./usePlay";
 import { useReference } from "./useReference";
 import { useKeepAwake } from "./wakeLock";
 import { PhoneIcon } from "./PlayIcons";
@@ -792,6 +794,28 @@ function StockCard({
   );
 }
 
+/** A flaw that hurts it as a tracker changes, said, with the change that does no damage (#1617). */
+function Unhurt({ view, on, tap }: { view: Shown; on: "blood" | "beast"; tap: Play["tap"] }) {
+  const hurts = hurtsOn(view, on);
+  if (hurts.length === 0) return null;
+  const { amount, text, label } = UNHURT[on];
+  const { value, most } = view[on];
+  return (
+    <div className="-mt-2 flex items-center justify-between gap-2">
+      <FlawNotes className="" flaws={hurts} />
+      <Button
+        variant="secondary"
+        className="min-h-10 shrink-0 px-3 text-xs"
+        aria-label={label}
+        disabled={amount < 0 ? value <= 0 : value >= most}
+        onClick={() => tap({ kind: "change", tracker: on, amount, unhurt: true })}
+      >
+        {text}
+      </Button>
+    </div>
+  );
+}
+
 /** Why Remove from the scene is off: it waits on a connection. */
 /** The lasting conditions its player sees (#1372), under its name; hidden ones are on its sheet, for running staff. */
 function ConditionsLine({ conditions }: { conditions: PlayConditionOut[] }) {
@@ -919,9 +943,13 @@ function SceneCard({
       {fight && <FightStrip name={name} {...fight} />}
       {/* A ghoul's spendable Blood is its vitae; the human Blood beside it can't be spent. */}
       <Counter title={shown.vitae ? "Vitae" : "Blood"} value={shown.blood.value} most={shown.blood.most} fill="border-blood bg-blood" onChange={(n) => change("blood", n)} />
+      <Unhurt view={shown} on="blood" tap={tap} />
+      <FlawNotes className="-mt-2" flaws={remindersAt(shown, "blood")} />
       {shown.vitae && <p className="-mt-2 text-xs text-mist">{shown.vitae.human} human Blood, which can't be spent</p>}
       <Counter title="Willpower" value={shown.willpower.value} most={shown.willpower.most} fill="border-gold/70 bg-gold/70" onChange={(n) => change("willpower", n)} />
+      <FlawNotes className="-mt-2" flaws={remindersAt(shown, "willpower")} />
       <HealthRow view={shown} damage={(kind, amount) => change("health", amount, kind)} />
+      <FlawNotes className="-mt-2" flaws={remindersAt(shown, "health")} />
       {reference && <PoolsGlance pools={reference.pools} willpower={willpower} modifiers={counting} on={on} />}
       {/* What an NPC carries, each with the pool to use it (#1326); a PC's is on its Equipment tab. */}
       {reference && (
@@ -940,6 +968,7 @@ function SceneCard({
         />
       )}
       {shown.panels.beast && <Counter title="Beast traits" value={shown.beast.value} most={shown.beast.most} fill="border-gold/70 bg-gold/70" spendIsUp onChange={(n) => change("beast", n)} />}
+      <Unhurt view={shown} on="beast" tap={tap} />
       <div className="flex flex-wrap items-center gap-1.5 border-t border-ash pt-2">
         <Button
           variant="secondary"

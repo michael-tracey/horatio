@@ -595,6 +595,17 @@ Where the book allows a use only so often ("once a turn"), the button says so. T
 
 **Items a power makes.** A power that conjures an object for the game, such as Summon the Simple Form, Magic of the Smith or Shadowcrafting, is a switch: the object is yours while it's on, so switch it off when it vanishes. Permanency makes one last for good: ask your storytellers to add it to your equipment. Twisted Metal gives a Deathly Device one quality you pick, kept until you use it again (Vol. 2 p. 130). Breaking a Dark Vessel you hold gives 2 Blood (**Soul Food**) or settles a Beast trait (**Dark Offering**, Vol. 2 p. 128).
 
+#### Flaws at a game
+
+Most flaws that change a pool are counted in it, on the **Pools** tab. Some do something else, and the Play View counts or says those where they matter, under the tracker or the retest they touch, with the book's page.
+
+- **Dearer powers.** Assamite: Diluted Blood adds 1 Blood to each Quietus power, and Ventrue: Cowardly Blood makes Dominate's own powers cost 1 Blood. The **Use** button has the new cost, and says which flaw it's from.
+- **Slow Healing.** A power that heals you for Blood costs 1 more for each point it heals, and its button says so. The **Heal** buttons on the Tracker spend no Blood, so take it off yourself: 2 for a normal, 4 for an aggravated.
+- **Blood Rot** marks 1 normal damage for each Blood you spend, and **Bestial Instinct** 1 aggravated each time you gain Beast traits. The toast says what you took, and one **Undo** takes back both. Healing with a power does no damage. For Blood you healed with, lost or are correcting, use **Healed or lost −1** beside Blood's **−**. For a second Beast trait of the same gain, or a correction, use **Same gain +1**.
+- **Retests.** After a throw, the **Throws** tab says which retests a flaw keeps you from: Dull, Ravnos: Lost Svadharma, Weak-Willed, Magic Susceptibility and Nagaraja: Snake Charmed. The Play View doesn't know which power is being used on you, so it says it and leaves the buttons to you.
+- **Tenuous Loyalty** makes your first Willpower retest of the game cost 2, and the button spends 2. With a Vinculum of 3 or more toward three others in your troupe's log it doesn't apply, and isn't shown. Where your troupe keeps no Vinculum log, you're offered both costs. Spend a retest's Willpower from the **Throws** tab: Willpower taken off on the Tracker isn't counted as a retest.
+- **Reminders.** Vulnerable to Silver shows by Health, Lhiannan: Essence of Connaught by Blood, and Soul Shard by Willpower and at a retest while you're Incapacitated. Blunted Fangs shows with your Brawl attack, and Awkward Mobility and Giovanni: Shadow Walker with your initiative.
+
 #### Equipment at game
 
 The **Equipment** tab shows what the character carries, weapons first, each with what its qualities do in play. You can give an item to another character or discard it from here; it's listed under what was given or discarded this game, with **Undo**.

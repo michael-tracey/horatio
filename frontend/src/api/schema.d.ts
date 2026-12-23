@@ -26713,6 +26713,8 @@ export interface components {
              * @enum {string}
              */
             tracker: "blood" | "willpower";
+            /** Why */
+            why?: string | null;
         };
         /** CostCategoryOut */
         CostCategoryOut: {
@@ -30355,6 +30357,45 @@ export interface components {
             note: string;
         };
         /**
+         * FlawHealing
+         * @description More Blood for each point the character heals of its own damage with Blood.
+         */
+        FlawHealing: {
+            /** Blood */
+            blood: number;
+            /** Name */
+            name: string;
+            /** Page */
+            page: string | null;
+        };
+        /**
+         * FlawHurt
+         * @description Damage a flaw does the character as Blood is spent or Beast traits are gained.
+         */
+        FlawHurt: {
+            /**
+             * Damage
+             * @enum {string}
+             */
+            damage: "normal" | "aggravated";
+            /**
+             * Each
+             * @default false
+             */
+            each: boolean;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /**
+             * On
+             * @enum {string}
+             */
+            on: "blood" | "beast";
+            /** Page */
+            page: string | null;
+        };
+        /**
          * FlawPlanOut
          * @description A Lesser Generation or Thin Blooded flaw, and what the troupe's setting does.
          */
@@ -30369,6 +30410,77 @@ export interface components {
             setting: string;
             /** Taken */
             taken: number;
+        };
+        /**
+         * FlawReminder
+         * @description What a flaw does that only the table can judge, said beside a tracker.
+         */
+        FlawReminder: {
+            /**
+             * At
+             * @enum {string}
+             */
+            at: "blood" | "willpower" | "health";
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Page */
+            page: string | null;
+            /** When */
+            when?: "incapacitated" | null;
+        };
+        /**
+         * FlawRetest
+         * @description A retest a flaw takes away, or makes dearer.
+         */
+        FlawRetest: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "archetype" | "willpower" | "any";
+            /**
+             * Defending
+             * @default false
+             */
+            defending: boolean;
+            /** First Willpower */
+            first_willpower?: number | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Page */
+            page: string | null;
+            /**
+             * Unsure
+             * @default false
+             */
+            unsure: boolean;
+        };
+        /** FlawsInPlay */
+        FlawsInPlay: {
+            /**
+             * Healing
+             * @default []
+             */
+            healing: components["schemas"]["FlawHealing"][];
+            /**
+             * Hurts
+             * @default []
+             */
+            hurts: components["schemas"]["FlawHurt"][];
+            /**
+             * Reminders
+             * @default []
+             */
+            reminders: components["schemas"]["FlawReminder"][];
+            /**
+             * Retests
+             * @default []
+             */
+            retests: components["schemas"]["FlawRetest"][];
         };
         /** FolderIn */
         FolderIn: {
@@ -39877,6 +39989,15 @@ export interface components {
             /** Expendables */
             expendables: components["schemas"]["ExpendableOut"][];
             fight?: components["schemas"]["FightLine"] | null;
+            /**
+             * @default {
+             *       "healing": [],
+             *       "hurts": [],
+             *       "reminders": [],
+             *       "retests": []
+             *     }
+             */
+            flaws: components["schemas"]["FlawsInPlay"];
             /**
              * Forms
              * @default 1

@@ -6,6 +6,7 @@ import { ThrowsTab, useThrows } from "./Throws";
 import { forgetSensor } from "./useFlip";
 import { useChallenge } from "./Challenge";
 import { load } from "./challenge";
+import type { Retesting } from "./flaws";
 
 afterEach(() => {
   cleanup();
@@ -86,13 +87,13 @@ describe("the Throws tab", () => {
 });
 
 /** The Throws tab with a pool loaded from the Pools tab, as the Play View does (#698). */
-function Loaded({ pool, total, spendWillpower }: { pool: Parameters<typeof load>[0]; total: number; spendWillpower?: () => void }) {
+function Loaded({ pool, total, spendWillpower, retesting }: { pool: Parameters<typeof load>[0]; total: number; spendWillpower?: (amount?: number) => void; retesting?: Retesting }) {
   const challenging = useChallenge();
   if (!challenging.challenge) {
     challenging.update(() => load(pool, total, "Physical 5 + Brawl 7"));
     return null;
   }
-  return <ThrowsTab challenging={challenging} willpower={3} spendWillpower={spendWillpower} />;
+  return <ThrowsTab challenging={challenging} willpower={3} spendWillpower={spendWillpower} retesting={retesting} />;
 }
 
 function loaded(props: Parameters<typeof Loaded>[0]) {
@@ -153,6 +154,31 @@ describe("a pool thrown from the Pools tab", () => {
     expect(screen.getByRole("status").textContent).toContain("You lose");
     expect(screen.queryByRole("button", { name: /Willpower/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Retest with a merit" })).toBeTruthy();
+  });
+});
+
+describe("retests a flaw changes (#1617)", () => {
+  const tenuous = { name: "Tenuous Loyalty", page: "454", by: "archetype" as const, defending: false, first_willpower: 2, unsure: true, note: "Your first Willpower retest costs 2." };
+  function lost(retesting: Retesting, spendWillpower = vi.fn()) {
+    motion(true);
+    loaded({ pool: dodge, total: 6, spendWillpower, retesting });
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "12" } });
+    throwATie();
+    return spendWillpower;
+  }
+
+  it("says it, and spends 2 Willpower on the first, or 1 where only the player knows it is free of it", () => {
+    const spend = lost({ limits: [tenuous], first: { willpower: 2, unsure: true }, reminders: [] });
+    expect(screen.getByRole("list", { name: "From your flaws" }).textContent).toContain("Tenuous Loyalty: Your first Willpower retest costs 2.");
+    expect(screen.getByRole("button", { name: /Spend 1 Willpower to retest, with those Vinculums/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Spend 2 Willpower to retest/ }));
+    expect(spend).toHaveBeenCalledWith(2);
+    expect(screen.getByText("Retest with Willpower: throw again.")).toBeTruthy();
+  });
+
+  it("offers only the dearer one where Horatio knows, and the usual one after it", () => {
+    lost({ limits: [tenuous], first: { willpower: 2, unsure: false }, reminders: [] });
+    expect(screen.queryByRole("button", { name: /Spend 1 Willpower/ })).toBeNull();
   });
 });
 

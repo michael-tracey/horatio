@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, unwrap } from "../../api/client";
 import type { PlayView } from "../../api/types";
-import { afterSending, ITEM, loadQueue, makeTap, saveQueue, withPending, type Tap } from "./tracker";
+import { afterSending, ITEM, loadQueue, saveQueue, withPending, type makeTap, type Shown, type Tap } from "./tracker";
+import { tapsFor } from "./flaws";
 import { USE } from "../../production";
 
 // How often to look for taps from other devices, and to retry sending.
@@ -111,19 +112,23 @@ export function usePlay(characterId: string) {
     return () => window.clearInterval(timer);
   }, [queue, online, failed, sending, flush]);
 
-  // Gives the tap made, so Undo can name it.
-  const tap = useCallback(
-    (what: Parameters<typeof makeTap>[0]): Tap => {
-      const made = makeTap(what, view.data?.game?.id);
-      setQueue((now) => [...now, made]);
+  const shown = useMemo(() => (view.data ? withPending(view.data, queue) : undefined), [view.data, queue]);
+  const seen = useRef<Shown | undefined>(shown);
+  seen.current = shown;
+  // Gives the taps made, so Undo can name them: the one asked for, then the damage a
+  // flaw does with it (#1617).
+  const taps = useCallback(
+    (what: Parameters<typeof makeTap>[0]): Tap[] => {
+      const made = tapsFor(seen.current, what, view.data?.game?.id);
+      setQueue((now) => [...now, ...made]);
       return made;
     },
     [view.data?.game?.id],
   );
+  const tap = useCallback((what: Parameters<typeof makeTap>[0]): Tap => taps(what)[0]!, [taps]);
 
-  const shown = useMemo(() => (view.data ? withPending(view.data, queue) : undefined), [view.data, queue]);
   const sync: Sync = { online, waiting: queue.length, sending, error, asOf: view.dataUpdatedAt || null };
-  return { view, shown, tap, sync, accept };
+  return { view, shown, tap, taps, sync, accept };
 }
 
 /** What `usePlay` gives: a Play View, its taps and how they are syncing. */

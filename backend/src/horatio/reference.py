@@ -277,6 +277,9 @@ class Cost(BaseModel):
     # The most the player may spend on one use, choosing how much from `amount` up
     # (issue #824: Promises Like Steel's 1 to 3 Blood, Vol. 2 pp. 217-218).
     most: int | None = None
+    # The flaw that makes it dearer, already in `amount` (issue #1617): "1 more with
+    # Diluted Blood".
+    why: str | None = None
 
 
 class Heal(BaseModel):
@@ -2214,6 +2217,29 @@ def cost(entry: Mapping[str, Any], sheet: Sheet) -> Cost | None:
     return Cost(tracker=tracker, amount=int(found[1]))
 
 
+def dearer(found: Cost | None, sheet: Sheet, discipline: str, free: bool = False) -> Cost | None:
+    """A discipline's cost as the character's flaws leave it (`in_play.cost`, issue
+    #1617): more Blood on each that takes Blood (Diluted Blood), or, for a power used
+    (`free`), some where it takes none (Cowardly Blood)."""
+    for category, name, properties in sheet.traits:
+        spec = properties.get("in_play", {}).get("cost", {}) if category == "flaws" else {}
+        if spec.get("discipline") != discipline:
+            continue
+        # "Diluted Blood", without the clan the flaw is listed under.
+        flaw = name.rpartition(": ")[2]
+        if found is not None and found.tracker == "blood" and "more" in spec:
+            found = found.model_copy(
+                update={
+                    "amount": found.amount + spec["more"],
+                    "most": found.most + spec["more"] if found.most else None,
+                    "why": f"{spec['more']} more with {flaw}",
+                }
+            )
+        elif found is None and free and "free" in spec:
+            found = Cost(tracker="blood", amount=spec["free"], why=f"With {flaw}")
+    return found
+
+
 TRACKER_COSTS: tuple[Literal["blood", "willpower"], ...] = ("blood", "willpower")
 
 
@@ -2369,7 +2395,7 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
                 versus=spec.get("versus"),
                 note=spec.get("note"),
                 focus=focus,
-                cost=cost(spec, sheet),
+                cost=dearer(cost(spec, sheet), sheet, name),
                 switches=[a["key"] for a in actives(spec) if not _ruled_out(a, sheet)],
                 powers=[
                     PowerNote(
@@ -2379,7 +2405,7 @@ def disciplines(sheet: Sheet) -> list[DisciplinePowers]:
                         focus=next(
                             (n for a, n in p.get("focus", {}).items() if a in sheet.focuses), None
                         ),
-                        cost=cost(p, sheet),
+                        cost=dearer(cost(p, sheet), sheet, name, free=True),
                         switches=[a["key"] for a in actives(p) if not _ruled_out(a, sheet)],
                         uses=uses(p, sheet),
                     )
@@ -2529,7 +2555,8 @@ def other_powers(sheet: Sheet, rule_set: RuleSetData) -> list[OtherPower]:
                 name=name,
                 note=trait.description if trait else None,
                 page=trait.page_reference if trait else None,
-                cost=cost(entry, sheet),
+                # An elder or luminary power is its discipline's: "Quietus: Blood Sweat".
+                cost=dearer(cost(entry, sheet), sheet, name.partition(": ")[0]),
                 switches=[a["key"] for a in actives(entry) if not _ruled_out(a, sheet)],
                 uses=uses(entry, sheet),
             )

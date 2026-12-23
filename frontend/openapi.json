@@ -20192,6 +20192,17 @@
             ],
             "title": "Tracker",
             "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
           }
         },
         "required": [
@@ -29844,6 +29855,91 @@
         "title": "FlagIn",
         "type": "object"
       },
+      "FlawHealing": {
+        "description": "More Blood for each point the character heals of its own damage with Blood.",
+        "properties": {
+          "blood": {
+            "title": "Blood",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "blood"
+        ],
+        "title": "FlawHealing",
+        "type": "object"
+      },
+      "FlawHurt": {
+        "description": "Damage a flaw does the character as Blood is spent or Beast traits are gained.",
+        "properties": {
+          "damage": {
+            "enum": [
+              "normal",
+              "aggravated"
+            ],
+            "title": "Damage",
+            "type": "string"
+          },
+          "each": {
+            "default": false,
+            "title": "Each",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "on": {
+            "enum": [
+              "blood",
+              "beast"
+            ],
+            "title": "On",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "on",
+          "damage",
+          "note"
+        ],
+        "title": "FlawHurt",
+        "type": "object"
+      },
       "FlawPlanOut": {
         "description": "A Lesser Generation or Thin Blooded flaw, and what the troupe's setting does.",
         "properties": {
@@ -29876,6 +29972,159 @@
           "taken"
         ],
         "title": "FlawPlanOut",
+        "type": "object"
+      },
+      "FlawReminder": {
+        "description": "What a flaw does that only the table can judge, said beside a tracker.",
+        "properties": {
+          "at": {
+            "enum": [
+              "blood",
+              "willpower",
+              "health"
+            ],
+            "title": "At",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "const": "incapacitated",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "at",
+          "note"
+        ],
+        "title": "FlawReminder",
+        "type": "object"
+      },
+      "FlawRetest": {
+        "description": "A retest a flaw takes away, or makes dearer.",
+        "properties": {
+          "by": {
+            "enum": [
+              "archetype",
+              "willpower",
+              "any"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "defending": {
+            "default": false,
+            "title": "Defending",
+            "type": "boolean"
+          },
+          "first_willpower": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Willpower"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          },
+          "unsure": {
+            "default": false,
+            "title": "Unsure",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "page",
+          "by",
+          "note"
+        ],
+        "title": "FlawRetest",
+        "type": "object"
+      },
+      "FlawsInPlay": {
+        "properties": {
+          "healing": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawHealing"
+            },
+            "title": "Healing",
+            "type": "array"
+          },
+          "hurts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawHurt"
+            },
+            "title": "Hurts",
+            "type": "array"
+          },
+          "reminders": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawReminder"
+            },
+            "title": "Reminders",
+            "type": "array"
+          },
+          "retests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FlawRetest"
+            },
+            "title": "Retests",
+            "type": "array"
+          }
+        },
+        "title": "FlawsInPlay",
         "type": "object"
       },
       "FolderIn": {
@@ -53927,6 +54176,15 @@
                 "type": "null"
               }
             ]
+          },
+          "flaws": {
+            "$ref": "#/components/schemas/FlawsInPlay",
+            "default": {
+              "healing": [],
+              "hurts": [],
+              "reminders": [],
+              "retests": []
+            }
           },
           "forms": {
             "default": 1,

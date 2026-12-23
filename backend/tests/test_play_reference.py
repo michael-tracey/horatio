@@ -204,7 +204,7 @@ def test_powers_say_what_using_them_costs(troupe: Troupe, swift: str) -> None:
     disciplines = {d["name"]: d for d in reference(troupe, swift)["disciplines"]}
     celerity = disciplines["Celerity"]
     # Celerity is activated as a whole, for 1 Blood (core p. 121), and switched on.
-    assert celerity["cost"] == {"tracker": "blood", "amount": 1, "most": None}
+    assert celerity["cost"] == {"tracker": "blood", "amount": 1, "most": None, "why": None}
     assert celerity["switches"] == ["Celerity"]
     assert all(p["cost"] is None for p in celerity["powers"])
     # Dominate's orders cost nothing; Obfuscate's powers neither.
@@ -230,7 +230,7 @@ def test_elder_powers_say_what_using_them_costs(troupe: Troupe, swift: str) -> N
     others = {o["name"]: o for o in found["other_powers"]}
     projectile = others["Celerity: Projectile"]
     assert projectile["category_name"] == "Elder Disciplines"
-    assert projectile["cost"] == {"tracker": "blood", "amount": 1, "most": None}
+    assert projectile["cost"] == {"tracker": "blood", "amount": 1, "most": None, "why": None}
     assert projectile["switches"] == ["Projectile"]
     # With no [[others]] entry, no cost and no switch.
     assert others["Instinctive Command"]["cost"] is None
@@ -310,7 +310,7 @@ def test_elder_powers_switch_on_what_they_change(troupe: Troupe) -> None:
 
     found = reference(troupe, character_id)
     others = {o["name"]: o for o in found["other_powers"]}
-    blood = {"tracker": "blood", "amount": 1, "most": None}
+    blood = {"tracker": "blood", "amount": 1, "most": None, "why": None}
     assault = others["Auspex: Psychic Assault"]
     assert assault["note"].startswith("1 Blood, standard action, Auspex test: 4 damage")
     assert (assault["page"], assault["cost"], assault["switches"]) == (
@@ -324,6 +324,7 @@ def test_elder_powers_switch_on_what_they_change(troupe: Troupe) -> None:
         "tracker": "blood",
         "amount": 2,
         "most": None,
+        "why": None,
     }
 
     brawl = pool(found, "attack:Brawl")
@@ -503,7 +504,7 @@ def test_the_path_of_the_graveborn_has_its_five_powers(troupe: Troupe) -> None:
         (5, "Death Perfected"),
     ]
     assert path["pool"] == "Social + Occult"
-    blood = {"tracker": "blood", "amount": 1, "most": None}
+    blood = {"tracker": "blood", "amount": 1, "most": None, "why": None}
     assert [p["cost"] for p in path["powers"]] == [blood, blood, None, blood, blood]
     assert all(p["note"] for p in path["powers"])
     # With Appearance, the focus notes of the powers that have one for it.
@@ -2166,13 +2167,13 @@ def test_the_reference_sends_a_powers_uses(troupe: Troupe) -> None:
     assert [(u["label"], u["cost"], u["heal"], u["target"]) for u in corpore["uses"]] == [
         (
             "Heal 1 normal",
-            {"tracker": "blood", "amount": 1, "most": None},
+            {"tracker": "blood", "amount": 1, "most": None, "why": None},
             {"damage": "normal", "amount": 1},
             "self",
         ),
         (
             "Heal 1 normal",
-            {"tracker": "blood", "amount": 1, "most": None},
+            {"tracker": "blood", "amount": 1, "most": None, "why": None},
             {"damage": "normal", "amount": 1},
             "other",
         ),

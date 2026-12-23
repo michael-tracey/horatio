@@ -52,6 +52,7 @@ function view(overrides: Partial<PlayView> = {}): PlayView {
     effects_made: [],
     conditions: [],
     charges: [],
+    flaws: { hurts: [], healing: [], retests: [], reminders: [] },
     ...overrides,
   };
 }
