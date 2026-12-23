@@ -909,6 +909,7 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "PUT /maps/{map_id}/areas/{area_id}/editors/{character_id}",
             "DELETE /maps/{map_id}/areas/{area_id}/editors/{character_id}",
             "PUT /troupes/{troupe_id}/clan-colours",
+            "PUT /troupes/{troupe_id}/sect-colours",
             "POST /locations/{location_id}/placement/from-address",
         ),
     ),
