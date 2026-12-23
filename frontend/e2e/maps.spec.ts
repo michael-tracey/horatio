@@ -851,6 +851,75 @@ test("maps: the feeding territories' list and the map lead to each other, staff 
   await expect(card).toBeVisible();
 });
 
+test("maps: a territory's card says its size, vessels and area, and whether the player's own characters may feed there, on a picture and a real-world map (#1621)", async ({ browser }) => {
+  const custodian = await person(browser, "terrcard-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "terrcard-lead");
+  const player = await person(browser, "terrcard-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Hunting Grounds ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  await havenVampire(p, l, troupe.id, "Isolde Farrant");
+  const listed = (body: Record<string, unknown>) => send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, body);
+  const rows = await listed({ name: "Tanner's Rows", size: "notable", area: "north of the river", holder_kind: "clan", holder_clan: "Brujah" });
+  const coast = await listed({ name: "Gilded Coast", size: "small", held_by: "the Prince" });
+  const square = await listed({ name: "Lantern Square", size: "large", holder_kind: "rack" });
+
+  // The three on a picture map, and on a real-world one.
+  const pictured = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Painted Grounds", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${pictured.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const streets = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Street Grounds", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
+  for (const [i, ground] of [rows, coast, square].entries()) {
+    const x = 0.1 + i * 0.3;
+    const lon = -79.39 + i * 0.01;
+    await send(l, "POST", `/api/maps/${pictured.id}/areas`, { kind: "territory", territory_id: ground.id, points: [[x, 0.3], [x + 0.2, 0.3], [x + 0.2, 0.5]] });
+    await send(l, "POST", `/api/maps/${streets.id}/areas`, { kind: "territory", territory_id: ground.id, points: [[lon, 43.65], [lon + 0.008, 43.65], [lon + 0.008, 43.656]] });
+  }
+
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const card = async (page: Page, map: string, ground: { id: string; name: string }) => {
+    await page.goto(`/troupes/${troupe.id}/map?map=${map}&territory=${ground.id}`);
+    return page.getByRole("region", { name: ground.name, exact: true });
+  };
+  const line = /feed here|poaching/i;
+  for (const map of [pictured.id, streets.id]) {
+    // Isolde, a Brujah, is the player's only character.
+    const hers = await card(p, map, rows);
+    await expect(hers.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
+    await expect(hers.getByText("You may feed here", { exact: true })).toBeVisible();
+    await p.screenshot(shots(map === pictured.id ? "territory-card-picture" : "territory-card-world"));
+    const princes = await card(p, map, coast);
+    await expect(princes.getByText("Small, 2 vessels", { exact: true })).toBeVisible();
+    await expect(princes.getByText("Feeding here is poaching", { exact: true })).toBeVisible();
+    await expect((await card(p, map, square)).getByText("The Rack: anyone may feed here")).toBeVisible();
+    // The lead has no character here: the facts alone.
+    const staffs = await card(l, map, rows);
+    await expect(staffs.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
+    await expect(staffs.getByText(line)).toHaveCount(0);
+  }
+
+  // With a second character, whose own ground the coast becomes, each is named; the List says the same.
+  const corin = await havenVampire(p, l, troupe.id, "Corin Wexley");
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding-territories/${coast.id}`, { name: "Gilded Coast", size: "small", holder_kind: "character", holder_ids: [corin] });
+  const shared = await card(p, pictured.id, coast);
+  await expect(shared.getByText("Corin Wexley may feed here")).toBeVisible();
+  await expect(shared.getByText("Feeding here is poaching for Isolde Farrant")).toBeVisible();
+  await p.getByRole("radio", { name: "List" }).click();
+  await expect(p.getByRole("listitem", { name: "Gilded Coast" }).getByText("Feeding here is poaching for Isolde Farrant")).toBeVisible();
+  const row = p.getByRole("listitem", { name: "Tanner's Rows" });
+  await expect(row.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
+  await expect(row.getByText("Corin Wexley and Isolde Farrant may feed here")).toBeVisible();
+  await p.screenshot(shots("territory-list"));
+});
+
 /**
  * Brings a map to the middle of the screen, and waits until it rests there. Finishing a shape,
  * or choosing where a pin goes, scrolls the panel under the map into view smoothly, and on a
