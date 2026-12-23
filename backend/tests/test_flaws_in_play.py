@@ -17,8 +17,9 @@ from horatio.reference import Cost, Sheet, dearer
 from horatio.rules.files import all_rule_set_files, load_rule_set
 from tests.api_helpers import Troupe
 from tests.test_api_bonds import Scene
-from tests.test_api_play import send, tap
-from tests.test_play_reference import created, pool, reference
+from tests.test_api_play import send, tap, view
+from tests.test_clan_names import at_home
+from tests.test_play_reference import add_traits, created, pool, reference
 
 
 @pytest.fixture
@@ -206,6 +207,34 @@ def test_a_bite_and_slow_steps_are_said_in_the_combat_pools(troupe: Troupe) -> N
     steps = pool(found, "initiative")["notes"]
     assert any("(Awkward Mobility)" in n for n in steps)
     assert any("(Giovanni: Shadow Walker)" in n for n in steps)
+
+
+def test_a_lower_maximum_blood_hurts_nobody_and_blood_rot_counts_from_it(troupe: Troupe) -> None:
+    """With what #1616 counts: Weak Stomach's 8 Blood, or 5 with Parasitic Infestation."""
+    rotten = [("flaws", "Blood Rot", 5), ("flaws", "Slow Healing", 3)]
+    character_id = created(troupe, "Queasy", *rotten)
+    assert view(troupe.player, character_id)["blood"]["value"] == 10
+    more = [("flaws", "Weak Stomach", 3), ("flaws", "Nosferatu: Parasitic Infestation", 3)]
+    for flaw, most in zip(more, (8, 5), strict=True):
+        add_traits(troupe, character_id, flaw)
+        state = view(troupe.player, character_id)
+        # Blood lost to the lower maximum is not spent, so nothing is marked.
+        assert (state["blood"]["value"], state["blood"]["most"]) == (most, most)
+        assert (state["health"]["marks"], state["log"]) == ([], [])
+        assert [h["name"] for h in state["flaws"]["hurts"]] == ["Blood Rot"]
+        assert [h["blood"] for h in state["flaws"]["healing"]] == [1]
+
+
+def test_lifting_the_clan_weakness_lifts_no_flaw(troupe: Troupe) -> None:
+    """The Atra Sacramentum's pools (#1218) keep what the flaws do and say."""
+    character_id = at_home(troupe, "Gutter", "Brujah", sect="Sabbat")
+    more = [("Blunted Fangs", 2), ("Awkward Mobility", 2), ("Untrained Combatant", 3)]
+    add_traits(troupe, character_id, *(("flaws", name, rating) for name, rating in more))
+    lifted = reference(troupe, character_id)["without_weakness"]
+    assert lifted["frenzy"]["against"] == []
+    assert any("(Blunted Fangs)" in n for n in pool(lifted, "attack:Brawl")["notes"])
+    assert any("(Awkward Mobility)" in n for n in pool(lifted, "initiative")["notes"])
+    assert [r["source"] for r in lifted["maneuvers"]] == ["Untrained Combatant"]
 
 
 def tenuous(scene: Scene) -> dict[str, Any] | None:

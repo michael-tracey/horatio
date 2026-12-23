@@ -27,6 +27,7 @@ COUNTS = {
     "adds_weakness",
     "blood_pool",
     "detail_weaknesses",
+    "in_play",
     "maneuvers",
     "pools",
     "upkeep",
@@ -37,8 +38,6 @@ STORY = "roleplay, or for the Storyteller to bring in: no number of the characte
 SCENE = "holds when something happens in the scene: its player taps what it costs or brings"
 BOUGHT = "limits what the sheet can hold, which the checks keep"
 BETWEEN = "holds between games, or in learning, not at one"
-# TODO of #1617, whose agent moves each out of here as it is counted.
-ISSUE_1617 = "to be counted by issue #1617: costs, damage a character does itself, retests"
 
 NOTHING_TO_COUNT: dict[str, str] = {
     **dict.fromkeys(
@@ -131,28 +130,6 @@ NOTHING_TO_COUNT: dict[str, str] = {
     "Lesser Generation 2": "changes the generation's number (horatio.embrace), not its Blood",
     "Notoriety": "loses the passive bonuses of fleeting status, which are words, not numbers",
     "Tzimisce: Scar Tissue": "rules out powers' alterations, by name in the powers file",
-    **dict.fromkeys(
-        (
-            "Assamite: Diluted Blood",
-            "Awkward Mobility",
-            "Bestial Instinct",
-            "Blood Rot",
-            "Blunted Fangs",
-            "Dull",
-            "Giovanni: Shadow Walker",
-            "Lhiannan: Essence of Connaught",
-            "Magic Susceptibility",
-            "Nagaraja: Snake Charmed",
-            "Ravnos: Lost Svadharma",
-            "Slow Healing",
-            "Soul Shard",
-            "Tenuous Loyalty",
-            "Ventrue: Cowardly Blood",
-            "Vulnerable to Silver",
-            "Weak-Willed",
-        ),
-        ISSUE_1617,
-    ),
 }
 
 
