@@ -14,7 +14,8 @@ function trait(category: string, category_name: string, group: string, name: str
 
 const reference: PlayReference = {
   pools: [],
-  frenzy: { parts: [{ label: "Mental", value: 3 }], beast: [], switched_beast: [], switched: [], against: [], notes: [] },
+  maneuvers: [],
+  frenzy: { parts: [{ label: "Mental", value: 3 }], beast: [], beast_least: [], switched_beast: [], switched: [], against: [], notes: [] },
   weaknesses: [],
   feeding_notes: [],
   other_powers: [],

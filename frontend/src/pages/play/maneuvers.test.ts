@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { ManeuverRule } from "../../api/types";
 import { added, load, readChallenge, restart } from "./challenge";
 import {
+  barsAll,
   combatOf,
   current,
   giveBack,
@@ -63,6 +65,30 @@ describe("which challenges take a maneuver", () => {
     expect(offered(load({ key: "attack:Melee", name: "Melee attack", parts: [], versus: "Physical + Dodge" }, 8, ""))).toHaveLength(9);
     expect(offered(load({ key: "skill:Investigation", name: "Investigation", parts: [], versus: null }, 6, "")).map((m) => m.name)).toEqual(["Fighting Blind"]);
     expect(offered(load({ key: "dodge", name: "Dodge", parts: [], versus: null }, 6, ""))).toEqual([]);
+  });
+});
+
+describe("what a flaw rules out (#1616)", () => {
+  const attack = load({ key: "attack:Melee", name: "Melee attack", parts: [], versus: "Physical + Dodge" }, 8, "");
+  const search = load({ key: "skill:Investigation", name: "Investigation", parts: [], versus: null }, 6, "");
+  const rule = (more: Partial<ManeuverRule>): ManeuverRule => ({ source: "A flaw", note: "", bars_all: false, bars: [], on_help: false, ...more });
+
+  it("is every maneuver for Untrained Combatant, Fighting Blind with another action too", () => {
+    const untrained = [rule({ bars_all: true })];
+    expect(barsAll(untrained)).toBe(true);
+    expect(offered(attack, untrained)).toEqual([]);
+    expect(offered(search, untrained)).toEqual([]);
+  });
+
+  it("is only Burst of Speed for Lead Foot", () => {
+    const leadFoot = [rule({ bars: ["Burst of Speed"] })];
+    expect(barsAll(leadFoot)).toBe(false);
+    expect(offered(attack, leadFoot).map((m) => m.key)).toEqual(MANEUVERS.map((m) => m.key).filter((k) => k !== "burst-of-speed"));
+    expect(offered(search, leadFoot)).toHaveLength(1);
+  });
+
+  it("is nothing for Overconfident, whose rule is a reminder about help", () => {
+    expect(offered(attack, [rule({ on_help: true })])).toHaveLength(9);
   });
 });
 

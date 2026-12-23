@@ -1161,6 +1161,22 @@ def home_troupe(db: Session, character: Character) -> Troupe | None:
     return db.get(Troupe, troupe_id) if troupe_id else None
 
 
+def blood_by_generation(dots: int) -> tuple[int, int]:
+    """The Blood pool and Blood a turn of a vampire with `dots` of Generation."""
+    return BLOOD_BY_GENERATION[min(max(dots, 0), 5)]
+
+
+def blood_pool(dots: int, changes: Iterable[Mapping[str, Any]]) -> int:
+    """The most Blood a vampire with `dots` of Generation holds, with what its flaws
+    change (issue #1616), each a `blood_pool` entry in the rules data: `generation`
+    works the pool out as with that many more or fewer dots, and `amount` adds to it,
+    each from `from` dots up to `to` (Weak Stomach, core p. 266; Parasitic Infestation,
+    Vol. 2 p. 275). Blood a turn stays as the Generation gives it."""
+    held = [c for c in changes if c.get("from", 0) <= dots <= c.get("to", dots)]
+    counted = dots + sum(c.get("generation", 0) for c in held)
+    return max(1, blood_by_generation(counted)[0] + sum(c.get("amount", 0) for c in held))
+
+
 def limits(db: Session, character: Character, game: PlayGame | None = None) -> Limits:
     """The sheet's limits for `game` (or a game not yet started). Influence is one
     pool a month, shared with downtimes (MET: VtM core, p. 510), so its counters
@@ -1187,7 +1203,18 @@ def limits(db: Session, character: Character, game: PlayGame | None = None) -> L
         ratings[key] = max(ratings.get(key, 0), rated(row))
 
     generation = ratings.get(("backgrounds", "Generation"), 0)
-    blood, per_turn = BLOOD_BY_GENERATION[min(max(generation, 0), 5)]
+    _, per_turn = blood_by_generation(generation)
+    blood = blood_pool(
+        generation,
+        [
+            change
+            for row in rows
+            if row.trait.rating != 0
+            for change in rule_set.trait_properties(row.category.key, row.definition.name).get(
+                "blood_pool", ()
+            )
+        ],
+    )
     troupe = home_troupe(db, character)
     house = troupe.starting_blood if troupe is not None else None
     # What its kind and splat leave off: a ghoul has no Beast, Humanity,

@@ -19169,6 +19169,18 @@ export interface components {
             reason: string;
         };
         /**
+         * AgainstPart
+         * @description What makes resisting frenzy harder, without counting as Beast traits.
+         */
+        AgainstPart: {
+            /** Label */
+            label: string;
+            /** Unless */
+            unless?: string | null;
+            /** Value */
+            value: number;
+        };
+        /**
          * AgeCondition
          * @description Shown for characters of these social ages.
          */
@@ -30612,12 +30624,17 @@ export interface components {
              * Against
              * @default []
              */
-            against: components["schemas"]["PoolPart"][];
+            against: components["schemas"]["AgainstPart"][];
             /**
              * Beast
              * @default []
              */
             beast: components["schemas"]["PoolPart"][];
+            /**
+             * Beast Least
+             * @default []
+             */
+            beast_least: components["schemas"]["PoolPart"][];
             /**
              * Notes
              * @default []
@@ -36024,6 +36041,32 @@ export interface components {
             syncing: number;
         };
         /**
+         * ManeuverRule
+         * @description What a flaw or clan weakness does to combat maneuvers and help in a fight, for
+         *     Throws (issue #1616): Untrained Combatant's none at all.
+         */
+        ManeuverRule: {
+            /**
+             * Bars
+             * @default []
+             */
+            bars: string[];
+            /**
+             * Bars All
+             * @default false
+             */
+            bars_all: boolean;
+            /** Note */
+            note: string;
+            /**
+             * On Help
+             * @default false
+             */
+            on_help: boolean;
+            /** Source */
+            source: string;
+        };
+        /**
          * MapAreaChange
          * @description What changes on an area: those left out stay as they are. Its kind never does.
          */
@@ -39623,6 +39666,11 @@ export interface components {
              */
             identities: components["schemas"]["IdentityOut"][];
             lines_veils?: components["schemas"]["LinesVeils"] | null;
+            /**
+             * Maneuvers
+             * @default []
+             */
+            maneuvers: components["schemas"]["ManeuverRule"][];
             /** Notes */
             notes: string[];
             /** Other Powers */
@@ -40451,6 +40499,11 @@ export interface components {
          */
         PoolsShown: {
             frenzy: components["schemas"]["Frenzy"];
+            /**
+             * Maneuvers
+             * @default []
+             */
+            maneuvers: components["schemas"]["ManeuverRule"][];
             /** Notes */
             notes: string[];
             /** Pools */

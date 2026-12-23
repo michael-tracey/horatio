@@ -9,6 +9,8 @@
  * new fight has started.
  */
 
+import type { ManeuverRule } from "../../api/types";
+
 export type ManeuverKey =
   | "burst-of-speed"
   | "blinding-attack"
@@ -206,11 +208,18 @@ export function physicalAttack(poolKey: string): boolean {
 /**
  * The maneuvers a challenge can take: every one with a Physical attack, and only
  * Fighting Blind with any other action the character takes (p. 280). None while
- * defending: a maneuver is the one acting's.
+ * defending: a maneuver is the one acting's. Less what the character's flaws rule
+ * out (#1616: Lead Foot's Burst of Speed).
  */
-export function offered(c: { pool: { key: string }; kind: "static" | "opposed"; role: "attacker" | "defender" }): Maneuver[] {
+export function offered(c: { pool: { key: string }; kind: "static" | "opposed"; role: "attacker" | "defender" }, rules: readonly ManeuverRule[] = []): Maneuver[] {
   if (c.kind === "opposed" && c.role === "defender") return [];
-  return physicalAttack(c.pool.key) ? [...MANEUVERS] : MANEUVERS.filter((m) => m.anyAction);
+  if (barsAll(rules)) return [];
+  return MANEUVERS.filter((m) => (physicalAttack(c.pool.key) || m.anyAction) && !rules.some((r) => r.bars.includes(m.name)));
+}
+
+/** Whether a flaw rules out every maneuver, an ally's free one included (Untrained Combatant, p. 405). */
+export function barsAll(rules: readonly ManeuverRule[]): boolean {
+  return rules.some((r) => r.bars_all);
 }
 
 /**

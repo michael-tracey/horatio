@@ -181,6 +181,8 @@ function SheetedPlay({ characterId, play }: { characterId: string; play: Play })
     characterId,
     where: { fight: view.data?.fight?.id ?? null, game: shown.game?.id ?? null },
     means: { focuses: r.traits.filter((t) => t.category === "focus_physicals").map((t) => t.name), courageous: !!courageous, willpower: shown.willpower.value },
+    // A reference kept on the phone from before has none.
+    rules: r.maneuvers ?? [],
     spendWillpower: () => tap({ kind: "change", tracker: "willpower", amount: -1, damage: null }),
     restoreWillpower: () => tap({ kind: "change", tracker: "willpower", amount: 1, damage: null }),
     spendCourageous: courageous ? () => record({ tracker: courageous.key, amount: -1, label: courageous.name }) : undefined,

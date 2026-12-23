@@ -21,7 +21,7 @@ export function liftedBy<P extends Switches[number]>(powers: readonly P[] | unde
 export function asShown(reference: PlayReference, powers: Switches): PlayReference {
   const without = reference.without_weakness;
   if (!without || !liftedBy(powers)) return reference;
-  return { ...reference, pools: without.pools, frenzy: without.frenzy, notes: without.notes, feeding_notes: [] };
+  return { ...reference, pools: without.pools, frenzy: without.frenzy, notes: without.notes, maneuvers: without.maneuvers, feeding_notes: [] };
 }
 
 /** The switches to show: a weakness's own (the Assamite's tasted vampire blood) go while it is lifted. */
