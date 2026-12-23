@@ -1,12 +1,12 @@
 import { pointer, select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
 import { toSight, type CardBox } from "./inSight";
 import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, type Chosen, type Target } from "./mapLayers";
-import { colourVar, markSize, PinMark, ZoomButtons } from "./mapParts";
+import { colourVar, markSize, PinMark, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
 // How far in a picture map zooms: sixteen times is street by street on a city's picture.
@@ -69,8 +69,8 @@ const press = (choose: () => void) => (e: KeyboardEvent) => {
  * pinch or the wheel to zoom, double-tap or double-click to zoom in, or the
  * buttons. Pins stay the same size on the screen as it zooms. Tapping a place
  * chooses it; tapping the picture elsewhere lets it go, or, while a pin is being
- * placed (`onPoint`, #1523), says where it goes. A pin the viewer may move is dragged
- * (`onDrag`, pinDrag.ts).
+ * placed (`onPoint`, #1523), says where it goes. Pins stay where they are but for the
+ * one unlocked to move (`unlocked`, #1627), which is dragged (`onDrag`, pinDrag.ts).
  */
 export function ImageMap({
   name,
@@ -82,6 +82,7 @@ export function ImageMap({
   card = null,
   onChoose,
   onPoint,
+  unlocked = null,
   onDrag,
   editing = false,
   overlay,
@@ -98,7 +99,9 @@ export function ImageMap({
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed: a tap on the picture, as fractions of it. */
   onPoint?: (x: number, y: number) => void;
-  /** A pin the viewer may move, dragged to a new spot, as fractions of the picture. */
+  /** The pin unlocked to move, by id. */
+  unlocked?: string | null;
+  /** The unlocked pin dragged to a new spot, as fractions of the picture. */
   onDrag?: (pin: MapPinOut, x: number, y: number) => void;
   /** Staff are editing it (#1522): a double tap doesn't zoom, as taps add points. */
   editing?: boolean;
@@ -227,8 +230,18 @@ export function ImageMap({
     const [x, y] = at.invert(pointer({ clientX, clientY }, el));
     return [Math.min(1, Math.max(0, x / w)), Math.min(1, Math.max(0, y / h))];
   };
-  const drag = usePinDrag({ toPoint, onDrag });
+  // While a pin is being placed or moved, a tap says where, on an area as beside it.
+  const puts = (e: MouseEvent) => {
+    const point = onPoint && toPoint(e.clientX, e.clientY);
+    if (point) onPoint(point[0], point[1]);
+    return !!point;
+  };
+  const drag = usePinDrag({ toPoint, unlocked, onDrag });
   useSettle(pins, drag.settle);
+  // The unlocked pin has the keyboard, for the arrow keys.
+  useEffect(() => {
+    if (unlocked) svg.current?.querySelector<SVGGElement>(`[${DRAGGABLE}]`)?.focus?.({ preventScroll: true });
+  }, [unlocked]);
 
   // One screen pixel, in the picture's pixels, at this zoom.
   const px = 1 / (fit * at.k);
@@ -245,9 +258,7 @@ export function ImageMap({
         className={`block h-full w-full touch-none bg-night select-none ${onPoint ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
         onClick={(e) => {
           if (e.target !== e.currentTarget && (e.target as Element).tagName !== "image") return;
-          const point = onPoint && toPoint(e.clientX, e.clientY);
-          if (point) onPoint(point[0], point[1]);
-          else onChoose(null);
+          if (!puts(e)) onChoose(null);
         }}
       >
         <g transform={at.toString()}>
@@ -279,7 +290,7 @@ export function ImageMap({
                 className="cursor-pointer focus:outline-none focus-visible:stroke-parchment"
                 onClick={(e) => {
                   e.stopPropagation();
-                  choose();
+                  if (!puts(e)) choose();
                 }}
                 onKeyDown={press(choose)}
               />
@@ -320,25 +331,30 @@ export function ImageMap({
             const x = fx * w;
             const y = fy * h;
             const handlers = drag.handlers(p);
+            const free = DRAGGABLE in handlers;
             return (
               <g
                 key={p.id}
                 role="button"
                 tabIndex={0}
-                aria-label={`${p.name || "Unnamed"}, ${placeWhat({ what: "pin", pin: p })}`}
+                aria-label={`${p.name || "Unnamed"}, ${placeWhat({ what: "pin", pin: p })}${free ? ", unlocked to move" : ""}`}
                 aria-pressed={on}
-                className={`focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment ${DRAGGABLE in handlers ? "cursor-move" : "cursor-pointer"}`}
+                className={`focus:outline-none [&:focus-visible>circle:first-child]:stroke-parchment ${free ? "cursor-move" : "cursor-pointer"}`}
                 {...handlers}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (drag.wasDrag(e)) return;
+                  // A tap on the unlocked pin leaves it be; on another, that is chosen.
+                  if (drag.wasDrag(e) || free || (!unlocked && puts(e))) return;
                   choose();
                 }}
-                onKeyDown={press(choose)}
+                onKeyDown={drag.keys(p, [px / w, px / h]) ?? press(choose)}
               >
                 {/* The tap target, 44 px across, unseen but for the keyboard's focus ring. */}
                 <circle cx={x} cy={y} r={TARGET * px} fill="transparent" stroke="transparent" strokeWidth={2} vectorEffect="non-scaling-stroke" />
                 <PinMark layer={p.layer} type={p.pin_type} x={x} y={y} r={markSize(p.pin_type) * px} chosen={on} />
+                {free && (
+                  <circle cx={x} cy={y} r={(markSize(p.pin_type) + UNLOCKED_ROOM) * px} fill="none" stroke="var(--color-gold)" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" className="pointer-events-none" />
+                )}
                 {(labels || on) && p.name && (
                   <text
                     x={x + (markSize(p.pin_type) + 4) * px}

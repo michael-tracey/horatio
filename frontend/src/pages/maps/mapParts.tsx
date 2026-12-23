@@ -32,6 +32,8 @@ export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[baseLa
 const PLAIN = 8;
 const TYPED = 12;
 export const markSize = (type: PinType | null) => (type ? TYPED : PLAIN);
+/** How far outside its mark the ring round a pin unlocked to move is (#1627), in screen pixels. */
+export const UNLOCKED_ROOM = 7;
 /** The icon's width for its mark's half width, and its lines' on its 24 by 24 grid. */
 export const ICON_WIDTH = 1.3;
 export const ICON_LINE = 2.6;

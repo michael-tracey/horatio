@@ -119,11 +119,11 @@ function answering(first: MapOut, extra: Record<string, unknown> = {}) {
   return calls;
 }
 
-function show() {
+function show(query = "") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/troupes/t1/map"]}>
+      <MemoryRouter initialEntries={[`/troupes/t1/map${query}`]}>
         <ToastProvider>
           <Routes>
             <Route path="/troupes/t1/map" element={<MapPage troupeId="t1" running />} />
@@ -362,17 +362,134 @@ describe("the staff's map tools (#1522)", () => {
     expect(fetched).not.toHaveBeenCalled();
   });
 
-  it("drag a pin as players drag theirs (#1523), saved with Undo", async () => {
-    const calls = answering(map());
-    await editing();
-    const pinned = screen.getByRole("button", { name: "Opera House, Elysium" });
+  /** Pressed on the pin, moved and let go of: from its place, 0.7 across and down, to the middle of the picture. */
+  const dragToMiddle = (pinned: HTMLElement) => {
     fireEvent.pointerDown(pinned, { pointerId: 1, button: 0, clientX: 1400, clientY: 700 });
     fireEvent.pointerMove(pinned, { pointerId: 1, clientX: 1200, clientY: 600 });
     fireEvent.pointerUp(pinned, { pointerId: 1, clientX: 1000, clientY: 500 });
+  };
+  const opera = () => screen.getByRole("button", { name: /^Opera House, Elysium/ });
+  const unlocked = () => screen.queryByRole("button", { name: "Opera House, Elysium, unlocked to move" }) !== null;
+  /** The map's tools open, and the Opera House's pin unlocked with them. */
+  const unlock = async () => {
+    await editing();
+    fireEvent.click(opera());
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock to move" }));
+    expect(unlocked()).toBe(true);
+  };
+
+  it("move a pin only once it is unlocked, once, with Undo (#1627)", async () => {
+    const calls = answering(map());
+    await editing();
+    dragToMiddle(opera());
+    fireEvent.click(opera());
+    expect(opera().querySelector("circle")!.getAttribute("cx")).toBe("1400");
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock to move" }));
+    expect(calls).toHaveLength(0);
+    dragToMiddle(opera());
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } });
+    // Where it is alone: unlocking is never saved.
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" } });
+    expect(calls[0]!.body).toEqual({ x: 0.5, y: 0.5 });
+    // Locked again: another drag does nothing.
+    await waitFor(() => expect(unlocked()).toBe(false));
+    dragToMiddle(opera());
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { x: 0.7, y: 0.7 } }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("put the unlocked pin where the map is tapped, on an area as beside it, or with the arrow keys and Enter (#1627)", async () => {
+    const calls = answering(map());
+    await unlock();
+    // A tap on the pin itself leaves it be.
+    fireEvent.click(opera(), { clientX: 1400, clientY: 700 });
+    expect(unlocked()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Old Town, District" }), { clientX: 400, clientY: 300 });
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.2, y: 0.3 } }));
+    expect(unlocked()).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock to move" }));
+    expect(document.activeElement).toBe(opera());
+    fireEvent.keyDown(opera(), { key: "ArrowLeft" });
+    fireEvent.keyDown(opera(), { key: "ArrowDown" });
+    expect(calls).toHaveLength(1);
+    fireEvent.keyDown(opera(), { key: "Enter" });
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const { x, y } = calls[1]!.body as { x: number; y: number };
+    expect(x).toBeLessThan(0.7);
+    expect(y).toBeGreaterThan(0.7);
+    expect(unlocked()).toBe(false);
+  });
+
+  it("lock the pin again, where it was, on Escape, Cancel, Lock it again, Done, or choosing something else (#1627)", async () => {
+    const calls = answering(map({ pins: [pin({}), pin({ id: "p2", location_id: "l2", name: "Museum", x: 0.6, y: 0.2 })] }));
+    await unlock();
+    const ways: (() => void)[] = [
+      () => fireEvent.keyDown(document.body, { key: "Escape" }),
+      () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
+      () => fireEvent.click(screen.getByRole("button", { name: "Lock it again" })),
+      () => fireEvent.click(screen.getByRole("button", { name: "Museum, Elysium" })),
+      () => fireEvent.click(screen.getByRole("button", { name: "Close" })),
+      () => fireEvent.click(screen.getByRole("button", { name: "Add a pin" })),
+      () => fireEvent.click(screen.getByRole("button", { name: "Done" })),
+    ];
+    for (const [i, lock] of ways.entries()) {
+      // Moved with a key, and not put down.
+      fireEvent.keyDown(opera(), { key: "ArrowLeft" });
+      expect(opera().querySelector("circle")!.getAttribute("cx")).not.toBe("1400");
+      lock();
+      await waitFor(() => expect(unlocked()).toBe(false));
+      expect(opera().querySelector("circle")!.getAttribute("cx")).toBe("1400");
+      if (i === ways.length - 1) break;
+      if (screen.queryByText("Tap the map where the pin goes.")) fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      if (!screen.queryByRole("region", { name: "Opera House" })) fireEvent.click(opera());
+      fireEvent.click(await screen.findByRole("button", { name: "Unlock to move" }));
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it("say whether a location's player can move its pin with a switch of its own, with Undo (#1627)", async () => {
+    const calls = answering(map({ pins: [pin({}), pin({ id: "p2", layer: "labels", location_id: null, name: "Lighthouse", x: 0.2, y: 0.8 })] }));
+    show();
+    // The card staff see when they aren't editing has none of it.
+    fireEvent.click(await screen.findByRole("button", { name: "Opera House, Elysium" }));
+    const card = await screen.findByRole("region", { name: "Opera House" });
+    for (const name of ["Move", "Lock where it is", "Unlock", "Unlock to move"]) expect(within(card).queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the map" }));
+    const may = await screen.findByRole("switch", { name: "Its player can move it" });
+    expect(may.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(may);
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { locked: true } }));
+    await screen.findByText("Only staff can move Opera House's pin now.");
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { locked: false } }));
+    // A labelled pin has no player.
+    fireEvent.click(screen.getByRole("button", { name: /^Lighthouse,/ }));
+    await screen.findByRole("region", { name: "Lighthouse" });
+    expect(screen.queryByRole("switch", { name: "Its player can move it" })).toBeNull();
+  });
+
+  it("a player moves their own pin with Move, once, and not with a drag alone (#1627)", async () => {
+    const calls = answering(map({ can_edit: false, pins: [pin({ layer: "havens", name: "The Belfry", mine: true })] }));
+    show();
+    const belfry = await screen.findByRole("button", { name: "The Belfry, Your character's Haven" });
+    dragToMiddle(belfry);
+    fireEvent.click(belfry);
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    expect(calls).toHaveLength(0);
+    dragToMiddle(screen.getByRole("button", { name: "The Belfry, Your character's Haven, unlocked to move" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } });
+    expect(screen.queryByRole("button", { name: /unlocked to move/ })).toBeNull();
+  });
+
+  it("go straight to placing from a form's Place it by hand (#1627)", async () => {
+    const calls = answering(map());
+    show("?place=l1");
+    await screen.findByRole("button", { name: "Opera House, Elysium, unlocked to move" });
+    dragToMiddle(opera());
+    await waitFor(() => expect(calls[0]).toMatchObject({ method: "PATCH", ids: { pin_id: "p1" }, body: { x: 0.5, y: 0.5 } }));
+    expect(unlocked()).toBe(false);
   });
 });
 
