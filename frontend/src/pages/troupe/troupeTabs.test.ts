@@ -90,6 +90,8 @@ describe("troupeTabGroups (#779, #1048)", () => {
       // Where the troupe takes requests at its games (#1371).
       "Game night": ["Requests"],
       Court: ["Court over time"],
+      // Every member reads who holds the feeding territories (#1623).
+      City: ["Feeding territories"],
       "Between games": ["My work", "Fill tables", "Quests"],
     });
   });
@@ -116,7 +118,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
 
   it("puts the chronicle under Troupe and the court over time under Court for a player, as for staff", () => {
     expect(layout(abilities(null, false))).toEqual({
-      Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "House rules"],
+      Troupe: ["Overview", "The setting", "Feeding territories", "Who's Who", "News", "Announcements", "Nominations", "Chronicle", "House rules"],
       Court: ["Court over time"],
     });
   });
@@ -125,6 +127,7 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(layout(abilities(null, false), troupe, true)).toEqual({
       Troupe: ["Overview", "The setting", "Who's Who", "News", "Announcements", "Nominations", "Chronicle"],
       Court: ["Court over time"],
+      City: ["Feeding territories"],
       Setup: ["Setup"],
     });
     // An archived troupe's are its contents: only with custodian access on.
@@ -183,13 +186,13 @@ describe("troupeTabGroups (#779, #1048)", () => {
     expect(overview("narrator").also).toBeUndefined();
   });
 
-  it("keeps each tab in one group whoever is looking, but House rules and Map", () => {
+  it("keeps each tab in one group whoever is looking, but House rules, Map and Feeding territories", () => {
     const groupOf = (role: Parameters<typeof abilities>[0]) =>
       new Map(troupeTabGroups(troupe, abilities(role, false), { maps: 1 }).flatMap((g) => g.tabs.map((tab) => [tab.to, g.label] as const)));
     const lead = groupOf("lead_storyteller");
     for (const role of ["storyteller", "assistant_storyteller", "narrator", null] as const) {
       for (const [to, group] of groupOf(role)) {
-        if (to === "/troupes/t1/house-rules" || to === "/troupes/t1/map") continue;
+        if (to === "/troupes/t1/house-rules" || to === "/troupes/t1/map" || to === "/troupes/t1/feeding-territories") continue;
         expect(group, `${to} for ${role}`).toBe(lead.get(to));
       }
     }
@@ -211,17 +214,24 @@ describe("troupeTabGroups (#779, #1048)", () => {
         .map((g) => `${g.label} › ${g.tabs.map((tab) => tab.label).join(", ")}`);
     expect(mapIn("storyteller")).toEqual(["City › Map, Locations, Feeding territories"]);
     expect(mapIn("narrator")).toEqual([]);
-    expect(mapIn("narrator", 1)).toEqual(["City › Map"]);
+    expect(mapIn("narrator", 1)).toEqual(["City › Map, Feeding territories"]);
     expect(mapIn(null)).toEqual([]);
     expect(mapIn(null, 0)).toEqual([]);
-    expect(mapIn(null, 2)).toEqual(["Troupe › Overview, The setting, Map, Who's Who, News, Announcements, Nominations, Chronicle, House rules"]);
-    expect(mapIn(null, 1, true)).toEqual(["City › Map"]);
+    expect(mapIn(null, 2)).toEqual(["Troupe › Overview, The setting, Map, Feeding territories, Who's Who, News, Announcements, Nominations, Chronicle, House rules"]);
+    expect(mapIn(null, 1, true)).toEqual(["City › Map, Feeding territories"]);
   });
 
   it("gives Feeding territories a page under City while the troupe plays feeding with territories (#1515, #1524)", () => {
     const city = (t: TroupeTabsTroupe) => layout(abilities("storyteller", false), t).City;
     expect(city({ ...troupe, feeding_territories: false })).toEqual(["Map", "Locations"]);
     expect(city({ ...troupe, feeding: "off" })).toEqual(["Map", "Locations"]);
+  });
+
+  it("gives a player Feeding territories beside The setting while they may see who is in the troupe (#1623)", () => {
+    const has = (t: TroupeTabsTroupe) => layout(abilities(null, false), t).Troupe!.includes("Feeding territories");
+    expect(has(troupe)).toBe(true);
+    expect(has({ ...troupe, whos_who: false })).toBe(false);
+    expect(has({ ...troupe, feeding_territories: false })).toBe(false);
   });
 
   it("keeps a narrator's My work open inside a cycle, where their work opens (#789)", () => {

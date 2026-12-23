@@ -406,6 +406,87 @@ def test_a_territory_has_one_shape_on_a_map(troupe: Troupe, session: Session) ->
     assert draw(troupe, city, kind="territory").status_code == 422
 
 
+def listed(person: Person, troupe: Troupe) -> dict[str, dict[str, Any]]:
+    """The territories' list as a reader has it, by name."""
+    got = person.client.get(f"/troupes/{troupe.id}/feeding-territories")
+    assert got.status_code == 200, got.text
+    return {t["name"]: t for t in got.json()}
+
+
+def test_the_territories_list_says_which_maps_show_each(
+    troupe: Troupe, session: Session, kept: Path
+) -> None:
+    """Show on the map and Draw it (#1623): only maps that can be drawn, and only running
+    staff are offered one to draw on."""
+    record = session.get_one(TroupeRecord, uuid.UUID(troupe.id))
+    record.feeding, record.feeding_territories = "book", True
+    session.flush()
+    member_character(troupe, troupe.player, "Agnes")
+    made = troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/feeding-territories", json={"name": "Docks", "size": "small"}
+    )
+    docks = made.json()["id"]
+
+    def way(person: Person) -> tuple[list[str], bool, list[str]]:
+        row = listed(person, troupe)["Docks"]
+        shown, draws = ([m["name"] for m in row[k]] for k in ("shown_on", "draw_on"))
+        return shown, row["undrawn"], draws
+
+    # No map, then one with no picture yet and a real-world one with no part of the world.
+    assert way(troupe.storyteller) == ([], False, [])
+    city = made_map(troupe)["id"]
+    made_map(troupe, "The world", kind="world", view={"lat": 43.6, "lon": -79.4, "zoom": 12})
+    assert way(troupe.storyteller) == ([], False, [])
+    # Drawn where it can't be shown, it is neither shown nor called undrawn.
+    drawn(troupe, city, kind="territory", territory_id=docks)
+    assert way(troupe.storyteller) == way(troupe.player) == ([], False, [])
+
+    harbour = made_map(troupe, "The harbour")["id"]
+    for each in (city, harbour):
+        sent = troupe.assistant.client.post(
+            f"/maps/{each}/image", files={"file": ("map.jpg", photo(), "image/jpeg")}
+        )
+        assert sent.status_code == 200, sent.text
+    assert way(troupe.assistant) == way(troupe.player) == (["The city"], False, [])
+
+    troupe.storyteller.client.post(
+        f"/troupes/{troupe.id}/feeding-territories", json={"name": "Quay", "size": "small"}
+    )
+    quay = listed(troupe.assistant, troupe)["Quay"]
+    assert (quay["shown_on"], quay["undrawn"]) == ([], True)
+    assert [m["name"] for m in quay["draw_on"]] == ["The city", "The harbour"]
+    for person in (troupe.player, troupe.narrator):
+        theirs = listed(person, troupe)["Quay"]
+        assert (theirs["shown_on"], theirs["undrawn"], theirs["draw_on"]) == ([], True, [])
+
+
+def test_a_revoked_territory_is_put_back_with_its_shapes(troupe: Troupe, session: Session) -> None:
+    record = session.get_one(TroupeRecord, uuid.UUID(troupe.id))
+    record.feeding, record.feeding_territories = "book", True
+    session.flush()
+    member_character(troupe, troupe.player, "Agnes")
+    city = made_map(troupe)["id"]
+    url = f"/troupes/{troupe.id}/feeding-territories"
+    staff = troupe.assistant.client
+    docks = staff.post(url, json={"name": "Docks", "size": "small"}).json()["id"]
+    drawn(troupe, city, kind="territory", territory_id=docks)
+
+    assert staff.delete(f"{url}/{docks}").status_code == 204
+    assert listed(troupe.player, troupe) == {}
+    assert names(read(troupe.player, city))[0] == set()
+
+    assert troupe.player.client.post(f"{url}/{docks}/restore").status_code == 403
+    back = staff.post(f"{url}/{docks}/restore")
+    assert back.status_code == 200 and back.json()["name"] == "Docks", back.text
+    assert set(listed(troupe.player, troupe)) == {"Docks"}
+    assert names(read(troupe.player, city))[0] == {"Docks"}
+    # Again changes nothing; and one whose name was taken since is refused.
+    assert staff.post(f"{url}/{docks}/restore").status_code == 200
+    staff.delete(f"{url}/{docks}")
+    staff.post(url, json={"name": "Docks", "size": "large"})
+    assert staff.post(f"{url}/{docks}/restore").status_code == 409
+
+
 # A Prince's domain on the left of the picture, a Baron's on the right (#1543).
 WEST = [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
 EAST = [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]

@@ -70,6 +70,7 @@ from horatio.models import (
     Map,
     MapArea,
     MapPin,
+    MapTileArea,
     ScheduledGame,
     Troupe,
     TroupeMembership,
@@ -388,6 +389,31 @@ def seen(db: Session, who: Viewer, the_map: Map) -> Seen:
         areas=[(a, t) for a, t in areas if sees_area(who, the_map, a, t)],
         pins=[(p, loc) for p, loc in pins if sees_pin(who, p, loc)],
     )
+
+
+def drawable(db: Session, the_map: Map) -> bool:
+    """Whether the map screen can draw it: a picture map with its picture, or a real-world
+    map whose tiles are ready, where those are switched on (`drawable` in mapLayers.ts)."""
+    if the_map.kind == "image":
+        return the_map.image_id is not None
+    tiles = db.get(MapTileArea, the_map.tile_area_id) if the_map.tile_area_id else None
+    return map_tiles.available() and tiles is not None and tiles.state == "ready"
+
+
+def territories_drawn(db: Session, who: Viewer, troupe: Troupe) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """The maps each of the troupe's feeding territories is drawn on, of the shapes `who`
+    sees (`sees_area`); one with none is left out."""
+    found: dict[uuid.UUID, set[uuid.UUID]] = {}
+    rows = db.execute(
+        select(MapArea, FeedingTerritory, Map)
+        .join(FeedingTerritory, MapArea.territory_id == FeedingTerritory.id)
+        .join(Map, MapArea.map_id == Map.id)
+        .where(Map.troupe_id == troupe.id)
+    )
+    for area, territory, the_map in rows:
+        if sees_area(who, the_map, area, territory):
+            found.setdefault(territory.id, set()).add(the_map.id)
+    return found
 
 
 # --- maps -------------------------------------------------------------------------------

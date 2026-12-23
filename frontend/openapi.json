@@ -41168,6 +41168,123 @@
         "title": "Listed",
         "type": "object"
       },
+      "ListedTerritoryOut": {
+        "description": "A feeding territory on the troupe's list, with its way to the map (#1623): only\nmaps that can be drawn, and only shapes the reader sees on them (horatio.maps).",
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "draw_on": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryMapOut"
+            },
+            "title": "Draw On",
+            "type": "array"
+          },
+          "held_by": {
+            "title": "Held By",
+            "type": "string"
+          },
+          "holder_clan": {
+            "default": "",
+            "title": "Holder Clan",
+            "type": "string"
+          },
+          "holder_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Holder Ids",
+            "type": "array"
+          },
+          "holder_kind": {
+            "default": "unassigned",
+            "enum": [
+              "unassigned",
+              "clan",
+              "character",
+              "rack",
+              "named"
+            ],
+            "title": "Holder Kind",
+            "type": "string"
+          },
+          "holder_words": {
+            "default": "",
+            "title": "Holder Words",
+            "type": "string"
+          },
+          "holders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Holders",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shown_on": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryMapOut"
+            },
+            "title": "Shown On",
+            "type": "array"
+          },
+          "size": {
+            "enum": [
+              "small",
+              "moderate",
+              "notable",
+              "significant",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "size_name": {
+            "title": "Size Name",
+            "type": "string"
+          },
+          "undrawn": {
+            "title": "Undrawn",
+            "type": "boolean"
+          },
+          "vessels": {
+            "title": "Vessels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "size_name",
+          "vessels",
+          "area",
+          "held_by",
+          "holder_ids",
+          "holders",
+          "shown_on",
+          "undrawn",
+          "draw_on"
+        ],
+        "title": "ListedTerritoryOut",
+        "type": "object"
+      },
       "LiveReset": {
         "properties": {
           "asked_themselves": {
@@ -74242,6 +74359,25 @@
           "size"
         ],
         "title": "TerritoryIn",
+        "type": "object"
+      },
+      "TerritoryMapOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "TerritoryMapOut",
         "type": "object"
       },
       "TerritoryOut": {
@@ -125905,7 +126041,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/TerritoryOut"
+                    "$ref": "#/components/schemas/ListedTerritoryOut"
                   },
                   "title": "Response Read Territories Api Troupes  Troupe Id  Feeding Territories Get",
                   "type": "array"
@@ -126086,6 +126222,60 @@
           }
         },
         "summary": "Change Territory",
+        "tags": [
+          "feeding"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/feeding-territories/{territory_id}/restore": {
+      "post": {
+        "description": "Put a revoked territory back on the list, with its shapes on the maps, which are\nkept while it is off it (#1623): an Undo, or a territory won back.",
+        "operationId": "restore_territory_api_troupes__troupe_id__feeding_territories__territory_id__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "territory_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Territory Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerritoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Territory",
         "tags": [
           "feeding"
         ]

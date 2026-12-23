@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, unwrap } from "../../api/client";
-import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapOut, MapPinOut, TerritoryOut } from "../../api/types";
 import { useCatalogue } from "../../catalogue";
 import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
 import { DateInput } from "../../components/DateInput";
@@ -45,8 +45,8 @@ import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type Holder
  * The staff's tools on the map screen (#1522): an explicit edit mode, so a drag pans
  * and a tap draws only when they ask. In it they draw areas point by point and say what
  * each is (a district, a domain claim or a feeding territory's shape), drag and take out
- * points, place pins for the troupe's locations and Havens or plain labelled ones, drag
- * and take them off, and end claims. Each change saves at once, with Undo in its toast
+ * points, place pins for the troupe's locations and Havens or plain labelled ones, unlock
+ * one to move it (#1627) and take them off, and end claims. Each change saves at once, with Undo in its toast
  * (useMapChanges). Phone first: every control is 44 px or more, and nothing needs a hover.
  */
 
@@ -76,13 +76,15 @@ export function useMapTools({
   choose: (c: Chosen | null) => void;
   /** Past claims are shown: one hidden can't be chosen. */
   past: boolean;
-  /** A pin's Move and Lock (#1523), on its panel as on its card. */
+  /** A pin's Unlock to move (#1627), on its panel. */
   pinActions?: (pin: MapPinOut) => ReactNode;
 }) {
   const [wanted, setOn] = useState(false);
   // Tools for those who keep the map or edit a domain on it; taken away with a grant (#1542).
   const on = wanted && (map.can_edit || map.editing.length > 0);
   const [tool, setTool] = useState<Tool>({ kind: "look" });
+  // The territory on the list being drawn, chosen before its shape is (#1623).
+  const [territory, setTerritory] = useState<TerritoryOut | null>(null);
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const changes = useMapChanges(map.id);
@@ -104,7 +106,10 @@ export function useMapTools({
     changes.clearError();
     setTool(next);
   };
-  const look = () => setTool({ kind: "look" });
+  const look = () => {
+    setTool({ kind: "look" });
+    setTerritory(null);
+  };
 
   const editing: Editing = {
     tool,
@@ -136,7 +141,7 @@ export function useMapTools({
     },
   };
 
-  /** A pin dragged while editing (pinDrag.ts), saved with Undo; not while drawing or placing one. */
+  /** The unlocked pin put somewhere while editing, saved with Undo; not while drawing or placing one. */
   const movePin =
     tool.kind === "look" && !editor
       ? (moved: MapPinOut, x: number, y: number) => {
@@ -152,7 +157,7 @@ export function useMapTools({
 
   const stop = () => {
     setOn(false);
-    setTool({ kind: "look" });
+    look();
     setMoving(null);
     changes.clearError();
   };
@@ -160,6 +165,7 @@ export function useMapTools({
   const toolbar = on ? (
     <Toolbar
       tool={tool}
+      territory={territory?.name}
       editor={editor}
       error={changes.error}
       onDraw={() => begin({ kind: "draw", points: [] })}
@@ -192,6 +198,7 @@ export function useMapTools({
           map={map}
           troupeId={troupeId}
           points={tool.points}
+          territory={territory}
           changes={changes}
           onCancel={look}
           onDone={(id) => {
@@ -244,8 +251,15 @@ export function useMapTools({
     on,
     start: () => {
       setOn(true);
-      setTool({ kind: "look" });
+      look();
     },
+    /** Starts editing, drawing the shape of a territory on the list (#1623). */
+    drawTerritory: (t: TerritoryOut) => {
+      setOn(true);
+      begin({ kind: "draw", points: [] });
+      setTerritory(t);
+    },
+    drawingTerritory: on && !!territory,
     stop,
     /** Taps on places choose them: not while drawing or placing a pin. */
     choosing: !on || tool.kind === "look",
@@ -313,6 +327,7 @@ export function PastClaimsSwitch({ map, on, onChange }: { map: Pick<MapOut, "are
 
 function Toolbar({
   tool,
+  territory,
   editor,
   error,
   onDraw,
@@ -322,6 +337,8 @@ function Toolbar({
   onDone,
 }: {
   tool: Tool;
+  /** The territory being drawn, by name, when it was chosen beforehand. */
+  territory?: string;
   /** A domain's editor (#1542), who neither draws districts or claims nor places pins. */
   editor: boolean;
   error: unknown;
@@ -339,6 +356,7 @@ function Toolbar({
       n < FEWEST_POINTS
         ? `Tap the map at each corner of the area: ${n} of at least ${FEWEST_POINTS}.`
         : `${n} points. Tap the first point to finish, or tap on for more.`;
+    if (territory) say = `Drawing ${territory}. ${say}`;
     buttons = (
       <>
         <Button variant="secondary" className={toolButton} disabled={n === 0} title={n === 0 ? "No point to take back yet." : undefined} onClick={onBack}>
@@ -520,6 +538,7 @@ function NewArea({
   map,
   troupeId,
   points,
+  territory: listed,
   changes,
   onCancel,
   onDone,
@@ -527,15 +546,21 @@ function NewArea({
   map: MapOut;
   troupeId: string;
   points: Point[];
+  /** The territory on the list it was drawn for, chosen to begin with (#1623). */
+  territory: TerritoryOut | null;
   changes: MapChanges;
   onCancel: () => void;
   onDone: (id: string) => void;
 }) {
-  const [kind, setKind] = useState<AreaKind>("district");
+  const [kind, setKind] = useState<AreaKind>(listed ? "territory" : "district");
   // A territory is offered first the domain whose border holds it (#1543).
-  const [draft, setDraft] = useState<AreaDraft>(() => ({ ...BLANK, domain_id: domainHolding(domainsOf(map), points)?.id ?? "" }));
+  const [draft, setDraft] = useState<AreaDraft>(() => ({
+    ...BLANK,
+    domain_id: domainHolding(domainsOf(map), points)?.id ?? "",
+    ...(listed && { territory_new: false, territory_id: listed.id, holder: holderOf(listed) }),
+  }));
   // Who holds the territory chosen from the list, as it is: sent only if changed.
-  const [listedHolder, setListedHolder] = useState<HolderDraft | null>(null);
+  const [listedHolder, setListedHolder] = useState<HolderDraft | null>(() => listed && holderOf(listed));
   const territory = kind === "territory";
   const newTerritory = territory && draft.territory_new;
   const holderChanged = newTerritory || !listedHolder || !sameHolder(listedHolder, draft.holder);
@@ -1055,7 +1080,7 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
   );
 }
 
-/** A chosen pin: drag it on the map; a labelled one's label and who sees it; its type, description and picture; take it off. */
+/** A chosen pin: unlock it to move; whether a location's player can move it; a labelled one's label and who sees it; its type, description and picture; take it off. */
 function PinPanel({
   map,
   pin,
@@ -1090,6 +1115,13 @@ function PinPanel({
       message: on ? `Players see ${pin.name} now.` : `Only staff see ${pin.name} now.`,
       undo: () => drawing.changePin(map.id, pin.id, { public: !on }),
     });
+  // Staff's word on the pin's player (#1523), kept with it: not the lock that keeps it still for everyone (#1627).
+  const letPlayer = (on: boolean) =>
+    void changes.run({
+      save: () => drawing.changePin(map.id, pin.id, { locked: !on }),
+      message: on ? `${name}'s player can move its pin now.` : `Only staff can move ${name}'s pin now.`,
+      undo: () => drawing.changePin(map.id, pin.id, { locked: on }),
+    });
   const takeOff = async () => {
     const again = pinIn(pin);
     // A labelled pin's picture goes with it: kept here, so Undo can give it back (#1549).
@@ -1117,8 +1149,18 @@ function PinPanel({
           ×
         </Button>
       </header>
-      <p className="text-mist">Drag the pin on the map to move it.</p>
       {actions}
+      {!plain && (
+        <Toggle
+          end
+          className="min-h-11"
+          label="Its player can move it"
+          hint="For a character's Haven, or a location they control. While this is off, its pin also stays put when its address changes."
+          checked={!pin.locked}
+          disabled={changes.saving}
+          onChange={letPlayer}
+        />
+      )}
       {plain && (
         <>
           <form aria-label={`Label of ${name}`} className="flex flex-wrap items-end gap-2" onSubmit={relabel}>

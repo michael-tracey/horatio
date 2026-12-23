@@ -733,6 +733,7 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
             "POST /troupes/{troupe_id}/feeding-territories",
             "PUT /troupes/{troupe_id}/feeding-territories/{territory_id}",
             "DELETE /troupes/{troupe_id}/feeding-territories/{territory_id}",
+            "POST /troupes/{troupe_id}/feeding-territories/{territory_id}/restore",
             "POST /troupes/{troupe_id}/locations",
             "PATCH /locations/{location_id}",
             "DELETE /locations/{location_id}",

@@ -80,6 +80,7 @@ export type CycleFeedingOut = Schemas["CycleFeedingOut"];
 export type CharacterFeedingOut = Schemas["CharacterFeedingOut"];
 export type HumorOut = Schemas["HumorOut"];
 export type TerritoryOut = Schemas["TerritoryOut"];
+export type ListedTerritoryOut = Schemas["ListedTerritoryOut"];
 export type FeedingCardOut = Schemas["FeedingCardOut"];
 export type TerritoryUseOut = Schemas["TerritoryUseOut"];
 export type AnswerIn = Schemas["AnswerIn"];

@@ -1,5 +1,6 @@
 import type { ClaimantOut, MapAreaOut, MapOut, MapPinOut, WorldMapsOut } from "../../api/types";
 import { pinTypeName } from "./pinTypes";
+import { territoryRowLink } from "./territoryLinks";
 
 /*
  * A troupe's map, as layers (#1521): what each area and pin is, which layer it is on,
@@ -247,16 +248,18 @@ export function claimDates(area: MapAreaOut, format: (iso: string) => string): s
 
 /**
  * Where the place's own record is, for a viewer who may open it: a location's for
- * running staff (players never see the locations' list), the feeding territories' page
- * (#1524), and a claimant character's sheet. Districts and labelled points have none.
+ * running staff (players never see the locations' list), a feeding territory's row on
+ * the list (#1524), which every member reads (#1623), and a claimant character's sheet for
+ * staff. Districts and labelled points have none.
  */
 export function recordLink(place: Place, troupeId: string, staff: boolean): { to: string; label: string } | null {
+  if (place.what === "area" && place.area.kind === "territory" && place.area.territory_id)
+    return { to: territoryRowLink(troupeId, place.area.territory_id), label: "Open the feeding territories" };
   if (!staff) return null;
   if (place.what === "pin") {
     return place.pin.location_id ? { to: `/troupes/${troupeId}/locations/${place.pin.location_id}`, label: "Open the location" } : null;
   }
   const a = place.area;
-  if (a.kind === "territory" && a.territory_id) return { to: `/troupes/${troupeId}/feeding-territories`, label: "Open the feeding territories" };
   if (a.kind === "claim" && a.claimant?.kind === "character" && a.claimant.character_id)
     return { to: `/characters/${a.claimant.character_id}`, label: `Open ${a.claimant.name}` };
   return null;

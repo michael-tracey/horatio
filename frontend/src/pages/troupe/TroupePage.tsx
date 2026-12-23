@@ -306,8 +306,9 @@ export function TroupePage() {
           />
         )}
         {/* Who holds which feeding territory changes in play, as the Authority proclaims it (#1515):
-            a page of its own under City (#1524), while the troupe plays territories. */}
-        {can.running && t.feeding !== "off" && t.feeding_territories && (
+            a page of its own under City (#1524), while the troupe plays territories. Its members
+            read it (#1623), as the domain knows who holds what. */}
+        {(can.running || t.whos_who) && t.feeding !== "off" && t.feeding_territories && (
           <Route
             path="feeding-territories"
             element={

@@ -257,10 +257,10 @@ const TROUPE_GROUPS: Record<string, string[]> = {
   Boons: ["Court"],
   Bonds: ["Court"],
   "Web of obligation": ["Court"],
-  // Staff find Map under City; a player beside The setting (#1524).
+  // Staff find Map and Feeding territories under City; a player beside The setting (#1524, #1623).
   Map: ["City", "Troupe"],
   Locations: ["City"],
-  "Feeding territories": ["City"],
+  "Feeding territories": ["City", "Troupe"],
   Downtimes: ["Between games"],
   "My work": ["Between games"],
   "Fill tables": ["Between games"],

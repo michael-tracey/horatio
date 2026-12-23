@@ -469,21 +469,42 @@ test("maps: a storyteller builds a map from nothing, drawing a claim, ending it 
   await tap(newPin.getByRole("button", { name: /Harbour Warehouse/ }));
   await expect(l.getByText("Placed Harbour Warehouse's pin.")).toBeVisible();
   await expect(drawn.getByRole("button", { name: "Harbour Warehouse, Location" })).toBeVisible();
-  await expect(l.getByRole("region", { name: "Harbour Warehouse" }).getByText("Drag the pin on the map to move it.")).toBeVisible();
+  const unlock = l.getByRole("region", { name: "Harbour Warehouse" }).getByRole("button", { name: "Unlock to move" });
+  await expect(unlock).toBeVisible();
   await l.screenshot(shots("map-pinned"));
-  // Dragging the pin moves it, not the map, as players drag theirs (#1523).
+  // The pin is locked once it is placed (#1627): a drag on it moves the map, and saves nothing.
+  const mapId = new URL((await drawn.locator("image").first().getAttribute("href"))!, l.url()).pathname.split("/")[3]!;
+  const placed = await pinOf(l, mapId, "Harbour Warehouse");
+  let saves = 0;
+  l.on("request", (r) => {
+    if (r.method() === "PATCH" && r.url().includes("/pins/")) saves += 1;
+  });
   const handle = drawn.getByRole("button", { name: "Harbour Warehouse, Location" });
-  await toMiddle(handle);
   // Its 44 px target, not the whole pin with its name beside it.
   const target = handle.locator("circle").first();
-  const from = (await target.boundingBox())!;
-  await l.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await l.mouse.down();
-  await l.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2 - 30, { steps: 5 });
-  await l.mouse.up();
+  const drag = async () => {
+    await toMiddle(drawn);
+    const from = (await target.boundingBox())!;
+    await l.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await l.mouse.down();
+    await l.mouse.move(from.x + from.width / 2 - 40, from.y + from.height / 2 - 30, { steps: 5 });
+    await l.mouse.up();
+    return from;
+  };
+  await drag();
+  expect(await pinOf(l, mapId, "Harbour Warehouse")).toEqual(placed);
+  expect(saves).toBe(0);
+  // Unlocked, it moves, not the map, once: then it is locked again.
+  await tap(unlock);
+  await expect(drawn.getByRole("button", { name: "Harbour Warehouse, Location, unlocked to move" })).toBeVisible();
+  await l.screenshot(shots("map-pin-unlocked"));
+  const from = await drag();
   await expect(l.getByText("Moved Harbour Warehouse.")).toBeVisible();
   const to = (await target.boundingBox())!;
   expect(to.x).toBeLessThan(from.x - 20);
+  await expect(unlock).toBeVisible();
+  await drag();
+  expect(saves).toBe(1);
   await tap(tools.getByRole("button", { name: "Done" }));
   await expect(tools).toBeHidden();
 
@@ -789,6 +810,7 @@ test("maps: a domain is bordered in its sect's colour: staff say a character's, 
   await expect(l.getByText("Saved Sayle's barony.")).toBeVisible();
   const said = "Sayle's barony, Domain claimed by Corbin Sayle, Baron (Anarch)";
   await expect(drawn.getByRole("button", { name: said })).toHaveAttribute("data-colour", "#558c41");
+
   await tap(l.getByRole("toolbar", { name: "Map tools" }).getByRole("button", { name: "Done" }));
   await l.screenshot(shots("map-sects"));
 
@@ -806,6 +828,149 @@ test("maps: a domain is bordered in its sect's colour: staff say a character's, 
   await p.screenshot(shots("map-sects-player"));
   await tap(colours.getByRole("button", { name: "Put back Horatio's colour for Anarch", exact: true }));
   await expect(l.getByText("Anarch domains are shown in Horatio's colour again.")).toBeVisible();
+});
+
+test("maps: a pin on a domain, unlocked, goes where another domain is tapped, which isn't chosen instead (#1627, #1628)", async ({ browser }) => {
+  const custodian = await person(browser, "pinclaim-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pinclaim-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Belfry Court ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Bell Ward", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const half = (y: number) => [[0.05, y], [0.7, y], [0.7, y + 0.4], [0.05, y + 0.4]];
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "North side", claimant: "sect", claimant_name: "Camarilla", points: half(0.05) });
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "South side", claimant: "sect", claimant_name: "Sabbat", points: half(0.55) });
+  await send(l, "POST", `/api/maps/${made.id}/pins`, { x: 0.3, y: 0.7, label: "Bell Tower" });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: Bell Ward" });
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: /^Bell Tower,/ }));
+  const panel = l.getByRole("region", { name: "Bell Tower" });
+  await tap(panel.getByRole("button", { name: "Unlock to move" }));
+  await expect(drawn.getByRole("button", { name: /^Bell Tower,.* unlocked to move$/ })).toBeVisible();
+  await l.screenshot(shots("map-pin-over-domain"));
+  await toMiddle(drawn);
+  const box = (await drawn.locator("image").first().boundingBox())!;
+  const spot = { x: box.x + 0.5 * box.width, y: box.y + 0.25 * box.height };
+  await (isPhone(l) ? l.touchscreen.tap(spot.x, spot.y) : l.mouse.click(spot.x, spot.y));
+  await expect(l.getByText("Moved Bell Tower.")).toBeVisible();
+  const { pins } = await send(l, "GET", `/api/maps/${made.id}`);
+  expect(pins[0].x).toBeCloseTo(0.5, 1);
+  expect(pins[0].y).toBeCloseTo(0.25, 1);
+  // Locked again, and still the one chosen.
+  await expect(panel.getByRole("button", { name: "Unlock to move" })).toBeVisible();
+  await expect(l.getByRole("region", { name: "North side" })).toHaveCount(0);
+});
+
+test("maps: the feeding territories' list and the map lead to each other, staff draw one from its row, and Revoke has Undo (#1623)", async ({ browser }) => {
+  const custodian = await person(browser, "terrlink-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "terrlink-lead");
+  const player = await person(browser, "terrlink-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Linked Grounds ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  await havenVampire(p, l, troupe.id, "Odile Marchetti");
+  const wharf = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Salt Wharf", size: "small" });
+  await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Tannery Row", size: "small" });
+  const addMap = async (name: string) => {
+    const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name, kind: "image" });
+    const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+      headers: HEADERS,
+      multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+    });
+    expect(picture.status(), await picture.text()).toBe(200);
+    return made.id as string;
+  };
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  const listOf = (page: Page) => page.getByRole("region", { name: "Feeding territories" });
+  const row = (page: Page, name: string) => listOf(page).getByRole("listitem").filter({ hasText: name });
+
+  // With no map, a row leads nowhere and says nothing of one.
+  await l.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await expect(row(l, "Salt Wharf")).toBeVisible();
+  await expect(listOf(l).getByText("Not drawn on the map.")).toHaveCount(0);
+
+  // With one, Draw it opens it drawing, the territory chosen.
+  const first = await addMap("The waterfront");
+  await l.reload();
+  await expect(listOf(l).getByText("Not drawn on the map.")).toHaveCount(2);
+  await l.screenshot(shots("territories-undrawn"));
+  await tap(row(l, "Salt Wharf").getByRole("link", { name: "Draw it on the map: Salt Wharf" }));
+  await expect(l).toHaveURL(new RegExp(`/map\\?map=${first}&draw=${wharf.id}$`));
+  const tools = l.getByRole("toolbar", { name: "Map tools" });
+  await expect(tools.getByText("Drawing Salt Wharf. Tap the map at each corner of the area: 0 of at least 3.")).toBeVisible();
+  const drawn = l.getByRole("group", { name: "Map: The waterfront" });
+  for (const [i, [x, y]] of ([[0.2, 0.3], [0.5, 0.3], [0.5, 0.6]] as [number, number][]).entries()) {
+    await toMiddle(drawn);
+    const box = (await drawn.locator("image").first().boundingBox())!;
+    const point = { x: box.x + x * box.width, y: box.y + y * box.height };
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+    await expect(tools.getByText(i < 2 ? `: ${i + 1} of at least 3.` : "Drawing Salt Wharf. 3 points.")).toBeVisible();
+  }
+  await tap(drawn.getByRole("button", { name: "Finish the shape at its first point" }));
+  const form = l.getByRole("form", { name: "The new area" });
+  await expect(form.getByLabel("Feeding territory").locator("option:checked")).toHaveText("Salt Wharf");
+  await l.screenshot(shots("territory-draw-it"));
+  await tap(form.getByRole("button", { name: "Save the feeding territory" }));
+  await expect(l.getByText("Drew Salt Wharf.")).toBeVisible();
+  // The address no longer asks for the drawing.
+  await expect(l).toHaveURL(new RegExp(`/map\\?map=${first}$`));
+
+  // The map's link goes to its row, and the row back to it, with its card open.
+  await tap(l.getByRole("region", { name: "Salt Wharf" }).getByRole("link", { name: "Open the feeding territories" }));
+  await expect(l).toHaveURL(new RegExp(`/feeding-territories#territory-${wharf.id}$`));
+  await expect(l.locator(`#territory-${wharf.id}`)).toBeInViewport();
+  await tap(row(l, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" }));
+  await expect(l.getByRole("region", { name: "Salt Wharf" })).toBeVisible();
+  // The address holds when it is opened afresh.
+  await l.reload();
+  await expect(l.getByRole("region", { name: "Salt Wharf" })).toBeVisible();
+  await l.screenshot(shots("territory-on-the-map"));
+
+  // A player has the list, and Show on the map, and nothing to draw with.
+  await p.goto(`/troupes/${troupe.id}`);
+  await troupeTab(p, "Feeding territories");
+  await expect(row(p, "Tannery Row").getByText("Not drawn on the map.")).toBeVisible();
+  await expect(p.getByRole("link", { name: /^Draw it/ })).toHaveCount(0);
+  await expect(listOf(p).getByRole("button")).toHaveCount(0);
+  await p.screenshot(shots("territories-player"));
+  await row(p, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" }).click();
+  const card = p.getByRole("region", { name: "Salt Wharf" });
+  await expect(card.getByRole("link", { name: "Open the feeding territories" })).toBeVisible();
+
+  // With a second map, Draw it asks which.
+  const second = await addMap("The old town");
+  await l.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await tap(row(l, "Tannery Row").getByRole("button", { name: "Draw it on the map: Tannery Row" }));
+  const asked = l.getByRole("dialog", { name: "Draw Tannery Row on which map?" });
+  await expect(asked.getByRole("link")).toHaveText(["The waterfront", "The old town"]);
+  await expect(asked.getByRole("link", { name: "The old town" })).toHaveAttribute("href", new RegExp(`map=${second}&draw=`));
+  await l.screenshot(shots("territory-which-map"));
+  await tap(asked.getByRole("button", { name: "Close" }));
+
+  // Revoked, it leaves the list and the player's map; Undo puts back both.
+  await tap(row(l, "Salt Wharf").getByRole("button", { name: "Edit Salt Wharf" }));
+  await tap(listOf(l).getByRole("button", { name: "Revoke it" }));
+  await expect(l.getByText("Salt Wharf is off the list.")).toBeVisible();
+  await expect(row(l, "Salt Wharf")).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(l.getByText("Salt Wharf is back on the list.")).toBeVisible();
+  await expect(row(l, "Salt Wharf").getByRole("link", { name: "Show Salt Wharf on the map" })).toBeVisible();
+  await p.reload();
+  await expect(card).toBeVisible();
 });
 
 /**
@@ -1066,13 +1231,23 @@ test.describe("maps: real-world maps in Setup", () => {
     await tap(l.getByRole("button", { name: "Show the whole map" }));
     await expect.poll(partWide).toBeGreaterThan(mapWide);
 
-    // A pin for the station, where the map is tapped; then dragged, which moves it, not the map.
+    // A pin for the station, where the map is tapped; locked there, so a drag moves the map (#1627);
+    // then unlocked and dragged, which moves it, not the map.
     await tap(tools.getByRole("button", { name: "Add a pin" }));
     await expect(tools.getByText("Tap the map where the pin goes.")).toBeVisible();
     await tapAt(0, 60);
     await tap(l.getByRole("region", { name: "The new pin" }).getByRole("button", { name: /Union Station/ }));
     await expect(l.getByText("Placed Union Station's pin.")).toBeVisible();
     const pinned = (await pinOf(l, map.id, "Union Station"))!;
+    const still = await at(0, 60);
+    await l.mouse.move(still.x, still.y);
+    await l.mouse.down();
+    await l.mouse.move(still.x + 40, still.y + 30, { steps: 5 });
+    await l.mouse.up();
+    expect(await pinOf(l, map.id, "Union Station")).toEqual(pinned);
+    await tap(l.getByRole("button", { name: "Show the whole map" }));
+    const unlock = l.getByRole("region", { name: "Union Station" }).getByRole("button", { name: "Unlock to move" });
+    await tap(unlock);
     const from = await overPin(drawn, () => at(0, 60));
     await l.mouse.down();
     await l.mouse.move(from.x + 40, from.y + 30, { steps: 5 });
@@ -1081,6 +1256,7 @@ test.describe("maps: real-world maps in Setup", () => {
     const moved = (await pinOf(l, map.id, "Union Station"))!;
     expect(moved.x).toBeGreaterThan(pinned.x);
     expect(moved.y).toBeLessThan(pinned.y);
+    await expect(unlock).toBeVisible();
     await tap(tools.getByRole("button", { name: "Done" }));
     await expect(tools).toBeHidden();
   });
@@ -1546,14 +1722,9 @@ test("maps: a player places their Haven's pin by hand on a picture map and moves
   expect([placed.auto, placed.placed_from]).toEqual([false, "2 Steeple Row"]);
   await o.screenshot(shots("map-pin-placed"));
 
-  // They move it: dragged with a mouse, or with Move and a tap on a phone.
-  if (isPhone(o)) {
-    await pin.tap();
-    await o.getByRole("region", { name: "The Belfry" }).getByRole("button", { name: "Move" }).tap();
-    await expect(o.getByRole("status").filter({ hasText: "Tap the map where you'd move The Belfry to." })).toBeVisible();
-    await tap(middle.x + 60, middle.y);
-  } else {
-    // Where the pin is now: the bar over the map has gone, and the map moved up.
+  // It is locked there: a drag on it moves the map, and the pin stays (#1627).
+  const drag = async () => {
+    // Where the pin is now: the bar over the map comes and goes, and the map moves with it.
     const at = (await pin.boundingBox())!;
     const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 };
     await o.mouse.move(from.x, from.y);
@@ -1561,17 +1732,37 @@ test("maps: a player places their Haven's pin by hand on a picture map and moves
     await o.mouse.move(from.x + 30, from.y, { steps: 3 });
     await o.mouse.move(from.x + 60, from.y, { steps: 3 });
     await o.mouse.up();
-  }
-  await expect.poll(async () => (await pinOf(o, map.id, "The Belfry"))!.x).toBeGreaterThan(placed.x + 0.01);
+  };
+  await drag();
+  expect(await pinOf(o, map.id, "The Belfry")).toEqual(placed);
+  await o.getByRole("button", { name: "Show the whole map" }).click();
 
-  // The lead locks it where it is: its player can't move it any more.
+  // They move it with Move on its card: then dragged with a mouse, or put with a tap on a phone.
+  if (isPhone(o)) await pin.tap();
+  else await pin.click();
+  await o.getByRole("region", { name: "The Belfry" }).getByRole("button", { name: "Move" }).click();
+  await expect(o.getByRole("status").filter({ hasText: "Tap the map where you'd move The Belfry to, or drag it." })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "The Belfry, Your character's Haven, unlocked to move" })).toBeVisible();
+  await o.screenshot(shots("map-pin-moving"));
+  if (isPhone(o)) await tap(middle.x + 60, middle.y);
+  else await drag();
+  await expect.poll(async () => (await pinOf(o, map.id, "The Belfry"))!.x).toBeGreaterThan(placed.x + 0.01);
+  await expect(drawn.getByRole("button", { name: /unlocked to move/ })).toHaveCount(0);
+
+  // The lead says its player can't move it any more, in the map's tools: the card has no locks.
   await l.goto(`/troupes/${troupe.id}/map`);
   const staffPin = l.getByRole("group", { name: "Map: Pin city" }).getByRole("button", { name: "The Belfry, Haven" });
   if (isPhone(l)) await staffPin.tap();
   else await staffPin.click();
   const staffCard = l.getByRole("region", { name: "The Belfry" });
-  await staffCard.getByRole("button", { name: "Lock where it is" }).click();
-  await expect(staffCard.getByRole("button", { name: "Unlock" })).toBeVisible();
+  await expect(staffCard).toBeVisible();
+  await expect(staffCard.getByRole("button", { name: /Move|Lock|Unlock/ })).toHaveCount(0);
+  await l.getByRole("button", { name: "Edit the map" }).click();
+  const may = staffCard.getByRole("switch", { name: "Its player can move it" });
+  await expect(may).toBeChecked();
+  await may.click();
+  await expect(l.getByText("Only staff can move The Belfry's pin now.")).toBeVisible();
+  await expect(may).not.toBeChecked();
   await o.reload();
   if (isPhone(o)) await pin.tap();
   else await pin.click();
@@ -1703,7 +1894,21 @@ test("maps: a player's Haven is pinned on a real-world map from its address, the
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toBeHidden();
 
-  // They drag it a street or two along; it stops following the address.
+  // It is locked: a drag on it moves the map alone (#1627).
+  const still = await onScreen(drawn, view, placed.x, placed.y);
+  await o.mouse.move(still.x, still.y);
+  await o.mouse.down();
+  await o.mouse.move(still.x + 60, still.y, { steps: 5 });
+  await o.mouse.up();
+  expect(await pinOf(l, map.id, "The Lantern")).toEqual(placed);
+  await o.getByRole("button", { name: "Show the whole map" }).click();
+
+  // With Move they drag it a street or two along; it stops following the address.
+  const again = await onScreen(drawn, view, placed.x, placed.y);
+  if (isPhone(o)) await o.touchscreen.tap(again.x, again.y);
+  else await o.mouse.click(again.x, again.y);
+  await card.getByRole("button", { name: "Move" }).click();
+  await expect(card).toBeHidden();
   const from = await overPin(drawn, () => onScreen(drawn, view, placed.x, placed.y));
   await o.mouse.down();
   await o.mouse.move(from.x + 30, from.y, { steps: 3 });
@@ -1753,28 +1958,51 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
   });
 
   const placed = () => onScreen(drawn, view, view.lon, view.lat);
-  let from = await overPin(drawn, placed);
   const cdp = await l.context().newCDPSession(l);
   const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", at?: { x: number; y: number }) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+  // The pin's panel, once the tools are open.
   const card = l.getByRole("region", { name: "Lost Mitten" });
+  const unlock = card.getByRole("button", { name: "Unlock to move" });
+
+  // Until it is unlocked a drag on it moves the map, not the pin, and saves nothing (#1627).
+  const start = await placed();
+  if (isPhone(l)) {
+    await touch("touchStart", start);
+    await touch("touchMove", { x: start.x + 20, y: start.y - 20 });
+    await touch("touchMove", { x: start.x + 40, y: start.y - 40 });
+    await touch("touchEnd");
+  } else {
+    await l.mouse.move(start.x, start.y);
+    await l.mouse.down();
+    await l.mouse.move(start.x + 40, start.y - 40, { steps: 5 });
+    await l.mouse.up();
+  }
+  expect((await pinOf(l, map.id, "Lost Mitten"))!.x).toBe(view.lon);
+  expect(saves).toBe(0);
+  const whole = () => l.getByRole("button", { name: "Show the whole map" }).click();
+  await whole();
+  await l.getByRole("button", { name: "Edit the map" }).click();
 
   // A press that wanders a little is a tap: it chooses the pin, and moves and saves nothing (#1593).
-  const shaky = { x: from.x + 4, y: from.y + 3 };
+  const near = await placed();
+  const shaky = { x: near.x + 4, y: near.y + 3 };
   if (isPhone(l)) {
-    await touch("touchStart", from);
+    await touch("touchStart", near);
     await touch("touchMove", shaky);
     await touch("touchEnd");
   } else {
+    await l.mouse.move(near.x, near.y);
     await l.mouse.down();
     await l.mouse.move(shaky.x, shaky.y, { steps: 2 });
     await l.mouse.up();
   }
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "Close" }).click();
-  await expect(card).toBeHidden();
   expect(saves).toBe(0);
+  await whole();
+  await unlock.click();
 
-  // Dragged off and back again it is no tap, however near it ends: it is saved, and not chosen.
+  // Dragged off and back again it is no tap, however near it ends: it is saved, and locked again.
+  let from: { x: number; y: number };
   if (!isPhone(l)) {
     from = await overPin(drawn, placed);
     await l.mouse.down();
@@ -1782,7 +2010,7 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
     await l.mouse.move(from.x + 2, from.y, { steps: 3 });
     await l.mouse.up();
     await expect.poll(async () => (await pinOf(l, map.id, "Lost Mitten"))!.x).toBeGreaterThan(view.lon);
-    await expect(card).toBeHidden();
+    await unlock.click();
     expect(saves).toBe(1);
     saves = 0;
   }

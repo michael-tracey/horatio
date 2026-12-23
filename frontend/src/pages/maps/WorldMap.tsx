@@ -8,12 +8,12 @@ import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
 import { givenUp, toSight, type CardBox } from "./inSight";
 import { areaFeatures, around, LAYERS, pinFeatures, type BaseLayer, type Chosen, type Target } from "./mapLayers";
-import { LAYER_COLOUR, markSize, ZoomButtons } from "./mapParts";
+import { LAYER_COLOUR, markSize, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
 import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
 import { addMarks } from "./worldMarks";
-import { dragPins } from "./worldPinDrag";
+import { dragPins, pinKeys } from "./worldPinDrag";
 
 /*
  * A real-world map (#1521): MapLibre GL drawing the tiles Horatio keeps for the map's
@@ -86,6 +86,7 @@ export default function WorldMap({
   card = null,
   onChoose,
   onPoint,
+  unlocked = null,
   onDrag,
   onReady,
   editing,
@@ -104,7 +105,9 @@ export default function WorldMap({
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed (#1523): a tap on the map, as longitude and latitude. */
   onPoint?: (lon: number, lat: number) => void;
-  /** A pin the viewer may move, dragged to a new spot (worldPinDrag.ts). */
+  /** The pin unlocked to move (#1627), by id. */
+  unlocked?: string | null;
+  /** The unlocked pin dragged to a new spot (worldPinDrag.ts). */
   onDrag?: (pin: MapPinOut, lon: number, lat: number) => void;
   /** The map once it has loaded, and null once it goes: for "Use this view", and for staff to start editing (#1541). */
   onReady?: (map: Maplibre | null) => void;
@@ -117,8 +120,8 @@ export default function WorldMap({
   const [loaded, setLoaded] = useState<Maplibre | null>(null);
   const [failed, setFailed] = useState(false);
   // What the map shows, for its load and its taps, which run outside React's renders.
-  const latest = useRef({ areas, pins, onChoose, onPoint, onDrag, onReady });
-  latest.current = { areas, pins, onChoose, onPoint, onDrag, onReady };
+  const latest = useRef({ areas, pins, onChoose, onPoint, unlocked, onDrag, onReady });
+  latest.current = { areas, pins, onChoose, onPoint, unlocked, onDrag, onReady };
   // What it keeps to as it is moved: its tiles, and anything on it past them.
   const reach = useRef(where.box);
   reach.current = useMemo(() => reaching(where.box, [...areas.flatMap((a) => a.points), ...pins.map((p) => [p.x, p.y])]), [where.box.join(","), areas, pins]);
@@ -214,6 +217,8 @@ export default function WorldMap({
         layout: { "icon-image": ["get", "mark"], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-z-order": "source" },
       });
       m.addLayer({ id: "pins-chosen", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": ifTyped(markSize("bar") + 3, 11), "circle-opacity": 0, "circle-stroke-color": colour("parchment"), "circle-stroke-width": 3 } });
+      // The pin unlocked to move, ringed.
+      m.addLayer({ id: "pins-unlocked", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": ifTyped(markSize("bar") + UNLOCKED_ROOM, markSize(null) + UNLOCKED_ROOM), "circle-opacity": 0, "circle-stroke-color": colour("gold"), "circle-stroke-width": 2.5 } });
       m.addLayer({
         id: "pins-names",
         type: "symbol",
@@ -226,13 +231,15 @@ export default function WorldMap({
       latest.current.onReady?.(m);
     });
     m.on("click", (e) => {
-      const { onPoint: placing } = latest.current;
-      if (placing) {
+      const { onPoint: placing, unlocked: free } = latest.current;
+      const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
+      const pin = hit.find((f) => f.properties?.what === "pin");
+      // While a pin is moved, a tap on it leaves it be, and one on another chooses that.
+      if (free && hit.some((f) => f.properties?.id === free)) return;
+      if (placing && !(free && pin)) {
         placing(e.lngLat.lng, e.lngLat.lat);
         return;
       }
-      const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
-      const pin = hit.find((f) => f.properties?.what === "pin");
       const found = pin ?? hit.find((f) => f.properties?.what === "area");
       latest.current.onChoose(found ? { what: found.properties.what as Chosen["what"], id: String(found.properties.id) } : null);
     });
@@ -267,7 +274,9 @@ export default function WorldMap({
     if (!m || !loaded) return;
     m.setFilter("areas-chosen", ["==", ["get", "id"], chosen?.what === "area" ? chosen.id : ""]);
     m.setFilter("pins-chosen", ["==", ["get", "id"], chosen?.what === "pin" ? chosen.id : ""]);
-  }, [chosen, loaded]);
+    m.setFilter("pins-unlocked", ["==", ["get", "id"], unlocked ?? ""]);
+  }, [chosen, unlocked, loaded]);
+  useEffect(() => (loaded && unlocked ? pinKeys(loaded, () => latest.current) : undefined), [unlocked, loaded]);
 
   // To the place asked for, after its layer is drawn and in reach. MapLibre jumps there for
   // anyone who asks for less motion. And a chosen pin out from under its card, gone to or
