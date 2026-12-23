@@ -630,7 +630,7 @@ A part of the city drawn on a map as claimed by someone: a sect, a character (on
 _Avoid_: Domain (for the drawn shape alone), turf, territory (that is feeding's)
 
 **Map Pin**:
-A point on a map: one of the troupe's locations, Havens included, seen by whoever may see that location on a map, or a plain point staff label and may make public. A location has at most one pin on a map. It records who put it where it is and whether Horatio placed it from the location's address: on a real-world map, Horatio places a Haven's pin, and a pin for each location a player's character controls, from its address. One moved by hand no longer follows the address. A player places and moves their own character's Haven's pin, and on a real-world map those of the locations their character controls; staff move any, and can lock one where it is so its player can't.
+A point on a map: one of the troupe's locations, Havens included, seen by whoever may see that location on a map, or a plain point staff label and may make public. A location has at most one pin on a map. It records who put it where it is and whether Horatio placed it from the location's address: on a real-world map, Horatio places a Haven's pin, and a pin for each location a player's character controls, from its address. One moved by hand no longer follows the address. A player places and moves their own character's Haven's pin, and on a real-world map those of the locations their character controls; staff move any, and can lock one where it is so its player can't. On the screen every pin stays put until whoever may move it unlocks it to move, and it locks again once placed; that is never recorded.
 _Avoid_: Marker, place (for the pin)
 
 **Pin Type**:

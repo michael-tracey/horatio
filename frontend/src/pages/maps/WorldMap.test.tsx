@@ -126,7 +126,23 @@ class FakeAttribution {
   }
 }
 
+// A marker's element is on the page while it is on the map.
+class FakeMarker {
+  constructor(private options: { element: HTMLElement }) {}
+  setLngLat() {
+    return this;
+  }
+  addTo() {
+    document.body.append(this.options.element);
+    return this;
+  }
+  remove() {
+    this.options.element.remove();
+  }
+}
+
 vi.mock("maplibre-gl", () => ({
+  Marker: FakeMarker,
   Map: FakeMap,
   AttributionControl: FakeAttribution,
   LngLat: class { constructor(public lng: number, public lat: number) {} },
@@ -307,7 +323,7 @@ describe("a real-world map (#1521)", () => {
   it("draws the areas and pins it is given once loaded, and again when the layers change", () => {
     const { map, rerender } = draw();
     act(() => map.fire("load"));
-    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-names"]);
+    expect(map.layers.map((l) => l.id)).toEqual(["areas-fill", "areas-line", "areas-dashed", "areas-dotted", "areas-chosen", "areas-names", "pins-hit", "pins", "pins-types", "pins-chosen", "pins-unlocked", "pins-names"]);
     expect((map.sources.areas!.data as { features: unknown[] }).features).toHaveLength(1);
     expect((map.sources.pins!.data as { features: { properties: { id: string } }[] }).features[0]!.properties.id).toBe("h1");
     rerender(<WorldMap name="Toronto" style="/api/world-maps/areas/a1/style.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} />);
@@ -412,8 +428,8 @@ describe("players' pins on a real-world map (#1523)", () => {
   const place = (map: FakeMap) => (map.sources.pins!.data as { features: { geometry: { coordinates: number[] } }[] }).features[0]!.geometry.coordinates;
   const near = (lng: number, lat: number) => [expect.closeTo(lng, 6), expect.closeTo(lat, 6)];
   const movable = { ...haven, movable: true };
-  // A map with a pin the viewer may move, loaded; and how many listeners for a drag it has left on the page.
-  function ready() {
+  // A map with a pin the viewer may move, unlocked unless told, loaded; and how many listeners for a drag it has left on the page.
+  function ready({ unlocked = "h1" as string | null, ...more }: Partial<Parameters<typeof WorldMap>[0]> = {}) {
     const left: string[] = [];
     const gone = (type: string) => left.includes(type) && left.splice(left.indexOf(type), 1);
     const [add, remove] = [window.addEventListener.bind(window), window.removeEventListener.bind(window)];
@@ -430,10 +446,13 @@ describe("players' pins on a real-world map (#1523)", () => {
       remove(type, listener, options);
     });
     const [onDrag, onChoose] = [vi.fn(), vi.fn()];
-    const shown = render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[movable]} chosen={null} onChoose={onChoose} onDrag={onDrag} />);
+    const pins = [movable];
+    const areas: MapAreaOut[] = [];
+    const drawn = (free: string | null) => <WorldMap name="Toronto" style="/s.json" where={where} areas={areas} pins={pins} chosen={null} onChoose={onChoose} unlocked={free} onDrag={onDrag} {...more} />;
+    const shown = render(drawn(unlocked));
     const map = made[made.length - 1]!;
     act(() => map.fire("load"));
-    return { ...shown, map, onDrag, onChoose, left };
+    return { ...shown, map, onDrag, onChoose, left, lock: () => shown.rerender(drawn(null)) };
   }
   afterEach(async () => {
     // The click that would end a drag is listened for until the next timer.
@@ -441,7 +460,72 @@ describe("players' pins on a real-world map (#1523)", () => {
     vi.restoreAllMocks();
   });
 
-  it("drags a pin the viewer may move, without panning, and says where it was let go", () => {
+  it("leaves a pin that is locked to the map's pan, and a tap chooses it (#1627)", () => {
+    const { map, onDrag, onChoose, left } = ready({ unlocked: null });
+    for (const [type, fingers] of [["mousedown", []], ["touchstart", [finger(7, -79.38, 43.65)]]] as const) {
+      const down = press("h1", { fingers: [...fingers] });
+      map.fire(`${type}:pins-hit`, down);
+      expect(down.preventDefault).not.toHaveBeenCalled();
+      over(map, "mousemove", -79.37, 43.66);
+      over(map, "mouseup", -79.37, 43.66);
+    }
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+    expect(map.filters["pins-unlocked"]).toEqual(["==", ["get", "id"], ""]);
+    click(map, -79.38, 43.65);
+    expect(onChoose.mock.calls).toEqual([[{ what: "pin", id: "h1" }]]);
+  });
+
+  it("rings the unlocked pin, and moves it with the arrow keys and Enter, or puts it back when it is locked (#1627)", () => {
+    const { map, onDrag, lock } = ready();
+    expect(map.filters["pins-unlocked"]).toEqual(["==", ["get", "id"], "h1"]);
+    const button = screen.getByRole("button", { name: "Agnes's flat, unlocked to move" });
+    expect(document.activeElement).toBe(button);
+    // Enter before it has moved puts nothing anywhere.
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.keyDown(button, { key: "ArrowRight" });
+    fireEvent.keyDown(button, { key: "ArrowUp" });
+    expect(place(map)).toEqual(near(-79.37, 43.66));
+    expect(onDrag).not.toHaveBeenCalled();
+    fireEvent.keyDown(button, { key: "Enter" });
+    expect(onDrag.mock.calls).toEqual([[movable, ...near(-79.37, 43.66)]]);
+    fireEvent.keyDown(button, { key: "ArrowRight" });
+    lock();
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    expect(onDrag).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Agnes's flat, unlocked to move" })).toBeNull();
+  });
+
+  it("puts the pin back, saving nothing, when Escape is pressed in the middle of a drag (#1627)", () => {
+    const { map, onDrag, left } = ready();
+    map.fire("mousedown:pins-hit", press("h1"));
+    over(map, "mousemove", -79.37, 43.66);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(place(map)).toEqual([-79.38, 43.65]);
+    over(map, "mouseup", -79.37, 43.66);
+    expect(onDrag).not.toHaveBeenCalled();
+    expect(left).toEqual([]);
+  });
+
+  it("while a pin is unlocked, a tap says where it goes, on an area too; one on it does nothing, and one on another pin chooses that (#1627)", () => {
+    const onPoint = vi.fn();
+    const { map, onChoose } = ready({ onPoint });
+    const tap = (...hits: { what: string; id: string }[]) => {
+      map.hits = hits.map((properties) => ({ properties }));
+      map.fire("click", { point: { x: 1, y: 1 }, ...at(-79.4, 43.6) });
+    };
+    tap({ what: "pin", id: "other" }, { what: "pin", id: "h1" });
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(onPoint).not.toHaveBeenCalled();
+    tap({ what: "area", id: "d1" });
+    expect(onPoint.mock.calls).toEqual([[-79.4, 43.6]]);
+    tap({ what: "pin", id: "other" }, { what: "area", id: "d1" });
+    expect(onChoose.mock.calls).toEqual([[{ what: "pin", id: "other" }]]);
+    expect(onPoint).toHaveBeenCalledTimes(1);
+  });
+
+  it("drags the unlocked pin, without panning, and says where it was let go", () => {
     const { map, onDrag, left } = ready();
     const down = press("h1");
     map.fire("mousedown:pins-hit", down);
@@ -501,27 +585,26 @@ describe("players' pins on a real-world map (#1523)", () => {
     expect(left).toEqual([]);
   });
 
-  it("takes a press that wanders less than on a picture map for a tap: it chooses the pin, and saves and moves nothing (#1593)", () => {
+  it("takes a press that wanders less than on a picture map for a tap: it saves and moves nothing, and leaves the pin unlocked (#1593, #1627)", () => {
     const { map, onDrag, onChoose, left } = ready();
     map.fire("mousedown:pins-hit", press("h1"));
     over(map, "mousemove", -79.375, 43.65);
     expect(place(map)).toEqual([-79.38, 43.65]);
     over(map, "mouseup", -79.375, 43.65);
     click(map, -79.375, 43.65);
-    expect(onChoose.mock.calls).toEqual([[{ what: "pin", id: "h1" }]]);
     // With a finger, whose tap the browser makes a click of where it landed.
     map.fire("touchstart:pins-hit", press("h1", { fingers: [finger(7, -79.38, 43.65)] }));
     touch(map, "touchmove", [finger(7, -79.377, 43.654)]);
     expect(place(map)).toEqual([-79.38, 43.65]);
     expect(touch(map, "touchend", [finger(7, -79.377, 43.654)])).toBe(true);
     click(map, -79.38, 43.65);
-    expect(onChoose).toHaveBeenCalledTimes(2);
+    expect(onChoose).not.toHaveBeenCalled();
     expect(onDrag).not.toHaveBeenCalled();
     expect(left).toEqual([]);
   });
 
   it("drags a pin moved further than a tap wanders, though it comes back near where it was, and doesn't choose it (#1593)", async () => {
-    const { map, onDrag, onChoose } = ready();
+    const { map, onDrag, onChoose, lock } = ready();
     map.fire("mousedown:pins-hit", press("h1"));
     over(map, "mousemove", -79.373, 43.65);
     expect(place(map)).toEqual(near(-79.373, 43.65));
@@ -542,6 +625,7 @@ describe("players' pins on a real-world map (#1523)", () => {
     over(map, "mousemove", -79.3, 43.6);
     over(map, "mouseup", -79.3, 43.6);
     await new Promise((done) => setTimeout(done));
+    lock();
     click(map, -79.38, 43.65);
     expect(onChoose).toHaveBeenCalledTimes(1);
   });
@@ -596,7 +680,7 @@ describe("players' pins on a real-world map (#1523)", () => {
 
   it("leaves a pin the viewer may not move to the map's pan", () => {
     const onDrag = vi.fn();
-    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} onDrag={onDrag} />);
+    render(<WorldMap name="Toronto" style="/s.json" where={where} areas={[]} pins={[haven]} chosen={null} onChoose={vi.fn()} unlocked="h1" onDrag={onDrag} />);
     const map = made[made.length - 1]!;
     act(() => map.fire("load"));
     const down = press("h1");
