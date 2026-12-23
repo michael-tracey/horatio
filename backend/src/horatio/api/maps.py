@@ -130,6 +130,16 @@ class TerritoryHolderOut(BaseModel):
     holder_ids: list[uuid.UUID] = []
 
 
+class TerritoryFactsOut(BaseModel):
+    """What a feeding territory is (#1621, #1622), as the territories' list has it."""
+
+    size: Size
+    size_name: str
+    vessels: int
+    # Where it is, in words.
+    area: str
+
+
 class MapAreaOut(BaseModel):
     id: uuid.UUID
     kind: AreaKind
@@ -146,6 +156,8 @@ class MapAreaOut(BaseModel):
     territory_id: uuid.UUID | None
     # The territory has been taken off the list (staff see its shape still).
     territory_archived: bool
+    # A territory's: its size and area; its name is the shape's.
+    territory: TerritoryFactsOut | None = None
     # A territory's: who holds it, and the domain claim whose border holds it (#1543),
     # given only to a viewer who sees that claim.
     holder: TerritoryHolderOut | None = None
@@ -265,6 +277,14 @@ class NewTerritoryIn(BaseModel):
     size: Size = "small"
 
 
+class TerritoryDetailsIn(BaseModel):
+    """A feeding territory's own details, as its list has them (#1622): only staff's."""
+
+    name: str = Field(min_length=1, max_length=120)
+    size: Size
+    area: str = Field(default="", max_length=300)
+
+
 class TerritoryHolderIn(BaseModel):
     """Who a territory is assigned to (#1543): a clan, by clan without the bloodline; a
     character, as a personal domain; the Rack, one in a domain at most; someone named
@@ -311,8 +331,10 @@ class MapAreaChange(BaseModel):
     # Set to end a claim: it stays, as the domain's history.
     ends_on: date | None = None
     territory_id: uuid.UUID | None = None
-    # A territory's: who it is assigned to; the domain it is in, null for none; and
-    # whether it is revoked, off the territories' list, or back on it.
+    # A territory's: its name, size and where it is; who it is assigned to; the domain it
+    # is in, null for none; and whether it is revoked, off the territories' list, or back
+    # on it.
+    territory: TerritoryDetailsIn | None = None
     holder: TerritoryHolderIn | None = None
     domain_id: uuid.UUID | None = None
     revoked: bool | None = None
@@ -447,6 +469,16 @@ def holder_out(db: Session, troupe: Troupe, territory: FeedingTerritory) -> Terr
     )
 
 
+def territory_facts(territory: FeedingTerritory) -> TerritoryFactsOut:
+    size = territories.SIZES[territory.size]
+    return TerritoryFactsOut(
+        size=territory.size,  # type: ignore[arg-type]  # checked by the database
+        size_name=size.name,
+        vessels=size.vessels,
+        area=territory.area,
+    )
+
+
 def area_out(
     db: Session,
     who: maps.Viewer,
@@ -470,6 +502,7 @@ def area_out(
         current=area.kind == "claim" and maps.current(area, who.today),
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
+        territory=territory_facts(territory) if territory is not None else None,
         holder=holder_out(db, troupe, territory) if territory is not None else None,
         domain_id=domain,
         notes=area.notes if who.staff else "",
@@ -727,7 +760,7 @@ AREA_NULLABLE = {
     "domain_id",
 }
 # A territory's, which are its territory's and not the shape's.
-TERRITORY_FIELDS = {"new_territory", "holder", "revoked"}
+TERRITORY_FIELDS = {"new_territory", "territory", "holder", "revoked"}
 
 
 def changes(body: BaseModel, nullable: set[str]) -> dict[str, Any]:
@@ -798,12 +831,21 @@ def holder_spec(
     return spec
 
 
-def assign(
-    db: Session, user: User, troupe: Troupe, territory_id: uuid.UUID, holder: TerritoryHolderIn
+def change_territory(
+    db: Session,
+    user: User,
+    troupe: Troupe,
+    territory_id: uuid.UUID,
+    holder: TerritoryHolderIn | None,
+    details: TerritoryDetailsIn | None = None,
 ) -> None:
-    """Assign the territory: who it is held by changes on every map, and in feeding."""
+    """Assign the territory, change its name, size and area, or both together: it changes
+    on the list, on every map, and in feeding."""
     territory = territories.territory_of(db, troupe, territory_id)
-    territories.save(db, user, troupe, holder_spec(db, territory, holder), territory)
+    spec = holder_spec(db, territory, holder) if holder else territories.spec_of(territory)
+    if details is not None:
+        spec.name, spec.size, spec.area = details.name, details.size, details.area
+    territories.save(db, user, troupe, spec, territory)
 
 
 @router.post("/maps/{map_id}/areas", status_code=status.HTTP_201_CREATED)
@@ -840,7 +882,7 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
             spec.territory_id = made.id
         maps.save_area(db, user, troupe, the_map, spec, None)
         if body.kind == "territory" and body.holder is not None and spec.territory_id:
-            assign(db, user, troupe, spec.territory_id, body.holder)
+            change_territory(db, user, troupe, spec.territory_id, body.holder)
         if not who.staff and spec.territory_id is not None:
             drawn = db.scalars(
                 select(MapArea).where(
@@ -866,10 +908,11 @@ def change_area(
     map_id: uuid.UUID, area_id: uuid.UUID, body: MapAreaChange, db: DbSession, user: CurrentUser
 ) -> MapOut:
     """Change an area: its shape, or what it is. Ending a claim keeps it, as history. A
-    territory's shape is assigned, moved to another domain, or revoked here too (#1543);
-    who holds a territory, and whether it is on the list, is the same on every map. A
-    domain's editor (#1542) changes a territory in their domain, and at the borders
-    level, their domain's border."""
+    territory's shape is assigned, moved to another domain, or revoked here too (#1543),
+    and its name, size and area changed (#1622); these, who holds a territory, and whether
+    it is on the list, are the same on every map. A domain's editor (#1542) changes a
+    territory in their domain, but not its name, size or area, and at the borders level,
+    their domain's border."""
     the_map, troupe, who = read_map(db, user, map_id)
     area = area_of(db, the_map, area_id)
     given = changes(body, AREA_NULLABLE)
@@ -883,13 +926,19 @@ def change_area(
     territory_fields = body.model_fields_set & TERRITORY_FIELDS
     if territory_fields and area.kind != "territory":
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Only a territory has a holder.")
+    changes_territory = body.holder is not None or body.territory is not None
+    # A Rack is checked against its domain, so one that stops being the Rack does so before
+    # it moves to another domain, and one that becomes it does so after.
+    first = body.holder is not None and body.holder.kind != "rack"
     with db.begin_nested():
         if body.revoked is False and area.territory_id is not None:
             territory = territories.territory_of(db, troupe, area.territory_id)
             territories.restore(db, user, troupe, territory)
+        if changes_territory and first and spec.territory_id is not None:
+            change_territory(db, user, troupe, spec.territory_id, body.holder, body.territory)
         maps.save_area(db, user, troupe, the_map, spec, area)
-        if body.holder is not None and area.territory_id is not None:
-            assign(db, user, troupe, area.territory_id, body.holder)
+        if changes_territory and not first and area.territory_id is not None:
+            change_territory(db, user, troupe, area.territory_id, body.holder, body.territory)
         if body.revoked and area.territory_id is not None:
             territory = territories.territory_of(db, troupe, area.territory_id)
             territories.archive(db, user, troupe, territory)

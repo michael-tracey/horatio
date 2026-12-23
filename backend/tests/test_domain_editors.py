@@ -543,8 +543,17 @@ def test_a_feeding_grounds_editor_keeps_to_their_own_domain(domains: Domains) ->
         {"domain_id": domains.barony},
         {"notes": "mine"},
         {"holder": {"kind": "named", "held_by": "My pack"}},
+        {"territory": {"name": "Rose Quarter", "size": "large", "area": ""}},
+        {"territory": {"name": "Prince's Row", "size": "small", "area": ""}},
+        {
+            "holder": {"kind": "rack"},
+            "territory": {"name": "Rose Quarter", "size": "small", "area": "By the wall"},
+        },
     ):
         assert player.client.patch(mine, json=change).status_code == 403, change
+    kept = territory(read(player, domains.map), "Rose Quarter")
+    assert (kept["territory"]["size"], kept["territory"]["area"]) == ("small", "")
+    assert kept["holder"] == rose["holder"]
     assert player.client.delete(mine).status_code == 403
     assert (
         proclaim(domains, player, domains.domain, new_territory={"name": "Big", "size": "large"})

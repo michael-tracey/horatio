@@ -851,6 +851,88 @@ test("maps: the feeding territories' list and the map lead to each other, staff 
   await expect(card).toBeVisible();
 });
 
+test("maps: staff change a territory's name, size, area and holder on the map, and revoke it there, each with Undo, seen on the list and by a player (#1622)", async ({ browser }) => {
+  const custodian = await person(browser, "terredit-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "terredit-lead");
+  const player = await person(browser, "terredit-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Changed Grounds ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  await havenVampire(p, l, troupe.id, "Isaura Quint");
+  const listUrl = `/api/troupes/${troupe.id}/feeding-territories`;
+  const made = await send(l, "POST", listUrl, { name: "Glass Yard", size: "small", area: "Behind the station", holder_kind: "named", held_by: "The Glaziers" });
+  const city = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The glassworks", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${city.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  await send(l, "POST", `/api/maps/${city.id}/areas`, { kind: "territory", territory_id: made.id, points: [[0.2, 0.3], [0.6, 0.3], [0.6, 0.6], [0.2, 0.6]] });
+  const facts = async () => {
+    const [t] = await send(l, "GET", listUrl);
+    return t && [t.name, t.size, t.area, t.holder_kind, t.holder_words];
+  };
+  const before = ["Glass Yard", "small", "Behind the station", "named", "The Glaziers"];
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The glassworks" });
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: /^Glass Yard, / }));
+
+  // All of it at once, with the list's form.
+  const form = l.getByRole("form", { name: "About Glass Yard" });
+  await form.getByLabel("Name", { exact: true }).fill("Mirror Court");
+  await form.getByLabel("Size").selectOption("large");
+  await form.getByLabel("Where it is").fill("Past the canal");
+  await form.getByLabel("Assigned to").selectOption("clan");
+  await form.getByLabel("Clan").selectOption("Toreador");
+  for (const label of ["Name", "Size", "Where it is", "Assigned to"]) {
+    expect((await form.getByLabel(label, { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await l.screenshot(shots("map-territory-changed"));
+  await tap(form.getByRole("button", { name: "Save", exact: true }));
+  await expect(l.getByText("Saved Mirror Court.")).toBeVisible();
+  await expect(drawn.getByRole("button", { name: "Mirror Court, Feeding territory of the Toreador" })).toBeVisible();
+  expect(await facts()).toEqual(["Mirror Court", "large", "Past the canal", "clan", "the Toreador"]);
+  // Undo puts back all of it, the words that name its holder too.
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(drawn.getByRole("button", { name: /^Glass Yard, / })).toBeVisible();
+  expect(await facts()).toEqual(before);
+
+  // Changed again, it is on the list as it is now.
+  const panel = l.getByRole("region", { name: "Glass Yard" });
+  await panel.getByLabel("Size").selectOption("notable");
+  await tap(panel.getByRole("button", { name: "Save", exact: true }));
+  await expect(l.getByText("Saved Glass Yard.")).toBeVisible();
+  await tap(panel.getByRole("link", { name: "Open the feeding territories" }));
+  await expect(l.getByRole("region", { name: "Feeding territories" }).getByText("Notable, 6 vessels · Behind the station")).toBeVisible();
+
+  // Revoked on the map, it leaves the player's map and the list; Undo puts back both.
+  await p.goto(`/troupes/${troupe.id}/map`);
+  const theirs = p.getByRole("group", { name: "Map: The glassworks" }).getByRole("button", { name: /^Glass Yard, / });
+  await expect(theirs).toBeVisible();
+  await l.goto(`/troupes/${troupe.id}/map`);
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: /^Glass Yard, / }));
+  await expect(panel.getByText(/it leaves the list of feeding territories and every map\./)).toBeVisible();
+  await tap(panel.getByRole("button", { name: "Revoke it" }));
+  await expect(l.getByText("Revoked Glass Yard: it's off the list of feeding territories and every map.")).toBeVisible();
+  expect(await facts()).toBeUndefined();
+  await p.reload();
+  await expect(p.getByRole("group", { name: "Map: The glassworks" })).toBeVisible();
+  await expect(theirs).toHaveCount(0);
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(l.getByText("Undone.")).toBeVisible();
+  expect(await facts()).toEqual(["Glass Yard", "notable", ...before.slice(2)]);
+  await p.reload();
+  await expect(theirs).toBeVisible();
+});
+
 /**
  * Brings a map to the middle of the screen, and waits until it rests there. Finishing a shape,
  * or choosing where a pin goes, scrolls the panel under the map into view smoothly, and on a

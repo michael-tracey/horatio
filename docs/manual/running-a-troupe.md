@@ -595,6 +595,7 @@ On the map itself, **Edit the map** opens the tools. While editing, a drag still
 
 - **Draw an area**: tap the map at each corner, then tap the first point to finish. **Take back a point** undoes the last. Then say what it is: a **district** with its name; a **domain claim**, with who claims it (a sect, a character with the title it's claimed under, someone named such as an NPC group, or no one), whether it's public or secret, and when it began; or a **feeding territory**'s shape, picking the territory.
 - Tap an area to change it: drag its points, tap one and **Take out this point**, change its details and **Save**, **End the claim**, or **Rub out** a shape drawn by mistake.
+- Tap a **feeding territory** to change all of it: its name, size, where it is and who holds it, with the same fields as on the list, and the domain it's in. What you change is the same on the list and on every map. **Revoke it** takes it off the list and every map; only staff still see its shape, with **Put it back on the list**. A domain's editor assigns, reshapes and revokes the territories in their domain, but its name, size and where it is stay with you.
 - **Ending a claim** keeps it as the domain's history, and its ending goes in the troupe log. Ended claims leave the map; switch on **Show past claims** among the layers to see them again.
 - **Add a pin**: tap where it goes, then pick one of the troupe's locations or Havens (those with no pin on this map come first; one that has a pin moves here) or give a plain label, which players see only if you say so.
 - A pin stays where it is until you unlock it. Tap it, then **Unlock to move**: it is ringed, and you can drag it, tap where it goes, or use the arrow keys and Enter. It locks again as soon as it's placed. **Cancel**, Escape, **Done** or choosing something else locks it again where it was.
@@ -610,6 +611,7 @@ Each change saves as you make it, with **Undo** in the message that says so. **D
 - A territory with no shape says **Not drawn on the map**, and you get **Draw it**: the map opens ready to draw, with the territory already chosen. With several maps, it asks which. Players don't get Draw it.
 - Neither shows until the troupe has a map that can be drawn: a picture map with its picture, or a real-world map whose streets have been fetched.
 - **Revoke it**, under **Edit**, takes a territory off the list when it's revoked or lost, and its shapes off the players' maps. **Undo**, in the message that says so, puts it back with its shapes.
+- You can change or revoke a territory on the map too: **Edit the map**, then tap it. If its name has been used again since, or its domain has another Rack, **Undo** says so and changes nothing.
 
 These links can be bookmarked and shared: each person sees only what they already may.
 

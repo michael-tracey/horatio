@@ -13,7 +13,8 @@ import { territoryRow } from "../maps/territoryLinks";
 import { TerritoryOnMap } from "./TerritoryOnMap";
 
 type Size = TerritoryOut["size"];
-type Draft = { name: string; size: Size; area: string; holder: HolderDraft };
+/** A territory as the fields hold it. */
+export type TerritoryDraft = { name: string; size: Size; area: string; holder: HolderDraft };
 
 export const SIZES: { value: Size; label: string; vessels: number; usual: string }[] = [
   { value: "small", label: "Small", vessels: 2, usual: "1 to 2" },
@@ -23,10 +24,10 @@ export const SIZES: { value: Size; label: string; vessels: number; usual: string
   { value: "large", label: "Large", vessels: 10, usual: "6 to 8" },
 ];
 
-const EMPTY: Draft = { name: "", size: "small", area: "", holder: NO_HOLDER };
+const EMPTY: TerritoryDraft = { name: "", size: "small", area: "", holder: NO_HOLDER };
 
 /** The territory as the API takes it: who holds it by its kind (#1543). */
-function bodyOf({ name, size, area, holder }: Draft) {
+function bodyOf({ name, size, area, holder }: TerritoryDraft) {
   return {
     name,
     size,
@@ -47,6 +48,36 @@ function heldText(t: TerritoryOut): string {
   return `Held by ${t.holders.join(", ") || t.held_by}${t.holders.length && t.held_by ? ` (${t.held_by})` : ""}`;
 }
 
+/** Whether the fields say enough to save: its name, and who holds it. */
+export const territoryReady = (t: TerritoryDraft) => !!t.name.trim() && holderReady(t.holder);
+
+/** A territory's name, size, where it is and who holds it: the form of the list and of the map's tools (#1622). */
+export function TerritoryFields({ troupeId, value, onChange }: { troupeId: string; value: TerritoryDraft; onChange: (change: Partial<TerritoryDraft>) => void }) {
+  const size = SIZES.find((s) => s.value === value.size);
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Name">
+          <Input className="min-h-11" maxLength={120} value={value.name} onChange={(e) => onChange({ name: e.target.value })} />
+        </Field>
+        <Field label="Size" hint={size && `${size.vessels} vessels; usually ${size.usual} vampires (p. 304).`}>
+          <Select className="min-h-11" value={value.size} onChange={(e) => onChange({ size: e.target.value as Size })}>
+            {SIZES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Where it is">
+          <Input className="min-h-11" maxLength={300} value={value.area} placeholder="Optional" onChange={(e) => onChange({ area: e.target.value })} />
+        </Field>
+      </div>
+      <HolderFields troupeId={troupeId} value={value.holder} onChange={(holder) => onChange({ holder })} />
+    </>
+  );
+}
+
 /**
  * The troupe's feeding territories (Vol. 2, pp. 304-305): areas only the vampires the
  * domain's Authority names may feed in, rated Small to Large. Running staff keep the
@@ -55,9 +86,9 @@ function heldText(t: TerritoryOut): string {
 export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; canManage: boolean }) {
   const path = { params: { path: { troupe_id: troupeId } } };
   const list = useQuery({ queryKey: ["feeding-territories", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/feeding-territories", path)) });
-  const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null);
+  const [editing, setEditing] = useState<{ id: string | null; draft: TerritoryDraft } | null>(null);
   const toast = useToast();
-  const save = useAction(async ({ id, draft }: { id: string | null; draft: Draft }) => {
+  const save = useAction(async ({ id, draft }: { id: string | null; draft: TerritoryDraft }) => {
     const body = bodyOf(draft);
     if (id) await unwrap(api.PUT("/api/troupes/{troupe_id}/feeding-territories/{territory_id}", { params: { path: { troupe_id: troupeId, territory_id: id } }, body }));
     else await unwrap(api.POST("/api/troupes/{troupe_id}/feeding-territories", { ...path, body }));
@@ -83,8 +114,7 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
     row.scrollIntoView?.({ block: "center" });
     showFound(row);
   }, [loaded, hash, key]);
-  const size = editing && SIZES.find((s) => s.value === editing.draft.size);
-  const set = (change: Partial<Draft>) => editing && setEditing({ ...editing, draft: { ...editing.draft, ...change } });
+  const set = (change: Partial<TerritoryDraft>) => editing && setEditing({ ...editing, draft: { ...editing.draft, ...change } });
 
   return (
     <SettingCard
@@ -134,26 +164,9 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
             save.mutate(editing);
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name">
-              <Input value={editing.draft.name} onChange={(e) => set({ name: e.target.value })} />
-            </Field>
-            <Field label="Size" hint={size && `${size.vessels} vessels; usually ${size.usual} vampires (p. 304).`}>
-              <Select value={editing.draft.size} onChange={(e) => set({ size: e.target.value as Size })}>
-                {SIZES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Where it is">
-              <Input value={editing.draft.area} placeholder="Optional" onChange={(e) => set({ area: e.target.value })} />
-            </Field>
-          </div>
-          <HolderFields troupeId={troupeId} value={editing.draft.holder} onChange={(holder) => set({ holder })} />
+          <TerritoryFields troupeId={troupeId} value={editing.draft} onChange={set} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={save.isPending || !editing.draft.name.trim() || !holderReady(editing.draft.holder)}>
+            <Button type="submit" disabled={save.isPending || !territoryReady(editing.draft)}>
               {editing.id ? "Save" : "Add"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}>

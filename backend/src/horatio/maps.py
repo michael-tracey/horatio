@@ -264,7 +264,7 @@ def may_edit_domain(who: Viewer, domain_id: uuid.UUID | None, level: str = "feed
 BORDER_FIELDS = frozenset({"points"})
 # What an editor gives drawing a feeding territory in their domain, a new one; and
 # changing one there: its shape, who holds it, the domain (another of theirs), and
-# whether it is revoked.
+# whether it is revoked. Its name, size and area (`territory`, #1622) are staff's.
 DRAWING_FIELDS = frozenset({"kind", "points", "domain_id", "new_territory", "holder"})
 TERRITORY_CHANGES = frozenset({"points", "domain_id", "holder", "revoked"})
 # Whom an editor assigns a territory to: a clan, a character as a personal domain, the

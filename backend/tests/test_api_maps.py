@@ -482,6 +482,74 @@ def test_a_revoked_territory_is_put_back_with_its_shapes(troupe: Troupe, session
     assert staff.post(f"{url}/{docks}/restore").status_code == 409
 
 
+def test_a_territory_is_changed_completely_from_the_map_and_put_back(troupe: Troupe) -> None:
+    """Its name, size, area and holder together (#1622), as its list has them; and an Undo
+    puts back exactly what was there, or is refused with the reason."""
+    set_feeding(troupe, feeding="book", territories=True)
+    agnes = member_character(troupe, troupe.player, "Agnes")
+    city, harbour = (made_map(troupe, name)["id"] for name in ("The city", "The harbour"))
+    staff = troupe.assistant.client
+    list_url = f"/troupes/{troupe.id}/feeding-territories"
+    pack = {"holder_kind": "named", "held_by": "The Dockers", "holder_ids": [agnes]}
+    made = staff.post(
+        list_url, json={"name": "Docks", "size": "small", "area": "By the river", **pack}
+    )
+    assert made.status_code == 201, made.text
+    docks = made.json()["id"]
+    for each in (city, harbour):
+        drawn(troupe, each, kind="territory", territory_id=docks)
+    before = listed(troupe.assistant, troupe)["Docks"]
+    shape = area_named(read(troupe.assistant, city), "Docks")
+    facts = {"size": "small", "size_name": "Small", "vessels": 2, "area": "By the river"}
+    assert shape["territory"] == facts
+    url = f"/maps/{city}/areas/{shape['id']}"
+
+    change = {
+        "territory": {"name": "Old Docks", "size": "large", "area": "Past the bridge"},
+        "holder": {"kind": "clan", "clan": "Toreador"},
+    }
+    for person in (troupe.player, troupe.narrator):
+        assert person.client.patch(url, json=change).status_code == 403
+    changed = staff.patch(url, json=change)
+    assert changed.status_code == 200, changed.text
+    after = listed(troupe.player, troupe)["Old Docks"]
+    assert (after["size"], after["area"], after["holder_words"]) == (
+        "large",
+        "Past the bridge",
+        "the Toreador",
+    )
+    # On every map, as a player sees it too.
+    other = area_named(read(troupe.player, harbour), "Old Docks")
+    assert (other["territory"]["size"], other["territory"]["area"]) == ("large", "Past the bridge")
+    assert other["holder"]["words"] == "the Toreador"
+
+    # Undone, all of it, the words and who may feed there among it.
+    undo = {
+        "territory": {"name": "Docks", "size": "small", "area": "By the river"},
+        "holder": {"kind": "named", "held_by": "The Dockers", "holder_ids": [agnes]},
+    }
+    assert staff.patch(url, json=undo).status_code == 200
+    assert listed(troupe.assistant, troupe)["Docks"] == before
+
+    # The details alone leave who holds it.
+    assert staff.patch(url, json={"territory": change["territory"]}).status_code == 200
+    renamed = listed(troupe.assistant, troupe)["Old Docks"]
+    assert (renamed["held_by"], renamed["holder_ids"]) == ("The Dockers", [agnes])
+    # Its name taken since: refused, and nothing of the change is kept.
+    staff.post(list_url, json={"name": "Docks", "size": "small"})
+    refused = staff.patch(url, json=undo)
+    assert refused.status_code == 409
+    assert "already a territory called 'Docks'" in refused.json()["detail"]
+    assert listed(troupe.assistant, troupe)["Old Docks"] == renamed
+    # A name and a size are needed, and only a territory has them.
+    blank = {"name": " ", "size": "small", "area": ""}
+    assert staff.patch(url, json={"territory": blank}).status_code == 422
+    district = drawn(troupe, city, kind="district", name="Old Town")
+    town = area_named(district, "Old Town")["id"]
+    wrong = staff.patch(f"/maps/{city}/areas/{town}", json={"territory": change["territory"]})
+    assert wrong.status_code == 422
+
+
 # A Prince's domain on the left of the picture, a Baron's on the right (#1543).
 WEST = [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
 EAST = [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]
@@ -646,6 +714,54 @@ def test_domains_hold_their_own_clan_territories_personal_domains_and_racks(
         "Fish Market": None,
     }
     assert area_named(theirs, "Jacques's Docks")["holder"]["words"] == "Jacques"
+
+
+def test_a_domains_rack_taken_since_refuses_an_undo(troupe: Troupe) -> None:
+    """A territory that was the Rack isn't put back as it once its domain has another
+    (#1622); and one stops being the Rack as it moves to a domain that has its own."""
+    set_feeding(troupe, feeding="book", territories=True)
+    city = made_map(troupe)["id"]
+    staff = troupe.assistant.client
+
+    def domain(name: str, points: list[list[float]]) -> str:
+        claim = {"kind": "claim", "claimant": "sect", "claimant_name": "Camarilla"}
+        return area_named(drawn(troupe, city, **claim, name=name, points=points), name)["id"]
+
+    def rack(name: str, within: str, points: list[list[float]]) -> str:
+        body = {"new_territory": {"name": name}, "domain_id": within, "points": points}
+        made = drawn(troupe, city, kind="territory", holder={"kind": "rack"}, **body)
+        return f"/maps/{city}/areas/{area_named(made, name)['id']}"
+
+    west, east = domain("West", WEST), domain("East", EAST)
+    market = rack("Market", west, LOW_SQUARE)
+    rack("Wharf", east, EAST_SQUARE)
+
+    # To the other domain, which has its Rack, no longer the Rack itself; and back as it was.
+    there = {"points": [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9]], "domain_id": east}
+    assert staff.patch(market, json=there).status_code == 409
+    moved = staff.patch(market, json={**there, "holder": {"kind": "unassigned"}})
+    assert moved.status_code == 200, moved.text
+    back = {"points": LOW_SQUARE, "domain_id": west, "holder": {"kind": "rack"}}
+    assert staff.patch(market, json=back).status_code == 200
+
+    details = {"name": "Old Market", "size": "large", "area": ""}
+    given = {"holder": {"kind": "unassigned"}, "territory": details}
+    assert staff.patch(market, json=given).status_code == 200
+    rack("Square", west, [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4]])
+    undo = {"holder": {"kind": "rack"}, "territory": {"name": "Market", "size": "small"}}
+    refused = staff.patch(market, json=undo)
+    assert refused.status_code == 409
+    assert "West has its Rack already: Square." in refused.json()["detail"]
+    kept = listed(troupe.assistant, troupe)["Old Market"]
+    assert (kept["size"], kept["holder_kind"]) == ("large", "unassigned")
+    # Revoked while it was the Rack, it isn't put back on the list either.
+    square = area_named(read(troupe.assistant, city), "Square")
+    gone = f"/maps/{city}/areas/{square['id']}"
+    assert staff.patch(gone, json={"revoked": True}).status_code == 200
+    assert staff.patch(market, json=undo).status_code == 200
+    again = staff.patch(gone, json={"revoked": False})
+    assert again.status_code == 409
+    assert "West has its Rack already: Market." in again.json()["detail"]
 
 
 def territory_by(troupe: Troupe, city: str, person: Person) -> Any:
