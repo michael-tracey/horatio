@@ -51,6 +51,10 @@ Domain editors (#1542; horatio.domain_editors): staff let a character edit a dom
 its feeding territories inside its border, or its border too (`may_edit_domain`,
 `may_change_area`). Its player sees the map as a player does, but for that domain,
 shown to them while it holds, though it is secret.
+
+Staff see a map as one of the troupe's players sees it (#1625), to check it before a
+game: `as_player` is that player's own Viewer, given to the same `seen`. It only ever
+reads: what staff may change is asked of staff themselves.
 """
 
 import uuid
@@ -74,13 +78,16 @@ from horatio.models import (
     ScheduledGame,
     Troupe,
     TroupeMembership,
+    TroupeStaff,
     User,
 )
 from horatio.permissions import (
+    Role,
     TroupeAction,
     acting_as_custodian,
     is_member,
     may,
+    member_troupe_ids,
     troupe_role,
 )
 from horatio.sheets import conflict, unprocessable
@@ -142,6 +149,20 @@ def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
     if not (is_member(db, user, troupe) or acting_as_custodian(user, troupe)):
         return None
     staff = may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_MAPS, troupe)
+    return _viewer(db, user, troupe, staff=staff)
+
+
+def as_player(db: Session, user: User, troupe: Troupe) -> Viewer | None:
+    """How `user` sees the troupe's maps as a player, with all their characters (#1625):
+    as `viewer` has it for anyone who doesn't keep the maps, and for running staff, what
+    a player with their characters would see. None if they are no member of it: the
+    custodian's powers make nobody one here."""
+    if troupe.id not in member_troupe_ids(db, user):
+        return None
+    return _viewer(db, user, troupe, staff=False)
+
+
+def _viewer(db: Session, user: User, troupe: Troupe, *, staff: bool) -> Viewer:
     characters = db.scalars(
         select(Character.id).where(
             Character.kind == "pc", Character.player_id == user.id, Character.status == "active"
@@ -165,6 +186,49 @@ def viewer(db: Session, user: User, troupe: Troupe) -> Viewer | None:
         today=troupe_zones.rule_day(troupe),
         domains=frozenset(domains.items()),
     )
+
+
+@dataclass(frozen=True)
+class Member:
+    """A member of a troupe, whose view of its maps staff can take (#1625)."""
+
+    user: User
+    # Their role on its staff, if any.
+    role: Role | None
+    # Their active characters in it, by name, home and visiting.
+    characters: list[Character]
+
+
+def members(db: Session, troupe: Troupe) -> list[Member]:
+    """Everyone `as_player` answers for: the troupe's staff and its players, by name."""
+    roles = {
+        user_id: Role(role)
+        for user_id, role in db.execute(
+            select(TroupeStaff.user_id, TroupeStaff.role).where(TroupeStaff.troupe_id == troupe.id)
+        )
+    }
+    roles[troupe.lead_user_id] = Role.LEAD_STORYTELLER
+    playing: dict[uuid.UUID, list[Character]] = {}
+    for character in db.scalars(
+        select(Character)
+        .join(TroupeMembership, TroupeMembership.character_id == Character.id)
+        .where(
+            TroupeMembership.troupe_id == troupe.id,
+            TroupeMembership.left_at.is_(None),
+            Character.kind == "pc",
+            Character.status == "active",
+            Character.player_id.is_not(None),
+        )
+        .order_by(Character.name, Character.id)
+    ):
+        if character.player_id is not None:
+            playing.setdefault(character.player_id, []).append(character)
+    people = db.scalars(
+        select(User)
+        .where(User.id.in_(roles.keys() | playing.keys()))
+        .order_by(User.display_name, User.handle)
+    )
+    return [Member(u, roles.get(u.id), playing.get(u.id, [])) for u in people]
 
 
 def current(area: MapArea, today: date) -> bool:

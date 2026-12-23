@@ -39,7 +39,7 @@ from horatio.models import (
     Troupe,
     User,
 )
-from horatio.permissions import TroupeAction, require_troupe_action
+from horatio.permissions import Role, TroupeAction, allows, require_troupe_action
 from horatio.pin_types import PinType
 
 router = APIRouter(tags=["maps"])
@@ -227,6 +227,27 @@ class MapOut(MapSummaryOut):
     # The domains on this map the viewer edits as a domain editor (#1542); none for
     # staff, who edit every one.
     editing: list[DomainEditingOut] = []
+
+
+class MapMemberCharacterOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    # At home in the troupe, not visiting it.
+    home: bool
+
+
+class MapMemberOut(BaseModel):
+    """A member of the troupe whose view of its maps staff can take (#1625)."""
+
+    user_id: uuid.UUID
+    name: str
+    handle: str
+    role: Role | None
+    # They keep the maps themselves, and so see all of each: the preview shows what a
+    # player with their characters would.
+    keeps_maps: bool
+    # Their active characters in the troupe: the map shows what all of them see.
+    characters: list[MapMemberCharacterOut]
 
 
 class MapIn(BaseModel):
@@ -589,6 +610,43 @@ def read_one(map_id: uuid.UUID, db: DbSession, user: CurrentUser) -> MapOut:
     """A map with what the reader may see on it: all of it for running staff; for
     everyone else, the layers horatio.maps.seen gives them."""
     the_map, _, who = read_map(db, user, map_id)
+    return map_out(db, who, the_map)
+
+
+@router.get("/troupes/{troupe_id}/maps/members")
+def list_members(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> list[MapMemberOut]:
+    """Whose view of the troupe's maps its running staff can take (#1625)."""
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    return [
+        MapMemberOut(
+            user_id=m.user.id,
+            name=m.user.display_name,
+            handle=m.user.handle,
+            role=m.role,
+            keeps_maps=allows(m.role, TroupeAction.MANAGE_MAPS),
+            characters=[
+                MapMemberCharacterOut(id=c.id, name=c.name, home=c.home_troupe_id == troupe.id)
+                for c in m.characters
+            ],
+        )
+        for m in maps.members(db, troupe)
+    ]
+
+
+@router.get("/maps/{map_id}/as/{user_id}")
+def read_as_player(
+    map_id: uuid.UUID, user_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> MapOut:
+    """The map as one of the troupe's members sees it as a player (#1625), for its
+    running staff: the answer that member's own request gets, flags and all. Only to
+    look at: every change is asked of staff as themselves."""
+    the_map, troupe, _ = kept_map(db, user, map_id)
+    member = db.get(User, user_id)
+    who = maps.as_player(db, member, troupe) if member else None
+    if who is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such member of this troupe.")
     return map_out(db, who, the_map)
 
 

@@ -602,6 +602,13 @@ On the map itself, **Edit the map** opens the tools. While editing, a drag still
 
 Each change saves as you make it, with **Undo** in the message that says so. **Done** leaves the tools.
 
+To check what players can see before a game, press **See it as a player** on the map and choose a character, or a member of the troupe with none:
+
+- The map, its layers, the List and the cards then show exactly what that character's player is shown: no secret or ended claims, no one else's Haven, none of your private pins or notes, and no description or picture you haven't let players see.
+- A player sees the map with all their characters at once, so choosing one shows what all of that player's characters let them see. The bar over the map says whose view it is and names them. If you've let the player edit a domain, it's there too, even if it's secret.
+- A storyteller or assistant storyteller really sees everything, so for one of them you get what a player with their characters would see.
+- You can only look: the editing tools are away, and you can't move the player's pins for them. **Back to yours** returns to your own map.
+
 ### Feeding territories
 
 **City › Feeding territories** is the troupe's list of [feeding territories](#feeding), while the troupe plays feeding with territories switched on. Storytellers and assistant storytellers keep it as the Authority proclaims it: **Add a territory**, with its name, size, area and who holds it. Every member of the troupe can read it. Its **Settings ›** link opens the Feeding card in Setup.

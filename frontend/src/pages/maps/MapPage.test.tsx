@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { api } from "../../api/client";
-import type { MapOut, MapSummaryOut } from "../../api/types";
+import type { MapMemberOut, MapOut, MapSummaryOut } from "../../api/types";
 import { MapPage } from "./MapPage";
 
 beforeAll(() => {
@@ -312,5 +312,111 @@ describe("the map screen (#1521)", () => {
     expect(screen.getByRole("listitem", { name: "Old Town" })).toBeTruthy();
     // With no map to show it on, the List has no Show on the map.
     expect(screen.queryByRole("button", { name: /on the map/ })).toBeNull();
+  });
+});
+
+describe("the map as a player sees it (#1625)", () => {
+  const members: MapMemberOut[] = [
+    { user_id: "u1", name: "Sam", handle: "sam", role: null, keeps_maps: false, characters: [{ id: "c1", name: "Agnes", home: true }, { id: "c2", name: "Clara", home: true }] },
+    { user_id: "u2", name: "Noor", handle: "noor", role: "narrator", keeps_maps: false, characters: [] },
+    { user_id: "u3", name: "Lee", handle: "lee", role: "storyteller", keeps_maps: true, characters: [{ id: "c3", name: "Boris", home: true }] },
+    { user_id: "u4", name: "Vic", handle: "vic", role: null, keeps_maps: false, characters: [{ id: "c4", name: "Wanda", home: false }] },
+  ];
+  const secret = { ...picture.areas[0]!, id: "d2", name: "Secret quarter" };
+  const staffs: MapOut = { ...picture, can_edit: true, areas: [...picture.areas, secret] };
+  // The player's own flags: they edit a domain, move their Haven's pin and have a place to put on the map.
+  const players: MapOut = {
+    ...picture,
+    areas: [...picture.areas, { ...picture.areas[0]!, id: "k1", kind: "claim", name: "The Barony", claimant: { kind: "named", character_id: null, name: "Morrow", title: "" }, current: true }],
+    editing: [{ domain_id: "k1", level: "borders" }],
+    placeable: [{ location_id: "l9", name: "Clara's Haven", layer: "havens" }],
+    pins: [...picture.pins, { ...picture.pins[0]!, id: "h1", layer: "havens", location_id: "l2", name: "Agnes's Haven", x: 0.2, y: 0.8, mine: true, movable: true }],
+  };
+  const answers = {
+    "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })],
+    "/api/maps/m1": staffs,
+    "/api/maps/{map_id}/as/{user_id}": players,
+    "/api/troupes/{troupe_id}/maps/members": members,
+  };
+
+  it("shows staff the map the server gives for the player, says whose it is, and goes back to theirs", async () => {
+    answering(answers);
+    show(true);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    expect(within(map).getByRole("button", { name: "Secret quarter, District" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See it as a player" }));
+    const choice = await screen.findByRole("combobox", { name: "Character, or a member with none" });
+    expect(within(choice).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Choose one",
+      "Agnes (Sam)",
+      "Boris (Lee)",
+      "Clara (Sam)",
+      "Noor (@noor), narrator",
+      "Vic (@vic), visiting with Wanda",
+    ]);
+    fireEvent.change(choice, { target: { value: "c1" } });
+    fireEvent.click(screen.getByRole("button", { name: "See their map" }));
+
+    const bar = await screen.findByRole("status", { name: "Whose map this is" });
+    expect(bar.textContent).toContain("The map as Sam sees it, with all their characters here: Agnes and Clara.");
+    const theirs = await screen.findByRole("group", { name: "Map: The city" });
+    expect(await within(theirs).findByRole("button", { name: "Agnes's Haven, Your character's Haven" })).toBeTruthy();
+    expect(within(theirs).queryByRole("button", { name: "Secret quarter, District" })).toBeNull();
+    expect(api.GET).toHaveBeenCalledWith("/api/maps/{map_id}/as/{user_id}", { params: { path: { map_id: "m1", user_id: "u1" } } });
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Back to yours" }));
+    expect(await screen.findByRole("button", { name: "Secret quarter, District" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Whose map this is" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit the map" })).toBeTruthy();
+  });
+
+  it("offers nothing to change, whatever the player may", async () => {
+    answering(answers);
+    show(true, "/troupes/t1/map?as=u1&place=l2");
+    fireEvent.click(await screen.findByRole("button", { name: "Agnes's Haven, Your character's Haven" }));
+    expect(screen.getByRole("region", { name: "Agnes's Haven" })).toBeTruthy();
+    for (const name of ["Move", "Edit the map", "Edit my domain", "Place Clara's Haven", "See it as a player", "Cancel"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Show past claims" })).toBeNull();
+  });
+
+  it("says when the one chosen keeps the maps, and keeps the way back when there is no such member", async () => {
+    answering(answers);
+    show(true, "/troupes/t1/map?as=u3");
+    expect(await screen.findByText(/They keep the troupe's maps, so they really see everything/)).toBeTruthy();
+    cleanup();
+    const { "/api/maps/{map_id}/as/{user_id}": _, ...gone } = answers;
+    answering(gone);
+    show(true, "/troupes/t1/map?as=u9");
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Map: The city" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Back to yours" }));
+    expect(await screen.findByRole("button", { name: "Secret quarter, District" })).toBeTruthy();
+  });
+
+  it("never shows staff's map for the player's while it is on its way, nor asks for one for a player", async () => {
+    answering(answers);
+    const get = vi.mocked(api.GET).getMockImplementation()!;
+    let answer = () => {};
+    vi.mocked(api.GET).mockImplementation((async (path: string, init: never) => {
+      if (path === "/api/maps/{map_id}/as/{user_id}") await new Promise<void>((done) => (answer = done));
+      return get(path as never, init);
+    }) as never);
+    show(true);
+    fireEvent.click(await screen.findByRole("button", { name: "See it as a player" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Character, or a member with none" }), { target: { value: "u2" } });
+    fireEvent.click(screen.getByRole("button", { name: "See their map" }));
+    expect(await screen.findByText(/The map as/)).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Map: The city" })).toBeNull();
+    answer();
+    expect(await screen.findByRole("group", { name: "Map: The city" })).toBeTruthy();
+    cleanup();
+
+    vi.mocked(api.GET).mockClear();
+    answering({ ...answers, "/api/maps/m1": picture });
+    show(false, "/troupes/t1/map?as=u1");
+    expect(await screen.findByRole("button", { name: "Old Town, District" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See it as a player" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Whose map this is" })).toBeNull();
+    expect(vi.mocked(api.GET).mock.calls.some(([path]) => (path as string).includes("/as/"))).toBe(false);
   });
 });

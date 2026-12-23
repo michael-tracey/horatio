@@ -8886,6 +8886,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maps/{map_id}/as/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read As Player
+         * @description The map as one of the troupe's members sees it as a player (#1625), for its
+         *     running staff: the answer that member's own request gets, flags and all. Only to
+         *     look at: every change is asked of staff as themselves.
+         */
+        get: operations["read_as_player_api_maps__map_id__as__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/maps/{map_id}/characters": {
         parameters: {
             query?: never;
@@ -16099,6 +16121,26 @@ export interface paths {
          *     or a real-world map, with where it opens. The troupe's first is its main map.
          */
         post: operations["add_map_api_troupes__troupe_id__maps_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/troupes/{troupe_id}/maps/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Members
+         * @description Whose view of the troupe's maps its running staff can take (#1625).
+         */
+        get: operations["list_members_api_troupes__troupe_id__maps_members_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -36438,6 +36480,38 @@ export interface components {
             /** Tile Area Id */
             tile_area_id?: string | null;
             view?: components["schemas"]["WorldView"] | null;
+        };
+        /** MapMemberCharacterOut */
+        MapMemberCharacterOut: {
+            /** Home */
+            home: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * MapMemberOut
+         * @description A member of the troupe whose view of its maps staff can take (#1625).
+         */
+        MapMemberOut: {
+            /** Characters */
+            characters: components["schemas"]["MapMemberCharacterOut"][];
+            /** Handle */
+            handle: string;
+            /** Keeps Maps */
+            keeps_maps: boolean;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"] | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** MapOrderIn */
         MapOrderIn: {
@@ -67924,6 +67998,38 @@ export interface operations {
             };
         };
     };
+    read_as_player_api_maps__map_id__as__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                map_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     character_names_api_maps__map_id__characters_get: {
         parameters: {
             query?: never;
@@ -81668,6 +81774,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_members_api_troupes__troupe_id__maps_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapMemberOut"][];
                 };
             };
             /** @description Validation Error */
