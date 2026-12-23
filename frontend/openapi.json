@@ -17341,6 +17341,17 @@
             ],
             "title": "Character Id"
           },
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
           "kind": {
             "enum": [
               "sect",
@@ -17354,6 +17365,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "sect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sect"
           },
           "title": {
             "title": "Title",
@@ -44529,6 +44551,18 @@
             ],
             "title": "Claimant Name"
           },
+          "claimant_sect": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimant Sect"
+          },
           "claimant_title": {
             "anyOf": [
               {
@@ -44709,6 +44743,12 @@
             "default": "",
             "maxLength": 120,
             "title": "Claimant Name",
+            "type": "string"
+          },
+          "claimant_sect": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Claimant Sect",
             "type": "string"
           },
           "claimant_title": {
@@ -65573,6 +65613,83 @@
           "code"
         ],
         "title": "SecondStepCode",
+        "type": "object"
+      },
+      "SectColourIn": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "sect": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Sect",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sect"
+        ],
+        "title": "SectColourIn",
+        "type": "object"
+      },
+      "SectColourOut": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "default": {
+            "title": "Default",
+            "type": "string"
+          },
+          "sect": {
+            "title": "Sect",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sect",
+          "colour",
+          "default",
+          "changed"
+        ],
+        "title": "SectColourOut",
+        "type": "object"
+      },
+      "SectColoursOut": {
+        "description": "The colours of the sects' domains on the troupe's maps (#1628).",
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "sects": {
+            "items": {
+              "$ref": "#/components/schemas/SectColourOut"
+            },
+            "title": "Sects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sects",
+          "can_edit"
+        ],
+        "title": "SectColoursOut",
         "type": "object"
       },
       "SectCondition": {
@@ -134393,6 +134510,102 @@
         "summary": "Set Seats",
         "tags": [
           "whos-who"
+        ]
+      }
+    },
+    "/api/troupes/{troupe_id}/sect-colours": {
+      "get": {
+        "description": "The colours the troupe's maps show the sects' domains in, for its members.",
+        "operationId": "read_sect_colours_api_troupes__troupe_id__sect_colours_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectColoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Sect Colours",
+        "tags": [
+          "maps"
+        ]
+      },
+      "put": {
+        "description": "Show a sect's domains in a colour of the troupe's own, or in Horatio's again.",
+        "operationId": "change_sect_colour_api_troupes__troupe_id__sect_colours_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "troupe_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Troupe Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectColourIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SectColoursOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Sect Colour",
+        "tags": [
+          "maps"
         ]
       }
     },

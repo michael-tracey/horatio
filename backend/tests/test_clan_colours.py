@@ -1,6 +1,7 @@
 """The clans' colours on a troupe's maps (horatio.clan_colours, #1543)."""
 
-from horatio.clan_colours import DARK_MAP, DEFAULTS, LIGHT_PICTURE, contrast
+from horatio.clan_colours import DEFAULTS
+from horatio.map_colours import DARK_MAP, LIGHT_PICTURE, contrast
 from horatio.rules.files import DATA_DIR, load_rule_set
 from horatio.rules.grants import clan_families
 

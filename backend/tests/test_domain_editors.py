@@ -29,6 +29,7 @@ from tests.test_api_maps import (
 )
 from tests.test_api_npc_assignments import assigned, npc
 from tests.test_api_pictures import photo
+from tests.test_api_sects import choose
 
 # The Prince's domain, and the Baron's barony to the north of it, on a picture map.
 PRINCE = [[0.1, 0.4], [0.9, 0.4], [0.9, 0.9], [0.1, 0.9]]
@@ -184,6 +185,63 @@ def test_players_never_see_who_edits_a_domain(domains: Domains) -> None:
     assert read(domains.troupe.player, domains.map)["editing"] == [
         {"domain_id": domains.domain, "level": "feeding"}
     ]
+
+
+def test_the_sect_on_a_characters_sheet_never_reaches_the_map(domains: Domains) -> None:
+    """#1628: the Baron is secretly of another sect. No answer a player or the domain's
+    editor reads says so, or that staff have one to say: the claim is grey, as any with
+    no sect is, until staff say its sect, and then it is what they said."""
+    troupe, baron = domains.troupe, domains.baron_player
+    assert choose(baron, domains.baron, "sect", "Nictuku").status_code == 200
+    url = f"/maps/{domains.map}/areas/{domains.barony}"
+    assert troupe.assistant.client.patch(url, json={"public": True}).status_code == 200
+    drawn(troupe, domains.map, kind="claim", claimant="named", claimant_name="Rats", name="Pier")
+    domains.granted(domains.barony, domains.baron, "borders")
+
+    def answers(person: Person) -> list[Any]:
+        """Everything of the maps the person can read."""
+        reads = [
+            f"/maps/{domains.map}",
+            f"/maps/{domains.map}/characters",
+            f"/troupes/{troupe.id}/maps",
+            f"/troupes/{troupe.id}/sect-colours",
+            f"/troupes/{troupe.id}/characters",
+            f"/troupes/{troupe.id}/log",
+        ]
+        return [person.client.get(path) for path in reads]
+
+    def claimant(person: Person, name: str) -> dict[str, Any]:
+        return next(a for a in read(person, domains.map)["areas"] if a["name"] == name)["claimant"]
+
+    for person in (baron, troupe.player, domains.other, troupe.narrator):
+        found = answers(person)
+        # The palette names every sect, for everyone; the staff's lists aren't theirs.
+        texts = [r.text for r in found if not r.request.url.path.endswith("/sect-colours")]
+        if person is not troupe.narrator:
+            assert [r.status_code for r in found[-2:]] == [403, 403]
+            assert not any("Nictuku" in t for t in texts)
+        assert "Nictuku" not in found[0].text
+        hers, rats = claimant(person, "The Barony of the Docks"), claimant(person, "Pier")
+        assert set(hers) == {"kind", "character_id", "name", "title", "sect", "colour"}
+        assert (hers["sect"], hers["colour"]) == (rats["sect"], rats["colour"]) == (None, "#7f7f7f")
+    # Nor does the answer to an editor's own change, or staff's map: only their form asks
+    # the roster, which is staff's.
+    assert "Nictuku" not in domains.border(baron, domains.barony, BARONY[::-1]).text
+    assert "Nictuku" not in troupe.assistant.client.get(f"/maps/{domains.map}").text
+
+    # An editor doesn't say the sect; staff do, and players see what they said.
+    assert baron.client.patch(url, json={"claimant_sect": "Anarch"}).status_code == 403
+    assert (
+        troupe.assistant.client.patch(url, json={"claimant_sect": "Camarilla"}).status_code == 200
+    )
+    for person in (baron, troupe.player):
+        said = claimant(person, "The Barony of the Docks")
+        assert (said["sect"], said["colour"]) == ("Camarilla", "#0578ff")
+        assert "Nictuku" not in read_text(person, domains.map)
+
+
+def read_text(person: Person, map_id: str) -> str:
+    return person.client.get(f"/maps/{map_id}").text
 
 
 # --- what each level allows ---------------------------------------------------------------

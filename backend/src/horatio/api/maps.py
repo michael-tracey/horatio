@@ -20,6 +20,7 @@ from horatio import (
     map_placement,
     maps,
     pictures,
+    sect_colours,
     territories,
     whos_who,
 )
@@ -92,6 +93,11 @@ class ClaimantOut(BaseModel):
     name: str
     # The title it is claimed under, such as Baron.
     title: str
+    # The sect it is for, as staff said it with the claim, never as a character's sheet
+    # has it; None for none (#1628). And the colour the map shows the claim in
+    # (horatio.sect_colours): its sect's, or grey.
+    sect: str | None = None
+    colour: str | None = None
 
 
 EditorLevel = Literal["feeding", "borders"]
@@ -309,6 +315,8 @@ class MapAreaIn(BaseModel):
     claimant_id: uuid.UUID | None = None
     claimant_name: str = Field(default="", max_length=120)
     claimant_title: str = Field(default="", max_length=80)
+    # The sect a character's claim, or one by someone named, is for: players see it.
+    claimant_sect: str = Field(default="", max_length=120)
     public: bool = True
     starts_on: date | None = None
     ends_on: date | None = None
@@ -330,6 +338,7 @@ class MapAreaChange(BaseModel):
     claimant_id: uuid.UUID | None = None
     claimant_name: str | None = Field(default=None, max_length=120)
     claimant_title: str | None = Field(default=None, max_length=80)
+    claimant_sect: str | None = Field(default=None, max_length=120)
     public: bool | None = None
     starts_on: date | None = None
     # Set to end a claim: it stays, as the domain's history.
@@ -375,6 +384,28 @@ class ClanColoursOut(BaseModel):
 
 class ClanColourIn(BaseModel):
     clan: str = Field(min_length=1, max_length=80)
+    # "#rrggbb"; null puts Horatio's back.
+    colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class SectColourOut(BaseModel):
+    sect: str
+    # The colour the troupe's maps show the sect's domains in, and Horatio's own.
+    colour: str
+    default: str
+    changed: bool
+
+
+class SectColoursOut(BaseModel):
+    """The colours of the sects' domains on the troupe's maps (#1628)."""
+
+    sects: list[SectColourOut]
+    # The viewer may change them.
+    can_edit: bool
+
+
+class SectColourIn(BaseModel):
+    sect: str = Field(min_length=1, max_length=120)
     # "#rrggbb"; null puts Horatio's back.
     colour: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
@@ -426,7 +457,7 @@ def summary_out(the_map: Map) -> MapSummaryOut:
     )
 
 
-def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
+def claimant_out(db: Session, troupe: Troupe, area: MapArea) -> ClaimantOut | None:
     if area.claimant is None:
         return None
     name = area.claimant_name
@@ -437,6 +468,8 @@ def claimant_out(db: Session, area: MapArea) -> ClaimantOut | None:
         character_id=area.claimant_id,
         name=name,
         title=area.claimant_title,
+        sect=sect_colours.sect_of(area) or None,
+        colour=sect_colours.claim_colour(troupe, area),
     )
 
 
@@ -465,7 +498,7 @@ def holder_out(db: Session, troupe: Troupe, territory: FeedingTerritory) -> Terr
         if kind == "character" and territory.holder_ids
         else None,
         words=territories.holder_words(db, territory),
-        colour=clan_colours.colour_of(troupe, territory.holder_clan) if kind == "clan" else None,
+        colour=clan_colours.COLOURS.of(troupe, territory.holder_clan) if kind == "clan" else None,
         held_by=territory.held_by if kind == "named" else "",
         holder_ids=[uuid.UUID(i) for i in territory.holder_ids] if kind == "named" else [],
     )
@@ -510,7 +543,7 @@ def area_out(
         kind=area.kind,  # type: ignore[arg-type]
         name=area.name or (territory.name if territory else ""),
         points=[(p[0], p[1]) for p in area.points],
-        claimant=claimant_out(db, area),
+        claimant=claimant_out(db, troupe, area),
         public=area.public,
         starts_on=area.starts_on,
         ends_on=area.ends_on,
@@ -1171,8 +1204,8 @@ def colours_out(db: Session, user: User, troupe: Troupe) -> ClanColoursOut:
     who = looking(db, user, troupe, "No such troupe.")
     return ClanColoursOut(
         clans=[
-            ClanColourOut(clan=c.clan, colour=c.colour, default=c.default, changed=c.changed)
-            for c in clan_colours.palette(db, troupe)
+            ClanColourOut(clan=c.name, colour=c.colour, default=c.default, changed=c.changed)
+            for c in clan_colours.COLOURS.palette(db, troupe)
         ],
         can_edit=who.staff and troupe.archived_at is None,
     )
@@ -1192,6 +1225,39 @@ def change_clan_colour(
     troupe = troupe_of(db, troupe_id)
     looking(db, user, troupe, "No such troupe.")
     require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
-    clan_colours.change(db, user, troupe, body.clan, body.colour)
+    clan_colours.COLOURS.change(db, user, troupe, body.clan, body.colour)
     db.commit()
     return colours_out(db, user, troupe)
+
+
+# --- sect colours -----------------------------------------------------------------------
+
+
+def sect_colours_out(db: Session, user: User, troupe: Troupe) -> SectColoursOut:
+    who = looking(db, user, troupe, "No such troupe.")
+    return SectColoursOut(
+        sects=[
+            SectColourOut(sect=c.name, colour=c.colour, default=c.default, changed=c.changed)
+            for c in sect_colours.COLOURS.palette(db, troupe)
+        ],
+        can_edit=who.staff and troupe.archived_at is None,
+    )
+
+
+@router.get("/troupes/{troupe_id}/sect-colours")
+def read_sect_colours(troupe_id: uuid.UUID, db: DbSession, user: CurrentUser) -> SectColoursOut:
+    """The colours the troupe's maps show the sects' domains in, for its members."""
+    return sect_colours_out(db, user, troupe_of(db, troupe_id))
+
+
+@router.put("/troupes/{troupe_id}/sect-colours")
+def change_sect_colour(
+    troupe_id: uuid.UUID, body: SectColourIn, db: DbSession, user: CurrentUser
+) -> SectColoursOut:
+    """Show a sect's domains in a colour of the troupe's own, or in Horatio's again."""
+    troupe = troupe_of(db, troupe_id)
+    looking(db, user, troupe, "No such troupe.")
+    require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
+    sect_colours.COLOURS.change(db, user, troupe, body.sect, body.colour)
+    db.commit()
+    return sect_colours_out(db, user, troupe)

@@ -748,6 +748,128 @@ test("maps: staff draw a clan territory, a personal domain and the Rack inside t
   await expect(drawn.getByRole("button", { name: "Rose Quarter, Feeding territory of the Ventrue" })).toHaveAttribute("data-colour", "#22aa66");
 });
 
+test("maps: a domain is bordered in its sect's colour: staff say a character's, offered their sheet's, a player sees only what staff said, and a colour changed in Setup shows (#1628)", async ({ browser }) => {
+  const custodian = await person(browser, "sectmap-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "sectmap-lead");
+  const player = await person(browser, "sectmap-player");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Four Banners ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  await havenVampire(player.page, l, troupe.id, "Ottilie Crane");
+  // The Baron passes for an Anarch; the sheet says who they serve.
+  const baron = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Corbin Sayle", wizard: false });
+  await send(l, "PUT", `/api/characters/${baron.id}/npc/ratings`, { category: "sect", name: "Sabbat", rating: null, detail: "" });
+  const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Four Courts", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const corner = (x: number, y: number) => [[x, y], [x + 0.4, y], [x + 0.4, y + 0.4], [x, y + 0.4]];
+  const claims = [
+    { name: "Prince's domain", claimant: "sect", claimant_name: "Camarilla", points: corner(0.05, 0.05) },
+    { name: "The Pack's ground", claimant: "sect", claimant_name: "Sabbat", public: false, points: corner(0.55, 0.05) },
+    { name: "Sayle's barony", claimant: "character", claimant_id: baron.id, claimant_title: "Baron", points: corner(0.05, 0.55) },
+    { name: "The Necropolis", claimant: "named", claimant_name: "The Undertakers", claimant_sect: "Independent Alliance", points: corner(0.55, 0.55) },
+  ];
+  for (const claim of claims) await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", ...claim });
+
+  for (const page of [l, player.page]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: Four Courts" });
+  await expect(drawn.getByRole("button", { name: "Prince's domain, Domain claimed by Camarilla" })).toHaveAttribute("data-colour", "#0578ff");
+  await expect(drawn.getByRole("button", { name: "The Pack's ground, Domain claimed by Sabbat, secret" })).toHaveAttribute("data-colour", "#fa1900");
+  await expect(drawn.getByRole("button", { name: "The Necropolis, Domain claimed by The Undertakers (Independent Alliance)" })).toHaveAttribute("data-colour", "#916eb9");
+  const unsaid = drawn.getByRole("button", { name: "Sayle's barony, Domain claimed by Corbin Sayle, Baron", exact: true });
+  await expect(unsaid).toHaveAttribute("data-colour", "#7f7f7f");
+
+  // To the player it is a grey claim like any other: nothing hints at a sect.
+  const p = player.page;
+  await p.goto(`/troupes/${troupe.id}/map`);
+  const theirs = p.getByRole("group", { name: "Map: Four Courts" });
+  await expect(theirs.getByRole("button", { name: "Sayle's barony, Domain claimed by Corbin Sayle, Baron", exact: true })).toHaveAttribute("data-colour", "#7f7f7f");
+  await expect(theirs.getByRole("button", { name: /^The Pack's ground,/ })).toHaveCount(0);
+  expect(JSON.stringify(await send(p, "GET", `/api/maps/${made.id}`))).not.toContain("Sabbat");
+
+  // Editing tells staff which claim has none; the sheet's is offered, and staff say the one the Baron is known by.
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  const none = l.getByRole("list", { name: "Claims with no sect" });
+  await expect(none.getByRole("button")).toHaveText(["Sayle's barony"]);
+  await tap(none.getByRole("button", { name: "Sayle's barony" }));
+  const panel = l.getByRole("region", { name: "Sayle's barony" });
+  const offered = panel.getByRole("button", { name: "Use Sabbat" });
+  await expect(offered).toBeVisible();
+  const sect = panel.getByLabel("Sect", { exact: true });
+  await expect(sect).toHaveValue("");
+  for (const control of [offered, sect]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await l.screenshot(shots("map-claim-sect"));
+  await sect.selectOption("Anarch");
+  await tap(panel.getByRole("button", { name: "Save", exact: true }));
+  await expect(l.getByText("Saved Sayle's barony.")).toBeVisible();
+  const said = "Sayle's barony, Domain claimed by Corbin Sayle, Baron (Anarch)";
+  await expect(drawn.getByRole("button", { name: said })).toHaveAttribute("data-colour", "#558c41");
+
+  await tap(l.getByRole("toolbar", { name: "Map tools" }).getByRole("button", { name: "Done" }));
+  await l.screenshot(shots("map-sects"));
+
+  // Setup › The world: the Anarchs' colour, changed for the troupe, is the player's map's, whose card names the sect.
+  const world = await setupSection(l, troupe.id, "world");
+  const colours = world.getByRole("region", { name: "Sect colours" });
+  await colours.getByLabel("Anarch's colour").fill("#22aa66");
+  await expect(l.getByText("Anarch domains are shown in #22aa66 now.")).toBeVisible();
+  await expect(colours.getByRole("listitem", { name: "Anarch", exact: true }).getByText("The troupe's own")).toBeVisible();
+  await p.reload();
+  const seen = theirs.getByRole("button", { name: said });
+  await expect(seen).toHaveAttribute("data-colour", "#22aa66");
+  await (isPhone(p) ? seen.tap() : seen.click());
+  await expect(p.getByRole("region", { name: "Sayle's barony" })).toContainText("Domain claimed by Corbin Sayle, Baron (Anarch)");
+  await p.screenshot(shots("map-sects-player"));
+  await tap(colours.getByRole("button", { name: "Put back Horatio's colour for Anarch", exact: true }));
+  await expect(l.getByText("Anarch domains are shown in Horatio's colour again.")).toBeVisible();
+});
+
+test("maps: a pin on a domain, unlocked, goes where another domain is tapped, which isn't chosen instead (#1627, #1628)", async ({ browser }) => {
+  const custodian = await person(browser, "pinclaim-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "pinclaim-lead");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Belfry Court ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  const made = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Bell Ward", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${made.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const half = (y: number) => [[0.05, y], [0.7, y], [0.7, y + 0.4], [0.05, y + 0.4]];
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "North side", claimant: "sect", claimant_name: "Camarilla", points: half(0.05) });
+  await send(l, "POST", `/api/maps/${made.id}/areas`, { kind: "claim", name: "South side", claimant: "sect", claimant_name: "Sabbat", points: half(0.55) });
+  await send(l, "POST", `/api/maps/${made.id}/pins`, { x: 0.3, y: 0.7, label: "Bell Tower" });
+
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: Bell Ward" });
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: /^Bell Tower,/ }));
+  const panel = l.getByRole("region", { name: "Bell Tower" });
+  await tap(panel.getByRole("button", { name: "Unlock to move" }));
+  await expect(drawn.getByRole("button", { name: /^Bell Tower,.* unlocked to move$/ })).toBeVisible();
+  await l.screenshot(shots("map-pin-over-domain"));
+  await toMiddle(drawn);
+  const box = (await drawn.locator("image").first().boundingBox())!;
+  const spot = { x: box.x + 0.5 * box.width, y: box.y + 0.25 * box.height };
+  await (isPhone(l) ? l.touchscreen.tap(spot.x, spot.y) : l.mouse.click(spot.x, spot.y));
+  await expect(l.getByText("Moved Bell Tower.")).toBeVisible();
+  const { pins } = await send(l, "GET", `/api/maps/${made.id}`);
+  expect(pins[0].x).toBeCloseTo(0.5, 1);
+  expect(pins[0].y).toBeCloseTo(0.25, 1);
+  // Locked again, and still the one chosen.
+  await expect(panel.getByRole("button", { name: "Unlock to move" })).toBeVisible();
+  await expect(l.getByRole("region", { name: "North side" })).toHaveCount(0);
+});
+
 test("maps: the feeding territories' list and the map lead to each other, staff draw one from its row, and Revoke has Undo (#1623)", async ({ browser }) => {
   const custodian = await person(browser, "terrlink-cust");
   makeCustodian(custodian.email);

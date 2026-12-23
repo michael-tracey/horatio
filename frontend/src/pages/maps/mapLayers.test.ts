@@ -3,6 +3,7 @@ import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 import {
   areaFeatures,
   centre,
+  areaStyle,
   claimantText,
   counted,
   drawable,
@@ -191,6 +192,16 @@ describe("what a place is", () => {
     expect(claimantText({ kind: "sect", character_id: null, name: "Camarilla", title: "" })).toBe("Camarilla");
   });
 
+  it("names the sect a claim is for, and draws it in the sect's colour (#1628)", () => {
+    const said = { ...claim, claimant: { ...claim.claimant!, sect: "Camarilla", colour: "#0578ff" } };
+    expect(placeWhat({ what: "area", area: said })).toBe("Domain claimed by Kit, Baron (Camarilla)");
+    expect(areaStyle(said)).toEqual({ style: "claim", colour: "#0578ff" });
+    expect(areaFeatures([said]).features[0]!.properties).toMatchObject({ style: "claim", colour: "#0578ff" });
+    // A sect's own claim is named once.
+    const sects = { ...claim, claimant: { kind: "sect" as const, character_id: null, name: "Sabbat", title: "", sect: "Sabbat", colour: "#fa1900" } };
+    expect(placeWhat({ what: "area", area: sects })).toBe("Domain claimed by Sabbat");
+  });
+
   it("says whose Haven and what the venue is", () => {
     expect(placeWhat({ what: "pin", pin: haven })).toBe("Your character's Haven");
     expect(placeWhat({ what: "pin", pin: { ...haven, mine: false } })).toBe("Haven");
@@ -237,7 +248,7 @@ describe("drawing", () => {
     expect(out.features).toHaveLength(1);
     const ring = (out.features[0]!.geometry as { coordinates: [number, number][][] }).coordinates[0]!;
     expect(ring[0]).toEqual(ring[ring.length - 1]);
-    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false, label: "Barony", style: "plain", colour: "" });
+    expect(out.features[0]!.properties).toEqual({ id: "c1", what: "area", layer: "claims", name: "Barony", secret: false, label: "Barony", style: "claim", colour: "" });
     expect(areaFeatures([{ ...claim, public: false }]).features[0]!.properties.secret).toBe(true);
     expect(pinFeatures([haven]).features[0]).toMatchObject({ properties: { id: "h1", layer: "havens" }, geometry: { type: "Point", coordinates: [0.3, 0.4] } });
   });
