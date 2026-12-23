@@ -3506,6 +3506,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/characters/{character_id}/haven/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Haven Picture
+         * @description The picture of the character's Haven, as its player gives it.
+         */
+        post: operations["upload_haven_picture_api_characters__character_id__haven_picture_post"];
+        /** Remove Haven Picture */
+        delete: operations["remove_haven_picture_api_characters__character_id__haven_picture_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/characters/{character_id}/held-locations": {
         parameters: {
             query?: never;
@@ -8588,6 +8609,51 @@ export interface paths {
          *     or an Elite or Underworld action, at the location's rating (pp. 127-129).
          */
         post: operations["remove_negative_api_locations__location_id__negatives_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Picture
+         * @description A location's picture, new or replacing the one before, whose files go once this is
+         *     saved. Kept as a post's is, 1200 and 600 px wide.
+         */
+        post: operations["upload_picture_api_locations__location_id__picture_post"];
+        /**
+         * Remove Picture
+         * @description Take a location's picture away, its files with it.
+         */
+        delete: operations["remove_picture_api_locations__location_id__picture_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{location_id}/pictures/{picture_id}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture File
+         * @description One of a location's picture's files, for whoever may see it.
+         */
+        get: operations["picture_file_api_locations__location_id__pictures__picture_id___name__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22163,6 +22229,14 @@ export interface components {
              */
             file: string;
         };
+        /** Body_upload_haven_picture_api_characters__character_id__haven_picture_post */
+        Body_upload_haven_picture_api_characters__character_id__haven_picture_post: {
+            /**
+             * File
+             * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
+             */
+            file: string;
+        };
         /** Body_upload_header_api_site_email_design_header_post */
         Body_upload_header_api_site_email_design_header_post: {
             /**
@@ -22254,6 +22328,14 @@ export interface components {
             crop_x?: number | null;
             /** Crop Y */
             crop_y?: number | null;
+            /**
+             * File
+             * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
+             */
+            file: string;
+        };
+        /** Body_upload_picture_api_locations__location_id__picture_post */
+        Body_upload_picture_api_locations__location_id__picture_post: {
             /**
              * File
              * @description JPEG, PNG, WebP or HEIC, up to 10 MB.
@@ -32429,6 +32511,11 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Details Shown
+             * @default false
+             */
+            details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
             /**
@@ -32502,6 +32589,8 @@ export interface components {
             /** Parent Id */
             parent_id?: string | null;
             pin?: components["schemas"]["ImportPinIn"] | null;
+            /** Pin Type */
+            pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -34789,6 +34878,11 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Details Shown
+             * @default false
+             */
+            details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
             /**
@@ -34857,6 +34951,8 @@ export interface components {
             notes: string;
             /** Parent Id */
             parent_id?: string | null;
+            /** Pin Type */
+            pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -34936,6 +35032,8 @@ export interface components {
             damaged_off: string[];
             /** Description */
             description: string;
+            /** Details Shown */
+            details_shown: boolean;
             /** Elysium Qualities */
             elysium_qualities: number | null;
             /** Elysium Since */
@@ -34984,6 +35082,10 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /** Picture */
+            picture: string | null;
+            /** Pin Type */
+            pin_type: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -35091,6 +35193,11 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Details Shown
+             * @default false
+             */
+            details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
             /**
@@ -35156,6 +35263,8 @@ export interface components {
             notes: string;
             /** Parent Id */
             parent_id?: string | null;
+            /** Pin Type */
+            pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -35243,6 +35352,8 @@ export interface components {
             damaged_off: string[];
             /** Description */
             description: string;
+            /** Details Shown */
+            details_shown: boolean;
             /** Elysium Qualities */
             elysium_qualities: number | null;
             /** Elysium Since */
@@ -35289,6 +35400,10 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /** Picture */
+            picture: string | null;
+            /** Pin Type */
+            pin_type: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -36159,6 +36274,8 @@ export interface components {
             locked?: boolean | null;
             /** Notes */
             notes?: string | null;
+            /** Pin Type */
+            pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /** Public */
             public?: boolean | null;
             /** X */
@@ -36190,6 +36307,8 @@ export interface components {
              * @default
              */
             notes: string;
+            /** Pin Type */
+            pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Public
              * @default false
@@ -36206,6 +36325,8 @@ export interface components {
             auto: boolean;
             /** Description */
             description: string;
+            /** Details Shown */
+            details_shown: boolean;
             /**
              * Id
              * Format: uuid
@@ -36230,6 +36351,8 @@ export interface components {
             notes: string;
             /** Picture */
             picture: string | null;
+            /** Pin Type */
+            pin_type: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /** Placed From */
             placed_from: string;
             /** Public */
@@ -38407,6 +38530,8 @@ export interface components {
             name: string;
             /** Negatives */
             negatives: components["schemas"]["HavenNegativeOut"][];
+            /** Picture */
+            picture: string | null;
             /** Read Only */
             read_only: string | null;
             /** Troupe Name */
@@ -43818,6 +43943,8 @@ export interface components {
             damaged_off: string[];
             /** Description */
             description: string;
+            /** Details Shown */
+            details_shown: boolean;
             /** Elysium Qualities */
             elysium_qualities: number | null;
             /** Elysium Since */
@@ -43864,6 +43991,10 @@ export interface components {
             /** Notes */
             notes: string;
             parent: components["schemas"]["LocationRef"] | null;
+            /** Picture */
+            picture: string | null;
+            /** Pin Type */
+            pin_type: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /**
              * Prohibitions
              * @default
@@ -57437,6 +57568,72 @@ export interface operations {
             };
         };
     };
+    upload_haven_picture_api_characters__character_id__haven_picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_haven_picture_api_characters__character_id__haven_picture_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HavenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_haven_picture_api_characters__character_id__haven_picture_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                character_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HavenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     held_locations_api_characters__character_id__held_locations_get: {
         parameters: {
             query?: never;
@@ -66902,6 +67099,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationDetailOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_picture_api_locations__location_id__picture_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_picture_api_locations__location_id__picture_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_picture_api_locations__location_id__picture_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    picture_file_api_locations__location_id__pictures__picture_id___name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                picture_id: string;
+                name: string;
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -122,9 +122,14 @@ describe("the staff's map tools' parts (#1522)", () => {
       movable: true,
       description: "On the shore.",
       picture: null,
+      pin_type: null,
+      details_shown: false,
       notes: "",
     };
-    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "", description: "On the shore." });
+    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "", description: "On the shore.", pin_type: null });
+    // A location's pin says its location's, which stays the location's.
+    expect(pinIn({ ...pin, location_id: "l1", name: "Opera House", pin_type: "theatre" })).toMatchObject({ description: "", pin_type: null });
+    expect(pinIn({ ...pin, pin_type: "docks" }).pin_type).toBe("docks");
     expect(pinIn({ ...pin, location_id: "l1", name: "Opera House" }).label).toBe("");
   });
 

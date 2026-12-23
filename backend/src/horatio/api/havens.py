@@ -9,7 +9,7 @@ from datetime import datetime
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 
-from horatio import locations, quests
+from horatio import location_pictures, locations, quests
 from horatio.api.locations import Kind, effect
 from horatio.api.routing import APIRouter
 from horatio.auth.deps import CurrentUser, DbSession
@@ -46,6 +46,8 @@ class OwnHavenOut(BaseModel):
     name: str
     kind: Kind
     description: str
+    # Its picture: add "/1200.webp" or "/600.webp" (#1608).
+    picture: str | None
     address: str
     map_link: str
     haven_advantages: list[str]
@@ -176,6 +178,7 @@ def own_out(
         name=location.name,
         kind=location.kind,  # type: ignore[arg-type]
         description=location.description,
+        picture=location_pictures.url(location.id, location.picture_id),
         address=location.address,
         map_link=location.map_link,
         haven_advantages=list(location.haven_advantages),

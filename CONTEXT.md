@@ -578,7 +578,7 @@ _Avoid_: Long-term action, extended action, goal
 ### Locations
 
 **Location**:
-A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it.
+A Stock Location: a place that matters in a troupe's chronicle, standard, prestige or iconic, rated 1 to 5, with its qualities, who controls it, its influence area, address and feeding block. Its troupe's storytellers and assistant storytellers keep the record; narrators and players never see it, though a controller's player learns the names of their character's locations, and a troupe's members read the name, Elysium qualities and prohibitions of the Game Venue a game is held at. Staff can lock one, so no quest may target it. It may have a picture, and a Pin Type for its pins. Its description and picture are staff's alone, and a Haven's own player's, unless staff switch on that players who see it on a map see them there; that is off for every location to begin with.
 _Avoid_: Property, building, venue
 
 **Location Quality**:
@@ -632,6 +632,10 @@ _Avoid_: Domain (for the drawn shape alone), turf, territory (that is feeding's)
 **Map Pin**:
 A point on a map: one of the troupe's locations, Havens included, seen by whoever may see that location on a map, or a plain point staff label and may make public. A location has at most one pin on a map. It records who put it where it is and whether Horatio placed it from the location's address: on a real-world map, Horatio places a Haven's pin, and a pin for each location a player's character controls, from its address. One moved by hand no longer follows the address. A player places and moves their own character's Haven's pin, and on a real-world map those of the locations their character controls; staff move any, and can lock one where it is so its player can't.
 _Avoid_: Marker, place (for the pin)
+
+**Pin Type**:
+What kind of place a Map Pin stands for, such as a theatre, a church or the docks, from Horatio's fixed list, shown as an icon in the pin and in words on its card. A location's is the location's, the same on every map; a plain point has its own. It may have none. Whoever sees the pin sees its type. It is not the location's own type (standard, prestige or iconic), nor the pin's layer, which its colour and outline show.
+_Avoid_: Marker, category, kind (of pin)
 
 ### Quests
 

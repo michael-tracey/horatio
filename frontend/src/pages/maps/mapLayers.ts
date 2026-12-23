@@ -1,4 +1,5 @@
 import type { ClaimantOut, MapAreaOut, MapOut, MapPinOut, WorldMapsOut } from "../../api/types";
+import { pinTypeName } from "./pinTypes";
 
 /*
  * A troupe's map, as layers (#1521): what each area and pin is, which layer it is on,
@@ -165,7 +166,7 @@ export function claimantText(c: ClaimantOut | null): string {
   return c.name;
 }
 
-/** What a place is, in a line under its name. The extras (secret, ended, staff only) reach staff alone, who are the only ones to see such things. */
+/** What a place is, in a line under its name, and a pin's type (#1608). The extras (secret, ended, staff only) reach staff alone, who are the only ones to see such things. */
 export function placeWhat(place: Place): string {
   if (place.what === "area") {
     const a = place.area;
@@ -179,7 +180,10 @@ export function placeWhat(place: Place): string {
     if (!a.current) words.push("not current");
     return words.join(", ");
   }
-  const p = place.pin;
+  return [pinWhat(place.pin), pinTypeName(place.pin.pin_type)].filter(Boolean).join(" · ");
+}
+
+function pinWhat(p: MapPinOut): string {
   if (p.layer === "elysiums") return p.venue ? "Venue of a game to come" : "Elysium";
   if (p.layer === "havens") return p.mine ? "Your character's Haven" : "Haven";
   if (p.layer === "locations") return p.mine ? "A location your character controls" : "Location";
@@ -295,7 +299,7 @@ export function drawable(map: Pick<MapOut, "kind" | "image" | "tile_area">, worl
 export type PlaceFeature = {
   type: "Feature";
   id?: number;
-  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; label?: string; style?: AreaStyle; colour?: string };
+  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; mark?: string; label?: string; style?: AreaStyle; colour?: string };
   geometry: { type: "Polygon"; coordinates: [number, number][][] } | { type: "Point"; coordinates: [number, number] };
 };
 
@@ -323,12 +327,18 @@ export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureColl
   };
 }
 
+/** What a real-world map calls the image of a pin with a type: one for each layer and type. */
+export function markName(layer: PinLayer, type: string): string {
+  return `${layer}-${type}`;
+}
+
 export function pinFeatures(pins: readonly MapPinOut[]): { type: "FeatureCollection"; features: PlaceFeature[] } {
   return {
     type: "FeatureCollection",
     features: pins.map((p) => ({
       type: "Feature",
-      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false },
+      // Its mark with its type's icon in it (worldMarks.ts), or "" for a plain one.
+      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false, mark: p.pin_type ? markName(p.layer, p.pin_type) : "" },
       geometry: { type: "Point", coordinates: [p.x, p.y] },
     })),
   };

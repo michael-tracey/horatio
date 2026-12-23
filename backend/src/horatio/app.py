@@ -11,6 +11,7 @@ from horatio import (
     content_security,
     delivery,
     link_previews,
+    location_pictures,
     map_placement,
     map_tile_upkeep,
     map_tiles,
@@ -173,6 +174,7 @@ from horatio.api import (
     xp_range,
     yorick_imports,
 )
+from horatio.api import location_pictures as location_picture_routes
 from horatio.auth import custodian_access as access_on
 from horatio.auth.deps import DbSession
 from horatio.auth.two_step import allowed_first, two_step_first
@@ -203,6 +205,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         logging.getLogger(__name__).exception("Taking up world maps' tiles again")
     # Clearing out and refreshing world maps' tiles, now and daily (horatio.map_tile_upkeep).
     workers.append(asyncio.create_task(map_tile_upkeep.upkeep_forever()))
+    # Locations' pictures no location has any more, now and daily (horatio.location_pictures).
+    workers.append(asyncio.create_task(location_pictures.tidy_forever()))
     # Addresses a restart left waiting to be placed on world maps (horatio.map_placement).
     try:
         await asyncio.to_thread(map_placement.resume)
@@ -401,6 +405,7 @@ for module in (
     sire_lines,
     locations,
     location_quests,
+    location_picture_routes,
     havens,
     maps,
     placement,

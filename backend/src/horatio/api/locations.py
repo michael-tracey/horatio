@@ -17,6 +17,7 @@ from horatio import (
     audit,
     elysium_breaches,
     location_import,
+    location_pictures,
     location_quests,
     locations,
     quick_npcs,
@@ -48,6 +49,7 @@ from horatio.permissions import (
     troupe_role,
     visible_character,
 )
+from horatio.pin_types import PinType
 from horatio.rules import locations as catalogue
 from horatio.rules.locations import LocationRules, Quality, Suggestion
 from horatio.rules.store import read_troupe_rules
@@ -501,6 +503,10 @@ class LocationIn(BaseModel):
     address: str = Field(default="", max_length=500)
     # A Haven's owner writes it too (#682).
     description: str = Field(default="", max_length=5000)
+    # Players who see it on a map see its description and picture there (#1608).
+    details_shown: bool = False
+    # What kind of place its pins show it as; null for none.
+    pin_type: PinType | None = None
     web_address: str = Field(default="", max_length=locations.WEB_ADDRESS)
     map_link: str = Field(default="", max_length=locations.MAP_LINK)
     feeding_block: str = Field(default="", max_length=120)
@@ -585,6 +591,10 @@ class LocationOut(BaseModel):
     influence_area: str
     address: str
     description: str
+    # Its picture: add "/1200.webp" or "/600.webp".
+    picture: str | None
+    details_shown: bool
+    pin_type: PinType | None
     web_address: str
     map_link: str
     feeding_block: str
@@ -729,6 +739,9 @@ def location_out(db: DbSession, rules: LocationRules, location: Location) -> Loc
         influence_area=location.influence_area,
         address=location.address,
         description=location.description,
+        picture=location_pictures.url(location.id, location.picture_id),
+        details_shown=location.details_shown,
+        pin_type=location.pin_type,  # type: ignore[arg-type]
         web_address=location.web_address,
         map_link=location.map_link,
         feeding_block=location.feeding_block,
@@ -890,8 +903,11 @@ def change_location(
 def remove_location(location_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
     """Take a location off the list; its subsidiaries stay, with no conglomerate."""
     location, _ = managed_location(db, user, location_id)
-    locations.remove(db, user, location)
+    # Held, so a picture given it meanwhile goes too.
+    db.refresh(location, with_for_update=True)
+    picture = locations.remove(db, user, location)
     db.commit()
+    location_pictures.drop(picture)
 
 
 # --- a character's locations, for staff ---------------------------------------------------

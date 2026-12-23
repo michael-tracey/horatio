@@ -3,11 +3,13 @@ import { useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { CharacterOut, HavenOut, OwnHavenIn } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
+import { Markdown } from "../../components/Markdown";
 import { SectionLabel } from "../../components/Headings";
 import { Button, ErrorText, Field, Input, Textarea } from "../../components/ui";
 import { WebLink } from "../../components/WebLink";
 import { useAction } from "../../hooks";
 import { AddressPlacement } from "../maps/AddressPlacement";
+import { PictureField, pictureForm, TappedPicture, useSaving } from "../maps/PlacePicture";
 import { canChoose, countText } from "./haven";
 
 export function useHaven(characterId: string) {
@@ -51,7 +53,12 @@ export function HavenPanel({ character }: { character: CharacterOut }) {
           </p>
           {/* Where it is on the troupe's maps, from its address (#1523). */}
           <AddressPlacement locationId={haven.id} />
-          {haven.description && <p className="whitespace-pre-wrap text-mist">{haven.description}</p>}
+          {haven.description && (
+            <div className="text-mist">
+              <Markdown text={haven.description} />
+            </div>
+          )}
+          {haven.picture && <TappedPicture name={haven.name} picture={haven.picture} className="my-1 max-w-xs" />}
           <p className="text-mist">
             {haven.haven_advantages.length > 0
               ? `Advantages: ${haven.haven_advantages.map((a) => (haven.haven_free.includes(a) ? `${a} (free)` : a)).join(", ")}`
@@ -99,9 +106,30 @@ export function HavenPanel({ character }: { character: CharacterOut }) {
         </button>
       )}
       <Dialog title="Your Haven" open={editing} onClose={() => setEditing(false)} wide phoneFull>
+        {haven && !haven.read_only && <HavenPicture characterId={character.id} haven={haven} />}
         <HavenForm character={character} found={found} onDone={() => setEditing(false)} />
       </Dialog>
     </section>
+  );
+}
+
+/** The Haven's picture (#1608), saved on its own as soon as it is chosen. */
+function HavenPicture({ characterId, haven }: { characterId: string; haven: NonNullable<HavenOut["haven"]> }) {
+  const changes = useSaving();
+  const params = { path: { character_id: characterId } };
+  return (
+    <div className="mb-4 border-b border-ash pb-4">
+      <PictureField
+        name={haven.name}
+        picture={haven.picture}
+        changes={changes}
+        upload={(file) =>
+          unwrap(api.POST("/api/characters/{character_id}/haven/picture", { params, body: pictureForm(file) as never, bodySerializer: (b: unknown) => b as FormData }))
+        }
+        remove={() => unwrap(api.DELETE("/api/characters/{character_id}/haven/picture", { params }))}
+      />
+      <ErrorText error={changes.error} />
+    </div>
   );
 }
 
@@ -147,7 +175,7 @@ function HavenForm({ character, found, onDone }: { character: CharacterOut; foun
       <Field label="Name">
         <Input value={d.name} required maxLength={120} onChange={(e) => set({ name: e.target.value })} />
       </Field>
-      <Field label="Description" hint="What it is like, for you and your storytellers.">
+      <Field label="Description" hint="What it is like, for you and your storytellers. Your storytellers can let others who see your Haven on the map read it, and see its picture.">
         <Textarea value={d.description} maxLength={5000} onChange={(e) => set({ description: e.target.value })} />
       </Field>
       <Field label="Address">

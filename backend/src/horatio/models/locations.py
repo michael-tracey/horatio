@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from horatio.models.base import Record
+from horatio.pin_types import KNOWN as KNOWN_PIN_TYPE
 
 
 class Location(Record):
@@ -14,7 +15,8 @@ class Location(Record):
     Location). The troupe's storytellers and assistant storytellers keep it
     (horatio.locations), which records each change in the audit log. Players never
     see the record, except a Haven's owner, who sees and edits part of their own
-    (horatio.locations, "a player's own Haven")."""
+    (horatio.locations, "a player's own Haven"), and what a map shows of it
+    (horatio.maps)."""
 
     __tablename__ = "locations"
     __table_args__ = (
@@ -36,6 +38,7 @@ class Location(Record):
             "address_lookup in ('', 'waiting', 'found', 'not_found', 'outside', 'failed', 'busy')",
             name="address_lookup",
         ),
+        CheckConstraint(KNOWN_PIN_TYPE, name="pin_type"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -81,6 +84,14 @@ class Location(Record):
     address_lookup: Mapped[str] = mapped_column(default="", server_default="")
     # What it is like: a Haven's owner writes it; staff see it too.
     description: Mapped[str] = mapped_column(default="", server_default="")
+    # Its picture (horatio.location_pictures), a new id for each upload; seen by whoever
+    # sees its description.
+    picture_id: Mapped[uuid.UUID | None]
+    # Players who see it on a map see its description and picture there (#1608;
+    # horatio.maps.sees_details).
+    details_shown: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # What kind of place its pins show it as (horatio.pin_types), or None.
+    pin_type: Mapped[str | None]
     web_address: Mapped[str] = mapped_column(default="", server_default="")
     map_link: Mapped[str] = mapped_column(default="", server_default="")
     feeding_block: Mapped[str] = mapped_column(default="", server_default="")

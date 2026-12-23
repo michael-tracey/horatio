@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../../components/Icon";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { PinAbout } from "./PinDetails";
+import { PIN_TYPES, type PinType } from "./pinTypes";
 import { baseLayer, claimDates, placeName, placeWhat, recordLink, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
 
 /*
@@ -27,9 +28,40 @@ export const LAYER_COLOUR: Record<BaseLayer, Token> = {
 
 export const colourVar = (layer: LayerKey) => `var(--color-${LAYER_COLOUR[baseLayer(layer)]})`;
 
+// A mark's half width in screen pixels, and one's with its type's icon in it (#1608), which needs the room.
+const PLAIN = 8;
+const TYPED = 12;
+export const markSize = (type: PinType | null) => (type ? TYPED : PLAIN);
+/** The icon's width for its mark's half width, and its lines' on its 24 by 24 grid. */
+export const ICON_WIDTH = 1.3;
+export const ICON_LINE = 2.6;
+
 /** A pin's mark, so the layers differ by shape as well as colour: a diamond for an
- * Elysium, a square for a Haven, a dot for a location, a ring for a labelled point. */
-export function PinMark({ layer, x, y, r, chosen = false }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean }) {
+ * Elysium, a square for a Haven, a dot for a location, a ring for a labelled point.
+ * One with a type has the type's icon in it. */
+export function PinMark({ type = null, ...mark }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean; type?: PinType | null }) {
+  if (!type) return <Shape {...mark} />;
+  const { layer, x, y, r } = mark;
+  const scale = (r * ICON_WIDTH) / 24;
+  return (
+    <>
+      <Shape {...mark} />
+      <path
+        data-type={type}
+        d={PIN_TYPES[type].icon}
+        transform={`translate(${x - 12 * scale},${y - 12 * scale}) scale(${scale})`}
+        fill="none"
+        stroke={layer === "labels" ? colourVar(layer) : "var(--color-night)"}
+        strokeWidth={ICON_LINE}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="pointer-events-none"
+      />
+    </>
+  );
+}
+
+function Shape({ layer, x, y, r, chosen = false }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean }) {
   const colour = colourVar(layer);
   const stroke = chosen ? "var(--color-parchment)" : "var(--color-night)";
   const common = { stroke, strokeWidth: chosen ? 3 : 1.5, vectorEffect: "non-scaling-stroke" as const };
@@ -62,6 +94,26 @@ export function Swatch({ layer, colour }: { layer: LayerKey; colour?: string | n
       ) : (
         <PinMark layer={layer} x={8} y={8} r={5} />
       )}
+    </svg>
+  );
+}
+
+/** A type's icon beside a place's name, in the Layers and the List (#1608); the words are beside it, or on the card. */
+export function TypeIcon({ type, named = false }: { type: PinType; named?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      data-type={type}
+      className="size-4 shrink-0 text-mist"
+      {...(named ? { role: "img", "aria-label": PIN_TYPES[type].label } : { "aria-hidden": true })}
+    >
+      {named && <title>{PIN_TYPES[type].label}</title>}
+      <path d={PIN_TYPES[type].icon} />
     </svg>
   );
 }
@@ -104,7 +156,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
         <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
         <p className="text-mist">{placeWhat(place)}</p>
         {dates && <p className="text-mist">{dates}</p>}
-        {place.what === "pin" && <PinAbout pin={place.pin} />}
+        {place.what === "pin" && <PinAbout pin={place.pin} staff={staff} />}
         {notes && <p className="whitespace-pre-line">{notes}</p>}
         {link && (
           <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

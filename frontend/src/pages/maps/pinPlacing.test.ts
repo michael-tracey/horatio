@@ -18,6 +18,8 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   movable: true,
   description: "",
   picture: null,
+  pin_type: null,
+  details_shown: false,
   notes: "",
   ...over,
 });

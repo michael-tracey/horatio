@@ -9,6 +9,7 @@ import { Dialog } from "../../components/Dialog";
 import { EmptyState, FilterBar } from "../../components/EmptyState";
 import { InfoButton } from "../../components/InfoButton";
 import { LogList } from "../../components/LogList";
+import { Markdown } from "../../components/Markdown";
 import { useToast } from "../../components/Toast";
 import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Select } from "../../components/ui";
 import { useConfirm } from "../../components/ConfirmDialog";
@@ -21,6 +22,8 @@ import { Breaches } from "./Breaches";
 import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
 import { AddressPlacement } from "../maps/AddressPlacement";
+import { LocationPinDetails } from "../maps/PinDetails";
+import { useSaving } from "../maps/PlacePicture";
 
 /**
  * The troupe's locations, for its storytellers and assistants: the Stock
@@ -351,6 +354,7 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
               onQuest={questsOn ? () => navigate(`/troupes/${troupeId}/quests/new?location=${locationId}`) : undefined}
             />
           )}
+          {!editing && <OnTheMap location={location.data} />}
           {location.data.haven_over && (
             <Card title="Too many advantages">
               <p className="text-sm text-blood-bright">{location.data.haven_over}</p>
@@ -412,6 +416,17 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
   );
 }
 
+/** What the location's pins show of it (#1608): its picture, its type, and whether players who see it there see more. */
+function OnTheMap({ location }: { location: LocationDetailOut }) {
+  const changes = useSaving();
+  return (
+    <Card title="Picture and pin">
+      <LocationPinDetails location={location} changes={changes} />
+      <ErrorText error={changes.error} />
+    </Card>
+  );
+}
+
 /** The location as staff keep it. */
 function Record({ location: l, catalogue, onEdit, onQuest }: { location: LocationDetailOut; catalogue: LocationCatalogueOut; onEdit: () => void; onQuest?: () => void }) {
   const quality = (name: string) => catalogue.qualities.find((q) => q.name === name);
@@ -468,7 +483,11 @@ function Record({ location: l, catalogue, onEdit, onQuest }: { location: Locatio
           </div>
         ))}
       </dl>
-      {l.description && <p className="mt-3 text-sm whitespace-pre-wrap">{l.description}</p>}
+      {l.description && (
+        <div className="mt-3">
+          <Markdown text={l.description} />
+        </div>
+      )}
       {l.qualities.length > 0 && (
         <section className="mt-4">
           <SectionLabel className="mb-1">Qualities</SectionLabel>

@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from horatio.models.base import Record
+from horatio.pin_types import KNOWN as KNOWN_PIN_TYPE
 
 
 class Map(Record):
@@ -124,9 +125,10 @@ class MapPin(Record):
         CheckConstraint("location_id is not null or label <> ''", name="labelled"),
         # A location's pin shows its location; only a labelled one says more (#1549).
         CheckConstraint(
-            "location_id is null or (description = '' and picture_id is null)",
+            "location_id is null or (description = '' and picture_id is null and pin_type is null)",
             name="labelled_details",
         ),
+        CheckConstraint(KNOWN_PIN_TYPE, name="pin_type"),
         # A location has one pin on a map.
         UniqueConstraint("map_id", "location_id", name="uq_map_pins_location"),
     )
@@ -154,6 +156,9 @@ class MapPin(Record):
     # `map-pins/`, a new id for each upload): seen by whoever sees the pin (#1549).
     description: Mapped[str] = mapped_column(default="", server_default="")
     picture_id: Mapped[uuid.UUID | None]
+    # A labelled pin's type (horatio.pin_types, #1608); a location's pin has its
+    # location's.
+    pin_type: Mapped[str | None]
 
 
 class DomainEditor(Record):

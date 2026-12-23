@@ -425,10 +425,42 @@ server, as `backup.sh` does, so there is no key.
   fetched again). While the tiles there now are moving, they take their space as well.
 - **If the bucket can't be reached,** maps show the pieces nginx and the browser have,
   with everything on them, and the rest of Horatio works.
-- **A deleted file can be got back for 30 days,** though the app only ever takes tiles
-  again. Clearing out reaches nothing in the bucket outside `tiles/`.
-- **Going back:** empty the setting and redeploy. The app takes every city's tiles again
-  into the folder; what is in the bucket stays there until you delete it.
+- **Locations' pictures are here too** (#1608), under `location-pictures/`, as
+  `<picture id>/1200.webp` and `600.webp`. They are private: the app asks who may see
+  one each time, and nginx never keeps one. Any uploaded before the bucket was set up move
+  to it from the uploads folder by themselves, as tiles do.
+- **A deleted file can be got back for 30 days.** The app only ever takes tiles again, so
+  this is for pictures; see below. Clearing out tiles reaches nothing outside `tiles/`,
+  and clearing out pictures nothing outside `location-pictures/`.
+- **Going back:** first copy the pictures into the uploads folder, which is where the app
+  looks for them without the bucket:
+  `sudo gcloud storage cp -r gs://lotslarp-horatio-maps/location-pictures
+  /opt/docker-apps/horatio/uploads/`, then `sudo chown -R 10001
+  /opt/docker-apps/horatio/uploads/location-pictures`. Then empty the setting and
+  redeploy. The app takes every city's tiles again into the folder; what is in the bucket
+  stays there until you delete it.
+
+**Getting a location's picture back.** The pictures in the bucket are not in the nightly
+backup: the bucket itself keeps a deleted or replaced one for 30 days. Changing or
+removing a picture, or the location, deletes its files at once, and once a day the app
+deletes any no location has had for a day. To put one back:
+
+1. Find its id, the part after `/pictures/` in the picture's old address. Without that,
+   list what was deleted, with when, and look for the time it went:
+   `gcloud storage ls --soft-deleted --recursive -l gs://lotslarp-horatio-maps/location-pictures/`.
+2. Restore both its files:
+   `gcloud storage restore "gs://lotslarp-horatio-maps/location-pictures/<picture id>/**"`.
+3. Copy the larger to your own computer straight away, as the app clears it out again the
+   next time it tidies up, at most a day later:
+   `gcloud storage cp gs://lotslarp-horatio-maps/location-pictures/<picture id>/1200.webp .`
+4. Upload it to the location again, from its page or the map.
+
+A database restored from a backup names the pictures its locations had then. For any
+changed since, do steps 1 and 2 for the ids it names (`select name, picture_id from
+locations where picture_id is not null`) within 30 days of their going: they show again
+by themselves, and are kept, as a location has them. Until then those locations show a
+broken picture; staff can remove it or choose another. Without the bucket, pictures are in
+the uploads folder, and so in the nightly backup of it.
 
 The app keeps the tiles tidy by itself (#1536), when it starts and then once a day:
 a city's tiles that no map has shown for 30 days are deleted, as are tiles that failed

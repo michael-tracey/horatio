@@ -35,6 +35,12 @@ of the records, never a way round their rules:
 A labelled pin says more of itself with a description and a picture (#1549), seen with
 the pin and by no one else: a private pin's, by staff alone, its picture's address too.
 
+A location's pin says what its location does (#1608): its description and picture go to
+staff, to a Haven's own player, and to anyone else who sees the pin only where staff let
+players see them (`sees_details`; `Location.details_shown`, off to begin with). No one
+else is told there are any. The picture's address asks the same (`sees_picture`). A pin's
+type (horatio.pin_types) is seen with the pin.
+
 Players' own pins (#1523; horatio.map_placement places them from addresses): a player
 moves the pins of their own characters' Havens, and on a real-world map those of the
 locations their characters control, unless staff lock one (`may_move`). With none yet,
@@ -185,7 +191,44 @@ def sees_pin(who: Viewer, pin: MapPin, location: Location | None) -> bool:
         return True
     if location is None:
         return pin.public
+    return sees_location(who, location)
+
+
+def sees_location(who: Viewer, location: Location) -> bool:
+    """Whether they see the location where it is on a map."""
+    if who.staff:
+        return True
     return location.elysium_since is not None or location.id in who.venues or who.owns(location)
+
+
+def sees_details(who: Viewer, location: Location) -> bool:
+    """Whether they see the location's description and picture on a map (#1608): staff,
+    and its own player for a Haven, always; anyone else who sees its pin, where staff
+    let players."""
+    if who.staff or who.haven(location):
+        return True
+    return location.details_shown and sees_location(who, location)
+
+
+def sees_picture(db: Session, user: User, location: Location) -> bool:
+    """Whether they may have the location's picture, by its address: whoever keeps the
+    troupe's locations; the player of the character whose Haven it is, who sees it on
+    the character's sheet, retired or not; and whoever sees it on one of the troupe's
+    maps, with its details."""
+    troupe = db.get_one(Troupe, location.troupe_id)
+    if may(user, troupe_role(db, user, troupe), TroupeAction.MANAGE_LOCATIONS, troupe):
+        return True
+    owner = db.get(Character, location.haven_of_id) if location.haven_of_id else None
+    if owner is not None and owner.kind == "pc" and owner.player_id == user.id:
+        return True
+    if not location.details_shown:
+        return False
+    who = viewer(db, user, troupe)
+    if who is None or not sees_details(who, location):
+        return False
+    return (
+        db.scalar(select(MapPin.id).where(MapPin.location_id == location.id).limit(1)) is not None
+    )
 
 
 def may_place(who: Viewer, the_map: Map, location: Location) -> bool:
@@ -809,6 +852,7 @@ class PinSpec:
     locked: bool = False
     notes: str = ""
     description: str = ""
+    pin_type: str | None = None
 
 
 def spec_of_pin(pin: MapPin) -> PinSpec:
@@ -821,6 +865,7 @@ def spec_of_pin(pin: MapPin) -> PinSpec:
         locked=pin.locked,
         notes=pin.notes,
         description=pin.description,
+        pin_type=pin.pin_type,
     )
 
 
@@ -829,9 +874,9 @@ def save_pin(
 ) -> MapPin:
     """Place a pin, or change one. One placed or moved by hand no longer follows its
     location's address (#1523), but remembers the address it had then, so a new one
-    can be offered (horatio.map_placement). A labelled pin has a description and a
-    picture (#1549); a location's pin shows its location's, and made one loses its
-    own: its picture's files can go once this is saved."""
+    can be offered (horatio.map_placement). A labelled pin has a description, a picture
+    (#1549) and a type (#1608); a location's pin shows its location's, and made one loses
+    its own: its picture's files can go once this is saved."""
     x, y = checked_point(the_map, spec.x, spec.y)
     label = " ".join(spec.label.split())
     location = None
@@ -848,12 +893,13 @@ def save_pin(
             raise conflict(f"{location.name} already has a pin on this map.")
         # A location's pin is called by its name, and seen as it is.
         label, public = "", False
-        description, picture_id = "", None
+        description, picture_id, pin_type = "", None, None
     else:
         if not label:
             raise unprocessable("Give the pin a label.")
         public = spec.public
         description, picture_id = spec.description.strip(), pin.picture_id if pin else None
+        pin_type = spec.pin_type
     found = pin or MapPin(map_id=the_map.id)
     if pin is None or (x, y) != (pin.x, pin.y) or spec.location_id != pin.location_id:
         found.placed_by, found.auto = user.id, False
@@ -862,7 +908,7 @@ def save_pin(
     found.location_id = spec.location_id
     found.label, found.public = label, public
     found.locked, found.notes = spec.locked, spec.notes.strip()
-    found.description, found.picture_id = description, picture_id
+    found.description, found.picture_id, found.pin_type = description, picture_id, pin_type
     if pin is None:
         db.add(found)
     db.flush()

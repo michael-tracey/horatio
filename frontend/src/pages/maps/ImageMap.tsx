@@ -4,8 +4,9 @@ import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
+import { toSight, type CardBox } from "./inSight";
 import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, type Chosen, type Target } from "./mapLayers";
-import { colourVar, PinMark, ZoomButtons } from "./mapParts";
+import { colourVar, markSize, PinMark, ZoomButtons } from "./mapParts";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
 // How far in a picture map zooms: sixteen times is street by street on a city's picture.
@@ -33,6 +34,8 @@ const NEAR = 4;
 const FILLS = 0.75;
 const CLOSE = 8;
 const GLIDE_MS = 700;
+// And a pin brought out from under its card (#1608).
+const NUDGE_MS = 300;
 
 /** The zoom that puts a place in the middle of a picture `w` by `h`, now at `k`: a pin no further out than it is, an area whole. */
 export function zoomTo(points: Target["points"], w: number, h: number, k: number): ZoomTransform {
@@ -42,8 +45,7 @@ export function zoomTo(points: Target["points"], w: number, h: number, k: number
   return zoomIdentity.translate(w / 2, h / 2).scale(to).translate((-w * (left + right)) / 2, (-h * (top + bottom)) / 2);
 }
 
-// A pin's mark and its tap target, in screen pixels at any zoom: the target is 44 px across.
-const MARK = 8;
+// A pin's tap target, in screen pixels at any zoom: 44 px across. Its mark is `markSize`.
 const TARGET = 22;
 // Wider on the screen than this, the 1024 px copy blurs, and the whole picture loads.
 const SHARP = 1100;
@@ -77,6 +79,7 @@ export function ImageMap({
   pins,
   chosen,
   going = null,
+  card = null,
   onChoose,
   onPoint,
   onDrag,
@@ -90,6 +93,8 @@ export function ImageMap({
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
+  /** Where the chosen pin's card ends, over the map: the pin is kept clear of it. */
+  card?: CardBox | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed: a tap on the picture, as fractions of it. */
   onPoint?: (x: number, y: number) => void;
@@ -156,17 +161,51 @@ export function ImageMap({
     return () => watch.disconnect();
   }, [w, h]);
 
-  // To the place asked for: gliding, or at once for anyone who asks for less motion.
+  // To the place asked for: gliding, or at once for anyone who asks for less motion. And a
+  // chosen pin out from under its card, gone to or tapped, as the card opens and as it
+  // grows with its picture (#1608).
   const still = useReducedMotion();
   const went = useRef<Target | null>(null);
+  // Where the map is gliding to, while it is.
+  const heading = useRef<ZoomTransform | null>(null);
+  const placed = useRef(pins);
+  placed.current = pins;
+  const chosenPin = chosen?.what === "pin" ? chosen.id : null;
   useEffect(() => {
-    if (!svg.current || !going?.points.length || went.current === going) return;
-    went.current = going;
-    const s = select(svg.current);
-    const to = zoomTo(going.points, w, h, zoomTransform(svg.current).k);
-    if (still) behaviour.transform(s, to);
-    else behaviour.transform(s.transition().duration(GLIDE_MS), to);
-  }, [going, behaviour, still, w, h]);
+    const el = svg.current;
+    if (!el) return;
+    const fresh = going?.points.length && went.current !== going ? going : null;
+    const pin = placed.current.find((p) => p.id === chosenPin);
+    let to = heading.current ?? zoomTransform(el);
+    let point: Target["points"][number] | null = card && pin ? [pin.x, pin.y] : null;
+    if (fresh) {
+      went.current = fresh;
+      to = zoomTo(fresh.points, w, h, to.k);
+      point = fresh.points.length === 1 ? fresh.points[0]! : null;
+    }
+    if (point) {
+      const { width, height } = el.getBoundingClientRect();
+      const k = Math.min(width / w, height / h);
+      // Where it will be on the screen: the picture sits in the middle of its box.
+      const x = to.applyX(point[0] * w) * k + (width - w * k) / 2;
+      const y = to.applyY(point[1] * h) * k + (height - h * k) / 2;
+      const [right, down] = k > 0 ? toSight([x, y], card, { width, height }) : [0, 0];
+      if (right || down) {
+        to = zoomIdentity.translate(to.x + right / k, to.y + down / k).scale(to.k);
+        // The map pans this far from now on too, so the next drag doesn't jump back.
+        const [[left, top], end] = behaviour.translateExtent();
+        behaviour.translateExtent([[Math.min(left, to.invertX(0)), Math.min(top, to.invertY(0))], end]);
+      } else if (!fresh) return;
+    } else if (!fresh) return;
+    const s = select(el);
+    if (still) return behaviour.transform(s, to);
+    const glide = s.transition().duration(fresh ? GLIDE_MS : NUDGE_MS);
+    behaviour.transform(glide, to);
+    heading.current = to;
+    glide.on("end.heading interrupt.heading cancel.heading", () => {
+      if (heading.current === to) heading.current = null;
+    });
+  }, [going, card, chosenPin, behaviour, still, w, h]);
 
   // Once the picture is shown wider than its small copy, the whole one loads, and stays.
   const shownWide = w * fit * at.k;
@@ -299,10 +338,10 @@ export function ImageMap({
               >
                 {/* The tap target, 44 px across, unseen but for the keyboard's focus ring. */}
                 <circle cx={x} cy={y} r={TARGET * px} fill="transparent" stroke="transparent" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                <PinMark layer={p.layer} x={x} y={y} r={MARK * px} chosen={on} />
+                <PinMark layer={p.layer} type={p.pin_type} x={x} y={y} r={markSize(p.pin_type) * px} chosen={on} />
                 {(labels || on) && p.name && (
                   <text
-                    x={x + (MARK + 4) * px}
+                    x={x + (markSize(p.pin_type) + 4) * px}
                     y={y}
                     fontSize={12 * px}
                     dominantBaseline="middle"

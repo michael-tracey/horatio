@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { MapOut, MapPinOut, MapSummaryOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
@@ -14,6 +14,7 @@ import { setupLink } from "../troupe/setupRegistry";
 import { editsDomain } from "./domainEdit";
 import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
+import type { CardBox } from "./inSight";
 import { today, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
@@ -92,6 +93,26 @@ function MapHeader({ maps, current, onChoose }: { maps: MapSummaryOut[]; current
   );
 }
 
+/** Where the open card ends on the map, as it grows with its picture: for the map to keep the card's pin clear of it (inSight.ts). */
+function useCardBox() {
+  const card = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<CardBox | null>(null);
+  // After every render, as the card comes, goes and changes with what is chosen.
+  useLayoutEffect(() => {
+    const el = card.current;
+    const measure = () => {
+      const now = el && { right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+      setBox((was) => (was?.right === now?.right && was?.bottom === now?.bottom ? was : now));
+    };
+    measure();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  });
+  return { card, box };
+}
+
 function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [params, update] = useSearchParamsUpdate();
   const view: View = params.get("view") === "list" ? "list" : "map";
@@ -145,6 +166,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
   const canvas = drawable(map, worldMaps.data);
+  const { card, box } = useCardBox();
+  const cardBox = place?.what === "pin" ? box : null;
   const onSwitch = (key: LayerKey, on: boolean) => setHidden((h) => switched(h, key, on));
   const choose = tools.choosing ? setChosen : () => {};
   // To a place on the map, chosen as a tap on it would: but while drawing, or placing a pin,
@@ -208,6 +231,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             pins={drawn.pins}
             chosen={chosen}
             going={going}
+            card={cardBox}
             onChoose={choose}
             onPoint={pins.onPoint}
             onDrag={onDrag}
@@ -225,6 +249,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 pins={drawn.pins}
                 chosen={chosen}
                 going={going}
+                card={cardBox}
                 onChoose={choose}
                 onPoint={pins.onPoint}
                 onDrag={onDrag}
@@ -235,7 +260,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
           )
         )}
         {place && !tools.on && (
-          <div aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[calc(100%-1rem)] overflow-y-auto rounded-lg sm:right-auto sm:w-80">
+          // On a phone no taller than leaves its pin room below it (#1608); it scrolls.
+          <div ref={card} aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[55%] overflow-y-auto rounded-lg sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
             <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
               {place.what === "pin" && pinActions(place.pin)}
             </PlaceCard>
