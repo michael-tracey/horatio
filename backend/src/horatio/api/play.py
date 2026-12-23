@@ -22,6 +22,7 @@ from horatio import (
     equipment,
     fights,
     flaw_upkeep,
+    flaws_in_play,
     house_traits,
     influence_log,
     lasting_conditions,
@@ -640,6 +641,9 @@ class PlayView(BaseModel):
     # The fight it is in, if staff are running one in a scene it is in; the latest
     # started, if it is in more than one.
     fight: FightLine | None = None
+    # What its flaws do at a game beyond a pool: damage to itself, dearer healing, the
+    # retests it can't take, and reminders (horatio.flaws_in_play).
+    flaws: flaws_in_play.FlawsInPlay = flaws_in_play.FlawsInPlay()
     # The game now; None before the character's first tap.
     game: GameOut | None
     # Where the scheduled game it checked in to is held, for the night's line
@@ -1344,6 +1348,11 @@ def play_view(db: Session, character: Character, viewer: User | None = None) -> 
         influence=[standing_out(s) for s in play_influence.standings(db, character)],
         status=play_status_out(db, character, game, events),
         fight=fight_line(db, character, rows),
+        flaws=flaws_in_play.in_play(
+            rows,
+            sheets.rules_for(db, character).rule_set,
+            lambda least: vinculum.strong(db, play.home_troupe(db, character), character, least),
+        ),
         game=game_out(db, game, events) if game else None,
         venue=venue_out(night.venue) if night else None,
         soothed=night is not None and venues.soothed(db, night.attendance),

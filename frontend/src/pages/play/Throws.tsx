@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { ChallengeSetup, ChallengeTests, TheirThrow, type Challenging } from "./Challenge";
+import type { Retesting } from "./flaws";
 import { useFlip, type Flipping } from "./useFlip";
 import { ManeuverPicker, type Maneuvering } from "./Maneuvers";
 import { expecting } from "./challenge";
@@ -122,7 +123,9 @@ type ThrowsTabProps = {
   challenging?: Challenging;
   /** Willpower now, and spending one for a retest, when the sheet is here. */
   willpower?: number;
-  spendWillpower?: () => void;
+  spendWillpower?: (amount?: number) => void;
+  /** What the character's flaws do to retests (#1617). */
+  retesting?: Retesting;
   /**
    * The throws, kept by a page that outlives the tab. The Play View draws the tab
    * one way while the sheet loads and another once it has come, and React makes it
@@ -148,7 +151,7 @@ function OwnThrows(props: ThrowsTabProps) {
   return <ThrowsBody {...props} throwing={throwing} />;
 }
 
-function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWillpower, throwing, maneuvering }: ThrowsTabProps & { throwing: Throwing }) {
+function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWillpower, retesting, throwing, maneuvering }: ThrowsTabProps & { throwing: Throwing }) {
   const c = challenging?.challenge ?? null;
   const update = challenging?.update;
   const { shown, counting, past, throwNow } = throwing;
@@ -176,7 +179,7 @@ function ThrowsBody({ images = HORATIO_IMAGES, challenging, willpower, spendWill
       </Button>
       <FlipSwitch flipping={flipping} />
       {c && update && <TheirThrow c={c} update={update} images={images} />}
-      {c && update && <ChallengeTests c={c} update={update} images={images} willpower={willpower} spendWillpower={spendWillpower} />}
+      {c && update && <ChallengeTests c={c} update={update} images={images} willpower={willpower} spendWillpower={spendWillpower} retesting={retesting} />}
       {past.length > 0 && (
         <section aria-labelledby="throws-past" className="w-full max-w-sm">
           <SectionLabel as="h2" id="throws-past">

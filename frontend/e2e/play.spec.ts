@@ -2250,6 +2250,85 @@ test("throwing by flipping the phone face down and back up, on a phone, and swit
   await expect(p.getByRole("switch", { name: "Throw by flipping" })).not.toBeChecked();
 });
 
+test("flaws that cost: Diluted Blood's dearer Quietus, Blood Rot's damage undone with its Blood, and Tenuous Loyalty's first retest (#1617)", async ({ browser }) => {
+  const { page: p } = await person(browser, "flaw-payer");
+  // An Assamite with Assamite: Diluted Blood (Vol. 2 p. 269) and Blood Rot (core p. 260).
+  const id = await builtVampire(p, "Yusuf Halloran", "Assamite", {
+    ...ATTRIBUTES_AND_FOCUSES,
+    backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+    disciplines: [["Quietus", 2], ["Celerity", 1], ["Obfuscate", 1]],
+    flaws: [["Assamite: Diluted Blood", 2], ["Blood Rot", 5]],
+  });
+  const play = async (of = id) => (await (await p.request.get(`/api/characters/${of}/play`)).json()) as { blood: { value: number; most: number }; willpower: { value: number }; health: { marks: string[] } };
+  const { blood } = await play();
+  await p.goto(`/play/characters/${id}?tab=pools`);
+
+  // Silence of Death costs 2 Blood rather than 1, and says why; each Blood does 1 normal damage, said in the same toast.
+  await expect(p.getByText("1 more with Diluted Blood").first()).toBeVisible();
+  await p.getByRole("button", { name: /Silence of Death.*2 Blood/ }).click();
+  const spent = p.getByText(/^Spent 2 Blood on Silence of Death/);
+  await expect(spent).toContainText("Took 2 normal from Blood Rot");
+  await expect.poll(async () => (await play()).health.marks).toEqual(["normal", "normal"]);
+  expect((await play()).blood.value).toBe(blood.value - 2);
+
+  // One Undo takes back the Blood and its damage.
+  await spent.locator("..").getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => (await play()).health.marks).toEqual([]);
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value);
+
+  // On the Tracker, a Blood spent hurts, and one healed with or lost doesn't.
+  await p.getByRole("tab", { name: "Tracker" }).click();
+  await expect(p.getByRole("list", { name: "From your flaws" }).first()).toContainText("Blood Rot:");
+  await p.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  await expect.poll(async () => (await play()).health.marks).toEqual(["normal"]);
+  await p.getByRole("button", { name: "Take off 1 Blood healed with, lost or corrected: no damage" }).click();
+  await expect.poll(async () => (await play()).blood.value).toBe(blood.value - 2);
+  expect((await play()).health.marks).toEqual(["normal"]);
+  await p.screenshot(shots("play-flaw-damage"));
+
+  // A Sabbat Brujah with Tenuous Loyalty (core p. 454), in no troupe, so only the player knows of three strong Vinculums.
+  const other = await builtVampire(
+    p,
+    "Petronel Sharpe",
+    "Brujah",
+    {
+      ...ATTRIBUTES_AND_FOCUSES,
+      backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]],
+      disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]],
+      flaws: [["Tenuous Loyalty", 3]],
+    },
+    [],
+    "Sabbat",
+  );
+  const { willpower } = await play(other);
+  await p.goto(`/play/characters/${other}?tab=pools`);
+  await p.getByRole("button", { name: "Throw Dodge" }).click();
+  const challenge = p.getByRole("region", { name: "Challenge" });
+  const throws = p.getByRole("region", { name: "Throws" });
+  const beats: Record<string, string> = { Rock: "Paper", Paper: "Scissors", Scissors: "Rock" };
+  const lose = async () => {
+    await challenge.getByLabel("Their pool").fill("40");
+    await throws.getByRole("button", { name: "Throw", exact: true }).click();
+    const mine = (await throws.getByRole("img", { name: /^(Rock|Paper|Scissors)$/ }).getAttribute("aria-label"))!;
+    await throws.getByRole("button", { name: `They showed ${beats[mine]!}` }).click();
+  };
+  await lose();
+  const retests = throws.getByRole("group", { name: "Retests" });
+  await expect(retests.getByRole("list", { name: "From your flaws" })).toContainText("Tenuous Loyalty:");
+  await expect(retests.getByRole("button", { name: /^Spend 1 Willpower to retest, with those Vinculums/ })).toBeVisible();
+  await p.screenshot(shots("throws-flaw-retest"));
+  await retests.getByRole("button", { name: /^Spend 2 Willpower to retest/ }).click();
+  await expect(throws.getByText("Retest with Willpower: throw again.")).toBeVisible();
+  await expect.poll(async () => (await play(other)).willpower.value).toBe(willpower.value - 2);
+
+  // The game's next one is back to 1.
+  await p.getByRole("tab", { name: "Pools" }).click();
+  await p.getByRole("button", { name: "Throw Dodge" }).click();
+  await lose();
+  await expect(retests.getByRole("button", { name: /^Spend 1 Willpower to retest/ })).toBeVisible();
+  await expect(retests.getByRole("button", { name: /^Spend 2 Willpower/ })).toHaveCount(0);
+});
+
 test("throwing a pool from the Pools tab: the overbid, a tie on pools, a Willpower retest from the tracker and their overbid (#698)", async ({ browser }) => {
   const { page: p } = await person(browser, "pool-thrower");
   const id = await builtVampire(p, "Ferrante", "Brujah", { ...ATTRIBUTES_AND_FOCUSES, backgrounds: [["Generation", 3], ["Herd", 2], ["Fame", 1]], disciplines: [["Potence", 2], ["Celerity", 1], ["Presence", 1]] });
@@ -2421,6 +2500,79 @@ test("Untrained Combatant in Throws: no combat maneuver to choose, and no ally's
   await expect(challenge.getByLabel("Your pool: 7")).toBeVisible();
   await p.getByRole("tab", { name: "Pools" }).click();
   await expect(p.getByText(why)).toBeVisible();
+});
+
+test("flaws on a scene card and together: Blood Rot and Bestial Instinct with their no-damage buttons, under Weak Stomach's Blood, and a retest limit beside a maneuver rule (#1617)", async ({ browser }) => {
+  const custodian = await person(browser, "rotten-custodian");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "rotten-lead");
+  const headers = { "X-Horatio": "1" };
+  const troupe = await custodian.page.request.post("/api/troupes", { headers, data: { name: `Parlour of Spoilt Wine ${run}`, lead_handle: lead.handle } });
+  expect(troupe.status(), await troupe.text()).toBe(201);
+  const troupeId: string = (await troupe.json()).id;
+  const p = lead.page;
+  const made = await p.request.post(`/api/troupes/${troupeId}/npcs`, { headers, data: { name: "Quenby", wizard: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const npc: string = (await made.json()).id;
+  for (const [category, name, rating] of [
+    ["clan", "Toreador", null],
+    ["attributes", "Physical", 4],
+    ["skills", "Brawl", 2],
+    ["flaws", "Blood Rot", 5],
+    ["flaws", "Bestial Instinct", 2],
+    ["flaws", "Weak Stomach", 3],
+    ["flaws", "Untrained Combatant", 3],
+    ["flaws", "Dull", 2],
+  ] as const) {
+    const rated = await p.request.put(`/api/characters/${npc}/npc/ratings`, { headers, data: { category, name, rating, detail: "" } });
+    expect(rated.status(), await rated.text()).toBe(200);
+  }
+  const play = async () => {
+    const { blood, beast, health } = (await (await p.request.get(`/api/characters/${npc}/play`)).json()) as { blood: { value: number }; beast: { value: number }; health: { marks: string[] } };
+    return { blood: blood.value, beast: beast.value, marks: health.marks.join(" ") };
+  };
+
+  // Weak Stomach holds a Neonate to 8 Blood; the card says what each flaw does by its tracker.
+  await openScene(p, troupeId, "The spoilt cellar");
+  await p.getByRole("combobox", { name: "Add to the scene" }).fill("Quenby");
+  await p.getByRole("option", { name: /Quenby/ }).click();
+  const card = p.getByRole("article", { name: "Quenby" });
+  await expect(card.getByLabel("Blood: 8 of 8")).toBeVisible();
+  const notes = card.getByRole("list", { name: "From your flaws" });
+  await expect(notes.filter({ hasText: "Blood Rot:" })).toBeVisible();
+  await expect(notes.filter({ hasText: "Bestial Instinct:" })).toBeVisible();
+
+  // A Blood spent hurts, and one healed with or lost doesn't; so for Beast traits.
+  await card.getByRole("button", { name: "Spend Blood", exact: true }).click();
+  await expect.poll(play).toEqual({ blood: 7, beast: 0, marks: "normal" });
+  await card.getByRole("button", { name: "Take off 1 Blood healed with, lost or corrected: no damage" }).click();
+  await expect.poll(play).toEqual({ blood: 6, beast: 0, marks: "normal" });
+  await card.getByRole("button", { name: "Gain a Beast traits point" }).click();
+  await expect.poll(play).toEqual({ blood: 6, beast: 1, marks: "normal aggravated" });
+  await card.getByRole("button", { name: "Add 1 more Beast trait of the same gain, or a correction: no damage" }).click();
+  await expect.poll(play).toEqual({ blood: 6, beast: 2, marks: "normal aggravated" });
+  await p.screenshot(shots("scene-flaws"));
+
+  // The card's Undo takes the trait of no damage, then the other with its damage.
+  await card.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(play).toEqual({ blood: 6, beast: 1, marks: "normal aggravated" });
+  await card.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(play).toEqual({ blood: 6, beast: 0, marks: "normal" });
+
+  // In Throws, Untrained Combatant's rule and Dull's limit each show in their own place.
+  await p.goto(`/play/characters/${npc}?tab=pools`);
+  await p.getByRole("button", { name: "Throw Unarmed attack" }).click();
+  await expect(p.getByRole("list", { name: "Maneuver rules" })).toContainText("Untrained Combatant:");
+  await p.getByRole("region", { name: "Challenge" }).getByLabel("Their pool").fill("40");
+  const throws = p.getByRole("region", { name: "Throws" });
+  await throws.getByRole("button", { name: "Throw", exact: true }).click();
+  const mine = (await throws.getByRole("img", { name: /^(Rock|Paper|Scissors)$/ }).getAttribute("aria-label"))!;
+  await throws.getByRole("button", { name: `They showed ${mine}` }).click();
+  const retests = throws.getByRole("group", { name: "Retests" });
+  await expect(retests.getByRole("list", { name: "From your flaws" })).toContainText("Dull:");
+  await expect(retests.getByRole("button", { name: /^Spend 1 Willpower to retest/ })).toBeVisible();
+  await expect(p.getByRole("list", { name: "Maneuver rules" })).toContainText("Untrained Combatant:");
+  await p.screenshot(shots("throws-flaw-rules"));
 });
 
 test("Shape of the Beast on the Play View: a Huge fight form adds Healthy levels and Brawl, flight form ends it, and the Scene shows it", async ({ browser }) => {

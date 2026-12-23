@@ -45,7 +45,7 @@ describe("a use's taps (issue #825)", () => {
   it("spends its cost, naming the power, then heals the damage it says", () => {
     const corpore = use({ label: "Heal 1 normal", cost: blood(1), heal: { damage: "normal", amount: 1 } });
     const taps = effectTaps(view(["normal", "aggravated", "normal"]), corpore, "Corpore Sano");
-    expect(taps[0]).toEqual({ kind: "change", tracker: "blood", amount: -1, note: "Corpore Sano" });
+    expect(taps[0]).toEqual({ kind: "change", tracker: "blood", amount: -1, note: "Corpore Sano", unhurt: true });
     expect(after(view(["normal", "aggravated", "normal"]), taps)).toMatchObject({ marks: ["normal", "aggravated"], blood: 5 });
   });
 

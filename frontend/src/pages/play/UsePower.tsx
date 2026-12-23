@@ -5,7 +5,7 @@ import { Button } from "../../components/ui";
 import { OnOtherPicker, type Picked } from "./OnOthers";
 import { switchKey } from "./powers";
 import type { makeTap } from "./tracker";
-import { canPay, canSpend, costText, counterOf, ghouls, marked, offered, effectTaps, spendAmounts, toCallUp, unitsText, type UseView } from "./uses";
+import { canPay, canSpend, costText, counterOf, ghouls, healingMore, heals, marked, offered, effectTaps, spendAmounts, toCallUp, unitsText, type UseView } from "./uses";
 
 type TapWhat = Parameters<typeof makeTap>[0];
 
@@ -66,9 +66,9 @@ function forOthers(view: Pick<PlayView, "powers">, costed: Costed) {
  * The taps for using a power on another character (#823): its cost spent, naming the
  * power, and a note saying whom and what, which the server carries to them.
  */
-export function onOtherTaps(cost: Cost | null | undefined, power: string, target: Picked, what: { switch?: string; use?: string; options?: string[] }): TapWhat[] {
+export function onOtherTaps(cost: Cost | null | undefined, power: string, target: Picked, what: { switch?: string; use?: string; options?: string[]; heals?: boolean }): TapWhat[] {
   return [
-    ...(cost && cost.amount > 0 ? [{ kind: "change" as const, tracker: cost.tracker, amount: -cost.amount, note: `${power} on ${target.name}` }] : []),
+    ...(cost && cost.amount > 0 ? [{ kind: "change" as const, tracker: cost.tracker, amount: -cost.amount, note: `${power} on ${target.name}`, ...(what.heals ? { unhurt: true } : {}) }] : []),
     {
       kind: "note" as const,
       note: `${power} on ${target.name}`,
@@ -121,7 +121,7 @@ export function UseButtons({
   const amounts = free ? [0] : amountsOf(cost);
   const spending = (amount: number): Cost => ({ ...cost, amount });
   // Why a button is off, or free, beside them: a hover title never shows on a phone.
-  const why = [amounts.some((amount) => left < amount) || (others.length > 0 && left < cost.amount) ? `Not enough ${what}` : null, free ? `Free while ${free} is on` : null]
+  const why = [amounts.some((amount) => left < amount) || (others.length > 0 && left < cost.amount) ? `Not enough ${what}` : null, free ? `Free while ${free} is on` : (cost.why ?? null)]
     .filter(Boolean)
     .join(". ");
   return (
@@ -267,7 +267,7 @@ function UseOnOther({ power, u, view, use, online }: { power: string; u: PowerUs
           onClose={() => setPicking(false)}
           onPick={(target) => {
             const spent = charge && counter ? [{ kind: "change" as const, tracker: counter.key, amount: -charge, note: `${power} on ${target.name}` }] : [];
-            use([...spent, ...onOtherTaps(u.cost, power, target, { use: u.label })]);
+            use([...spent, ...onOtherTaps(u.cost, power, target, { use: u.label, heals: heals(u) })]);
             setPicking(false);
           }}
         />
@@ -281,9 +281,11 @@ function UseEffect({ power, u, view, use }: { power: string; u: PowerUse; view: 
   const counter = counterOf(view, u);
   const spends = spendAmounts(view, u);
   // A spend of a counter (#826) shows with the cost: "Throw them · 1 charge".
+  const more = healingMore(view, u);
   const charged = (n?: number) => (n && counter ? ` · ${unitsText(counter, n)}` : "");
   const suffix = (u.cost ? ` · ${costText(view, u)}` : "") + charged(spends.length === 1 ? spends[0] : undefined);
-  const said = [u.once ? `${u.once}.` : null, u.note].filter(Boolean).join(" ");
+  const slowed = more > 0 ? `${more} of it from ${(view.flaws?.healing ?? []).map((h) => h.name).join(", ")}.` : null;
+  const said = [u.once ? `${u.once}.` : null, u.note, slowed].filter(Boolean).join(" ");
   const short = !canPay(view, u)
     ? `Not enough ${u.cost!.tracker === "blood" ? view.blood_name : "Willpower"}`
     : u.summon && toCallUp(view, u).length === 0
@@ -364,6 +366,8 @@ function Asked({ power, u, view, suffix, done, use }: { power: string; u: PowerU
   const [normal, setNormal] = useState(0);
   const [aggravated, setAggravated] = useState(0);
   const taps = effectTaps(view, u, power, { asked: { normal, aggravated } });
+  // What a flaw adds for each point follows how much is asked (#1617).
+  const now = healingMore(view, u, { normal, aggravated }) ? ` · ${costText(view, u, { normal, aggravated })}` : suffix;
   const step = (label: string, value: number, top: number, set: (n: number) => void) => (
     <span className="flex items-center gap-1 text-sm">
       <Button type="button" variant="ghost" className="min-h-9 px-2" aria-label={`Less ${label}`} disabled={value <= 0} onClick={() => set(value - 1)}>
@@ -391,7 +395,8 @@ function Asked({ power, u, view, suffix, done, use }: { power: string; u: PowerU
           done();
         }}
       >
-        Heal {normal + aggravated}{suffix}
+        Heal {normal + aggravated}
+        {now}
       </Button>
       <Button type="button" variant="ghost" className="min-h-10 px-3" onClick={done}>
         Cancel

@@ -41,6 +41,21 @@
 # details a merit or flaw is taken with, one of which the player chooses (Golconda
 # Seeker's benefit, pp. 249-250).
 #
+# `in_play` on a flaw is what it does at a game that is no change to a pool (those are
+# its `pools`), for the Play View to count or say (horatio.flaws_in_play):
+#   `cost = { discipline, more }` adds to every Blood cost of a discipline's powers
+#     (Diluted Blood), or `{ discipline, free }` charges that Blood for those that cost
+#     no Blood (Cowardly Blood);
+#   `healing` is the extra Blood for each point healed with Blood (Slow Healing);
+#   `hurts = { on, damage, each?, note }` is damage it does the character as Blood is
+#     spent, not to heal, or Beast traits are gained: once a tap, or for `each` point;
+#   `retest = { by, defending?, first_willpower?, unless_vinculum?, note }` is a retest it
+#     can't take, by its "archetype", "willpower" or "any", in every challenge or only
+#     when `defending`; what the first Willpower retest of a game costs; and the
+#     Vinculum rating, with at least three others, that frees it (Tenuous Loyalty);
+#   `reminders = [{ at, when?, note }]` are said beside a tracker ("blood",
+#     "willpower", "health"), always or only when "incapacitated".
+#
 # `lifts_weakness` on the Atra Sacramentum is the Play View switch that leaves out
 # every clan weakness while it is on (core pp. 438-439), shaped as the powers file's
 # `active`. Every Sabbat vampire who carries a weakness has it, whether or not they
@@ -1572,7 +1587,7 @@ category = "flaws"
 name = "Assamite: Diluted Blood"
 description = "Quietus powers cost 1 more Blood each, and you cannot buy the technique Retain the Quick Blood."
 page_reference = "Vol. 2, p. 269"
-properties = { rating = 2, type = "Clan", requirement = "Assamite" }
+properties = { rating = 2, type = "Clan", requirement = "Assamite", in_play = { cost = { discipline = "Quietus", more = 1 } } }
 
 [[traits]]
 category = "flaws"
@@ -1593,7 +1608,7 @@ category = "flaws"
 name = "Awkward Mobility"
 description = "Take 2 steps per movement instead of 3."
 page_reference = "259"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", pools = [{ pool = "initiative", note = "2 steps for each action spent moving, not 3" }] }
 
 [[traits]]
 category = "flaws"
@@ -1631,7 +1646,7 @@ category = "flaws"
 name = "Bestial Instinct"
 description = "Every time character gains 1 or more Beast traits, character takes 1 unsoakable aggravated damage."
 page_reference = "260"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", in_play = { hurts = { on = "beast", damage = "aggravated", note = "1 aggravated damage each time you gain Beast traits, however many. Nothing reduces it." } } }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -1646,7 +1661,7 @@ category = "flaws"
 name = "Blood Rot"
 description = "Every time character spends Blood, except to heal, character takes 1 unsoakable normal damage."
 page_reference = "260"
-properties = { rating = 5, type = "General" }
+properties = { rating = 5, type = "General", in_play = { hurts = { on = "blood", damage = "normal", each = true, note = "1 normal damage for each Blood you spend, but not to heal. Nothing reduces it." } } }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -1654,7 +1669,7 @@ category = "flaws"
 name = "Blunted Fangs"
 description = "Bite does not do aggravated damage and does not invoke the Kiss."
 page_reference = "260"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", pools = [{ pool = "attack:Brawl", note = "Your bite does normal damage, not aggravated, and doesn't bring the Kiss" }] }
 tags = ["vampire_only"]
 
 [[traits]]
@@ -1857,7 +1872,7 @@ category = "flaws"
 name = "Dull"
 description = "Character is boring and doesn't receive their Archetype retest."
 page_reference = "262"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", in_play = { retest = { by = "archetype", note = "No retest from your archetype." } } }
 
 [[traits]]
 category = "flaws"
@@ -1973,7 +1988,7 @@ category = "flaws"
 name = "Giovanni: Shadow Walker"
 description = "Ghostly objects in the Shadowlands block you as if they were real: 1 fewer step per action."
 page_reference = "Vol. 2, p. 272"
-properties = { rating = 3, type = "Clan", requirement = "Giovanni" }
+properties = { rating = 3, type = "Clan", requirement = "Giovanni", pools = [{ pool = "initiative", note = "1 step fewer for each action spent moving, simple or standard: the ghosts of walls are in your way" }] }
 
 [[traits]]
 category = "flaws"
@@ -2104,7 +2119,7 @@ category = "flaws"
 name = "Lhiannan: Essence of Connaught"
 description = "For six months after you Embrace, your Blood pool, bonus attribute traits and Blood per turn are as if you had one less dot of Generation, and you cannot Embrace again."
 page_reference = "Vol. 2, p. 56"
-properties = { rating = 1, type = "Clan", requirement = "Lhiannan" }
+properties = { rating = 1, type = "Clan", requirement = "Lhiannan", in_play = { reminders = [{ at = "blood", note = "For six months after you Embrace someone: Blood pool, bonus attribute traits and Blood a turn as with one dot of Generation less, and you can't Embrace again. Horatio doesn't lower them for you." }] } }
 
 [[traits]]
 category = "flaws"
@@ -2125,7 +2140,7 @@ category = "flaws"
 name = "Magic Susceptibility"
 description = "Cannot spend Willpower to retest Thaumaturgy, Necromancy or other forms of magic."
 page_reference = "264"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", in_play = { retest = { by = "willpower", defending = true, note = "No Willpower retest against Thaumaturgy, Necromancy or any other magic." } } }
 
 [[traits]]
 category = "flaws"
@@ -2182,7 +2197,7 @@ category = "flaws"
 name = "Nagaraja: Snake Charmed"
 description = "No retests against Path of Corruption or Serpentis powers, and you can never buy Serpentis. Not with Favored of Inauhaten."
 page_reference = "Vol. 2, p. 63"
-properties = { rating = 3, type = "Clan", requirement = "Nagaraja" }
+properties = { rating = 3, type = "Clan", requirement = "Nagaraja", in_play = { retest = { by = "any", defending = true, note = "No retest of any kind against the Path of Corruption, or a Serpentis power of 1 to 5 dots or a technique that needs Serpentis." } } }
 
 [[traits]]
 category = "flaws"
@@ -2304,7 +2319,7 @@ category = "flaws"
 name = "Ravnos: Lost Svadharma"
 description = "You cannot use your archetype to retest."
 page_reference = "Vol. 2, p. 282"
-properties = { rating = 2, type = "Clan", requirement = "Ravnos" }
+properties = { rating = 2, type = "Clan", requirement = "Ravnos", in_play = { retest = { by = "archetype", note = "No retest from your archetype." } } }
 
 [[traits]]
 category = "flaws"
@@ -2362,7 +2377,7 @@ category = "flaws"
 name = "Slow Healing"
 description = "Must spend an extra Blood point any time the character wishes to heal a point of damage. Only applies when character uses Blood to heal themselves, not to powers like Blood Rage."
 page_reference = "265"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", in_play = { healing = 1, reminders = [{ at = "health", note = "Healing yourself with Blood costs 1 more for each point: 2 Blood for a normal, 4 for an aggravated." }] } }
 
 [[traits]]
 category = "flaws"
@@ -2376,7 +2391,7 @@ category = "flaws"
 name = "Soul Shard"
 description = "Cannot spend Willpower while Incapacitated."
 page_reference = "454"
-properties = { rating = 3, type = "Sabbat" }
+properties = { rating = 3, type = "Sabbat", in_play = { reminders = [{ at = "willpower", when = "incapacitated", note = "You can't spend Willpower until you're healed to Injured or better." }] } }
 
 [[traits]]
 category = "flaws"
@@ -2398,7 +2413,7 @@ category = "flaws"
 name = "Tenuous Loyalty"
 description = "Cannot use standard Archetype retest unless has 3 point vinculum to at least 3 Sabbat. Must spend 2 Willpower on the first retest of each session."
 page_reference = "454"
-properties = { rating = 3, type = "Sabbat" }
+properties = { rating = 3, type = "Sabbat", in_play = { retest = { by = "archetype", first_willpower = 2, unless_vinculum = 3, note = "No retest from your archetype, and your first Willpower retest of the game costs 2 Willpower, unless you have a Vinculum of 3 or more with at least three other Sabbat." } } }
 
 [[traits]]
 category = "flaws"
@@ -2511,7 +2526,7 @@ category = "flaws"
 name = "Ventrue: Cowardly Blood"
 description = "Dominate powers that normally cost no Blood cost you 1 Blood."
 page_reference = "Vol. 2, p. 280"
-properties = { rating = 3, type = "Clan", requirement = "Ventrue" }
+properties = { rating = 3, type = "Clan", requirement = "Ventrue", in_play = { cost = { discipline = "Dominate", free = 1 } } }
 
 [[traits]]
 category = "flaws"
@@ -2532,7 +2547,7 @@ category = "flaws"
 name = "Vulnerable to Silver"
 description = "Silver does aggravated damage to the character rather than normal."
 page_reference = "266"
-properties = { rating = 2, type = "General" }
+properties = { rating = 2, type = "General", in_play = { reminders = [{ at = "health", note = "A weapon with the Silver quality does you aggravated damage, not normal." }] } }
 
 [[traits]]
 category = "flaws"
@@ -2547,7 +2562,7 @@ category = "flaws"
 name = "Weak-Willed"
 description = "Cannot spend Willpower to retest resisting Dominate and Dementation."
 page_reference = "266"
-properties = { rating = 3, type = "General" }
+properties = { rating = 3, type = "General", in_play = { retest = { by = "willpower", defending = true, note = "No Willpower retest against Dominate or Dementation." } } }
 
 [[traits]]
 category = "focus_mentals"

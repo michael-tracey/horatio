@@ -724,7 +724,7 @@ export async function openScene(page: Page, troupeId: string, name: string): Pro
 }
 
 /** A finished vampire built through the API, with self-entered XP to spend. */
-export async function builtVampire(p: Page, name: string, clan: string, build: Record<string, [string, number][]>, raises: [string, string, number][] = []) {
+export async function builtVampire(p: Page, name: string, clan: string, build: Record<string, [string, number][]>, raises: [string, string, number][] = [], sect?: string) {
   const send = async (method: "POST" | "PUT", url: string, data: object) => {
     const response = await p.request.fetch(url, { method, headers: { "X-Horatio": "1" }, data });
     expect(response.status(), await response.text()).toBeLessThan(300);
@@ -732,6 +732,7 @@ export async function builtVampire(p: Page, name: string, clan: string, build: R
   };
   const { id } = await send("POST", "/api/characters", { splat: "vampire", name });
   await send("PUT", `/api/characters/${id}/traits`, { category: "clan", name: clan, detail: weaknessDetail(clan), rating: null });
+  if (sect) await send("PUT", `/api/characters/${id}/traits`, { category: "sect", name: sect, rating: null });
   for (const [category, picks] of Object.entries(build))
     await send("PUT", `/api/characters/${id}/creation/categories/${category}`, { picks: picks.map(([name, rating]) => ({ name, rating })) });
   await send("POST", `/api/characters/${id}/creation/complete`, {});

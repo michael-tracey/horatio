@@ -188,6 +188,11 @@ export type BadgeOut = Schemas["BadgeOut"];
 export type StaffBadgeOut = Schemas["StaffBadgeOut"];
 export type ClanLogoOut = Schemas["ClanLogoOut"];
 export type PlayView = Schemas["PlayView"];
+/** What a character's flaws do at a game beyond a pool (#1617). */
+export type FlawsInPlay = Schemas["FlawsInPlay"];
+export type FlawHurt = Schemas["FlawHurt"];
+export type FlawRetest = Schemas["FlawRetest"];
+export type FlawReminder = Schemas["FlawReminder"];
 export type FightLine = Schemas["FightLine"];
 export type TapIn = Schemas["TapIn"];
 export type PlayLogEntry = Schemas["LogEntryOut"];

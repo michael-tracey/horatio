@@ -21,6 +21,8 @@ import {
   type RetestBy,
   type Side,
 } from "./challenge";
+import { FlawNotes } from "./FlawNotes";
+import { limitsNow, type Retesting } from "./flaws";
 import { CountedIn } from "./Maneuvers";
 import type { ThrowImages } from "./throwImages";
 import { THROW_NAMES, THROWS } from "./throws";
@@ -212,18 +214,21 @@ export function ChallengeTests({
   images,
   willpower,
   spendWillpower,
+  retesting,
 }: {
   c: Challenge;
   update: Challenging["update"];
   images: ThrowImages;
   /** Willpower now, when the tracker is here to spend it from. */
   willpower?: number;
-  spendWillpower?: () => void;
+  spendWillpower?: (amount?: number) => void;
+  /** What the character's flaws do to retests (#1617): said here, and counted in what Willpower costs. */
+  retesting?: Retesting;
 }) {
   const r = result(c);
   const open = retests(c);
-  const choose = (by: RetestBy, side: Side) => {
-    if (by === "willpower" && side === "me") spendWillpower?.();
+  const choose = (by: RetestBy, side: Side, cost?: number) => {
+    if (by === "willpower" && side === "me") spendWillpower?.(cost);
     update((now) => (now ? { ...now, next: { by, side } } : now));
   };
   const relent = (side: Side) => update((now) => (now ? { ...now, relented: side } : now));
@@ -279,10 +284,28 @@ export function ChallengeTests({
       )}
       {open.length > 0 && (
         <div className="flex flex-col gap-1.5" role="group" aria-label="Retests">
-          {open.map((o) => {
+          {retesting && <FlawNotes className="" flaws={[...limitsNow(retesting.limits, c, open), ...(open.some((o) => o.by === "willpower" && o.side === "me") ? retesting.reminders : [])]} />}
+          {open.flatMap((o) => {
             const mine = o.side === "me";
             // Spent from the tracker here, or on the Tracker tab when the sheet isn't here yet.
             const spends = o.by === "willpower" && mine && !!spendWillpower;
+            // A game's first Willpower retest, dearer for a flaw (Tenuous Loyalty): both
+            // costs where only the player knows whether it holds.
+            const first = spends ? retesting?.first : null;
+            if (first) {
+              return [first.willpower, ...(first.unsure ? [1] : [])].map((cost) => (
+                <Button
+                  key={`willpower-me-${cost}`}
+                  variant="secondary"
+                  className="min-h-12"
+                  disabled={willpower !== undefined && willpower < cost}
+                  onClick={() => choose("willpower", "me", cost)}
+                >
+                  Spend {cost} Willpower to retest{cost < first.willpower && ", with those Vinculums"}
+                  {willpower !== undefined && <span className="text-xs text-mist">({willpower} left)</span>}
+                </Button>
+              ));
+            }
             const label = spends ? "Spend 1 Willpower to retest" : o.by === "willpower" && mine ? "Retest with Willpower (spend it on the Tracker)" : retestName(o);
             return (
               <Button

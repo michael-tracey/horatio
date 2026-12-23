@@ -42,6 +42,22 @@ export function tapId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+// A random id's version, the 15th character: 4 on a tap made here, 8 on the damage a
+// flaw does with it (#1617). So the two find each other on any device, with nothing
+// more kept for either.
+const VERSION = 14;
+const versioned = (id: string, from: string, to: string) => (id[VERSION] === from ? id.slice(0, VERSION) + to + id.slice(VERSION + 1) : null);
+
+/** The id of the damage a flaw does with a tap. */
+export function resultOf(id: string): string | null {
+  return versioned(id, "4", "8");
+}
+
+/** The tap a flaw's damage came with, or null for any other tap. */
+export function causeOf(id: string): string | null {
+  return versioned(id, "8", "4");
+}
+
 /** A new tap, stamped with when it happened here and the game it was made in. */
 export function makeTap(
   what: {
@@ -60,6 +76,8 @@ export function makeTap(
     equipment?: ItemTapIn | null;
     /** A power used on another character (a note, #823): whom, and what. */
     on_other?: OnOtherIn | null;
+    /** Blood that wasn't spent, or went on healing, or a Beast trait that was no new gain: a flaw does no damage for it (#1617). Not sent. */
+    unhurt?: boolean;
   },
   gameId: string | null | undefined,
   now: Date = new Date(),
@@ -524,7 +542,10 @@ export function withPending(view: PlayView, pending: Tap[]): Shown {
 /** The tap Undo takes back: the newest not already undone, and not itself an undo. */
 export function latestUndoable(log: ShownEntry[]): ShownEntry | undefined {
   // Retainer upkeep is the troupe's rule, taken as the night began: a correction is a tap like any other.
-  return log.find((e) => e.kind !== "undo" && !e.undone && !e.upkeep);
+  const last = log.find((e) => e.kind !== "undo" && !e.undone && !e.upkeep);
+  // A flaw's damage is named by the tap it came with, and goes with it (#1617).
+  const cause = last && causeOf(last.id);
+  return (cause && log.find((e) => e.id === cause && !e.undone)) || last;
 }
 
 /** Where a tracker stands, for a toast: "5/6", "1/9 marked", "1 of 2 left"; null for one with no count. */
@@ -565,7 +586,8 @@ export function tapToast(view: Shown, tap: Tap): string {
   const now = level(after, tracker);
   const tail = now ? ` · ${now}` : "";
   const name = trackerName(view, tracker);
-  if (tracker === "health") return `${amount > 0 ? "Took" : "Healed"} ${n} ${tap.damage ?? "normal"}${tail}`;
+  // A flaw's damage names it (#1617): "Took 1 normal from Blood Rot · 1/9 marked".
+  if (tracker === "health") return `${amount > 0 ? "Took" : "Healed"} ${n} ${tap.damage ?? "normal"}${amount > 0 && causeOf(tap.id) && tap.note ? ` from ${tap.note}` : ""}${tail}`;
   // A member of a group (#1056): "Member 2 took 1 normal · 1/2 marked", "Member 2 spent 1 Rage · 9/10", "Member 2 struck off".
   const member = memberTracker(view, tracker);
   if (member?.what === "health") return `${member.member.name} ${amount > 0 ? "took" : "healed"} ${n} ${tap.damage ?? "normal"}${tail}`;
