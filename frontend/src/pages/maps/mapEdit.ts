@@ -138,6 +138,7 @@ export function areaIn(area: MapAreaOut): MapAreaIn {
     claimant_id: c?.kind === "character" ? c.character_id : null,
     claimant_name: c && (c.kind === "sect" || c.kind === "named") ? c.name : "",
     claimant_title: c?.title ?? "",
+    claimant_sect: c && c.kind !== "sect" ? (c.sect ?? "") : "",
     public: area.public,
     starts_on: area.starts_on,
     ends_on: area.ends_on,
@@ -145,6 +146,11 @@ export function areaIn(area: MapAreaOut): MapAreaIn {
     ...(area.kind === "territory" ? { domain_id: area.domain_id ?? null } : {}),
     notes: area.notes,
   };
+}
+
+/** The characters' claims on the map whose sect staff haven't said (#1628), past ones left out: grey until they do. For staff alone. */
+export function sectsUnsaid(map: Pick<MapOut, "areas">, on: string): MapAreaOut[] {
+  return map.areas.filter((a) => a.claimant?.kind === "character" && !a.claimant.sect && !isPast(a, on));
 }
 
 /** What an area's details are, as a change puts them back: Undo of changing them. A territory's holder too (#1543). */

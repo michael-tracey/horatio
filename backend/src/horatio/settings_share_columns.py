@@ -565,6 +565,19 @@ SETTINGS: dict[str, Setting] = {
             Literal["refuse", "note"],
             chosen({"refuse": "Refuse it", "note": "Allow it, and show staff"}),
         ),
+        Setting(
+            "sect_colours",
+            "locations",
+            "The colours maps show sects' domains in",
+            Annotated[
+                dict[
+                    Annotated[str, Field(max_length=120)],
+                    Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")],
+                ],
+                Field(max_length=100),
+            ],
+            lambda v: pairs(v) if v else "Horatio's",
+        ),
         Setting("quests_enabled", "quests", "Quests", bool, on_off),
         Setting(
             "npcs_choose_from_lists",

@@ -290,6 +290,17 @@ const SETTING_DEFS = {
     value: ({ setup }) => (setup?.changed.includes("clan_colours") ? "The troupe's own" : "Horatio's"),
     shown: running,
   },
+  sectColours: {
+    title: "Sect colours",
+    about:
+      "The colour each sect's domains are bordered in on the troupe's maps. Horatio's are picked to be told apart and to stand out on a dark map and a light picture; change any for the troupe, or put Horatio's back.",
+    section: "world",
+    size: "wide",
+    columns: ["sect_colours"],
+    basis: "default",
+    value: ({ setup }) => (setup?.changed.includes("sect_colours") ? "The troupe's own" : "Horatio's"),
+    shown: running,
+  },
 
   // --- Joining & creation -----------------------------------------------------------------
   splats: {

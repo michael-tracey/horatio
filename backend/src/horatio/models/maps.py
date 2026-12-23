@@ -74,6 +74,10 @@ class MapArea(Record):
         ),
         CheckConstraint("(kind = 'claim') = (claimant is not null)", name="claim_has_claimant"),
         CheckConstraint("(claimant = 'character') = (claimant_id is not null)", name="claimant_id"),
+        CheckConstraint(
+            "claimant_sect = '' or coalesce(claimant, '') in ('character', 'named')",
+            name="claimant_sect",
+        ),
         CheckConstraint("(kind = 'territory') = (territory_id is not null)", name="territory"),
         CheckConstraint(
             "starts_on is null or ends_on is null or ends_on >= starts_on", name="ends_after_start"
@@ -97,6 +101,10 @@ class MapArea(Record):
     claimant_name: Mapped[str] = mapped_column(default="", server_default="")
     # The title it is claimed under, such as Baron; empty for none.
     claimant_title: Mapped[str] = mapped_column(default="", server_default="")
+    # The sect a character's claim, or one by someone named in words, is for, as staff
+    # say it (#1628): whoever sees the claim sees it. Empty until they do, whatever the
+    # character's sheet says, as its sect may be a secret.
+    claimant_sect: Mapped[str] = mapped_column(default="", server_default="")
     # A public claim is proclaimed, and players see it while it is current; a secret
     # one only staff ever see.
     public: Mapped[bool] = mapped_column(default=True, server_default="true")

@@ -108,6 +108,7 @@ def customise(troupe: Troupe) -> None:
     ok(client.put(f"{base}/feeding", json={"feeding": "book", "resonance": True}))
     ok(client.put(f"{base}/diablerie-flaws", json={"setting": "remove"}))
     ok(client.put(f"{base}/clan-rarity", json={"rarities": {"Lasombra": "rare"}}))
+    ok(client.put(f"{base}/sect-colours", json={"sect": "Sabbat", "colour": "#aa2200"}))
     # The Gangrel a pillar clan of the Camarilla again (#553).
     ok(client.put(f"{base}/status-ban-clans", json={"key": "pillar_clans", "clans": PILLARS}))
     ok(client.put(f"{base}/checks/merits/Calm Heart/1", json={"strength": "note"}))
