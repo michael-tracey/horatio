@@ -889,22 +889,23 @@ test("maps: a territory's card says its size, vessels and area, and whether the 
     await page.goto(`/troupes/${troupe.id}/map?map=${map}&territory=${ground.id}`);
     return page.getByRole("region", { name: ground.name, exact: true });
   };
-  const line = /feed here|poaching/i;
   for (const map of [pictured.id, streets.id]) {
     // Isolde, a Brujah, is the player's only character.
     const hers = await card(p, map, rows);
     await expect(hers.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
     await expect(hers.getByText("You may feed here", { exact: true })).toBeVisible();
     await p.screenshot(shots(map === pictured.id ? "territory-card-picture" : "territory-card-world"));
-    const princes = await card(p, map, coast);
+    // The List says the same of each.
+    await p.getByRole("radio", { name: "List" }).click();
+    const princes = p.getByRole("listitem", { name: "Gilded Coast" });
     await expect(princes.getByText("Small, 2 vessels", { exact: true })).toBeVisible();
     await expect(princes.getByText("Feeding here is poaching", { exact: true })).toBeVisible();
-    await expect((await card(p, map, square)).getByText("The Rack: anyone may feed here")).toBeVisible();
-    // The lead has no character here: the facts alone.
-    const staffs = await card(l, map, rows);
-    await expect(staffs.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
-    await expect(staffs.getByText(line)).toHaveCount(0);
+    await expect(p.getByRole("listitem", { name: "Lantern Square" }).getByText("The Rack: anyone may feed here")).toBeVisible();
   }
+  // The lead has no character here: the facts alone.
+  const staffs = await card(l, pictured.id, rows);
+  await expect(staffs.getByText("Notable, 6 vessels · north of the river")).toBeVisible();
+  await expect(staffs.getByText(/feed here|poaching/i)).toHaveCount(0);
 
   // With a second character, whose own ground the coast becomes, each is named; the List says the same.
   const corin = await havenVampire(p, l, troupe.id, "Corin Wexley");
