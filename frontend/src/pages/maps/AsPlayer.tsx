@@ -53,7 +53,7 @@ export const asPlayer =
   (now) => {
     if (userId) now.set("as", userId);
     else now.delete("as");
-    for (const asked of ["place", "territory", "draw"]) now.delete(asked);
+    for (const asked of ["place", "territory", "draw", "feeding"]) now.delete(asked);
     return now;
   };
 

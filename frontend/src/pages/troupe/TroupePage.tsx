@@ -319,7 +319,7 @@ export function TroupePage() {
             }
           />
         )}
-        <Route path="map" element={<Suspense fallback={<Loading />}><MapPage troupeId={t.id} running={can.running} /></Suspense>} />
+        <Route path="map" element={<Suspense fallback={<Loading />}><MapPage troupeId={t.id} running={can.running} territories={t.feeding !== "off" && t.feeding_territories} /></Suspense>} />
         {can.staff && t.quests_enabled && (
           <Route
             path="quests/*"

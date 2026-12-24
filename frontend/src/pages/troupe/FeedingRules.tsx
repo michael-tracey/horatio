@@ -1,9 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import type { CharacterFeedingOut, CycleFeedingOut, CycleOut, FeedingCardOut, HumorOut, TerritoryUseOut } from "../../api/types";
 import { api, unwrap } from "../../api/client";
 import { Checkbox } from "../../components/Checkbox";
 import { Button, Card, ErrorText, Field, Input, Select } from "../../components/ui";
 import { useAction } from "../../hooks";
+import { cycleFeedingOnMap } from "../maps/territoryLinks";
 import { MASQUERADE, MOOD, suggestedCards, throwChallenges, type Masquerade, type Mood } from "./feedingRules";
 
 type Rack = NonNullable<CycleFeedingOut["rack"]>;
@@ -169,34 +172,44 @@ function CardRow({ cycleId, card, humors, editable }: { cycleId: string; card: F
   );
 }
 
-/** The troupe's feeding territories this cycle: who feeds in each, against the vessels it holds, and who patrols it. */
-export function TerritoriesThisCycle({ territories, rack }: { territories: TerritoryUseOut[]; rack: boolean }) {
+/** The troupe's feeding territories this cycle, from submitted downtimes: who fed in each, against the vessels it holds, and who patrolled it. The map shows the same (#1626). */
+export function TerritoriesThisCycle({ cycle, territories }: { cycle: CycleOut; territories: TerritoryUseOut[] }) {
+  const maps = useQuery({
+    queryKey: ["maps", cycle.troupe_id],
+    queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/maps", { params: { path: { troupe_id: cycle.troupe_id } } })),
+    enabled: territories.length > 0 && cycle.status !== "draft",
+  });
   if (!territories.length) return null;
   return (
-    <Card title="Feeding territories">
+    <Card
+      title="Feeding territories"
+      actions={
+        !!maps.data?.length && (
+          <Link to={cycleFeedingOnMap(cycle.troupe_id, cycle.id)} className="inline-flex min-h-11 items-center text-sm text-gold underline hover:text-parchment">
+            Show on the map
+          </Link>
+        )
+      }
+    >
+      <p className="mb-1 text-sm text-mist">Only submitted downtimes count.</p>
       <ul className="flex flex-col divide-y divide-ash text-sm">
-        {territories.map((t) => {
-          const crowded = !rack && (t.feeding?.length ?? 0) > t.vessels;
-          return (
-            <li key={t.id} className="py-2">
-              <p>
-                <strong>{t.name}</strong>
-                <span className="text-mist">
-                  {" "}
-                  · {t.size_name}, {t.vessels} vessels · {t.holders.length ? `held by ${t.holders.join(", ")}` : "unassigned"}
-                  {t.held_by && ` (${t.held_by})`}
-                </span>
-              </p>
-              {!rack && (
-                <p className={crowded ? "text-blood-bright" : ""}>
-                  {t.feeding?.length ? `Feeding here: ${t.feeding.join(", ")}` : "No one feeds here this cycle."}
-                  {crowded && `, more than its ${t.vessels} vessels`}
-                </p>
-              )}
-              {!!t.patrols?.length && <p className="text-mist">Patrolled by {t.patrols.map((p) => `${p.character_name} (${p.actions})`).join(", ")}</p>}
-            </li>
-          );
-        })}
+        {territories.map((t) => (
+          <li key={t.id} className="py-2">
+            <p>
+              <strong>{t.name}</strong>
+              <span className="text-mist">
+                {" "}
+                · {t.size_name}, {t.vessels} vessels · {t.holders.length ? `held by ${t.holders.join(", ")}` : "unassigned"}
+                {t.held_by && ` (${t.held_by})`}
+              </span>
+            </p>
+            <p className={t.crowded ? "text-blood-bright" : ""}>
+              {t.fed?.length ? `Feeding here: ${t.fed.map((f) => f.character_name).join(", ")}` : "No one feeds here this cycle."}
+              {t.crowded && `, more than its ${t.vessels} vessels`}
+            </p>
+            {!!t.patrols?.length && <p className="text-mist">Patrolled by {t.patrols.map((p) => `${p.character_name} (${p.actions})`).join(", ")}</p>}
+          </li>
+        ))}
       </ul>
     </Card>
   );

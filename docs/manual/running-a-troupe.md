@@ -579,9 +579,20 @@ On the map:
 - **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens, Labelled points and [News](#news-on-the-map). Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
 - **To find a place**, open its layer with the arrow beside its name: it lists what is on it by name, with the icon of each pin's type. Press a place and the map zooms to it and opens its card, switching the layer on if it was off. While you're drawing or placing a pin, only the map moves.
 - **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map, zoomed to that place, with its card open.
-- A feeding territory's card, and its row in **List**, give its size, vessels and area. They also tell anyone with a character of their own at home in the troupe whether that character may feed there or would be poaching. Who patrols it is never on the map.
+- A feeding territory's card, and its row in **List**, give its size, vessels and area. They also tell anyone with a character of their own at home in the troupe whether that character may feed there or would be poaching. Players never see on the map who fed in it or who patrols it; you can, [a cycle at a time](#feeding-on-the-map).
 - Something that is **fading** is drawn fainter than the rest. Its card, the layers and the **List** say so in words, with the day it ends.
 - When the troupe has more than one map, choose one at the top. It opens on the main map.
+
+#### Feeding on the map
+
+While the troupe plays feeding territories, storytellers and assistant storytellers can see what came of a downtime cycle's feeding on the map. Among the layers, choose a cycle under **Feeding in a cycle**; it's **Off** until you do. **Show on the map**, on the cycle's [Feeding tab](#feeding-in-a-cycle), opens the map with that cycle chosen.
+
+- Each territory shows how many fed there against its vessels, such as **3/2**, with a sign for each of **Overcrowded**, **Poached** and **Patrolled**. The bar over the map says which cycle it is and what the signs mean.
+- Tap a territory for its card: who fed there, who poached and whether they were caught, and who patrolled it with how many actions. **List** says the same.
+- **Feeding territories not on this map**, beside it, lists those with no shape there, so you miss none.
+- The numbers are the Feeding tab's own: only submitted downtimes count. With the Rack, whoever took a vessel from a territory fed there, and the Rack's own ground has as many vessels as cards laid out.
+- It's put away while you edit the map or look at a day gone by, and comes back after: a cycle's feeding is shown on today's map only, as whether someone poached goes by who holds the territory now.
+- Only those who can read the cycle's downtimes get any of it. Players, narrators and anyone you let edit a domain never do, and **See it as a player** leaves it out.
 
 ### Locations
 
@@ -1594,7 +1605,7 @@ The **Participants** tab shows each character, its player, where its downtime st
 
 > **If your troupe uses this:** the Feeding tab shows while the troupe tracks feeding.
 
-The **Feeding** tab starts with **Feeding by clan**: how many feeding actions each clan needs this cycle, which you can change with a reason. The next cycle starts with these numbers. Each character's card shows what it put towards its feeding and Horatio's tally; you answer **Full Blood next game**, **Half Blood next game** or something else, with flavour or a fill table. With the Vol. 2 rules on, it also has the Resonance and Dyscrasia, **The Rack** (lay out cards, then change any), and the cycle's feeding territories and poaching.
+The **Feeding** tab starts with **Feeding by clan**: how many feeding actions each clan needs this cycle, which you can change with a reason. The next cycle starts with these numbers. Each character's card shows what it put towards its feeding and Horatio's tally; you answer **Full Blood next game**, **Half Blood next game** or something else, with flavour or a fill table. With the Vol. 2 rules on, it also has the Resonance and Dyscrasia, **The Rack** (lay out cards, then change any), and the cycle's feeding territories and poaching. The territories count only submitted downtimes, and **Show on the map** opens them [on the map](#feeding-on-the-map).
 
 With the Rack, a feeding restriction is set on each character's card: the card numbers, by last digit, it may only or never take (Vol. 2, p. 301). A Ventrue's prey is such a restriction, about a fifth of the deck, and different for each Ventrue. The card flags a Ventrue with no feeding numbers it may only take yet, and two Ventrue whose numbers share a last digit, until you set or change them.
 

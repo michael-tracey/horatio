@@ -5,6 +5,7 @@ import { Protocol } from "pmtiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAreaOut, MapOut, MapPinOut, MapStoryOut } from "../../api/types";
 import { Notice } from "../../components/ui";
+import type { FeedingMark } from "./feedingMarks";
 import type { Editing } from "./mapEdit";
 import { givenUp, toSight, type CardBox } from "./inSight";
 import { areaFeatures, around, LAYERS, pinFeatures, type BaseLayer, type Chosen, type Target } from "./mapLayers";
@@ -12,6 +13,7 @@ import { LAYER_COLOUR, markSize, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
 import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
+import { addFeeding, FEEDING, showFeeding } from "./worldFeeding";
 import { addMarks } from "./worldMarks";
 import { addNews, NEWS_HIT, showNews } from "./worldNews";
 import { dragPins, pinKeys } from "./worldPinDrag";
@@ -78,6 +80,7 @@ const NUDGE_MS = 300;
 
 type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
 const NO_NEWS: MapStoryOut[] = [];
+const NO_FEEDING: FeedingMark[] = [];
 
 export default function WorldMap({
   name,
@@ -86,6 +89,7 @@ export default function WorldMap({
   areas,
   pins,
   stories = NO_NEWS,
+  feeding = NO_FEEDING,
   chosen,
   going = null,
   card = null,
@@ -104,6 +108,8 @@ export default function WorldMap({
   pins: MapPinOut[];
   /** The news, where it happened (#1639). */
   stories?: MapStoryOut[];
+  /** A cycle's feeding on its territories (#1626), staff's alone. */
+  feeding?: FeedingMark[];
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
@@ -201,6 +207,7 @@ export default function WorldMap({
         layout: { "text-field": ["coalesce", ["get", "label"], ["get", "name"]], "text-font": FONT, "text-size": 12, "symbol-placement": "point" },
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
+      addFeeding(m);
       // The tap target, 44 px across, unseen.
       m.addLayer({ id: "pins-hit", type: "circle", source: "pins", paint: { "circle-radius": 22, "circle-opacity": 0 } });
       m.addLayer({
@@ -243,7 +250,7 @@ export default function WorldMap({
     });
     m.on("click", (e) => {
       const { onPoint: placing, unlocked: free } = latest.current;
-      const hit = m.queryRenderedFeatures(e.point, { layers: [NEWS_HIT, "pins-hit", "areas-fill"] });
+      const hit = m.queryRenderedFeatures(e.point, { layers: [NEWS_HIT, "pins-hit", FEEDING, "areas-fill"] });
       const pin = hit.find((f) => f.properties?.what === "pin");
       // While a pin is moved, a tap on it leaves it be, and one on another chooses that.
       if (free && hit.some((f) => f.properties?.id === free)) return;
@@ -276,6 +283,11 @@ export default function WorldMap({
     const m = map.current;
     if (m && loaded) showNews(m, stories, chosen, colour("gold"));
   }, [stories, chosen, loaded]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (m && loaded) showFeeding(m, feeding, colour);
+  }, [feeding, loaded]);
 
   // A crosshair while a pin is being placed.
   const placing = !!onPoint;

@@ -735,7 +735,7 @@ def test_territories_with_book_feeding_poaching_and_patrols(troupe: Troupe) -> N
     assert bram_view["poaching"] == "Docks"
     assert [(p["character_name"], p["actions"]) for p in bram_view["patrols"]] == [("Agnes", 1)]
     uses = staff_view(troupe, cycle["id"]).json()["territories"]
-    assert uses[0]["feeding"] == ["Agnes", "Bram"]
+    assert [f["character_name"] for f in uses[0]["fed"]] == ["Agnes", "Bram"]
 
     bram_url = answer_url(troupe, cycle["id"], "Bram")
     wrong = troupe.storyteller.client.put(bram_url, json={"result": "half", "caught_by": [bram]})

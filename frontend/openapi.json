@@ -22040,6 +22040,39 @@
         "title": "CycleSummaryOut",
         "type": "object"
       },
+      "CycleTerritoriesOut": {
+        "description": "A cycle's feeding by territory, for the troupe's map (#1626).",
+        "properties": {
+          "cycle_id": {
+            "format": "uuid",
+            "title": "Cycle Id",
+            "type": "string"
+          },
+          "cycle_name": {
+            "title": "Cycle Name",
+            "type": "string"
+          },
+          "rack": {
+            "title": "Rack",
+            "type": "boolean"
+          },
+          "territories": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryUseOut"
+            },
+            "title": "Territories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cycle_id",
+          "cycle_name",
+          "rack",
+          "territories"
+        ],
+        "title": "CycleTerritoriesOut",
+        "type": "object"
+      },
       "CycleUseOut": {
         "properties": {
           "allowance": {
@@ -29065,6 +29098,44 @@
           "reason"
         ],
         "title": "FadeIn",
+        "type": "object"
+      },
+      "FedOut": {
+        "description": "A character that fed in a territory this cycle.",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "caught_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Caught By",
+            "type": "array"
+          },
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          },
+          "character_name": {
+            "title": "Character Name",
+            "type": "string"
+          },
+          "poaching": {
+            "title": "Poaching",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "character_id",
+          "character_name",
+          "poaching",
+          "caught_by",
+          "answered"
+        ],
+        "title": "FedOut",
         "type": "object"
       },
       "FeedingAdjustmentIn": {
@@ -76007,17 +76078,23 @@
         "type": "object"
       },
       "TerritoryUseOut": {
+        "description": "A territory in a cycle (horatio.feeding.territory_use), from submitted downtimes.",
         "properties": {
           "area": {
             "title": "Area",
             "type": "string"
           },
-          "feeding": {
+          "crowded": {
+            "default": false,
+            "title": "Crowded",
+            "type": "boolean"
+          },
+          "fed": {
             "default": [],
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FedOut"
             },
-            "title": "Feeding",
+            "title": "Fed",
             "type": "array"
           },
           "held_by": {
@@ -76083,6 +76160,10 @@
             "title": "Patrols",
             "type": "array"
           },
+          "room": {
+            "title": "Room",
+            "type": "integer"
+          },
           "size": {
             "enum": [
               "small",
@@ -76112,7 +76193,8 @@
           "area",
           "held_by",
           "holder_ids",
-          "holders"
+          "holders",
+          "room"
         ],
         "title": "TerritoryUseOut",
         "type": "object"
@@ -105971,6 +106053,50 @@
           }
         },
         "summary": "Set Clan Feeding",
+        "tags": [
+          "feeding"
+        ]
+      }
+    },
+    "/api/cycles/{cycle_id}/feeding/territories": {
+      "get": {
+        "description": "Who fed in each feeding territory this cycle, who patrolled and who poached, for the\nmap (#1626). It is asked for apart from the map, by the Feeding tab's own rule, so no\nmap's answer ever holds it: a player's, a domain's editor's or a view as a player.",
+        "operationId": "read_feeding_by_territory_api_cycles__cycle_id__feeding_territories_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cycle_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cycle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleTerritoriesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Feeding By Territory",
         "tags": [
           "feeding"
         ]

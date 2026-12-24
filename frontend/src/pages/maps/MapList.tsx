@@ -1,6 +1,6 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { MapOut } from "../../api/types";
+import type { MapAreaOut, MapOut } from "../../api/types";
 import { Toggle } from "../../components/Toggle";
 import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
@@ -111,6 +111,7 @@ export function MapList({
   hidden,
   troupeId,
   onShow,
+  about,
   then = false,
 }: {
   map: MapOut;
@@ -119,6 +120,8 @@ export function MapList({
   hidden: ReadonlySet<LayerKey>;
   troupeId: string;
   onShow?: (place: Place) => void;
+  /** More to say of an area: a cycle's feeding there (#1626). */
+  about?: (area: MapAreaOut) => ReactNode;
 }) {
   const id = useId();
   const { day } = useDates();
@@ -150,6 +153,7 @@ export function MapList({
                     </span>
                     {dates && <span className="text-mist">{dates}</span>}
                     {place.what === "area" && <TerritoryAbout area={place.area} />}
+                    {place.what === "area" && about?.(place.area)}
                   </div>
                   {link && (
                     <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

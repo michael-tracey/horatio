@@ -55,7 +55,7 @@ export function FeedingTab({ cycle }: { cycle: CycleOut }) {
   return (
     <div className="flex flex-col gap-6">
       {rack && <RackCard cycle={cycle} rack={rack} humors={feeding.data.humors ?? []} />}
-      <TerritoriesThisCycle territories={feeding.data.territories ?? []} rack={!!rack} />
+      <TerritoriesThisCycle cycle={cycle} territories={feeding.data.territories ?? []} />
       {/* With the Rack, a vessel stands in for feeding actions (p. 298). */}
       {!rack && (
         <Card title="Feeding by clan">
