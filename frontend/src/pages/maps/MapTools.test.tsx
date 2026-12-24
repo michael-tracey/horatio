@@ -383,6 +383,45 @@ describe("the staff's map tools (#1522)", () => {
     await waitFor(() => expect(calls[1]).toMatchObject({ method: "DELETE", ids: { area_id: "c1", period_id: "b0" } }));
   });
 
+  it("correct who claimed an older border and that it was public, with Undo, the dates and shape left as they were (#1640)", async () => {
+    const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
+    const points = [[0, 0], [1, 0], [1, 1]];
+    const old = { id: "b0", current: false, starts_on: "1987-01-01", ends_on: "2004-06-01", points, claimant: { kind: "sect", character_id: null, name: "Sabbat", title: "", sect: "Sabbat" }, public: false };
+    const now = { id: "b1", current: true, starts_on: "2004-06-01", ends_on: null, points: claim.points, claimant: claim.claimant, public: true };
+    const calls = answering(map({ areas: [claim] }), { "/api/maps/{map_id}/areas/{area_id}/borders": [now, old] });
+    vi.spyOn(api, "PUT").mockImplementation((async (path: string, init: { params: { path: Record<string, string> }; body?: unknown }) => {
+      calls.push({ method: "PUT", path, ids: init.params.path, body: init.body });
+      return { data: [now, old], response: new Response(null, { status: 200 }) };
+    }) as never);
+    await editing();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by The Anarchs" }));
+    const borders = await screen.findByRole("list", { name: "Borders" });
+    const [current, older] = await within(borders).findAllByRole("listitem");
+    expect(older!.textContent).toContain("Sabbat, secret");
+    const form = () => screen.getByRole("form", { name: "Correct the border" });
+    // The one it has now is the claim's own: only its dates are here.
+    fireEvent.click(within(current!).getByRole("button", { name: /^Correct the border/ }));
+    expect(within(form()).queryByLabelText("Claimed by")).toBeNull();
+    fireEvent.click(within(form()).getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(within(older!).getByRole("button", { name: /^Correct the border/ }));
+    expect(within(form()).getByLabelText("Claimed by")).toHaveProperty("value", "sect");
+    fireEvent.change(within(form()).getByLabelText("Claimed by"), { target: { value: "named" } });
+    fireEvent.change(within(form()).getByLabelText("Who"), { target: { value: "Baron Teague" } });
+    fireEvent.click(within(form()).getByRole("radio", { name: "Public" }));
+    fireEvent.click(within(form()).getByRole("button", { name: "Save the border" }));
+    await screen.findByText("Corrected a border of The Docks.");
+    const dates = { starts_on: "1987-01-01", ends_on: "2004-06-01" };
+    const said = { claimant_id: null, claimant_title: "", claimant_sect: "" };
+    // The shape isn't sent, so it stays.
+    expect(calls).toEqual([
+      { method: "PUT", path: "/api/maps/{map_id}/areas/{area_id}/borders/{period_id}", ids: { map_id: "m1", area_id: "c1", period_id: "b0" }, body: { ...dates, ...said, claimant: "named", claimant_name: "Baron Teague", public: true } },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toMatchObject({ method: "PUT", ids: { period_id: "b0" }, body: { ...dates, ...said, points, claimant: "sect", claimant_name: "Sabbat", public: false } });
+  });
+
   it("rub out a claim, and give it back its older borders on Undo (#1638)", async () => {
     const claim = area({ id: "c1", kind: "claim", name: "The Docks", claimant: { kind: "named", character_id: null, name: "The Anarchs", title: "" }, current: true });
     const old = { id: "b0", current: false, starts_on: null, ends_on: "2004-06-01", points: [[0, 0], [1, 0], [1, 1]], claimant: { kind: "sect", character_id: null, name: "Sabbat", title: "", sect: "Sabbat" }, public: false };
