@@ -2,18 +2,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import type { components } from "../../api/schema";
-import type { MapOut, MapPinOut } from "../../api/types";
+import type { LocationOut, MapOut, MapPinOut } from "../../api/types";
 import { Markdown } from "../../components/Markdown";
 import { Toggle } from "../../components/Toggle";
 import { Button, Field, Select, Textarea } from "../../components/ui";
 import { drawing, type MapChanges } from "./mapChanges";
 import { added, type MapPinIn } from "./mapEdit";
 import { ToolIcon } from "./mapParts";
+import { DatesForm } from "./PlaceDates";
 import { PIN_TYPE_KEYS, PIN_TYPES, pinTypeName, type PinType } from "./pinTypes";
 import { PictureField, pictureForm, TappedPicture, type Saver } from "./PlacePicture";
 
 /*
- * What a pin says of its place: its type, its description and its picture. A labelled
+ * What a pin says of its place: its type, its description, its picture and its dates (#1637). A labelled
  * pin has its own (#1549); a location's pin shows its location's (#1608), the same on
  * every map, which staff change from the pin's panel as from the location's page. And
  * what whoever may see them sees on the pin's card.
@@ -34,7 +35,7 @@ export const pinPicture = {
   remove: (mapId: string, pinId: string) => unwrap(api.DELETE("/api/maps/{map_id}/pins/{pin_id}/picture", { params: { path: { map_id: mapId, pin_id: pinId } } })),
 };
 
-type Details = { description?: string; pin_type?: PinType | null; details_shown?: boolean };
+type Details = { description?: string; pin_type?: PinType | null; details_shown?: boolean; starts_on?: string | null; ends_on?: string | null; fade_days?: number | null };
 
 /** What a location's pins show of it, changed on the location. */
 export const locationDetails = {
@@ -64,7 +65,7 @@ export function placeAgain(mapId: string, again: MapPinIn, picture: Blob | null)
 /** Where a place's details are changed: each answers with what `Saver` takes. */
 type Source<T> = { change: (body: Details) => Promise<T>; upload: (file: Blob) => Promise<T>; remove: () => Promise<T> };
 
-/** On the pin's panel: its type, description and picture, each saved with Undo. */
+/** On the pin's panel: its type, description, picture and dates, each saved with Undo. */
 export function PinDetailsForm({ map, pin, changes }: { map: MapOut; pin: MapPinOut; changes: MapChanges }) {
   const client = useQueryClient();
   const locationId = pin.location_id;
@@ -94,6 +95,7 @@ export function PinDetailsForm({ map, pin, changes }: { map: MapOut; pin: MapPin
       <Description key={pin.description} place={place} source={source} changes={saver} location={!!locationId} />
       <PictureField name={place.name} picture={pin.picture} changes={saver} upload={source.upload} remove={source.remove} />
       {locationId && <ShownSwitch place={place} source={source} changes={saver} />}
+      <DatesForm place={place} change={source.change} changes={saver} hint={locationId ? "The location's own, the same on every map." : undefined} />
     </div>
   );
 }
@@ -111,6 +113,18 @@ export function LocationPinDetails({ location, changes }: { location: { id: stri
       <TypeField place={location} source={source} changes={changes} />
       <ShownSwitch place={location} source={source} changes={changes} />
     </div>
+  );
+}
+
+/** On a location's page: the days it is there (#1637), and its fade on the maps. */
+export function LocationDates({ location, changes }: { location: Pick<LocationOut, "id" | "name" | "starts_on" | "ends_on" | "fade_days">; changes: Saver<unknown> }) {
+  return (
+    <DatesForm
+      place={location}
+      change={(body) => locationDetails.change(location.id, body)}
+      changes={changes}
+      hint="For a place that opened, closed or burnt down. Once it has ended it stays on the Locations list, but it's off today's maps, gives its controller nothing, and no new quest or game can be held there."
+    />
   );
 }
 

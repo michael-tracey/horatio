@@ -38,6 +38,8 @@ class VenueChoiceOut(BaseModel):
     id: uuid.UUID
     name: str
     elysium: bool
+    # False for the one chosen already, if it isn't there on the day of the game (#1637).
+    there: bool = True
 
 
 class VenueIn(BaseModel):

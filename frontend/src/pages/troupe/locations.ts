@@ -43,9 +43,10 @@ export type Filters = {
   block: string;
   locked: "" | "locked" | "open";
   negatives: "" | "any" | "secret" | "none";
+  ended: "" | "yes" | "no";
 };
 
-export const NO_FILTERS: Filters = { query: "", controller: "", kind: "", quality: "", influence: "", block: "", locked: "", negatives: "" };
+export const NO_FILTERS: Filters = { query: "", controller: "", kind: "", quality: "", influence: "", block: "", locked: "", negatives: "", ended: "" };
 
 /** The key a location's controller is filtered by: a character's id, a name, or how it is held. */
 export function controllerKey(location: Pick<LocationOut, "control" | "controller">): string {
@@ -65,6 +66,7 @@ export function filtered(locations: LocationOut[], f: Filters): LocationOut[] {
       (!f.quality || l.qualities.some((x) => x.name === f.quality)) &&
       (!f.influence || influenceText(l) === f.influence) &&
       (!f.block || l.feeding_block === f.block) &&
+      (!f.ended || (f.ended === "yes") === (l.when === "ended")) &&
       (!f.locked || (f.locked === "locked") === l.locked) &&
       (!f.negatives ||
         (f.negatives === "none" ? l.negatives.length === 0 : f.negatives === "secret" ? l.negatives.some((n) => n.secret) : l.negatives.length > 0)),

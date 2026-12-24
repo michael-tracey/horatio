@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapAreaOut, MapPinOut } from "../../api/types";
-import { added, areaDetails, covers, domainHolding, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastCount, pinChoices, pinIn, today, viewBox, withPast, type Point } from "./mapEdit";
+import { added, areaDetails, covers, datesBody, datesDraft, domainHolding, endedNote, areaIn, dropPoint, endsOn, isPast, movePoint, onPicture, pastOn, pinChoices, pinIn, today, viewBox, withPast, type Point } from "./mapEdit";
 
 const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
   id: "c1",
@@ -20,6 +20,8 @@ const claim = (over: Partial<MapAreaOut> = {}): MapAreaOut => ({
   territory_archived: false,
   editors: [],
   notes: "Watch him.",
+  when: "now",
+  faded: 0,
   ...over,
 });
 
@@ -29,15 +31,35 @@ describe("the staff's map tools' parts (#1522)", () => {
   });
 
   it("finds past claims: ended, not current, and not later than today", () => {
-    expect(isPast(claim(), "2026-12-21")).toBe(false);
-    expect(isPast(claim({ ends_on: "2026-12-21", current: false }), "2026-12-21")).toBe(true);
+    expect(isPast(claim())).toBe(false);
+    expect(isPast(claim({ ends_on: "2026-12-21", current: false, when: "ended" }))).toBe(true);
     // One to come isn't past, though it isn't current yet.
-    expect(isPast(claim({ starts_on: "2027-01-01", ends_on: "2027-02-01", current: false }), "2026-12-21")).toBe(false);
-    expect(isPast({ kind: "district", current: false, ends_on: "2020-01-01" }, "2026-12-21")).toBe(false);
-    const map = { areas: [claim(), claim({ id: "c2", ends_on: "2026-06-01", current: false })] };
-    expect(pastCount(map, "2026-12-21")).toBe(1);
-    expect(withPast(map, false, "2026-12-21").areas.map((a) => a.id)).toEqual(["c1"]);
-    expect(withPast(map, true, "2026-12-21")).toBe(map);
+    expect(isPast(claim({ starts_on: "2027-01-01", ends_on: "2027-02-01", current: false, when: "to_come" }))).toBe(false);
+    const map = { areas: [claim(), claim({ id: "c2", ends_on: "2026-06-01", current: false, when: "ended" })], pins: [] as MapPinOut[] };
+    expect(pastOn(map)).toEqual({ count: 1, claims: true });
+    expect(withPast(map, false).areas.map((a) => a.id)).toEqual(["c1"]);
+    expect(withPast(map, true)).toBe(map);
+    // Whatever has ended is kept back with them (#1637), a pin as an area.
+    const more = { areas: [...map.areas, claim({ id: "d1", kind: "district", when: "ended" })], pins: [{ id: "p1", when: "ended" }, { id: "p2", when: "now" }] as MapPinOut[] };
+    expect(pastOn(more)).toEqual({ count: 3, claims: false });
+    expect(withPast(more, false).areas.map((a) => a.id)).toEqual(["c1"]);
+    expect(withPast(more, false).pins.map((p) => p.id)).toEqual(["p2"]);
+  });
+
+  it("takes dates and a fade back as they were, and fades only what ends (#1637)", () => {
+    const dates = { starts_on: "2020-03-01", ends_on: "2027-01-31", fade_days: 30 };
+    expect(datesBody(datesDraft(dates))).toEqual(dates);
+    expect(datesBody({ starts_on: "", ends_on: "", fade_days: "30" })).toEqual({ starts_on: null, ends_on: null, fade_days: null });
+    expect(areaIn(claim({ ...dates }))).toMatchObject(dates);
+    expect(areaDetails(claim({ kind: "district", claimant: null, ...dates }))).toMatchObject(dates);
+    expect(areaDetails(claim({ kind: "territory", claimant: null, ...dates }))).toMatchObject(dates);
+    const label = { layer: "labels", location_id: null, name: "Pier", ...dates } as MapPinOut;
+    expect(pinIn(label)).toMatchObject(dates);
+    // A location's stay with the location, however its pin comes and goes.
+    expect(pinIn({ ...label, location_id: "l1" })).toMatchObject({ starts_on: null, ends_on: null, fade_days: null });
+    expect(endedNote("2026-12-24", "2026-12-24")).toContain("off today's map");
+    expect(endedNote("2026-12-25", "2026-12-24")).toBe("");
+    expect(endedNote("", "2026-12-24")).toBe("");
   });
 
   it("ends a claim today, or on its first day if that is later", () => {
@@ -67,8 +89,8 @@ describe("the staff's map tools' parts (#1522)", () => {
     const label = { id: "p4", layer: "labels", location_id: null, name: "Lighthouse" } as MapPinOut;
     const map = {
       placeable: [
-        { location_id: "l1", name: "Opera House", layer: "elysiums" as const },
-        { location_id: "l2", name: "Blue Haven", layer: "havens" as const },
+        { location_id: "l1", name: "Opera House", layer: "elysiums" as const, ended: false },
+        { location_id: "l2", name: "Blue Haven", layer: "havens" as const, ended: false },
       ],
       pins: [pinned, label],
     };
@@ -93,17 +115,21 @@ describe("the staff's map tools' parts (#1522)", () => {
       public: false,
       starts_on: "2026-01-01",
       ends_on: null,
+      fade_days: null,
       territory_id: null,
       notes: "Watch him.",
     });
     const territory = claim({ kind: "territory", name: "The Rack", claimant: null, territory_id: "t1" });
     expect(areaIn(territory).name).toBe("");
-    expect(areaDetails(territory)).toEqual({ territory_id: "t1", domain_id: null, notes: "Watch him." });
+    expect(areaDetails(territory)).toEqual({ territory_id: "t1", domain_id: null, starts_on: "2026-01-01", ends_on: null, fade_days: null, notes: "Watch him." });
     // A territory's domain and holder go back with it (#1543).
     const held = { ...territory, domain_id: "c9", holder: { kind: "clan" as const, clan: "Toreador", character_id: null, words: "the Toreador", colour: "#e72b99", held_by: "", holder_ids: [] } };
     expect(areaDetails(held)).toEqual({
       territory_id: "t1",
       domain_id: "c9",
+      starts_on: "2026-01-01",
+      ends_on: null,
+      fade_days: null,
       notes: "Watch him.",
       holder: { kind: "clan", clan: "Toreador", character_id: null, held_by: "", holder_ids: [] },
     });
@@ -126,8 +152,10 @@ describe("the staff's map tools' parts (#1522)", () => {
       pin_type: null,
       details_shown: false,
       notes: "",
+      when: "now",
+      faded: 0,
     };
-    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "", description: "On the shore.", pin_type: null });
+    expect(pinIn(pin)).toEqual({ x: 0.3, y: 0.4, location_id: null, label: "Lighthouse", public: true, locked: false, notes: "", description: "On the shore.", pin_type: null, starts_on: null, ends_on: null, fade_days: null });
     // A location's pin says its location's, which stays the location's.
     expect(pinIn({ ...pin, location_id: "l1", name: "Opera House", pin_type: "theatre" })).toMatchObject({ description: "", pin_type: null });
     expect(pinIn({ ...pin, pin_type: "docks" }).pin_type).toBe("docks");

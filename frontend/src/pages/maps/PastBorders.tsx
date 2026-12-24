@@ -72,7 +72,7 @@ export function PastBorders({ mapId, area, onDraw }: { mapId: string; area: MapA
       ) : (
         <ul aria-label="Borders" className="flex flex-col divide-y divide-ash/60">
           {list.data?.map((p) => {
-            const when = periodText(p, day);
+            const when = periodText(p, day, area);
             return (
               <li key={p.id} aria-label={when} className="flex flex-wrap items-center gap-x-2 py-1">
                 <span className="min-w-0 flex-1 basis-40">{when}</span>

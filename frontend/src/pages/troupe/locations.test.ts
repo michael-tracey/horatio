@@ -42,6 +42,7 @@ function location(change: Partial<LocationOut>): LocationOut {
     not_counted: null,
     damaged_off: [],
     forfeit: null,
+    when: "now",
     updated_at: "2026-10-30T00:00:00Z",
     ...change,
   };
@@ -79,6 +80,11 @@ describe("locations", () => {
     expect(filtered(all, { ...NO_FILTERS, locked: "open" })).toEqual([grove]);
     expect(filtered(all, { ...NO_FILTERS, negatives: "secret" })).toEqual([rack]);
     expect(filtered(all, { ...NO_FILTERS, negatives: "none" })).toEqual([grove]);
+    // One that has ended is kept on the list, and can be found or left out (#1637).
+    const burnt = location({ id: "3", name: "The Old Mill", ends_on: "2026-11-02", when: "ended" });
+    expect(filtered([...all, burnt], NO_FILTERS)).toHaveLength(3);
+    expect(filtered([...all, burnt], { ...NO_FILTERS, ended: "yes" })).toEqual([burnt]);
+    expect(filtered([...all, burnt], { ...NO_FILTERS, ended: "no" })).toEqual(all);
   });
 
   it("writes and reads suggested requirements as the troupe's sheet does", () => {

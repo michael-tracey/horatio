@@ -56,6 +56,8 @@ const ownOr = (tint: ExpressionSpecification): ExpressionSpecification => ["case
 const FONT = ["Noto Sans Regular"];
 /** A value for a pin with a type (#1608), whose mark is larger, and for a plain one. */
 const ifTyped = (typed: unknown, plain: unknown) => ["case", ["!=", ["get", "mark"], ""], typed, plain] as unknown as ExpressionSpecification;
+// How strongly a place is drawn: fainter as it fades (#1637), and in full with no fade. Its name always is.
+const STRENGTH: ExpressionSpecification = ["coalesce", ["get", "strength"], 1];
 /** A pin's circle: filled in its layer's colour, but a labelled point a ring. */
 const markColours = (l: BaseLayer) => ({
   fill: colour(l === "labels" ? "night" : LAYER_COLOUR[l]),
@@ -176,16 +178,16 @@ export default function WorldMap({
       m.addSource("areas", { type: "geojson", data: areaFeatures(a) });
       m.addSource("pins", { type: "geojson", data: pinFeatures(p) });
       const tint = ownOr(byLayer((l) => colour(LAYER_COLOUR[l]), colour("mist")));
-      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": byLayer((l) => (l === "districts" ? 0.08 : l === "claims" ? 0.05 : 0.2), 0.2) } });
+      m.addLayer({ id: "areas-fill", type: "fill", source: "areas", paint: { "fill-color": tint, "fill-opacity": ["*", byLayer((l) => (l === "districts" ? 0.08 : l === "claims" ? 0.05 : 0.2), 0.2), STRENGTH] } });
       m.addLayer({
         id: "areas-line",
         type: "line",
         source: "areas",
         filter: ["all", ["!", DASHED], ["!", DOTTED]],
-        paint: { "line-color": tint, "line-width": ["case", ["any", RACK, CLAIM], 4, 2] },
+        paint: { "line-color": tint, "line-opacity": STRENGTH, "line-width": ["case", ["any", RACK, CLAIM], 4, 2] },
       });
-      m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-width": ["case", CLAIM, 4, 2], "line-dasharray": [3, 2] } });
-      m.addLayer({ id: "areas-dotted", type: "line", source: "areas", filter: DOTTED, paint: { "line-color": tint, "line-width": 2.5, "line-dasharray": [1, 1.5] } });
+      m.addLayer({ id: "areas-dashed", type: "line", source: "areas", filter: DASHED, paint: { "line-color": tint, "line-opacity": STRENGTH, "line-width": ["case", CLAIM, 4, 2], "line-dasharray": [3, 2] } });
+      m.addLayer({ id: "areas-dotted", type: "line", source: "areas", filter: DOTTED, paint: { "line-color": tint, "line-opacity": STRENGTH, "line-width": 2.5, "line-dasharray": [1, 1.5] } });
       m.addLayer({ id: "areas-chosen", type: "line", source: "areas", filter: ["==", ["get", "id"], ""], paint: { "line-color": colour("parchment"), "line-width": 3 } });
       m.addLayer({
         id: "areas-names",
@@ -205,6 +207,8 @@ export default function WorldMap({
           "circle-color": byLayer((l) => markColours(l).fill, colour("mist")),
           "circle-stroke-color": byLayer((l) => markColours(l).edge, colour("night")),
           "circle-stroke-width": byLayer((l) => markColours(l).edgeWidth, 1.5),
+          "circle-opacity": STRENGTH,
+          "circle-stroke-opacity": STRENGTH,
         },
       });
       // Those with a type, each whole, circle and icon, so where two overlap one is on top.
@@ -215,6 +219,7 @@ export default function WorldMap({
         source: "pins",
         filter: ["!=", ["get", "mark"], ""],
         layout: { "icon-image": ["get", "mark"], "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-z-order": "source" },
+        paint: { "icon-opacity": STRENGTH },
       });
       m.addLayer({ id: "pins-chosen", type: "circle", source: "pins", filter: ["==", ["get", "id"], ""], paint: { "circle-radius": ifTyped(markSize("bar") + 3, 11), "circle-opacity": 0, "circle-stroke-color": colour("parchment"), "circle-stroke-width": 3 } });
       // The pin unlocked to move, ringed.

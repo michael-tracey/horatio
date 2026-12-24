@@ -9,7 +9,7 @@ import { useDates } from "../../dates";
 import { useAction } from "../../hooks";
 import { ClanChoice, useHome } from "../maps/TerritoryHolder";
 import { PersonField } from "./LocationForm";
-import { bodyOf, draftOf, NEW_HOLDER, periodText, ready, type HolderDraft, type HolderPeriodIn, type HolderPeriodOut } from "./periods";
+import { bodyOf, draftOf, NEW_HOLDER, periodText, ready, type HolderDraft, type HolderPeriodIn, type HolderPeriodOut, type Its } from "./periods";
 
 /*
  * Who has held a location or a feeding territory through time (#1638), for its staff
@@ -50,8 +50,8 @@ function ofTerritory(troupe_id: string, territory_id: string): Holders {
 }
 
 /** Who has controlled a location, one after another. */
-export function LocationHolders({ location, characters }: { location: { id: string; name: string }; characters: LocationCatalogueOut["characters"] }) {
-  return <PastHolders name={location.name} holders={ofLocation(location.id)} characters={characters.map((c) => ({ id: c.id, name: c.name, kind: c.kind, in_troupe: true }))} />;
+export function LocationHolders({ location, characters }: { location: { id: string; name: string } & Its; characters: LocationCatalogueOut["characters"] }) {
+  return <PastHolders name={location.name} its={location} holders={ofLocation(location.id)} characters={characters.map((c) => ({ id: c.id, name: c.name, kind: c.kind, in_troupe: true }))} />;
 }
 
 /** Who has held a feeding territory: a clan and the Rack too. */
@@ -61,7 +61,7 @@ export function TerritoryHolders({ territory, troupeId }: { territory: { id: str
   return <PastHolders name={territory.name} holders={ofTerritory(troupeId, territory.id)} characters={characters} clansOf={troupeId} />;
 }
 
-function PastHolders({ name, holders, characters, clansOf }: { name: string; holders: Holders; characters: CharacterChoice[]; clansOf?: string }) {
+function PastHolders({ name, its, holders, characters, clansOf }: { name: string; its?: Its; holders: Holders; characters: CharacterChoice[]; clansOf?: string }) {
   const { day } = useDates();
   const toast = useToast();
   const list = useQuery({ queryKey: holders.key, queryFn: holders.list });
@@ -96,7 +96,7 @@ function PastHolders({ name, holders, characters, clansOf }: { name: string; hol
             <li key={p.id} aria-label={p.words} className="flex flex-wrap items-center gap-x-2 py-1">
               <span className="min-w-0 flex-1 basis-48">
                 <strong className="wrap-anywhere">{p.words}</strong>
-                <span className="block text-mist">{periodText(p, day)}</span>
+                <span className="block text-mist">{periodText(p, day, its)}</span>
               </span>
               {!draft && (
                 <span className="flex">

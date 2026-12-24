@@ -51,6 +51,7 @@ export function VenueCard({ night }: { night: GameNight }) {
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.elysium ? " (Elysium)" : ""}
+                  {c.there ? "" : " (not there on the day)"}
                 </option>
               ))}
               <option value={ELSEWHERE}>Somewhere else…</option>

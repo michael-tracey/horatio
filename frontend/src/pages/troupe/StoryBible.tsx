@@ -14,7 +14,7 @@ import { FORM_NAMES, type NpcForm } from "./npcKinds";
 import { npcsLink } from "./roster";
 import { moved } from "./settingStyle";
 import { LEFT } from "./sireLines";
-import { chronology, type Entry } from "./storyBible";
+import { chronology, gameDay, type Entry } from "./storyBible";
 
 /** The troupe's story bible, for its running staff only. */
 export function useStoryBible(troupeId: string) {
@@ -158,6 +158,7 @@ export function StoryBibleParts({ bible, troupeId, print = false }: { bible: Sto
                     · {typeText(l)}
                     {l.parent && ` · part of ${l.parent}`}
                     {` · ${l.controller ? `held by ${l.controller}` : "uncontrolled"}`}
+                    {l.ended_on && ` · ended on ${gameDay(l.ended_on)}`}
                   </span>
                 </p>
                 {l.address && <p className={tone.soft}>{l.address}</p>}

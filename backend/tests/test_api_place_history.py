@@ -126,6 +126,32 @@ def test_changes_the_day_it_is_added_fill_it_in(troupe: Troupe, clock: Clock) ->
     assert held(troupe, of_territory(troupe, rose)) == [("the Rack", None, None)]
 
 
+def test_a_location_that_has_ended_keeps_its_last_holder(troupe: Troupe, clock: Clock) -> None:
+    hall = location(troupe, "The Hall", control="named", controller_name="Victor")
+    url = of_location(hall)
+    began = clock.on(10).isoformat()
+    control(troupe, hall, "Hester")
+    ended = clock.on(10).isoformat()
+    ok(troupe.assistant.client.patch(f"/locations/{hall}", json={"ends_on": ended}))
+    kept = ("Victor", None, began)
+    # Its own dates say it has ended: who held it last is still on its record.
+    assert held(troupe, url) == [("Hester", began, None), kept]
+    clock.on(30)
+    # A change now corrects who held it last, and none closes it at the location's end.
+    control(troupe, hall, "Hester Vane")
+    assert held(troupe, url) == [("Hester Vane", began, None), kept]
+    control(troupe, hall)
+    assert held(troupe, url) == [("Hester Vane", began, ended), kept]
+    clock.on(2)
+    control(troupe, hall, "Ann")
+    assert held(troupe, url) == [("Ann", began, None), kept]
+    now = ok(troupe.assistant.client.get(url))[0]
+    late = {"starts_on": ended, "ends_on": None, "kind": "people", "people": people("Ann")}
+    refused = troupe.assistant.client.put(f"{url}/{now['id']}", json=late)
+    assert refused.status_code == 422
+    assert f"ended on {ended}" in refused.json()["detail"]
+
+
 def test_two_changes_in_a_day_leave_the_last(troupe: Troupe, clock: Clock) -> None:
     hall = location(troupe, "The Hall", control="named", controller_name="Victor")
     url = of_location(hall)

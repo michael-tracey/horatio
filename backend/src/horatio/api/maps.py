@@ -4,7 +4,7 @@ seeing only what horatio.maps.seen lets them. Nobody else learns a troupe has on
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypedDict
 
 from fastapi import File, HTTPException, Response, UploadFile, status
 from fastapi.responses import FileResponse
@@ -17,6 +17,7 @@ from horatio import (
     domain_editors,
     feeding,
     location_pictures,
+    map_dates,
     map_placement,
     maps,
     pictures,
@@ -172,6 +173,12 @@ class MapAreaOut(BaseModel):
     ends_on: date | None
     # A claim begun and not ended, today on the troupe's clock.
     current: bool
+    # Whether it is there today, has ended, or has yet to begin: only staff are sent one
+    # that isn't there. The days before its end it fades over, only for staff; and how
+    # faded it is today, from 0 to 1 (#1637; horatio.map_dates).
+    when: map_dates.When = "now"
+    fade_days: int | None = None
+    faded: float = 0
     territory_id: uuid.UUID | None
     # The territory has been taken off the list (staff see its shape still).
     territory_archived: bool
@@ -229,6 +236,12 @@ class MapPinOut(BaseModel):
     # Players who see the location's pin see its description and picture: only for
     # staff, and false for everyone else.
     details_shown: bool
+    # As an area's (#1637): its location's, or a labelled pin's own.
+    starts_on: date | None = None
+    ends_on: date | None = None
+    when: map_dates.When = "now"
+    fade_days: int | None = None
+    faded: float = 0
 
 
 class PlaceableOut(BaseModel):
@@ -237,6 +250,8 @@ class PlaceableOut(BaseModel):
     location_id: uuid.UUID
     name: str
     layer: maps.Layer
+    # It has ended: only staff are offered one, for the map's past.
+    ended: bool = False
 
 
 class MapOut(MapSummaryOut):
@@ -360,6 +375,8 @@ class MapAreaIn(BaseModel):
     public: bool = True
     starts_on: date | None = None
     ends_on: date | None = None
+    # The days before its end over which it fades; null for no fade.
+    fade_days: int | None = Field(default=None, ge=1, le=map_dates.MOST_FADE)
     territory_id: uuid.UUID | None = None
     # A territory's: a new one, in place of `territory_id`; who it is assigned to; and
     # the domain claim on this map whose border holds it, which its shape must lie in.
@@ -383,8 +400,9 @@ class MapAreaChange(BaseModel):
     claimant_sect: str | None = Field(default=None, max_length=120)
     public: bool | None = None
     starts_on: date | None = None
-    # Set to end a claim: it stays, as the domain's history.
+    # Set to end it: it stays, as the domain's history. null for no end, or no fade.
     ends_on: date | None = None
+    fade_days: int | None = Field(default=None, ge=1, le=map_dates.MOST_FADE)
     territory_id: uuid.UUID | None = None
     # A territory's: its name, size and where it is; who it is assigned to; the domain it
     # is in, null for none; and whether it is revoked, off the territories' list, or back
@@ -464,8 +482,11 @@ class MapPinIn(BaseModel):
     locked: bool = False
     notes: str = Field(default="", max_length=5000)
     description: str = Field(default="", max_length=5000)
-    # A labelled pin's; a location's is changed on the location.
+    # A labelled pin's, as are its dates; a location's are changed on the location.
     pin_type: PinType | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = Field(default=None, ge=1, le=map_dates.MOST_FADE)
 
 
 class MapPinChange(BaseModel):
@@ -479,8 +500,11 @@ class MapPinChange(BaseModel):
     locked: bool | None = None
     notes: str | None = Field(default=None, max_length=5000)
     description: str | None = Field(default=None, max_length=5000)
-    # null clears it.
+    # null clears each of these.
     pin_type: PinType | None = None
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = Field(default=None, ge=1, le=map_dates.MOST_FADE)
 
 
 # --- reading ----------------------------------------------------------------------------
@@ -570,6 +594,28 @@ def territory_facts(
     )
 
 
+class DatesOut(TypedDict):
+    starts_on: date | None
+    ends_on: date | None
+    when: map_dates.When
+    fade_days: int | None
+    faded: float
+
+
+def dates_out(who: maps.Viewer, thing: map_dates.Dated, *, claim: bool = False) -> DatesOut:
+    """When something on the map is there (#1637). A player is told its end only once it
+    is fading, which they can see: staff may know that a place is to burn down. A claim's
+    has always been told."""
+    faded = map_dates.fade(thing.ends_on, thing.fade_days, who.today)
+    return DatesOut(
+        starts_on=thing.starts_on,
+        ends_on=thing.ends_on if who.staff or claim or faded else None,
+        when=map_dates.when(thing, who.today),
+        fade_days=thing.fade_days if who.staff else None,
+        faded=round(faded, 3),
+    )
+
+
 def area_out(
     db: Session,
     who: maps.Viewer,
@@ -589,8 +635,7 @@ def area_out(
         points=[(p[0], p[1]) for p in area.points],
         claimant=claimant_out(db, troupe, area),
         public=area.public,
-        starts_on=area.starts_on,
-        ends_on=area.ends_on,
+        **dates_out(who, area, claim=area.kind == "claim"),
         current=area.kind == "claim" and maps.current(area, who.today),
         territory_id=area.territory_id,
         territory_archived=territory is not None and territory.archived_at is not None,
@@ -633,6 +678,7 @@ def pin_out(who: maps.Viewer, the_map: Map, pin: MapPin, location: Location | No
         description=description,
         picture=picture,
         details_shown=who.staff and location is not None and location.details_shown,
+        **dates_out(who, location or pin),
     )
 
 
@@ -662,7 +708,12 @@ def map_out(db: Session, who: maps.Viewer, the_map: Map) -> MapOut:
         areas=[area_out(db, who, troupe, a, t, claims, feeders) for a, t in shown.areas],
         pins=[pin_out(who, the_map, p, loc) for p, loc in shown.pins],
         placeable=[
-            PlaceableOut(location_id=loc.id, name=loc.name, layer=maps.layer(who, loc))
+            PlaceableOut(
+                location_id=loc.id,
+                name=loc.name,
+                layer=maps.layer(who, loc),
+                ended=map_dates.ended(loc, who.today),
+            )
             for loc in maps.placeable(db, who, the_map)
         ],
         can_edit=who.staff,
@@ -888,9 +939,11 @@ AREA_NULLABLE = {
     "claimant_id",
     "starts_on",
     "ends_on",
+    "fade_days",
     "territory_id",
     "domain_id",
 }
+PIN_NULLABLE = {"location_id", "pin_type", "starts_on", "ends_on", "fade_days"}
 # A territory's, which are its territory's and not the shape's.
 TERRITORY_FIELDS = {"new_territory", "territory", "holder", "revoked"}
 
@@ -1115,6 +1168,9 @@ def add_pin(map_id: uuid.UUID, body: MapPinIn, db: DbSession, user: CurrentUser)
         or body.notes.strip()
         or body.description.strip()
         or body.pin_type
+        or body.starts_on
+        or body.ends_on
+        or body.fade_days
     )
     if not (
         placing_only
@@ -1137,7 +1193,7 @@ def change_pin(
     the_map, troupe, who = read_map(db, user, map_id)
     pin = pin_of(db, the_map, pin_id)
     location = db.get(Location, pin.location_id) if pin.location_id else None
-    given = changes(body, {"location_id", "pin_type"})
+    given = changes(body, PIN_NULLABLE)
     moving_only = set(given) <= {"x", "y"}
     if not maps.sees_pin(who, pin, location):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such pin on this map.")

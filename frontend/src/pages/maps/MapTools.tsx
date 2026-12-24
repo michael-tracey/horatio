@@ -5,7 +5,6 @@ import { api, unwrap } from "../../api/client";
 import type { MapAreaOut, MapOut, MapPinOut, TerritoryOut } from "../../api/types";
 import { useCatalogue } from "../../catalogue";
 import { CharacterPicker, type CharacterChoice } from "../../components/CharacterPicker";
-import { DateInput } from "../../components/DateInput";
 import { Segmented } from "../../components/Segmented";
 import { Toggle } from "../../components/Toggle";
 import { Button, ErrorText, Field, Input, Select, Textarea } from "../../components/ui";
@@ -17,21 +16,27 @@ import { drawing, useMapChanges, type MapChanges } from "./mapChanges";
 import { ToolIcon } from "./mapParts";
 import { PinDetailsForm, placeAgain } from "./PinDetails";
 import { borderIn, bordersApi, NewOldBorder, PastBorders, type BorderPeriodOut } from "./PastBorders";
+import { DateFields } from "./PlaceDates";
 import { keptPicture } from "./PlacePicture";
 import {
   added,
   areaDetails,
   areaIn,
   areaName,
+  datesBody,
+  datesDraft,
   domainHolding,
+  endedNote,
   endsOn,
   FEWEST_POINTS,
+  isPast,
   movePoint,
-  pastCount,
+  pastOn,
   pinChoices,
   pinIn,
   sectsUnsaid,
   today,
+  type DatesDraft,
   type Editing,
   type MapAreaChange,
   type MapAreaIn,
@@ -39,7 +44,7 @@ import {
   type Tool,
   withPast,
 } from "./mapEdit";
-import { claimDates, domainName, isDomain, placeWhat, recordLink, type Chosen } from "./mapLayers";
+import { domainName, isDomain, placeDates, placeWhat, recordLink, type Chosen } from "./mapLayers";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, sameHolder, type HolderDraft } from "./TerritoryHolder";
 
 /*
@@ -75,7 +80,7 @@ export function useMapTools({
   troupeId: string;
   chosen: Chosen | null;
   choose: (c: Chosen | null) => void;
-  /** Past claims are shown: one hidden can't be chosen. */
+  /** What has ended is shown: what's hidden can't be chosen. */
   past: boolean;
   /** A pin's Unlock to move (#1627), on its panel. */
   pinActions?: (pin: MapPinOut) => ReactNode;
@@ -91,8 +96,9 @@ export function useMapTools({
   const [vertex, setVertex] = useState<number | null>(null);
   const [moving, setMoving] = useState<Moving | null>(null);
   const changes = useMapChanges(map.id);
-  const area = on && chosen?.what === "area" ? (withPast(map, past, today()).areas.find((a) => a.id === chosen.id) ?? null) : null;
-  const pin = on && chosen?.what === "pin" ? (map.pins.find((p) => p.id === chosen.id) ?? null) : null;
+  const offered = withPast(map, past);
+  const area = on && chosen?.what === "area" ? (offered.areas.find((a) => a.id === chosen.id) ?? null) : null;
+  const pin = on && chosen?.what === "pin" ? (offered.pins.find((p) => p.id === chosen.id) ?? null) : null;
   // A domain's editor (#1542): their tools change only what their grant allows.
   const editor = editsDomain(map);
   const editable = area && mayEditArea(map, area) ? area : null;
@@ -302,7 +308,7 @@ function Panel({ tool, children }: { tool: Tool; children: ReactNode }) {
 
 /** Which characters' claims have no sect (#1628), each to choose and say it: the sheet's is never taken by itself. */
 function SectsUnsaid({ map, onChoose }: { map: MapOut; onChoose: (id: string) => void }) {
-  const unsaid = sectsUnsaid(map, today());
+  const unsaid = sectsUnsaid(map);
   if (unsaid.length === 0) return null;
   return (
     <div className="mt-3 border-t border-ash pt-3">
@@ -320,20 +326,21 @@ function SectsUnsaid({ map, onChoose }: { map: MapOut; onChoose: (id: string) =>
   );
 }
 
-/** The staff's switch for ended claims, kept as history: off the map until it is on. */
-export function PastClaimsSwitch({ map, on, onChange }: { map: Pick<MapOut, "areas">; on: boolean; onChange: (on: boolean) => void }) {
-  const n = pastCount(map, today());
-  if (n === 0) return null;
+/** The staff's switch for what has ended (#1637), kept as history: off the map until it is on. Named for claims where only claims have. */
+export function PastSwitch({ map, on, onChange }: { map: Pick<MapOut, "areas" | "pins">; on: boolean; onChange: (on: boolean) => void }) {
+  const { count, claims } = pastOn(map);
+  if (count === 0) return null;
+  const label = claims ? "Show past claims" : "Show what has ended";
   return (
     <Toggle
       end
       className="min-h-11"
       label={
         <span>
-          Show past claims <span className="text-mist">{n}</span>
+          {label} <span className="text-mist">{count}</span>
         </span>
       }
-      aria-label="Show past claims"
+      aria-label={label}
       checked={on}
       onChange={onChange}
     />
@@ -452,7 +459,7 @@ type AreaKind = MapAreaOut["kind"];
 type Claimant = "sect" | "character" | "named" | "unclaimed";
 
 /** An area's details as the fields hold them. */
-type AreaDraft = {
+type AreaDraft = DatesDraft & {
   name: string;
   claimant: Claimant;
   claimant_id: string | null;
@@ -461,8 +468,6 @@ type AreaDraft = {
   /** The sect a character's claim, or one by someone named, is for (#1628). */
   claimant_sect: string;
   public: boolean;
-  starts_on: string;
-  ends_on: string;
   territory_id: string;
   /** A chosen territory's size and where it is (#1622); its name is `name`. */
   size: TerritorySize;
@@ -486,8 +491,7 @@ const BLANK: AreaDraft = {
   claimant_title: "",
   claimant_sect: "",
   public: true,
-  starts_on: "",
-  ends_on: "",
+  ...datesDraft({}),
   territory_id: "",
   size: "small",
   area: "",
@@ -509,8 +513,7 @@ function draftOf(area: MapAreaOut): AreaDraft {
     claimant_title: c?.title ?? "",
     claimant_sect: c && c.kind !== "sect" ? (c.sect ?? "") : "",
     public: area.public,
-    starts_on: area.starts_on ?? "",
-    ends_on: area.ends_on ?? "",
+    ...datesDraft(area),
     territory_id: area.territory_id ?? "",
     size: area.territory?.size ?? "small",
     area: area.territory?.area ?? "",
@@ -534,12 +537,13 @@ function holderBody(h: HolderDraft) {
  * territory's on every map; a new territory takes its name and size.
  */
 function detailsOf(kind: AreaKind, d: AreaDraft, holderChanged = true): Omit<MapAreaIn, "kind" | "points"> & MapAreaChange {
-  if (kind === "district") return { name: d.name, notes: d.notes };
+  if (kind === "district") return { name: d.name, notes: d.notes, ...datesBody(d) };
   if (kind === "territory")
     return {
       ...(d.territory_new ? { new_territory: { name: d.new_name.trim(), size: d.new_size } } : { territory_id: d.territory_id || null }),
       domain_id: d.domain_id || null,
       ...(holderChanged ? { holder: holderBody(d.holder) } : {}),
+      ...datesBody(d),
       notes: d.notes,
     };
   return {
@@ -550,8 +554,7 @@ function detailsOf(kind: AreaKind, d: AreaDraft, holderChanged = true): Omit<Map
     claimant_title: d.claimant === "character" ? d.claimant_title : "",
     claimant_sect: d.claimant === "character" || d.claimant === "named" ? d.claimant_sect : "",
     public: d.public,
-    starts_on: d.starts_on || null,
-    ends_on: d.ends_on || null,
+    ...datesBody(d),
     notes: d.notes,
   };
 }
@@ -674,7 +677,7 @@ function AreaPanel({
   const { day } = useDates();
   const name = area.name || "Unnamed";
   const link = recordLink({ what: "area", area }, troupeId, true);
-  const dates = claimDates(area, day);
+  const dates = placeDates({ what: "area", area }, day);
 
   // A territory's are its territory's on every map, so each goes, and is put back, only if it changed.
   const territory = area.kind === "territory";
@@ -688,7 +691,7 @@ function AreaPanel({
     void changes
       .run({
         save: () => drawing.changeArea(map.id, area.id, { ...detailsOf(area.kind, draft, holderChanged), ...ofTerritory(draft) }),
-        message: `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.`,
+        message: `Saved ${areaName({ kind: area.kind, name: draft.name.trim() || area.name })}.${draft.ends_on === saved.ends_on ? "" : endedNote(draft.ends_on, today())}`,
         undo: () => drawing.changeArea(map.id, area.id, before),
       })
       .then((after) => after && setEdits({}));
@@ -794,7 +797,7 @@ function AreaPanel({
   );
 }
 
-/** An area's details by its kind: a district's name; a claim's claimant, whether it's proclaimed and its dates; a territory. */
+/** An area's details by its kind: a district's name; a claim's claimant and whether it's proclaimed; a territory; and its dates (#1637). */
 function AreaFields({
   kind,
   draft,
@@ -813,6 +816,7 @@ function AreaFields({
   /** A territory on the list was chosen for a new shape: who holds it now. */
   onListed?: (holder: HolderDraft) => void;
 }) {
+  const dates = <DateFields value={draft} onChange={set} claim={kind === "claim"} />;
   const notes = (
     <Field label="Staff notes" hint="Only staff see these.">
       <Textarea rows={2} maxLength={5000} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
@@ -824,6 +828,7 @@ function AreaFields({
         <Field label="Name">
           <Input required maxLength={120} placeholder="The Old Town" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
+        {dates}
         {notes}
       </>
     );
@@ -863,6 +868,7 @@ function AreaFields({
         {areaId && <TerritoryFields troupeId={troupeId} value={draft} onChange={set} />}
         <DomainChoice map={map} value={draft.domain_id} onChange={(domain_id) => set({ domain_id })} />
         {!areaId && <HolderFields troupeId={troupeId} value={draft.holder} onChange={(holder) => set({ holder })} named={false} />}
+        {dates}
         {notes}
       </>
     );
@@ -898,14 +904,7 @@ function AreaFields({
         className="[&>button]:min-h-11 [&>button]:px-4"
       />
       <p className="-mt-2 text-xs text-mist">{draft.public ? "Players see it while it holds, if the map shows claims." : "Only staff see it."}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Began on">
-          <DateInput value={draft.starts_on} onChange={(e) => set({ starts_on: e.target.value })} />
-        </Field>
-        <Field label="Ended on" hint="Left empty while it holds.">
-          <DateInput value={draft.ends_on} onChange={(e) => set({ ends_on: e.target.value })} />
-        </Field>
-      </div>
+      {dates}
       {notes}
     </>
   );
@@ -974,7 +973,7 @@ function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: Are
 
 /** The domains on the map a territory can be in (#1543): its claims on land someone holds, but past ones. */
 function domainsOf(map: MapOut) {
-  return map.areas.filter((a) => isDomain(a) && !(a.ends_on && !a.current && a.ends_on <= today()));
+  return map.areas.filter((a) => isDomain(a) && !isPast(a));
 }
 
 /** Which domain a territory's shape is in: the server refuses a shape that reaches outside its border. */
@@ -1040,11 +1039,11 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
   const choices = pinChoices(map, typed).slice(0, 8);
   const none = map.placeable.length === 0 && !map.pins.some((p) => p.location_id);
 
-  const place = async (body: { location_id?: string; label?: string; public?: boolean }, name: string) => {
+  const place = async (body: { location_id?: string; label?: string; public?: boolean }, name: string, ended = false) => {
     const before = map.pins;
     const after = await changes.run({
       save: () => drawing.addPin(map.id, { x, y, ...body }),
-      message: `Placed ${name}'s pin.`,
+      message: `Placed ${name}'s pin.${ended ? " It has ended, so it's off today's map until you show what has ended." : ""}`,
       undo: (m) => drawing.removePin(map.id, added(before, m.pins)!.id),
     });
     const made = after && added(before, after.pins);
@@ -1080,15 +1079,18 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
           </Field>
           {choices.length === 0 && <p className="text-mist">{none ? "The troupe has no locations yet." : "No location matches."}</p>}
           <ul aria-label="Locations" className="flex flex-col gap-1">
-            {choices.map(({ id, name, layer, pin }) => (
+            {choices.map(({ id, name, layer, pin, ended }) => (
               <li key={id}>
                 <Button
                   variant="secondary"
                   disabled={changes.saving}
                   className="min-h-11 w-full justify-start gap-2 py-2 text-left"
-                  onClick={() => (pin ? void move(pin) : void place({ location_id: id }, name))}
+                  onClick={() => (pin ? void move(pin) : void place({ location_id: id }, name, ended))}
                 >
-                  <span className="min-w-0 flex-1 text-parchment">{name}</span>
+                  <span className="min-w-0 flex-1 text-parchment">
+                    {name}
+                    {ended && <span className="text-mist"> (ended)</span>}
+                  </span>
                   <span className="shrink-0 text-xs text-mist">{pin ? "Has a pin: move it here" : layer === "havens" ? "Haven" : layer === "elysiums" ? "Elysium" : ""}</span>
                 </Button>
               </li>
@@ -1120,7 +1122,7 @@ function NewPin({ map, at, changes, onDone }: { map: MapOut; at: Point; changes:
   );
 }
 
-/** A chosen pin: unlock it to move; whether a location's player can move it; a labelled one's label and who sees it; its type, description and picture; take it off. */
+/** A chosen pin: unlock it to move; whether a location's player can move it; a labelled one's label and who sees it; its type, description, picture and dates; take it off. */
 function PinPanel({
   map,
   pin,
@@ -1140,6 +1142,8 @@ function PinPanel({
   const plain = !pin.location_id;
   const name = pin.name || "Unnamed";
   const link = recordLink({ what: "pin", pin }, troupeId, true);
+  const { day } = useDates();
+  const dates = placeDates({ what: "pin", pin }, day);
   const relabel = (e: FormEvent) => {
     e.preventDefault();
     const was = pin.name;
@@ -1179,6 +1183,7 @@ function PinPanel({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h3 className="font-display text-base text-gold wrap-anywhere">{name}</h3>
           <p className="text-mist">{placeWhat({ what: "pin", pin })}</p>
+          {dates && <p className="text-mist">{dates}</p>}
           {link && (
             <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">
               {link.label}

@@ -19,7 +19,12 @@ and saving a claim (horatio.maps). Deleting a character keeps its name (`keep_na
 - **An Undo** is a second save with the old values, as any other. What a change puts back
   on the day it ended, or within `UNDO` of it past midnight, goes on as if it had never
   ended. Something added to Horatio today is only being filled in: its changes that day
-  correct its first period. So do changes to the border of a claim not current.
+  correct its first period.
+- **Its own dates** (horatio.map_dates) say whether a location or a claim is there on a
+  day, and no period repeats them: the last one of a location that has ended stays open,
+  as its record keeps its controller, and is read as lasting until it ended. Changes made
+  once it has ended, or before it begins, correct that period; taking the controller off
+  then closes it at the end, and giving one opens it again.
 
 Staff add older periods, correct them and take them out (`add`, `change`, `remove`); of
 the one now, only when it began, for the rest is the thing's own.
@@ -39,7 +44,7 @@ from itertools import pairwise
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, clan_names, troupe_zones
+from horatio import audit, clan_names, map_dates, troupe_zones
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -191,6 +196,8 @@ def record(db: Session, troupe: Troupe, thing: Thing) -> None:
     today = troupe_zones.rule_day(troupe, now)
     last = rows.pop() if rows else None
     added_today = troupe_zones.rule_day(troupe, thing.created_at) >= today
+    ended = None if isinstance(thing, FeedingTerritory) else thing.ends_on
+    over = ended is not None and ended <= today
     if last is not None and last.ends_on is None:
         if held is not None and same(_state(last), held):
             return
@@ -211,7 +218,9 @@ def record(db: Session, troupe: Troupe, thing: Thing) -> None:
             return
         filling_in = began is None and added_today and last.recorded_at is not None
         if no_day_yet or filling_in or not _in_force(thing, today):
-            if held is None:
+            if held is None and ended is not None and over and (began is None or began < ended):
+                last.ends_on, last.recorded_at = ended, now
+            elif held is None:
                 db.delete(last)
             else:
                 _set(last, held)
@@ -222,7 +231,9 @@ def record(db: Session, troupe: Troupe, thing: Thing) -> None:
         db.flush()
         added_today = False
     elif held is not None and last is not None and last.ends_on is not None:
-        if same(_state(last), held) and (last.ends_on >= today or _just_now(last, now)):
+        put_back = same(_state(last), held) and (last.ends_on >= today or _just_now(last, now))
+        if put_back or (over and last.ends_on == ended):
+            _set(last, held)
             last.ends_on = None
             db.flush()
             return
@@ -232,7 +243,7 @@ def record(db: Session, troupe: Troupe, thing: Thing) -> None:
     if last is not None and last.ends_on is not None:
         # Never before the last ended, though the troupe's clock was put back.
         starts_on = max(today, last.ends_on)
-    new = PlacePeriod(starts_on=None if added_today else starts_on, recorded_at=now)
+    new = PlacePeriod(starts_on=None if added_today or over else starts_on, recorded_at=now)
     setattr(new, _column(thing), thing.id)
     _set(new, held)
     db.add(new)
@@ -244,10 +255,8 @@ def _just_now(period: PlacePeriod, now: datetime) -> bool:
 
 
 def _in_force(thing: Thing, today: date) -> bool:
-    """A claim holding today: one ended, or to come, has its border corrected."""
-    from horatio.maps import current  # imports this module
-
-    return not isinstance(thing, MapArea) or current(thing, today)
+    """There today: of what has ended, or is to come, the last period is corrected."""
+    return isinstance(thing, FeedingTerritory) or map_dates.there(thing, today)
 
 
 def keep_name(db: Session, character: Character) -> None:
@@ -274,8 +283,9 @@ class History:
 
     def at(self, thing_id: uuid.UUID, day: date) -> Period | None:
         """Who held the location or the territory on the day, or the claim's border then;
-        None for nobody, or nothing known. A claim's own dates say whether it was in
-        force (horatio.maps.current)."""
+        None for nobody, or nothing known. Whether the location, the claim or the
+        territory's shape was there that day is for its own dates to say
+        (horatio.map_dates.there): ask that first."""
         return next((p for p in self.periods.get(thing_id, ()) if p.at(day)), None)
 
     def on(self, day: date) -> dict[uuid.UUID, Period]:
@@ -373,10 +383,14 @@ def _check(troupe: Troupe, thing: Thing, others: Iterable[PlacePeriod], given: G
         raise unprocessable("What is past began and ended by today.")
     if starts_on and ends_on and ends_on <= starts_on:
         raise unprocessable("It ends after it begins.")
-    if isinstance(thing, MapArea) and thing.starts_on and ends_on and ends_on <= thing.starts_on:
-        raise unprocessable(
-            f"The claim began on {thing.starts_on.isoformat()}: an older border ends after that."
-        )
+    if not isinstance(thing, FeedingTerritory):
+        what = "claim" if isinstance(thing, MapArea) else "location"
+        if thing.starts_on and ends_on and ends_on <= thing.starts_on:
+            day = thing.starts_on.isoformat()
+            raise unprocessable(f"The {what} began on {day}: what is past ended after that.")
+        if thing.ends_on and starts_on and starts_on >= thing.ends_on:
+            day = thing.ends_on.isoformat()
+            raise unprocessable(f"The {what} ended on {day}: this began before that.")
     ordered = sorted([*others, given], key=_order)
     for before, after in pairwise(ordered):
         ended = before.ends_on

@@ -3,7 +3,7 @@ time (#1638). The first period of each is what is recorded now, with its start u
 one nobody holds has none.
 
 Revision ID: 0360
-Revises: 0358
+Revises: 0359
 Create Date: 2026-12-24 09:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0360"
-down_revision: str | None = "0358"
+down_revision: str | None = "0359"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

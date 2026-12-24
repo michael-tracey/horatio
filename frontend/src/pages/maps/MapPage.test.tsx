@@ -73,6 +73,8 @@ const picture: MapOut = {
       territory_archived: false,
       editors: [],
       notes: "",
+      when: "now",
+      faded: 0,
     },
   ],
   pins: [
@@ -95,6 +97,8 @@ const picture: MapOut = {
       pin_type: null,
       details_shown: false,
       notes: "",
+      when: "now",
+      faded: 0,
     },
   ],
 };
@@ -364,7 +368,7 @@ describe("the map as a player sees it (#1625)", () => {
       docks("Agnes", false),
     ],
     editing: [{ domain_id: "k1", level: "borders" }],
-    placeable: [{ location_id: "l9", name: "Clara's Haven", layer: "havens" }],
+    placeable: [{ location_id: "l9", name: "Clara's Haven", layer: "havens", ended: false }],
     pins: [...picture.pins, { ...picture.pins[0]!, id: "h1", layer: "havens", location_id: "l2", name: "Agnes's Haven", x: 0.2, y: 0.8, mine: true, movable: true }],
   };
   const answers = {

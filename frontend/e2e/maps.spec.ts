@@ -1043,6 +1043,107 @@ test("maps: a territory's card says its size, vessels and area, and whether the 
   await p.screenshot(shots("territory-list"));
 });
 
+test("maps: a location fades up to its end date, then leaves the players' maps, and is kept on the list as ended, on a picture and a real-world map (#1637)", async ({ browser }) => {
+  const custodian = await person(browser, "mapdates-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapdates-lead");
+  const player = await person(browser, "mapdates-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Cinder Row ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  // A player in the troupe: an NPC given to them.
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Maren Ashdown", wizard: false });
+  const given = await l.request.post(`/api/characters/${npc.id}/give-to-player`, { headers: HEADERS, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+  const bar = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "Ruby's Bar", elysium_since: 1998 });
+
+  // Its pin on a picture map, and in the middle of a real-world one.
+  const pictured = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Painted Row", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${pictured.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const streets = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Street Row", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 14 }, tile_area_id: area.id });
+  await send(l, "POST", `/api/maps/${pictured.id}/pins`, { x: 0.5, y: 0.6, location_id: bar.id });
+  await send(l, "POST", `/api/maps/${streets.id}/pins`, { x: -79.38, y: 43.655, location_id: bar.id });
+
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+  const daysOn = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+
+  // From its pin's panel: it ends in ten days, fading over sixty. Undo takes both off, and it is as it was.
+  await l.goto(`/troupes/${troupe.id}/map?map=${pictured.id}`);
+  const drawn = l.getByRole("group", { name: "Map: Painted Row" });
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: "Ruby's Bar, Elysium", exact: true }));
+  const dates = l.getByRole("form", { name: "Dates of Ruby's Bar" });
+  const set = async () => {
+    await dates.getByLabel("Ends on").fill(daysOn(10));
+    await dates.getByLabel("Days it fades over").fill("60");
+    await tap(dates.getByRole("button", { name: "Save the dates" }));
+    await expect(drawn.getByRole("button", { name: "Ruby's Bar, Elysium, fading" })).toBeVisible();
+  };
+  await set();
+  await l.screenshot(shots("map-dates-form"));
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(drawn.getByRole("button", { name: "Ruby's Bar, Elysium", exact: true })).toBeVisible();
+  await expect(dates.getByLabel("Ends on")).toHaveValue("");
+  await set();
+
+  // The player sees it fainter, taps it as ever, and is told in words when it ends.
+  await p.goto(`/troupes/${troupe.id}/map?map=${pictured.id}`);
+  const faint = p.getByRole("group", { name: "Map: Painted Row" }).getByRole("button", { name: "Ruby's Bar, Elysium, fading" });
+  await expect(faint.locator("g[opacity]")).toHaveCount(1);
+  const card = p.getByRole("region", { name: "Ruby's Bar", exact: true });
+  if (isPhone(p)) await faint.tap();
+  else await faint.click();
+  await expect(card.getByText(/^Ends on /)).toBeVisible();
+  await p.screenshot(shots("map-fading-picture"));
+  const world = p.getByRole("region", { name: "Map: Street Row" });
+  const tiles = tilesFrom(p);
+  await p.goto(`/troupes/${troupe.id}/map?map=${streets.id}`);
+  await expectStreets(world, tiles);
+  await toMiddle(world);
+  const box = (await world.boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (isPhone(p)) await p.touchscreen.tap(middle.x, middle.y);
+  else await p.mouse.click(middle.x, middle.y);
+  await expect(card.getByText("Elysium, fading", { exact: true })).toBeVisible();
+  await expect(card.getByText(/^Ends on /)).toBeVisible();
+  await p.screenshot(shots("map-fading-world"));
+
+  // It burnt down two days ago, staff say on its own page: it is marked as ended there and on the list.
+  await l.goto(`/troupes/${troupe.id}/locations/${bar.id}`);
+  await dates.getByLabel("Ends on").fill(daysOn(-2));
+  await tap(dates.getByRole("button", { name: "Save the dates" }));
+  await expect(l.getByText("Saved the dates of Ruby's Bar. It has ended, so it's off today's map, and kept.")).toBeVisible();
+  await expect(l.getByText("Ended", { exact: true })).toBeVisible();
+  await l.screenshot(shots("location-ended"));
+
+  // Neither map sends the player anything of it.
+  for (const map of [pictured, streets]) expect(JSON.stringify(await send(p, "GET", `/api/maps/${map.id}`))).not.toContain("Ruby");
+  await p.goto(`/troupes/${troupe.id}/map?map=${pictured.id}`);
+  await expect(p.getByRole("group", { name: "Map: Painted Row" })).toBeVisible();
+  await expect(p.getByRole("button", { name: /Ruby's Bar/ })).toHaveCount(0);
+
+  // Staff's has it once they ask for what has ended.
+  await l.goto(`/troupes/${troupe.id}/map?map=${pictured.id}&view=list`);
+  const kept = l.getByRole("listitem", { name: "Ruby's Bar" });
+  if (isNarrow(l)) await tap(l.getByRole("button", { name: "Layers" }));
+  const past = l.getByRole("switch", { name: "Show what has ended" });
+  await expect(past).toBeVisible();
+  await expect(kept).toHaveCount(0);
+  await tap(past);
+  if (isNarrow(l)) await tap(l.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Close" }));
+  await expect(kept.getByText("Elysium, ended", { exact: true })).toBeVisible();
+  await expect(kept.getByText(/^Ended on /)).toBeVisible();
+  await l.screenshot(shots("map-ended-list"));
+});
+
 test("maps: staff keep who held a location and a territory before, and draw a claim's older border, and a narrator, as a player, is told of none (#1638)", async ({ browser }) => {
   const custodian = await person(browser, "wasours-cust");
   makeCustodian(custodian.email);

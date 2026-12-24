@@ -4,8 +4,13 @@ import type { CharacterChoice } from "../../api/types";
 export type HolderPeriodIn = components["schemas"]["HolderPeriodIn"];
 export type HolderPeriodOut = components["schemas"]["HolderPeriodOut"];
 
-/** When a holder held it, or a claim had a border (#1638): "Since Fri 1 Jan 1987", "Until …, start not known". */
-export function periodText(p: { starts_on: string | null; ends_on: string | null }, day: (iso: string) => string): string {
+/** Whether a location or a claim is there today, by its own dates (#1637). */
+export type Its = { when: "now" | "ended" | "to_come"; ends_on?: string | null };
+
+/** When a holder held it, or a claim had a border (#1638): "Now, since 1 Jan 1987", "Until …, start not known". The last of something that has ended lasted until it did. */
+export function periodText(p: { starts_on: string | null; ends_on: string | null }, day: (iso: string) => string, its?: Its): string {
+  if (!p.ends_on && its?.when === "ended" && its.ends_on) return `${p.starts_on ? `${day(p.starts_on)} to` : "Until"} its end on ${day(its.ends_on)}${p.starts_on ? "" : ", start not known"}`;
+  if (!p.ends_on && its?.when === "to_come") return "From when it begins";
   if (!p.ends_on) return p.starts_on ? `Now, since ${day(p.starts_on)}` : "Now, start not known";
   return p.starts_on ? `${day(p.starts_on)} to ${day(p.ends_on)}` : `Until ${day(p.ends_on)}, start not known`;
 }

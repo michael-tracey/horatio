@@ -32,6 +32,12 @@ describe("when a place was held (#1638)", () => {
     expect(periodText({ starts_on: "2004-06-01", ends_on: null }, day)).toBe("Now, since 2004-06-01");
     expect(periodText({ starts_on: null, ends_on: "2004-06-01" }, day)).toBe("Until 2004-06-01, start not known");
     expect(periodText({ starts_on: "1987-01-01", ends_on: "2004-06-01" }, day)).toBe("1987-01-01 to 2004-06-01");
+    // The last holder of a location that has ended held it to its end (#1637).
+    const ended = { when: "ended", ends_on: "2010-03-04" } as const;
+    expect(periodText({ starts_on: "2004-06-01", ends_on: null }, day, ended)).toBe("2004-06-01 to its end on 2010-03-04");
+    expect(periodText({ starts_on: null, ends_on: null }, day, ended)).toBe("Until its end on 2010-03-04, start not known");
+    expect(periodText({ starts_on: null, ends_on: "2004-06-01" }, day, ended)).toBe("Until 2004-06-01, start not known");
+    expect(periodText({ starts_on: null, ends_on: null }, day, { when: "to_come" })).toBe("From when it begins");
   });
 
   it("goes back to the API as it came, whoever held it", () => {
@@ -76,7 +82,7 @@ function show(what: React.ReactNode) {
 }
 
 describe("who has held a place, for its staff", () => {
-  const location = <LocationHolders location={{ id: "l1", name: "The Chantry" }} characters={[]} />;
+  const location = <LocationHolders location={{ id: "l1", name: "The Chantry", when: "now" }} characters={[]} />;
 
   it("lists them, and adds an older one by name, with Undo", async () => {
     const calls = answering([hester], [hester, period({})]);

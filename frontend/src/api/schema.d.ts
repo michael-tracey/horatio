@@ -32929,6 +32929,10 @@ export interface components {
             details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /**
              * Feeding Block
              * @default
@@ -33022,6 +33026,8 @@ export interface components {
              * @default 1
              */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /**
              * Web Address
              * @default
@@ -35354,6 +35360,10 @@ export interface components {
             details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /**
              * Feeding Block
              * @default
@@ -35442,6 +35452,8 @@ export interface components {
              * @default 1
              */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /**
              * Web Address
              * @default
@@ -35507,6 +35519,10 @@ export interface components {
             elysium_qualities: number | null;
             /** Elysium Since */
             elysium_since: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /** Feeding Block */
             feeding_block: string;
             /** Forfeit */
@@ -35571,6 +35587,8 @@ export interface components {
             quest_requirements: string;
             /** Rating */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /** Subsidiaries */
             subsidiaries: components["schemas"]["LocationSubsidiaryOut"][];
             /**
@@ -35585,6 +35603,12 @@ export interface components {
             updated_at: string;
             /** Web Address */
             web_address: string;
+            /**
+             * When
+             * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
         };
         /** LocationEffectOut */
         LocationEffectOut: {
@@ -35669,6 +35693,10 @@ export interface components {
             details_shown: boolean;
             /** Elysium Since */
             elysium_since?: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /**
              * Feeding Block
              * @default
@@ -35754,6 +35782,8 @@ export interface components {
              * @default 1
              */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /**
              * Web Address
              * @default
@@ -35827,6 +35857,10 @@ export interface components {
             elysium_qualities: number | null;
             /** Elysium Since */
             elysium_since: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /** Feeding Block */
             feeding_block: string;
             /** Forfeit */
@@ -35889,6 +35923,8 @@ export interface components {
             quest_requirements: string;
             /** Rating */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /** Subsidiaries */
             subsidiaries: components["schemas"]["LocationSubsidiaryOut"][];
             /**
@@ -35903,6 +35939,12 @@ export interface components {
             updated_at: string;
             /** Web Address */
             web_address: string;
+            /**
+             * When
+             * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
         };
         /** LocationPerson */
         LocationPerson: {
@@ -36537,6 +36579,8 @@ export interface components {
             domain_id?: string | null;
             /** Ends On */
             ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             holder?: components["schemas"]["TerritoryHolderIn"] | null;
             /** Name */
             name?: string | null;
@@ -36587,6 +36631,8 @@ export interface components {
             domain_id?: string | null;
             /** Ends On */
             ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             holder?: components["schemas"]["TerritoryHolderIn"] | null;
             /**
              * Kind
@@ -36633,6 +36679,13 @@ export interface components {
             editors: components["schemas"]["DomainEditorOut"][];
             /** Ends On */
             ends_on: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
+            /**
+             * Faded
+             * @default 0
+             */
+            faded: number;
             holder?: components["schemas"]["TerritoryHolderOut"] | null;
             /**
              * Id
@@ -36662,6 +36715,12 @@ export interface components {
             territory_archived: boolean;
             /** Territory Id */
             territory_id: string | null;
+            /**
+             * When
+             * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
         };
         /**
          * MapChange
@@ -36807,6 +36866,10 @@ export interface components {
         MapPinChange: {
             /** Description */
             description?: string | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /** Label */
             label?: string | null;
             /** Location Id */
@@ -36819,6 +36882,8 @@ export interface components {
             pin_type?: ("bar" | "restaurant" | "shop" | "office" | "hotel" | "house" | "church" | "graveyard" | "hospital" | "police" | "school" | "museum" | "theatre" | "park" | "industrial" | "docks" | "station" | "landmark") | null;
             /** Public */
             public?: boolean | null;
+            /** Starts On */
+            starts_on?: string | null;
             /** X */
             x?: number | null;
             /** Y */
@@ -36831,6 +36896,10 @@ export interface components {
              * @default
              */
             description: string;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /**
              * Label
              * @default
@@ -36855,6 +36924,8 @@ export interface components {
              * @default false
              */
             public: boolean;
+            /** Starts On */
+            starts_on?: string | null;
             /** X */
             x: number;
             /** Y */
@@ -36868,6 +36939,15 @@ export interface components {
             description: string;
             /** Details Shown */
             details_shown: boolean;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
+            /**
+             * Faded
+             * @default 0
+             */
+            faded: number;
             /**
              * Id
              * Format: uuid
@@ -36898,8 +36978,16 @@ export interface components {
             placed_from: string;
             /** Public */
             public: boolean;
+            /** Starts On */
+            starts_on?: string | null;
             /** Venue */
             venue: boolean;
+            /**
+             * When
+             * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
             /** X */
             x: number;
             /** Y */
@@ -39772,6 +39860,11 @@ export interface components {
          * @description A location the viewer may put on the map by hand, not on it yet (#1523).
          */
         PlaceableOut: {
+            /**
+             * Ended
+             * @default false
+             */
+            ended: boolean;
             /**
              * Layer
              * @enum {string}
@@ -44519,6 +44612,10 @@ export interface components {
             elysium_qualities: number | null;
             /** Elysium Since */
             elysium_since: number | null;
+            /** Ends On */
+            ends_on?: string | null;
+            /** Fade Days */
+            fade_days?: number | null;
             /** Feeding Block */
             feeding_block: string;
             /** Forfeit */
@@ -44581,6 +44678,8 @@ export interface components {
             quest_requirements: string;
             /** Rating */
             rating: number;
+            /** Starts On */
+            starts_on?: string | null;
             /** Subsidiaries */
             subsidiaries: components["schemas"]["LocationSubsidiaryOut"][];
             /**
@@ -44597,6 +44696,12 @@ export interface components {
             warnings: string[];
             /** Web Address */
             web_address: string;
+            /**
+             * When
+             * @default now
+             * @enum {string}
+             */
+            when: "now" | "ended" | "to_come";
         };
         /** ScenarioIn */
         ScenarioIn: {
@@ -47186,6 +47291,8 @@ export interface components {
             controller: string | null;
             /** Description */
             description: string;
+            /** Ended On */
+            ended_on?: string | null;
             /**
              * Id
              * Format: uuid
@@ -50324,6 +50431,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * There
+             * @default true
+             */
+            there: boolean;
         };
         /** VenueGiveIn */
         VenueGiveIn: {

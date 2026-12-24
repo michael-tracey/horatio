@@ -42,6 +42,8 @@ const area = (over: Partial<MapAreaOut>): MapAreaOut => ({
   territory_archived: false,
   editors: [],
   notes: "",
+  when: "now",
+  faded: 0,
   ...over,
 });
 
@@ -64,6 +66,8 @@ const pin = (over: Partial<MapPinOut>): MapPinOut => ({
   pin_type: null,
   details_shown: false,
   notes: "",
+  when: "now",
+  faded: 0,
   ...over,
 });
 
@@ -109,7 +113,7 @@ function answering(first: MapOut, extra: Record<string, unknown> = {}) {
     const b = body as Record<string, unknown>;
     if (method === "POST" && path.endsWith("/areas")) now = { ...now, areas: [...now.areas, area({ id: "new", ...(b as Partial<MapAreaOut>), claimant: null })] };
     else if (method === "POST" && path.endsWith("/pins")) now = { ...now, pins: [...now.pins, pin({ id: "newpin", ...(b as Partial<MapPinOut>) })] };
-    else if (method === "PATCH" && path.includes("/areas/")) now = { ...now, areas: now.areas.map((a) => ({ ...a, ...(b as Partial<MapAreaOut>), ...(b.ends_on ? { current: false } : {}) })) };
+    else if (method === "PATCH" && path.includes("/areas/")) now = { ...now, areas: now.areas.map((a) => ({ ...a, ...(b as Partial<MapAreaOut>), ...(b.ends_on ? { current: false, when: "ended" as const } : {}) })) };
     else if (method === "DELETE" && path.includes("/areas/")) now = { ...now, areas: [] };
     return now;
   };
@@ -228,10 +232,10 @@ describe("the staff's map tools (#1522)", () => {
     fireEvent.change(field("Size"), { target: { value: "notable" } });
     fireEvent.click(save);
     expect(await screen.findByText("Saved Docks.")).toBeTruthy();
-    expect(calls[0]!.body).toEqual({ territory_id: "ft1", domain_id: null, notes: "", territory: { name: "Docks", size: "notable", area: "By the river" } });
+    expect(calls[0]!.body).toEqual({ territory_id: "ft1", domain_id: null, starts_on: null, ends_on: null, fade_days: null, notes: "", territory: { name: "Docks", size: "notable", area: "By the river" } });
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await screen.findByText("Undone.");
-    expect(calls[1]!.body).toEqual({ territory_id: "ft1", domain_id: null, notes: "", territory: { name: "Docks", size: "small", area: "By the river" } });
+    expect(calls[1]!.body).toEqual({ territory_id: "ft1", domain_id: null, starts_on: null, ends_on: null, fade_days: null, notes: "", territory: { name: "Docks", size: "small", area: "By the river" } });
 
     // All of it; a name is needed.
     fireEvent.change(field("Name"), { target: { value: " " } });
@@ -391,9 +395,45 @@ describe("the staff's map tools (#1522)", () => {
     expect(calls[1]).toMatchObject({ method: "POST", body: { kind: "claim", name: "The Docks", borders: [kept(now), kept(old)] } });
   });
 
+  it("give a pin and a district dates and a fade, each with Undo (#1637)", async () => {
+    const old = area({ ends_on: "2027-02-01", fade_days: 20, faded: 0.4 });
+    const label = pin({ id: "p2", layer: "labels", location_id: null, name: "The pier", public: true, x: 0.2, y: 0.2 });
+    const calls = answering(map({ areas: [old], pins: [label, pin({ faded: 0.4, ends_on: "2027-02-01", fade_days: 20 })] }));
+    await editing();
+    // Fainter on the map, its name in the same words, until it is chosen.
+    const district = screen.getByRole("button", { name: "Old Town, District, fading" });
+    expect(Number(district.getAttribute("opacity"))).toBeLessThan(1);
+    const opera = screen.getByRole("button", { name: "Opera House, Elysium, fading" });
+    expect(opera.querySelector("g[opacity]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "The pier, Labelled point" }).querySelector("[opacity]")).toBeNull();
+
+    fireEvent.click(district);
+    expect(district.getAttribute("opacity")).toBeNull();
+    const about = screen.getByRole("form", { name: "About Old Town" });
+    expect((within(about).getByLabelText(/Days it fades over/) as HTMLInputElement).value).toBe("20");
+    fireEvent.change(within(about).getByLabelText(/Ends on/), { target: { value: "" } });
+    // With no end there is nothing to fade to.
+    expect(within(about).queryByLabelText(/Days it fades over/)).toBeNull();
+    fireEvent.click(within(about).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({ starts_on: null, ends_on: null, fade_days: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]!.body).toMatchObject({ starts_on: null, ends_on: "2027-02-01", fade_days: 20 });
+
+    fireEvent.click(screen.getByRole("button", { name: "The pier, Labelled point" }));
+    const dates = await screen.findByRole("form", { name: "Dates of The pier" });
+    expect((within(dates).getByRole("button", { name: "Save the dates" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(within(dates).getByLabelText(/Ends on/), { target: { value: "2099-01-31" } });
+    fireEvent.change(within(dates).getByLabelText(/Days it fades over/), { target: { value: "30" } });
+    fireEvent.click(within(dates).getByRole("button", { name: "Save the dates" }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]).toMatchObject({ method: "PATCH", path: "/api/maps/{map_id}/pins/{pin_id}", body: { starts_on: null, ends_on: "2099-01-31", fade_days: 30 } });
+  });
+
   it("place a pin for a location, with those not on the map yet listed first", async () => {
     // The map's `placeable` (#1523): for staff, every location with no pin on it yet.
-    const calls = answering(map({ placeable: [{ location_id: "l2", name: "The Velvet Haven", layer: "havens" }] }));
+    const calls = answering(map({ placeable: [{ location_id: "l2", name: "The Velvet Haven", layer: "havens", ended: false }] }));
     const tools = await editing();
     fireEvent.click(within(tools).getByRole("button", { name: "Add a pin" }));
     expect(screen.getByText("Tap the map where the pin goes.")).toBeTruthy();
@@ -637,7 +677,7 @@ describe("the staff's map tools (#1522)", () => {
   it.each(busy)("a territory's links end %s, leaving it where it was: Show on the map opens its card, and Draw it draws (#1623, #1627)", async (_, start) => {
     const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1" });
     const quay = { id: "ft2", name: "Quay", holder_kind: "rack", holder_clan: "", holder_ids: [], held_by: "" };
-    const placeable = [{ location_id: "l2", name: "Museum", layer: "elysiums" as const }];
+    const placeable = [{ location_id: "l2", name: "Museum", layer: "elysiums" as const, ended: false }];
     for (const [link, arrived] of [
       ["territory=ft1", () => screen.findByRole("region", { name: "Docks" })],
       ["draw=ft2", () => screen.findByText(/^Drawing Quay\. Tap the map at each corner/)],

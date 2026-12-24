@@ -1,11 +1,12 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from horatio.map_dates import ENDS_AFTER_START, FADES_TO_ITS_END
 from horatio.models.base import Record
 from horatio.pin_types import KNOWN as KNOWN_PIN_TYPE
 
@@ -39,6 +40,8 @@ class Location(Record):
             name="address_lookup",
         ),
         CheckConstraint(KNOWN_PIN_TYPE, name="pin_type"),
+        CheckConstraint(ENDS_AFTER_START, name="ends_after_start"),
+        CheckConstraint(FADES_TO_ITS_END, name="fade"),
     )
 
     troupe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("troupes.id"), index=True)
@@ -92,6 +95,12 @@ class Location(Record):
     details_shown: Mapped[bool] = mapped_column(default=False, server_default="false")
     # What kind of place its pins show it as (horatio.pin_types), or None.
     pin_type: Mapped[str | None]
+    # Its first day, the day it ended (burnt down, say), and the days before that over
+    # which its pins fade (horatio.map_dates, #1637): None for not known, for still there,
+    # and for no fade. Once it has ended it is kept on the list, marked as ended.
+    starts_on: Mapped[date | None]
+    ends_on: Mapped[date | None]
+    fade_days: Mapped[int | None]
     web_address: Mapped[str] = mapped_column(default="", server_default="")
     map_link: Mapped[str] = mapped_column(default="", server_default="")
     feeding_block: Mapped[str] = mapped_column(default="", server_default="")

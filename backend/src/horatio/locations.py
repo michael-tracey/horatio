@@ -28,6 +28,12 @@ A change breaking a rule is refused with the reason. A quality a location alread
 has stays when the catalogue no longer offers it (an option switched off, a troupe
 quality archived), and counts as a standard quality.
 
+A location can have a day it begins and a day it ends (#1637; horatio.map_dates), burnt
+down, say. One that has ended stays on the list, marked, with all it had, and its quests
+under way go on; but it gives its controller nothing and doesn't count toward their limit,
+no new quest, game or subsidiary is given it, and players no longer see it, a Haven's owner
+included, who can put a new one on the list.
+
 Every change goes in the troupe's audit log, naming the location, which is also
 the location's own log. No event names a character, so none reaches a character's
 log, which its player can read.
@@ -37,14 +43,14 @@ import uuid
 from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, Date, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, links, map_placement, place_history
+from horatio import audit, links, map_dates, map_placement, place_history, troupe_zones
 from horatio.influence_log import in_troupe
 from horatio.models import AuditEvent, Character, Location, Troupe, TroupeLocationQuality, User
 from horatio.rules import locations as catalogue
@@ -149,6 +155,10 @@ class Draft:
     details_shown: bool = False
     # What kind of place its pins show it as (horatio.pin_types).
     pin_type: str | None = None
+    # When it began, when it ended, and the days before that it fades on the maps (#1637).
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = None
     web_address: str = ""
     map_link: str = ""
     feeding_block: str = ""
@@ -183,6 +193,9 @@ SCALARS = (
     "description",
     "details_shown",
     "pin_type",
+    "starts_on",
+    "ends_on",
+    "fade_days",
     "web_address",
     "map_link",
     "feeding_block",
@@ -421,6 +434,35 @@ def problem(rules: LocationRules, draft: Draft, had: set[str], year: int) -> str
         or negative_problem(rules, draft)
         or control_problem(draft)
         or haven_problem(rules, draft)
+        or map_dates.problem(draft.starts_on, draft.ends_on, draft.fade_days)
+    )
+
+
+# --- whether it is there ------------------------------------------------------------------
+
+
+def today(db: Session, location: Location) -> date:
+    """Today, on its troupe's clock."""
+    return troupe_zones.rule_day(db.get(Troupe, location.troupe_id))
+
+
+def ended(db: Session, location: Location) -> bool:
+    """Whether it has ended by today."""
+    return map_dates.ended(location, today(db, location))
+
+
+def there(db: Session, location: Location) -> bool:
+    """Whether it has begun and not ended today: what players learn of a location, they
+    learn only then."""
+    return map_dates.there(location, today(db, location))
+
+
+def there_now() -> ColumnElement[bool]:
+    """`there`, in a query over `locations` and `troupes`."""
+    day = cast(func.timezone(troupe_zones.rule_column(), troupe_zones.now()), Date)
+    return and_(
+        or_(Location.starts_on.is_(None), Location.starts_on <= day),
+        or_(Location.ends_on.is_(None), Location.ends_on > day),
     )
 
 
@@ -470,12 +512,15 @@ def options_off(db: Session, troupe_id: uuid.UUID) -> list[str]:
 
 def not_counted(db: Session, location: Location, character_id: uuid.UUID) -> str | None:
     """Why the location doesn't count toward the character's control limit, if it
-    doesn't: a Haven (p. 117), or a conglomerate whose every subsidiary it controls."""
+    doesn't: a Haven (p. 117), one that has ended (#1637), or a conglomerate whose every
+    subsidiary it controls."""
     if location.kind == "haven" or location.haven_of_id is not None:
         return "a Haven"
+    if ended(db, location):
+        return "it has ended"
     if "conglomerates" in options_off(db, location.troupe_id):
         return None
-    under = subsidiaries(db, location)
+    under = [s for s in subsidiaries(db, location) if not ended(db, s)]
     if under and all(character_id in (s.controller_id, s.joint_id) for s in under):
         return "a conglomerate whose every subsidiary it controls"
     return None
@@ -546,6 +591,8 @@ def checked_parent(
     parent = db.get(Location, draft.parent_id)
     if parent is None or parent.troupe_id != troupe.id:
         raise unprocessable("Its conglomerate must be one of the troupe's locations.")
+    if draft.parent_id != was and ended(db, parent):
+        raise unprocessable(f"{parent.name} has ended: choose a conglomerate that is still there.")
     seen: set[uuid.UUID] = set()
     while parent is not None:
         if location is not None and parent.id == location.id:
@@ -804,11 +851,11 @@ class OwnHaven:
 
 
 def own_havens(db: Session, character: Character) -> list[Location]:
-    """The locations that are the character's Haven: a haven its own first, then one
-    in its home troupe, then the oldest."""
+    """The locations that are the character's Haven, there today: a haven its own first,
+    then one in its home troupe, then the oldest."""
     found = db.scalars(select(Location).where(Location.haven_of_id == character.id))
     return sorted(
-        found,
+        (loc for loc in found if there(db, loc)),
         key=lambda loc: (
             loc.kind != "haven",
             loc.troupe_id != character.home_troupe_id,
@@ -1008,6 +1055,9 @@ LABELS = {
     "description": "description",
     "details_shown": "details shown",
     "pin_type": "type of pin",
+    "starts_on": "start date",
+    "ends_on": "end date",
+    "fade_days": "fade",
     "web_address": "web address",
     "map_link": "map link",
     "feeding_block": "feeding block",
@@ -1065,6 +1115,9 @@ def changed(db: Session, before: Draft, after: Draft) -> list[str]:
                 "description and picture "
                 + ("shown to players" if after.details_shown else "hidden from players")
             )
+        elif label == "end date":
+            ends = after.ends_on
+            found.append(f"end date {ends.isoformat()}" if ends else "no end date")
         elif label in ("type", "rating"):
             if f"type {after.kind} {after.rating}" not in found:
                 found.append(f"type {after.kind} {after.rating}")

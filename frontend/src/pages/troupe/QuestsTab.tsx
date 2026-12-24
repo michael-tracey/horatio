@@ -286,6 +286,7 @@ function MatchLocation({ request: r, troupeId }: { request: QuestRequestOut; tro
             {list.data?.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
+                {l.when === "ended" ? " (ended)" : ""}
               </option>
             ))}
           </Select>

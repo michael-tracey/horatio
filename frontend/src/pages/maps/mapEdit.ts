@@ -2,7 +2,7 @@ import type { components } from "../../api/schema";
 import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
 
 /*
- * The staff's map tools (#1522), the parts with no screen: past claims, a shape's points,
+ * The staff's map tools (#1522), the parts with no screen: what has ended, a shape's points,
  * the locations to pin, and an area or pin as the API takes it back, for Undo. The
  * tools on a picture and on a real-world map both use these.
  */
@@ -26,20 +26,38 @@ export function today(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** A claim that has ended: kept as the domain's history, and off the map until staff show past claims. */
-export function isPast(area: Pick<MapAreaOut, "kind" | "current" | "ends_on">, on: string): boolean {
-  return area.kind === "claim" && !area.current && !!area.ends_on && area.ends_on <= on;
+/** Something on the map that has ended by the troupe's own clock (#1637), a claim or anything else: kept as history, and off the map until staff show it. */
+export function isPast(thing: Pick<MapAreaOut | MapPinOut, "when">): boolean {
+  return thing.when === "ended";
 }
 
-/** How many past claims the map keeps. */
-export function pastCount(map: Pick<MapOut, "areas">, on: string): number {
-  return map.areas.filter((a) => isPast(a, on)).length;
+/** What the map keeps that has ended: how many, and whether they are all claims. */
+export function pastOn(map: Pick<MapOut, "areas" | "pins">): { count: number; claims: boolean } {
+  const areas = map.areas.filter(isPast);
+  const pins = map.pins.filter(isPast);
+  return { count: areas.length + pins.length, claims: !pins.length && areas.every((a) => a.kind === "claim") };
 }
 
-/** The map without its past claims, unless they are to be shown. */
-export function withPast<T extends Pick<MapOut, "areas">>(map: T, show: boolean, on: string): T {
-  if (show || !map.areas.some((a) => isPast(a, on))) return map;
-  return { ...map, areas: map.areas.filter((a) => !isPast(a, on)) };
+/** The map without what has ended, unless it is to be shown. */
+export function withPast<T extends Pick<MapOut, "areas" | "pins">>(map: T, show: boolean): T {
+  if (show || !pastOn(map).count) return map;
+  return { ...map, areas: map.areas.filter((a) => !isPast(a)), pins: map.pins.filter((p) => !isPast(p)) };
+}
+
+/** Dates and a fade as the fields hold them (#1637), and as the API takes them: only what ends can fade. */
+export type DatesDraft = { starts_on: string; ends_on: string; fade_days: string };
+
+export function datesDraft(thing: { starts_on?: string | null; ends_on?: string | null; fade_days?: number | null }): DatesDraft {
+  return { starts_on: thing.starts_on ?? "", ends_on: thing.ends_on ?? "", fade_days: thing.fade_days ? String(thing.fade_days) : "" };
+}
+
+export function datesBody(d: DatesDraft): { starts_on: string | null; ends_on: string | null; fade_days: number | null } {
+  return { starts_on: d.starts_on || null, ends_on: d.ends_on || null, fade_days: d.ends_on && d.fade_days ? Number(d.fade_days) : null };
+}
+
+/** For a toast, as something is given an end date that has come: why it left the map. */
+export function endedNote(ends_on: string, on: string): string {
+  return ends_on && ends_on <= on ? " It has ended, so it's off today's map, and kept." : "";
 }
 
 /** The day "End the claim" ends it: today, or the day it starts if that is later. */
@@ -65,7 +83,7 @@ export function onPicture([x, y]: Point): Point {
 }
 
 /** A location or Haven to pin: one with no pin on this map yet, or the pin it has, to move. */
-export type PinChoice = { id: string; name: string; layer: MapPinOut["layer"]; pin: MapPinOut | null };
+export type PinChoice = { id: string; name: string; layer: MapPinOut["layer"]; pin: MapPinOut | null; ended: boolean };
 
 /**
  * The troupe's locations to pin, those with every word typed in their name: the ones
@@ -74,8 +92,8 @@ export type PinChoice = { id: string; name: string; layer: MapPinOut["layer"]; p
  */
 export function pinChoices(map: Pick<MapOut, "placeable" | "pins">, typed: string): PinChoice[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
-  const open: PinChoice[] = map.placeable.map((p) => ({ id: p.location_id, name: p.name, layer: p.layer, pin: null }));
-  const pinned: PinChoice[] = map.pins.filter((p) => p.location_id).map((p) => ({ id: p.location_id!, name: p.name, layer: p.layer, pin: p }));
+  const open: PinChoice[] = map.placeable.map((p) => ({ id: p.location_id, name: p.name, layer: p.layer, pin: null, ended: p.ended }));
+  const pinned: PinChoice[] = map.pins.filter((p) => p.location_id).map((p) => ({ id: p.location_id!, name: p.name, layer: p.layer, pin: p, ended: isPast(p) }));
   return [...open, ...pinned]
     .filter((c) => words.every((w) => c.name.toLowerCase().includes(w)))
     .sort((a, b) => Number(!!a.pin) - Number(!!b.pin) || a.name.localeCompare(b.name));
@@ -140,8 +158,7 @@ export function areaIn(area: MapAreaOut): MapAreaIn {
     claimant_title: c?.title ?? "",
     claimant_sect: c && c.kind !== "sect" ? (c.sect ?? "") : "",
     public: area.public,
-    starts_on: area.starts_on,
-    ends_on: area.ends_on,
+    ...datesBody(datesDraft(area)),
     territory_id: area.territory_id,
     ...(area.kind === "territory" ? { domain_id: area.domain_id ?? null } : {}),
     notes: area.notes,
@@ -149,15 +166,15 @@ export function areaIn(area: MapAreaOut): MapAreaIn {
 }
 
 /** The characters' claims on the map whose sect staff haven't said (#1628), past ones left out: grey until they do. For staff alone. */
-export function sectsUnsaid(map: Pick<MapOut, "areas">, on: string): MapAreaOut[] {
-  return map.areas.filter((a) => a.claimant?.kind === "character" && !a.claimant.sect && !isPast(a, on));
+export function sectsUnsaid(map: Pick<MapOut, "areas">): MapAreaOut[] {
+  return map.areas.filter((a) => a.claimant?.kind === "character" && !a.claimant.sect && !isPast(a));
 }
 
 /** What an area's details are, as a change puts them back: Undo of changing them. A territory's holder too (#1543). */
 export function areaDetails(area: MapAreaOut): MapAreaChange {
   const { kind: _kind, points: _points, domain_id, ...rest } = areaIn(area);
   if (area.kind !== "territory") return rest;
-  return { territory_id: rest.territory_id, domain_id: domain_id ?? null, notes: rest.notes, ...(area.holder ? { holder: holderIn(area.holder) } : {}) };
+  return { territory_id: rest.territory_id, domain_id: domain_id ?? null, notes: rest.notes, ...datesBody(datesDraft(area)), ...(area.holder ? { holder: holderIn(area.holder) } : {}) };
 }
 
 /** A pin as the API takes it, to place it again: Undo of taking it off. */
@@ -173,6 +190,7 @@ export function pinIn(pin: MapPinOut): MapPinIn {
     // A location keeps its own.
     description: pin.location_id ? "" : pin.description,
     pin_type: pin.location_id ? null : pin.pin_type,
+    ...datesBody(datesDraft(pin.location_id ? {} : pin)),
   };
 }
 

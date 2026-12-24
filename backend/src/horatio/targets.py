@@ -45,7 +45,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, responses
+from horatio import audit, map_dates, responses, troupe_zones
 from horatio.models import (
     Answer,
     Character,
@@ -196,14 +196,19 @@ def linkable(db: Session, troupe_id: uuid.UUID) -> list[Character]:
 
 
 def with_location(db: Session, troupe_id: uuid.UUID, ids: Collection[uuid.UUID]) -> set[uuid.UUID]:
-    """Of `ids`, the characters whose Haven on the troupe's locations has the Location
-    advantage (p. 102)."""
+    """Of `ids`, the characters whose Haven on the troupe's locations, there today, has the
+    Location advantage (p. 102)."""
     if not ids:
         return set()
     havens = db.scalars(
         select(Location).where(Location.troupe_id == troupe_id, Location.haven_of_id.in_(ids))
     )
-    return {h.haven_of_id for h in havens if h.haven_of_id and LOCATION in h.haven_advantages}
+    day = troupe_zones.rule_day(db.get(Troupe, troupe_id))
+    return {
+        h.haven_of_id
+        for h in havens
+        if h.haven_of_id and LOCATION in h.haven_advantages and map_dates.there(h, day)
+    }
 
 
 def has_computer(db: Session, character: Character) -> bool:

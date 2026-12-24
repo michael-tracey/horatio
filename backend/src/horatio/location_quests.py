@@ -305,6 +305,13 @@ def refusal(
     return None
 
 
+def ended_refusal(db: Session, location: Location) -> str | None:
+    """Why no new quest targets it, once it has ended (#1637). One under way goes on."""
+    if not locations.ended(db, location):
+        return None
+    return f"{location.name} has ended: no new quest may target it."
+
+
 def category_of(location: Location, change: Change) -> tuple[str, str]:
     """The quest's category, and a note where the table isn't the whole story."""
     if location.kind not in CATEGORIES:
@@ -337,7 +344,7 @@ def fewer_requirements(
         found.append("Derelict: one requirement fewer.")
     if rules.on("conglomerates") and location.parent_id is not None and leader is not None:
         parent = db.get(Location, location.parent_id)
-        if parent is not None and controls(parent, leader.id):
+        if parent and controls(parent, leader.id) and not locations.ended(db, parent):
             found.append(
                 f"{leader.name} controls its conglomerate, {parent.name}: one requirement "
                 "can be waived (house option: Conglomerates)."
@@ -358,7 +365,7 @@ def plan(
         modifiers=modifiers,
         suggestions=suggestions(rules, location, change),
         fewer=fewer_requirements(db, rules, location, leader),
-        refusal=refusal(db, rules, location, change, leader),
+        refusal=ended_refusal(db, location) or refusal(db, rules, location, change, leader),
     )
 
 
@@ -591,6 +598,8 @@ def forfeit_reason(db: Session, location: Location) -> str | None:
     up (p. 128)."""
     if level_of(location, "Insolvent") < 2 or location.controller_id is None:
         return None
+    if locations.ended(db, location):
+        return None
     controller = db.get(Character, location.controller_id)
     if controller is None:
         return None
@@ -642,7 +651,7 @@ def game_passed(db: Session, actor: User | None, troupe: Troupe) -> None:
     found = db.scalars(select(Location).where(Location.troupe_id == troupe.id))
     for location in found:
         level = level_of(location, "Out of Code")
-        if level == 0:
+        if level == 0 or locations.ended(db, location):
             continue
         most = locations.catalogue.most_negative(rules, "Out of Code", quality_names(location))
         if level >= most:
@@ -762,7 +771,12 @@ def own_location(
     db: Session, character: Character, troupe: Troupe, location_id: uuid.UUID | None
 ) -> Location:
     location = db.get(Location, location_id) if location_id else None
-    if location is None or location.troupe_id != troupe.id or not controls(location, character.id):
+    if (
+        location is None
+        or location.troupe_id != troupe.id
+        or not controls(location, character.id)
+        or not locations.there(db, location)
+    ):
         raise unprocessable(f"Choose one of {character.name}'s locations.")
     return location
 
@@ -909,6 +923,7 @@ def whose(db: Session, troupe: Troupe, target: str) -> list[Whose]:
                     if "Hole in the Wall" in quality_names(loc)
                     else loc.name
                     for loc in held
+                    if locations.there(db, loc)
                 ],
             )
         )
@@ -1003,13 +1018,15 @@ def effects_of(rules: LocationRules, location: Location) -> list[Effect]:
 
 
 def held(db: Session, character: Character) -> list[HeldLocation]:
-    """The locations the character controls, alone or jointly, and what each gives it.
-    Only the controller has a location's effects."""
+    """The locations the character controls, alone or jointly, there today, and what each
+    gives it. Only the controller has a location's effects."""
     found: list[HeldLocation] = []
     rules_by_troupe: dict[uuid.UUID, LocationRules] = {}
     for location in locations.held_by(db, character.id):
         troupe = db.get(Troupe, location.troupe_id)
         if troupe is None or troupe.archived_at is not None:
+            continue
+        if not locations.there(db, location):
             continue
         if troupe.id not in rules_by_troupe:
             rules_by_troupe[troupe.id] = locations.rules_for(db, troupe)
