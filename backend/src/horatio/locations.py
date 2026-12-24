@@ -50,7 +50,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, Date, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, links, map_dates, map_placement, troupe_zones
+from horatio import audit, links, map_dates, map_placement, place_history, troupe_zones
 from horatio.influence_log import in_troupe
 from horatio.models import AuditEvent, Character, Location, Troupe, TroupeLocationQuality, User
 from horatio.rules import locations as catalogue
@@ -779,6 +779,7 @@ def save(
             raise conflict(over)
         warnings.append(over)
     savepoint.commit()
+    place_history.record(db, troupe, location)
 
     if before is None:
         audit.record(db, actor, "location.added", troupe_id=troupe.id, **describe(location))

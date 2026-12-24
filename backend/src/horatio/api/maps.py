@@ -21,6 +21,7 @@ from horatio import (
     map_placement,
     maps,
     pictures,
+    place_history,
     sect_colours,
     territories,
     whos_who,
@@ -351,6 +352,16 @@ class TerritoryHolderIn(BaseModel):
     holder_ids: list[uuid.UUID] = []
 
 
+class BorderPeriodIn(BaseModel):
+    """A claim's border from one day to another (#1638, horatio.place_history)."""
+
+    # None for not known; and None for the end only of the border it has now.
+    starts_on: date | None = None
+    ends_on: date | None = None
+    # Left out of a change, it stays as it is.
+    points: list[Coordinates] | None = Field(default=None, max_length=maps.MOST_POINTS)
+
+
 class MapAreaIn(BaseModel):
     kind: AreaKind
     points: list[Coordinates] = Field(max_length=maps.MOST_POINTS)
@@ -373,6 +384,8 @@ class MapAreaIn(BaseModel):
     holder: TerritoryHolderIn | None = None
     domain_id: uuid.UUID | None = None
     notes: str = Field(default="", max_length=5000)
+    # A claim's, drawn again: the borders it had before it was rubbed out (#1638).
+    borders: list[BorderPeriodIn] = []
 
 
 class MapAreaChange(BaseModel):
@@ -958,6 +971,13 @@ def pin_of(db: Session, the_map: Map, pin_id: uuid.UUID) -> MapPin:
     return pin
 
 
+def border_given(the_map: Map, body: BorderPeriodIn) -> place_history.Given:
+    state = None
+    if body.points is not None:
+        state = place_history.State("border", points=maps.checked_points(the_map, body.points))
+    return place_history.Given(body.starts_on, body.ends_on, state)
+
+
 def told(db: Session, user: User, troupe: Troupe, the_map: Map, area: MapArea, change: str) -> None:
     """An editor's change to their domain, its border or a territory in it: logged, and
     told to staff (#1542)."""
@@ -1038,7 +1058,7 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
             new is not None and new.size != "small"
         ):
             require_troupe_action(db, user, troupe, TroupeAction.MANAGE_MAPS)
-    fields = body.model_dump(exclude=TERRITORY_FIELDS)
+    fields = body.model_dump(exclude={*TERRITORY_FIELDS, "borders"})
     spec = maps.AreaSpec(**{**fields, "points": [list(p) for p in body.points]})
     # All of it or none: a new territory goes with its shape.
     with db.begin_nested():
@@ -1052,7 +1072,10 @@ def add_area(map_id: uuid.UUID, body: MapAreaIn, db: DbSession, user: CurrentUse
                 db, user, troupe, territories.Spec(new.name, new.size, "", "", []), None
             )
             spec.territory_id = made.id
-        maps.save_area(db, user, troupe, the_map, spec, None)
+        area = maps.save_area(db, user, troupe, the_map, spec, None)
+        if body.kind == "claim" and body.borders:
+            borders = [border_given(the_map, b) for b in body.borders]
+            place_history.put_back(db, user, troupe, area, borders)
         if body.kind == "territory" and body.holder is not None and spec.territory_id:
             change_territory(db, user, troupe, spec.territory_id, body.holder)
         if not who.staff and spec.territory_id is not None:

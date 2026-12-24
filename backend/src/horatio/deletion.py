@@ -31,7 +31,7 @@ from typing import Any, Literal
 from sqlalchemy import ColumnElement, Select, delete, func, literal, select, union_all, update
 from sqlalchemy.orm import InstrumentedAttribute, Session, aliased
 
-from horatio import audit, social_age, title_history
+from horatio import audit, place_history, social_age, title_history
 from horatio.models import (
     AllowanceAdjustment,
     AlternateIdentity,
@@ -828,6 +828,9 @@ def delete_character(db: Session, player: User, character: Character) -> None:
         )
     db.flush()
 
+    # Who held a place through time keeps its name (#1638): not among `LINKS`, which the
+    # delete dialog lists for its player, as a location's past controllers are staff's.
+    place_history.keep_name(db, character)
     for link in LINKS:
         if link.outcome != "ended" and link.clear is not None:
             link.clear(db, player, character)

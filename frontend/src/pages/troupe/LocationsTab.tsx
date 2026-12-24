@@ -19,6 +19,7 @@ import { WebLink } from "../../components/WebLink";
 import { useAction } from "../../hooks";
 import { LocationForm, Warnings } from "./LocationForm";
 import { Breaches } from "./Breaches";
+import { LocationHolders } from "./PastHolders";
 import { RemoveNegative } from "./RemoveNegative";
 import { controlText, controllerKey, countText, distinct, filtered, influenceText, NO_FILTERS, qualitiesText, qualityText, typeText, type Filters } from "./locations";
 import { AddressPlacement } from "../maps/AddressPlacement";
@@ -389,6 +390,12 @@ function One({ troupeId, locations, catalogue, questsOn }: Props & { questsOn: b
           {location.data.negatives.length > 0 && !editing && (
             <Card title="Remove a negative">
               <RemoveNegative troupeId={troupeId} location={location.data} />
+            </Card>
+          )}
+          {!editing && (
+            <Card title="Who has held it">
+              <p className="mb-2 text-xs text-mist">Only staff see this. Horatio keeps each controller as they change.</p>
+              <LocationHolders location={location.data} characters={catalogue.characters} />
             </Card>
           )}
           {!editing && <Breaches location={location.data} catalogue={catalogue} />}

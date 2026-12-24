@@ -34,7 +34,7 @@ from datetime import UTC, datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit
+from horatio import audit, place_history
 from horatio.models import (
     Character,
     CharacterTrait,
@@ -285,6 +285,7 @@ def save(
         db.add(found)
     db.flush()
     check_rack(db, found)
+    place_history.record(db, troupe, found)
     audit.record(
         db,
         staff,
@@ -303,6 +304,7 @@ def archive(db: Session, staff: User, troupe: Troupe, territory: FeedingTerritor
         return
     territory.archived_at = datetime.now(UTC)
     db.flush()
+    place_history.record(db, troupe, territory)
     audit.record(db, staff, "house.territory_archived", troupe_id=troupe.id, name=territory.name)
 
 
@@ -314,4 +316,5 @@ def restore(db: Session, staff: User, troupe: Troupe, territory: FeedingTerritor
     territory.archived_at = None
     db.flush()
     check_rack(db, territory)
+    place_history.record(db, troupe, territory)
     audit.record(db, staff, "house.territory_restored", troupe_id=troupe.id, name=territory.name)

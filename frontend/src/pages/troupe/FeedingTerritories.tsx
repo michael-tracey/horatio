@@ -10,6 +10,7 @@ import { Button, ErrorText, Field, Input, Loading, Select } from "../../componen
 import { useAction } from "../../hooks";
 import { HolderFields, holderOf, holderReady, NO_HOLDER, type HolderDraft } from "../maps/TerritoryHolder";
 import { territoryRow } from "../maps/territoryLinks";
+import { TerritoryHolders } from "./PastHolders";
 import { TerritoryOnMap } from "./TerritoryOnMap";
 
 type Size = TerritoryOut["size"];
@@ -87,6 +88,8 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
   const path = { params: { path: { troupe_id: troupeId } } };
   const list = useQuery({ queryKey: ["feeding-territories", troupeId], queryFn: () => unwrap(api.GET("/api/troupes/{troupe_id}/feeding-territories", path)) });
   const [editing, setEditing] = useState<{ id: string | null; draft: TerritoryDraft } | null>(null);
+  // The territory whose holders through time are shown (#1638).
+  const [past, setPast] = useState<string | null>(null);
   const toast = useToast();
   const save = useAction(async ({ id, draft }: { id: string | null; draft: TerritoryDraft }) => {
     const body = bodyOf(draft);
@@ -134,8 +137,8 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
       {list.data?.length === 0 && editing === null && <EmptyState title="No feeding territories yet.">{canManage && "Add one as the Authority proclaims it."}</EmptyState>}
       <ul className="flex flex-col divide-y divide-ash text-sm">
         {(list.data ?? []).map((t) => (
-          <li key={t.id} id={territoryRow(t.id)} className="flex items-start justify-between gap-2 py-2">
-            <span>
+          <li key={t.id} id={territoryRow(t.id)} className="flex flex-wrap items-start justify-between gap-2 py-2">
+            <span className="min-w-0 flex-1 basis-60">
               <strong>{t.name}</strong>
               <span className="text-mist">
                 {" "}
@@ -145,13 +148,24 @@ export function FeedingTerritories({ troupeId, canManage }: { troupeId: string; 
               {editing === null && <TerritoryOnMap territory={t} troupeId={troupeId} />}
             </span>
             {canManage && editing === null && (
-              <Button
-                variant="ghost"
-                aria-label={`Edit ${t.name}`}
-                onClick={() => setEditing({ id: t.id, draft: { name: t.name, size: t.size, area: t.area, holder: holderOf(t) } })}
-              >
-                Edit
-              </Button>
+              <span className="flex">
+                <Button variant="ghost" aria-label={`Past holders of ${t.name}`} aria-expanded={past === t.id} onClick={() => setPast(past === t.id ? null : t.id)}>
+                  Past holders
+                </Button>
+                <Button
+                  variant="ghost"
+                  aria-label={`Edit ${t.name}`}
+                  onClick={() => setEditing({ id: t.id, draft: { name: t.name, size: t.size, area: t.area, holder: holderOf(t) } })}
+                >
+                  Edit
+                </Button>
+              </span>
+            )}
+            {canManage && editing === null && past === t.id && (
+              <div className="w-full">
+                <p className="mb-2 text-xs text-mist">Only staff see this. Horatio keeps each holder as they change.</p>
+                <TerritoryHolders territory={t} troupeId={troupeId} />
+              </div>
             )}
           </li>
         ))}
