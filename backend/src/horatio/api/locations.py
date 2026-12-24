@@ -20,6 +20,7 @@ from horatio import (
     location_pictures,
     location_quests,
     locations,
+    map_dates,
     quick_npcs,
     specializations,
     troupe_zones,
@@ -507,6 +508,11 @@ class LocationIn(BaseModel):
     details_shown: bool = False
     # What kind of place its pins show it as; null for none.
     pin_type: PinType | None = None
+    # When it began, and when it ended: from then on it is kept, but gone (#1637). And the
+    # days before its end over which its pins fade; null for no fade.
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = Field(default=None, ge=1, le=map_dates.MOST_FADE)
     web_address: str = Field(default="", max_length=locations.WEB_ADDRESS)
     map_link: str = Field(default="", max_length=locations.MAP_LINK)
     feeding_block: str = Field(default="", max_length=120)
@@ -595,6 +601,11 @@ class LocationOut(BaseModel):
     picture: str | None
     details_shown: bool
     pin_type: PinType | None
+    starts_on: date | None = None
+    ends_on: date | None = None
+    fade_days: int | None = None
+    # Whether it is there today, on the troupe's clock, has ended, or is still to come.
+    when: map_dates.When = "now"
     web_address: str
     map_link: str
     feeding_block: str
@@ -742,6 +753,10 @@ def location_out(db: DbSession, rules: LocationRules, location: Location) -> Loc
         picture=location_pictures.url(location.id, location.picture_id),
         details_shown=location.details_shown,
         pin_type=location.pin_type,  # type: ignore[arg-type]
+        starts_on=location.starts_on,
+        ends_on=location.ends_on,
+        fade_days=location.fade_days,
+        when=map_dates.when(location, locations.today(db, location)),
         web_address=location.web_address,
         map_link=location.map_link,
         feeding_block=location.feeding_block,

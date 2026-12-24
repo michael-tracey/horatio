@@ -406,8 +406,9 @@ def boon_hits(reach: Reach, found: list[tuple[Boon, str]]) -> list[Hit]:
 
 
 def find_locations(reach: Reach, text: str) -> list[Hit]:
-    """The record, for those who keep it (MANAGE_LOCATIONS); for a player, the names of
-    the locations their characters hold, shown on the character's sheet."""
+    """The record, for those who keep it (MANAGE_LOCATIONS), saying which have ended; for a
+    player, the names of the locations their characters hold, shown on the character's
+    sheet while they are there (#1637)."""
     db = reach.db
     kept = db.scalars(
         select(Location)
@@ -423,7 +424,11 @@ def find_locations(reach: Reach, text: str) -> list[Hit]:
             "locations",
             loc.id,
             loc.name,
-            shortened(loc.address, 60),
+            " · ".join(
+                t
+                for t in ("Ended" if locations.ended(db, loc) else "", shortened(loc.address, 60))
+                if t
+            ),
             f"/troupes/{loc.troupe_id}/locations/{loc.id}",
             loc.troupe_id,
         )
@@ -436,6 +441,7 @@ def find_locations(reach: Reach, text: str) -> list[Hit]:
             .join(Troupe, Troupe.id == Location.troupe_id)
             .where(
                 locations.held(mine),
+                locations.there_now(),
                 Troupe.archived_at.is_(None),
                 holds(text, Location.name),
             )

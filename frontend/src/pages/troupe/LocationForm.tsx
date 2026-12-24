@@ -84,7 +84,7 @@ function draftOf(l: LocationOut | null): Draft {
 const idOf = (w: Who) => (w.who.startsWith("c:") ? w.who.slice(2) : null);
 const nameOf = (w: Who) => (w.who === "name" ? w.name : "");
 
-/** What the form keeps: not the location's type of pin, or who sees its details, which its page saves on their own (PinDetails.tsx). */
+/** What the form keeps: not the location's type of pin, who sees its details, or its dates (#1637), which its page saves on their own (PinDetails.tsx). */
 function bodyOf(d: Draft): Omit<LocationIn, "pin_type" | "details_shown"> {
   const controlled = d.held === "controlled";
   const control = d.held === "controlled" ? (d.controller.who === "name" ? "named" : "character") : d.held;
@@ -209,8 +209,10 @@ export function LocationForm({
             <Select value={d.parent_id} onChange={(e) => set({ parent_id: e.target.value })}>
               <option value="">None</option>
               {others.map((o) => (
-                <option key={o.id} value={o.id}>
+                // One that has ended takes no new subsidiary (#1637).
+                <option key={o.id} value={o.id} disabled={o.when === "ended" && o.id !== location?.parent?.id}>
                   {o.name}
+                  {o.when === "ended" ? " (ended)" : ""}
                 </option>
               ))}
             </Select>

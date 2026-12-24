@@ -5,6 +5,10 @@ The Prince chooses each gathering's place (p. 129). Staff set a game's venue whe
 they schedule it or later: one of the troupe's locations (not a Haven), or a place
 named in free text, such as a hired hall, with no effects; or none.
 
+A game is held only at a location there on its day (#1637; horatio.map_dates). One already
+chosen that has ended by then stays chosen, marked for staff to change, and nobody is told
+the game is there.
+
 Players never see the location record (horatio.locations), but a venue is told to
 the troupe's members on the game, at check-in and on the Play View for the night: its
 name, whether it is an Elysium, its prohibitions under the domain's courtesies, which
@@ -30,13 +34,13 @@ A quality Damaged has switched off (p. 127) does nothing.
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from horatio import audit, locations, play, sect_status, troupe_zones
+from horatio import audit, locations, map_dates, play, sect_status, troupe_zones
 from horatio.influence_effects import a_month_on
 from horatio.models import (
     BackgroundChange,
@@ -81,14 +85,20 @@ class Venue:
 
 
 def venue_of(db: Session, game: ScheduledGame) -> Venue | None:
-    """Where the game is held, with what it does; None for nowhere set."""
+    """Where the game is held, with what it does; None for nowhere set, or a location
+    ended by the day of the game."""
     if game.location_id is not None:
         location = db.get(Location, game.location_id)
-        if location is not None:
+        if location is not None and not map_dates.ended(location, day_of(db, game)):
             return venue_at(db, location)
     if game.venue_name:
         return Venue(game.venue_name, None, False, "", ())
     return None
+
+
+def day_of(db: Session, game: ScheduledGame) -> date:
+    """The day the game starts, on its troupe's clock."""
+    return troupe_zones.rule_day(db.get(Troupe, game.troupe_id), game.starts_at)
 
 
 def venue_at(db: Session, location: Location) -> Venue:
@@ -119,15 +129,24 @@ def venue_at(db: Session, location: Location) -> Venue:
     )
 
 
-def choices(db: Session, troupe: Troupe) -> list[Location]:
-    """The troupe's locations a game can be held at: any but a Haven, by name."""
-    return list(
-        db.scalars(
-            select(Location)
-            .where(Location.troupe_id == troupe.id, Location.kind != "haven")
-            .order_by(Location.name)
-        )
+@dataclass(frozen=True)
+class Choice:
+    location: Location
+    # It is there on the day of the game: False only for the one chosen already.
+    there: bool
+
+
+def choices(db: Session, troupe: Troupe, game: ScheduledGame) -> list[Choice]:
+    """The troupe's locations the game can be held at: any but a Haven, there on its day,
+    by name; and the one it is held at, whatever its dates."""
+    day = day_of(db, game)
+    found = db.scalars(
+        select(Location)
+        .where(Location.troupe_id == troupe.id, Location.kind != "haven")
+        .order_by(Location.name)
     )
+    offered = [Choice(loc, map_dates.there(loc, day)) for loc in found]
+    return [c for c in offered if c.there or c.location.id == game.location_id]
 
 
 def set_venue(
@@ -146,6 +165,8 @@ def set_venue(
             raise unprocessable("Choose one of the troupe's locations.")
         if location.kind == "haven":
             raise unprocessable("A Haven is a character's own: hold the game somewhere else.")
+        if location_id != game.location_id and not map_dates.there(location, day_of(db, game)):
+            raise unprocessable(f"{location.name} isn't there on the day of the game.")
         name = ""
     if len(name) > VENUE_NAME:
         raise unprocessable(f"Name the place in {VENUE_NAME} characters or fewer.")

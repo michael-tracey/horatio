@@ -18,7 +18,7 @@ const day = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-const gameDay = (iso: string) => day.format(gameDate(iso));
+export const gameDay = (iso: string) => day.format(gameDate(iso));
 const realDay = (iso: string) => day.format(new Date(iso));
 
 export type Entry = { event: ChronicleEvent; when: string };

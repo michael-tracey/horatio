@@ -34,9 +34,9 @@ from sqlalchemy import event, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from horatio import address_lookups, fetching
+from horatio import address_lookups, fetching, map_dates, troupe_zones
 from horatio.map_tiles import Box
-from horatio.models import Character, Location, Map, MapPin, MapTileArea
+from horatio.models import Character, Location, Map, MapPin, MapTileArea, Troupe
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +103,10 @@ def followed(
 
 
 def location_follows(db: Session, location: Location) -> bool:
+    """Whether its pins are placed from its address: not once it has ended (#1637), whose
+    pins stay where they are."""
+    if map_dates.ended(location, troupe_zones.rule_day(db.get(Troupe, location.troupe_id))):
+        return False
     return follows(db, location.haven_of_id, location.controller_id, location.joint_id)
 
 

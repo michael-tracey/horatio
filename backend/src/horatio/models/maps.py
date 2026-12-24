@@ -5,6 +5,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConst
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from horatio.map_dates import ENDS_AFTER_START, FADES_TO_ITS_END
 from horatio.models.base import Record
 from horatio.pin_types import KNOWN as KNOWN_PIN_TYPE
 
@@ -79,9 +80,8 @@ class MapArea(Record):
             name="claimant_sect",
         ),
         CheckConstraint("(kind = 'territory') = (territory_id is not null)", name="territory"),
-        CheckConstraint(
-            "starts_on is null or ends_on is null or ends_on >= starts_on", name="ends_after_start"
-        ),
+        CheckConstraint(ENDS_AFTER_START, name="ends_after_start"),
+        CheckConstraint(FADES_TO_ITS_END, name="fade"),
         CheckConstraint("domain_id is null or kind = 'territory'", name="domain_territory"),
         # A territory has one shape on a map.
         UniqueConstraint("map_id", "territory_id", name="uq_map_areas_territory"),
@@ -108,9 +108,11 @@ class MapArea(Record):
     # A public claim is proclaimed, and players see it while it is current; a secret
     # one only staff ever see.
     public: Mapped[bool] = mapped_column(default=True, server_default="true")
-    # When the claim began and the day it ended; None for not known and still held.
+    # When it began and the day it ended (horatio.map_dates); None for not known and still
+    # there. And the days before its end over which it fades; None for no fade (#1637).
     starts_on: Mapped[date | None]
     ends_on: Mapped[date | None]
+    fade_days: Mapped[int | None]
     territory_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("feeding_territories.id", ondelete="CASCADE"), index=True
     )
@@ -137,6 +139,12 @@ class MapPin(Record):
             name="labelled_details",
         ),
         CheckConstraint(KNOWN_PIN_TYPE, name="pin_type"),
+        CheckConstraint(ENDS_AFTER_START, name="ends_after_start"),
+        CheckConstraint(FADES_TO_ITS_END, name="fade"),
+        CheckConstraint(
+            "location_id is null or (starts_on is null and ends_on is null and fade_days is null)",
+            name="location_dates",
+        ),
         # A location has one pin on a map.
         UniqueConstraint("map_id", "location_id", name="uq_map_pins_location"),
     )
@@ -167,6 +175,11 @@ class MapPin(Record):
     # A labelled pin's type (horatio.pin_types, #1608); a location's pin has its
     # location's.
     pin_type: Mapped[str | None]
+    # A labelled pin's first day, the day it ends, and the days before that over which it
+    # fades (horatio.map_dates, #1637); a location's pin has its location's.
+    starts_on: Mapped[date | None]
+    ends_on: Mapped[date | None]
+    fade_days: Mapped[int | None]
 
 
 class DomainEditor(Record):

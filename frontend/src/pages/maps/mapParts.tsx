@@ -6,7 +6,7 @@ import { Button } from "../../components/ui";
 import { useDates } from "../../dates";
 import { PinAbout } from "./PinDetails";
 import { PIN_TYPES, type PinType } from "./pinTypes";
-import { baseLayer, claimDates, feedingLines, placeName, placeWhat, recordLink, territoryFacts, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
+import { baseLayer, feedingLines, placeDates, placeName, placeWhat, recordLink, strength, territoryFacts, type BaseLayer, type LayerKey, type Place } from "./mapLayers";
 
 /*
  * What both kinds of map share (#1521): each layer's colour and mark, the zoom buttons,
@@ -41,8 +41,18 @@ export const ICON_LINE = 2.6;
 
 /** A pin's mark, so the layers differ by shape as well as colour: a diamond for an
  * Elysium, a square for a Haven, a dot for a location, a ring for a labelled point.
- * One with a type has the type's icon in it. */
-export function PinMark({ type = null, ...mark }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean; type?: PinType | null }) {
+ * One with a type has the type's icon in it, and one that is fading (#1637) is fainter. */
+export function PinMark({ faded = 0, ...mark }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean; type?: PinType | null; faded?: number }) {
+  return faded ? (
+    <g opacity={strength(faded)}>
+      <Mark {...mark} />
+    </g>
+  ) : (
+    <Mark {...mark} />
+  );
+}
+
+function Mark({ type = null, ...mark }: { layer: LayerKey; x: number; y: number; r: number; chosen?: boolean; type?: PinType | null }) {
   if (!type) return <Shape {...mark} />;
   const { layer, x, y, r } = mark;
   const scale = (r * ICON_WIDTH) / 24;
@@ -166,7 +176,7 @@ export function PlaceCard({ place, troupeId, staff, onClose, children }: { place
   const name = placeName(place) || "Unnamed";
   const link = recordLink(place, troupeId, staff);
   const { day } = useDates();
-  const dates = place.what === "area" ? claimDates(place.area, day) : "";
+  const dates = placeDates(place, day);
   const notes = place.what === "area" ? place.area.notes : place.pin.notes;
   return (
     <section aria-label={name} className="flex items-start gap-2 rounded-lg border border-ash bg-dusk p-3 text-sm text-parchment shadow-xl">

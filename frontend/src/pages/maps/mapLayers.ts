@@ -167,23 +167,42 @@ export function claimantText(c: ClaimantOut | null): string {
   return c.name;
 }
 
-/** What a place is, in a line under its name, and a pin's type (#1608). The extras (secret, ended, staff only) reach staff alone, who are the only ones to see such things. */
+type WithDates = Pick<MapPinOut, "starts_on" | "ends_on" | "when">;
+
+/** Whether it is fading (#1637): on the map still, and fainter than it was. */
+function fading({ when, faded }: Pick<MapPinOut, "when" | "faded">): boolean {
+  return when === "now" && faded > 0;
+}
+
+/** Where a place is in its dates (#1637), in a word, so it is never told by faintness alone; "" for one that is simply there. */
+export function dateWord(thing: Pick<MapPinOut, "when" | "faded">): string {
+  if (thing.when === "ended") return "ended";
+  if (thing.when === "to_come") return "not yet begun";
+  return fading(thing) ? "fading" : "";
+}
+
+/** How strongly something this faded is drawn (#1637), from 1: never so faint that it can't be made out. Names are always drawn in full. */
+export function strength(faded: number | undefined): number {
+  return 1 - 0.55 * (faded ?? 0);
+}
+
+/** What a place is, in a line under its name, a pin's type (#1608), and where it is in its dates (#1637). The extras (secret, ended, staff only) reach staff alone, who are the only ones to see such things; all see that something is fading. */
 export function placeWhat(place: Place): string {
   if (place.what === "area") {
     const a = place.area;
-    if (a.kind === "district") return "District";
-    if (a.kind === "territory") {
-      const what = territoryWhat(a.holder ?? null);
-      return a.territory_archived ? `${what}, taken off the list` : what;
-    }
+    const word = dateWord(a);
+    if (a.kind === "district") return ["District", word].filter(Boolean).join(", ");
+    if (a.kind === "territory") return [territoryWhat(a.holder ?? null), a.territory_archived && "taken off the list", word].filter(Boolean).join(", ");
     // The sect a character's claim, or one by someone named, is for, as staff said it (#1628).
     const sect = a.claimant?.sect && a.claimant.kind !== "sect" ? ` (${a.claimant.sect})` : "";
     const words = [a.claimant?.kind === "unclaimed" ? "Declared unclaimed" : `Domain claimed by ${claimantText(a.claimant)}${sect}`];
     if (!a.public) words.push("secret");
     if (!a.current) words.push("not current");
+    if (fading(a)) words.push("fading");
     return words.join(", ");
   }
-  return [pinWhat(place.pin), pinTypeName(place.pin.pin_type)].filter(Boolean).join(" · ");
+  const what = [pinWhat(place.pin), pinTypeName(place.pin.pin_type)].filter(Boolean).join(" · ");
+  return [what, dateWord(place.pin)].filter(Boolean).join(", ");
 }
 
 function pinWhat(p: MapPinOut): string {
@@ -256,13 +275,25 @@ export function areaLabel(area: Pick<MapAreaOut, "kind" | "name" | "holder">): s
   return [area.name, under].filter(Boolean);
 }
 
-/** A claim's dates, where it has any: "From 2 Mar 2024 to 9 May 2025". */
-export function claimDates(area: MapAreaOut, format: (iso: string) => string): string {
-  if (area.kind !== "claim") return "";
-  if (area.starts_on && area.ends_on) return `From ${format(area.starts_on)} to ${format(area.ends_on)}`;
-  if (area.starts_on) return `From ${format(area.starts_on)}`;
-  if (area.ends_on) return `Until ${format(area.ends_on)}`;
-  return "";
+/** A place's dates (#1637), where it has any, a claim's in its own words: "From 2 Mar 2024 to 9 May 2025". */
+export function placeDates(place: Place, format: (iso: string) => string): string {
+  const thing = place.what === "area" ? place.area : place.pin;
+  if (place.what === "pin" || place.area.kind !== "claim") return datesText(thing, format);
+  const { starts_on, ends_on } = thing;
+  const span = [starts_on && `from ${format(starts_on)}`, ends_on && `${starts_on ? "to" : "until"} ${format(ends_on)}`].filter(Boolean).join(" ");
+  return span && span[0]!.toUpperCase() + span.slice(1);
+}
+
+/** Something's dates in words (#1637): "From 2 Mar 2024, ends on 9 May 2025", "Ended on 9 May 2025". */
+export function datesText(thing: WithDates, format: (iso: string) => string): string {
+  const { starts_on, ends_on, when } = thing;
+  const words = [
+    starts_on && `${when === "to_come" ? "begins on" : "from"} ${format(starts_on)}`,
+    ends_on && `${when === "ended" ? "ended" : "ends"} on ${format(ends_on)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return words && words[0]!.toUpperCase() + words.slice(1);
 }
 
 /**
@@ -329,9 +360,12 @@ export function drawable(map: Pick<MapOut, "kind" | "image" | "tile_area">, worl
 export type PlaceFeature = {
   type: "Feature";
   id?: number;
-  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; mark?: string; label?: string; style?: AreaStyle; colour?: string };
+  properties: { id: string; what: "area" | "pin"; layer: BaseLayer; name: string; secret: boolean; mark?: string; label?: string; style?: AreaStyle; colour?: string; strength?: number };
   geometry: { type: "Polygon"; coordinates: [number, number][][] } | { type: "Point"; coordinates: [number, number] };
 };
+
+/** How strongly a fading place's feature is drawn (#1637); one that isn't fading says nothing. */
+const faint = (faded: number | undefined) => (faded ? { strength: strength(faded) } : {});
 
 export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureCollection"; features: PlaceFeature[] } {
   return {
@@ -350,6 +384,7 @@ export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureColl
           label: areaLabel(a).join("\n"),
           style: areaStyle(a).style,
           colour: areaStyle(a).colour ?? "",
+          ...faint(a.faded),
         },
         // A ring ends where it starts.
         geometry: { type: "Polygon", coordinates: [[...a.points.map(([x, y]) => [x, y] as [number, number]), [a.points[0]![0], a.points[0]![1]]]] },
@@ -368,7 +403,7 @@ export function pinFeatures(pins: readonly MapPinOut[]): { type: "FeatureCollect
     features: pins.map((p) => ({
       type: "Feature",
       // Its mark with its type's icon in it (worldMarks.ts), or "" for a plain one.
-      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false, mark: p.pin_type ? markName(p.layer, p.pin_type) : "" },
+      properties: { id: p.id, what: "pin", layer: p.layer, name: p.name, secret: false, mark: p.pin_type ? markName(p.layer, p.pin_type) : "", ...faint(p.faded) },
       geometry: { type: "Point", coordinates: [p.x, p.y] },
     })),
   };

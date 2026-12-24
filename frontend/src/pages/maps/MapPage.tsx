@@ -16,11 +16,11 @@ import { editsDomain } from "./domainEdit";
 import { ImageMap } from "./ImageMap";
 import { ImageMapTools } from "./ImageMapTools";
 import type { CardBox } from "./inSight";
-import { today, withPast } from "./mapEdit";
+import { isPast, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
 import { PlaceCard, ToolIcon } from "./mapParts";
-import { PastClaimsSwitch, useMapTools } from "./MapTools";
+import { PastSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, UnlockPin, usePinPlacing } from "./pinPlacing";
 import { useTerritoryAddress } from "./territoryAddress";
 
@@ -149,7 +149,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   const [open, setOpen] = useState<Set<LayerKey>>(() => new Set());
   // The place the map is being brought to, from the layers or the List.
   const [going, setGoing] = useState<Target | null>(null);
-  // Staff's: ended claims, kept as history, are off the map unless shown.
+  // Staff's: what has ended, claims and all (#1637), is kept as history, off the map unless shown.
   const [past, setPast] = useState(false);
   // A real-world map is edited once it has loaded, with its tools on it from the first tap (#1541).
   const [worldReady, setWorldReady] = useState(false);
@@ -177,8 +177,8 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     enabled: map.kind === "world",
   });
 
-  // The map as it is shown: past claims as switched, and a point being dragged where it is.
-  const seen = tools.preview(withPast(map, past, today()));
+  // The map as it is shown: what has ended as switched, and a point being dragged where it is.
+  const seen = tools.preview(withPast(map, past));
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
   const canvas = drawable(map, worldMaps.data);
@@ -210,6 +210,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
     onShow: (territory) => {
       pins.cancel();
       if (!tools.choosing) tools.stop();
+      if (territory.what === "area" && isPast(territory.area)) setPast(true);
       go(territory);
       setChosen(placeId(territory));
     },
@@ -234,7 +235,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         onOpen={(key, on) => setOpen((o) => switched(o, key, !on))}
         onGo={onGo}
       />
-      {map.can_edit && <PastClaimsSwitch map={map} on={past} onChange={setPast} />}
+      {map.can_edit && <PastSwitch map={map} on={past} onChange={setPast} />}
     </>
   );
   let body: ReactNode;

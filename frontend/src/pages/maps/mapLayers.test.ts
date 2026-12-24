@@ -6,6 +6,7 @@ import {
   areaStyle,
   claimantText,
   counted,
+  dateWord,
   drawable,
   feedingLines,
   find,
@@ -13,9 +14,11 @@ import {
   offered,
   opening,
   pinFeatures,
+  placeDates,
   placeWhat,
   recordLink,
   shown,
+  strength,
   switched,
   territoryFacts,
   territoryWhat,
@@ -41,6 +44,8 @@ function area(over: Partial<MapAreaOut>): MapAreaOut {
     territory_archived: false,
     editors: [],
     notes: "",
+    when: "now",
+    faded: 0,
     ...over,
   };
 }
@@ -65,6 +70,8 @@ function pin(over: Partial<MapPinOut>): MapPinOut {
     pin_type: null,
     details_shown: false,
     notes: "",
+    when: "now",
+    faded: 0,
     ...over,
   };
 }
@@ -219,6 +226,49 @@ describe("what a place is", () => {
     }
     expect(recordLink({ what: "area", area: district }, "tr", true)).toBeNull();
     expect(recordLink({ what: "pin", pin: pin({ layer: "labels", location_id: null }) }, "tr", true)).toBeNull();
+  });
+});
+
+describe("dates and fading (#1637)", () => {
+  const day = (iso: string) => iso;
+  const what = (a: MapAreaOut) => placeWhat({ what: "area", area: a });
+  const dates = (a: MapAreaOut) => placeDates({ what: "area", area: a }, day);
+  const ends = { ends_on: "2027-01-31" };
+
+  it("says in words that something is fading, has ended or is to come, and when", () => {
+    const fading = { ...district, ...ends, faded: 0.5 };
+    expect(what(fading)).toBe("District, fading");
+    expect(dates(fading)).toBe("Ends on 2027-01-31");
+    const ended = { ...district, ...ends, starts_on: "2020-03-01", when: "ended" as const, faded: 1 };
+    expect(what(ended)).toBe("District, ended");
+    expect(dates(ended)).toBe("From 2020-03-01, ended on 2027-01-31");
+    const next = { ...territory, starts_on: "2028-01-01", when: "to_come" as const };
+    expect(what(next)).toMatch(/, not yet begun$/);
+    expect(dates(next)).toBe("Begins on 2028-01-01");
+    const bar = pin({ pin_type: "bar", ...ends, faded: 0.2 });
+    expect(placeWhat({ what: "pin", pin: bar })).toBe("Location · Bar or club, fading");
+    expect(placeDates({ what: "pin", pin: bar }, day)).toBe("Ends on 2027-01-31");
+    // One with no dates says nothing of them.
+    expect(dateWord(district)).toBe("");
+    expect(dates(district)).toBe("");
+  });
+
+  it("keeps a claim's own words, and says when it fades", () => {
+    const from = { ...claim, starts_on: "2024-03-02", ends_on: null };
+    expect(dates(from)).toBe("From 2024-03-02");
+    expect(dates({ ...from, ...ends })).toBe("From 2024-03-02 to 2027-01-31");
+    expect(dates({ ...claim, starts_on: null, ...ends })).toBe("Until 2027-01-31");
+    expect(what({ ...claim, ...ends, faded: 0.5 })).toBe("Domain claimed by Kit, Baron, fading");
+    expect(what({ ...claim, ...ends, current: false, when: "ended", faded: 1 })).toBe("Domain claimed by Kit, Baron, not current");
+  });
+
+  it("draws a fading place fainter, but never too faint to make out, and any other as it was", () => {
+    expect(strength(0)).toBe(1);
+    expect(strength(0.5)).toBeLessThan(1);
+    expect(strength(1)).toBeGreaterThan(0.4);
+    expect(areaFeatures([{ ...claim, faded: 0.5 }]).features[0]!.properties.strength).toBe(strength(0.5));
+    expect(pinFeatures([{ ...haven, faded: 1 }]).features[0]!.properties.strength).toBe(strength(1));
+    expect(pinFeatures([haven]).features[0]!.properties).not.toHaveProperty("strength");
   });
 });
 

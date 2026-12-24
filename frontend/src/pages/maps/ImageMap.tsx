@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEve
 import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
 import { toSight, type CardBox } from "./inSight";
-import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, type Chosen, type Target } from "./mapLayers";
+import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, strength, type Chosen, type Target } from "./mapLayers";
 import { colourVar, markSize, PinMark, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
@@ -288,7 +288,9 @@ export function ImageMap({
                 data-style={style}
                 data-colour={colour ?? undefined}
                 vectorEffect="non-scaling-stroke"
-                className="cursor-pointer focus:outline-none focus-visible:stroke-parchment"
+                // Fainter as it fades (#1637), but whole while it is chosen or has the keyboard.
+                opacity={a.faded && !on ? strength(a.faded) : undefined}
+                className="cursor-pointer focus:outline-none focus-visible:stroke-parchment focus-visible:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (!puts(e)) choose();
@@ -352,7 +354,7 @@ export function ImageMap({
               >
                 {/* The tap target, 44 px across, unseen but for the keyboard's focus ring. */}
                 <circle cx={x} cy={y} r={TARGET * px} fill="transparent" stroke="transparent" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-                <PinMark layer={p.layer} type={p.pin_type} x={x} y={y} r={markSize(p.pin_type) * px} chosen={on} />
+                <PinMark layer={p.layer} type={p.pin_type} x={x} y={y} r={markSize(p.pin_type) * px} chosen={on} faded={on ? 0 : p.faded} />
                 {free && (
                   <circle cx={x} cy={y} r={(markSize(p.pin_type) + UNLOCKED_ROOM) * px} fill="none" stroke="var(--color-gold)" strokeWidth={2.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" className="pointer-events-none" />
                 )}
