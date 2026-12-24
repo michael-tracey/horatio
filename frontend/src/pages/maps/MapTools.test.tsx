@@ -214,7 +214,7 @@ describe("the staff's map tools (#1522)", () => {
 
   it("change a territory's name, size, area and holder together, each with Undo only if it changed, and say why an Undo is refused (#1622)", async () => {
     const holder = { kind: "named" as const, clan: "", character_id: null, words: "The Dockers", colour: null, held_by: "The Dockers", holder_ids: ["k1"] };
-    const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1", territory: { size: "small", size_name: "Small", vessels: 2, area: "By the river" }, holder });
+    const docks = area({ id: "a9", kind: "territory", name: "Docks", territory_id: "ft1", territory: { size: "small", size_name: "Small", vessels: 2, area: "By the river", feeders: [] }, holder });
     const calls = answering(map({ areas: [docks] }), { "/api/troupes/{troupe_id}/characters": [] });
     const tools = await editing();
     fireEvent.click(screen.getByRole("button", { name: /^Docks, / }));
@@ -616,6 +616,57 @@ describe("the staff's map tools (#1522)", () => {
       cleanup();
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe("the sect of a character's claim (#1628)", () => {
+  const barony = area({
+    id: "c1",
+    kind: "claim",
+    name: "The Docks",
+    claimant: { kind: "character", character_id: "k1", name: "Kit", title: "Baron", sect: null, colour: "#7f7f7f" },
+    current: true,
+  });
+  const extra = {
+    "/api/troupes/{troupe_id}/characters": [{ character_id: "k1", character_name: "Kit", kind: "pc", retired: false, active_title: "Baron", titles: ["Baron"], sect: "Sabbat" }],
+    "/api/rules/{splat}/catalogue": { traits: ["Anarch", "Camarilla", "Sabbat"].map((name) => ({ category: "sect", name })), categories: [] },
+  };
+
+  it("staff are told which claims have none, and offered the sheet's, which is saved only if they take it", async () => {
+    const calls = answering(map({ areas: [barony] }), extra);
+    await editing();
+    fireEvent.click(within(screen.getByRole("list", { name: "Claims with no sect" })).getByRole("button", { name: "The Docks" }));
+    const form = screen.getByRole("form", { name: "About The Docks" });
+    // Offered in words; the claim itself still has none, and there is nothing to save.
+    const use = await within(form).findByRole("button", { name: "Use Sabbat" });
+    expect(within(form).getByLabelText("Sect")).toHaveProperty("value", "");
+    expect((within(form).getByRole("combobox", { name: "Character" }) as HTMLInputElement).value).toContain("Kit");
+    expect(within(form).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+    fireEvent.click(use);
+    expect(within(form).queryByRole("button", { name: "Use Sabbat" })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ method: "PATCH", body: { claimant: "character", claimant_id: "k1", claimant_sect: "Sabbat" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls[1]).toMatchObject({ method: "PATCH", body: { claimant_sect: "" } }));
+  });
+
+  it("a player and a domain's editor are told nothing of it", async () => {
+    answering(map({ can_edit: false, editing: [{ domain_id: "c1", level: "borders" }], areas: [barony] }), extra);
+    show();
+    await screen.findByRole("group", { name: "Map: The city" });
+    const quiet = () => {
+      expect(screen.queryByRole("list", { name: "Claims with no sect" })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/sect\b/i);
+      expect(document.body.textContent).not.toContain("Sabbat");
+    };
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by Kit, Baron" }));
+    quiet();
+    fireEvent.click(screen.getByRole("button", { name: "Edit my domain" }));
+    quiet();
+    fireEvent.click(screen.getByRole("button", { name: "The Docks, Domain claimed by Kit, Baron" }));
+    quiet();
+    expect(vi.mocked(api.GET).mock.calls.some(([path]) => String(path) === "/api/troupes/{troupe_id}/characters")).toBe(false);
   });
 });
 

@@ -109,6 +109,7 @@ describe("cards' sizes on a wider screen (#1551)", () => {
     for (const k of SETTING_KEYS) expect([undefined, "wide"], k).toContain(SETTINGS[k].size);
     expect(SETTING_KEYS.filter((k) => SETTINGS[k].size === "wide")).toEqual([
       "clanColours",
+      "sectColours",
       "startingPoints",
       "clanRarity",
       "defaultBloodlines",

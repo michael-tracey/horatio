@@ -62,6 +62,7 @@ from horatio import (
     play_tabs,
     quests,
     retainer_upkeep,
+    sect_colours,
     titles,
     troupe_abbreviations,
     troupe_settings,
@@ -516,6 +517,8 @@ def apply_settings(target: Target, user: User, chosen: Sequence[tuple[str, Setti
             if unknown:
                 raise unprocessable(f"No house option {unknown[0]!r} for locations.")
             troupe.location_options_off = sorted(set(values["location_options_off"]))
+        if touched("sect_colours"):
+            sect_colours.COLOURS.set_all(db, user, troupe, values["sect_colours"])
         if touched("quests_enabled", "quest_requests_per_cycle"):
             quests.set_settings(
                 db, user, troupe, now("quests_enabled"), now("quest_requests_per_cycle")

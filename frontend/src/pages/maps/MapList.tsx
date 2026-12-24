@@ -6,7 +6,7 @@ import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
 import { areaStyle, claimDates, counted, grouped, layerOf, offered, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
-import { Swatch, TypeIcon } from "./mapParts";
+import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
 // A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
 const ROW = "min-h-11 justify-start! text-left font-normal! text-parchment! hover:text-gold! focus-visible:-outline-offset-2!";
@@ -74,7 +74,7 @@ export function LayerSwitches({
   );
 }
 
-/** A place in its layer: its mark, a clan's territory in its clan's colour, its name, and a pin's type's icon. */
+/** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, and a pin's type's icon. */
 function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => void }) {
   const type = place.what === "pin" ? place.pin.pin_type : null;
   const words = (
@@ -126,15 +126,19 @@ export function MapList({
               const name = placeName(place) || "Unnamed";
               const link = recordLink(place, troupeId, map.can_edit);
               const dates = place.what === "area" ? claimDates(place.area, day) : "";
+              // A clan's colour, or a sect's (#1628), as on the map; the words beside it say whose.
+              const colour = place.what === "area" ? areaStyle(place.area).colour : null;
               return (
                 <li key={`${place.what}-${placeId(place).id}`} aria-label={name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <div className="flex min-w-48 flex-1 flex-col">
                     <span className="text-parchment wrap-anywhere">{name}</span>
                     <span className="flex items-center gap-1.5 text-mist">
                       {place.what === "pin" && place.pin.pin_type && <TypeIcon type={place.pin.pin_type} />}
+                      {colour && <Swatch layer={layer.key} colour={colour} />}
                       {placeWhat(place)}
                     </span>
                     {dates && <span className="text-mist">{dates}</span>}
+                    {place.what === "area" && <TerritoryAbout area={place.area} />}
                   </div>
                   {link && (
                     <Link to={link.to} className="inline-flex min-h-11 items-center text-gold underline hover:text-parchment">

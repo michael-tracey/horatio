@@ -638,6 +638,8 @@ class AreaSpec:
     claimant_id: uuid.UUID | None = None
     claimant_name: str = ""
     claimant_title: str = ""
+    # The sect a character's claim, or one by someone named, is for, as staff say it.
+    claimant_sect: str = ""
     public: bool = True
     starts_on: date | None = None
     ends_on: date | None = None
@@ -656,6 +658,7 @@ def spec_of(area: MapArea) -> AreaSpec:
         claimant_id=area.claimant_id,
         claimant_name=area.claimant_name,
         claimant_title=area.claimant_title,
+        claimant_sect=area.claimant_sect,
         public=area.public,
         starts_on=area.starts_on,
         ends_on=area.ends_on,
@@ -719,6 +722,8 @@ def check_area(
             clean.claimant_name = " ".join(spec.claimant_name.split())
             if not clean.claimant_name:
                 raise unprocessable("Name the claimant.")
+        if spec.claimant in ("character", "named"):
+            clean.claimant_sect = " ".join(spec.claimant_sect.split())
     if spec.kind == "territory":
         if spec.territory_id is None:
             raise unprocessable("Say which feeding territory it is.")
@@ -811,8 +816,9 @@ def claimant_words(db: Session, area: MapArea) -> str:
 
 def claim_words(db: Session, area: MapArea) -> str:
     named = f"{area.name}, " if area.name else ""
+    sect = f" ({area.claimant_sect})" if area.claimant_sect else ""
     secret = "" if area.public else " (secret)"
-    return f"{named}claimed by {claimant_words(db, area)}{secret}"
+    return f"{named}claimed by {claimant_words(db, area)}{sect}{secret}"
 
 
 def save_area(

@@ -13,7 +13,7 @@ export const drawing = {
     unwrap(
       api.POST("/api/maps/{map_id}/areas", {
         params: { path: { map_id: mapId } },
-        body: { name: "", claimant_name: "", claimant_title: "", public: true, notes: "", ...body },
+        body: { name: "", claimant_name: "", claimant_title: "", claimant_sect: "", public: true, notes: "", ...body },
       }),
     ),
   changeArea: (mapId: string, areaId: string, body: MapAreaChange) =>

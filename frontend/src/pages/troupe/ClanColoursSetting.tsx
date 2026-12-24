@@ -6,7 +6,7 @@ import { Button, ErrorText, Loading } from "../../components/ui";
 import { useClanColours } from "../maps/TerritoryHolder";
 import { SETTINGS } from "./setupRegistry";
 
-/** What the maps are drawn on: the dark real-world map's land, and a light picture (horatio.clan_colours). */
+/** What the maps are drawn on: the dark real-world map's land, and a light picture (horatio.map_colours). */
 const DARK_MAP = "#1f1f1f";
 const LIGHT_PICTURE = "#ffffff";
 /** What a shape's border needs against what is behind it (WCAG, for graphics). */
@@ -54,35 +54,63 @@ export function ClanColoursSetting({ troupeId, canEdit }: { troupeId: string; ca
     <SettingCard setting={SETTINGS.clanColours} readOnly={!editable && "The troupe's storytellers and assistant storytellers choose these."}>
       {colours.isPending && <Loading />}
       <ErrorText error={colours.error ?? save.error} />
-      <ul aria-label="Clan colours" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4">
-        {(colours.data?.clans ?? []).map((c) => {
-          const warning = hardToSee(c.colour);
-          const label = `${named(c.clan)}'s colour`;
-          return (
-            <li key={c.clan} aria-label={named(c.clan)} className="flex min-h-11 items-center gap-3 border-b border-ash py-1 text-sm">
-              {editable ? (
-                <ColourInput label={label} value={c.colour} disabled={save.isPending} onPick={(colour) => colour !== c.colour && save.mutate({ clan: c.clan, colour })} />
-              ) : (
-                <span aria-label={label} role="img" className="h-6 w-6 shrink-0 rounded border border-ash" style={{ background: c.colour }} />
-              )}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-parchment">{named(c.clan)}</span>
-                {(c.changed || warning) && (
-                  <span className="text-xs text-mist">
-                    {[c.changed && "The troupe's own", warning].filter(Boolean).join(" · ")}
-                  </span>
-                )}
-              </span>
-              {editable && c.changed && (
-                <Button variant="ghost" className="min-h-11 px-2" aria-label={`Put back Horatio's colour for ${named(c.clan)}`} disabled={save.isPending} onClick={() => save.mutate({ clan: c.clan, colour: null })}>
-                  Reset
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <ColourList
+        label="Clan colours"
+        editable={editable}
+        saving={save.isPending}
+        rows={(colours.data?.clans ?? []).map((c) => ({ key: c.clan, name: named(c.clan), colour: c.colour, changed: c.changed }))}
+        onChange={(clan, colour) => save.mutate({ clan, colour })}
+      />
     </SettingCard>
+  );
+}
+
+/** What has a colour on the maps, a clan or a sect: its colour, the troupe's own or Horatio's. */
+export type ColourRow = { key: string; name: string; colour: string; changed: boolean };
+
+/** Each clan's or sect's colour, to pick one or to put Horatio's back (`null`); it warns of one that is hard to see. */
+export function ColourList({
+  label: listLabel,
+  rows,
+  editable,
+  saving,
+  onChange,
+}: {
+  label: string;
+  rows: ColourRow[];
+  editable: boolean;
+  saving: boolean;
+  onChange: (key: string, colour: string | null) => void;
+}) {
+  return (
+    <ul aria-label={listLabel} className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4">
+      {rows.map((c) => {
+        const warning = hardToSee(c.colour);
+        const label = `${c.name}'s colour`;
+        return (
+          <li key={c.key} aria-label={c.name} className="flex min-h-11 items-center gap-3 border-b border-ash py-1 text-sm">
+            {editable ? (
+              <ColourInput label={label} value={c.colour} disabled={saving} onPick={(colour) => colour !== c.colour && onChange(c.key, colour)} />
+            ) : (
+              <span aria-label={label} role="img" className="h-6 w-6 shrink-0 rounded border border-ash" style={{ background: c.colour }} />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-parchment">{c.name}</span>
+              {(c.changed || warning) && (
+                <span className="text-xs text-mist">
+                  {[c.changed && "The troupe's own", warning].filter(Boolean).join(" · ")}
+                </span>
+              )}
+            </span>
+            {editable && c.changed && (
+              <Button variant="ghost" className="min-h-11 px-2" aria-label={`Put back Horatio's colour for ${c.name}`} disabled={saving} onClick={() => onChange(c.key, null)}>
+                Reset
+              </Button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

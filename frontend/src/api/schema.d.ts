@@ -17149,6 +17149,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/troupes/{troupe_id}/sect-colours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sect Colours
+         * @description The colours the troupe's maps show the sects' domains in, for its members.
+         */
+        get: operations["read_sect_colours_api_troupes__troupe_id__sect_colours_get"];
+        /**
+         * Change Sect Colour
+         * @description Show a sect's domains in a colour of the troupe's own, or in Horatio's again.
+         */
+        put: operations["change_sect_colour_api_troupes__troupe_id__sect_colours_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/troupes/{troupe_id}/setting": {
         parameters: {
             query?: never;
@@ -25663,6 +25687,8 @@ export interface components {
         ClaimantOut: {
             /** Character Id */
             character_id: string | null;
+            /** Colour */
+            colour?: string | null;
             /**
              * Kind
              * @enum {string}
@@ -25670,6 +25696,8 @@ export interface components {
             kind: "sect" | "character" | "named" | "unclaimed";
             /** Name */
             name: string;
+            /** Sect */
+            sect?: string | null;
             /** Title */
             title: string;
         };
@@ -36269,6 +36297,8 @@ export interface components {
             claimant_id?: string | null;
             /** Claimant Name */
             claimant_name?: string | null;
+            /** Claimant Sect */
+            claimant_sect?: string | null;
             /** Claimant Title */
             claimant_title?: string | null;
             /** Domain Id */
@@ -36306,6 +36336,11 @@ export interface components {
              * @default
              */
             claimant_name: string;
+            /**
+             * Claimant Sect
+             * @default
+             */
+            claimant_sect: string;
             /**
              * Claimant Title
              * @default
@@ -44513,6 +44548,34 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** SectColourIn */
+        SectColourIn: {
+            /** Colour */
+            colour?: string | null;
+            /** Sect */
+            sect: string;
+        };
+        /** SectColourOut */
+        SectColourOut: {
+            /** Changed */
+            changed: boolean;
+            /** Colour */
+            colour: string;
+            /** Default */
+            default: string;
+            /** Sect */
+            sect: string;
+        };
+        /**
+         * SectColoursOut
+         * @description The colours of the sects' domains on the troupe's maps (#1628).
+         */
+        SectColoursOut: {
+            /** Can Edit */
+            can_edit: boolean;
+            /** Sects */
+            sects: components["schemas"]["SectColourOut"][];
+        };
         /**
          * SectCondition
          * @description Shown for characters of these sects.
@@ -47791,11 +47854,16 @@ export interface components {
         };
         /**
          * TerritoryFactsOut
-         * @description What a feeding territory is (#1621, #1622), as the territories' list has it.
+         * @description What a feeding territory is (#1621), as the territories' list has it.
          */
         TerritoryFactsOut: {
             /** Area */
             area: string;
+            /**
+             * Feeders
+             * @default []
+             */
+            feeders: components["schemas"]["TerritoryFeederOut"][];
             /**
              * Size
              * @enum {string}
@@ -47805,6 +47873,22 @@ export interface components {
             size_name: string;
             /** Vessels */
             vessels: number;
+        };
+        /**
+         * TerritoryFeederOut
+         * @description One of the viewer's own characters at home in the troupe, and whether it may feed
+         *     in the territory: feeding there is poaching otherwise (horatio.feeding.poaches).
+         */
+        TerritoryFeederOut: {
+            /**
+             * Character Id
+             * Format: uuid
+             */
+            character_id: string;
+            /** May Feed */
+            may_feed: boolean;
+            /** Name */
+            name: string;
         };
         /**
          * TerritoryHolderIn
@@ -83901,6 +83985,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SeatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_sect_colours_api_troupes__troupe_id__sect_colours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectColoursOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_sect_colour_api_troupes__troupe_id__sect_colours_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                troupe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectColourIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectColoursOut"];
                 };
             };
             /** @description Validation Error */

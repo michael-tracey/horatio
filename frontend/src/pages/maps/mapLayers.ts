@@ -176,7 +176,9 @@ export function placeWhat(place: Place): string {
       const what = territoryWhat(a.holder ?? null);
       return a.territory_archived ? `${what}, taken off the list` : what;
     }
-    const words = [a.claimant?.kind === "unclaimed" ? "Declared unclaimed" : `Domain claimed by ${claimantText(a.claimant)}`];
+    // The sect a character's claim, or one by someone named, is for, as staff said it (#1628).
+    const sect = a.claimant?.sect && a.claimant.kind !== "sect" ? ` (${a.claimant.sect})` : "";
+    const words = [a.claimant?.kind === "unclaimed" ? "Declared unclaimed" : `Domain claimed by ${claimantText(a.claimant)}${sect}`];
     if (!a.public) words.push("secret");
     if (!a.current) words.push("not current");
     return words.join(", ");
@@ -203,6 +205,25 @@ export function territoryWhat(holder: Holder | null): string {
   return "Feeding territory, unassigned";
 }
 
+/** A territory's size, vessels and area (#1621), as the territories' list says them: "Notable, 6 vessels · north of the river". */
+export function territoryFacts(area: Pick<MapAreaOut, "territory">): string {
+  const t = area.territory;
+  if (!t) return "";
+  return [`${t.size_name}, ${t.vessels} vessels`, t.area].filter(Boolean).join(" · ");
+}
+
+const andList = (names: string[]) => new Intl.ListFormat("en-GB", { type: "conjunction" }).format(names);
+
+/** Whether the viewer's own characters may feed in a territory (#1621), a line each way, naming them where there are several; nothing for a viewer with none. */
+export function feedingLines(area: Pick<MapAreaOut, "territory" | "holder">): string[] {
+  const feeders = area.territory?.feeders ?? [];
+  if (!feeders.length) return [];
+  if (area.holder?.kind === "rack") return ["The Rack: anyone may feed here"];
+  if (feeders.length === 1) return [feeders[0]!.may_feed ? "You may feed here" : "Feeding here is poaching"];
+  const names = (may: boolean) => andList(feeders.filter((f) => f.may_feed === may).map((f) => f.name));
+  return [names(true) && `${names(true)} may feed here`, names(false) && `Feeding here is poaching for ${names(false)}`].filter(Boolean);
+}
+
 /** Who holds a territory, in a line under its name on the map: "Toreador", "Kit's domain", "The Rack". */
 export function holderLine(holder: Holder | null | undefined): string {
   if (!holder) return "";
@@ -212,10 +233,16 @@ export function holderLine(holder: Holder | null | undefined): string {
   return holder.words;
 }
 
-/** How a territory is drawn (#1543): in its clan's colour; a personal domain dotted; the Rack with a heavy border; otherwise as feeding territories are. */
-export type AreaStyle = "plain" | "clan" | "personal" | "rack";
+/**
+ * How an area is drawn: a territory (#1543) in its clan's colour, a personal domain dotted,
+ * the Rack with a heavy border, and otherwise as feeding territories are; a domain claim
+ * (#1628) as a thick border in its sect's colour, or grey, with little inside it, so the
+ * territories in it stand out.
+ */
+export type AreaStyle = "plain" | "claim" | "clan" | "personal" | "rack";
 
-export function areaStyle(area: Pick<MapAreaOut, "kind" | "holder">): { style: AreaStyle; colour: string | null } {
+export function areaStyle(area: Pick<MapAreaOut, "kind" | "holder" | "claimant">): { style: AreaStyle; colour: string | null } {
+  if (area.kind === "claim") return { style: "claim", colour: area.claimant?.colour ?? null };
   const h = area.kind === "territory" ? area.holder : null;
   if (h?.kind === "clan") return { style: "clan", colour: h.colour ?? null };
   if (h?.kind === "character") return { style: "personal", colour: null };
@@ -319,7 +346,7 @@ export function areaFeatures(areas: readonly MapAreaOut[]): { type: "FeatureColl
           layer: areaLayer(a),
           name: a.name,
           secret: a.kind === "claim" && !a.public,
-          // Its name, with who holds a territory under it; its style and a clan's colour (#1543).
+          // Its name, with who holds a territory under it; its style and a clan's (#1543) or sect's (#1628) colour.
           label: areaLabel(a).join("\n"),
           style: areaStyle(a).style,
           colour: areaStyle(a).colour ?? "",

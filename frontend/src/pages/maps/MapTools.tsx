@@ -29,6 +29,7 @@ import {
   pastCount,
   pinChoices,
   pinIn,
+  sectsUnsaid,
   today,
   type Editing,
   type MapAreaChange,
@@ -240,7 +241,13 @@ export function useMapTools({
     else if (tool.kind === "look" && area)
       panel = <AreaPanel key={area.id} map={map} area={area} troupeId={troupeId} vertex={vertex} changes={changes} onVertex={setVertex} onClose={() => choose(null)} />;
     else if (tool.kind === "look" && pin) panel = <PinPanel key={pin.id} map={map} pin={pin} troupeId={troupeId} changes={changes} actions={pinActions?.(pin)} onClose={() => choose(null)} />;
-    else if (tool.kind === "look") panel = <p className="text-sm text-mist">Tap an area or a pin to change it, or draw an area or add a pin with the buttons above.</p>;
+    else if (tool.kind === "look")
+      panel = (
+        <>
+          <p className="text-sm text-mist">Tap an area or a pin to change it, or draw an area or add a pin with the buttons above.</p>
+          <SectsUnsaid map={map} onChoose={(id) => choose({ what: "area", id })} />
+        </>
+      );
   }
 
   return {
@@ -278,6 +285,26 @@ function Panel({ tool, children }: { tool: Tool; children: ReactNode }) {
   return (
     <div ref={box} className="scroll-mb-24 rounded-lg border border-ash bg-dusk p-3 text-sm">
       {children}
+    </div>
+  );
+}
+
+/** Which characters' claims have no sect (#1628), each to choose and say it: the sheet's is never taken by itself. */
+function SectsUnsaid({ map, onChoose }: { map: MapOut; onChoose: (id: string) => void }) {
+  const unsaid = sectsUnsaid(map, today());
+  if (unsaid.length === 0) return null;
+  return (
+    <div className="mt-3 border-t border-ash pt-3">
+      <p className="text-parchment">These characters' claims have no sect yet, so they're grey. Choose one to say its sect.</p>
+      <ul aria-label="Claims with no sect" className="mt-1 flex flex-wrap gap-2">
+        {unsaid.map((a) => (
+          <li key={a.id}>
+            <Button variant="secondary" className={small} onClick={() => onChoose(a.id)}>
+              {domainName(a)}
+            </Button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -417,6 +444,8 @@ type AreaDraft = {
   claimant_id: string | null;
   claimant_name: string;
   claimant_title: string;
+  /** The sect a character's claim, or one by someone named, is for (#1628). */
+  claimant_sect: string;
   public: boolean;
   starts_on: string;
   ends_on: string;
@@ -441,6 +470,7 @@ const BLANK: AreaDraft = {
   claimant_id: null,
   claimant_name: "",
   claimant_title: "",
+  claimant_sect: "",
   public: true,
   starts_on: "",
   ends_on: "",
@@ -463,6 +493,7 @@ function draftOf(area: MapAreaOut): AreaDraft {
     claimant_id: c?.character_id ?? null,
     claimant_name: c && c.kind !== "character" && c.kind !== "unclaimed" ? c.name : "",
     claimant_title: c?.title ?? "",
+    claimant_sect: c && c.kind !== "sect" ? (c.sect ?? "") : "",
     public: area.public,
     starts_on: area.starts_on ?? "",
     ends_on: area.ends_on ?? "",
@@ -503,6 +534,7 @@ function detailsOf(kind: AreaKind, d: AreaDraft, holderChanged = true): Omit<Map
     claimant_id: d.claimant === "character" ? d.claimant_id : null,
     claimant_name: d.claimant === "sect" || d.claimant === "named" ? d.claimant_name : "",
     claimant_title: d.claimant === "character" ? d.claimant_title : "",
+    claimant_sect: d.claimant === "character" || d.claimant === "named" ? d.claimant_sect : "",
     public: d.public,
     starts_on: d.starts_on || null,
     ends_on: d.ends_on || null,
@@ -830,6 +862,7 @@ function AreaFields({
           <Input required maxLength={120} placeholder="The Nosferatu of the warrens" value={draft.claimant_name} onChange={(e) => set({ claimant_name: e.target.value })} />
         </Field>
       )}
+      {draft.claimant === "named" && <SectChoice troupeId={troupeId} optional value={draft.claimant_sect} onChange={(claimant_sect) => set({ claimant_sect })} />}
       {draft.claimant === "character" && <ClaimantChoice troupeId={troupeId} draft={draft} set={set} />}
       <Segmented
         label="Proclaimed"
@@ -855,14 +888,15 @@ function AreaFields({
   );
 }
 
-function SectChoice({ troupeId, value, onChange }: { troupeId: string; value: string; onChange: (sect: string) => void }) {
+/** The sect that claims it, or (`optional`) the one a character's or someone named's claim is for, or none (#1628). */
+function SectChoice({ troupeId, value, onChange, optional = false }: { troupeId: string; value: string; onChange: (sect: string) => void; optional?: boolean }) {
   const catalogue = useCatalogue("vampire", troupeId, { category: "sect" });
   const sects = (catalogue.data?.traits ?? []).filter((t) => t.category === "sect").map((t) => t.name);
   if (value && !sects.includes(value)) sects.unshift(value);
   return (
-    <Field label="Sect">
-      <Select required className={small} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{catalogue.isPending ? "Loading…" : "Choose a sect"}</option>
+    <Field label="Sect" hint={optional ? "The map shows the claim in its colour. Whoever sees the claim sees its sect." : undefined}>
+      <Select required={!optional} className={small} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{catalogue.isPending ? "Loading…" : optional ? "None said: shown in grey" : "Choose a sect"}</option>
         {sects.map((s) => (
           <option key={s} value={s}>
             {s}
@@ -880,15 +914,19 @@ function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: Are
   });
   const choices: CharacterChoice[] = (roster.data ?? []).map((r) => ({ id: r.character_id, name: r.character_name, kind: r.kind, title: r.active_title ?? r.titles[0] ?? "" }));
   const titleId = useId();
+  // The sheet's sect is only offered, and only to staff: it may be a secret from the players, who see the claim's (#1628).
+  const sheet = roster.data?.find((r) => r.character_id === draft.claimant_id)?.sect;
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <CharacterPicker
+        // Anew once the roster is in, as it names who is picked only as it starts.
+        key={roster.isPending ? "loading" : "loaded"}
         label="Character"
         listLabel="Characters"
         choices={choices}
         picked={draft.claimant_id}
         loading={roster.isPending}
-        onPick={(c) => set({ claimant_id: c?.id ?? null, claimant_title: c?.title || draft.claimant_title })}
+        onPick={(c) => set({ claimant_id: c?.id ?? null, claimant_title: c?.title || draft.claimant_title, ...(c?.id === draft.claimant_id ? {} : { claimant_sect: "" }) })}
       />
       <div className="flex flex-col gap-1 text-sm">
         <label htmlFor={titleId} className="text-mist">
@@ -896,6 +934,17 @@ function ClaimantChoice({ troupeId, draft, set }: { troupeId: string; draft: Are
         </label>
         <Input id={titleId} maxLength={80} placeholder="Baron" value={draft.claimant_title} onChange={(e) => set({ claimant_title: e.target.value })} />
       </div>
+      <div className="sm:col-span-2">
+        <SectChoice troupeId={troupeId} optional value={draft.claimant_sect} onChange={(claimant_sect) => set({ claimant_sect })} />
+      </div>
+      {sheet && sheet !== draft.claimant_sect && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-2">
+          <p className="min-w-48 flex-1 text-xs text-mist">The character's sheet says {sheet}. If the players don't know that, choose the sect they're known by.</p>
+          <Button type="button" variant="secondary" className={small} onClick={() => set({ claimant_sect: sheet })}>
+            Use {sheet}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

@@ -1372,6 +1372,8 @@ MESSAGES: dict[str, str] = {
     "map.domain_edited": "{actor}, as {character}, changed {domain} on {map}: {change}.",
     "map.clan_colour": "{actor} changed the colour of {clan} territories on the troupe's maps to"
     " {colour}.",
+    "map.sect_colour": "{actor} changed the colour of {sect} domains on the troupe's maps to"
+    " {colour}.",
     "location.added": "{actor} added the location {location}.",
     "location.changed": "{actor} changed {location}: {fields}.",
     "location.removed": "{actor} removed the location {location}.",
