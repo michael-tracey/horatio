@@ -1324,6 +1324,84 @@ test("maps: staff change a territory's name, size, area and holder on the map, a
   await expect(theirs).toBeVisible();
 });
 
+test("maps: a storyteller says where a news story happened, and a player finds it there with the others at that spot, by touch and keyboard, until it is taken down (#1639)", async ({ browser }) => {
+  const custodian = await person(browser, "mapnews-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "mapnews-lead");
+  const player = await person(browser, "mapnews-play");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Newsprint Row ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Edda Marlowe", wizard: false });
+  const given = await l.request.post(`/api/characters/${npc.id}/give-to-player`, { headers: HEADERS, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+  const { id } = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The city", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  // A story in the middle of the map already, and a pin under it.
+  const agency = await send(l, "POST", `/api/troupes/${troupe.id}/agencies`, { name: "The Tide Table", colour: "#204080" });
+  const smoke = await send(l, "POST", `/api/troupes/${troupe.id}/posts`, { agency_id: agency.id, title: "Smoke seen", body: "At dusk.", place: { map_id: id, point: [0.5, 0.5], fades: false } });
+  await send(l, "POST", `/api/posts/${smoke.id}/publish`, {});
+  await send(l, "POST", `/api/maps/${id}/pins`, { x: 0.5, y: 0.5, label: "Ropewalk", public: true });
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(target.page()) ? target.tap() : target.click());
+
+  // Off until the troupe switches it on: the player's map has none of it.
+  expect(JSON.stringify(await send(p, "GET", `/api/maps/${id}`))).not.toContain("Smoke");
+  await l.goto(`/troupes/${troupe.id}/setup/world#setting-map-news`);
+  const card = l.locator("#setting-map-news");
+  await tap(card.getByLabel("Show news stories on the map"));
+  await card.getByLabel("Days a story fades over").fill("60");
+  await tap(card.getByRole("button", { name: "Save" }));
+  await expect(l.getByText("Saved.")).toBeVisible();
+  await l.screenshot(shots("map-news-setup"));
+
+  // The lead writes one, and taps where it happened.
+  await l.goto(`/troupes/${troupe.id}/news/write`);
+  await l.getByLabel("Headline").fill("Fire at the ropewalk");
+  const where = l.getByRole("region", { name: "Where it happened" });
+  await expect(where.getByText(/Everyone who can read the story will see the place/)).toBeVisible();
+  await tap(where.getByRole("button", { name: "Put it on the map" }));
+  const small = where.getByRole("group", { name: "Map: The city" });
+  await toMiddle(small);
+  const box = (await small.boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (isPhone(l)) await l.touchscreen.tap(middle.x, middle.y);
+  else await l.mouse.click(middle.x, middle.y);
+  await expect(small.getByRole("button", { name: "Fire at the ropewalk, News story, The Tide Table" })).toBeVisible();
+  await expect(where.getByRole("radio", { name: "Fades over 60 days, as the troupe's stories do" })).toBeChecked();
+  await l.screenshot(shots("map-news-form"));
+  await tap(l.getByRole("button", { name: "Publish now" }));
+  await expect(l.getByRole("heading", { name: "Fire at the ropewalk" })).toBeVisible();
+
+  // The player taps the mark: both stories there, each with its way in; and the pin below it is its own.
+  await p.goto(`/troupes/${troupe.id}/map`);
+  const drawn = p.getByRole("group", { name: "Map: The city" });
+  const mark = drawn.getByRole("button", { name: "2 news stories: Fire at the ropewalk and Smoke seen" });
+  await tap(mark);
+  const both = p.getByRole("region", { name: "2 news stories here" });
+  await expect(both.getByRole("listitem")).toHaveText([/Fire at the ropewalk.*The Tide Table/, /Smoke seen.*The Tide Table/]);
+  await p.screenshot(shots("map-news-card"));
+  await both.getByRole("button", { name: "Close" }).click();
+  await tap(drawn.getByRole("button", { name: "Ropewalk, Labelled point" }));
+  await expect(p.getByRole("region", { name: "Ropewalk" })).toBeVisible();
+  // The same from the keyboard, to the story itself.
+  await mark.press("Enter");
+  await both.getByRole("link", { name: "Read the story: Fire at the ropewalk" }).press("Enter");
+  await expect(p).toHaveURL(new RegExp(`/troupes/${troupe.id}/news/[0-9a-f-]+$`));
+  await expect(p.getByRole("heading", { name: "Fire at the ropewalk" })).toBeVisible();
+
+  // Taken down, it leaves the map.
+  await send(l, "POST", `/api/posts/${p.url().split("/").pop()}/unpublish`);
+  await p.goto(`/troupes/${troupe.id}/map`);
+  await expect(drawn.getByRole("button", { name: "Smoke seen, News story, The Tide Table" })).toBeVisible();
+  await expect(drawn.getByRole("button", { name: /Fire at the ropewalk/ })).toHaveCount(0);
+});
+
 /**
  * Brings a map to the middle of the screen, and waits until it rests there. Finishing a shape,
  * or choosing where a pin goes, scrolls the panel under the map into view smoothly, and on a
@@ -2491,3 +2569,69 @@ test("maps: a pin on a real-world map let go of outside it is saved there once, 
   expect(await pinOf(l, map.id, "Lost Mitten")).toEqual(kept);
   expect(saves).toBe(1);
 });
+
+test("maps: a news story's address is looked up on a real-world map, said plainly when it can't be found, and a player finds the story there, and in the News alone once its place is taken away (#1639)", async ({ browser }) => {
+  const custodian = await person(browser, "streetnews-cus");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "streetnews-lea");
+  const player = await person(browser, "streetnews-pla");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Gazette Streets ${run}`, lead_handle: lead.handle });
+  await backstoryOptional(custodian.page, troupe.id);
+  const l = lead.page;
+  const p = player.page;
+  const npc = await send(l, "POST", `/api/troupes/${troupe.id}/npcs`, { name: "Osric Venn", wizard: false });
+  const given = await l.request.post(`/api/characters/${npc.id}/give-to-player`, { headers: HEADERS, data: { handle: player.handle, carried_xp: 0, carried_reason: "" } });
+  expect(given.status(), await given.text()).toBe(204);
+  const area = await send(l, "POST", `/api/troupes/${troupe.id}/world-maps/areas`, { west: -79.5, south: 43.6, east: -79.25, north: 43.72 });
+  await expect.poll(async () => (await send(l, "GET", `/api/world-maps/areas/${area.id}`)).state).toBe("ready");
+  const map = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "Gazette Wards", kind: "world", view: { lat: 43.655, lon: -79.38, zoom: 13 }, tile_area_id: area.id });
+  await send(l, "POST", `/api/troupes/${troupe.id}/agencies`, { name: "The Night Wire", colour: "#204080" });
+  await send(l, "PATCH", `/api/troupes/${troupe.id}`, { map_news: true });
+  for (const page of [l, p]) if (isPhone(page)) await page.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(target.page()) ? target.tap() : target.click());
+
+  await l.goto(`/troupes/${troupe.id}/news/write`);
+  await l.getByLabel("Headline").fill("Theft on Front Street");
+  const where = l.getByRole("region", { name: "Where it happened" });
+  await tap(where.getByRole("button", { name: "Put it on the map" }));
+  const address = where.getByLabel("Or find an address");
+  await address.fill("1 Nowhere Lane");
+  await tap(where.getByRole("button", { name: "Find it" }));
+  await expect(where.getByRole("alert")).toContainText(/tap the map where it happened/i);
+  // One the stack's made-up lookup puts near the middle of the map.
+  await address.fill("111 Front Street");
+  await tap(where.getByRole("button", { name: "Find it" }));
+  await expect(where.getByText(/Found: 111 Front Street/)).toBeVisible();
+  await l.screenshot(shots("map-news-address"));
+  await tap(l.getByRole("button", { name: "Publish now" }));
+  await expect(l.getByRole("heading", { name: "Theft on Front Street" })).toBeVisible();
+  const [story] = (await send(p, "GET", `/api/maps/${map.id}`)).stories;
+  expect(story).toMatchObject({ title: "Theft on Front Street", agency: "The Night Wire", colour: "#204080" });
+
+  // The player taps its mark among the streets.
+  const tiles = tilesFrom(p);
+  await p.goto(`/troupes/${troupe.id}/map`);
+  const drawn = p.getByRole("region", { name: "Map: Gazette Wards" });
+  await expectStreets(drawn, tiles);
+  const at = await onScreen(drawn, { lat: 43.655, lon: -79.38, zoom: 13 }, story.x, story.y);
+  // The mark stands over its spot.
+  if (isPhone(p)) await p.touchscreen.tap(at.x, at.y - 20);
+  else await p.mouse.click(at.x, at.y - 20);
+  const card = p.getByRole("region", { name: "Theft on Front Street" });
+  await expect(card.getByText(/The Night Wire/)).toBeVisible();
+  await p.screenshot(shots("map-news-world"));
+  await tap(card.getByRole("link", { name: "Read the story" }));
+  await expect(p).toHaveURL(new RegExp(`/news/${story.id}$`));
+
+  // Its place taken away, it is off the map, and still in the News.
+  await send(l, "PUT", `/api/posts/${story.id}`, { ...(await writtenAs(l, story.id)), place: null });
+  expect((await send(p, "GET", `/api/maps/${map.id}`)).stories).toEqual([]);
+  await p.reload();
+  await expect(p.getByRole("heading", { name: "Theft on Front Street" })).toBeVisible();
+});
+
+/** A story as its form would send it back. */
+async function writtenAs(page: Page, id: string) {
+  const post = await send(page, "GET", `/api/posts/${id}`);
+  return { agency_id: post.agency_id, title: post.title, body: post.body };
+}

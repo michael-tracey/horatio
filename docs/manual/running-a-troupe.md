@@ -463,9 +463,26 @@ On the **News** tab, **News desk** opens the desk; **Write a story** starts one.
 - its **Headline** (required);
 - an optional **Dateline**: an in-world date or place, as text, shown above it;
 - the story itself, in the same editor as backstories;
-- an optional **Picture**. Adding a picture to a new story saves it as a draft first.
+- an optional **Picture**. Adding a picture to a new story saves it as a draft first;
+- optionally, once the troupe has a map, [where it happened](#news-on-the-map).
 
 **Preview** shows it as players will read it, and roughly as it will look on Discord.
+
+### News on the map
+
+A story can show on one of the troupe's maps, where it happened. It's off until you switch on **Show news stories on the map** under **Setup › The world › News on the map**. A story needs no place: without one it's in the News alone. Everyone who can read the story will see the place, so don't give one that tells players more than the story does.
+
+While you write, choose **Put it on the map** under **Where it happened**:
+
+- Choose the map, if the troupe has several, and tap where it happened. Tap somewhere else to move it; or **Unlock to move**, then drag it or use the arrow keys and Enter. From the keyboard, start with **Put it in the middle, to move from there**.
+- On a real-world map you can type an address instead and press **Find it**. If it can't be found, or is outside the part of the world the map has, the form says so: tap the map instead.
+- **Counts from** is the day the story is on the map from. Leave it empty for the day it's published, or give another, such as one in 1994.
+- **On the map** says how it fades. A story grows fainter day by day and then leaves the map: over 90 days, about three months, unless you change that for the troupe in Setup, or for this story here. One that **Doesn't fade** stays until you change this, take it off the map or take the story down. A story counted from long ago has already faded, so choose that for it.
+- **Take it off the map** takes its place away. The story stays in the News.
+
+A published story shows on the map in its agency's colour, in a layer of its own, **News**. Tap it for its headline, agency and date, and **Read the story**. Stories at the same spot share one mark with their number on it, and its card has them all. Drafts, proposals and scheduled stories are never on the map, not even yours, and nor are announcements. **Unpublish** takes a story off the map with the rest of it. Stories that have faded away are off your map too, until you switch on **Show what has ended** among its layers.
+
+The place is only on Horatio's map: nothing about it goes to Discord. Giving a published story a place, moving it or taking it away goes in the [troupe log](#the-troupe-log).
 
 ### Saving, scheduling and publishing
 
@@ -480,7 +497,7 @@ The desk's **Scheduled** list shows what goes out next and when. Each story's **
 A published story's **⋯** on the desk has:
 
 - **Edit**: saving changes it in the app at once, and edits its Discord post.
-- **Duplicate**: a new draft with the same agency, words and picture.
+- **Duplicate**: a new draft with the same agency, words, picture and place on the map, counting from its own day.
 - **Unpublish…**: after you confirm, it goes from everyone's News tab and its Discord post is deleted. It comes back to your drafts.
 
 A draft that was never published, or has been unpublished, can be deleted.
@@ -493,7 +510,7 @@ Discord fetches an agency's portrait from Horatio itself, so a portrait has an a
 
 ### Narrators' proposals
 
-A narrator can propose a story but not publish one. From **Your proposals** on the News tab they write it as above and press **Send the proposal**. They see and change only their own proposals, and only until a storyteller or assistant storyteller takes them up or declines them. They read published stories as players do.
+A narrator can propose a story but not publish one. From **Your proposals** on the News tab they write it as above and press **Send the proposal**. They see and change only their own proposals, and only until a storyteller or assistant storyteller takes them up or declines them. They read published stories as players do. A narrator can say where their story happened, too; it's on nobody's map until you publish it, and you can move it or take it off first.
 
 Proposals wait on the desk under **Proposed by narrators**. Open one to edit it, then **Take it up as a draft**, **Schedule…**, **Publish now** or **Decline…**. A **Note** is sent to the narrator with Publish now or Decline; they're told either way.
 
@@ -559,7 +576,7 @@ On the map:
 
 - Drag to move it, and pinch, scroll or double-tap to zoom in. **Zoom in**, **Zoom out** and **Show the whole map** are at its side.
 - Tap a place for a card with its name and what it is, such as "Domain claimed by Kit, Baron (Anarch)" or "Your character's Haven". Staff also see whether a claim is secret or not current, a claim's dates and notes, and a link to the place's own record: the location or the claimant's sheet. Everyone's card for a feeding territory has **Open the feeding territories**, which goes to its row on the list. A pin with a type has the type's icon, and the card names it, such as "Elysium · Theatre". A location's card also shows its picture and description, to you always and to players only if you say so (see [Locations](#locations)); tap the picture to see it whole. The map moves so that the pin stays clear of its card.
-- **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens and Labelled points. Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
+- **Layers** switches each kind of place on and off: Districts, Domain claims, Feeding territories, Elysiums and the venue, Locations, Havens, Labelled points and [News](#news-on-the-map). Only the layers with something on them are offered. On a phone they open from below; on a wide screen they sit beside the map.
 - **To find a place**, open its layer with the arrow beside its name: it lists what is on it by name, with the icon of each pin's type. Press a place and the map zooms to it and opens its card, switching the layer on if it was off. While you're drawing or placing a pin, only the map moves.
 - **List** shows the same places, by layer, following the switches. **Show on the map** goes back to the map, zoomed to that place, with its card open.
 - A feeding territory's card, and its row in **List**, give its size, vessels and area. They also tell anyone with a character of their own at home in the troupe whether that character may feed there or would be poaching. Who patrols it is never on the map.
@@ -594,7 +611,7 @@ A troupe can keep maps of its domain: districts, domain claims, feeding territor
 - For a picture map, **Upload a picture** or **Replace the picture**. Shapes and pins keep their places on it as fractions of the picture.
 - For a real-world map, Horatio fetches the streets around the place you named, about 80 km across, which takes a minute or two. The map can be scrolled as far as those go. Move and zoom the small map to where it should open and choose **Use this view**. **Choose another place** fetches another part of the world.
 - **Make it the main map** (the one the Map page opens on), **Rename**, the **↑** and **↓** buttons to reorder, and **Players see its public domain claims**.
-- **Delete** asks first: everything drawn on the map goes with it, though the locations and territories stay.
+- **Delete** asks first: everything drawn on the map goes with it, though the locations and territories stay, and so do news stories that happened there, without their place.
 
 On the map itself, **Edit the map** opens the tools. While editing, a drag still moves the map, and a tap does what the tool says:
 
@@ -718,7 +735,7 @@ The troupe log shows what has happened in the troupe, newest first, for storytel
 
 **Setup** holds every option for the troupe in one place, by what you're doing: what is decided once a season, while what changes in play stays on its working tab. Everything in it can stay as the book (or a new troupe) has it. Storytellers and the lead change it; assistant storytellers can read it all, and write the setting document. The custodian reads it too, as the storytellers see it, but for the players stopped from conversations and letters, and the connectors.
 
-Its sections are **At a glance**, then **Troupe** (name, abbreviation, time zone, staff and two-step sign-in, connectors, export and import, archiving), **The world** (the setting document, specialisation lists, the name of the clan of Haqim, the domain maps, clan colours, sect colours), **Joining & creation** (splats and sects, starting XP, the New Character Incentive, starting points, clan rarity, default bloodlines, free changes, backstories and their questions), **Advancement** (XP awarded, the XP floor and ceiling, the game XP chart, catch-up XP, teachers, costs), **Rules played differently** (checks, house merits and flaws, book trait changes, languages, written rules, Golconda, clan weaknesses, Stock NPCs, diablerie, Retainers), **Game nights** (Play View tabs, throw pictures, the night's status, asking the storytellers, blood at the start of a game, badges), **Between games** (downtime actions and keywords, rare disciplines, feeding, influence lookups, quests, production, items that expire, locations), **Court** (status and titles on sheets, status bans, seats at court, boons, blood bonds, the Who's Who, the court over time for players) and **Community** (news agencies, the chronicle for players, Player Nominations, Remembrances, private conversations, letters, players stopped). Each has its own address, such as `setup/court`.
+Its sections are **At a glance**, then **Troupe** (name, abbreviation, time zone, staff and two-step sign-in, connectors, export and import, archiving), **The world** (the setting document, specialisation lists, the name of the clan of Haqim, the domain maps, clan colours, sect colours, news on the map), **Joining & creation** (splats and sects, starting XP, the New Character Incentive, starting points, clan rarity, default bloodlines, free changes, backstories and their questions), **Advancement** (XP awarded, the XP floor and ceiling, the game XP chart, catch-up XP, teachers, costs), **Rules played differently** (checks, house merits and flaws, book trait changes, languages, written rules, Golconda, clan weaknesses, Stock NPCs, diablerie, Retainers), **Game nights** (Play View tabs, throw pictures, the night's status, asking the storytellers, blood at the start of a game, badges), **Between games** (downtime actions and keywords, rare disciplines, feeding, influence lookups, quests, production, items that expire, locations), **Court** (status and titles on sheets, status bans, seats at court, boons, blood bonds, the Who's Who, the court over time for players) and **Community** (news agencies, the chronicle for players, Player Nominations, Remembrances, private conversations, letters, players stopped). Each has its own address, such as `setup/court`.
 
 Each section says how many of its settings differ from a new troupe or the book, and each card that does is marked **Changed**, with what the book or a new troupe has (**Book: as written**, **Default: off**). **At a glance** shows the troupe's whole setup on one page: Getting ready, **What the troupe uses** (a chip for each feature, on or off), and every section's settings with their values, those that differ marked. **Preview the house rules as players read them** opens the players' **House rules** page.
 

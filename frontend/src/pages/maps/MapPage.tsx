@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
-import type { MapOut, MapPinOut, MapSummaryOut } from "../../api/types";
+import type { MapOut, MapPinOut, MapStoryOut, MapSummaryOut } from "../../api/types";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { LinkButton } from "../../components/LinkButton";
@@ -20,6 +20,8 @@ import { isPast, withPast } from "./mapEdit";
 import { LayerSwitches, MapList } from "./MapList";
 import { drawable, find, layerOf, opening, placeId, shown, switched, target, type Chosen, type LayerKey, type Place, type Target } from "./mapLayers";
 import { PlaceCard, ToolIcon } from "./mapParts";
+import { StoriesCard } from "./newsOnMap";
+import { ROOM_ABOVE, storySpots } from "./storySpots";
 import { PastSwitch, useMapTools } from "./MapTools";
 import { OwnPlaces, PinActions, PlacingBar, UnlockPin, usePinPlacing } from "./pinPlacing";
 import { useTerritoryAddress } from "./territoryAddress";
@@ -31,6 +33,7 @@ const WorldMap = lazy(() => import("./WorldMap"));
 const mapsSetup = (troupeId: string) => `${setupLink(troupeId, "world")}#setting-maps`;
 
 type View = "map" | "list";
+const NO_NEWS: MapStoryOut[] = [];
 
 /**
  * A troupe's maps (#1521), read-only, phone first: the main map, or the one chosen
@@ -178,12 +181,17 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
   });
 
   // The map as it is shown: what has ended as switched, and a point being dragged where it is.
-  const seen = tools.preview(withPast(map, past));
+  // The news is off it while it is edited (#1639): the desk changes that, and it would be in the way.
+  const seen = tools.preview(withPast(tools.on ? { ...map, stories: NO_NEWS } : map, past));
   const drawn = shown(seen, hidden);
   const place = find(seen, hidden, chosen);
   const canvas = drawable(map, worldMaps.data);
   const { card, box } = useCardBox();
-  const cardBox = place?.what === "pin" ? box : null;
+  // A story's mark stands above its point, and is kept clear of the card with it.
+  const storyBox = useMemo(() => box && { right: box.right, bottom: box.bottom + ROOM_ABOVE }, [box]);
+  // The other stories at the chosen one's spot, which its card lists too.
+  const spot = place?.what === "story" ? storySpots(drawn.stories, map.image).find((s) => s.stories.some((one) => one.id === place.story.id)) : undefined;
+  const cardBox = place?.what === "pin" ? box : place?.what === "story" ? storyBox : null;
   const onSwitch = (key: LayerKey, on: boolean) => setHidden((h) => switched(h, key, on));
   const choose = tools.choosing ? setChosen : () => {};
   // To a place on the map, chosen as a tap on it would: but while drawing, or placing a pin,
@@ -270,6 +278,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
             image={map.image}
             areas={drawn.areas}
             pins={drawn.pins}
+            stories={drawn.stories}
             chosen={chosen}
             going={going}
             card={cardBox}
@@ -289,6 +298,7 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
                 where={{ view: map.view, bounds: map.bounds, box: [map.tile_area.west, map.tile_area.south, map.tile_area.east, map.tile_area.north] }}
                 areas={drawn.areas}
                 pins={drawn.pins}
+                stories={drawn.stories}
                 chosen={chosen}
                 going={going}
                 card={cardBox}
@@ -305,18 +315,22 @@ function OneMap({ map, troupeId }: { map: MapOut; troupeId: string }) {
         {place && !tools.on && (
           // On a phone no taller than leaves its pin room below it (#1608); it scrolls.
           <div ref={card} aria-live="polite" className="absolute top-2 right-16 left-2 max-h-[55%] overflow-y-auto rounded-lg sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
-            <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
-              {place.what === "pin" && (
-                <PinActions
-                  map={map}
-                  pin={place.pin}
-                  onMove={(p) => {
-                    setChosen(null);
-                    pins.start(p);
-                  }}
-                />
-              )}
-            </PlaceCard>
+            {place.what === "story" ? (
+              <StoriesCard stories={spot?.stories ?? [place.story]} chosen={place.story.id} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)} />
+            ) : (
+              <PlaceCard place={place} troupeId={troupeId} staff={map.can_edit} onClose={() => setChosen(null)}>
+                {place.what === "pin" && (
+                  <PinActions
+                    map={map}
+                    pin={place.pin}
+                    onMove={(p) => {
+                      setChosen(null);
+                      pins.start(p);
+                    }}
+                  />
+                )}
+              </PlaceCard>
+            )}
           </div>
         )}
       </div>

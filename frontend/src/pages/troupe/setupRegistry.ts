@@ -301,6 +301,15 @@ const SETTING_DEFS = {
     value: ({ setup }) => (setup?.changed.includes("sect_colours") ? "The troupe's own" : "Horatio's"),
     shown: running,
   },
+  mapNews: {
+    title: "News on the map",
+    about: "The troupe's news stories, shown on its maps where they happened, in their agency's colour. Each fades with time, then leaves the map.",
+    section: "world",
+    columns: ["map_news", "map_news_days"],
+    was: "Off",
+    value: ({ troupe }) => (troupe.map_news ? `On, fading over ${plural(troupe.map_news_days, "day")}` : "Off"),
+    shown: running,
+  },
 
   // --- Joining & creation -----------------------------------------------------------------
   splats: {

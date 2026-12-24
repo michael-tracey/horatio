@@ -45,7 +45,7 @@ function form(props: { post?: PostOut; writes?: boolean; agencies?: AgencyOut[];
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PostForm kind={props.kind ?? "news"} post={props.post} writes={props.writes ?? true} agencies={props.agencies ?? [HERALD, OLD]} onAction={onAction} onPicture={vi.fn()} onRemovePicture={vi.fn()} onCancel={vi.fn()} />
+        <PostForm troupeId="t" kind={props.kind ?? "news"} post={props.post} writes={props.writes ?? true} agencies={props.agencies ?? [HERALD, OLD]} onAction={onAction} onPicture={vi.fn()} onRemovePicture={vi.fn()} onCancel={vi.fn()} />
       </MemoryRouter>
     </QueryClientProvider>,
   );

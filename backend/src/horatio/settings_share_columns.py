@@ -578,6 +578,13 @@ SETTINGS: dict[str, Setting] = {
             ],
             lambda v: pairs(v) if v else "Horatio's",
         ),
+        Setting("map_news", "locations", "News stories on the troupe's maps", bool, on_off),
+        Setting(
+            "map_news_days",
+            "locations",
+            "Days a news story takes to fade from the maps",
+            Annotated[int, Field(ge=1, le=3650)],
+        ),
         Setting("quests_enabled", "quests", "Quests", bool, on_off),
         Setting(
             "npcs_choose_from_lists",

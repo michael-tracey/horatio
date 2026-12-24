@@ -33,6 +33,7 @@ class Troupe(Imported, Record):
         CheckConstraint("titles_by in ('players', 'staff')", name="titles_by"),
         CheckConstraint("badge_status in ('all', 'negative', 'none')", name="badge_status"),
         CheckConstraint("location_limit in ('refuse', 'note')", name="location_limit"),
+        CheckConstraint("map_news_days between 1 and 3650", name="map_news_days"),
         CheckConstraint("backstory_mode in ('free', 'either', 'wizard')", name="backstory_mode"),
         CheckConstraint("feeding in ('off', 'book')", name="feeding"),
         CheckConstraint("languages in ('book', 'accelerated', 'custom')", name="languages"),
@@ -285,6 +286,11 @@ class Troupe(Imported, Record):
     clan_colours: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
     # The colours its maps show sects' domains in (#1628), likewise (horatio.sect_colours).
     sect_colours: Mapped[dict[str, str]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Whether its news stories show on its maps where they happened (#1639;
+    # horatio.map_news), and over how many days one fades from them, unless the story
+    # has its own.
+    map_news: Mapped[bool] = mapped_column(default=False, server_default="false")
+    map_news_days: Mapped[int] = mapped_column(default=90, server_default="90")
     # House rule: how rare each clan is in its setting, by clan without the bloodline
     # ("Lasombra": "rare"), over the book's rarity for the setting's sect. A character
     # built here takes the rarity merit it names (horatio.clan_merits).

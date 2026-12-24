@@ -1108,6 +1108,8 @@ GROUPS: tuple[tuple[Policy, Iterable[str]], ...] = (
         (
             # News only: an announcement needs WRITE_POSTS.
             "POST /troupes/{troupe_id}/posts",
+            # Reading the map first: 404 to those outside the troupe.
+            "POST /maps/{map_id}/story-address",
         ),
     ),
     (

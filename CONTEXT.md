@@ -618,7 +618,7 @@ Breaking the laws of an Elysium location, recorded by staff on it (MET: VTM p. 3
 _Avoid_: Elysium violation (in names), incident
 
 **Map**:
-One of a troupe's maps of its domain: an uploaded picture (a period map, a screenshot, one drawn by hand) or a real-world map, with districts, domain claims, feeding territories' shapes and pins drawn on it. A troupe has any number, in its own order, and one is its **main map**, which its pages open on. Its storytellers and assistant storytellers keep them and draw on them, and see all of each. Every other member of the troupe sees only what the records already let them: the districts, the public domain claims that are current (unless staff hide claims on that map), the feeding territories as their list is read, the Elysiums, the venue of a game not yet over, plain pins staff make public, their own characters' Havens and the locations their characters control. A controller's player sees where their locations are as well as their names. The troupe's storytellers and assistant storytellers can **see it as a player**: the map one member is shown, with all that member's characters, only to look at.
+One of a troupe's maps of its domain: an uploaded picture (a period map, a screenshot, one drawn by hand) or a real-world map, with districts, domain claims, feeding territories' shapes and pins drawn on it. A troupe has any number, in its own order, and one is its **main map**, which its pages open on. Its storytellers and assistant storytellers keep them and draw on them, and see all of each. Every other member of the troupe sees only what the records already let them: the districts, the public domain claims that are current (unless staff hide claims on that map), the feeding territories as their list is read, the Elysiums, the venue of a game not yet over, plain pins staff make public, their own characters' Havens and the locations their characters control, and the places of the news stories they can read (Story Place). A controller's player sees where their locations are as well as their names. The troupe's storytellers and assistant storytellers can **see it as a player**: the map one member is shown, with all that member's characters, only to look at.
 _Avoid_: City map (for the record), plan, layout
 
 **End Date**:
@@ -628,6 +628,10 @@ _Avoid_: Expiry, deleted, archived (that is a territory off its list)
 **Fade**:
 The days before its End Date over which something grows fainter on the map, if staff set one. A thing that is **fading** is still readable and can be tapped, and says in words that it is fading and when it ends.
 _Avoid_: Decay, ageing, transparency
+
+**Story Place**:
+Where a news story happened: a point on one of the troupe's maps, tapped there or found from an address, given by whoever writes the story. A story has at most one, and needs none. Only a published story shows there, to everyone who can read it, while the troupe shows news on its maps. It is on the map from the day the story is published, or another day its writer gives, and fades from the first day over the troupe's number of days, its own number, or not at all; once faded it has **ended** as anything on a map does, and the story stays in the News. An announcement never has one.
+_Avoid_: Story pin, dateline (that is words above the story), marker
 
 **District**:
 A named part of the city drawn on a map, with no owner, for finding one's way. Everyone in the troupe sees it.

@@ -32,6 +32,7 @@ const CHECKED: Record<string, number> = {
   "pages/maps/TerritoryHolder.tsx": 3, // the clans' and characters' choices say "Loading…" first, from the roster or, for a domain's editor, the map's names
   "pages/blog/WritePage.tsx": 1, // the tags' chips, none shown until they're in
   "pages/custodian/BlogTab.tsx": 1, // the tags' chips, none shown until they're in
+  "pages/news/StoryPlace.tsx": 1, // nothing shown till the maps are in
   "pages/news/PostsSection.tsx": 1, // isPending first
   "pages/nominations/NominationsAbout.tsx": 1, // nothing shown for none
   "pages/play/OnOthers.tsx": 1, // "No one else" only once answered

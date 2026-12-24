@@ -31,6 +31,7 @@ from horatio import (
 from horatio.api.routing import APIRouter
 from horatio.api.troupe_profiles import Profile
 from horatio.auth.deps import CurrentUser, DbSession
+from horatio.map_dates import MOST_FADE
 from horatio.models import (
     Character,
     NpcAssignment,
@@ -207,6 +208,10 @@ class TroupeOut(BaseModel):
     court_history_players: bool = False
     # The chronicle timeline (horatio.chronicle): whether its players see it.
     chronicle_players: bool = False
+    # Its news stories show on its maps where they happened (#1639; horatio.map_news),
+    # each fading over so many days.
+    map_news: bool = False
+    map_news_days: int = 90
     # The caller may see its Who's Who: its staff, and the players of its characters.
     whos_who: bool
     # Its portrait (add "/48.webp", "/128.webp" or "/512.webp"), or None.
@@ -264,6 +269,8 @@ class TroupeChanges(BaseModel):
     sire_lines_players: bool | None = None
     court_history_players: bool | None = None
     chronicle_players: bool | None = None
+    map_news: bool | None = None
+    map_news_days: int | None = Field(default=None, ge=1, le=MOST_FADE)
     play_tabs_off: list[play_tabs.PlayTab] | None = None
     at_game_requests: bool | None = None
 
@@ -521,6 +528,8 @@ def one_out(
         boon_harpy_export=troupe.boon_harpy_export,
         court_history_players=troupe.court_history_players,
         chronicle_players=troupe.chronicle_players,
+        map_news=troupe.map_news,
+        map_news_days=troupe.map_news_days,
         whos_who=whos_who,
         portrait=pictures.troupe_portrait_url(troupe.id, troupe.portrait_id),
         banner=pictures.banner_url(troupe.id, troupe.banner_id),
@@ -781,6 +790,22 @@ def change_troupe(
                 "troupe.chronicle",
                 troupe_id=troupe.id,
                 who="players and staff" if body.chronicle_players else "staff only",
+            )
+    if body.map_news is not None or body.map_news_days is not None:
+        require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)
+        was = (troupe.map_news, troupe.map_news_days)
+        if body.map_news is not None:
+            troupe.map_news = body.map_news
+        if body.map_news_days is not None:
+            troupe.map_news_days = body.map_news_days
+        if was != (troupe.map_news, troupe.map_news_days):
+            days = "1 day" if troupe.map_news_days == 1 else f"{troupe.map_news_days} days"
+            audit.record(
+                db,
+                user,
+                "troupe.map_news",
+                troupe_id=troupe.id,
+                setting=f"{'on' if troupe.map_news else 'off'}, fading over {days}",
             )
     if body.at_game_requests is not None:
         require_troupe_action(db, user, troupe, TroupeAction.MANAGE_HOUSE_RULES)

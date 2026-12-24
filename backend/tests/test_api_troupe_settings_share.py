@@ -105,6 +105,7 @@ def customise(troupe: Troupe) -> None:
     """Give the troupe a little of everything Customise changes, through its editors."""
     client, base = troupe.storyteller.client, f"/troupes/{troupe.id}"
     ok(client.patch(base, json={"session_xp": 10, "status_by": "staff"}))
+    ok(client.patch(base, json={"map_news": True, "map_news_days": 30}))
     ok(client.put(f"{base}/feeding", json={"feeding": "book", "resonance": True}))
     ok(client.put(f"{base}/diablerie-flaws", json={"setting": "remove"}))
     ok(client.put(f"{base}/clan-rarity", json={"rarities": {"Lasombra": "rare"}}))

@@ -88,6 +88,7 @@ const map = (over: Partial<MapOut> = {}): MapOut => ({
   areas: [area({})],
   pins: [pin({})],
   placeable: [],
+  stories: [],
   ...over,
 });
 

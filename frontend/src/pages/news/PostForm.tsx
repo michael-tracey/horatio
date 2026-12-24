@@ -1,5 +1,5 @@
 import { lazy, Suspense, useId, useRef, useState } from "react";
-import type { AgencyOut, PostOut } from "../../api/types";
+import type { AgencyOut, PostOut, StoryPlaceIn } from "../../api/types";
 import { DateInput } from "../../components/DateInput";
 import { SectionLabel } from "../../components/Headings";
 import { Segmented } from "../../components/Segmented";
@@ -8,12 +8,14 @@ import { useDates } from "../../dates";
 import { KINDS, scheduleProblem, suggestedTime, type Kind } from "./posts";
 import { DiscordPreview, StoryView } from "./Story";
 
+// It draws maps, so it loads only when someone writes a story.
+const StoryPlace = lazy(() => import("./StoryPlace").then((m) => ({ default: m.StoryPlace })));
 const RichEditor = lazy(() => import("../character/RichEditor"));
 
 export const MAX_BYTES = 10 * 1024 * 1024;
 export const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 
-export type Fields = { agency_id: string | null; title: string; dateline: string; body: string; pinned_until: string | null; important: boolean };
+export type Fields = { agency_id: string | null; title: string; dateline: string; body: string; pinned_until: string | null; important: boolean; /** Where a story happened (#1639): null for nowhere, and left out while it is as it was. */ place?: StoryPlaceIn | null };
 
 /** What the writer asked for: save it as it is, send it as a proposal, publish it, schedule it, or decline a proposal. */
 export type Action = { do: "draft" } | { do: "save" } | { do: "propose" } | { do: "publish"; note: string } | { do: "schedule"; at: string } | { do: "decline"; note: string };
@@ -28,6 +30,7 @@ export type Action = { do: "draft" } | { do: "save" } | { do: "propose" } | { do
  * it waits. A published post is changed in place.
  */
 export function PostForm({
+  troupeId,
   kind,
   post,
   writes,
@@ -39,6 +42,7 @@ export function PostForm({
   onRemovePicture,
   onCancel,
 }: {
+  troupeId: string;
   kind: Kind;
   post?: PostOut;
   writes: boolean;
@@ -175,6 +179,11 @@ export function PostForm({
             {!post && <span className="text-xs text-mist">Adding a picture saves the {words.noun} {writes ? "as a draft" : "as your proposal"} first.</span>}
             {tooBig && <ErrorText error="That picture is over 10 MB. Try a smaller one." />}
           </div>
+          {kind === "news" && (
+            <Suspense fallback={<Loading compact />}>
+              <StoryPlace troupeId={troupeId} value={fields.place === undefined ? (post?.place ?? null) : fields.place} title={fields.title} agency={agency} writes={writes} onChange={(place) => set({ place })} />
+            </Suspense>
+          )}
           {kind === "announcement" && (
             <>
               <div className="flex flex-col gap-2 text-sm">

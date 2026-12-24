@@ -5,12 +5,14 @@ import { Toggle } from "../../components/Toggle";
 import { Chevron } from "../../components/TraitInfo";
 import { Button, Empty } from "../../components/ui";
 import { useDates } from "../../dates";
-import { areaStyle, counted, dateWord, grouped, layerOf, offered, placeDates, placeId, placeName, placeWhat, recordLink, type LayerKey, type Place } from "./mapLayers";
+import { areaStyle, counted, dateWord, grouped, layerOf, offered, placeDates, placeId, placeName, placeWhat, recordLink, thingOf, type LayerKey, type Place } from "./mapLayers";
 import { Swatch, TerritoryAbout, TypeIcon } from "./mapParts";
 
 // A button as a line of a list, its focus ring inside it, clear of the row that sticks above.
 const ROW = "min-h-11 justify-start! text-left font-normal! text-parchment! hover:text-gold! focus-visible:-outline-offset-2!";
 const EVERY: ReadonlySet<LayerKey> = new Set();
+/** A clan's colour, a sect's (#1628) or a news agency's (#1639), as on the map; the words beside it say whose. */
+const ownColour = (place: Place) => (place.what === "area" ? areaStyle(place.area).colour : place.what === "story" ? place.story.colour : null);
 
 /**
  * Each layer the viewer has, with how many it holds and its switch. Its chevron or name
@@ -77,10 +79,10 @@ export function LayerSwitches({
 /** A place in its layer: its mark, a clan's territory in its clan's colour and a claim in its sect's, its name, a pin's type's icon, and whether it has ended or is fading (#1637). */
 function LayerItem({ place, onGo }: { place: Place; onGo?: (place: Place) => void }) {
   const type = place.what === "pin" ? place.pin.pin_type : null;
-  const state = dateWord(place.what === "pin" ? place.pin : place.area);
+  const state = dateWord(thingOf(place));
   const words = (
     <>
-      <Swatch layer={layerOf(place)} colour={place.what === "area" ? areaStyle(place.area).colour : null} />
+      <Swatch layer={layerOf(place)} colour={ownColour(place)} />
       <span className="min-w-0 wrap-anywhere">{placeName(place) || "Unnamed"}</span>
       {type && <TypeIcon type={type} named />}
       {state && <span className="text-xs text-mist">{state}</span>}
@@ -128,8 +130,7 @@ export function MapList({
               const name = placeName(place) || "Unnamed";
               const link = recordLink(place, troupeId, map.can_edit);
               const dates = placeDates(place, day);
-              // A clan's colour, or a sect's (#1628), as on the map; the words beside it say whose.
-              const colour = place.what === "area" ? areaStyle(place.area).colour : null;
+              const colour = ownColour(place);
               return (
                 <li key={`${place.what}-${placeId(place).id}`} aria-label={name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                   <div className="flex min-w-48 flex-1 flex-col">

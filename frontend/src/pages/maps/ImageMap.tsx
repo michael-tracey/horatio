@@ -2,11 +2,12 @@ import { pointer, select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, zoomTransform, type ZoomTransform } from "d3-zoom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { MapAreaOut, MapImageOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapImageOut, MapPinOut, MapStoryOut } from "../../api/types";
 import { useReducedMotion } from "../../charts/hooks";
 import { toSight, type CardBox } from "./inSight";
 import { areaLabel, areaLayer, areaStyle, around, centre, placeWhat, strength, type Chosen, type Target } from "./mapLayers";
 import { colourVar, markSize, PinMark, UNLOCKED_ROOM, ZoomButtons } from "./mapParts";
+import { NewsMarks } from "./newsOnMap";
 import { DRAGGABLE, usePinDrag, useSettle } from "./pinDrag";
 
 // How far in a picture map zooms: sixteen times is street by street on a city's picture.
@@ -77,6 +78,7 @@ export function ImageMap({
   image,
   areas,
   pins,
+  stories = [],
   chosen,
   going = null,
   card = null,
@@ -91,10 +93,12 @@ export function ImageMap({
   image: MapImageOut;
   areas: MapAreaOut[];
   pins: MapPinOut[];
+  /** The news, where it happened (#1639). */
+  stories?: MapStoryOut[];
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
-  /** Where the chosen pin's card ends, over the map: the pin is kept clear of it. */
+  /** Where the chosen pin's or story's card ends, over the map: it is kept clear of it. */
   card?: CardBox | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed: a tap on the picture, as fractions of it. */
@@ -171,9 +175,9 @@ export function ImageMap({
   const went = useRef<Target | null>(null);
   // Where the map is gliding to, while it is.
   const heading = useRef<ZoomTransform | null>(null);
-  const placed = useRef(pins);
-  placed.current = pins;
-  const chosenPin = chosen?.what === "pin" ? chosen.id : null;
+  const placed = useRef<{ id: string; x: number; y: number }[]>([]);
+  placed.current = [...pins, ...stories];
+  const chosenPin = chosen && chosen.what !== "area" ? chosen.id : null;
   useEffect(() => {
     const el = svg.current;
     if (!el) return;
@@ -377,6 +381,7 @@ export function ImageMap({
               </g>
             );
           })}
+          <NewsMarks stories={stories} image={image} px={px} chosen={chosen} onChoose={onChoose} puts={puts} />
           {overlay?.({ w, h, px, at: toPoint })}
         </g>
       </svg>

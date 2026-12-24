@@ -1,4 +1,4 @@
-import type { ClaimantOut, MapAreaOut, MapOut, MapPinOut, WorldMapsOut } from "../../api/types";
+import type { ClaimantOut, MapAreaOut, MapOut, MapPinOut, MapStoryOut, WorldMapsOut } from "../../api/types";
 import { pinTypeName } from "./pinTypes";
 import { territoryRowLink } from "./territoryLinks";
 
@@ -13,11 +13,11 @@ import { territoryRowLink } from "./territoryLinks";
 export type AreaLayer = "districts" | "claims" | "territories";
 export type PinLayer = MapPinOut["layer"];
 /** A layer: one of `LAYERS`, or one domain's feeding territories (#1543), `territories:<its claim's id>`. */
-export type LayerKey = AreaLayer | PinLayer | `territories:${string}`;
+export type LayerKey = BaseLayer | `territories:${string}`;
 /** One of `LAYERS`: what a layer is drawn as, a domain's territories as the territories. */
-export type BaseLayer = AreaLayer | PinLayer;
+export type BaseLayer = AreaLayer | PinLayer | "news";
 
-export type Layer = { key: LayerKey; label: string; what: "area" | "pin" };
+export type Layer = { key: LayerKey; label: string; what: "area" | "pin" | "story" };
 
 export function baseLayer(key: LayerKey): BaseLayer {
   return key.startsWith("territories:") ? "territories" : (key as BaseLayer);
@@ -32,6 +32,7 @@ export const LAYERS: readonly (Layer & { key: BaseLayer })[] = [
   { key: "locations", label: "Locations", what: "pin" },
   { key: "havens", label: "Havens", what: "pin" },
   { key: "labels", label: "Labelled points", what: "pin" },
+  { key: "news", label: "News", what: "story" },
 ];
 
 const AREA_LAYER: Record<MapAreaOut["kind"], AreaLayer> = { district: "districts", claim: "claims", territory: "territories" };
@@ -61,31 +62,38 @@ export function domainName(area: Pick<MapAreaOut, "name" | "claimant">): string 
   return area.name || claimantText(area.claimant);
 }
 
-/** What's on a map, an area or a pin, for the card and the List. */
-export type Place = { what: "area"; area: MapAreaOut } | { what: "pin"; pin: MapPinOut };
-/** Which place is chosen: by what it is and its id, as areas and pins have ids of their own. */
-export type Chosen = { what: "area" | "pin"; id: string };
+/** What's on a map, an area, a pin or a news story (#1639), for the card and the List. */
+export type Place = { what: "area"; area: MapAreaOut } | { what: "pin"; pin: MapPinOut } | { what: "story"; story: MapStoryOut };
+/** Which place is chosen: by what it is and its id, as areas, pins and stories have ids of their own. */
+export type Chosen = { what: Place["what"]; id: string };
+
+/** The area, pin or story itself, for what they all have: an id and dates. */
+export function thingOf(place: Place): MapAreaOut | MapPinOut | MapStoryOut {
+  return place.what === "area" ? place.area : place.what === "pin" ? place.pin : place.story;
+}
 
 export function layerOf(place: Place): LayerKey {
+  if (place.what === "story") return "news";
   return place.what === "area" ? areaKey(place.area) : place.pin.layer;
 }
 
 export function placeName(place: Place): string {
+  if (place.what === "story") return place.story.title;
   return place.what === "area" ? place.area.name : place.pin.name;
 }
 
 export function placeId(place: Place): Chosen {
-  return { what: place.what, id: place.what === "area" ? place.area.id : place.pin.id };
+  return { what: place.what, id: thingOf(place).id };
 }
 
-type Drawn = Pick<MapOut, "areas" | "pins">;
+type Drawn = Pick<MapOut, "areas" | "pins"> & Partial<Pick<MapOut, "stories">>;
 
 /**
  * The layers the viewer is offered: those with something on them, in `LAYERS`' order,
  * with each domain's feeding territories after those in no domain, by the domain's name.
  */
 export function offered(map: Drawn): Layer[] {
-  const used = new Set<LayerKey>([...map.areas.map(areaKey), ...map.pins.map((p) => p.layer)]);
+  const used = new Set<LayerKey>([...map.areas.map(areaKey), ...map.pins.map((p) => p.layer), ...(map.stories?.length ? ["news" as const] : [])]);
   const ids = [...new Set(map.areas.flatMap((a) => (a.kind === "territory" && a.domain_id ? [a.domain_id] : [])))];
   const domains = ids
     .map((id): Layer => {
@@ -99,6 +107,7 @@ export function offered(map: Drawn): Layer[] {
 
 /** How many places a layer has on the map. */
 export function counted(map: Drawn, key: LayerKey): number {
+  if (key === "news") return map.stories?.length ?? 0;
   return map.areas.filter((a) => areaKey(a) === key).length + map.pins.filter((p) => p.layer === key).length;
 }
 
@@ -117,20 +126,23 @@ const AREA_ORDER: Record<AreaLayer, number> = { districts: 0, claims: 1, territo
 const PIN_ORDER: Record<PinLayer, number> = { labels: 0, locations: 1, havens: 2, elysiums: 3 };
 
 /** What is shown with the layers in `hidden` switched off, in the order to draw it. */
-export function shown(map: Drawn, hidden: ReadonlySet<LayerKey>): { areas: MapAreaOut[]; pins: MapPinOut[] } {
+export function shown(map: Drawn, hidden: ReadonlySet<LayerKey>): { areas: MapAreaOut[]; pins: MapPinOut[]; stories: MapStoryOut[] } {
   const areas = map.areas.filter((a) => !hidden.has(areaKey(a))).sort((a, b) => AREA_ORDER[areaLayer(a)] - AREA_ORDER[areaLayer(b)]);
   const pins = map.pins.filter((p) => !hidden.has(p.layer)).sort((a, b) => PIN_ORDER[a.layer] - PIN_ORDER[b.layer]);
-  return { areas, pins };
+  return { areas, pins, stories: hidden.has("news") ? [] : (map.stories ?? []) };
 }
 
-/** The List: each layer that is switched on and has something, with its places by name. */
+/** The List: each layer that is switched on and has something, with its places by name, and the news newest first. */
 export function grouped(map: Drawn, hidden: ReadonlySet<LayerKey>): { layer: Layer; places: Place[] }[] {
   const places: Place[] = [...map.areas.map((area) => ({ what: "area" as const, area })), ...map.pins.map((pin) => ({ what: "pin" as const, pin }))];
   return offered(map)
     .filter((layer) => !hidden.has(layer.key))
     .map((layer) => ({
       layer,
-      places: places.filter((p) => layerOf(p) === layer.key).sort((a, b) => placeName(a).localeCompare(placeName(b))),
+      places:
+        layer.key === "news"
+          ? (map.stories ?? []).map((story) => ({ what: "story" as const, story }))
+          : places.filter((p) => layerOf(p) === layer.key).sort((a, b) => placeName(a).localeCompare(placeName(b))),
     }));
 }
 
@@ -141,6 +153,10 @@ export function find(map: Drawn, hidden: ReadonlySet<LayerKey>, chosen: Chosen |
     const area = map.areas.find((a) => a.id === chosen.id);
     return area && !hidden.has(areaKey(area)) ? { what: "area", area } : null;
   }
+  if (chosen.what === "story") {
+    const story = map.stories?.find((s) => s.id === chosen.id);
+    return story && !hidden.has("news") ? { what: "story", story } : null;
+  }
   const pin = map.pins.find((p) => p.id === chosen.id);
   return pin && !hidden.has(pin.layer) ? { what: "pin", pin } : null;
 }
@@ -148,8 +164,9 @@ export function find(map: Drawn, hidden: ReadonlySet<LayerKey>, chosen: Chosen |
 /** Where to bring the map to: the points of a place. A new one each time it is asked for, so asking again goes there again. */
 export type Target = { points: readonly (readonly [number, number])[] };
 
-/** An area's border, or a pin's one point. */
+/** An area's border, or a pin's or a story's one point. */
 export function target(place: Place): Target {
+  if (place.what === "story") return { points: [[place.story.x, place.story.y]] };
   return { points: place.what === "area" ? place.area.points : [[place.pin.x, place.pin.y]] };
 }
 
@@ -201,6 +218,7 @@ export function placeWhat(place: Place): string {
     if (fading(a)) words.push("fading");
     return words.join(", ");
   }
+  if (place.what === "story") return ["News story", place.story.agency, dateWord(place.story)].filter(Boolean).join(", ");
   const what = [pinWhat(place.pin), pinTypeName(place.pin.pin_type)].filter(Boolean).join(" · ");
   return [what, dateWord(place.pin)].filter(Boolean).join(", ");
 }
@@ -277,11 +295,19 @@ export function areaLabel(area: Pick<MapAreaOut, "kind" | "name" | "holder">): s
 
 /** A place's dates (#1637), where it has any, a claim's in its own words: "From 2 Mar 2024 to 9 May 2025". */
 export function placeDates(place: Place, format: (iso: string) => string): string {
+  if (place.what === "story") return storyDates(place.story, format);
   const thing = place.what === "area" ? place.area : place.pin;
   if (place.what === "pin" || place.area.kind !== "claim") return datesText(thing, format);
   const { starts_on, ends_on } = thing;
   const span = [starts_on && `from ${format(starts_on)}`, ends_on && `${starts_on ? "to" : "until"} ${format(ends_on)}`].filter(Boolean).join(" ");
   return span && span[0]!.toUpperCase() + span.slice(1);
+}
+
+/** A news story's day, and when it leaves the map (#1639), once the viewer is told: "2 Mar 2026, leaves the map on 31 May 2026". */
+export function storyDates({ starts_on, ends_on, when }: Pick<MapStoryOut, "starts_on" | "ends_on" | "when">, format: (iso: string) => string): string {
+  if (!starts_on) return "";
+  if (when === "to_come") return `On the map from ${format(starts_on)}`;
+  return [format(starts_on), ends_on && `${when === "ended" ? "left" : "leaves"} the map on ${format(ends_on)}`].filter(Boolean).join(", ");
 }
 
 /** Something's dates in words (#1637): "From 2 Mar 2024, ends on 9 May 2025", "Ended on 9 May 2025". */
@@ -299,12 +325,13 @@ export function datesText(thing: WithDates, format: (iso: string) => string): st
 /**
  * Where the place's own record is, for a viewer who may open it: a location's for
  * running staff (players never see the locations' list), a feeding territory's row on
- * the list (#1524), which every member reads (#1623), and a claimant character's sheet for
- * staff. Districts and labelled points have none.
+ * the list (#1524), which every member reads (#1623), a claimant character's sheet for
+ * staff, and a news story's own page for everyone (#1639). Districts and labelled points have none.
  */
 export function recordLink(place: Place, troupeId: string, staff: boolean): { to: string; label: string } | null {
   if (place.what === "area" && place.area.kind === "territory" && place.area.territory_id)
     return { to: territoryRowLink(troupeId, place.area.territory_id), label: "Open the feeding territories" };
+  if (place.what === "story") return { to: `/troupes/${troupeId}/news/${place.story.id}`, label: "Read the story" };
   if (!staff) return null;
   if (place.what === "pin") {
     return place.pin.location_id ? { to: `/troupes/${troupeId}/locations/${place.pin.location_id}`, label: "Open the location" } : null;

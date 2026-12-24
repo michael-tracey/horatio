@@ -3,7 +3,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Protocol } from "pmtiles";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MapAreaOut, MapOut, MapPinOut } from "../../api/types";
+import type { MapAreaOut, MapOut, MapPinOut, MapStoryOut } from "../../api/types";
 import { Notice } from "../../components/ui";
 import type { Editing } from "./mapEdit";
 import { givenUp, toSight, type CardBox } from "./inSight";
@@ -13,6 +13,7 @@ import { WOBBLE } from "./pinDrag";
 import WorldMapTools from "./WorldMapTools";
 import { keptTo, reaching, roomAround, type Box } from "./worldLimits";
 import { addMarks } from "./worldMarks";
+import { addNews, NEWS_HIT, showNews } from "./worldNews";
 import { dragPins, pinKeys } from "./worldPinDrag";
 
 /*
@@ -76,6 +77,7 @@ const GLIDE_MS = 1200;
 const NUDGE_MS = 300;
 
 type View = Pick<MapOut, "view" | "bounds"> & { box: Box };
+const NO_NEWS: MapStoryOut[] = [];
 
 export default function WorldMap({
   name,
@@ -83,6 +85,7 @@ export default function WorldMap({
   where,
   areas,
   pins,
+  stories = NO_NEWS,
   chosen,
   going = null,
   card = null,
@@ -99,10 +102,12 @@ export default function WorldMap({
   where: View;
   areas: MapAreaOut[];
   pins: MapPinOut[];
+  /** The news, where it happened (#1639). */
+  stories?: MapStoryOut[];
   chosen: Chosen | null;
   /** A place to bring the map to, once each. */
   going?: Target | null;
-  /** Where the chosen pin's card ends, over the map: the pin is kept clear of it. */
+  /** Where the chosen pin's or story's card ends, over the map: it is kept clear of it. */
   card?: CardBox | null;
   onChoose: (chosen: Chosen | null) => void;
   /** While a pin is being placed (#1523): a tap on the map, as longitude and latitude. */
@@ -122,11 +127,11 @@ export default function WorldMap({
   const [loaded, setLoaded] = useState<Maplibre | null>(null);
   const [failed, setFailed] = useState(false);
   // What the map shows, for its load and its taps, which run outside React's renders.
-  const latest = useRef({ areas, pins, onChoose, onPoint, unlocked, onDrag, onReady });
-  latest.current = { areas, pins, onChoose, onPoint, unlocked, onDrag, onReady };
+  const latest = useRef({ areas, pins, stories, onChoose, onPoint, unlocked, onDrag, onReady });
+  latest.current = { areas, pins, stories, onChoose, onPoint, unlocked, onDrag, onReady };
   // What it keeps to as it is moved: its tiles, and anything on it past them.
   const reach = useRef(where.box);
-  reach.current = useMemo(() => reaching(where.box, [...areas.flatMap((a) => a.points), ...pins.map((p) => [p.x, p.y])]), [where.box.join(","), areas, pins]);
+  reach.current = useMemo(() => reaching(where.box, [...areas.flatMap((a) => a.points), ...[...pins, ...stories].map((p) => [p.x, p.y])]), [where.box.join(","), areas, pins, stories]);
   const cardNow = useRef(card);
   cardNow.current = card;
   const whole = (m: Maplibre) => {
@@ -231,13 +236,14 @@ export default function WorldMap({
         layout: { "text-field": ["get", "name"], "text-font": FONT, "text-size": 12, "text-anchor": "left", "text-offset": ifTyped(["literal", [1.7, 0]], ["literal", [1, 0]]), "text-optional": true },
         paint: { "text-color": colour("parchment"), "text-halo-color": colour("night"), "text-halo-width": 1.5 },
       });
+      addNews(m);
       dragPins(m, () => latest.current);
       setLoaded(m);
       latest.current.onReady?.(m);
     });
     m.on("click", (e) => {
       const { onPoint: placing, unlocked: free } = latest.current;
-      const hit = m.queryRenderedFeatures(e.point, { layers: ["pins-hit", "areas-fill"] });
+      const hit = m.queryRenderedFeatures(e.point, { layers: [NEWS_HIT, "pins-hit", "areas-fill"] });
       const pin = hit.find((f) => f.properties?.what === "pin");
       // While a pin is moved, a tap on it leaves it be, and one on another chooses that.
       if (free && hit.some((f) => f.properties?.id === free)) return;
@@ -245,7 +251,7 @@ export default function WorldMap({
         placing(e.lngLat.lng, e.lngLat.lat);
         return;
       }
-      const found = pin ?? hit.find((f) => f.properties?.what === "area");
+      const found = hit.find((f) => f.properties?.what === "story") ?? pin ?? hit.find((f) => f.properties?.what === "area");
       latest.current.onChoose(found ? { what: found.properties.what as Chosen["what"], id: String(found.properties.id) } : null);
     });
     return () => {
@@ -265,6 +271,11 @@ export default function WorldMap({
     addMarks(m, pins, markColours);
     (m.getSource("pins") as GeoJSONSource | undefined)?.setData(pinFeatures(pins));
   }, [areas, pins, loaded]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (m && loaded) showNews(m, stories, chosen, colour("gold"));
+  }, [stories, chosen, loaded]);
 
   // A crosshair while a pin is being placed.
   const placing = !!onPoint;
@@ -299,7 +310,7 @@ export default function WorldMap({
       loaded.off("moveend", landed);
     };
   }, [loaded]);
-  const chosenPin = chosen?.what === "pin" ? chosen.id : null;
+  const chosenPin = chosen && chosen.what !== "area" ? chosen.id : null;
   useEffect(() => {
     if (!loaded || !box.current) return;
     const fresh = going?.points.length && went.current !== going ? going : null;
@@ -321,7 +332,8 @@ export default function WorldMap({
       heading.current = loaded.isMoving() ? to : null;
       if (heading.current) return;
     }
-    const pin = latest.current.pins.find((p) => p.id === chosenPin);
+    const { pins: drawn, stories: news } = latest.current;
+    const pin = [...drawn, ...news].find((p) => p.id === chosenPin);
     if (!card || !pin) return;
     const at = loaded.project([pin.x, pin.y]);
     const [right, down] = toSight([at.x, at.y], card, screen);

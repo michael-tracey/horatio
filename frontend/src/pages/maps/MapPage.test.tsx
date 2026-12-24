@@ -54,6 +54,7 @@ const picture: MapOut = {
   can_edit: false,
   editing: [],
   placeable: [],
+  stories: [],
   areas: [
     {
       id: "d1",
@@ -130,6 +131,28 @@ describe("the map screen (#1521)", () => {
     expect(within(card).queryByRole("link")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("region", { name: "Opera House" })).toBeNull();
+  });
+
+  it("shows news where it happened: a mark for each spot, whose card has every story there (#1639)", async () => {
+    const fire = { id: "s1", title: "Fire at the docks", agency: "The Herald", colour: "#8b1e1e", x: 0.5, y: 0.5, starts_on: "2026-12-01", ends_on: "2027-03-01", when: "now" as const, fade_days: null, faded: 0.3 };
+    const stories = [fire, { ...fire, id: "s2", title: "Smoke seen", ends_on: null, faded: 0 }, { ...fire, id: "s3", title: "A theft", x: 0.8 }];
+    answering({ "/api/troupes/{troupe_id}/maps": [summary({ image: picture.image })], "/api/maps/m1": { ...picture, stories } });
+    show(false);
+    const map = await screen.findByRole("group", { name: "Map: The city" });
+    fireEvent.click(within(map).getByRole("button", { name: "2 news stories: Fire at the docks and Smoke seen" }));
+    let card = screen.getByRole("region", { name: "2 news stories here" });
+    expect(within(card).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Fire at the docks", "Smoke seen"]);
+    expect(within(card).getByRole("link", { name: "Read the story: Smoke seen" }).getAttribute("href")).toBe("/troupes/t1/news/s2");
+    expect(within(card).getByText(/leaves the map on .*\(fading\)/)).toBeTruthy();
+    // From the keyboard, another; and the pin at the first spot is still there to tap.
+    fireEvent.keyDown(within(map).getByRole("button", { name: "A theft, News story, The Herald, fading" }), { key: "Enter" });
+    card = screen.getByRole("region", { name: "A theft" });
+    expect(within(card).getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(within(map).getByRole("button", { name: "Opera House, Elysium" }));
+    expect(screen.getByRole("region", { name: "Opera House" })).toBeTruthy();
+    // The List has them too.
+    fireEvent.click(screen.getByRole("radio", { name: "List" }));
+    expect(within(screen.getByRole("listitem", { name: "Smoke seen" })).getByRole("link", { name: "Read the story" })).toBeTruthy();
   });
 
   it("shows a labelled pin's picture and description on its card, the picture whole when tapped (#1549)", async () => {
