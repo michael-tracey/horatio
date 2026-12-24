@@ -1043,6 +1043,101 @@ test("maps: a territory's card says its size, vessels and area, and whether the 
   await p.screenshot(shots("territory-list"));
 });
 
+test("maps: staff keep who held a location and a territory before, and draw a claim's older border, and a narrator, as a player, is told of none (#1638)", async ({ browser }) => {
+  const custodian = await person(browser, "wasours-cust");
+  makeCustodian(custodian.email);
+  const lead = await person(browser, "wasours-lead");
+  const narrator = await person(browser, "wasours-narr");
+  const troupe = await send(custodian.page, "POST", "/api/troupes", { name: `Former Grounds ${run}`, lead_handle: lead.handle });
+  const l = lead.page;
+  const p = narrator.page;
+  await send(l, "PUT", `/api/troupes/${troupe.id}/feeding`, { feeding: "book", territories: true });
+  await send(l, "PUT", `/api/troupes/${troupe.id}/staff`, { handle: narrator.handle, role: "narrator" });
+  const chantry = await send(l, "POST", `/api/troupes/${troupe.id}/locations`, { name: "The Chantry", control: "named", controller_name: "Regent Voss" });
+  const ground = await send(l, "POST", `/api/troupes/${troupe.id}/feeding-territories`, { name: "Candle Row", size: "small", holder_kind: "rack" });
+  const city = await send(l, "POST", `/api/troupes/${troupe.id}/maps`, { name: "The old walls", kind: "image" });
+  const picture = await l.request.post(`/api/maps/${city.id}/image`, {
+    headers: HEADERS,
+    multipart: { file: { name: "portrait.jpg", mimeType: "image/jpeg", buffer: readFileSync("e2e/portrait.jpg") } },
+  });
+  expect(picture.status(), await picture.text()).toBe(200);
+  const claimed = await send(l, "POST", `/api/maps/${city.id}/areas`, { kind: "claim", name: "The Walls", claimant: "sect", claimant_name: "Camarilla", points: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]] });
+  if (isPhone(l)) await l.setViewportSize({ width: 390, height: 844 });
+  const tap = async (target: Locator) => (isPhone(l) ? target.tap() : target.click());
+
+  // On the location's page: who holds it now, and an older holder by name, taken back and added again.
+  await l.goto(`/troupes/${troupe.id}/locations/${chantry.id}`);
+  const held = l.getByRole("list", { name: "Who has held The Chantry" });
+  await expect(held.getByRole("listitem", { name: "Regent Voss" })).toContainText("Now, start not known");
+  const addTremere = async () => {
+    await tap(l.getByRole("button", { name: "Add an older holder" }));
+    const form = l.getByRole("form", { name: "Add an older holder" });
+    await form.getByLabel("Who held it").fill("the Tremere");
+    await tap(l.getByRole("option", { name: /the Tremere/ }));
+    await form.getByLabel("From").fill("1987-01-01");
+    await form.getByLabel("Until").fill("2004-06-01");
+    await tap(form.getByRole("button", { name: "Add", exact: true }));
+    await expect(l.getByText("Added the Tremere to who has held The Chantry.")).toBeVisible();
+  };
+  await addTremere();
+  const tremere = held.getByRole("listitem", { name: "the Tremere" });
+  await expect(tremere).toContainText("1987");
+  await tap(l.getByRole("button", { name: "Undo" }));
+  await expect(tremere).toHaveCount(0);
+  await addTremere();
+  await expect(tremere).toContainText("2004");
+  await held.scrollIntoViewIfNeeded();
+  await l.screenshot(shots("location-past-holders"));
+
+  // On the territory's row: a clan held it once.
+  await l.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await tap(l.getByRole("button", { name: "Past holders of Candle Row" }));
+  await tap(l.getByRole("button", { name: "Add an older holder" }));
+  const form = l.getByRole("form", { name: "Add an older holder" });
+  await form.getByLabel("Held by").selectOption("clan");
+  await form.getByLabel("Clan").selectOption("Toreador");
+  await form.getByLabel("Until").fill("2004-06-01");
+  await tap(form.getByRole("button", { name: "Add", exact: true }));
+  const rowHeld = l.getByRole("list", { name: "Who has held Candle Row" });
+  await expect(rowHeld.getByRole("listitem")).toHaveCount(2);
+  await expect(rowHeld.getByRole("listitem", { name: "the Toreador" })).toContainText("start not known");
+  await l.screenshot(shots("territory-past-holders"));
+
+  // On the map: an older border, drawn as any area is.
+  await l.goto(`/troupes/${troupe.id}/map`);
+  const drawn = l.getByRole("group", { name: "Map: The old walls" });
+  await tap(l.getByRole("button", { name: "Edit the map" }));
+  await tap(drawn.getByRole("button", { name: /^The Walls, / }));
+  await tap(l.getByRole("button", { name: "Draw an older border" }));
+  const at = async (x: number, y: number) => {
+    await toMiddle(drawn);
+    const box = (await drawn.locator("image").first().boundingBox())!;
+    const point = { x: box.x + x * box.width, y: box.y + y * box.height };
+    if (isPhone(l)) await l.touchscreen.tap(point.x, point.y);
+    else await l.mouse.click(point.x, point.y);
+  };
+  for (const [i, [x, y]] of ([[0.3, 0.3], [0.7, 0.3], [0.5, 0.6]] as const).entries()) {
+    await at(x, y);
+    await expect(l.getByText(i < 2 ? `: ${i + 1} of at least 3.` : "3 points. Tap the first point")).toBeVisible();
+  }
+  await at(0.3, 0.3);
+  const older = l.getByRole("form", { name: "The older border" });
+  await older.getByLabel("Until").fill("2004-06-01");
+  await tap(older.getByRole("button", { name: "Save the older border" }));
+  const borders = l.getByRole("region", { name: "The Walls" }).getByRole("list", { name: "Borders" });
+  await expect(borders.getByRole("listitem")).toHaveCount(2);
+  await borders.scrollIntoViewIfNeeded();
+  await l.screenshot(shots("claim-past-borders"));
+
+  // A narrator sees of the city what a player does: the list of territories, and none of this.
+  await p.goto(`/troupes/${troupe.id}/feeding-territories`);
+  await expect(p.getByText("Candle Row")).toBeVisible();
+  await expect(p.getByRole("button", { name: /^Past holders/ })).toHaveCount(0);
+  const [claim] = claimed.areas;
+  for (const url of [`/api/locations/${chantry.id}/holders`, `/api/troupes/${troupe.id}/feeding-territories/${ground.id}/holders`, `/api/maps/${city.id}/areas/${claim.id}/borders`])
+    expect([403, 404]).toContain((await p.request.get(url)).status());
+});
+
 test("maps: staff change a territory's name, size, area and holder on the map, and revoke it there, each with Undo, seen on the list and by a player (#1622)", async ({ browser }) => {
   const custodian = await person(browser, "terredit-cust");
   makeCustodian(custodian.email);

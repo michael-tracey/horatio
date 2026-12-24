@@ -49,6 +49,7 @@ const CHECKED: Record<string, number> = {
   "pages/troupe/JoiningCards.tsx": 1, // isPending beside it
   "pages/troupe/MapsSetting.tsx": 1, // isPending first
   "pages/troupe/NewNpc.tsx": 1, // a menu's options
+  "pages/troupe/PastHolders.tsx": 1, // the picker's characters; the holders' isPending first
   "pages/troupe/PlayersTab.tsx": 1, // staff roles beside names
   "pages/troupe/ProfileEditor.tsx": 1, // a menu's options
   "pages/troupe/QuestPage.tsx": 1, // menus' options

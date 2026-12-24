@@ -66,7 +66,15 @@ from typing import Literal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from horatio import audit, domain_editors, map_tiles, shapes, territories, troupe_zones
+from horatio import (
+    audit,
+    domain_editors,
+    map_tiles,
+    place_history,
+    shapes,
+    territories,
+    troupe_zones,
+)
 from horatio.models import (
     Character,
     FeedingTerritory,
@@ -906,6 +914,7 @@ def save_area(
     if found.territory_id is not None:
         territories.check_rack(db, db.get_one(FeedingTerritory, found.territory_id))
     if found.kind == "claim":
+        place_history.record(db, troupe, found)
         action = "map.claim_added" if area is None else "map.claim_changed"
         if ended:
             action = "map.claim_ended"

@@ -509,7 +509,7 @@ export function LocationForm({
 }
 
 /** An optional person: a character, or a name, with a way to clear it. */
-function PersonField({
+export function PersonField({
   label,
   characters,
   value,
